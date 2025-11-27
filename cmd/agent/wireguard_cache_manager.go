@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -96,6 +97,7 @@ func (c *WSMetricsCollector) updateWireGuardCache() {
 
 // collectNamespaceWireGuardDump collects WireGuard dump data from all ns-* namespaces
 // Interface names are tagged with namespace: "AT-VIE-001@ns-AT-VIE-001" for gateway identification
+// Uses parallel execution for performance with many namespaces
 func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 	// Get list of network namespaces
 	cmd := exec.Command("sudo", "ip", "netns", "list")
@@ -104,10 +106,9 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 		return ""
 	}
 
-	var allOutput strings.Builder
-
 	// Parse namespaces - format: "ns-AT-VIE-001 (id: 1)"
 	lines := strings.Split(string(nsOutput), "\n")
+	var namespaces []string
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -125,37 +126,77 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 		if !strings.HasPrefix(nsName, "ns-") {
 			continue
 		}
+		namespaces = append(namespaces, nsName)
+	}
 
-		// Run wg show all dump inside namespace
-		nsCmd := exec.Command("sudo", "ip", "netns", "exec", nsName, "wg", "show", "all", "dump")
-		output, err := nsCmd.Output()
-		if err != nil || len(strings.TrimSpace(string(output))) == 0 {
-			continue
-		}
+	if len(namespaces) == 0 {
+		return ""
+	}
 
-		// Tag interface names with namespace for gateway identification
-		// Transform "interface_name ..." to "interface_name@ns-XXX ..."
-		outputLines := strings.Split(string(output), "\n")
-		for _, outputLine := range outputLines {
-			outputLine = strings.TrimSpace(outputLine)
-			if outputLine == "" {
-				continue
+	// Parallel execution with worker pool (max 20 concurrent)
+	type nsResult struct {
+		nsName string
+		output string
+	}
+
+	resultChan := make(chan nsResult, len(namespaces))
+	semaphore := make(chan struct{}, 20) // Limit concurrent goroutines
+
+	var wg sync.WaitGroup
+	for _, nsName := range namespaces {
+		wg.Add(1)
+		go func(ns string) {
+			defer wg.Done()
+			semaphore <- struct{}{}        // Acquire
+			defer func() { <-semaphore }() // Release
+
+			// Run wg show all dump inside namespace
+			nsCmd := exec.Command("sudo", "ip", "netns", "exec", ns, "wg", "show", "all", "dump")
+			output, err := nsCmd.Output()
+			if err != nil || len(strings.TrimSpace(string(output))) == 0 {
+				return
 			}
 
-			outputFields := strings.Fields(outputLine)
-			if len(outputFields) < 2 {
-				continue
+			// Tag interface names with namespace for gateway identification
+			var taggedOutput strings.Builder
+			outputLines := strings.Split(string(output), "\n")
+			for _, outputLine := range outputLines {
+				outputLine = strings.TrimSpace(outputLine)
+				if outputLine == "" {
+					continue
+				}
+
+				outputFields := strings.Fields(outputLine)
+				if len(outputFields) < 2 {
+					continue
+				}
+
+				// Tag the interface name with namespace
+				originalIfaceName := outputFields[0]
+				taggedIfaceName := originalIfaceName + "@" + ns
+				outputFields[0] = taggedIfaceName
+
+				// Reconstruct line with tagged interface name
+				taggedOutput.WriteString(strings.Join(outputFields, "\t"))
+				taggedOutput.WriteString("\n")
 			}
 
-			// Tag the interface name with namespace
-			originalIfaceName := outputFields[0]
-			taggedIfaceName := originalIfaceName + "@" + nsName
-			outputFields[0] = taggedIfaceName
+			if taggedOutput.Len() > 0 {
+				resultChan <- nsResult{nsName: ns, output: taggedOutput.String()}
+			}
+		}(nsName)
+	}
 
-			// Reconstruct line with tagged interface name
-			allOutput.WriteString(strings.Join(outputFields, "\t"))
-			allOutput.WriteString("\n")
-		}
+	// Wait for all goroutines to complete
+	go func() {
+		wg.Wait()
+		close(resultChan)
+	}()
+
+	// Collect results
+	var allOutput strings.Builder
+	for result := range resultChan {
+		allOutput.WriteString(result.output)
 	}
 
 	return allOutput.String()
@@ -227,18 +268,252 @@ func (c *WSMetricsCollector) parseWireGuardDump(output string) *WireGuardData {
 }
 
 // collectVPNInterfaceMetricsFromCache creates VPN metrics from cached WireGuard data
+// Optimized: Collects all latency measurements in a single batch, then processes interfaces in parallel
 func (c *WSMetricsCollector) collectVPNInterfaceMetricsFromCache(ctx context.Context) []*VPNInterfaceMetric {
 	if c.cachedWgData == nil {
 		return nil
 	}
 
-	var metrics []*VPNInterfaceMetric
-	for _, iface := range c.cachedWgData.Interfaces {
-		interfaceMetric := c.createInterfaceMetricFromCache(iface)
-		metrics = append(metrics, interfaceMetric)
+	// Phase 1: Collect all latency measurements in a single parallel batch
+	latencyMap := c.collectAllLatenciesBatch(c.cachedWgData.Interfaces)
+
+	// Phase 2: Process interfaces in parallel using the pre-collected latency data
+	metrics := make([]*VPNInterfaceMetric, len(c.cachedWgData.Interfaces))
+	var wg sync.WaitGroup
+	semaphore := make(chan struct{}, 20) // Limit concurrent processing
+
+	for i, iface := range c.cachedWgData.Interfaces {
+		wg.Add(1)
+		go func(idx int, ifaceData WireGuardInterfaceData) {
+			defer wg.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			metrics[idx] = c.createInterfaceMetricFromCacheWithLatency(ifaceData, latencyMap)
+		}(i, iface)
 	}
 
-	return metrics
+	wg.Wait()
+
+	// Filter out nil entries
+	var result []*VPNInterfaceMetric
+	for _, m := range metrics {
+		if m != nil {
+			result = append(result, m)
+		}
+	}
+
+	return result
+}
+
+// LatencyKey uniquely identifies a peer for latency lookup
+type LatencyKey struct {
+	InterfaceName string
+	PeerIndex     int
+}
+
+// collectAllLatenciesBatch collects all latency measurements in a single parallel batch
+// This avoids the per-interface 3-second timeout by doing all pings at once
+func (c *WSMetricsCollector) collectAllLatenciesBatch(interfaces []WireGuardInterfaceData) map[LatencyKey]float64 {
+	type latencyJob struct {
+		key       LatencyKey
+		namespace string // For namespace interfaces
+		allowedIP string // For regular peers
+		endpoint  string // For regular peers
+		isNS      bool   // Whether this is a namespace ping
+	}
+
+	// Collect all jobs
+	var jobs []latencyJob
+	for _, iface := range interfaces {
+		for peerIdx, peer := range iface.Peers {
+			if !peer.IsActive || peer.AllowedIPs == "" || peer.AllowedIPs == "(none)" {
+				continue
+			}
+
+			key := LatencyKey{InterfaceName: iface.Name, PeerIndex: peerIdx}
+
+			// Check if this is a namespace interface (format: IF@ns-NAME)
+			if strings.Contains(iface.Name, "@ns-") {
+				parts := strings.SplitN(iface.Name, "@", 2)
+				if len(parts) == 2 {
+					jobs = append(jobs, latencyJob{
+						key:       key,
+						namespace: parts[1],
+						isNS:      true,
+					})
+					continue
+				}
+			}
+
+			// Regular peer - ping endpoint
+			jobs = append(jobs, latencyJob{
+				key:       key,
+				allowedIP: peer.AllowedIPs,
+				endpoint:  peer.Endpoint,
+				isNS:      false,
+			})
+		}
+	}
+
+	if len(jobs) == 0 {
+		return make(map[LatencyKey]float64)
+	}
+
+	// Execute all pings in parallel with single global timeout
+	results := make(map[LatencyKey]float64)
+	resultsMu := sync.Mutex{}
+	resultChan := make(chan struct {
+		key     LatencyKey
+		latency float64
+	}, len(jobs))
+
+	semaphore := make(chan struct{}, 30) // Allow more concurrent pings
+	var wg sync.WaitGroup
+
+	for _, job := range jobs {
+		wg.Add(1)
+		go func(j latencyJob) {
+			defer wg.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			var latency float64
+			if j.isNS {
+				latency = c.collectNamespaceLatency(j.namespace)
+			} else {
+				latency = c.collectPeerLatencyWithEndpoint(j.allowedIP, j.endpoint)
+			}
+
+			if latency > 0 {
+				resultChan <- struct {
+					key     LatencyKey
+					latency float64
+				}{key: j.key, latency: latency}
+			}
+		}(job)
+	}
+
+	// Wait with global timeout
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	// Global 2-second timeout for ALL pings combined
+	// With 30 parallel workers and 800ms individual timeouts, this should capture most results
+	timeout := time.After(2 * time.Second)
+
+	// Collect results until done or timeout
+collectLoop:
+	for {
+		select {
+		case result := <-resultChan:
+			resultsMu.Lock()
+			results[result.key] = result.latency
+			resultsMu.Unlock()
+		case <-done:
+			// Drain remaining results
+			close(resultChan)
+			for result := range resultChan {
+				resultsMu.Lock()
+				results[result.key] = result.latency
+				resultsMu.Unlock()
+			}
+			break collectLoop
+		case <-timeout:
+			break collectLoop
+		}
+	}
+
+	return results
+}
+
+// createInterfaceMetricFromCacheWithLatency creates interface metrics using pre-collected latency data
+func (c *WSMetricsCollector) createInterfaceMetricFromCacheWithLatency(iface WireGuardInterfaceData, latencyMap map[LatencyKey]float64) *VPNInterfaceMetric {
+	totalPeers := len(iface.Peers)
+	activePeers := 0
+	var totalRxBytes, totalTxBytes uint64
+	var lastHandshake time.Time
+	var totalLatency float64
+	var latencyCount int
+
+	// Convert cached peers to VPNPeerMetric format
+	peers := make([]VPNPeerMetric, 0, len(iface.Peers))
+
+	for peerIdx, cachedPeer := range iface.Peers {
+		peer := VPNPeerMetric{
+			InterfaceName: iface.Name,
+			PeerPublicKey: cachedPeer.PublicKey,
+			PeerEndpoint:  cachedPeer.Endpoint,
+			AllowedIPs:    cachedPeer.AllowedIPs,
+			BytesReceived: cachedPeer.RxBytes,
+			BytesSent:     cachedPeer.TxBytes,
+			IsActive:      cachedPeer.IsActive,
+		}
+
+		if cachedPeer.HandshakeTime > 0 {
+			peer.LastHandshake = time.Unix(cachedPeer.HandshakeTime, 0)
+			peer.HandshakeAgo = c.formatHandshakeAgo(peer.LastHandshake)
+		}
+
+		if peer.IsActive {
+			peer.Status = "active"
+			activePeers++
+
+			// Use pre-collected latency from batch
+			key := LatencyKey{InterfaceName: iface.Name, PeerIndex: peerIdx}
+			if latency, ok := latencyMap[key]; ok && latency > 0 {
+				peer.LatencyMs = latency
+				totalLatency += latency
+				latencyCount++
+			}
+		} else {
+			peer.Status = "inactive"
+		}
+
+		totalRxBytes += peer.BytesReceived
+		totalTxBytes += peer.BytesSent
+		if peer.LastHandshake.After(lastHandshake) {
+			lastHandshake = peer.LastHandshake
+		}
+
+		peers = append(peers, peer)
+	}
+
+	// Get real traffic data from /proc/net/dev for this interface
+	interfaceTrafficRx, interfaceTrafficTx := c.getInterfaceTrafficBytes(iface.Name)
+
+	// Use interface traffic if peer traffic is minimal
+	if totalRxBytes < interfaceTrafficRx || totalTxBytes < interfaceTrafficTx {
+		totalRxBytes = interfaceTrafficRx
+		totalTxBytes = interfaceTrafficTx
+	}
+
+	// Calculate average latency
+	avgLatency := 0.0
+	if latencyCount > 0 {
+		avgLatency = totalLatency / float64(latencyCount)
+	}
+
+	// Calculate packet loss for this specific interface
+	interfacePacketLoss := c.getInterfacePacketLoss(iface.Name)
+
+	return &VPNInterfaceMetric{
+		InterfaceName:     iface.Name,
+		InterfaceType:     "wireguard",
+		Status:            "active",
+		ConnectedPeers:    activePeers,
+		TotalPeers:        totalPeers,
+		BytesReceived:     totalRxBytes,
+		BytesSent:         totalTxBytes,
+		LastHandshake:     lastHandshake,
+		ThroughputMbps:    0.0,
+		LatencyMs:         avgLatency,
+		PacketLossPercent: interfacePacketLoss,
+		Peers:             peers,
+	}
 }
 
 // createInterfaceMetricFromCache creates interface metrics from cached data

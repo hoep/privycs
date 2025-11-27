@@ -392,55 +392,14 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					// Continue with other peers rather than failing entirely
 				}
 
-				// ALSO write to peer_traffic_metrics for analytics aggregation
-				// This is the source table for peer_traffic_metrics_1min used by analytics
-				peerEndpoint := getDBStringValue(peerData, "peer_endpoint", "")
-				lastHandshakeTimestamp := calculateLastHandshakeTimestamp(metric.Timestamp, handshakeSecondsAgo)
-
-				// Determine if peer is connected (handshake within 3 minutes)
-				isConnected := handshakeSecondsAgo > 0 && handshakeSecondsAgo < 180
-
-				// Extract IP from endpoint (remove port if present)
-				// Handles both IPv4 (IP:PORT) and IPv6 ([IP]:PORT) formats
-				var connectedIP interface{} = nil
-				if peerEndpoint != "" && peerEndpoint != "(none)" && peerEndpoint != "none" {
-					// Check for IPv6 format: [IP]:PORT
-					if strings.HasPrefix(peerEndpoint, "[") {
-						// IPv6 format: extract IP between brackets
-						if closeBracket := strings.Index(peerEndpoint, "]"); closeBracket > 1 {
-							connectedIP = peerEndpoint[1:closeBracket] // Remove [ and ]
-						}
-					} else {
-						// IPv4 format: IP:PORT - extract just the IP
-						if colonIdx := strings.LastIndex(peerEndpoint, ":"); colonIdx > 0 {
-							connectedIP = peerEndpoint[:colonIdx]
-						} else {
-							connectedIP = peerEndpoint
-						}
-					}
-				}
-
-				_, ptmErr := dmw.connectionPool.GetDB().Exec(`
-					INSERT INTO peer_traffic_metrics (
-						agent_id, interface_name, peer_public_key, timestamp,
-						rx_bytes, tx_bytes, connected_ip, last_handshake, is_connected
-					) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-				`,
-					agentID,
-					interfaceName,
-					peerPublicKey,
-					metric.Timestamp,
-					peerRxBytes,
-					peerTxBytes,
-					connectedIP,
-					lastHandshakeTimestamp,
-					isConnected)
-
-				if ptmErr != nil {
-					log.Printf("ERROR: Failed to write peer_traffic_metrics for %s: %v", peerPublicKey[:8], ptmErr)
-				}
+				// NOTE: peer_traffic_metrics is written by handlePeerTraffic() in websocket_special_handlers.go
+				// Do NOT write here to avoid duplicate records that cause phantom data in analytics
+				// (interleaved timestamps trigger false counter reset detection in aggregation functions)
 
 				// UPDATE wireguard_peers table with live endpoint, last_handshake, and is_connected data
+				peerEndpoint := getDBStringValue(peerData, "peer_endpoint", "")
+				lastHandshakeTimestamp := calculateLastHandshakeTimestamp(metric.Timestamp, handshakeSecondsAgo)
+				isConnected := handshakeSecondsAgo > 0 && handshakeSecondsAgo < 180
 
 				// Skip invalid endpoint values like "(none)" or empty strings
 				// IMPORTANT: Never overwrite existing endpoints with empty values

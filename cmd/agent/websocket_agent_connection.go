@@ -47,10 +47,10 @@ func (w *WebSocketAgent) connect() error {
 		},
 	}
 
-	// Create dialer with TLS config
+	// Create dialer with TLS config - shorter timeout for faster reconnection on failures
 	dialer := &websocket.Dialer{
 		TLSClientConfig:  tlsConfig,
-		HandshakeTimeout: 45 * time.Second,
+		HandshakeTimeout: 10 * time.Second,
 	}
 
 	logger.Info("connect() - Dialing WebSocket...")

@@ -92,10 +92,20 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	// Safe substring for logging - avoid panic on short/empty public key
+	pubKeyPreview := req.PublicKey
+	if len(pubKeyPreview) > 12 {
+		pubKeyPreview = pubKeyPreview[:12]
+	}
 	log.Printf("[DEBUG] Add peer request: interface_id=%d, peer_name=%s, public_key=%s, ipv4=%s, ipv6=%s, user_id=%v",
-		interfaceID, req.PeerName, req.PublicKey[:12], req.WgInterfaceIP, req.WgInterfaceIPv6, req.UserID)
+		interfaceID, req.PeerName, pubKeyPreview, req.WgInterfaceIP, req.WgInterfaceIPv6, req.UserID)
 
-	if err := g.validateAddPeerRequest(&req); err != nil {
+	// Check interface role for provider-specific validation
+	var interfaceRoleForValidation sql.NullString
+	_ = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRoleForValidation)
+	isVPNProvider := interfaceRoleForValidation.Valid && interfaceRoleForValidation.String == "overlay_providers"
+
+	if err := g.validateAddPeerRequest(&req, isVPNProvider); err != nil {
 		log.Printf("[ERROR] Validation failed: %v", err)
 		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusBadRequest)
 		return
@@ -133,6 +143,11 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	peerID, err := g.insertPeerToDB(ctx, interfaceID, &req, allowedIPs, privateKeyEncrypted, presharedKeyEncrypted)
 	if err != nil {
 		log.Printf("[ERROR] Database insert failed: %v", err)
+		// Check for duplicate key constraint violation
+		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique constraint") {
+			http.Error(w, `{"error":"a peer with this public key already exists on this interface"}`, http.StatusConflict)
+			return
+		}
 		http.Error(w, fmt.Sprintf(`{"error":"database error: %v"}`, err), http.StatusInternalServerError)
 		return
 	}
@@ -196,7 +211,8 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 }
 
 // validateAddPeerRequest validates the peer creation request
-func (g *Gateway) validateAddPeerRequest(req *AddPeerRequest) error {
+// isVPNProvider indicates if this is for an overlay_providers interface (VPN exit point)
+func (g *Gateway) validateAddPeerRequest(req *AddPeerRequest, isVPNProvider bool) error {
 	if req.PublicKey == "" {
 		return fmt.Errorf("public_key is required")
 	}
@@ -205,17 +221,29 @@ func (g *Gateway) validateAddPeerRequest(req *AddPeerRequest) error {
 		return fmt.Errorf("invalid public key format (must be 44 characters base64)")
 	}
 
-	if req.WgInterfaceIP == "" {
-		return fmt.Errorf("wg_interface_ip is required")
-	}
+	// VPN Provider peers (exit points) have different requirements:
+	// - wg_interface_ip is optional (tunnel IP from provider's .conf)
+	// - tunnel_type is not used (always full tunnel for exit routing)
+	// - endpoint is REQUIRED (provider's server address)
+	if isVPNProvider {
+		if req.Endpoint == "" {
+			return fmt.Errorf("endpoint is required for VPN provider peers")
+		}
+		// Don't require wg_interface_ip, tunnel_type, or networks for provider peers
+	} else {
+		// Regular client peers require wg_interface_ip and tunnel_type
+		if req.WgInterfaceIP == "" {
+			return fmt.Errorf("wg_interface_ip is required")
+		}
 
-	if req.TunnelType != "full" && req.TunnelType != "split" {
-		return fmt.Errorf("tunnel_type must be 'full' or 'split'")
-	}
+		if req.TunnelType != "full" && req.TunnelType != "split" {
+			return fmt.Errorf("tunnel_type must be 'full' or 'split'")
+		}
 
-	if req.TunnelType == "split" {
-		if req.ServerNetworks == "" && req.PeerNetworks == "" {
-			return fmt.Errorf("server_networks or peer_networks required for split tunnel")
+		if req.TunnelType == "split" {
+			if req.ServerNetworks == "" && req.PeerNetworks == "" {
+				return fmt.Errorf("server_networks or peer_networks required for split tunnel")
+			}
 		}
 	}
 

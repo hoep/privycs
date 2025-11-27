@@ -365,7 +365,7 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 	// Update WireGuard cache
 	c.updateWireGuardCache()
 
-	// Collect VPN metrics from cache
+	// Collect VPN metrics from cache (parallel with batched latency collection)
 	vpnMetrics := c.collectVPNInterfaceMetricsFromCache(ctx)
 
 	if len(vpnMetrics) == 0 {

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -108,6 +110,12 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// For remove operations, collect peer info BEFORE deletion for namespace cleanup
+	var peersToDelete []PeerDeleteInfo
+	if request.Type == usecases.BulkPeerOperationRemove {
+		peersToDelete = g.collectPeerInfoForDeletion(ctx, db, request.Peers)
+	}
+
 	// Create use case and execute bulk operation
 	bulkUseCase := usecases.NewBulkPeerOperationUseCase(db)
 	result, err := bulkUseCase.Execute(ctx, &request)
@@ -120,6 +128,11 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 	// Log operation result
 	log.Printf("Bulk peer operation completed (interface_id=%d, type=%s, total=%d, success=%d, failed=%d, duration=%dms)",
 		interfaceID, request.Type, result.TotalCount, result.SuccessCount, result.FailureCount, result.DurationMs)
+
+	// For remove operations, cleanup namespaces via WebSocket command to agent
+	if request.Type == usecases.BulkPeerOperationRemove && len(peersToDelete) > 0 {
+		g.cleanupNamespacesViaAgent(ctx, db, interfaceID, peersToDelete)
+	}
 
 	// Return result
 	w.Header().Set("Content-Type", "application/json")
@@ -194,5 +207,113 @@ func (g *Gateway) HandleGetBulkOperationProgress(w http.ResponseWriter, r *http.
 	w.WriteHeader(http.StatusNotImplemented)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("Failed to encode progress response: %v", err)
+	}
+}
+
+// PeerDeleteInfo holds information needed for namespace cleanup
+type PeerDeleteInfo struct {
+	PeerID   int
+	PeerName string
+}
+
+// collectPeerInfoForDeletion collects peer names and IDs before they are deleted from DB
+func (g *Gateway) collectPeerInfoForDeletion(ctx context.Context, db interface{}, peers []usecases.PeerOperationItem) []PeerDeleteInfo {
+	var peerInfo []PeerDeleteInfo
+
+	type querier interface {
+		QueryRowContext(ctx context.Context, query string, args ...interface{}) interface {
+			Scan(dest ...interface{}) error
+		}
+	}
+
+	dbQuery, ok := db.(querier)
+	if !ok {
+		log.Printf("[BULK] Failed to get database querier for peer info collection")
+		return peerInfo
+	}
+
+	for _, peer := range peers {
+		if peer.ID == nil {
+			continue
+		}
+
+		var peerName string
+		err := dbQuery.QueryRowContext(ctx, `SELECT peer_name FROM wireguard_peers WHERE id = $1`, *peer.ID).Scan(&peerName)
+		if err != nil {
+			continue
+		}
+
+		if peerName != "" {
+			peerInfo = append(peerInfo, PeerDeleteInfo{
+				PeerID:   *peer.ID,
+				PeerName: peerName,
+			})
+		}
+	}
+
+	return peerInfo
+}
+
+// cleanupNamespacesViaAgent sends namespace cleanup commands to the agent
+func (g *Gateway) cleanupNamespacesViaAgent(ctx context.Context, db interface{}, interfaceID int, peerInfos []PeerDeleteInfo) {
+	// Get agent ID for this interface
+	type querier interface {
+		QueryRowContext(ctx context.Context, query string, args ...interface{}) interface {
+			Scan(dest ...interface{}) error
+		}
+	}
+
+	dbQuery, ok := db.(querier)
+	if !ok {
+		log.Printf("[BULK] Failed to get database querier for namespace cleanup")
+		return
+	}
+
+	var agentID string
+	err := dbQuery.QueryRowContext(ctx, `SELECT agent_id FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&agentID)
+	if err != nil {
+		log.Printf("[BULK] Failed to get agent ID for interface %d: %v", interfaceID, err)
+		return
+	}
+
+	if agentID == "" {
+		log.Printf("[BULK] No agent ID found for interface %d", interfaceID)
+		return
+	}
+
+	// Create namespace manager and delete namespaces via WebSocket commands to agent
+	getDB := func() *sql.DB { return g.dbManager.GetDB() }
+	namespaceManager := NewOverlayNamespaceManager(getDB, g)
+
+	for _, info := range peerInfos {
+		log.Printf("[BULK] Cleaning up namespace ns-%s (peer_id=%d) via agent %s", info.PeerName, info.PeerID, agentID)
+		if err := namespaceManager.DeleteNamespaceViaAgent(ctx, agentID, info.PeerName, info.PeerID); err != nil {
+			log.Printf("[BULK] Failed to delete namespace for peer %s: %v", info.PeerName, err)
+		} else {
+			log.Printf("[BULK] Successfully deleted namespace ns-%s", info.PeerName)
+		}
+
+		// Also delete any ghost overlay interface entries from database (cleanup for old entries)
+		g.cleanupOverlayInterface(info.PeerName)
+	}
+}
+
+// cleanupOverlayInterface removes overlay interface entries from the database
+// These are created when VPN exit points are activated and should be deleted when the peer is deleted
+func (g *Gateway) cleanupOverlayInterface(peerName string) {
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return
+	}
+
+	result, err := db.Exec(`DELETE FROM wireguard_interfaces WHERE interface_name = $1 AND interface_role = 'overlay'`, peerName)
+	if err != nil {
+		log.Printf("[BULK] Failed to delete overlay interface %s: %v", peerName, err)
+		return
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected > 0 {
+		log.Printf("[BULK] Deleted overlay interface entry for %s", peerName)
 	}
 }

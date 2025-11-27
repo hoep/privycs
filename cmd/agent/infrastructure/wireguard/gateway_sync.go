@@ -3,6 +3,7 @@ package wireguard
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -158,6 +159,12 @@ func (m *WireGuardMonitor) syncAllInterfaces() error {
 	for _, configFile := range configFiles {
 		interfaceName := strings.TrimSuffix(filepath.Base(configFile), ".conf")
 
+		// Skip namespace configs - these are VPN exit point interfaces managed via overlay_providers
+		// They should NOT be synced as separate interfaces
+		if m.isNamespaceConfig(interfaceName) {
+			continue
+		}
+
 		// Parse configuration file
 		iface, err := m.parseConfigFile(configFile)
 		if err != nil {
@@ -232,4 +239,30 @@ func (m *WireGuardMonitor) mergeRuntimeStats(iface *Interface) {
 			}
 		}
 	}
+}
+
+// isNamespaceConfig checks if an interface belongs to a network namespace
+// These configs are VPN exit point interfaces and should not be synced as separate interfaces
+func (m *WireGuardMonitor) isNamespaceConfig(interfaceName string) bool {
+	// Check if a namespace with this name exists (ns-{interfaceName})
+	namespaceName := "ns-" + interfaceName
+
+	// Check if namespace exists by trying to list it
+	cmd := exec.Command("ip", "netns", "list")
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+
+	// Check if our namespace is in the list
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		// Format: "ns-NAME (id: X)" or just "ns-NAME"
+		parts := strings.Fields(line)
+		if len(parts) > 0 && parts[0] == namespaceName {
+			return true
+		}
+	}
+
+	return false
 }

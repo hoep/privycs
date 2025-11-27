@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"os/exec"
 	"sync"
 	"time"
 )
@@ -272,20 +271,11 @@ func (uc *BulkPeerOperationUseCase) addPeer(ctx context.Context, interfaceID int
 	return &peerID, nil
 }
 
-// removePeer removes a peer from the interface and cleans up associated namespace
+// removePeer removes a peer from the interface
+// Note: Namespace cleanup is handled by the Gateway via Agent commands (not local execution)
 func (uc *BulkPeerOperationUseCase) removePeer(ctx context.Context, peerID *int) error {
 	if peerID == nil {
 		return fmt.Errorf("peer_id is required for remove operation")
-	}
-
-	// First, get the peer_name to clean up the namespace
-	var peerName string
-	err := uc.db.QueryRowContext(ctx, `SELECT peer_name FROM wireguard_peers WHERE id = $1`, *peerID).Scan(&peerName)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return fmt.Errorf("peer not found (id=%d)", *peerID)
-		}
-		return fmt.Errorf("failed to get peer name: %w", err)
 	}
 
 	// Delete from database
@@ -304,92 +294,9 @@ func (uc *BulkPeerOperationUseCase) removePeer(ctx context.Context, peerID *int)
 		return fmt.Errorf("peer not found (id=%d)", *peerID)
 	}
 
-	// Clean up namespace if it exists (for VPN exit point peers)
-	if peerName != "" {
-		namespaceName := "ns-" + peerName
-		uc.cleanupNamespace(namespaceName)
-	}
-
 	return nil
 }
 
-// cleanupNamespace removes a network namespace if it exists
-func (uc *BulkPeerOperationUseCase) cleanupNamespace(namespaceName string) {
-	// Check if namespace exists
-	checkCmd := exec.Command("sudo", "ip", "netns", "list")
-	output, err := checkCmd.Output()
-	if err != nil {
-		log.Printf("[BULK] Failed to list namespaces: %v", err)
-		return
-	}
-
-	// Check if our namespace is in the list
-	if !containsNamespace(string(output), namespaceName) {
-		return // Namespace doesn't exist, nothing to clean up
-	}
-
-	// Delete the namespace
-	deleteCmd := exec.Command("sudo", "ip", "netns", "delete", namespaceName)
-	if err := deleteCmd.Run(); err != nil {
-		log.Printf("[BULK] Failed to delete namespace %s: %v", namespaceName, err)
-	} else {
-		log.Printf("[BULK] Successfully deleted namespace %s", namespaceName)
-	}
-}
-
-// containsNamespace checks if a namespace name exists in the ip netns list output
-func containsNamespace(output, namespaceName string) bool {
-	// ip netns list output format: "ns-name (id: X)" or just "ns-name"
-	lines := splitLines(output)
-	for _, line := range lines {
-		// Extract namespace name (before space or end of line)
-		parts := splitBySpace(line)
-		if len(parts) > 0 && parts[0] == namespaceName {
-			return true
-		}
-	}
-	return false
-}
-
-// splitLines splits a string by newlines
-func splitLines(s string) []string {
-	var lines []string
-	start := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\n' {
-			if i > start {
-				lines = append(lines, s[start:i])
-			}
-			start = i + 1
-		}
-	}
-	if start < len(s) {
-		lines = append(lines, s[start:])
-	}
-	return lines
-}
-
-// splitBySpace splits a string by spaces
-func splitBySpace(s string) []string {
-	var parts []string
-	start := -1
-	for i := 0; i < len(s); i++ {
-		if s[i] == ' ' || s[i] == '\t' {
-			if start >= 0 {
-				parts = append(parts, s[start:i])
-				start = -1
-			}
-		} else {
-			if start < 0 {
-				start = i
-			}
-		}
-	}
-	if start >= 0 {
-		parts = append(parts, s[start:])
-	}
-	return parts
-}
 
 // updatePeer updates an existing peer
 func (uc *BulkPeerOperationUseCase) updatePeer(ctx context.Context, peer PeerOperationItem) error {

@@ -1739,16 +1739,31 @@ const getModeDisplay = (iface: WireGuardInterface) => {
 // Lifecycle hooks
 let unsubscribeWebSocket: (() => void) | null = null
 
+// Auto-refresh interval (30 seconds)
+const AUTO_REFRESH_INTERVAL = 30000
+let refreshIntervalId: ReturnType<typeof setInterval> | null = null
+
 onMounted(async () => {
   loadInterfaces()
 
   // Listen for interface status updates (WebSocket managed globally by App.vue)
   unsubscribeWebSocket = on('interface_status_update', handleInterfaceStatusUpdate)
+
+  // Start auto-refresh interval
+  refreshIntervalId = setInterval(() => {
+    loadInterfaces()
+  }, AUTO_REFRESH_INTERVAL)
 })
 
 onUnmounted(() => {
   if (unsubscribeWebSocket) {
     unsubscribeWebSocket()
+  }
+
+  // Clear auto-refresh interval
+  if (refreshIntervalId) {
+    clearInterval(refreshIntervalId)
+    refreshIntervalId = null
   }
 })
 </script>

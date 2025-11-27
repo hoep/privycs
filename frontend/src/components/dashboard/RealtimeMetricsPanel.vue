@@ -598,6 +598,14 @@ async function loadHistoricalData() {
           throughputHistory.value.push(bytesPerSecond)
         }
       })
+
+      // Initialize previous values for trend calculation from historical data
+      if (vpnLatencyHistory.value.length > 0) {
+        previousVpnLatency.value = vpnLatencyHistory.value[vpnLatencyHistory.value.length - 1]
+      }
+      if (vpnThroughputHistory.value.length > 0) {
+        previousVpnThroughput.value = vpnThroughputHistory.value[vpnThroughputHistory.value.length - 1]
+      }
     }
 
     isHistoricalDataLoaded.value = true
@@ -893,13 +901,8 @@ const vpnThroughputTrend = computed(() => {
   // Avoid division by zero
   if (previous === 0) return null
 
-  // Only show trend if there's a meaningful change (more than 5%)
-  const percentChange = Math.abs(((current - previous) / previous) * 100)
-  if (percentChange < 5) return null
-
   return {
-    direction: current > previous ? 'up' : 'down',
-    change: percentChange.toFixed(1)
+    direction: current > previous ? 'up' : 'down'
   }
 })
 
@@ -913,13 +916,8 @@ const vpnLatencyTrend = computed(() => {
   // Avoid division by zero
   if (previous === 0) return null
 
-  // Only show trend if there's a meaningful change (more than 10%)
-  const percentChange = Math.abs(((current - previous) / previous) * 100)
-  if (percentChange < 10) return null
-
   return {
-    direction: current < previous ? 'down' : 'up', // down is good for latency
-    change: percentChange.toFixed(1)
+    direction: current < previous ? 'down' : 'up' // down is good for latency
   }
 })
 

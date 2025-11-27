@@ -261,33 +261,53 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 		args = []interface{}{startTime}
 		}
 	} else {
-		// AGGREGATED TABLE: Just SUM() the deltas directly
+		// AGGREGATED TABLE: Contains cumulative values - use max-min delta calculation per peer
 		if peerID != nil {
 			query = `
+				WITH peer_deltas AS (
+					SELECT
+						p.id,
+						(MAX(ptm.rx_bytes) - MIN(ptm.rx_bytes)) as rx_delta,
+						(MAX(ptm.tx_bytes) - MIN(ptm.tx_bytes)) as tx_delta,
+						(array_agg(ptm.is_connected ORDER BY ptm.` + timeColumn + ` DESC))[1] as is_connected,
+						MAX(ptm.last_handshake) as last_handshake
+					FROM ` + tableName + ` ptm
+					INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+					WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+					GROUP BY p.id
+				)
 				SELECT
-					COALESCE(SUM(ptm.rx_bytes + ptm.tx_bytes), 0) as total_traffic,
-					COUNT(DISTINCT CASE WHEN ptm.is_connected THEN p.id END) as active_count,
-					COALESCE(AVG(CASE WHEN ptm.is_connected THEN EXTRACT(EPOCH FROM (NOW() - ptm.last_handshake)) END), 0) as avg_handshake,
-					COALESCE(AVG(CASE WHEN ptm.is_connected THEN 100.0 ELSE 0.0 END), 0) as stability,
-					COALESCE(SUM(ptm.rx_bytes), 0) as total_rx,
-					COALESCE(SUM(ptm.tx_bytes), 0) as total_tx
-				FROM ` + tableName + ` ptm
-				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
-				WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+					COALESCE(SUM(rx_delta + tx_delta), 0) as total_traffic,
+					COUNT(DISTINCT CASE WHEN is_connected THEN id END) as active_count,
+					COALESCE(AVG(CASE WHEN is_connected THEN EXTRACT(EPOCH FROM (NOW() - last_handshake)) END), 0) as avg_handshake,
+					COALESCE(AVG(CASE WHEN is_connected THEN 100.0 ELSE 0.0 END), 0) as stability,
+					COALESCE(SUM(rx_delta), 0) as total_rx,
+					COALESCE(SUM(tx_delta), 0) as total_tx
+				FROM peer_deltas
 			`
 			args = []interface{}{startTime, *peerID}
 		} else {
 			query = `
+				WITH peer_deltas AS (
+					SELECT
+						p.id,
+						(MAX(ptm.rx_bytes) - MIN(ptm.rx_bytes)) as rx_delta,
+						(MAX(ptm.tx_bytes) - MIN(ptm.tx_bytes)) as tx_delta,
+						(array_agg(ptm.is_connected ORDER BY ptm.` + timeColumn + ` DESC))[1] as is_connected,
+						MAX(ptm.last_handshake) as last_handshake
+					FROM ` + tableName + ` ptm
+					INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+					WHERE ptm.` + timeColumn + ` >= $1
+					GROUP BY p.id
+				)
 				SELECT
-					COALESCE(SUM(ptm.rx_bytes + ptm.tx_bytes), 0) as total_traffic,
-					COUNT(DISTINCT CASE WHEN ptm.is_connected THEN p.id END) as active_count,
-					COALESCE(AVG(CASE WHEN ptm.is_connected THEN EXTRACT(EPOCH FROM (NOW() - ptm.last_handshake)) END), 0) as avg_handshake,
-					COALESCE(AVG(CASE WHEN ptm.is_connected THEN 100.0 ELSE 0.0 END), 0) as stability,
-					COALESCE(SUM(ptm.rx_bytes), 0) as total_rx,
-					COALESCE(SUM(ptm.tx_bytes), 0) as total_tx
-				FROM ` + tableName + ` ptm
-				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
-				WHERE ptm.` + timeColumn + ` >= $1
+					COALESCE(SUM(rx_delta + tx_delta), 0) as total_traffic,
+					COUNT(DISTINCT CASE WHEN is_connected THEN id END) as active_count,
+					COALESCE(AVG(CASE WHEN is_connected THEN EXTRACT(EPOCH FROM (NOW() - last_handshake)) END), 0) as avg_handshake,
+					COALESCE(AVG(CASE WHEN is_connected THEN 100.0 ELSE 0.0 END), 0) as stability,
+					COALESCE(SUM(rx_delta), 0) as total_rx,
+					COALESCE(SUM(tx_delta), 0) as total_tx
+				FROM peer_deltas
 			`
 			args = []interface{}{startTime}
 		}
@@ -376,31 +396,47 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 			args = []interface{}{startTime}
 		}
 	} else {
-		// AGGREGATED TABLE: Already contains deltas - just SUM() directly
+		// AGGREGATED TABLE: Contains cumulative values - use LAG() to calculate deltas per time bucket
 		if peerID != nil {
 			query = `
+				WITH time_totals AS (
+					SELECT
+						ptm.` + timeColumn + `,
+						SUM(ptm.rx_bytes) as total_rx,
+						SUM(ptm.tx_bytes) as total_tx
+					FROM ` + tableName + ` ptm
+					INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+					WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+					GROUP BY ptm.` + timeColumn + `
+					ORDER BY ptm.` + timeColumn + ` ASC
+				)
 				SELECT
-					ptm.` + timeColumn + `,
-					COALESCE(SUM(ptm.rx_bytes), 0) as rx_bytes,
-					COALESCE(SUM(ptm.tx_bytes), 0) as tx_bytes
-				FROM ` + tableName + ` ptm
-				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
-				WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
-				GROUP BY ptm.` + timeColumn + `
-				ORDER BY ptm.` + timeColumn + ` ASC
+					` + timeColumn + `,
+					GREATEST(COALESCE(total_rx - LAG(total_rx) OVER (ORDER BY ` + timeColumn + `), 0), 0) as rx_bytes,
+					GREATEST(COALESCE(total_tx - LAG(total_tx) OVER (ORDER BY ` + timeColumn + `), 0), 0) as tx_bytes
+				FROM time_totals
+				ORDER BY ` + timeColumn + ` ASC
 			`
 			args = []interface{}{startTime, *peerID}
 		} else {
 			query = `
+				WITH time_totals AS (
+					SELECT
+						ptm.` + timeColumn + `,
+						SUM(ptm.rx_bytes) as total_rx,
+						SUM(ptm.tx_bytes) as total_tx
+					FROM ` + tableName + ` ptm
+					INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+					WHERE ptm.` + timeColumn + ` >= $1
+					GROUP BY ptm.` + timeColumn + `
+					ORDER BY ptm.` + timeColumn + ` ASC
+				)
 				SELECT
-					ptm.` + timeColumn + `,
-					COALESCE(SUM(ptm.rx_bytes), 0) as rx_bytes,
-					COALESCE(SUM(ptm.tx_bytes), 0) as tx_bytes
-				FROM ` + tableName + ` ptm
-				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
-				WHERE ptm.` + timeColumn + ` >= $1
-				GROUP BY ptm.` + timeColumn + `
-				ORDER BY ptm.` + timeColumn + ` ASC
+					` + timeColumn + `,
+					GREATEST(COALESCE(total_rx - LAG(total_rx) OVER (ORDER BY ` + timeColumn + `), 0), 0) as rx_bytes,
+					GREATEST(COALESCE(total_tx - LAG(total_tx) OVER (ORDER BY ` + timeColumn + `), 0), 0) as tx_bytes
+				FROM time_totals
+				ORDER BY ` + timeColumn + ` ASC
 			`
 			args = []interface{}{startTime}
 		}

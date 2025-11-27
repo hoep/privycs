@@ -88,7 +88,7 @@
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
-            Clients
+            Standard Clients
             <span class="ml-2 rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300">{{ clientPeersCount }}</span>
           </button>
           <button
@@ -252,19 +252,6 @@
             </button>
           </nav>
 
-          <!-- Search -->
-          <div class="relative">
-            <input
-              type="text"
-              v-model="filters.search"
-              placeholder="Search peers..."
-              class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface dark:bg-gray-800 dark:text-white"
-            />
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
-            </div>
-          </div>
-
           <!-- Interface Filter -->
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -322,6 +309,16 @@
               </MenuItems>
             </transition>
           </Menu>
+        </div>
+        <!-- Search -->
+        <div class="relative">
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+          <input
+            v-model="filters.search"
+            type="text"
+            placeholder="Search peers..."
+            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+          />
         </div>
       </div>
 
@@ -767,18 +764,76 @@
                 <GlobeAltIcon class="h-5 w-5" />
               </button>
             </nav>
-          </div>
-          <!-- Search -->
-          <div class="relative">
-            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-            <input
-              v-model="exitPointSearch"
-              type="text"
-              placeholder="Search exit points..."
-              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
-            />
-          </div>
+
+          <!-- Interface Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+              {{ exitPointsFilters.interface !== 'all' ? exitPointsFilters.interface : 'All Interfaces' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="exitPointsFilters.interface = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      All Interfaces
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-for="iface in availableExitPointInterfaces" :key="iface" v-slot="{ active }">
+                    <button @click="exitPointsFilters.interface = iface" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      {{ iface }}
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <!-- Status Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+              {{ exitPointsFilters.status !== 'all' ? exitPointsFilters.status.charAt(0).toUpperCase() + exitPointsFilters.status.slice(1) : 'All Status' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="exitPointsFilters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      All Status
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="exitPointsFilters.status = 'connected'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      Connected
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="exitPointsFilters.status = 'disconnected'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <XCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      Disconnected
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
         </div>
+        <!-- Search -->
+        <div class="relative">
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+          <input
+            v-model="exitPointSearch"
+            type="text"
+            placeholder="Search exit points..."
+            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+          />
+        </div>
+      </div>
 
         <!-- Exit Points Table View -->
         <div v-if="exitPointsViewMode === 'table' && sortedExitPoints.length > 0" class="mt-8 pb-12">
@@ -788,6 +843,26 @@
                 <div>
                   <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Exit Points</h3>
                   <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ sortedExitPoints.length }} exit point(s) total</p>
+                </div>
+                <!-- Pagination Controls -->
+                <div v-if="exitPointsTotalPages > 1" class="flex items-center space-x-2">
+                  <button
+                    @click="exitPointsPage = Math.max(1, exitPointsPage - 1)"
+                    :disabled="exitPointsPage === 1"
+                    class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeftIcon class="h-5 w-5" />
+                  </button>
+                  <span class="text-sm text-gray-600 dark:text-gray-400">
+                    Page {{ exitPointsPage }} of {{ exitPointsTotalPages }}
+                  </span>
+                  <button
+                    @click="exitPointsPage = Math.min(exitPointsTotalPages, exitPointsPage + 1)"
+                    :disabled="exitPointsPage === exitPointsTotalPages"
+                    class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ChevronRightIcon class="h-5 w-5" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -801,9 +876,9 @@
                       <input
                         type="checkbox"
                         class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
-                        :checked="selectedExitPoints.length === sortedExitPoints.length && sortedExitPoints.length > 0"
-                        :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < sortedExitPoints.length"
-                        @change="selectedExitPoints.length === sortedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
+                        :checked="selectedExitPoints.length === paginatedExitPoints.length && paginatedExitPoints.length > 0"
+                        :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < paginatedExitPoints.length"
+                        @change="selectedExitPoints.length === paginatedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
                       />
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -858,7 +933,7 @@
                   </tr>
                 </thead>
                 <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                  <tr v-for="peer in sortedExitPoints" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <tr v-for="peer in paginatedExitPoints" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                     <!-- Checkbox Cell -->
                     <td class="relative px-7 sm:w-12 sm:px-6">
                       <input
@@ -947,9 +1022,29 @@
 
         <!-- Exit Points Card View -->
         <div v-else-if="exitPointsViewMode === 'cards' && sortedExitPoints.length > 0" class="mt-8 pb-12">
+          <!-- Pagination Controls for Cards View -->
+          <div v-if="exitPointsTotalPages > 1" class="flex items-center justify-end mb-4 space-x-2">
+            <button
+              @click="exitPointsPage = Math.max(1, exitPointsPage - 1)"
+              :disabled="exitPointsPage === 1"
+              class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ChevronLeftIcon class="h-5 w-5" />
+            </button>
+            <span class="text-sm text-gray-600 dark:text-gray-400">
+              Page {{ exitPointsPage }} of {{ exitPointsTotalPages }}
+            </span>
+            <button
+              @click="exitPointsPage = Math.min(exitPointsTotalPages, exitPointsPage + 1)"
+              :disabled="exitPointsPage === exitPointsTotalPages"
+              class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ChevronRightIcon class="h-5 w-5" />
+            </button>
+          </div>
           <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             <li
-              v-for="peer in sortedExitPoints"
+              v-for="peer in paginatedExitPoints"
               :key="peer.id"
               class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center shadow-xl border border-white/20 dark:border-gray-700/20 hover:shadow-2xl hover:scale-105 transition-all duration-300"
             >
@@ -1914,7 +2009,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
@@ -2008,8 +2103,14 @@ const activeTab = ref<'clients' | 'exitpoints' | 'geo' | 'templates'>('clients')
 const exitPointsViewMode = ref<'table' | 'cards' | 'geo'>('table')
 const exitPointSearch = ref('')
 
+// Exit Points Filters
+const exitPointsFilters = ref({
+  interface: 'all',
+  status: 'all'
+})
+
 // Exit Points Sorting (default: peer_name ascending)
-const exitPointSortColumn = ref<string | null>('peer_name')
+const exitPointSortColumn = ref<string | null>('latency_ms')
 const exitPointSortOrder = ref<'asc' | 'desc' | null>('asc')
 
 // Sorting (Clients tab)
@@ -2023,9 +2124,13 @@ const filters = ref({
   search: ''
 })
 
-// Pagination
+// Pagination - Standard Clients
 const peersPage = ref(1)
-const peersPerPage = ref(25)
+const peersPerPage = ref(20)
+
+// Pagination - VPN Exit Points
+const exitPointsPage = ref(1)
+const exitPointsPerPage = ref(20)
 
 // Modal state
 const modalOpen = ref(false)
@@ -2147,6 +2252,12 @@ const availableInterfaces = computed(() => {
   return Array.from(interfaceNames).sort()
 })
 
+// Computed: Available interfaces for exit points filter
+const availableExitPointInterfaces = computed(() => {
+  const interfaceNames = new Set(exitPointPeers.value.map(p => p.interface_name))
+  return Array.from(interfaceNames).sort()
+})
+
 // Computed: Available interfaces for modal select
 const availableInterfacesForSelect = computed(() => {
   return Array.isArray(interfaces.value) ? interfaces.value : []
@@ -2234,16 +2345,36 @@ const exitPointStats = computed(() => {
   return { total, connected, countries }
 })
 
-// Computed: Filtered exit points (with search)
+// Computed: Filtered exit points (with search and filters)
 const filteredExitPoints = computed(() => {
-  if (!exitPointSearch.value) return exitPointPeers.value
-  const search = exitPointSearch.value.toLowerCase()
-  return exitPointPeers.value.filter(peer =>
-    peer.peer_name?.toLowerCase().includes(search) ||
-    peer.provider_country_code?.toLowerCase().includes(search) ||
-    peer.provider_city?.toLowerCase().includes(search) ||
-    peer.endpoint?.toLowerCase().includes(search)
-  )
+  let result = exitPointPeers.value
+
+  // Apply interface filter
+  if (exitPointsFilters.value.interface !== 'all') {
+    result = result.filter(peer => peer.interface_name === exitPointsFilters.value.interface)
+  }
+
+  // Apply status filter
+  if (exitPointsFilters.value.status !== 'all') {
+    if (exitPointsFilters.value.status === 'connected') {
+      result = result.filter(peer => peer.is_connected)
+    } else if (exitPointsFilters.value.status === 'disconnected') {
+      result = result.filter(peer => !peer.is_connected)
+    }
+  }
+
+  // Apply search filter
+  if (exitPointSearch.value) {
+    const search = exitPointSearch.value.toLowerCase()
+    result = result.filter(peer =>
+      peer.peer_name?.toLowerCase().includes(search) ||
+      peer.provider_country_code?.toLowerCase().includes(search) ||
+      peer.provider_city?.toLowerCase().includes(search) ||
+      peer.endpoint?.toLowerCase().includes(search)
+    )
+  }
+
+  return result
 })
 
 // Computed: Sorted and filtered exit points
@@ -2280,6 +2411,18 @@ const sortedExitPoints = computed(() => {
   }
 
   return sorted
+})
+
+// Computed: Total pages for Exit Points
+const exitPointsTotalPages = computed(() => {
+  return Math.ceil(sortedExitPoints.value.length / exitPointsPerPage.value)
+})
+
+// Computed: Paginated exit points
+const paginatedExitPoints = computed(() => {
+  const start = (exitPointsPage.value - 1) * exitPointsPerPage.value
+  const end = start + exitPointsPerPage.value
+  return sortedExitPoints.value.slice(start, end)
 })
 
 // Computed: Filtered peers (for Clients tab - excludes overlay_providers)
@@ -3222,17 +3365,17 @@ const savePeer = async () => {
       ? formData.value.peer_networks.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
       : []
 
-    // Prepare peer data
+    // Prepare peer data - use optional chaining to handle null/undefined values
     const peerData: any = {
       peer_name: formData.value.peer_name,
       peer_type: formData.value.peer_type || 'other',
-      wg_interface_ip: formData.value.wg_interface_ip.trim() || null,
+      wg_interface_ip: formData.value.wg_interface_ip?.trim() || null,
       wg_interface_ipv6: formData.value.wg_interface_ipv6?.trim() || null,
       tunnel_type: formData.value.tunnel_type,
       allowed_ips: allowedIps,
-      peer_networks: formData.value.peer_networks.trim() || null,
-      server_networks: formData.value.server_networks.trim() || null,
-      endpoint: formData.value.endpoint.trim() || null,
+      peer_networks: formData.value.peer_networks?.trim() || null,
+      server_networks: formData.value.server_networks?.trim() || null,
+      endpoint: formData.value.endpoint?.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       user_id: formData.value.user_id || null
     }
@@ -3382,7 +3525,7 @@ const toggleExitPointSelection = (peer: Peer) => {
 }
 
 const selectAllExitPoints = () => {
-  selectedExitPoints.value = [...sortedExitPoints.value]
+  selectedExitPoints.value = [...paginatedExitPoints.value]
 }
 
 const clearExitPointSelection = () => {
@@ -3412,9 +3555,26 @@ const currentInterfaceId = computed(() => {
 // Users list for assignment
 const users = ref<Array<{id: string, email: string, full_name: string}>>([])
 
+// Auto-refresh interval (30 seconds)
+const AUTO_REFRESH_INTERVAL = 30000
+let refreshIntervalId: ReturnType<typeof setInterval> | null = null
+
 onMounted(() => {
   loadPeers()
   loadUsers()
+
+  // Start auto-refresh interval
+  refreshIntervalId = setInterval(() => {
+    loadPeers()
+  }, AUTO_REFRESH_INTERVAL)
+})
+
+onUnmounted(() => {
+  // Clear auto-refresh interval
+  if (refreshIntervalId) {
+    clearInterval(refreshIntervalId)
+    refreshIntervalId = null
+  }
 })
 
 // Load users for peer assignment

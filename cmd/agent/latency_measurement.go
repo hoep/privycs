@@ -149,12 +149,12 @@ func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
 
 // pingIP pings an IP address and returns latency in milliseconds
 func (c *WSMetricsCollector) pingIP(ip string) float64 {
-	// Use context with 2s timeout to allow for VPN tunnel pings
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	// 800ms context timeout allows for high-latency servers while keeping collection fast
+	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
 	defer cancel()
 
-	// 2 second timeout to allow pings through VPN tunnels which may have higher latency
-	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "2", ip)
+	// 1 second ping timeout - context will cancel earlier if needed
+	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
 	output, err := cmd.Output()
 	if err != nil {
 		return 0.0
@@ -183,11 +183,12 @@ func (c *WSMetricsCollector) pingIP(ip string) float64 {
 // collectNamespaceLatency pings 1.1.1.1 from inside a network namespace to measure VPN tunnel latency
 // This is used for overlay/VPN exit points where the traffic goes through the VPN provider's tunnel
 func (c *WSMetricsCollector) collectNamespaceLatency(namespace string) float64 {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	// 800ms context timeout allows for high-latency servers (AU, SA) while keeping collection fast
+	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
 	defer cancel()
 
 	// Ping 1.1.1.1 through the VPN tunnel inside the namespace
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "1.1.1.1")
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
 	output, err := cmd.Output()
 	if err != nil {
 		return 0.0
