@@ -473,64 +473,99 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 }
 
 // getPeerStatsAdaptive retrieves individual peer statistics
+// Uses a two-tier approach: first tries data within time range, then falls back to most recent data
 func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, peerID *int) []PeerStatistics {
 	var query string
 	var args []interface{}
 
 	if peerID != nil {
-		// Query with peer ID filter
+		// Query with peer ID filter - uses COALESCE to fallback to most recent data if no data in time range
 		query = `
 			SELECT
 				p.id,
 				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
 				wi.interface_name,
-				COALESCE(latest.is_connected, false) as is_connected,
-				COALESCE(latest.rx_bytes, 0) as transfer_rx,
-				COALESCE(latest.tx_bytes, 0) as transfer_tx,
-				COALESCE(latest.last_handshake, NOW()) as last_handshake
+				COALESCE(
+					COALESCE(recent.is_connected, latest.is_connected),
+					p.is_connected,
+					false
+				) as is_connected,
+				COALESCE(
+					COALESCE(recent.rx_bytes, latest.rx_bytes),
+					p.rx_bytes,
+					0
+				) as transfer_rx,
+				COALESCE(
+					COALESCE(recent.tx_bytes, latest.tx_bytes),
+					p.tx_bytes,
+					0
+				) as transfer_tx,
+				COALESCE(
+					COALESCE(recent.last_handshake, latest.last_handshake),
+					p.last_handshake
+				) as last_handshake
 			FROM wireguard_peers p
 			INNER JOIN wireguard_interfaces wi ON p.interface_id = wi.id
 			LEFT JOIN LATERAL (
-				SELECT
-					is_connected,
-					rx_bytes,
-					tx_bytes,
-					last_handshake
+				SELECT is_connected, rx_bytes, tx_bytes, last_handshake
 				FROM peer_traffic_metrics
-				WHERE peer_public_key = p.public_key
-					AND timestamp >= $1
+				WHERE peer_public_key = p.public_key AND timestamp >= $1
 				ORDER BY timestamp DESC
 				LIMIT 1
-			) latest ON true
+			) recent ON true
+			LEFT JOIN LATERAL (
+				SELECT is_connected, rx_bytes, tx_bytes, last_handshake
+				FROM peer_traffic_metrics
+				WHERE peer_public_key = p.public_key
+				ORDER BY timestamp DESC
+				LIMIT 1
+			) latest ON recent.is_connected IS NULL
 			WHERE p.id = $2
 			ORDER BY p.peer_name ASC
 		`
 		args = []interface{}{startTime, *peerID}
 	} else {
-		// Query without peer ID filter (all peers)
+		// Query without peer ID filter (all peers) - uses COALESCE to fallback to most recent data
 		query = `
 			SELECT
 				p.id,
 				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
 				wi.interface_name,
-				COALESCE(latest.is_connected, false) as is_connected,
-				COALESCE(latest.rx_bytes, 0) as transfer_rx,
-				COALESCE(latest.tx_bytes, 0) as transfer_tx,
-				COALESCE(latest.last_handshake, NOW()) as last_handshake
+				COALESCE(
+					COALESCE(recent.is_connected, latest.is_connected),
+					p.is_connected,
+					false
+				) as is_connected,
+				COALESCE(
+					COALESCE(recent.rx_bytes, latest.rx_bytes),
+					p.rx_bytes,
+					0
+				) as transfer_rx,
+				COALESCE(
+					COALESCE(recent.tx_bytes, latest.tx_bytes),
+					p.tx_bytes,
+					0
+				) as transfer_tx,
+				COALESCE(
+					COALESCE(recent.last_handshake, latest.last_handshake),
+					p.last_handshake
+				) as last_handshake
 			FROM wireguard_peers p
 			INNER JOIN wireguard_interfaces wi ON p.interface_id = wi.id
 			LEFT JOIN LATERAL (
-				SELECT
-					is_connected,
-					rx_bytes,
-					tx_bytes,
-					last_handshake
+				SELECT is_connected, rx_bytes, tx_bytes, last_handshake
 				FROM peer_traffic_metrics
-				WHERE peer_public_key = p.public_key
-					AND timestamp >= $1
+				WHERE peer_public_key = p.public_key AND timestamp >= $1
 				ORDER BY timestamp DESC
 				LIMIT 1
-			) latest ON true
+			) recent ON true
+			LEFT JOIN LATERAL (
+				SELECT is_connected, rx_bytes, tx_bytes, last_handshake
+				FROM peer_traffic_metrics
+				WHERE peer_public_key = p.public_key
+				ORDER BY timestamp DESC
+				LIMIT 1
+			) latest ON recent.is_connected IS NULL
 			ORDER BY p.peer_name ASC
 		`
 		args = []interface{}{startTime}
@@ -538,6 +573,7 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
+		log.Printf("[ERROR] getPeerStatsAdaptive query failed: %v", err)
 		return []PeerStatistics{}
 	}
 	defer rows.Close()
@@ -554,11 +590,13 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 			&peer.TransferTx,
 			&peer.LastHandshake,
 		); err != nil {
+			log.Printf("[ERROR] getPeerStatsAdaptive scan failed: %v", err)
 			continue
 		}
 		peers = append(peers, peer)
 	}
 
+	log.Printf("[DEBUG] getPeerStatsAdaptive: returning %d peers", len(peers))
 	return peers
 }
 

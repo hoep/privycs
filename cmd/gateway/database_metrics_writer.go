@@ -615,6 +615,7 @@ func calculateLastHandshakeTimestamp(currentTime time.Time, secondsAgo int) *tim
 
 // updateOverlayPeerStatus updates the connection status of an overlay peer based on namespace interface metrics
 // Interface names from namespaces are tagged as "interfaceName@ns-{peer_name}" by the agent
+// Also writes to peer_traffic_metrics for historical analytics (Peer Comparison Statistics)
 func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, peerData map[string]interface{}, timestamp time.Time) {
 	// Check if this is a namespace-tagged interface (format: AT-VIE-001@ns-AT-VIE-001)
 	if !strings.Contains(interfaceName, "@ns-") {
@@ -628,6 +629,12 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 		return
 	}
 	peerName := parts[1]
+
+	// Extract traffic data for peer_traffic_metrics
+	peerPublicKey := getDBStringValue(peerData, "peer_public_key", "")
+	rxBytes := getDBInt64Value(peerData, "bytes_received", 0)
+	txBytes := getDBInt64Value(peerData, "bytes_sent", 0)
+	connectedIP := getDBStringValue(peerData, "peer_endpoint", "")
 
 	// Calculate connection status from handshake
 	var isConnected bool
@@ -705,4 +712,68 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	if rowsAffected > 0 {
 		log.Printf("[OVERLAY] Updated peer %s: connected=%v, health=%s", peerName, isConnected, healthStatus)
 	}
+
+	// Write to peer_traffic_metrics for historical analytics (Peer Comparison Statistics)
+	// This is essential for the Peer Analytics tab to show overlay/namespace peer data
+	if peerPublicKey != "" {
+		// Use parent interface name (wgVPNProviders1) for consistency with peer analytics queries
+		// The peer analytics looks up peers by their interface_id which is linked to wgVPNProviders1
+		parentInterface := dmw.getOverlayParentInterface(peerName)
+		if parentInterface == "" {
+			parentInterface = interfaceName // Fallback to namespace interface name
+		}
+
+		trafficQuery := `
+			INSERT INTO peer_traffic_metrics (
+				agent_id, interface_name, peer_public_key, timestamp,
+				rx_bytes, tx_bytes, connected_ip, last_handshake, is_connected
+			) VALUES (
+				(SELECT agent_id FROM wireguard_interfaces WHERE interface_name = $1 LIMIT 1),
+				$1, $2, $3, $4, $5, $6, $7, $8
+			)
+		`
+
+		var connectedIPParam interface{}
+		if connectedIP != "" && connectedIP != "(none)" {
+			// Extract IP only (remove port) - inet type doesn't accept IP:Port format
+			if idx := strings.LastIndex(connectedIP, ":"); idx > 0 {
+				connectedIPParam = connectedIP[:idx]
+			} else {
+				connectedIPParam = connectedIP
+			}
+		}
+
+		_, trafficErr := dmw.connectionPool.GetDB().Exec(
+			trafficQuery,
+			parentInterface,
+			peerPublicKey,
+			timestamp,
+			rxBytes,
+			txBytes,
+			connectedIPParam,
+			lastHandshake,
+			isConnected,
+		)
+		if trafficErr != nil {
+			log.Printf("WARN: Failed to store overlay peer traffic metrics for %s: %v", peerName, trafficErr)
+		}
+	}
+}
+
+// getOverlayParentInterface returns the parent interface name for an overlay peer
+// Looks up the interface_name from wireguard_interfaces where the peer belongs
+func (dmw *DatabaseMetricsWriter) getOverlayParentInterface(peerName string) string {
+	var parentInterface string
+	err := dmw.connectionPool.GetDB().QueryRow(`
+		SELECT wi.interface_name
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wp.peer_name = $1
+		  AND wp.network_namespace IS NOT NULL
+		LIMIT 1
+	`, peerName).Scan(&parentInterface)
+	if err != nil {
+		return ""
+	}
+	return parentInterface
 }
