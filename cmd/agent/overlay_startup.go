@@ -147,6 +147,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 
 	// Step 2: Create namespace if not exists
 	if !IsNamespaceRunning(peerName) {
+		// #nosec G204 -- namespace name is derived from validated peer name with fixed prefix
 		cmd := exec.Command("sudo", "ip", "netns", "add", namespace)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			if !strings.Contains(string(output), "exists") {
@@ -156,15 +157,18 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	}
 
 	// Step 3: Create veth pair if not exists
+	// #nosec G204 -- veth interface name is calculated from validated peer ID
 	cmd := exec.Command("ip", "link", "show", vethHost)
 	if cmd.Run() != nil {
 		// veth doesn't exist, create it
+		// #nosec G204 -- veth interface names are calculated from validated peer ID
 		cmd = exec.Command("sudo", "ip", "link", "add", vethHost, "type", "veth", "peer", "name", vethNs)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to create veth pair: %s", string(output))
 		}
 
 		// Move namespace end to namespace
+		// #nosec G204 -- veth interface name and namespace are derived from validated peer data
 		cmd = exec.Command("sudo", "ip", "link", "set", vethNs, "netns", namespace)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to move veth to namespace: %s", string(output))
@@ -172,46 +176,63 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	}
 
 	// Step 4: Configure host side veth
+	// #nosec G204 -- IP address and interface name are calculated from validated peer ID
 	cmd = exec.Command("sudo", "ip", "addr", "add", vethHostIP, "dev", vethHost)
-	cmd.Run() // Ignore error if already configured
+	_ = cmd.Run() // Ignore error if already configured
 
+	// #nosec G204 -- veth interface name is calculated from validated peer ID
 	cmd = exec.Command("sudo", "ip", "link", "set", vethHost, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up host veth: %s", string(output))
 	}
 
 	// Step 5: Configure namespace side veth
+	// #nosec G204 -- namespace name is derived from validated peer name with fixed prefix
 	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
-	cmd.Run()
+	_ = cmd.Run()
 
+	// #nosec G204 -- namespace, IP address, and interface name are derived from validated peer data
 	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", vethNsIP, "dev", vethNs)
-	cmd.Run() // Ignore error if already configured
+	_ = cmd.Run() // Ignore error if already configured
 
+	// #nosec G204 -- namespace and interface name are derived from validated peer data
 	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", vethNs, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up namespace veth: %s", string(output))
 	}
 
 	// Step 6: Add default route in namespace via veth
+	// #nosec G204 -- namespace and IP address are derived from validated peer data
 	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask)
-	cmd.Run() // Ignore error if already exists
+	_ = cmd.Run() // Ignore error if already exists
 
 	// Step 7: Enable IP forwarding
 	cmd = exec.Command("sudo", "sysctl", "-w", "net.ipv4.ip_forward=1")
-	cmd.Run()
+	_ = cmd.Run()
 
 	// Step 8: Add NAT rule for namespace traffic
+	// #nosec G204 -- IP address is calculated from validated peer ID
 	cmd = exec.Command("sudo", "iptables", "-t", "nat", "-C", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 	if cmd.Run() != nil {
 		// Rule doesn't exist, add it
+		// #nosec G204 -- IP address is calculated from validated peer ID
 		cmd = exec.Command("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
-		cmd.Run()
+		_ = cmd.Run()
 	}
 
 	// Step 9: Start WireGuard in namespace
+	// #nosec G204 -- namespace and config path are derived from validated peer name
 	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", configPath)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to start WireGuard: %s", string(output))
+	}
+
+	// Step 10: Add endpoint route via veth gateway AFTER WireGuard starts
+	// WireGuard with AllowedIPs=0.0.0.0/0 sets default route via WG interface
+	// The endpoint IP must be routed via veth to reach the actual VPN server
+	if err := m.addEndpointRouteAfterWGStart(namespace, peerName, vethHostIPNoMask); err != nil {
+		logger.Warning("Failed to add endpoint route for %s: %v", peerName, err)
+		// Don't fail - WG might still work if route was added by config
 	}
 
 	logger.Info("Successfully started namespace %s with WireGuard", namespace)
@@ -279,12 +300,12 @@ func (m *OverlayStartupManager) ActivateNamespace(ctx context.Context, peerName 
 		if entry.ConfigHash == configHash && IsNamespaceRunning(peerName) && IsWireGuardRunningInNamespace(peerName) {
 			logger.Info("Namespace %s already running with same config", peerName)
 			entry.Autostart = autostart
-			m.state.Save()
+			_ = m.state.Save()
 			return nil
 		}
 		// Config changed or not running - cleanup and restart
 		if IsNamespaceRunning(peerName) {
-			CleanupNamespace(peerName)
+			_ = CleanupNamespace(peerName)
 		}
 	}
 
@@ -340,6 +361,45 @@ func (m *OverlayStartupManager) DeactivateNamespace(peerName string, removeAutos
 	}
 
 	return m.state.Save()
+}
+
+// addEndpointRouteAfterWGStart adds a route for the VPN endpoint via veth gateway
+// This is critical for AllowedIPs=0.0.0.0/0 configs where WG sets default route
+// Without this route, traffic to the endpoint would loop through the WG tunnel
+func (m *OverlayStartupManager) addEndpointRouteAfterWGStart(namespace, peerName, vethGatewayIP string) error {
+	// Get endpoint from wg show
+	// #nosec G204 -- namespace and peer name are derived from validated data
+	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
+	output, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("failed to get endpoints: %w", err)
+	}
+
+	// Parse endpoint (format: "pubkey\tIP:port\n")
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for _, line := range lines {
+		parts := strings.Split(line, "\t")
+		if len(parts) >= 2 {
+			endpoint := parts[1]
+			if colonIdx := strings.Index(endpoint, ":"); colonIdx != -1 {
+				endpointIP := endpoint[:colonIdx]
+
+				// Add route for endpoint via veth gateway
+				// #nosec G204 -- namespace, endpoint IP, and gateway IP are derived from validated data
+				routeCmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
+					"ip", "route", "add", endpointIP, "via", vethGatewayIP)
+				if routeErr := routeCmd.Run(); routeErr != nil {
+					// Route might already exist, check if it's correct
+					logger.Info("Endpoint route for %s might already exist: %v", endpointIP, routeErr)
+				} else {
+					logger.Info("Added endpoint route: %s via %s in namespace %s", endpointIP, vethGatewayIP, namespace)
+				}
+				return nil
+			}
+		}
+	}
+
+	return fmt.Errorf("no endpoint found in wg show output")
 }
 
 // GetStatus returns status of all namespaces
