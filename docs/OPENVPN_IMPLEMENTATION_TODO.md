@@ -73,14 +73,14 @@
 
 ---
 
-## Phase 1: Database Schema & Types
+## Phase 1: Database Schema & Types [COMPLETED]
 
-### 1.1 Database Migrations
+### 1.1 Database Migrations [COMPLETED]
 
-**File:** `migrations/20251128_001_create_openvpn_tables.sql`
+**File:** `migrations/058_openvpn_tables.sql`
 
 ```
-TODO-1.1.1: Create openvpn_interfaces table
+[x] TODO-1.1.1: Create openvpn_interfaces table
 - id, agent_id, interface_name, interface_type, interface_role, interface_mode
 - listen_address, listen_port, protocol, device_type, topology
 - server_network, server_network_ipv6, push_routes, push_dns
@@ -96,7 +96,7 @@ TODO-1.1.1: Create openvpn_interfaces table
 - UNIQUE(agent_id, interface_name)
 - INDEX on agent_id, status
 
-TODO-1.1.2: Create openvpn_clients table
+[x] TODO-1.1.2: Create openvpn_clients table
 - id, interface_id (FK ON DELETE CASCADE)
 - client_name, client_type, user_id
 - certificate_cn, certificate_serial, certificate_fingerprint
@@ -110,7 +110,7 @@ TODO-1.1.2: Create openvpn_clients table
 - UNIQUE(interface_id, client_name)
 - INDEX on interface_id, is_connected, user_id
 
-TODO-1.1.3: Create openvpn_certificate_authorities table
+[x] TODO-1.1.3: Create openvpn_certificate_authorities table
 - id, name, agent_id
 - ca_cert, ca_key_encrypted, ca_serial
 - key_size, digest, days_valid
@@ -118,13 +118,13 @@ TODO-1.1.3: Create openvpn_certificate_authorities table
 - created_at, updated_at
 - UNIQUE(agent_id, name)
 
-TODO-1.1.4: Create openvpn_control_events table (audit log)
+[x] TODO-1.1.4: Create openvpn_control_events table (audit log)
 - event_id, interface_id, interface_name, agent_id
 - event_type, user_email, success, error_message
 - command_sent, timestamp
 - INDEX on interface_id, timestamp
 
-TODO-1.1.5: Update shared tables
+[x] TODO-1.1.5: Update shared tables
 - ALTER peer_traffic_metrics ADD COLUMN vpn_protocol VARCHAR(20) DEFAULT 'wireguard'
 - Same for _1min, _hourly, _daily tables
 - ALTER vpn_peers ADD COLUMN vpn_protocol, openvpn_client_id
@@ -134,33 +134,33 @@ TODO-1.1.5: Update shared tables
 
 ---
 
-### 1.2 Gateway Type Definitions
+### 1.2 Gateway Type Definitions [COMPLETED]
 
 **File:** `cmd/gateway/openvpn_types.go`
 
 ```
-TODO-1.2.1: Define OpenVPNInterfaceResponse struct
+[x] TODO-1.2.1: Define OpenVPNInterfaceResponse struct
 - All fields from database with JSON tags
 - Nested: Statistics, Clients array
 - Computed: ClientCount, ConnectedClients
 
-TODO-1.2.2: Define OpenVPNClientResponse struct
+[x] TODO-1.2.2: Define OpenVPNClientResponse struct
 - All client fields with JSON tags
 - Connection state fields
 - Certificate info fields
 
-TODO-1.2.3: Define OpenVPNCAResponse struct
+[x] TODO-1.2.3: Define OpenVPNCAResponse struct
 - CA certificate info (NO private key in response)
 - Serial, CRL info
 
-TODO-1.2.4: Define Request structs
+[x] TODO-1.2.4: Define Request structs
 - OpenVPNInterfaceCreateRequest (with validation tags)
 - OpenVPNInterfaceUpdateRequest
 - OpenVPNClientCreateRequest
 - OpenVPNClientUpdateRequest
 - OpenVPNCACreateRequest
 
-TODO-1.2.5: Define WebSocket command payloads
+[x] TODO-1.2.5: Define WebSocket command payloads
 - OpenVPNCreateInterfacePayload
 - OpenVPNClientAddPayload
 - OpenVPNClientRemovePayload
@@ -171,25 +171,25 @@ TODO-1.2.5: Define WebSocket command payloads
 
 ---
 
-### 1.3 Agent Type Definitions
+### 1.3 Agent Type Definitions [COMPLETED]
 
 **File:** `cmd/agent/infrastructure/openvpn/types.go`
 
 ```
-TODO-1.3.1: Define OpenVPNInterface struct (runtime state)
+[x] TODO-1.3.1: Define OpenVPNInterface struct (runtime state)
 - Name, Type, Status
 - ProcessID, ManagementPort
 - Clients map[string]*OpenVPNClientState
 
-TODO-1.3.2: Define OpenVPNClientState struct
+[x] TODO-1.3.2: Define OpenVPNClientState struct
 - CommonName, RealAddress, VirtualAddress
 - BytesReceived, BytesSent, ConnectedSince
 - IsConnected
 
-TODO-1.3.3: Define OpenVPNManagementResponse struct
+[x] TODO-1.3.3: Define OpenVPNManagementResponse struct
 - Raw response parsing from management interface
 
-TODO-1.3.4: Define PKICertificate struct
+[x] TODO-1.3.4: Define PKICertificate struct
 - CN, Serial, Fingerprint, ExpiresAt
 - CertPEM, KeyPEM (for generation only)
 ```
