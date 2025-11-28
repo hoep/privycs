@@ -212,11 +212,23 @@ func createCompleteUser(creation UserCreation, userID UserID, passwordHash strin
 		roles = []string{"user"}
 	}
 
+	// Split the combined salt$hash format into separate fields
+	var salt, hash string
+	parts := strings.Split(passwordHash, "$")
+	if len(parts) == 2 {
+		salt = parts[0]
+		hash = parts[1]
+	} else {
+		// Fallback: treat the whole string as hash (for backwards compatibility)
+		hash = passwordHash
+	}
+
 	return &User{
 		ID:                 userID,
 		Email:              strings.ToLower(creation.Email),
 		Username:           creation.Username,
-		PasswordHash:       passwordHash,
+		PasswordHash:       hash,
+		PasswordSalt:       salt,
 		FirstName:          creation.FirstName,
 		LastName:           creation.LastName,
 		Status:             UserStatusPending,

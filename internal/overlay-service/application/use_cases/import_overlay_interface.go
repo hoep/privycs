@@ -24,22 +24,22 @@ func NewImportOverlayInterfaceUseCase(db interface{}) *ImportOverlayInterfaceUse
 
 // ImportInterfaceRequest contains the import request parameters
 type ImportInterfaceRequest struct {
-	ConfigFile   string  `json:"config_file"`    // base64 encoded .conf file
+	ConfigFile    string  `json:"config_file"`    // base64 encoded .conf file
 	InterfaceName *string `json:"interface_name"` // Optional override
-	ImportedBy   *string `json:"imported_by"`    // User ID
+	ImportedBy    *string `json:"imported_by"`    // User ID
 }
 
 // ImportInterfaceResponse contains the import result
 type ImportInterfaceResponse struct {
-	InterfaceID      int      `json:"interface_id"`
-	InterfaceName    string   `json:"interface_name"`
-	IsNew            bool     `json:"is_new"`             // True if interface was created
-	PeerID           int      `json:"peer_id"`
-	PeerPublicKey    string   `json:"peer_public_key"`
-	PeerEndpoint     string   `json:"peer_endpoint"`
-	IsPeerNew        bool     `json:"is_peer_new"`        // True if peer was added
-	IsDuplicate      bool     `json:"is_duplicate"`       // True if peer already existed
-	Warnings         []string `json:"warnings,omitempty"`
+	InterfaceID   int      `json:"interface_id"`
+	InterfaceName string   `json:"interface_name"`
+	IsNew         bool     `json:"is_new"` // True if interface was created
+	PeerID        int      `json:"peer_id"`
+	PeerPublicKey string   `json:"peer_public_key"`
+	PeerEndpoint  string   `json:"peer_endpoint"`
+	IsPeerNew     bool     `json:"is_peer_new"`  // True if peer was added
+	IsDuplicate   bool     `json:"is_duplicate"` // True if peer already existed
+	Warnings      []string `json:"warnings,omitempty"`
 }
 
 // Execute performs the overlay interface import with deduplication

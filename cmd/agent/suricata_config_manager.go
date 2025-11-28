@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/hoep/privycs/pkg/logger"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
 	"strings"

@@ -333,5 +333,5 @@ func (uc *ImportOverlayProviderUseCase) markImportFailed(
 	err error,
 ) {
 	errorMsg := err.Error()
-	uc.importRepository.UpdateStatus(ctx, importID, entities.ImportFailed, &errorMsg)
+	_ = uc.importRepository.UpdateStatus(ctx, importID, entities.ImportFailed, &errorMsg)
 }

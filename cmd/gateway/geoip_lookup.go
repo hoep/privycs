@@ -188,7 +188,7 @@ func (g *GeoIPLookup) lookupIPInfo(ip string) *GeoInfo {
 	// Parse location
 	var lat, lon float64
 	if result.Loc != "" {
-		fmt.Sscanf(result.Loc, "%f,%f", &lat, &lon)
+		_, _ = fmt.Sscanf(result.Loc, "%f,%f", &lat, &lon)
 	}
 
 	return &GeoInfo{
@@ -232,7 +232,7 @@ func (g *GeoIPLookup) GetCacheStats() map[string]interface{} {
 	defer g.cacheMutex.RUnlock()
 
 	return map[string]interface{}{
-		"entries":  len(g.cache),
+		"entries":   len(g.cache),
 		"ttl_hours": g.cacheTTL.Hours(),
 	}
 }

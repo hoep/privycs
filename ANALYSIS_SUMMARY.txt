@@ -22,25 +22,25 @@ EXISTING CAPABILITIES (What's Built):
 
 2. INFRASTRUCTURE - Well-Implemented
    Location: internal/vpn-service/infrastructure/
-   
+
    a) WireGuard Interface Manager (654 lines)
       - Interface creation with config generation
       - Configuration file management (/etc/wireguard/*.conf)
       - systemd service integration (wg-quick@interface)
       - Start/stop/delete operations
       - Status parsing from 'wg show' output
-      
+
    b) Key Management
       - Private/public key pair generation
       - Curve25519 clamping applied
       - Preshared key generation
       - Key validation
-      
+
    c) Configuration Parsing
       - Full WireGuard .conf file parsing
       - Support for [Interface] and [Peer] sections
       - Multi-line DNS and address handling
-      
+
    d) Firewall Management (488 lines)
       - IP forwarding configuration (IPv4 + IPv6)
       - iptables rule generation and execution
@@ -52,13 +52,13 @@ EXISTING CAPABILITIES (What's Built):
 
 3. DATABASE SCHEMA - Well-Designed
    Location: database/migrations/005_*.sql
-   
+
    Tables:
    - wireguard_interfaces (interface config + status)
    - wireguard_peers (peer config + connection state)
    - wireguard_metrics_timeseries (time-series metrics)
    - peer_traffic_metrics (detailed traffic history)
-   
+
    Notable:
    - UNIQUE constraints prevent duplicates
    - Proper indexing for performance
@@ -67,7 +67,7 @@ EXISTING CAPABILITIES (What's Built):
 
 4. API ENDPOINTS - Complete CRUD
    Location: cmd/gateway/interfaces_api.go, interfaces_control.go
-   
+
    Implemented:
    - GET /api/v1/interfaces (with filtering)
    - GET /api/v1/interfaces/{id}
@@ -81,7 +81,7 @@ EXISTING CAPABILITIES (What's Built):
 
 5. FRONTEND UI - Functional
    Location: frontend/src/views/InterfacesView.vue
-   
+
    Features:
    - Interface listing with statistics dashboard
    - Filtering (agent, type, status)
@@ -104,13 +104,13 @@ MISSING CAPABILITIES (What Needs Building)
 
 1. INTERFACE TYPE CLASSIFICATION LOGIC
    Status: Database field exists (interface_type) but NOT enforced or utilized
-   
+
    Missing:
    - No constants for interface types
    - No validation during interface creation
    - No domain entity enforcement
    - PostUp/PostDown arrays exist but no automatic type-specific generation
-   
+
    Impact: Cannot distinguish behavior between:
    - Server interfaces (full-tunnel with NAT to external)
    - Routing interfaces (site-to-site, no NAT to external)
@@ -118,44 +118,44 @@ MISSING CAPABILITIES (What Needs Building)
 
 2. AUTOMATIC NAT RULE GENERATION
    Status: Manual setup required
-   
+
    Missing:
    - No automatic MASQUERADE rule generation for server interfaces
    - No conditional logic based on interface type
    - Firewall setup always called, always applies MASQUERADE
    - No detection of when NAT is needed vs when it's not
-   
+
    Impact: All interfaces get MASQUERADE rules regardless of type
 
 3. IPv4/IPv6 DUAL-STACK SUPPORT
    Status: Partial
-   
+
    Implemented:
    - Firewall manager can handle both IPv4 and IPv6
    - sysctl enables both forwarding
-   
+
    Missing:
    - No tunnel mode specification (dual-stack vs IPv4-only vs IPv6-only)
    - No IPv6-specific NAT rules for routing interfaces
    - No configuration template for dual-stack scenarios
-   
+
    Impact: Limited support for modern IPv6 deployments
 
 4. CONFIGURATION TEMPLATES
    Status: Not implemented
-   
+
    Missing:
    - No template system for PostUp/PostDown rules
    - No server-mode rules template
    - No routing-mode rules template
    - No client-mode configuration template
    - No IPv6 NAT rules template
-   
+
    Impact: Users must manually specify all hook commands
 
 5. INTERFACE TYPE VALIDATION IN API
    Status: Field accepted but not validated
-   
+
    Missing:
    - No validation of interface_type values
    - No enforcement of type-specific requirements
@@ -163,30 +163,30 @@ MISSING CAPABILITIES (What Needs Building)
      * Routing: no MASQUERADE allowed
      * Client: no listen_port needed
    - No API-level type checking before creation
-   
+
    Impact: Invalid configurations possible
 
 6. CONFIGURATION PREVIEW & VALIDATION
    Status: Not implemented
-   
+
    Missing:
    - No preview of generated iptables rules before apply
    - No preview of WireGuard config before write
    - No dry-run capability
    - No validation of generated configs
-   
+
    Impact: Difficult to debug configuration issues
 
 7. FRONTEND TYPE-SPECIFIC FORMS
    Status: Basic interface exists, no type-specific logic
-   
+
    Missing:
    - No mode-specific form fields
    - No mode-specific validation messages
    - No NAT configuration options in UI
    - No configuration preview
    - No IPv6 NAT option selection
-   
+
    Impact: Users see all fields regardless of interface type
 
 ================================================================================

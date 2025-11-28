@@ -41,6 +41,7 @@ func (c *SecurityMetricsCollector) getProcessPID(processName string) int {
 func (c *SecurityMetricsCollector) getProcessCPU(pid int) float64 {
 	// Read /proc/[pid]/stat for CPU time
 	statPath := fmt.Sprintf("/proc/%d/stat", pid)
+	// #nosec G304 -- reading system proc files for metrics, pid is validated integer
 	statContent, err := os.ReadFile(statPath)
 	if err != nil {
 		return 0.0
@@ -86,6 +87,7 @@ func (c *SecurityMetricsCollector) getProcessCPU(pid int) float64 {
 func (c *SecurityMetricsCollector) getProcessMemory(pid int) int {
 	// Read /proc/[pid]/status for memory info
 	statusPath := fmt.Sprintf("/proc/%d/status", pid)
+	// #nosec G304 -- reading system proc files for metrics, pid is validated integer
 	file, err := os.Open(statusPath)
 	if err != nil {
 		return 0
@@ -112,6 +114,7 @@ func (c *SecurityMetricsCollector) getProcessMemory(pid int) int {
 
 // readLastLines reads the last N lines from a file (for stats.log parsing)
 func (c *SecurityMetricsCollector) readLastLines(filePath string, n int) (string, error) {
+	// #nosec G204 -- filePath is a fixed path for WireGuard stats.log, n is converted from integer
 	cmd := exec.Command("tail", "-n", strconv.Itoa(n), filePath)
 	output, err := cmd.Output()
 	if err != nil {

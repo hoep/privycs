@@ -76,14 +76,35 @@ func TestRoutingIntegrationRepository_MarkInterfaceForConfigUpdate(t *testing.T)
 // TestRoutingIntegrationRepository_GetPeersForInterface tests peer retrieval
 func TestRoutingIntegrationRepository_GetPeersForInterface(t *testing.T) {
 	t.Run("empty peer list handling", func(t *testing.T) {
-		var peers []usecases.WireGuardPeer
+		// Initialize an empty slice (not nil)
+		peers := make([]usecases.WireGuardPeer, 0)
 
 		if peers == nil {
-			t.Error("Peers slice should not be nil")
+			t.Error("Peers slice should not be nil when initialized with make()")
 		}
 
 		if len(peers) != 0 {
 			t.Error("Empty peers slice should have length 0")
+		}
+	})
+
+	t.Run("nil vs empty slice behavior", func(t *testing.T) {
+		// var declaration creates nil slice
+		var nilPeers []usecases.WireGuardPeer
+		// make() creates empty non-nil slice
+		emptyPeers := make([]usecases.WireGuardPeer, 0)
+
+		// Both have length 0
+		if len(nilPeers) != 0 || len(emptyPeers) != 0 {
+			t.Error("Both nil and empty slices should have length 0")
+		}
+
+		// But nil check differs
+		if nilPeers != nil {
+			t.Error("var declaration should create nil slice")
+		}
+		if emptyPeers == nil {
+			t.Error("make() should create non-nil empty slice")
 		}
 	})
 }
@@ -120,40 +141,40 @@ func TestRoutingIntegrationRepository_GetNetworkByCIDR(t *testing.T) {
 // TestExtractVPNIPFromAllowedIPs tests VPN IP extraction helper
 func TestExtractVPNIPFromAllowedIPs(t *testing.T) {
 	tests := []struct {
-		name        string
-		allowedIPs  []string
-		expectedV4  string
-		expectedV6  string
+		name       string
+		allowedIPs []string
+		expectedV4 string
+		expectedV6 string
 	}{
 		{
-			name:        "IPv4 single IP",
-			allowedIPs:  []string{"10.8.0.5/32"},
-			expectedV4:  "10.8.0.5",
-			expectedV6:  "",
+			name:       "IPv4 single IP",
+			allowedIPs: []string{"10.8.0.5/32"},
+			expectedV4: "10.8.0.5",
+			expectedV6: "",
 		},
 		{
-			name:        "IPv6 single IP",
-			allowedIPs:  []string{"fd00::1/128"},
-			expectedV4:  "",
-			expectedV6:  "fd00::1",
+			name:       "IPv6 single IP",
+			allowedIPs: []string{"fd00::1/128"},
+			expectedV4: "",
+			expectedV6: "fd00::1",
 		},
 		{
-			name:        "Both IPv4 and IPv6",
-			allowedIPs:  []string{"10.8.0.5/32", "fd00::1/128"},
-			expectedV4:  "10.8.0.5",
-			expectedV6:  "fd00::1",
+			name:       "Both IPv4 and IPv6",
+			allowedIPs: []string{"10.8.0.5/32", "fd00::1/128"},
+			expectedV4: "10.8.0.5",
+			expectedV6: "fd00::1",
 		},
 		{
-			name:        "Network CIDRs only",
-			allowedIPs:  []string{"192.168.0.0/24", "10.0.0.0/16"},
-			expectedV4:  "",
-			expectedV6:  "",
+			name:       "Network CIDRs only",
+			allowedIPs: []string{"192.168.0.0/24", "10.0.0.0/16"},
+			expectedV4: "",
+			expectedV6: "",
 		},
 		{
-			name:        "Empty list",
-			allowedIPs:  []string{},
-			expectedV4:  "",
-			expectedV6:  "",
+			name:       "Empty list",
+			allowedIPs: []string{},
+			expectedV4: "",
+			expectedV6: "",
 		},
 	}
 

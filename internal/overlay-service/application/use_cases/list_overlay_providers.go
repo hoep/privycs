@@ -33,7 +33,7 @@ type ListRequest struct {
 
 // ProviderInfo contains provider information for list response
 type ProviderInfo struct {
-	ID          uuid.UUID
+	ID           uuid.UUID
 	ProviderName string
 	CountryCode  *string
 	City         *string

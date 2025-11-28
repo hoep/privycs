@@ -2,6 +2,7 @@ package use_cases
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"testing"
@@ -494,8 +495,18 @@ func TestAuthUseCase_ConcurrentLogins(t *testing.T) {
 	results := make(chan error, numGoroutines)
 
 	for i := 0; i < numGoroutines; i++ {
-		go func() {
-			req := newLoginRequest("test@example.com", "Test@Password123!", user)
+		// Use different IP addresses to avoid rate limiting
+		go func(idx int) {
+			req := &LoginRequest{
+				Email:       "test@example.com",
+				Password:    "Test@Password123!",
+				SessionType: entities.SessionTypeWeb,
+				RequestContext: RequestContext{
+					IPAddress: net.ParseIP(fmt.Sprintf("192.0.2.%d", idx+1)), // Different IP for each goroutine
+					UserAgent: "Test Agent",
+					ActorID:   user.ID,
+				},
+			}
 			result, err := uc.Login(context.Background(), req)
 			if err != nil {
 				results <- err
@@ -504,7 +515,7 @@ func TestAuthUseCase_ConcurrentLogins(t *testing.T) {
 			} else {
 				results <- nil
 			}
-		}()
+		}(i)
 	}
 
 	for i := 0; i < numGoroutines; i++ {

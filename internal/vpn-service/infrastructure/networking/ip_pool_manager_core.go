@@ -100,11 +100,13 @@ func (m *IPPoolManager) DeactivatePool(ctx context.Context, poolID string, inter
 	// Remove firewall rules
 	if err := m.removePoolFirewall(ctx, pool, interfaceName); err != nil {
 		// Log but continue - rules might not exist
+		_ = err
 	}
 
 	// Remove routing
 	if err := m.removePoolRouting(ctx, pool, interfaceName); err != nil {
 		// Log but continue - routes might not exist
+		_ = err
 	}
 
 	// Remove from active pools
@@ -125,7 +127,7 @@ func (m *IPPoolManager) AllocateIP(ctx context.Context, pool *entities.IPPool, p
 	// Configure routing for the allocated IP
 	if err := m.configureIPRouting(ctx, allocation, pool); err != nil {
 		// Rollback allocation
-		pool.ReleaseIP(allocation.IP)
+		_ = pool.ReleaseIP(allocation.IP)
 		return nil, fmt.Errorf("failed to configure IP routing: %w", err)
 	}
 
@@ -143,6 +145,7 @@ func (m *IPPoolManager) ReleaseIP(ctx context.Context, pool *entities.IPPool, ip
 	// Remove routing configuration
 	if err := m.removeIPRouting(ctx, allocation, pool); err != nil {
 		// Log but continue - routes might not exist
+		_ = err
 	}
 
 	// Release from pool (domain logic)

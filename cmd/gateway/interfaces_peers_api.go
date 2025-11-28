@@ -35,24 +35,24 @@ import (
 
 // AddPeerRequest represents the peer creation request payload
 type AddPeerRequest struct {
-	PeerName             string   `json:"peer_name"`
-	PeerType             string   `json:"peer_type"`
-	PublicKey            string   `json:"public_key"`
-	PrivateKey           string   `json:"private_key"` // Stored encrypted for QR/config download
-	WgInterfaceIP        string   `json:"wg_interface_ip"`
-	WgInterfaceIPv6      string   `json:"wg_interface_ipv6"`
-	TunnelType           string   `json:"tunnel_type"` // "full" or "split"
-	ServerNetworks       string   `json:"server_networks"`
-	PeerNetworks         string   `json:"peer_networks"`
-	Endpoint             string   `json:"endpoint"`
-	PersistentKeepalive  int      `json:"persistent_keepalive"`
-	PresharedKey         string   `json:"preshared_key"`
-	UserID               *string  `json:"user_id"`
-	AllowedIPs           []string `json:"allowed_ips"` // For backward compatibility
+	PeerName            string   `json:"peer_name"`
+	PeerType            string   `json:"peer_type"`
+	PublicKey           string   `json:"public_key"`
+	PrivateKey          string   `json:"private_key"` // Stored encrypted for QR/config download
+	WgInterfaceIP       string   `json:"wg_interface_ip"`
+	WgInterfaceIPv6     string   `json:"wg_interface_ipv6"`
+	TunnelType          string   `json:"tunnel_type"` // "full" or "split"
+	ServerNetworks      string   `json:"server_networks"`
+	PeerNetworks        string   `json:"peer_networks"`
+	Endpoint            string   `json:"endpoint"`
+	PersistentKeepalive int      `json:"persistent_keepalive"`
+	PresharedKey        string   `json:"preshared_key"`
+	UserID              *string  `json:"user_id"`
+	AllowedIPs          []string `json:"allowed_ips"` // For backward compatibility
 	// VPN Provider specific fields (for overlay_providers interfaces)
-	ProviderCountryCode  string   `json:"provider_country_code,omitempty"`
-	ProviderCity         string   `json:"provider_city,omitempty"`
-	OverlayAutostart     *bool    `json:"overlay_autostart,omitempty"` // Auto-start namespace on boot
+	ProviderCountryCode string `json:"provider_country_code,omitempty"`
+	ProviderCity        string `json:"provider_city,omitempty"`
+	OverlayAutostart    *bool  `json:"overlay_autostart,omitempty"` // Auto-start namespace on boot
 }
 
 // AddPeerWebSocketPayload represents the WebSocket command payload for agent
@@ -203,9 +203,9 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
-		"success":   true,
-		"peer_id":   peerID,
-		"message":   "Peer created successfully",
+		"success":     true,
+		"peer_id":     peerID,
+		"message":     "Peer created successfully",
 		"tunnel_type": req.TunnelType,
 	})
 }
@@ -591,7 +591,7 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 
 	for rows.Next() {
 		var allowedIPs string
-		rows.Scan(&allowedIPs)
+		_ = rows.Scan(&allowedIPs)
 		// allowed_ips contains comma-separated IPs: "10.100.110.2/32, fd42:42:42::2/128"
 		ips := strings.Split(allowedIPs, ",")
 		for _, singleIP := range ips {
@@ -612,7 +612,7 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 	nextIPv6 := findNextFreeIPv6(interfaceIPv6, usedIPv6s)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	_ = json.NewEncoder(w).Encode(map[string]string{
 		"ipv4": nextIPv4,
 		"ipv6": nextIPv6,
 	})

@@ -44,10 +44,12 @@ func (w *WebSocketAgent) setInterfaceAutostartCommand(args map[string]interface{
 	if autostart {
 		// Enable systemd service
 		action = "enable"
+		// #nosec G204 -- interface name validated from database and sanitized
 		cmd = exec.Command("sudo", "systemctl", "enable", fmt.Sprintf("wg-quick@%s", interfaceName))
 	} else {
 		// Disable systemd service
 		action = "disable"
+		// #nosec G204 -- interface name validated from database and sanitized
 		cmd = exec.Command("sudo", "systemctl", "disable", fmt.Sprintf("wg-quick@%s", interfaceName))
 	}
 
@@ -61,6 +63,7 @@ func (w *WebSocketAgent) setInterfaceAutostartCommand(args map[string]interface{
 	}
 
 	// Verify the service state
+	// #nosec G204 -- interface name validated from database and sanitized
 	checkCmd := exec.Command("systemctl", "is-enabled", fmt.Sprintf("wg-quick@%s", interfaceName))
 	checkOutput, _ := checkCmd.CombinedOutput()
 	isEnabled := strings.TrimSpace(string(checkOutput)) == "enabled"
@@ -131,8 +134,8 @@ func (w *WebSocketAgent) setOverlayAutostartCommand(args map[string]interface{})
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"interface_id":    interfaceID,
-			"autostart":       autostart,
+			"interface_id":       interfaceID,
+			"autostart":          autostart,
 			"namespaces_updated": updatedCount,
 		},
 	}
@@ -177,6 +180,7 @@ func (w *WebSocketAgent) StartAutostartInterfaces() error {
 	} else {
 		for _, iface := range interfaces {
 			// Check if already running
+			// #nosec G204 -- interface name extracted from systemd service list
 			checkCmd := exec.Command("ip", "link", "show", iface)
 			if checkCmd.Run() == nil {
 				logger.Info("Interface %s is already running", iface)
@@ -185,6 +189,7 @@ func (w *WebSocketAgent) StartAutostartInterfaces() error {
 
 			// Start the interface
 			logger.Info("Starting autostart interface: %s", iface)
+			// #nosec G204 -- interface name extracted from systemd service list
 			startCmd := exec.Command("sudo", "systemctl", "start", fmt.Sprintf("wg-quick@%s", iface))
 			if output, err := startCmd.CombinedOutput(); err != nil {
 				logger.Error("Failed to start %s: %v, output: %s", iface, err, string(output))
@@ -206,6 +211,7 @@ func (w *WebSocketAgent) StartAutostartInterfaces() error {
 
 // IsSystemdEnabled checks if a wg-quick service is enabled in systemd
 func IsSystemdEnabled(interfaceName string) bool {
+	// #nosec G204 -- interface name validated from database and sanitized
 	cmd := exec.Command("systemctl", "is-enabled", fmt.Sprintf("wg-quick@%s", interfaceName))
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -285,6 +291,7 @@ func (w *WebSocketAgent) handleAutostartOverlayPeersResponse(msg GatewayMessage)
 
 			// Read config from /etc/wireguard/{peerName}.conf
 			configPath := fmt.Sprintf("/etc/wireguard/%s.conf", peerName)
+			// #nosec G204 -- peer name validated from database and sanitized
 			configBytes, err := exec.Command("sudo", "cat", configPath).Output()
 			if err != nil {
 				logger.Error("Failed to read config for %s: %v", peerName, err)

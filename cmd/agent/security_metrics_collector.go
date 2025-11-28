@@ -33,15 +33,15 @@ import (
 
 // SecurityMetricsCollector collects metrics from security tools
 type SecurityMetricsCollector struct {
-	agentID              string
-	wsClient             *WebSocketAgent
-	crowdsecEnabled      bool
-	suricataEnabled      bool
-	crowdsecMetricsURL   string
-	suricataStatsPath    string
+	agentID               string
+	wsClient              *WebSocketAgent
+	crowdsecEnabled       bool
+	suricataEnabled       bool
+	crowdsecMetricsURL    string
+	suricataStatsPath     string
 	collectionIntervalSec int
-	ticker               *time.Ticker
-	tickerMutex          sync.Mutex
+	ticker                *time.Ticker
+	tickerMutex           sync.Mutex
 }
 
 // NewSecurityMetricsCollector creates a new security metrics collector
@@ -50,12 +50,12 @@ func NewSecurityMetricsCollector(
 	wsClient *WebSocketAgent,
 ) *SecurityMetricsCollector {
 	return &SecurityMetricsCollector{
-		agentID:              agentID,
-		wsClient:             wsClient,
-		crowdsecEnabled:      false, // Will be set based on installation status
-		suricataEnabled:      false,
-		crowdsecMetricsURL:   "http://127.0.0.1:6060/metrics",
-		suricataStatsPath:    "/var/log/suricata/stats.log",
+		agentID:               agentID,
+		wsClient:              wsClient,
+		crowdsecEnabled:       false, // Will be set based on installation status
+		suricataEnabled:       false,
+		crowdsecMetricsURL:    "http://127.0.0.1:6060/metrics",
+		suricataStatsPath:     "/var/log/suricata/stats.log",
 		collectionIntervalSec: 10, // Collect every 10 seconds for real-time monitoring
 	}
 }

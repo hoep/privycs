@@ -18,17 +18,17 @@ type ParsedConfig struct {
 
 // InterfaceConfig represents the [Interface] section
 type InterfaceConfig struct {
-	PrivateKey  string
-	Address     []string
-	DNS         []string
-	MTU         int
-	ListenPort  int
-	PostUp      []string
-	PostDown    []string
-	PreUp       []string
-	PreDown     []string
-	Table       string
-	SaveConfig  bool
+	PrivateKey string
+	Address    []string
+	DNS        []string
+	MTU        int
+	ListenPort int
+	PostUp     []string
+	PostDown   []string
+	PreUp      []string
+	PreDown    []string
+	Table      string
+	SaveConfig bool
 }
 
 // PeerConfig represents a [Peer] section

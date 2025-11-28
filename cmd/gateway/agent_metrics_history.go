@@ -234,10 +234,10 @@ type BandwidthHistoryResponse struct {
 
 // BandwidthHistoricalPoint represents a single bandwidth data point
 type BandwidthHistoricalPoint struct {
-	Timestamp        time.Time `json:"timestamp"`
-	BandwidthMbps    float64   `json:"bandwidth_mbps"`
-	TxBytesPerSec    int64     `json:"tx_bytes_per_sec"`
-	RxBytesPerSec    int64     `json:"rx_bytes_per_sec"`
+	Timestamp     time.Time `json:"timestamp"`
+	BandwidthMbps float64   `json:"bandwidth_mbps"`
+	TxBytesPerSec int64     `json:"tx_bytes_per_sec"`
+	RxBytesPerSec int64     `json:"rx_bytes_per_sec"`
 }
 
 // handleCurrentBandwidth returns current total bandwidth across all agents
@@ -416,47 +416,27 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 		args = []interface{}{limit}
 
 	case "1w":
-		// 12-hourly aggregation for last 7 days (SUM of MAX per interface)
+		// Use pre-aggregated 12-hourly table for 1 week (much faster, has historical data)
 		limit = 14
 		query = `
 			SELECT
 				bucket as time,
-				SUM(max_per_interface)::int as total_connected_clients
-			FROM (
-				SELECT
-					date_trunc('day', time) + INTERVAL '12 hours' * floor(EXTRACT(hour FROM time) / 12) as bucket,
-					interface_name,
-					MAX(connected_peers) as max_per_interface
-				FROM wireguard_metrics_timeseries
-				WHERE time >= NOW() - INTERVAL '7 days'
-				  AND peer_public_key IS NULL
-				  AND connected_peers > 0
-				GROUP BY bucket, interface_name
-			) per_interface
-			GROUP BY bucket
+				connected_clients as total_connected_clients
+			FROM connected_clients_12hourly
+			WHERE bucket >= NOW() - INTERVAL '7 days'
 			ORDER BY bucket DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 
 	case "1mo":
-		// Daily aggregation for last 30 days (SUM of MAX per interface)
+		// Use pre-aggregated daily table for 1 month (much faster, has historical data)
 		limit = 30
 		query = `
 			SELECT
 				day as time,
-				SUM(max_per_interface)::int as total_connected_clients
-			FROM (
-				SELECT
-					date_trunc('day', time) as day,
-					interface_name,
-					MAX(connected_peers) as max_per_interface
-				FROM wireguard_metrics_timeseries
-				WHERE time >= NOW() - INTERVAL '30 days'
-				  AND peer_public_key IS NULL
-				  AND connected_peers > 0
-				GROUP BY day, interface_name
-			) per_interface
-			GROUP BY day
+				connected_clients as total_connected_clients
+			FROM connected_clients_daily
+			WHERE day >= NOW() - INTERVAL '30 days'
 			ORDER BY day DESC
 			LIMIT $1`
 		args = []interface{}{limit}

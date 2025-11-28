@@ -530,7 +530,7 @@ Execute: iptables -A INPUT -p udp --dport 51820 -j ACCEPT -m comment --comment "
 type InterfaceType string
 const (
     InterfaceTypeServer   InterfaceType = "server"
-    InterfaceTypeRouting  InterfaceType = "routing"  
+    InterfaceTypeRouting  InterfaceType = "routing"
     InterfaceTypeClient   InterfaceType = "client"
 )
 ```
@@ -654,7 +654,7 @@ WebSocket: Sync handler
     ↓
 Gateway: UpsertWireGuardPeer()
     ↓
-Database: 
+Database:
     - wireguard_peers (upsert)
     - peer_traffic_metrics (insert)
     ↓
@@ -890,4 +890,3 @@ Present in response, displayed in UI, but no:
 3. `/home/privycs/projects/privycs/internal/vpn-service/infrastructure/system/firewall_manager.go` - Add type-conditional rule setup
 4. `/home/privycs/projects/privycs/cmd/gateway/interfaces_api.go` - Add validation
 5. `/home/privycs/projects/privycs/frontend/src/views/InterfacesView.vue` - Add type-specific UI
-

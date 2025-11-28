@@ -28,8 +28,8 @@ func TestBulkPeerOperationUseCase_Execute(t *testing.T) {
 				Type:        BulkPeerOperationRemove,
 				InterfaceID: 1,
 				Peers: []PeerOperationItem{
-					{ID: 1},
-					{ID: 2},
+					{ID: intPtr(1)},
+					{ID: intPtr(2)},
 				},
 			},
 			expectError: false,
@@ -60,7 +60,7 @@ func TestBulkPeerOperationUseCase_Execute(t *testing.T) {
 				Type:        "invalid",
 				InterfaceID: 1,
 				Peers: []PeerOperationItem{
-					{ID: 1},
+					{ID: intPtr(1)},
 				},
 			},
 			expectError:   true,
@@ -145,18 +145,23 @@ func TestBulkPeerOperationUseCase_AddPeer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := context.Background()
-			result := uc.addPeer(ctx, 1, tt.peer)
+			peerID, err := uc.addPeer(ctx, 1, tt.peer)
 
 			if tt.expectError {
-				if result.Success {
-					t.Error("Expected failure but got success")
+				if err == nil {
+					t.Error("Expected error but got nil")
 				}
-				if result.Error == "" {
-					t.Error("Expected error message but got empty string")
+				if tt.errorContains != "" && err != nil {
+					if !contains(err.Error(), tt.errorContains) {
+						t.Errorf("Expected error containing %q, got %q", tt.errorContains, err.Error())
+					}
 				}
 			} else {
-				if !result.Success {
-					t.Errorf("Expected success but got failure: %s", result.Error)
+				if err != nil {
+					t.Errorf("Expected no error but got: %v", err)
+				}
+				if peerID == nil {
+					t.Error("Expected peer ID but got nil")
 				}
 			}
 		})
@@ -195,15 +200,15 @@ func TestBulkPeerOperationUseCase_RemovePeer(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := uc.removePeer(ctx, tt.peerID)
+			err := uc.removePeer(ctx, intPtr(tt.peerID))
 
 			if tt.expectError {
-				if result.Success {
-					t.Error("Expected failure but got success")
+				if err == nil {
+					t.Error("Expected error but got nil")
 				}
 			} else {
-				if !result.Success {
-					t.Errorf("Expected success but got failure: %s", result.Error)
+				if err != nil {
+					t.Errorf("Expected no error but got: %v", err)
 				}
 			}
 		})
@@ -231,7 +236,7 @@ func TestBulkPeerOperationUseCase_UpdatePeer(t *testing.T) {
 		{
 			name: "successful peer update",
 			peer: PeerOperationItem{
-				ID:         peerID,
+				ID:         intPtr(peerID),
 				PeerName:   "Updated Peer",
 				AllowedIPs: "10.8.0.3/32",
 			},
@@ -240,7 +245,7 @@ func TestBulkPeerOperationUseCase_UpdatePeer(t *testing.T) {
 		{
 			name: "non-existent peer",
 			peer: PeerOperationItem{
-				ID:         99999,
+				ID:         intPtr(99999),
 				PeerName:   "Updated Peer",
 				AllowedIPs: "10.8.0.3/32",
 			},
@@ -250,15 +255,15 @@ func TestBulkPeerOperationUseCase_UpdatePeer(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := uc.updatePeer(ctx, tt.peer)
+			err := uc.updatePeer(ctx, tt.peer)
 
 			if tt.expectError {
-				if result.Success {
-					t.Error("Expected failure but got success")
+				if err == nil {
+					t.Error("Expected error but got nil")
 				}
 			} else {
-				if !result.Success {
-					t.Errorf("Expected success but got failure: %s", result.Error)
+				if err != nil {
+					t.Errorf("Expected no error but got: %v", err)
 				}
 			}
 		})
@@ -282,7 +287,7 @@ func createTestPeer(t *testing.T, db *sql.DB, name, publicKey, allowedIPs string
 
 // Benchmarks
 func BenchmarkBulkPeerOperation_Remove_10Peers(b *testing.B) {
-	db, cleanup := setupTestDB(b.(*testing.T))
+	db, cleanup := setupTestDB(b)
 	defer cleanup()
 
 	uc := NewBulkPeerOperationUseCase(db)
@@ -290,7 +295,7 @@ func BenchmarkBulkPeerOperation_Remove_10Peers(b *testing.B) {
 
 	peers := make([]PeerOperationItem, 10)
 	for i := 0; i < 10; i++ {
-		peers[i] = PeerOperationItem{ID: i + 1}
+		peers[i] = PeerOperationItem{ID: intPtr(i + 1)}
 	}
 
 	operation := &BulkPeerOperation{
@@ -306,7 +311,7 @@ func BenchmarkBulkPeerOperation_Remove_10Peers(b *testing.B) {
 }
 
 func BenchmarkBulkPeerOperation_Remove_100Peers(b *testing.B) {
-	db, cleanup := setupTestDB(b.(*testing.T))
+	db, cleanup := setupTestDB(b)
 	defer cleanup()
 
 	uc := NewBulkPeerOperationUseCase(db)
@@ -314,7 +319,7 @@ func BenchmarkBulkPeerOperation_Remove_100Peers(b *testing.B) {
 
 	peers := make([]PeerOperationItem, 100)
 	for i := 0; i < 100; i++ {
-		peers[i] = PeerOperationItem{ID: i + 1}
+		peers[i] = PeerOperationItem{ID: intPtr(i + 1)}
 	}
 
 	operation := &BulkPeerOperation{
@@ -338,9 +343,9 @@ func ExampleBulkPeerOperationUseCase_Execute() {
 		Type:        BulkPeerOperationRemove,
 		InterfaceID: 1,
 		Peers: []PeerOperationItem{
-			{ID: 1},
-			{ID: 2},
-			{ID: 3},
+			{ID: intPtr(1)},
+			{ID: intPtr(2)},
+			{ID: intPtr(3)},
 		},
 	}
 
@@ -357,4 +362,14 @@ func ExampleBulkPeerOperationUseCase_Execute() {
 	_ = result.TotalCount
 	_ = result.SuccessCount
 	_ = result.FailureCount
+}
+
+// Helper function to check if string contains substring
+func contains(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
 }

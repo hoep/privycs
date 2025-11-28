@@ -315,12 +315,14 @@ func (sam *SystemAgentManager) writeLocalWhitelistParser(entries []LocalWhitelis
 	}()
 
 	// Move to final location with sudo
+	// #nosec G204 -- tempPath is constructed from os.Getpid(), parserPath is predefined constant path
 	cmd := exec.Command("sudo", "mv", tempPath, parserPath)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return "", 0, fmt.Errorf("sudo mv failed: %w - output: %s", err, string(output))
 	}
 
 	// Set correct permissions
+	// #nosec G204 -- parserPath is predefined constant path
 	cmd = exec.Command("sudo", "chmod", "644", parserPath)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to chmod parser file: %v", err)

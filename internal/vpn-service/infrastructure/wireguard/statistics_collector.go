@@ -224,7 +224,7 @@ func (sc *StatisticsCollector) processWireGuardLine(allStats map[string]*Interfa
 			allStats[interfaceName].Peers = append(allStats[interfaceName].Peers, *peer)
 		}
 	} else { // Interface line
-		sc.parseInterfaceLine(line, allStats[interfaceName])
+		_ = sc.parseInterfaceLine(line, allStats[interfaceName])
 	}
 }
 
@@ -257,6 +257,8 @@ func (sc *StatisticsCollector) parseInterfaceLine(line string, stats *InterfaceS
 		fwmark, err := strconv.Atoi(parts[3])
 		if err == nil {
 			stats.FwMark = fwmark
+		} else {
+			_ = err // Explicitly ignore error for optional field
 		}
 	}
 

@@ -70,8 +70,8 @@ type DeadLetterQueueEntry struct {
 	LastRetryAt *time.Time `json:"last_retry_at,omitempty"`
 
 	// Backoff configuration
-	InitialBackoffMs int     `json:"initial_backoff_ms"`
-	MaxBackoffMs     int     `json:"max_backoff_ms"`
+	InitialBackoffMs  int     `json:"initial_backoff_ms"`
+	MaxBackoffMs      int     `json:"max_backoff_ms"`
 	BackoffMultiplier float64 `json:"backoff_multiplier"`
 
 	// Status tracking
@@ -115,7 +115,7 @@ func NewDeadLetterQueueEntry(
 		RetryCount: 0,
 		MaxRetries: 5,
 
-		InitialBackoffMs:  1000,  // 1 second
+		InitialBackoffMs:  1000,   // 1 second
 		MaxBackoffMs:      300000, // 5 minutes
 		BackoffMultiplier: 2.0,
 

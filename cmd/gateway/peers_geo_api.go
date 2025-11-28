@@ -79,7 +79,7 @@ func (g *Gateway) HandlePeersGeoGraph(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // resolveHostToIP resolves a hostname or returns the IP if already an IP address

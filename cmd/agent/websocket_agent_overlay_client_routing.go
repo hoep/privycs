@@ -220,7 +220,7 @@ func (w *WebSocketAgent) hostToNamespaceIP(hostIP string) string {
 	}
 	// For /30 subnets: .0 = network, .1 = host, .2 = namespace, .3 = broadcast
 	lastOctet := 0
-	fmt.Sscanf(parts[3], "%d", &lastOctet)
+	_, _ = fmt.Sscanf(parts[3], "%d", &lastOctet)
 	if lastOctet == 1 {
 		parts[3] = "2" // Convert .1 to .2
 	}
@@ -274,7 +274,7 @@ func (w *WebSocketAgent) namespaceToHostIP(nsIP string) string {
 		return nsIP
 	}
 	lastOctet := 0
-	fmt.Sscanf(parts[3], "%d", &lastOctet)
+	_, _ = fmt.Sscanf(parts[3], "%d", &lastOctet)
 	if lastOctet == 2 {
 		parts[3] = "1" // Convert .2 to .1
 	}
@@ -322,7 +322,7 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 
 	// Flush existing routes in the table
 	flushCmd := exec.Command("sudo", "ip", "route", "flush", "table", table) // #nosec G204
-	flushCmd.Run() // Ignore errors - table might be empty
+	_ = flushCmd.Run()                                                       // Ignore errors - table might be empty
 
 	// Step 1: Add route to veth subnet (required for gateway to be reachable)
 	subnetCmd := exec.Command("sudo", "ip", "route", "add", vethSubnet,
@@ -356,7 +356,7 @@ func (w *WebSocketAgent) calculateVethSubnet(gatewayIP string) string {
 		return gatewayIP + "/30" // Fallback
 	}
 	lastOctet := 0
-	fmt.Sscanf(parts[3], "%d", &lastOctet)
+	_, _ = fmt.Sscanf(parts[3], "%d", &lastOctet)
 	// For a /30 subnet, the network address has last octet as multiple of 4
 	// Gateway .1 means network is .0, gateway .2 means network is .0, etc.
 	networkOctet := (lastOctet / 4) * 4
@@ -403,9 +403,9 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	}
 
 	// Step 2: Add ip rule for fwmark (for forwarded traffic)
-	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1) // Higher priority than source-based rule
+	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)                                         // Higher priority than source-based rule
 	delFwmarkCmd := exec.Command("sudo", "ip", "rule", "del", "fwmark", mark, "priority", fwmarkPriority) // #nosec G204
-	delFwmarkCmd.Run() // Ignore errors
+	_ = delFwmarkCmd.Run()                                                                                // Ignore errors
 
 	addFwmarkCmd := exec.Command("sudo", "ip", "rule", "add", "fwmark", mark,
 		"table", table, "priority", fwmarkPriority) // #nosec G204
@@ -418,7 +418,7 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	// Step 3: Add source-based ip rule (for locally originated traffic, less common)
 	srcPriority := strconv.Itoa(overlayClientRulePriority)
 	delSrcCmd := exec.Command("sudo", "ip", "rule", "del", "from", clientIP+"/32", "priority", srcPriority) // #nosec G204
-	delSrcCmd.Run() // Ignore errors
+	_ = delSrcCmd.Run()                                                                                     // Ignore errors
 
 	addSrcCmd := exec.Command("sudo", "ip", "rule", "add", "from", clientIP+"/32",
 		"table", table, "priority", srcPriority) // #nosec G204
@@ -442,7 +442,7 @@ func (w *WebSocketAgent) disableRpFilter() {
 	}
 	for _, sysctl := range sysctls {
 		cmd := exec.Command("sudo", "sysctl", "-w", sysctl) // #nosec G204
-		cmd.Run() // Ignore errors
+		_ = cmd.Run()                                       // Ignore errors
 	}
 }
 
@@ -636,10 +636,10 @@ func (w *WebSocketAgent) updateBypassNetworksCommand(args map[string]interface{}
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"client_peer_id":     clientPeerIDInt,
-			"bypass_networks":    addedNetworks,
-			"network_count":      len(addedNetworks),
-			"execution_time_ms":  executionTime,
+			"client_peer_id":    clientPeerIDInt,
+			"bypass_networks":   addedNetworks,
+			"network_count":     len(addedNetworks),
+			"execution_time_ms": executionTime,
 		},
 	}
 }
@@ -657,7 +657,7 @@ func (w *WebSocketAgent) updateInterfaceBypassNetworks(interfaceName string, int
 	}
 
 	// Clear existing bypass rules for this interface
-	w.clearInterfaceBypassRules(interfaceName)
+	_ = w.clearInterfaceBypassRules(interfaceName)
 
 	// Add new bypass rules
 	addedNetworks := []string{}
@@ -676,11 +676,11 @@ func (w *WebSocketAgent) updateInterfaceBypassNetworks(interfaceName string, int
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"interface_name":     interfaceName,
-			"interface_id":       interfaceID,
-			"bypass_networks":    addedNetworks,
-			"network_count":      len(addedNetworks),
-			"execution_time_ms":  executionTime,
+			"interface_name":    interfaceName,
+			"interface_id":      interfaceID,
+			"bypass_networks":   addedNetworks,
+			"network_count":     len(addedNetworks),
+			"execution_time_ms": executionTime,
 		},
 	}
 }
@@ -709,7 +709,7 @@ func (w *WebSocketAgent) getInterfaceSubnet(interfaceName string) (string, error
 }
 
 // clearInterfaceBypassRules removes existing bypass rules for an interface
-func (w *WebSocketAgent) clearInterfaceBypassRules(interfaceName string) {
+func (w *WebSocketAgent) clearInterfaceBypassRules(interfaceName string) error {
 	// Clear any existing ACCEPT rules in mangle table for bypass
 	// These are added with comment "privycs-bypass-{interface}"
 	comment := fmt.Sprintf("privycs-bypass-%s", interfaceName)
@@ -718,7 +718,7 @@ func (w *WebSocketAgent) clearInterfaceBypassRules(interfaceName string) {
 	listCmd := exec.Command("sudo", "iptables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
 	output, err := listCmd.Output()
 	if err != nil {
-		return
+		return nil
 	}
 
 	for _, line := range strings.Split(string(output), "\n") {
@@ -729,10 +729,11 @@ func (w *WebSocketAgent) clearInterfaceBypassRules(interfaceName string) {
 			if len(parts) > 1 {
 				delCmd := exec.Command("sudo", "iptables", "-t", "mangle") // #nosec G204
 				delCmd.Args = append(delCmd.Args, parts[1:]...)
-				delCmd.Run()
+				_ = delCmd.Run()
 			}
 		}
 	}
+	return nil
 }
 
 // addInterfaceBypassRule adds a bypass rule for traffic from interface to bypass network
@@ -824,7 +825,7 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 				if from != "" && to != "" {
 					delCmd := exec.Command("sudo", "ip", "rule", "del", "from", from, "to", to,
 						"priority", bypassPriority) // #nosec G204
-					delCmd.Run()
+					_ = delCmd.Run()
 				}
 			}
 		}
@@ -875,7 +876,7 @@ func (w *WebSocketAgent) removeOverlayClientRoutingCommand(args map[string]inter
 
 	// Step 1: Remove bypass rules
 	if clientIP != "" {
-		w.removeBypassRulesForClient(clientIP)
+		_ = w.removeBypassRulesForClient(clientIP)
 	}
 
 	// Step 2: Remove main routing rule
@@ -883,12 +884,12 @@ func (w *WebSocketAgent) removeOverlayClientRoutingCommand(args map[string]inter
 		priority := strconv.Itoa(overlayClientRulePriority)
 		delCmd := exec.Command("sudo", "ip", "rule", "del", "from", clientIP+"/32",
 			"priority", priority) // #nosec G204
-		delCmd.Run() // Ignore errors
+		_ = delCmd.Run() // Ignore errors
 	}
 
 	// Step 3: Flush routing table
 	flushCmd := exec.Command("sudo", "ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
-	flushCmd.Run() // Ignore errors
+	_ = flushCmd.Run()                                                                        // Ignore errors
 
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Removed overlay client routing for peer %d in %dms", clientPeerIDInt, executionTime)

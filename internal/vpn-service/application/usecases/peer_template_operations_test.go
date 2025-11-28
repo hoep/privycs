@@ -143,6 +143,7 @@ func TestPeerTemplateOperationsUseCase_UpdateTemplate(t *testing.T) {
 				TemplateName: "Old Name",
 				InterfaceID:  1,
 				TunnelType:   entities.TunnelTypeFull,
+				PeerType:     "client",
 			},
 			req: UpdateTemplateRequest{
 				TemplateName: stringPtr("New Name"),
@@ -156,10 +157,11 @@ func TestPeerTemplateOperationsUseCase_UpdateTemplate(t *testing.T) {
 				TemplateName: "Test",
 				InterfaceID:  1,
 				TunnelType:   entities.TunnelTypeFull,
+				PeerType:     "client",
 			},
 			req: UpdateTemplateRequest{
 				TunnelType:     stringPtr(string(entities.TunnelTypeSplit)),
-				ServerNetworks: &[]string{"10.0.0.0/8"},
+				ServerNetworks: []string{"10.0.0.0/8"},
 			},
 			wantErr: false,
 		},
@@ -170,6 +172,7 @@ func TestPeerTemplateOperationsUseCase_UpdateTemplate(t *testing.T) {
 				TemplateName: "Test",
 				InterfaceID:  1,
 				TunnelType:   entities.TunnelTypeFull,
+				PeerType:     "client",
 			},
 			req: UpdateTemplateRequest{
 				TunnelType: stringPtr(string(entities.TunnelTypeSplit)),
@@ -184,9 +187,10 @@ func TestPeerTemplateOperationsUseCase_UpdateTemplate(t *testing.T) {
 				TemplateName: "Test",
 				InterfaceID:  1,
 				TunnelType:   entities.TunnelTypeSplit,
+				PeerType:     "client",
 			},
 			req: UpdateTemplateRequest{
-				ServerNetworks: &[]string{"invalid-cidr"},
+				ServerNetworks: []string{"invalid-cidr"},
 			},
 			wantErr: true,
 			errMsg:  "invalid network CIDR",
@@ -198,6 +202,7 @@ func TestPeerTemplateOperationsUseCase_UpdateTemplate(t *testing.T) {
 				TemplateName:        "Test",
 				InterfaceID:         1,
 				TunnelType:          entities.TunnelTypeFull,
+				PeerType:            "client",
 				PersistentKeepalive: 25,
 			},
 			req: UpdateTemplateRequest{
@@ -220,10 +225,10 @@ func TestPeerTemplateOperationsUseCase_UpdateTemplate(t *testing.T) {
 				updated.TunnelType = entities.TunnelType(*tt.req.TunnelType)
 			}
 			if tt.req.ServerNetworks != nil {
-				updated.ServerNetworks = *tt.req.ServerNetworks
+				updated.ServerNetworks = tt.req.ServerNetworks
 			}
 			if tt.req.PeerNetworks != nil {
-				updated.PeerNetworks = *tt.req.PeerNetworks
+				updated.PeerNetworks = tt.req.PeerNetworks
 			}
 			if tt.req.PersistentKeepalive != nil {
 				updated.PersistentKeepalive = *tt.req.PersistentKeepalive
@@ -400,15 +405,6 @@ func TestDatabaseInteraction_UpdateTemplate(t *testing.T) {
 			t.Error("Update should have at least one field")
 		}
 	})
-}
-
-// Helper functions for pointer types
-func stringPtr(s string) *string {
-	return &s
-}
-
-func intPtr(i int) *int {
-	return &i
 }
 
 // Test data structures

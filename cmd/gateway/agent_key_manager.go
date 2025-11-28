@@ -48,7 +48,7 @@ func (km *AgentKeyManager) GetOrGenerateAgentKey(agentID string) (string, error)
 	key, err := km.getActiveKeyForAgent(agentID)
 	if err == nil && key != "" {
 		// Update last used timestamp
-		km.updateKeyLastUsed(agentID)
+		_ = km.updateKeyLastUsed(agentID)
 		return key, nil
 	}
 

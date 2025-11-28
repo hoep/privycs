@@ -12,15 +12,15 @@ import (
 
 // AggregationConfig represents the aggregation worker configuration
 type AggregationConfig struct {
-	ID                        int       `json:"id"`
-	Enabled                   bool      `json:"enabled"`
-	Timeseries1MinInterval    int       `json:"timeseries_1min_interval_minutes"`
-	OneMin5MinInterval        int       `json:"one_min_5min_interval_minutes"`
-	FiveMinHourlyInterval     int       `json:"five_min_hourly_interval_minutes"`
-	CreatedAt                 time.Time `json:"created_at"`
-	UpdatedAt                 time.Time `json:"updated_at"`
-	UpdatedBy                 string    `json:"updated_by"`
-	ChangeReason              string    `json:"change_reason"`
+	ID                     int       `json:"id"`
+	Enabled                bool      `json:"enabled"`
+	Timeseries1MinInterval int       `json:"timeseries_1min_interval_minutes"`
+	OneMin5MinInterval     int       `json:"one_min_5min_interval_minutes"`
+	FiveMinHourlyInterval  int       `json:"five_min_hourly_interval_minutes"`
+	CreatedAt              time.Time `json:"created_at"`
+	UpdatedAt              time.Time `json:"updated_at"`
+	UpdatedBy              string    `json:"updated_by"`
+	ChangeReason           string    `json:"change_reason"`
 }
 
 // GetAggregationConfig returns the active aggregation configuration
@@ -72,7 +72,7 @@ func (gw *Gateway) GetAggregationConfig(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(config)
+	_ = json.NewEncoder(w).Encode(config)
 }
 
 // UpdateAggregationConfigRequest represents the request to update aggregation config
@@ -175,7 +175,7 @@ func (gw *Gateway) UpdateAggregationConfig(w http.ResponseWriter, r *http.Reques
 		config.Enabled, config.Timeseries1MinInterval, config.OneMin5MinInterval, config.FiveMinHourlyInterval)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(config)
+	_ = json.NewEncoder(w).Encode(config)
 }
 
 // GetAggregationConfigHistory returns the configuration change history
@@ -227,7 +227,7 @@ func (gw *Gateway) GetAggregationConfigHistory(w http.ResponseWriter, r *http.Re
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"history": configs,
 	})
 }

@@ -105,7 +105,7 @@ func (h *SSLAPIHandler) ClearDeploymentLogs(w http.ResponseWriter, r *http.Reque
 	var request struct {
 		OlderThan *time.Time `json:"olderThan"`
 	}
-	json.NewDecoder(r.Body).Decode(&request)
+	_ = json.NewDecoder(r.Body).Decode(&request)
 
 	query := `
 		DELETE FROM ssl_deployment_logs

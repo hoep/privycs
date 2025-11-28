@@ -240,7 +240,7 @@ func (pe *PerformanceEngine) prewarmCaches(userCount int, ratio float64) {
 		// Create placeholder entries to warm the cache
 		for i := 0; i < expectedEntries; i++ {
 			key := fmt.Sprintf("placeholder_%d", i)
-			cache.Set(key, fmt.Sprintf("placeholder_data_%d", i), 5*time.Minute)
+			_ = cache.Set(key, fmt.Sprintf("placeholder_data_%d", i), 5*time.Minute)
 		}
 	}
 }
@@ -272,7 +272,7 @@ func (pe *PerformanceEngine) performAutoOptimization() {
 
 	// Apply recommendations
 	for _, rec := range recommendations {
-		pe.applyRecommendation(rec)
+		_ = pe.applyRecommendation(rec)
 	}
 
 	// Log optimization results
@@ -381,7 +381,7 @@ func (pe *PerformanceEngine) optimizeLatency() error {
 // optimizeThroughput optimizes system throughput
 func (pe *PerformanceEngine) optimizeThroughput() error {
 	// Scale up goroutine pool for higher throughput
-	pe.scaleGoroutinePool(1.3)
+	_ = pe.scaleGoroutinePool(1.3)
 
 	// Optimize buffer sizes
 	fmt.Println("Optimized system throughput")

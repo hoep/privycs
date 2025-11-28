@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 )
+
 func (r *RoutingRepository) ListRouteAssignments(ctx context.Context, enabledOnly bool, targetType string) ([]RouteAssignment, error) {
 	db := r.connectionPool.GetDB()
 	if db == nil {

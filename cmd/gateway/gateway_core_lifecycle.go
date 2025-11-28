@@ -84,7 +84,7 @@ func (g *Gateway) Stop() error {
 
 	// Close database
 	if g.dbManager != nil {
-		g.dbManager.Close()
+		_ = g.dbManager.Close()
 	}
 
 	// Shutdown HTTP server

@@ -49,11 +49,12 @@ func TestMetricsCollector_StartAndStop(t *testing.T) {
 	// Stop the collector
 	collector.Stop()
 
-	// Wait for completion
+	// Wait for completion - give it more time since the interval is 10ms
+	// and the collector may be in the middle of a metrics collection cycle
 	select {
 	case <-done:
 		// Success
-	case <-time.After(100 * time.Millisecond):
+	case <-time.After(2 * time.Second):
 		t.Fatal("Start() did not stop within timeout")
 	}
 }

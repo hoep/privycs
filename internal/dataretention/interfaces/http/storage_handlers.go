@@ -75,7 +75,7 @@ func (h *StorageHandler) RecordSnapshot(w http.ResponseWriter, r *http.Request) 
 
 	// Return response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(output)
+	_ = json.NewEncoder(w).Encode(output)
 }
 
 // GetStorageHistory returns storage history for trend analysis.
@@ -143,11 +143,11 @@ func (h *StorageHandler) GetStorageHistory(w http.ResponseWriter, r *http.Reques
 		currentSizeMB := float64(lastSnapshot.TotalSizeBytes) / 1024 / 1024
 
 		trend = map[string]interface{}{
-			"growth_rate_mb_per_day":    growthRateMBPerDay,
-			"projected_size_7days_mb":   currentSizeMB + (growthRateMBPerDay * 7),
-			"projected_size_30days_mb":  currentSizeMB + (growthRateMBPerDay * 30),
-			"current_size_mb":           currentSizeMB,
-			"days_analyzed":             len(snapshots),
+			"growth_rate_mb_per_day":   growthRateMBPerDay,
+			"projected_size_7days_mb":  currentSizeMB + (growthRateMBPerDay * 7),
+			"projected_size_30days_mb": currentSizeMB + (growthRateMBPerDay * 30),
+			"current_size_mb":          currentSizeMB,
+			"days_analyzed":            len(snapshots),
 		}
 	}
 
@@ -158,17 +158,17 @@ func (h *StorageHandler) GetStorageHistory(w http.ResponseWriter, r *http.Reques
 		perTableBreakdown := h.calculatePerTableBreakdown(snapshot)
 
 		snapshotResponses[i] = map[string]interface{}{
-			"snapshot_id":       snapshot.ID,
-			"snapshot_date":     snapshot.SnapshotDate,
-			"total_size_mb":     float64(snapshot.TotalSizeBytes) / 1024 / 1024,
-			"raw_size_mb":       float64(snapshot.RawSizeBytes) / 1024 / 1024,
-			"one_min_size_mb":   float64(snapshot.OneMinSizeBytes) / 1024 / 1024,
-			"five_min_size_mb":  float64(snapshot.FiveMinSizeBytes) / 1024 / 1024,
-			"hourly_size_mb":    float64(snapshot.HourlySizeBytes) / 1024 / 1024,
-			"daily_size_mb":     float64(snapshot.DailySizeBytes) / 1024 / 1024,
-			"active_preset":     snapshot.ActivePreset,
-			"recorded_at":       snapshot.CreatedAt,
-			"per_table_sizes":   perTableBreakdown,
+			"snapshot_id":      snapshot.ID,
+			"snapshot_date":    snapshot.SnapshotDate,
+			"total_size_mb":    float64(snapshot.TotalSizeBytes) / 1024 / 1024,
+			"raw_size_mb":      float64(snapshot.RawSizeBytes) / 1024 / 1024,
+			"one_min_size_mb":  float64(snapshot.OneMinSizeBytes) / 1024 / 1024,
+			"five_min_size_mb": float64(snapshot.FiveMinSizeBytes) / 1024 / 1024,
+			"hourly_size_mb":   float64(snapshot.HourlySizeBytes) / 1024 / 1024,
+			"daily_size_mb":    float64(snapshot.DailySizeBytes) / 1024 / 1024,
+			"active_preset":    snapshot.ActivePreset,
+			"recorded_at":      snapshot.CreatedAt,
+			"per_table_sizes":  perTableBreakdown,
 		}
 	}
 
@@ -182,7 +182,7 @@ func (h *StorageHandler) GetStorageHistory(w http.ResponseWriter, r *http.Reques
 
 	// Return response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // calculatePerTableBreakdown calculates detailed per-table storage with Target calculations.
@@ -350,14 +350,14 @@ func (h *StorageHandler) GetSnapshotConfig(w http.ResponseWriter, r *http.Reques
 
 	// Return response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"interval_minutes":  config.IntervalMinutes,
-		"enabled":           config.Enabled,
-		"updated_at":        config.UpdatedAt,
-		"updated_by":        config.UpdatedBy,
-		"change_reason":     config.ChangeReason,
-		"last_snapshot_at":  lastSnapshotAt,
-		"next_snapshot_at":  nextSnapshotAt,
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"interval_minutes": config.IntervalMinutes,
+		"enabled":          config.Enabled,
+		"updated_at":       config.UpdatedAt,
+		"updated_by":       config.UpdatedBy,
+		"change_reason":    config.ChangeReason,
+		"last_snapshot_at": lastSnapshotAt,
+		"next_snapshot_at": nextSnapshotAt,
 	})
 }
 
@@ -436,7 +436,7 @@ func (h *StorageHandler) UpdateSnapshotConfig(w http.ResponseWriter, r *http.Req
 
 	// Return response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":       true,
 		"message":       "Snapshot configuration updated successfully",
 		"old_interval":  oldInterval,

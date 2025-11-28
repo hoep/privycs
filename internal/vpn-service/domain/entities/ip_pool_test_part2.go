@@ -100,7 +100,7 @@ func TestIPPool_UnreserveIP(t *testing.T) {
 	reserveIP := net.ParseIP(getTestReserveIP())
 
 	// Reserve IP first
-	pool.ReserveIP(reserveIP)
+	_ = pool.ReserveIP(reserveIP)
 
 	// Unreserve the IP
 	err := pool.UnreserveIP(reserveIP)

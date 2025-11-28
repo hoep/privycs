@@ -29,17 +29,17 @@ type SecurityMetricsCommon struct {
 	Source    string    `json:"source"` // 'crowdsec' or 'suricata'
 
 	// Normalized Common Metrics (semantically equivalent across sources)
-	AlertsGenerated        int     `json:"alerts_generated"`
-	EventsProcessedTotal   int64   `json:"events_processed_total"`
-	EventsProcessedOK      int64   `json:"events_processed_ok"`
-	EventsProcessedFailed  int64   `json:"events_processed_failed"`
-	ProcessingSuccessRate  float64 `json:"processing_success_rate"`
-	MemoryUsageMB          int     `json:"memory_usage_mb"`
-	CPUUsagePercent        float64 `json:"cpu_usage_percent"`
-	ActiveThreats          int     `json:"active_threats"`
-	BlockDecisionsTotal    int     `json:"block_decisions_total"`
-	CollectionDurationMS   int     `json:"collection_duration_ms"`
-	CreatedAt              time.Time `json:"created_at"`
+	AlertsGenerated       int       `json:"alerts_generated"`
+	EventsProcessedTotal  int64     `json:"events_processed_total"`
+	EventsProcessedOK     int64     `json:"events_processed_ok"`
+	EventsProcessedFailed int64     `json:"events_processed_failed"`
+	ProcessingSuccessRate float64   `json:"processing_success_rate"`
+	MemoryUsageMB         int       `json:"memory_usage_mb"`
+	CPUUsagePercent       float64   `json:"cpu_usage_percent"`
+	ActiveThreats         int       `json:"active_threats"`
+	BlockDecisionsTotal   int       `json:"block_decisions_total"`
+	CollectionDurationMS  int       `json:"collection_duration_ms"`
+	CreatedAt             time.Time `json:"created_at"`
 }
 
 // SecurityMetricsSourceSpecific represents full source-specific metrics
@@ -58,10 +58,10 @@ type SecurityMetricsSourceSpecific struct {
 
 // SecurityMetricsMessage sent from Agent to Gateway via WebSocket
 type SecurityMetricsMessage struct {
-	Type      string    `json:"type"` // "security_metrics_update"
-	AgentID   string    `json:"agent_id"`
-	Source    string    `json:"source"` // "crowdsec" or "suricata"
-	Timestamp time.Time `json:"timestamp"`
+	Type      string      `json:"type"` // "security_metrics_update"
+	AgentID   string      `json:"agent_id"`
+	Source    string      `json:"source"` // "crowdsec" or "suricata"
+	Timestamp time.Time   `json:"timestamp"`
 	Metrics   interface{} `json:"metrics"` // CrowdSecMetricsRaw or SuricataMetricsRaw
 }
 
@@ -72,11 +72,11 @@ type SecurityMetricsMessage struct {
 // CrowdSecMetricsRaw represents raw metrics from CrowdSec Prometheus endpoint
 type CrowdSecMetricsRaw struct {
 	// Scenario Metrics
-	Buckets                 int `json:"cs_buckets"`
-	BucketCreatedTotal      int `json:"cs_bucket_created_total"`
-	BucketOverflowedTotal   int `json:"cs_bucket_overflowed_total"`
-	BucketUnderflowedTotal  int `json:"cs_bucket_underflowed_total"`
-	BucketPouredTotal       int `json:"cs_bucket_poured_total"`
+	Buckets                int `json:"cs_buckets"`
+	BucketCreatedTotal     int `json:"cs_bucket_created_total"`
+	BucketOverflowedTotal  int `json:"cs_bucket_overflowed_total"`
+	BucketUnderflowedTotal int `json:"cs_bucket_underflowed_total"`
+	BucketPouredTotal      int `json:"cs_bucket_poured_total"`
 
 	// Parser Metrics
 	NodeHitsTotal     int64 `json:"cs_node_hits_total"`
@@ -87,10 +87,10 @@ type CrowdSecMetricsRaw struct {
 	ParserHitsKOTotal int64 `json:"cs_parser_hits_ko_total"`
 
 	// Acquisition Metrics
-	FilesourceHitsTotal     int64 `json:"cs_filesource_hits_total"`
-	JournaldHitsTotal       int64 `json:"cs_journalctlsource_hits_total"`
-	SyslogHitsTotal         int64 `json:"cs_syslogsource_hits_total"`
-	SyslogParsedTotal       int64 `json:"cs_syslogsource_parsed_total"`
+	FilesourceHitsTotal int64 `json:"cs_filesource_hits_total"`
+	JournaldHitsTotal   int64 `json:"cs_journalctlsource_hits_total"`
+	SyslogHitsTotal     int64 `json:"cs_syslogsource_hits_total"`
+	SyslogParsedTotal   int64 `json:"cs_syslogsource_parsed_total"`
 
 	// LAPI Metrics
 	LAPIRouteRequestsTotal   int `json:"cs_lapi_route_requests_total"`
@@ -130,12 +130,12 @@ type SuricataMetricsRaw struct {
 	DecoderICMPv6     int64 `json:"decoder_icmpv6"`
 
 	// Flow Management
-	FlowTotal       int64 `json:"flow_total"`
-	FlowActive      int   `json:"flow_active"`
-	FlowTCP         int64 `json:"flow_tcp"`
-	FlowUDP         int64 `json:"flow_udp"`
-	FlowTCPReuse    int   `json:"flow_tcp_reuse"`
-	FlowMemuse      int64 `json:"flow_memuse"`
+	FlowTotal    int64 `json:"flow_total"`
+	FlowActive   int   `json:"flow_active"`
+	FlowTCP      int64 `json:"flow_tcp"`
+	FlowUDP      int64 `json:"flow_udp"`
+	FlowTCPReuse int   `json:"flow_tcp_reuse"`
+	FlowMemuse   int64 `json:"flow_memuse"`
 
 	// Flow Manager
 	FlowMgrFlowsChecked int64 `json:"flow_mgr_flows_checked"`
@@ -144,11 +144,11 @@ type SuricataMetricsRaw struct {
 	FlowMgrRowsPerSec   int   `json:"flow_mgr_rows_per_sec"`
 
 	// TCP Statistics
-	TCPActiveSessions  int   `json:"tcp_active_sessions"`
-	TCPSyn             int   `json:"tcp_syn"`
-	TCPSynAck          int   `json:"tcp_synack"`
-	TCPRst             int   `json:"tcp_rst"`
-	TCPMemuse          int64 `json:"tcp_memuse"`
+	TCPActiveSessions   int   `json:"tcp_active_sessions"`
+	TCPSyn              int   `json:"tcp_syn"`
+	TCPSynAck           int   `json:"tcp_synack"`
+	TCPRst              int   `json:"tcp_rst"`
+	TCPMemuse           int64 `json:"tcp_memuse"`
 	TCPReassemblyMemuse int64 `json:"tcp_reassembly_memuse"`
 
 	// Application Layer

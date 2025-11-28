@@ -56,7 +56,7 @@ func (g *Gateway) HandleGenerateKeyPair(w http.ResponseWriter, r *http.Request) 
 	log.Printf("[INFO] Generated WireGuard key pair")
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(KeyPairResponse{
+	_ = json.NewEncoder(w).Encode(KeyPairResponse{
 		PrivateKey: privateKey,
 		PublicKey:  publicKey,
 	})
@@ -74,7 +74,7 @@ func (g *Gateway) HandleGeneratePresharedKey(w http.ResponseWriter, r *http.Requ
 	log.Printf("[INFO] Generated WireGuard preshared key")
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(PresharedKeyResponse{
+	_ = json.NewEncoder(w).Encode(PresharedKeyResponse{
 		PresharedKey: presharedKey,
 	})
 }

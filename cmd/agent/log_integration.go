@@ -85,7 +85,7 @@ func (a *Agent) ShutdownLogging() {
 	}
 
 	if a.structuredLogger != nil {
-		a.structuredLogger.Close()
+		_ = a.structuredLogger.Close()
 	}
 }
 

@@ -8,6 +8,6 @@ import (
 // generatePasskeySession generates a cryptographically secure random string for passkey sessions
 func generatePasskeySession(length int) string {
 	bytes := make([]byte, length)
-	rand.Read(bytes)
+	_, _ = rand.Read(bytes)
 	return base64.URLEncoding.EncodeToString(bytes)[:length]
 }

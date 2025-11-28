@@ -95,17 +95,19 @@ func (m *mockVPNManager) GetInterfaceStats() []map[string]interface{} {
 }
 
 func TestWSMetricsCollectorMethods(t *testing.T) {
-	// Create collector with mocks
-	config := &GatewayClientConfig{
-		GatewayURL: "wss://test.local/ws",
-		AgentID:    "test-agent",
+	// Helper to create a fresh collector for each subtest
+	createCollector := func() *WSMetricsCollector {
+		config := &GatewayClientConfig{
+			GatewayURL: "wss://test.local/ws",
+			AgentID:    "test-agent",
+		}
+		wsAgent := NewWebSocketAgent(config)
+		vpnManager := &mockVPNManager{}
+		return NewWSMetricsCollector("test-agent", "test-location", wsAgent, vpnManager)
 	}
-	wsAgent := NewWebSocketAgent(config)
-	vpnManager := &mockVPNManager{}
-
-	collector := NewWSMetricsCollector("test-agent", "test-location", wsAgent, vpnManager)
 
 	t.Run("Start", func(t *testing.T) {
+		collector := createCollector()
 		collector.Start()
 
 		// Let it run briefly
@@ -115,6 +117,7 @@ func TestWSMetricsCollectorMethods(t *testing.T) {
 	})
 
 	t.Run("Start_already_running", func(t *testing.T) {
+		collector := createCollector()
 		collector.Start()
 
 		// Try to start again - should not cause issues
@@ -124,14 +127,14 @@ func TestWSMetricsCollectorMethods(t *testing.T) {
 	})
 
 	t.Run("Stop_not_running", func(t *testing.T) {
-		// Ensure collector is stopped
-		collector.Stop()
-
+		collector := createCollector()
 		// Multiple stops should not cause issues
+		collector.Stop()
 		collector.Stop()
 	})
 
 	t.Run("collectAndSend", func(t *testing.T) {
+		collector := createCollector()
 		// Test the collect and send method (if accessible)
 		// This is a protected method but we can test it through Start/Stop cycle
 		collector.Start()

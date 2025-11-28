@@ -259,6 +259,11 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	// Initialize map if nil (defensive)
+	if m.lastSeenPeers == nil {
+		m.lastSeenPeers = make(map[string]*PeerConnectionState)
+	}
+
 	for peerPublicKey, peerStats := range stats.Peers {
 		// Skip peers without recent handshake
 		if peerStats.LastHandshake == nil {

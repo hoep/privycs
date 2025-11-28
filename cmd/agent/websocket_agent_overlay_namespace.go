@@ -74,7 +74,7 @@ func (w *WebSocketAgent) overlayNamespaceCreateCommand(args map[string]interface
 	// Step 2: Create veth pair using peer_id (to keep names short, max 15 chars)
 	if err := w.createVethPairByID(namespace, peerIDInt); err != nil {
 		// Cleanup namespace on failure
-		w.deleteNetworkNamespace(namespace)
+		_ = w.deleteNetworkNamespace(namespace)
 		return &CommandResult{Success: false, Error: fmt.Sprintf("create veth pair failed: %v", err)}
 	}
 
@@ -144,8 +144,8 @@ func (w *WebSocketAgent) createVethPairByID(namespace string, peerID int) error 
 	if err := checkCmd.Run(); err == nil {
 		logger.Info("Veth pair %s already exists", veth0)
 		// Ensure interfaces are up
-		exec.Command("sudo", "ip", "link", "set", veth0, "up").Run()                                      // #nosec G204
-		exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run()    // #nosec G204
+		_ = exec.Command("sudo", "ip", "link", "set", veth0, "up").Run()                                   // #nosec G204
+		_ = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run() // #nosec G204
 		return nil
 	}
 
@@ -230,10 +230,10 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	nsIPNoMask := strings.Split(nsIPWithMask, "/")[0]
 
 	// Add IP to veth0 in host (ignore if already set) - requires sudo
-	exec.Command("sudo", "ip", "addr", "add", hostIPWithMask, "dev", veth0).Run() // #nosec G204
+	_ = exec.Command("sudo", "ip", "addr", "add", hostIPWithMask, "dev", veth0).Run() // #nosec G204
 
 	// Add IP to veth1 in namespace - requires sudo
-	exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run() // #nosec G204
+	_ = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run() // #nosec G204
 
 	// Extract endpoint IP (remove port)
 	endpointIP := vpnEndpoint
@@ -251,7 +251,7 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 
 	// Add NAT for namespace traffic - requires sudo
 	natCmd := exec.Command("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
-	natCmd.Run() // Ignore if already exists
+	_ = natCmd.Run()                                                                                                             // Ignore if already exists
 
 	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil
@@ -290,6 +290,7 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 
 	// Write config file
 	if configContent != "" {
+		// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access
 		if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
 		}
@@ -327,19 +328,19 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 	logger.Info("Started WireGuard %s in namespace %s", interfaceName, namespace)
 
 	// Add endpoint route AFTER WireGuard starts (wg-quick sets default route via WG)
-	w.addEndpointRouteInNamespace(namespace, interfaceName)
+	_ = w.addEndpointRouteInNamespace(namespace, interfaceName)
 
 	return nil
 }
 
 // addEndpointRouteInNamespace adds a route for the VPN endpoint via veth gateway
-func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName string) {
+func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName string) error {
 	// Get endpoint IP from wg show
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", interfaceName, "endpoints") // #nosec G204
 	output, err := cmd.Output()
 	if err != nil {
 		logger.Warning("Failed to get endpoint for %s: %v", interfaceName, err)
-		return
+		return nil
 	}
 
 	// Parse endpoint (format: "pubkey\tIP:port")
@@ -406,6 +407,7 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 			}
 		}
 	}
+	return nil
 }
 
 // overlayNamespaceStopWireguardCommand stops WireGuard inside namespace
@@ -454,14 +456,14 @@ func (w *WebSocketAgent) overlayNamespaceDeleteCommand(args map[string]interface
 	peerIDInt := int(peerID)
 
 	// Stop WireGuard if running - requires sudo
-	exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName).Run() // #nosec G204
+	_ = exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName).Run() // #nosec G204
 
 	// Delete config file - requires sudo
-	exec.Command("sudo", "rm", "-f", configPath).Run() // #nosec G204
+	_ = exec.Command("sudo", "rm", "-f", configPath).Run() // #nosec G204
 
 	// Delete veth pair using peer_id (short names) - requires sudo
 	veth0 := fmt.Sprintf("v0-%d", peerIDInt)
-	exec.Command("sudo", "ip", "link", "del", veth0).Run() // #nosec G204
+	_ = exec.Command("sudo", "ip", "link", "del", veth0).Run() // #nosec G204
 
 	// Delete namespace
 	if err := w.deleteNetworkNamespace(namespace); err != nil {
@@ -572,6 +574,7 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 		peerIDInt := int(peerID)
 
 		// Write config
+		// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access
 		if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
 		}
@@ -592,9 +595,9 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 		// Setup routing using peer_id
 		subnetIdx := int(subnetIndex)
 		if subnetIdx == 0 {
-			subnetIdx = peerIDInt % 250 + 1
+			subnetIdx = peerIDInt%250 + 1
 		}
-		w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vpnEndpoint)
+		_ = w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vpnEndpoint)
 
 		// Start WireGuard
 		if err := w.startWireGuardInNamespace(namespace, peerName); err != nil {
@@ -636,7 +639,7 @@ func (w *WebSocketAgent) overlayNamespaceDeactivateCommand(args map[string]inter
 		}
 	} else {
 		// Fallback: manual cleanup
-		CleanupNamespace(peerName)
+		_ = CleanupNamespace(peerName)
 	}
 
 	logger.Info("Deactivated overlay namespace for peer %s (remove_autostart=%v)", peerName, removeAutostart)
@@ -673,7 +676,7 @@ func (w *WebSocketAgent) overlayNamespaceSyncCommand(args map[string]interface{}
 		if ctx == nil {
 			ctx = context.Background()
 		}
-		w.overlayStartup.SyncWithGatewayAndCleanup(ctx, validNames)
+		_ = w.overlayStartup.SyncWithGatewayAndCleanup(ctx, validNames)
 	}
 
 	// Return current state

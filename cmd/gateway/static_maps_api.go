@@ -37,5 +37,5 @@ func (g *Gateway) HandleWorldMapData(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=86400") // Cache for 24 hours
 
-	w.Write(data)
+	_, _ = w.Write(data)
 }

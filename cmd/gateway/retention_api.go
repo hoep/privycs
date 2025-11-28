@@ -21,27 +21,27 @@ func NewRetentionPolicyAPIHandler(getDB func() *sql.DB) *RetentionPolicyAPIHandl
 
 // RetentionPolicy represents a data retention configuration
 type RetentionPolicy struct {
-	ID              int       `json:"id"`
-	TableName       string    `json:"table_name"`
-	RetentionDays   int       `json:"retention_days"`
-	AggregationTier string    `json:"aggregation_tier"`
-	Enabled         bool      `json:"enabled"`
-	Description     string    `json:"description"`
+	ID              int        `json:"id"`
+	TableName       string     `json:"table_name"`
+	RetentionDays   int        `json:"retention_days"`
+	AggregationTier string     `json:"aggregation_tier"`
+	Enabled         bool       `json:"enabled"`
+	Description     string     `json:"description"`
 	LastCleanupAt   *time.Time `json:"last_cleanup_at,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 // StorageUsage represents database storage usage statistics
 type StorageUsage struct {
-	SchemaName  string `json:"schema_name"`
-	TableName   string `json:"table_name"`
-	TotalSize   string `json:"total_size"`
-	TotalBytes  int64  `json:"total_bytes"`
-	TableSize   string `json:"table_size"`
-	TableBytes  int64  `json:"table_bytes"`
-	IndexesSize string `json:"indexes_size"`
-	IndexesBytes int64 `json:"indexes_bytes"`
+	SchemaName   string `json:"schema_name"`
+	TableName    string `json:"table_name"`
+	TotalSize    string `json:"total_size"`
+	TotalBytes   int64  `json:"total_bytes"`
+	TableSize    string `json:"table_size"`
+	TableBytes   int64  `json:"table_bytes"`
+	IndexesSize  string `json:"indexes_size"`
+	IndexesBytes int64  `json:"indexes_bytes"`
 }
 
 // RetentionCompliance represents retention policy compliance status
@@ -60,14 +60,14 @@ type RetentionCompliance struct {
 
 // StorageOverview provides high-level storage statistics
 type StorageOverview struct {
-	TotalDatabaseSize      string              `json:"total_database_size"`
-	TotalDatabaseBytes     int64               `json:"total_database_bytes"`
-	TotalTables            int                 `json:"total_tables"`
-	TimeSeriesTables       int                 `json:"timeseries_tables"`
-	TopTablesBySize        []StorageUsage      `json:"top_tables_by_size"`
+	TotalDatabaseSize      string                `json:"total_database_size"`
+	TotalDatabaseBytes     int64                 `json:"total_database_bytes"`
+	TotalTables            int                   `json:"total_tables"`
+	TimeSeriesTables       int                   `json:"timeseries_tables"`
+	TopTablesBySize        []StorageUsage        `json:"top_tables_by_size"`
 	RetentionCompliance    []RetentionCompliance `json:"retention_compliance"`
-	CleanupOpportunityRows int64               `json:"cleanup_opportunity_rows"`
-	CleanupOpportunitySize string              `json:"cleanup_opportunity_size"`
+	CleanupOpportunityRows int64                 `json:"cleanup_opportunity_rows"`
+	CleanupOpportunitySize string                `json:"cleanup_opportunity_size"`
 }
 
 // HandleGetRetentionPolicies returns all retention policies
@@ -294,7 +294,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 		defer rows.Close()
 		for rows.Next() {
 			var u StorageUsage
-			rows.Scan(&u.SchemaName, &u.TableName, &u.TotalSize, &u.TotalBytes, &u.TableSize, &u.TableBytes, &u.IndexesSize, &u.IndexesBytes)
+			_ = rows.Scan(&u.SchemaName, &u.TableName, &u.TotalSize, &u.TotalBytes, &u.TableSize, &u.TableBytes, &u.IndexesSize, &u.IndexesBytes)
 			overview.TopTablesBySize = append(overview.TopTablesBySize, u)
 		}
 	}

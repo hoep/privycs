@@ -106,7 +106,7 @@ func TestBuildWhereClausesSeverity(t *testing.T) {
 
 	assert.Len(t, clauses, 1)
 	assert.Contains(t, clauses[0], "severity = $1")
-	assert.Equal(t, SeverityCritical, args[0])
+	assert.Equal(t, EventSeverityCritical, args[0])
 }
 
 // TestBuildWhereClausesUserFilters tests user-related filters
@@ -206,7 +206,7 @@ func TestBuildWhereClausesMultipleFilters(t *testing.T) {
 	assert.Len(t, args, 7)
 	assert.Contains(t, args, "command.execute")
 	assert.Contains(t, args, EventCategoryCommandExecution)
-	assert.Contains(t, args, SeverityInfo)
+	assert.Contains(t, args, EventSeverityInfo)
 	assert.Contains(t, args, "user-123")
 	assert.Contains(t, args, "agent-1")
 	assert.Contains(t, args, before)

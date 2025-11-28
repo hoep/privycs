@@ -6,9 +6,9 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
-	dataretentionhttp "github.com/hoep/privycs/internal/dataretention/interfaces/http"
-	"github.com/hoep/privycs/internal/dataretention/infrastructure/persistence"
 	"github.com/hoep/privycs/internal/dataretention/application/usecases"
+	"github.com/hoep/privycs/internal/dataretention/infrastructure/persistence"
+	dataretentionhttp "github.com/hoep/privycs/internal/dataretention/interfaces/http"
 )
 
 // DataRetentionAPIHandler wraps the data retention handler for gateway integration
@@ -198,19 +198,19 @@ func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *
 
 	// Parse results
 	type JobLog struct {
-		ID             int64   `json:"id"`
-		JobName        string  `json:"job_name"`
-		JobType        string  `json:"job_type"`
-		Tier           string  `json:"tier"`
-		StartTime      string  `json:"start_time"`
-		EndTime        *string `json:"end_time"`
-		DurationMs     *int    `json:"duration_ms"`
-		Status         string  `json:"status"`
-		RowsDeleted    *int    `json:"rows_deleted"`
-		RowsProcessed  *int    `json:"rows_processed"`
-		TriggeredBy    string  `json:"triggered_by"`
-		IsDryRun       bool    `json:"is_dry_run"`
-		ErrorMessage   *string `json:"error_message"`
+		ID            int64   `json:"id"`
+		JobName       string  `json:"job_name"`
+		JobType       string  `json:"job_type"`
+		Tier          string  `json:"tier"`
+		StartTime     string  `json:"start_time"`
+		EndTime       *string `json:"end_time"`
+		DurationMs    *int    `json:"duration_ms"`
+		Status        string  `json:"status"`
+		RowsDeleted   *int    `json:"rows_deleted"`
+		RowsProcessed *int    `json:"rows_processed"`
+		TriggeredBy   string  `json:"triggered_by"`
+		IsDryRun      bool    `json:"is_dry_run"`
+		ErrorMessage  *string `json:"error_message"`
 	}
 
 	var jobs []JobLog
@@ -230,5 +230,5 @@ func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *
 
 	// Return JSON response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(jobs)
+	_ = json.NewEncoder(w).Encode(jobs)
 }

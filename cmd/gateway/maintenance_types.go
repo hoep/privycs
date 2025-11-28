@@ -55,10 +55,10 @@ type DataGap struct {
 	EndTime          time.Time `json:"end_time"`
 	MissingPoints    int       `json:"missing_points"`
 	Duration         string    `json:"duration"`
-	HasSourceData    bool      `json:"has_source_data"`     // True if raw data exists in source table
-	SourceDataPoints int       `json:"source_data_points"`  // Number of data points in source table during gap
-	IsBackfillable   bool      `json:"is_backfillable"`     // True if gap can be backfilled (has source data)
-	GapReason        string    `json:"gap_reason"`          // "no_source_data", "aggregation_failed", "unknown"
+	HasSourceData    bool      `json:"has_source_data"`    // True if raw data exists in source table
+	SourceDataPoints int       `json:"source_data_points"` // Number of data points in source table during gap
+	IsBackfillable   bool      `json:"is_backfillable"`    // True if gap can be backfilled (has source data)
+	GapReason        string    `json:"gap_reason"`         // "no_source_data", "aggregation_failed", "unknown"
 }
 
 type BackfillRequest struct {

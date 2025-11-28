@@ -428,7 +428,7 @@ func (h *AuditAPIHandlers) exportCSV(w http.ResponseWriter, events []*AuditEvent
 		"UserID", "Username", "AgentID", "ResourceType", "ResourceID",
 		"Success", "ErrorMessage", "DurationMs",
 	}
-	writer.Write(header)
+	_ = writer.Write(header)
 
 	// Write event rows
 	for _, event := range events {
@@ -447,7 +447,7 @@ func (h *AuditAPIHandlers) exportCSV(w http.ResponseWriter, events []*AuditEvent
 			event.ErrorMessage,
 			strconv.Itoa(event.DurationMs),
 		}
-		writer.Write(row)
+		_ = writer.Write(row)
 	}
 }
 
@@ -457,13 +457,13 @@ func (h *AuditAPIHandlers) exportJSON(w http.ResponseWriter, events []*AuditEven
 	w.Header().Set("Content-Disposition", "attachment; filename=audit_events.json")
 
 	response := map[string]interface{}{
-		"events":       events,
-		"exported_at":  time.Now().Format(time.RFC3339),
-		"event_count":  len(events),
-		"format":       "json",
+		"events":      events,
+		"exported_at": time.Now().Format(time.RFC3339),
+		"event_count": len(events),
+		"format":      "json",
 	}
 
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // logAuditQuery logs the audit query operation itself
@@ -505,7 +505,7 @@ func (h *AuditAPIHandlers) logAuditQuery(
 	event.WithTag("admin_access")
 	event.WithTag("audit_query")
 
-	h.logger.LogSecurityEvent(ctx, event)
+	_ = h.logger.LogSecurityEvent(ctx, event)
 }
 
 // Helper functions
@@ -517,7 +517,7 @@ func (h *AuditAPIHandlers) sendSuccess(w http.ResponseWriter, data map[string]in
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 func (h *AuditAPIHandlers) sendError(w http.ResponseWriter, statusCode int, message string, err error) {
@@ -530,5 +530,5 @@ func (h *AuditAPIHandlers) sendError(w http.ResponseWriter, statusCode int, mess
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }

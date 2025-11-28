@@ -384,14 +384,14 @@ func (m *DeadLetterQueueManager) GetStatistics(
 	}
 
 	result := map[string]interface{}{
-		"pending_count":            stats.PendingCount,
-		"retrying_count":           stats.RetryingCount,
-		"resolved_count":           stats.ResolvedCount,
-		"permanent_failure_count":  stats.PermanentFailureCount,
-		"cancelled_count":          stats.CancelledCount,
-		"affected_agents":          stats.AffectedAgents,
-		"affected_users":           stats.AffectedUsers,
-		"ready_for_retry":          stats.ReadyForRetry,
+		"pending_count":           stats.PendingCount,
+		"retrying_count":          stats.RetryingCount,
+		"resolved_count":          stats.ResolvedCount,
+		"permanent_failure_count": stats.PermanentFailureCount,
+		"cancelled_count":         stats.CancelledCount,
+		"affected_agents":         stats.AffectedAgents,
+		"affected_users":          stats.AffectedUsers,
+		"ready_for_retry":         stats.ReadyForRetry,
 	}
 
 	if stats.AvgRetriesToSuccess.Valid {

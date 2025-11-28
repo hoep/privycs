@@ -20,16 +20,16 @@ func TestNormalizeCrowdSecMetrics(t *testing.T) {
 	normalizer := NewSecurityMetricsNormalizer()
 
 	raw := &CrowdSecMetricsRaw{
-		Buckets:                15,
-		BucketOverflowedTotal:  42,
-		NodeHitsTotal:          10000,
-		NodeHitsOKTotal:        9500,
-		NodeHitsKOTotal:        500,
-		ParserHitsOKTotal:      9000,
-		ParserHitsKOTotal:      1000,
-		LAPIDecisionsOKTotal:   25,
-		MemoryUsageMB:          256,
-		CPUUsagePercent:        15.5,
+		Buckets:               15,
+		BucketOverflowedTotal: 42,
+		NodeHitsTotal:         10000,
+		NodeHitsOKTotal:       9500,
+		NodeHitsKOTotal:       500,
+		ParserHitsOKTotal:     9000,
+		ParserHitsKOTotal:     1000,
+		LAPIDecisionsOKTotal:  25,
+		MemoryUsageMB:         256,
+		CPUUsagePercent:       15.5,
 	}
 
 	agentID := "test-agent"
@@ -110,9 +110,9 @@ func TestNormalizeSuricataMetrics(t *testing.T) {
 		DecoderInvalid:      500,
 		DetectAlert:         85,
 		FlowActive:          250,
-		FlowMemuse:          5242880,  // 5 MB in bytes
-		TCPMemuse:           3145728,  // 3 MB in bytes
-		TCPReassemblyMemuse: 2097152,  // 2 MB in bytes
+		FlowMemuse:          5242880, // 5 MB in bytes
+		TCPMemuse:           3145728, // 3 MB in bytes
+		TCPReassemblyMemuse: 2097152, // 2 MB in bytes
 		CPUUsagePercent:     25.3,
 	}
 

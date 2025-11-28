@@ -192,7 +192,7 @@ func (avm *AgentVPNManager) validateDeploymentRequest(request *RemoteDeploymentR
 	}
 
 	// Validate features
-	validFeatures := []string{"split_tunnel", "performance"}
+	validFeatures := []string{"split_tunnel", "performance", "kill_switch"}
 	for _, feature := range request.Features {
 		if !containsString(validFeatures, feature) {
 			return fmt.Errorf("invalid feature: %s", feature)

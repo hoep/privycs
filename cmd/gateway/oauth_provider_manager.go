@@ -453,7 +453,7 @@ func (s *OAuthProviderService) TestProvider(providerID string) error {
 		if err != nil {
 			return fmt.Errorf("endpoint %s is not accessible: %w", endpoint, err)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 	}
 
 	return nil

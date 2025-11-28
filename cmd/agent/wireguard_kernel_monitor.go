@@ -41,15 +41,15 @@ type WireGuardKernelMonitor struct {
 
 // WireGuard kernel log patterns
 var (
-	// Handshake patterns
-	handshakeReceivedPattern = regexp.MustCompile(`wireguard: (\w+): Receiving handshake initiation from peer (\d+) \(([0-9a-f:]+)\)`)
-	handshakeSentPattern     = regexp.MustCompile(`wireguard: (\w+): Sending handshake response to peer (\d+) \(([0-9a-f:]+)\)`)
-	handshakeCompletePattern = regexp.MustCompile(`wireguard: (\w+): Handshake for peer (\d+) \(([0-9a-f:]+)\) complete`)
+	// Handshake patterns - matches both IPv4 (10.0.0.2:51820) and IPv6 ([fe80::1]:51820 or fe80::1)
+	handshakeReceivedPattern = regexp.MustCompile(`wireguard: (\w+): Receiving handshake initiation from peer (\d+) \(([0-9a-f\[\].:]+)\)`)
+	handshakeSentPattern     = regexp.MustCompile(`wireguard: (\w+): Sending handshake response to peer (\d+) \(([0-9a-f\[\].:]+)\)`)
+	handshakeCompletePattern = regexp.MustCompile(`wireguard: (\w+): Handshake for peer (\d+) \(([0-9a-f\[\].:]+)\) complete`)
 	handshakeFailedPattern   = regexp.MustCompile(`wireguard: (\w+): Handshake for peer (\d+) did not complete after`)
 
-	// Peer connection patterns
-	peerConnectedPattern    = regexp.MustCompile(`wireguard: (\w+): Peer (\d+) \(([0-9a-f:]+)\) connected`)
-	peerDisconnectedPattern = regexp.MustCompile(`wireguard: (\w+): Peer (\d+) \(([0-9a-f:]+)\) disconnected`)
+	// Peer connection patterns - matches both IPv4 and IPv6
+	peerConnectedPattern    = regexp.MustCompile(`wireguard: (\w+): Peer (\d+) \(([0-9a-f\[\].:]+)\) connected`)
+	peerDisconnectedPattern = regexp.MustCompile(`wireguard: (\w+): Peer (\d+) \(([0-9a-f\[\].:]+)\) disconnected`)
 
 	// Key rotation patterns
 	keyRotationPattern = regexp.MustCompile(`wireguard: (\w+): Rotating encryption keys for peer (\d+)`)

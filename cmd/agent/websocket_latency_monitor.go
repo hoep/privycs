@@ -18,14 +18,14 @@ type LatencyMonitor struct {
 	stopCh            chan bool
 	measurementTicker *time.Ticker
 	interval          time.Duration
-	gatewayID          string
+	gatewayID         string
 	serverHostname    string
-	gatewayEndpoint    string
+	gatewayEndpoint   string
 }
 
 // LatencyMeasurement represents a single latency measurement result
 type LatencyMeasurement struct {
-	GatewayID              string
+	GatewayID             string
 	Hostname              string
 	LatencyMS             float64
 	MinLatencyMS          float64
@@ -39,7 +39,7 @@ type LatencyMeasurement struct {
 	MeasurementDurationMS int
 	MeasurementSuccess    bool
 	ErrorMessage          string
-	GatewayEndpoint        string
+	GatewayEndpoint       string
 	Protocol              string
 }
 
@@ -49,11 +49,11 @@ func NewLatencyMonitor(agent *WebSocketAgent, interval time.Duration) *LatencyMo
 	gatewayID, hostname, endpoint := extractServerInfoFromURL(agent.config.GatewayURL)
 
 	return &LatencyMonitor{
-		agent:          agent,
-		interval:       interval,
-		stopCh:         make(chan bool),
+		agent:           agent,
+		interval:        interval,
+		stopCh:          make(chan bool),
 		gatewayID:       gatewayID,
-		serverHostname: hostname,
+		serverHostname:  hostname,
 		gatewayEndpoint: endpoint,
 	}
 }
@@ -165,20 +165,22 @@ func (lm *LatencyMonitor) performMeasurement() {
 func (lm *LatencyMonitor) measureICMPPing() *LatencyMeasurement {
 	measurement := &LatencyMeasurement{
 		GatewayID:       lm.gatewayID,
-		Hostname:       lm.serverHostname,
+		Hostname:        lm.serverHostname,
 		GatewayEndpoint: lm.gatewayEndpoint,
 		MeasurementType: "icmp_ping",
-		Protocol:       "icmp",
-		PacketsSent:    4, // Send 4 ICMP packets
+		Protocol:        "icmp",
+		PacketsSent:     4, // Send 4 ICMP packets
 	}
 
 	// Execute ping command (works on both Linux and Windows)
 	var cmd *exec.Cmd
 	if strings.Contains(strings.ToLower(os.Getenv("OS")), "windows") {
 		// Windows: ping -n 4 hostname
+		// #nosec G204 -- serverHostname extracted from validated gateway URL configuration
 		cmd = exec.Command("ping", "-n", "4", lm.serverHostname)
 	} else {
 		// Linux/Unix: ping -c 4 -W 2 hostname
+		// #nosec G204 -- serverHostname extracted from validated gateway URL configuration
 		cmd = exec.Command("ping", "-c", "4", "-W", "2", lm.serverHostname)
 	}
 
@@ -213,9 +215,9 @@ func (lm *LatencyMonitor) measureICMPPing() *LatencyMeasurement {
 // measureTCPConnect performs TCP connection latency measurement
 func (lm *LatencyMonitor) measureTCPConnect() *LatencyMeasurement {
 	measurement := &LatencyMeasurement{
-		GatewayID:        lm.gatewayID,
+		GatewayID:       lm.gatewayID,
 		Hostname:        lm.serverHostname,
-		GatewayEndpoint:  lm.gatewayEndpoint,
+		GatewayEndpoint: lm.gatewayEndpoint,
 		MeasurementType: "tcp_connect",
 		Protocol:        "tcp",
 		PacketsSent:     3, // Try 3 connections
@@ -231,7 +233,7 @@ func (lm *LatencyMonitor) measureTCPConnect() *LatencyMeasurement {
 		latency := time.Since(startTime).Seconds() * 1000 // Convert to milliseconds
 
 		if err == nil {
-			conn.Close()
+			_ = conn.Close()
 			latencies = append(latencies, latency)
 			successCount++
 		}
@@ -293,12 +295,12 @@ func (lm *LatencyMonitor) sendMeasurementToGateway(measurement *LatencyMeasureme
 
 // PingResult represents parsed ping output
 type PingResult struct {
-	Success     bool
-	Min         float64
-	Avg         float64
-	Max         float64
-	Received    int
-	PacketLoss  float64
+	Success      bool
+	Min          float64
+	Avg          float64
+	Max          float64
+	Received     int
+	PacketLoss   float64
 	ErrorMessage string
 }
 

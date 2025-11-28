@@ -41,8 +41,8 @@ func TestNewWireGuardKernelMonitor_DefaultInterval(t *testing.T) {
 
 func TestWireGuardKernelMonitor_GetStats(t *testing.T) {
 	monitor := &WireGuardKernelMonitor{
-		isRunning:     true,
-		checkInterval: 30 * time.Second,
+		isRunning:          true,
+		checkInterval:      30 * time.Second,
 		lastDmesgTimestamp: "Wed Nov 16 12:00:00 2025",
 	}
 

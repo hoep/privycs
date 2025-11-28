@@ -119,7 +119,7 @@ func (avm *AgentVPNManager) detectCapabilities(ctx context.Context) {
 	capabilities = append(capabilities, "openvpn")
 
 	// Advanced features are always available (software-based)
-	capabilities = append(capabilities, "split_tunnel", "performance")
+	capabilities = append(capabilities, "split_tunnel", "performance", "kill_switch")
 
 	avm.capabilities = capabilities
 }

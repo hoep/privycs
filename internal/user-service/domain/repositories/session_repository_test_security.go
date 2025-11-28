@@ -17,7 +17,7 @@ func TestMockSessionRepository_SessionValidation(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test ValidateSession with valid session
 	validated, err := repo.ValidateSession(ctx, session.Token)
@@ -67,7 +67,7 @@ func TestMockSessionRepository_TokenManagement(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test GetByRefreshToken
 	retrieved, err := repo.GetByRefreshToken(ctx, session.RefreshToken)
@@ -126,7 +126,7 @@ func TestMockSessionRepository_MFAIntegration(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test UpdateMFAVerification
 	err := repo.UpdateMFAVerification(ctx, session.ID, true)
@@ -144,7 +144,7 @@ func TestMockSessionRepository_MFAIntegration(t *testing.T) {
 
 	// Create another session without MFA for testing pending sessions
 	session2, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session2)
+	_ = repo.Create(ctx, session2)
 
 	// Test GetPendingMFASessions
 	pendingSessions, err := repo.GetPendingMFASessions(ctx, userID)
@@ -168,7 +168,7 @@ func TestMockSessionRepository_SecurityFeatures(t *testing.T) {
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
 	session.SecurityMetadata.RiskScore = 0.8 // High risk score
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test GetSuspiciousSessions
 	criteria := SuspiciousSessionCriteria{
@@ -229,7 +229,7 @@ func TestMockSessionRepository_ActivityTracking(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test UpdateLastActivity
 	activityTime := time.Now()

@@ -163,12 +163,14 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 					log.Printf("INFO: Cleaning up overlay peer %d in namespace %s", peerID, namespace.String)
 
 					// Stop WireGuard interface in namespace
+					// #nosec G204 -- namespace and peerInterfaceName are controlled values from database
 					stopCmd := exec.Command("sudo", "ip", "netns", "exec", namespace.String, "wg-quick", "down", peerInterfaceName)
 					if err := stopCmd.Run(); err != nil {
 						log.Printf("WARN: Failed to stop WireGuard in namespace %s: %v", namespace.String, err)
 					}
 
 					// Delete namespace
+					// #nosec G204 -- namespace is validated string from database
 					nsDelCmd := exec.Command("sudo", "ip", "netns", "del", namespace.String)
 					if err := nsDelCmd.Run(); err != nil {
 						log.Printf("WARN: Failed to delete namespace %s: %v", namespace.String, err)
@@ -176,11 +178,13 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 					// Delete veth pair
 					vethName := fmt.Sprintf("veth0-p%d", peerID)
+					// #nosec G204 -- vethName is constructed from validated peerID integer
 					vethDelCmd := exec.Command("sudo", "ip", "link", "del", vethName)
 					_ = vethDelCmd.Run() // Ignore error - might already be gone
 
 					// Delete config file (use sudo rm for permission)
 					configPath := fmt.Sprintf("/etc/wireguard/%s.conf", peerInterfaceName)
+					// #nosec G204 -- configPath is constructed from validated peerID integer
 					rmCmd := exec.Command("sudo", "rm", "-f", configPath)
 					if err := rmCmd.Run(); err != nil {
 						log.Printf("WARN: Failed to remove config file %s: %v", configPath, err)
@@ -200,11 +204,13 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 			if _, err := os.Stat(configPath); err == nil {
 				log.Printf("INFO: Found config file at %s, stopping and removing", configPath)
 				// Config exists, try to stop interface first
+				// #nosec G204 -- interfaceName is validated string from database
 				stopCmd := exec.Command("sudo", "wg-quick", "down", interfaceName)
 				if err := stopCmd.Run(); err != nil {
 					log.Printf("WARN: Failed to stop overlay interface %s: %v", interfaceName, err)
 				}
 				// Remove config file (use sudo rm for permission)
+				// #nosec G204 -- configPath is constructed from predefined paths and validated interfaceName
 				rmCmd := exec.Command("sudo", "rm", "-f", configPath)
 				if err := rmCmd.Run(); err != nil {
 					log.Printf("WARN: Failed to remove config file %s: %v", configPath, err)

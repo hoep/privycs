@@ -199,14 +199,14 @@ func buildDLQOrderBy(filter *DLQFilter) string {
 
 	// Validate sort column to prevent SQL injection
 	validSortColumns := map[string]bool{
-		"created_at":   true,
-		"updated_at":   true,
-		"command_type": true,
-		"agent_id":     true,
-		"user_id":      true,
-		"status":       true,
-		"retry_count":  true,
-		"priority":     true,
+		"created_at":    true,
+		"updated_at":    true,
+		"command_type":  true,
+		"agent_id":      true,
+		"user_id":       true,
+		"status":        true,
+		"retry_count":   true,
+		"priority":      true,
 		"next_retry_at": true,
 	}
 

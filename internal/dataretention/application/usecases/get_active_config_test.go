@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 
@@ -42,6 +43,10 @@ func (m *mockRetentionConfigRepoForGetActive) GetHistory(ctx context.Context, li
 
 func (m *mockRetentionConfigRepoForGetActive) GetByPreset(ctx context.Context, preset entities.Preset) ([]*entities.RetentionConfig, error) {
 	return nil, nil
+}
+
+func (m *mockRetentionConfigRepoForGetActive) GetDB() *sql.DB {
+	return nil
 }
 
 func TestGetActiveConfigUseCase_Execute_Success(t *testing.T) {

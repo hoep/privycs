@@ -39,7 +39,7 @@ jobs:
           npm install
           npm run build
           echo "Frontend build complete."
-        
+
       - name: Package Frontend
         run: |
           echo "Packaging frontend..."

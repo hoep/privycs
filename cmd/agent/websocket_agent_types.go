@@ -14,7 +14,7 @@ type WebSocketAgent struct {
 	config                   *GatewayClientConfig
 	conn                     *websocket.Conn
 	authenticated            bool
-	encryptionKey            string // Agent-specific encryption key (memory only)
+	encryptionKey            string    // Agent-specific encryption key (memory only)
 	authResponseCh           chan bool // Channel for authentication response (buffered, set during connect)
 	reconnectCh              chan bool
 	stopCh                   chan bool
@@ -22,22 +22,22 @@ type WebSocketAgent struct {
 	statusCh                 chan interface{}
 	mutex                    sync.RWMutex
 	writeMutex               sync.Mutex
-	connectMutex             sync.Mutex          // Prevents concurrent reconnection attempts
-	lastFirewallAppliedState json.RawMessage     // Last applied firewall state for drift detection
-	runtimeConfig              *AgentRuntimeConfig        // Runtime config received from Gateway
-	runtimeConfigMutex         sync.RWMutex               // Protects runtimeConfig
-	crowdsecReporter           *CrowdSecReporter          // CrowdSec metrics reporter (set after initialization)
-	securityMetricsCollector   *SecurityMetricsCollector  // Security metrics collector (set after initialization)
-	metricsCollector           *WSMetricsCollector        // System + VPN metrics collector (set after initialization)
-	whitelistFileWatcher       *WhitelistFileWatcher      // Whitelist file watcher for bidirectional sync
-	commandHandler             *CommandHandler            // Enterprise Command & Control handler (Task 6.1)
-	latencyMonitor             *LatencyMonitor            // Server latency monitor (Task 5.1)
-	startTime                  time.Time                  // Agent start time for uptime tracking
+	connectMutex             sync.Mutex                // Prevents concurrent reconnection attempts
+	lastFirewallAppliedState json.RawMessage           // Last applied firewall state for drift detection
+	runtimeConfig            *AgentRuntimeConfig       // Runtime config received from Gateway
+	runtimeConfigMutex       sync.RWMutex              // Protects runtimeConfig
+	crowdsecReporter         *CrowdSecReporter         // CrowdSec metrics reporter (set after initialization)
+	securityMetricsCollector *SecurityMetricsCollector // Security metrics collector (set after initialization)
+	metricsCollector         *WSMetricsCollector       // System + VPN metrics collector (set after initialization)
+	whitelistFileWatcher     *WhitelistFileWatcher     // Whitelist file watcher for bidirectional sync
+	commandHandler           *CommandHandler           // Enterprise Command & Control handler (Task 6.1)
+	latencyMonitor           *LatencyMonitor           // Server latency monitor (Task 5.1)
+	startTime                time.Time                 // Agent start time for uptime tracking
 	// Overlay namespace management
-	overlayState               *OverlayState              // Local overlay namespace state
-	overlayStartup             *OverlayStartupManager     // Overlay startup/lifecycle manager
-	ctx                        context.Context            // Agent context for cancellation
-	ctxCancel                  context.CancelFunc         // Context cancel function
+	overlayState   *OverlayState          // Local overlay namespace state
+	overlayStartup *OverlayStartupManager // Overlay startup/lifecycle manager
+	ctx            context.Context        // Agent context for cancellation
+	ctxCancel      context.CancelFunc     // Context cancel function
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime

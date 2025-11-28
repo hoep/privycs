@@ -219,60 +219,60 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 		// Unlock mutex before database operations (avoid holding lock during I/O)
 		g.peerStatesMutex.Unlock()
 
-			// Create fake allowedIPs for logging (we don't have this data in traffic metrics)
-			allowedIPs := "unknown"
-			endpoint := connectedIP
+		// Create fake allowedIPs for logging (we don't have this data in traffic metrics)
+		allowedIPs := "unknown"
+		endpoint := connectedIP
 
-			var storeErr error
-			if isConnected {
-				logger.LogPeerConnected(peerPublicKey, allowedIPs, endpoint, interfaceName)
+		var storeErr error
+		if isConnected {
+			logger.LogPeerConnected(peerPublicKey, allowedIPs, endpoint, interfaceName)
 
-				// Store peer connected event in database
-				storeErr = g.storePeerActivityEvent(
-					"connected",
-					peerPublicKey,
-					endpoint,
-					allowedIPs,
-					interfaceName,
-					agent.ID,
-					"",
-					lastHandshake,
-				)
-				if storeErr != nil {
-					log.Printf("[ERROR] Failed to store peer connected event: %v", storeErr)
-				}
-			} else {
-				// For disconnected peers, we don't have last seen time from traffic metrics
-				// Use current time as approximate last seen
-				lastSeenTime := time.Now().Add(-3 * time.Minute)
-				logger.LogPeerDisconnected(peerPublicKey, "handshake timeout", interfaceName, lastSeenTime)
-
-				// Store peer disconnected event in database
-				storeErr = g.storePeerActivityEvent(
-					"disconnected",
-					peerPublicKey,
-					endpoint,
-					allowedIPs,
-					interfaceName,
-					agent.ID,
-					"handshake timeout",
-					&lastSeenTime,
-				)
-				if storeErr != nil {
-					log.Printf("[ERROR] Failed to store peer disconnected event: %v", storeErr)
-				}
+			// Store peer connected event in database
+			storeErr = g.storePeerActivityEvent(
+				"connected",
+				peerPublicKey,
+				endpoint,
+				allowedIPs,
+				interfaceName,
+				agent.ID,
+				"",
+				lastHandshake,
+			)
+			if storeErr != nil {
+				log.Printf("[ERROR] Failed to store peer connected event: %v", storeErr)
 			}
+		} else {
+			// For disconnected peers, we don't have last seen time from traffic metrics
+			// Use current time as approximate last seen
+			lastSeenTime := time.Now().Add(-3 * time.Minute)
+			logger.LogPeerDisconnected(peerPublicKey, "handshake timeout", interfaceName, lastSeenTime)
 
-			// Update in-memory state to match database
-			// Database is source of truth - if event was stored (not suppressed), update memory
-			if storeErr == nil {
-				g.peerStatesMutex.Lock()
-				g.peerConnectionStates[peerKey] = isConnected
-				g.peerStatesMutex.Unlock()
-				log.Printf("[DEBUG] Peer state updated in memory: peer=%s, newState=%t", peerPublicKey[:8], isConnected)
-			} else {
-				log.Printf("[WARN] Peer state NOT updated in memory due to database error: peer=%s", peerPublicKey[:8])
+			// Store peer disconnected event in database
+			storeErr = g.storePeerActivityEvent(
+				"disconnected",
+				peerPublicKey,
+				endpoint,
+				allowedIPs,
+				interfaceName,
+				agent.ID,
+				"handshake timeout",
+				&lastSeenTime,
+			)
+			if storeErr != nil {
+				log.Printf("[ERROR] Failed to store peer disconnected event: %v", storeErr)
 			}
+		}
+
+		// Update in-memory state to match database
+		// Database is source of truth - if event was stored (not suppressed), update memory
+		if storeErr == nil {
+			g.peerStatesMutex.Lock()
+			g.peerConnectionStates[peerKey] = isConnected
+			g.peerStatesMutex.Unlock()
+			log.Printf("[DEBUG] Peer state updated in memory: peer=%s, newState=%t", peerPublicKey[:8], isConnected)
+		} else {
+			log.Printf("[WARN] Peer state NOT updated in memory due to database error: peer=%s", peerPublicKey[:8])
+		}
 	} else {
 		g.peerStatesMutex.Unlock()
 	}

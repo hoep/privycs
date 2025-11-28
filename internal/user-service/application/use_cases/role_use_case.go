@@ -347,6 +347,8 @@ func (uc *RoleUseCase) toRoleResponse(role *entities.Role, userCount int64) *Rol
 		IsDefault:   role.IsDefault,
 		MaxUsers:    role.MaxUsers,
 		UserCount:   userCount,
+		Conditions:  role.Conditions,
+		Metadata:    role.Metadata,
 		CreatedAt:   role.CreatedAt,
 		UpdatedAt:   role.UpdatedAt,
 	}

@@ -264,9 +264,16 @@ func TestDefaultEscalationPolicyCreation(t *testing.T) {
 		t.Error("Default policy should have escalation levels")
 	}
 
-	// Verify first level has reasonable delay
-	if defaultPolicy.Levels[0].Delay <= 0 {
-		t.Error("First escalation level should have positive delay")
+	// First level (Level 0) is "Immediate Notification" - delay of 0 is correct
+	if defaultPolicy.Levels[0].Delay < 0 {
+		t.Error("First escalation level should have non-negative delay")
+	}
+
+	// Verify escalation levels beyond the first have positive delays
+	if len(defaultPolicy.Levels) > 1 {
+		if defaultPolicy.Levels[1].Delay <= 0 {
+			t.Error("Escalation levels beyond immediate should have positive delay")
+		}
 	}
 
 	t.Logf("Default policy created with %d levels", len(defaultPolicy.Levels))

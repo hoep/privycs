@@ -63,7 +63,7 @@ func (h *RoleManagementHelpers) getRoleFromDatabase(ctx context.Context, roleID 
 func (h *RoleManagementHelpers) cacheAndAuditRoleAccess(ctx context.Context, roleID entities.RoleID, role *entities.Role, actorContext RequestContext) {
 	// Cache the result
 	cacheKey := fmt.Sprintf("role:%s", roleID)
-	h.cacheRepo.Set(ctx, cacheKey, role, 15*time.Minute)
+	_ = h.cacheRepo.Set(ctx, cacheKey, role, 15*time.Minute)
 
 	// Create audit log
 	h.createAuditLog(entities.AuditActionDataAccessed, "role", entities.UserID(roleID), actorContext)
@@ -136,7 +136,7 @@ func (h *RoleManagementHelpers) saveAndCompleteRoleUpdate(ctx context.Context, r
 	auditLog := h.createRoleUpdateAudit(ctx, req, role, before)
 
 	// Publish event
-	h.eventPublisher.Publish("role.updated", map[string]interface{}{
+	_ = h.eventPublisher.Publish("role.updated", map[string]interface{}{
 		"role_id": role.ID,
 		"changes": auditLog.Changes.Fields,
 	})
@@ -182,7 +182,7 @@ func (h *RoleManagementHelpers) completeRoleDeletion(ctx context.Context, roleID
 	// Simplified audit logging
 
 	// Publish event
-	h.eventPublisher.Publish("role.deleted", map[string]interface{}{
+	_ = h.eventPublisher.Publish("role.deleted", map[string]interface{}{
 		"role_id":   roleID,
 		"role_name": role.Name,
 	})
@@ -234,7 +234,7 @@ func (h *RoleManagementHelpers) clearRoleCaches(ctx context.Context, roleID enti
 		"roles:list",
 	}
 	for _, key := range keys {
-		h.cacheRepo.Delete(ctx, key)
+		_ = h.cacheRepo.Delete(ctx, key)
 	}
 }
 
@@ -245,7 +245,7 @@ func (h *RoleManagementHelpers) clearUserRoleCaches(ctx context.Context, userID 
 		fmt.Sprintf("user_roles:%s", userID),
 	}
 	for _, key := range keys {
-		h.cacheRepo.Delete(ctx, key)
+		_ = h.cacheRepo.Delete(ctx, key)
 	}
 }
 

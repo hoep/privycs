@@ -196,7 +196,14 @@ func TestVPNInterfaceRepository(t *testing.T) {
 		ListenPort: 51820,
 		MTU:        1420,
 	}
-	iface, err := entities.NewVPNInterface("test-wg0", entities.VPNTypeWireGuard, config)
+	iface, err := entities.NewVPNInterface(
+		"test-wg0",
+		entities.VPNTypeWireGuard,
+		entities.InterfaceRoleServer,
+		entities.InterfaceModeServer,
+		config,
+		"", // externalInterface - empty for test
+	)
 	if err != nil {
 		t.Fatalf("Failed to create VPN interface: %v", err)
 	}
@@ -318,14 +325,28 @@ func TestVPNInterfaceRepositoryFiltering(t *testing.T) {
 		ListenPort: 51820,
 		MTU:        1420,
 	}
-	wgInterface, _ := entities.NewVPNInterface("wg0", entities.VPNTypeWireGuard, wgConfig)
+	wgInterface, _ := entities.NewVPNInterface(
+		"wg0",
+		entities.VPNTypeWireGuard,
+		entities.InterfaceRoleServer,
+		entities.InterfaceModeServer,
+		wgConfig,
+		"",
+	)
 
 	ovpnConfig := entities.InterfaceConfig{
 		Address:    []string{"10.9.0.1/24"},
 		ListenPort: 1194,
 		MTU:        1500,
 	}
-	ovpnInterface, _ := entities.NewVPNInterface("ovpn0", entities.VPNTypeOpenVPN, ovpnConfig)
+	ovpnInterface, _ := entities.NewVPNInterface(
+		"ovpn0",
+		entities.VPNTypeOpenVPN,
+		entities.InterfaceRoleServer,
+		entities.InterfaceModeServer,
+		ovpnConfig,
+		"",
+	)
 
 	wgInterface.Status = entities.InterfaceStatusUp
 	ovpnInterface.Status = entities.InterfaceStatusDown
@@ -402,7 +423,14 @@ func TestVPNInterfaceRepositoryErrors(t *testing.T) {
 		ListenPort: 51820,
 		MTU:        1420,
 	}
-	iface, _ := entities.NewVPNInterface("test", entities.VPNTypeWireGuard, config)
+	iface, _ := entities.NewVPNInterface(
+		"test",
+		entities.VPNTypeWireGuard,
+		entities.InterfaceRoleServer,
+		entities.InterfaceModeServer,
+		config,
+		"",
+	)
 
 	t.Run("CreateError", func(t *testing.T) {
 		err := repo.Create(ctx, iface)

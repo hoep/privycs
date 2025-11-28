@@ -91,7 +91,7 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 		RequestID: msg.RequestID,
 	}
 
-	w.sendMessage(response)
+	_ = w.sendMessage(response)
 }
 
 // handleHeartbeat responds to heartbeat from gateway

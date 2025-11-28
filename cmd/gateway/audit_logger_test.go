@@ -520,7 +520,7 @@ func TestLogCommandExecutionWithAllFields(t *testing.T) {
 		WithStateBefore(stateBefore).
 		WithStateAfter(stateAfter).
 		WithUserContext("192.168.1.1", "TestAgent/1.0").
-		WithDuration(150 * time.Millisecond).
+		WithDuration(150*time.Millisecond).
 		WithMetadata("reason", "update").
 		WithTag("production")
 

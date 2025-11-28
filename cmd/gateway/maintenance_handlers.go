@@ -58,7 +58,7 @@ func (g *Gateway) HandleGetWorkerStatus(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(status)
+	_ = json.NewEncoder(w).Encode(status)
 }
 
 // HandleGetAggregationCompleteness analyzes gaps in aggregation data
@@ -81,7 +81,7 @@ func (g *Gateway) HandleGetAggregationCompleteness(w http.ResponseWriter, r *htt
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(completeness)
+	_ = json.NewEncoder(w).Encode(completeness)
 }
 
 // HandleBackfillAggregations triggers a backfill operation
@@ -117,7 +117,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 		// Run daily aggregation
 		_, err = db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
 		if err == nil {
-			db.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_metrics_daily WHERE time >= NOW() - INTERVAL '7 days'").Scan(&rowsAggregated)
+			_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_metrics_daily WHERE time >= NOW() - INTERVAL '7 days'").Scan(&rowsAggregated)
 		}
 
 	case "network_metrics_hourly":
@@ -269,7 +269,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleBackfillGap backfills a specific gap in aggregation data
@@ -344,5 +344,5 @@ func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }

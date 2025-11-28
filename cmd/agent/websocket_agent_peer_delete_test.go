@@ -218,7 +218,7 @@ func TestRemovePeerFromConfigEdgeCases(t *testing.T) {
 		expectFound   bool
 	}{
 		{
-			name: "Empty config",
+			name:          "Empty config",
 			configContent: "",
 			publicKey:     "M59gWJ1E/V0X5m6sNqDOLh1bxpPexfMd8+sFp8+8qx0=",
 			expectFound:   false,

@@ -78,14 +78,14 @@ func TestACL_CheckPermission(t *testing.T) {
 	}
 
 	// Add entries to ACLs
-	denyACL.AddEntry(allowAdminEntry)
-	denyACL.AddEntry(denyRegularUserEntry)
-	denyACL.AddEntry(timeRestrictedEntry)
-	denyACL.AddEntry(conditionalEntry)
-	denyACL.Activate("activator")
+	_ = denyACL.AddEntry(allowAdminEntry)
+	_ = denyACL.AddEntry(denyRegularUserEntry)
+	_ = denyACL.AddEntry(timeRestrictedEntry)
+	_ = denyACL.AddEntry(conditionalEntry)
+	_ = denyACL.Activate("activator")
 
-	allowACL.AddEntry(denyRegularUserEntry) // Add a deny entry to allow ACL
-	allowACL.Activate("activator")
+	_ = allowACL.AddEntry(denyRegularUserEntry) // Add a deny entry to allow ACL
+	_ = allowACL.Activate("activator")
 
 	tests := []struct {
 		name         string
@@ -360,7 +360,7 @@ func TestACL_ConditionMatching(t *testing.T) {
 
 			// Clear previous entries and add the test entry
 			acl.Entries = []ACLEntry{entry}
-			acl.Activate("activator")
+			_ = acl.Activate("activator")
 
 			result, err := acl.CheckPermission(principal, PermissionRead, tt.context)
 			if err != nil {
@@ -407,9 +407,9 @@ func TestACL_EvaluationModes(t *testing.T) {
 			Priority:    100,
 		}
 
-		acl.AddEntry(denyEntry)
-		acl.AddEntry(allowEntry)
-		acl.Activate("activator")
+		_ = acl.AddEntry(denyEntry)
+		_ = acl.AddEntry(allowEntry)
+		_ = acl.Activate("activator")
 
 		// Should deny because first (highest priority) match is deny
 		result, err := acl.CheckPermission(principal, PermissionRead, map[string]interface{}{})
@@ -455,10 +455,10 @@ func TestACL_EvaluationModes(t *testing.T) {
 			Priority:    120,
 		}
 
-		acl.AddEntry(allowEntry1)
-		acl.AddEntry(allowEntry2)
-		acl.AddEntry(denyEntry)
-		acl.Activate("activator")
+		_ = acl.AddEntry(allowEntry1)
+		_ = acl.AddEntry(allowEntry2)
+		_ = acl.AddEntry(denyEntry)
+		_ = acl.Activate("activator")
 
 		// Should deny because any deny overrides all allows in all_match mode
 		result, err := acl.CheckPermission(principal, PermissionRead, map[string]interface{}{})
@@ -494,9 +494,9 @@ func TestACL_EvaluationModes(t *testing.T) {
 			Priority:    110,
 		}
 
-		acl.AddEntry(allowEntry1)
-		acl.AddEntry(allowEntry2)
-		acl.Activate("activator")
+		_ = acl.AddEntry(allowEntry1)
+		_ = acl.AddEntry(allowEntry2)
+		_ = acl.Activate("activator")
 
 		// Should allow because all matching entries are allow
 		result, err := acl.CheckPermission(principal, PermissionRead, map[string]interface{}{})

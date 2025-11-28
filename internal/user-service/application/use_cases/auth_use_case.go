@@ -227,7 +227,7 @@ func (uc *AuthUseCase) logoutAllSessions(ctx context.Context, req *LogoutRequest
 
 	// Create audit log and publish event
 	uc.createLogoutAuditLog(ctx, req, session, "all_sessions")
-	uc.eventPublisher.Publish("auth.logout_all", map[string]interface{}{
+	_ = uc.eventPublisher.Publish("auth.logout_all", map[string]interface{}{
 		"user_id": session.UserID,
 	})
 
@@ -249,7 +249,7 @@ func (uc *AuthUseCase) logoutSingleSession(ctx context.Context, req *LogoutReque
 
 	// Create audit log and publish event
 	uc.createLogoutAuditLog(ctx, req, session, "")
-	uc.eventPublisher.Publish("auth.logout", map[string]interface{}{
+	_ = uc.eventPublisher.Publish("auth.logout", map[string]interface{}{
 		"user_id":    session.UserID,
 		"session_id": session.ID,
 	})
@@ -264,7 +264,7 @@ func (uc *AuthUseCase) createLogoutAuditLog(ctx context.Context, req *LogoutRequ
 	auditLog.IPAddress = req.RequestContext.IPAddress
 	auditLog.UserAgent = req.RequestContext.UserAgent
 	auditLog.SetSuccess(true, details)
-	uc.auditRepo.Create(ctx, auditLog)
+	_ = uc.auditRepo.Create(ctx, auditLog)
 }
 
 // EnableMFA enables multi-factor authentication for a user
@@ -287,7 +287,7 @@ func (uc *AuthUseCase) EnableMFA(ctx context.Context, req *EnableMFARequest) (*M
 		auditLog7.IPAddress = req.RequestContext.IPAddress
 		auditLog7.UserAgent = req.RequestContext.UserAgent
 		auditLog7.SetSuccess(false, "invalid_verification_code")
-		uc.auditRepo.Create(ctx, auditLog7)
+		_ = uc.auditRepo.Create(ctx, auditLog7)
 		return nil, fmt.Errorf("invalid verification code")
 	}
 
@@ -306,10 +306,10 @@ func (uc *AuthUseCase) EnableMFA(ctx context.Context, req *EnableMFARequest) (*M
 	auditLog8.IPAddress = req.RequestContext.IPAddress
 	auditLog8.UserAgent = req.RequestContext.UserAgent
 	auditLog8.SetSuccess(true, string(req.MFAType))
-	uc.auditRepo.Create(ctx, auditLog8)
+	_ = uc.auditRepo.Create(ctx, auditLog8)
 
 	// Publish event
-	uc.eventPublisher.Publish("auth.mfa_enabled", map[string]interface{}{
+	_ = uc.eventPublisher.Publish("auth.mfa_enabled", map[string]interface{}{
 		"user_id":  user.ID,
 		"mfa_type": req.MFAType,
 	})

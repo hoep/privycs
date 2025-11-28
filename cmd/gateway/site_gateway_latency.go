@@ -11,7 +11,7 @@ type SiteGatewayLatency struct {
 	// Primary identifiers
 	Timestamp time.Time `json:"timestamp" db:"timestamp"`
 	AgentID   string    `json:"agent_id" db:"agent_id"`
-	GatewayID  string    `json:"gateway_id" db:"gateway_id"`
+	GatewayID string    `json:"gateway_id" db:"gateway_id"`
 	Hostname  string    `json:"hostname" db:"hostname"`
 
 	// Latency Metrics
@@ -34,12 +34,12 @@ type SiteGatewayLatency struct {
 
 	// Network Information
 	GatewayEndpoint string `json:"gateway_endpoint,omitempty" db:"gateway_endpoint"`
-	Protocol       string `json:"protocol" db:"protocol"`
+	Protocol        string `json:"protocol" db:"protocol"`
 }
 
 // SiteGatewayLatencySummary provides latest latency information for a server
 type SiteGatewayLatencySummary struct {
-	GatewayID          string    `json:"gateway_id"`
+	GatewayID         string    `json:"gateway_id"`
 	Hostname          string    `json:"hostname"`
 	LastUpdate        time.Time `json:"last_update"`
 	LatencyMS         float64   `json:"latency_ms"`
@@ -52,7 +52,7 @@ type SiteGatewayLatencySummary struct {
 
 // ServerHealthScore represents comprehensive server health for ranking
 type ServerHealthScore struct {
-	GatewayID  string    `json:"gateway_id"`
+	GatewayID string    `json:"gateway_id"`
 	Hostname  string    `json:"hostname"`
 	AgentID   string    `json:"agent_id"`
 	Timestamp time.Time `json:"timestamp"`
@@ -84,11 +84,11 @@ type LatencyHistoryPoint struct {
 // SiteGatewayLatencyHistory provides time-series latency data for visualization
 type SiteGatewayLatencyHistory struct {
 	AgentID    string                `json:"agent_id"`
-	GatewayID   string                `json:"gateway_id"`
+	GatewayID  string                `json:"gateway_id"`
 	Hostname   string                `json:"hostname"`
 	StartTime  time.Time             `json:"start_time"`
 	EndTime    time.Time             `json:"end_time"`
-	TableUsed  string                `json:"table_used"`  // Which aggregation table was used
+	TableUsed  string                `json:"table_used"` // Which aggregation table was used
 	DataPoints []LatencyHistoryPoint `json:"data_points"`
 	AvgLatency float64               `json:"avg_latency"`
 	MinLatency float64               `json:"min_latency"`

@@ -225,7 +225,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 
 	// Update JWT secret from gateway config if available
 	if g.config != nil && g.config.JWTSecret != "" {
-		g.authManager.UpdateJWTSecret(g.config.JWTSecret)
+		_ = g.authManager.UpdateJWTSecret(g.config.JWTSecret)
 	} else {
 		return fmt.Errorf("JWT secret not configured in privycs.json security section")
 	}

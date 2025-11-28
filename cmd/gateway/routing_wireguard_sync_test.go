@@ -106,11 +106,11 @@ func TestConvertToUsecaseAssignment(t *testing.T) {
 		iface := "wg1"
 
 		assignment := RouteAssignment{
-			ID:               id,
-			RouteTemplateID:  templateID,
-			TargetType:       "agent",
+			ID:                id,
+			RouteTemplateID:   templateID,
+			TargetType:        "agent",
 			OverrideInterface: &iface,
-			Enabled:          true,
+			Enabled:           true,
 		}
 
 		result := convertToUsecaseAssignment(assignment)
@@ -125,14 +125,14 @@ func TestConvertToUsecaseAssignment(t *testing.T) {
 		templateID := uuid.New()
 
 		assignment := RouteAssignment{
-			ID:               id,
-			RouteTemplateID:  templateID,
-			TargetType:       "agent",
-			AgentID:          nil,
-			AgentGroupID:     nil,
-			OverrideGateway:  nil,
+			ID:                id,
+			RouteTemplateID:   templateID,
+			TargetType:        "agent",
+			AgentID:           nil,
+			AgentGroupID:      nil,
+			OverrideGateway:   nil,
 			OverrideInterface: nil,
-			Enabled:          false,
+			Enabled:           false,
 		}
 
 		result := convertToUsecaseAssignment(assignment)

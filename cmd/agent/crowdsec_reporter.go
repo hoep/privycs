@@ -1,10 +1,10 @@
 package main
 
 import (
-	"github.com/hoep/privycs/pkg/logger"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"strconv"
 	"strings"

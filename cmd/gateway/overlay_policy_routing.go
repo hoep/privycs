@@ -13,28 +13,28 @@ import (
 
 // PolicyRoutingManager handles policy-based routing for overlay namespaces
 type PolicyRoutingManager struct {
-	getDB          func() *sql.DB
-	baseTableID    int // Starting routing table ID (e.g., 100)
-	basePriority   int // Starting rule priority (e.g., 1000)
+	getDB        func() *sql.DB
+	baseTableID  int // Starting routing table ID (e.g., 100)
+	basePriority int // Starting rule priority (e.g., 1000)
 }
 
 // NewPolicyRoutingManager creates a new policy routing manager
 func NewPolicyRoutingManager(getDB func() *sql.DB) *PolicyRoutingManager {
 	return &PolicyRoutingManager{
 		getDB:        getDB,
-		baseTableID:  100, // Routing tables 100-999 for overlay peers
+		baseTableID:  100,  // Routing tables 100-999 for overlay peers
 		basePriority: 1000, // Rule priorities 1000-9999
 	}
 }
 
 // RoutingRule represents a policy routing rule
 type RoutingRule struct {
-	PeerID      int
-	Namespace   string
-	TableID     int
-	Priority    int
-	SourceCIDR  string // e.g., "10.8.0.0/24" for clients from specific WireGuard interface
-	Mark        int    // Firewall mark for advanced routing
+	PeerID     int
+	Namespace  string
+	TableID    int
+	Priority   int
+	SourceCIDR string // e.g., "10.8.0.0/24" for clients from specific WireGuard interface
+	Mark       int    // Firewall mark for advanced routing
 }
 
 // SetupPeerRouting configures policy-based routing for a peer namespace
@@ -73,9 +73,11 @@ func (m *PolicyRoutingManager) createRoutingTable(ctx context.Context, tableID i
 	tableName := fmt.Sprintf("overlay_peer_%d", tableID-m.baseTableID)
 
 	// Check if already exists
+	// #nosec G204 -- tableName is constructed from controlled tableID integer
 	checkCmd := exec.CommandContext(ctx, "grep", "-q", tableName, "/etc/iproute2/rt_tables")
 	if err := checkCmd.Run(); err != nil {
 		// Doesn't exist, add it (requires root)
+		// #nosec G204 -- tableID and tableName are controlled values from baseTableID calculation
 		appendCmd := exec.CommandContext(ctx, "sudo", "sh", "-c",
 			fmt.Sprintf("echo '%d %s' >> /etc/iproute2/rt_tables", tableID, tableName))
 		if err := appendCmd.Run(); err != nil {
@@ -94,11 +96,13 @@ func (m *PolicyRoutingManager) addDefaultRouteViaNamespace(ctx context.Context, 
 	vethHost := fmt.Sprintf("veth0-p%d", peerID)
 
 	// Delete existing default route in table (if any) - requires root
+	// #nosec G204 -- tableID is controlled integer from baseTableID calculation
 	delCmd := exec.CommandContext(ctx, "sudo", "ip", "route", "del", "default", "table", strconv.Itoa(tableID))
 	_ = delCmd.Run() // Ignore error - route might not exist
 
 	// Add default route via veth in this table (requires root)
 	// Traffic will go through veth0-p{id} (host side) → veth1-p{id} (namespace side) → overlay0 (in namespace)
+	// #nosec G204 -- vethHost and tableID are controlled values from peerID calculation
 	addCmd := exec.CommandContext(ctx, "sudo", "ip", "route", "add", "default", "dev", vethHost, "table", strconv.Itoa(tableID))
 	if err := addCmd.Run(); err != nil {
 		return fmt.Errorf("failed to add default route: %w", err)
@@ -114,6 +118,7 @@ func (m *PolicyRoutingManager) addPolicyRule(ctx context.Context, priority int, 
 	// For now, match by interface
 
 	// Check if rule already exists (requires root)
+	// #nosec G204 -- standard ip rule command with no dynamic arguments
 	listCmd := exec.CommandContext(ctx, "sudo", "ip", "rule", "list")
 	output, err := listCmd.Output()
 	if err != nil {
@@ -128,6 +133,7 @@ func (m *PolicyRoutingManager) addPolicyRule(ctx context.Context, priority int, 
 
 	// Add rule: from interface → lookup table (requires root)
 	// ip rule add iif wg-server0 table 101 priority 1001
+	// #nosec G204 -- sourceInterface, tableID, and priority are controlled values from function parameters and baseTableID calculation
 	cmd := exec.CommandContext(ctx, "sudo", "ip", "rule", "add",
 		"iif", sourceInterface,
 		"table", strconv.Itoa(tableID),
@@ -154,6 +160,7 @@ func (m *PolicyRoutingManager) DeletePeerRouting(ctx context.Context, peerID int
 	}
 
 	// Flush routing table (requires root)
+	// #nosec G204 -- tableID is controlled integer from baseTableID calculation
 	flushCmd := exec.CommandContext(ctx, "sudo", "ip", "route", "flush", "table", strconv.Itoa(tableID))
 	if err := flushCmd.Run(); err != nil {
 		logger.Error("Failed to flush routing table %d: %v", tableID, err)
@@ -166,6 +173,7 @@ func (m *PolicyRoutingManager) DeletePeerRouting(ctx context.Context, peerID int
 // deletePolicyRule deletes an ip rule by priority
 func (m *PolicyRoutingManager) deletePolicyRule(ctx context.Context, priority int) error {
 	// ip rule del priority {priority} (requires root)
+	// #nosec G204 -- priority is controlled integer from basePriority calculation
 	cmd := exec.CommandContext(ctx, "sudo", "ip", "rule", "del", "priority", strconv.Itoa(priority))
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to delete policy rule: %w", err)
@@ -203,7 +211,7 @@ func (m *PolicyRoutingManager) UpdateRoutingPolicyForInterface(
 		interfaceName, selectedPeerID, tableID)
 
 	// Remove old rule (if exists) - we'll re-add with correct table
-	m.deletePolicyRule(ctx, priority)
+	_ = m.deletePolicyRule(ctx, priority)
 
 	// Add new rule
 	if err := m.addPolicyRule(ctx, priority, tableID, interfaceName); err != nil {
@@ -228,7 +236,7 @@ func (m *PolicyRoutingManager) ListActivePolicyRules(ctx context.Context) ([]str
 		line = strings.TrimSpace(line)
 		// Filter for our priority range (1000-9999)
 		if strings.Contains(line, "lookup overlay_peer") ||
-		   (strings.Contains(line, "table") && strings.Contains(line, "priority")) {
+			(strings.Contains(line, "table") && strings.Contains(line, "priority")) {
 			rules = append(rules, line)
 		}
 	}

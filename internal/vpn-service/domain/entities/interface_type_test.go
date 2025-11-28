@@ -789,13 +789,12 @@ func TestValidateRoleModeCombination(t *testing.T) {
 			errContains:  "ListenPort",
 		},
 		{
-			name:         "routing+hybrid: Router1 missing endpoints",
+			name:         "routing+hybrid: Router1 without endpoints (valid - peers added later)",
 			role:         InterfaceRoleRouting,
 			mode:         InterfaceModeHybrid,
 			listenPort:   51821,
 			hasEndpoints: false,
-			wantErr:      true,
-			errContains:  "requires at least one peer with endpoint",
+			wantErr:      false, // Routing interfaces can be created without peers initially
 		},
 
 		// Overlay Role Combinations
@@ -1043,79 +1042,79 @@ func TestGetRoleModeDescription(t *testing.T) {
 // TestRequiresNATForRoleMode tests NAT requirements for all 9 combinations
 func TestRequiresNATForRoleMode(t *testing.T) {
 	tests := []struct {
-		name       string
-		role       InterfaceRole
-		mode       InterfaceMode
-		wantNAT    bool
-		natReason  string
+		name      string
+		role      InterfaceRole
+		mode      InterfaceMode
+		wantNAT   bool
+		natReason string
 	}{
 		// Server Role: ALWAYS NAT (all modes)
 		{
-			name:       "server+server: requires NAT",
-			role:       InterfaceRoleServer,
-			mode:       InterfaceModeServer,
-			wantNAT:    true,
-			natReason:  "Full-tunnel servers always need NAT for internet routing",
+			name:      "server+server: requires NAT",
+			role:      InterfaceRoleServer,
+			mode:      InterfaceModeServer,
+			wantNAT:   true,
+			natReason: "Full-tunnel servers always need NAT for internet routing",
 		},
 		{
-			name:       "server+client: requires NAT",
-			role:       InterfaceRoleServer,
-			mode:       InterfaceModeClient,
-			wantNAT:    true,
-			natReason:  "Roaming clients need NAT for internet access",
+			name:      "server+client: requires NAT",
+			role:      InterfaceRoleServer,
+			mode:      InterfaceModeClient,
+			wantNAT:   true,
+			natReason: "Roaming clients need NAT for internet access",
 		},
 		{
-			name:       "server+hybrid: requires NAT",
-			role:       InterfaceRoleServer,
-			mode:       InterfaceModeHybrid,
-			wantNAT:    true,
-			natReason:  "Cascaded VPN still provides internet routing with NAT",
+			name:      "server+hybrid: requires NAT",
+			role:      InterfaceRoleServer,
+			mode:      InterfaceModeHybrid,
+			wantNAT:   true,
+			natReason: "Cascaded VPN still provides internet routing with NAT",
 		},
 
 		// Routing Role: NEVER NAT (all modes)
 		{
-			name:       "routing+server: no NAT",
-			role:       InterfaceRoleRouting,
-			mode:       InterfaceModeServer,
-			wantNAT:    false,
-			natReason:  "Site hub preserves source IPs for internal routing",
+			name:      "routing+server: no NAT",
+			role:      InterfaceRoleRouting,
+			mode:      InterfaceModeServer,
+			wantNAT:   false,
+			natReason: "Site hub preserves source IPs for internal routing",
 		},
 		{
-			name:       "routing+client: no NAT",
-			role:       InterfaceRoleRouting,
-			mode:       InterfaceModeClient,
-			wantNAT:    false,
-			natReason:  "Site spoke preserves source IPs for internal routing",
+			name:      "routing+client: no NAT",
+			role:      InterfaceRoleRouting,
+			mode:      InterfaceModeClient,
+			wantNAT:   false,
+			natReason: "Site spoke preserves source IPs for internal routing",
 		},
 		{
-			name:       "routing+hybrid: no NAT (Router1!)",
-			role:       InterfaceRoleRouting,
-			mode:       InterfaceModeHybrid,
-			wantNAT:    false,
-			natReason:  "Site mesh (Router1) preserves source IPs for site-to-site routing",
+			name:      "routing+hybrid: no NAT (Router1!)",
+			role:      InterfaceRoleRouting,
+			mode:      InterfaceModeHybrid,
+			wantNAT:   false,
+			natReason: "Site mesh (Router1) preserves source IPs for site-to-site routing",
 		},
 
 		// Overlay Role: Selective NAT (only exit nodes)
 		{
-			name:       "overlay+server: no NAT",
-			role:       InterfaceRoleOverlay,
-			mode:       InterfaceModeServer,
-			wantNAT:    false,
-			natReason:  "Entry node accepts connections, no NAT needed",
+			name:      "overlay+server: no NAT",
+			role:      InterfaceRoleOverlay,
+			mode:      InterfaceModeServer,
+			wantNAT:   false,
+			natReason: "Entry node accepts connections, no NAT needed",
 		},
 		{
-			name:       "overlay+client: requires NAT",
-			role:       InterfaceRoleOverlay,
-			mode:       InterfaceModeClient,
-			wantNAT:    true,
-			natReason:  "Exit node provides internet routing with NAT",
+			name:      "overlay+client: requires NAT",
+			role:      InterfaceRoleOverlay,
+			mode:      InterfaceModeClient,
+			wantNAT:   true,
+			natReason: "Exit node provides internet routing with NAT",
 		},
 		{
-			name:       "overlay+hybrid: no NAT",
-			role:       InterfaceRoleOverlay,
-			mode:       InterfaceModeHybrid,
-			wantNAT:    false,
-			natReason:  "Bridge node forwards traffic without NAT",
+			name:      "overlay+hybrid: no NAT",
+			role:      InterfaceRoleOverlay,
+			mode:      InterfaceModeHybrid,
+			wantNAT:   false,
+			natReason: "Bridge node forwards traffic without NAT",
 		},
 	}
 
@@ -1132,12 +1131,12 @@ func TestRequiresNATForRoleMode(t *testing.T) {
 // TestNATConfig_RoleModeIntegration tests NAT config creation with Role+Mode
 func TestNATConfig_RoleModeIntegration(t *testing.T) {
 	tests := []struct {
-		name          string
-		role          InterfaceRole
-		mode          InterfaceMode
-		externalIf    string
-		wantIPv4NAT   bool
-		wantIPv6NAT   bool
+		name           string
+		role           InterfaceRole
+		mode           InterfaceMode
+		externalIf     string
+		wantIPv4NAT    bool
+		wantIPv6NAT    bool
 		wantMasquerade bool
 	}{
 		{

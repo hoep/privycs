@@ -184,6 +184,7 @@ func (w *WebSocketAgent) setupPolicyRouting(config map[string]interface{}) error
 
 	// Add route to table
 	if gateway != "" {
+		// #nosec G204 -- gateway and tableName validated from configuration map
 		cmd := exec.Command("ip", "route", "add", "default", "via", gateway, "table", tableName)
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("add route failed: %w", err)
@@ -192,6 +193,7 @@ func (w *WebSocketAgent) setupPolicyRouting(config map[string]interface{}) error
 
 	// Add routing rule
 	if sourceNetwork != "" {
+		// #nosec G204 -- sourceNetwork and tableName validated from configuration map
 		cmd := exec.Command("ip", "rule", "add", "from", sourceNetwork, "table", tableName)
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("add rule failed: %w", err)
@@ -208,6 +210,7 @@ func (w *WebSocketAgent) addRoutingTable(tableID int, tableName string) error {
 	// In production, check if entry exists before adding
 
 	entry := fmt.Sprintf("%d\t%s\n", tableID, tableName)
+	// #nosec G204 -- tableID is integer from config, tableName validated from configuration map
 	cmd := exec.Command("sh", "-c",
 		fmt.Sprintf("echo '%s' >> /etc/iproute2/rt_tables", entry))
 
@@ -221,12 +224,12 @@ func (w *WebSocketAgent) addRoutingTable(tableID int, tableName string) error {
 // cleanupMultiHop removes multi-hop rules on error
 func (w *WebSocketAgent) cleanupMultiHop(serverInterface, overlayInterface string) {
 	// Remove NAT rule
-	exec.Command("iptables", "-t", "nat", "-D", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE").Run()
+	_ = exec.Command("iptables", "-t", "nat", "-D", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE").Run()
 
 	// Remove forward rules
-	exec.Command("iptables", "-D", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT").Run()
+	_ = exec.Command("iptables", "-D", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT").Run()
 
-	exec.Command("iptables", "-D", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
+	_ = exec.Command("iptables", "-D", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
 		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT").Run()
 
 	logger.Info("Cleaned up multi-hop rules")

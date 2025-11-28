@@ -29,16 +29,16 @@ type WhitelistFileWatcher struct {
 	parserPath string
 	stopChan   chan struct{}
 	// Debounce mechanism to prevent sync loops
-	lastModTime time.Time
+	lastModTime    time.Time
 	debounceWindow time.Duration
 }
 
 // NewWhitelistFileWatcher creates a new file watcher instance
 func NewWhitelistFileWatcher(agent *WebSocketAgent) *WhitelistFileWatcher {
 	return &WhitelistFileWatcher{
-		agent:      agent,
-		parserPath: whitelistParserPath,
-		stopChan:   make(chan struct{}),
+		agent:          agent,
+		parserPath:     whitelistParserPath,
+		stopChan:       make(chan struct{}),
 		debounceWindow: 2 * time.Second, // Ignore changes within 2 seconds of last sync
 	}
 }
@@ -78,7 +78,7 @@ func (w *WhitelistFileWatcher) Start() error {
 func (w *WhitelistFileWatcher) Stop() {
 	close(w.stopChan)
 	if w.watcher != nil {
-		w.watcher.Close()
+		_ = w.watcher.Close()
 	}
 	logger.Debug("Stopped")
 }

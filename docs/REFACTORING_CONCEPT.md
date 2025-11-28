@@ -19,7 +19,7 @@
 ```yaml
 File Type Limits:
 - General Files: 500 Zeilen
-- Infrastructure Files: 750 Zeilen  
+- Infrastructure Files: 750 Zeilen
 - Test Files: 800 Zeilen
 ```
 
@@ -37,7 +37,7 @@ File Type Limits:
 ```
 Strukturanalyse:
 - Core Monitor Logic: ~200 Zeilen
-- Configuration Parsing: ~150 Zeilen  
+- Configuration Parsing: ~150 Zeilen
 - WebSocket Integration: ~120 Zeilen
 - Encryption Management: ~100 Zeilen
 - Traffic Metrics: ~150 Zeilen
@@ -67,7 +67,7 @@ func (p *ConfigurationParser) DetermineInterfaceType(iface *Interface) string
 
 **Geschätzte Reduzierung:** -180 Zeilen
 
-#### **Phase 2: Metrics Collection Module** ⭐ Priorität: HOCH  
+#### **Phase 2: Metrics Collection Module** ⭐ Priorität: HOCH
 ```go
 // cmd/agent/infrastructure/wireguard/metrics/collector.go
 type MetricsCollector struct {
@@ -334,7 +334,7 @@ func NewWireGuardMonitor(agentID string, checkInterval time.Duration) (*WireGuar
         checkInterval:    checkInterval,
         stopChan:         make(chan struct{}),
         configTimestamps: make(map[string]int64),
-        
+
         // Inject dependencies
         configParser:     config.NewParser(agentID),
         metricsCollector: metrics.NewCollector(),
@@ -355,11 +355,11 @@ pre-commit run --all-files
 
 # Erwartete Ergebnisse:
 ✅ Go formatting applied
-✅ Go imports organized  
+✅ Go imports organized
 ✅ Go vet
 ✅ File size compliance:
    - monitor.go: 462 < 750 ✅
-   - monitor_test.go: 424 < 800 ✅  
+   - monitor_test.go: 424 < 800 ✅
    - email_service.go: 346 < 500 ✅
 ✅ Test coverage maintained: 77.2%
 ✅ All tests passing
@@ -422,7 +422,7 @@ pre-commit run --all-files
 ```
 Woche 1: WireGuard Monitor Refactoring
 ├── Tag 1-2: Configuration Module Extraction
-├── Tag 3-4: Metrics Module Extraction  
+├── Tag 3-4: Metrics Module Extraction
 └── Tag 5: Encryption Module Extraction
 
 Woche 2: Email Service Refactoring
@@ -450,7 +450,7 @@ Woche 3: Test Refactoring & Validation
 Dieses Refactoring-Konzept adressiert systematisch die File Size Limit Violations durch:
 
 1. **Clean Architecture Compliance:** Trennung von Concerns in dedizierte Module
-2. **Single Responsibility:** Jedes Module hat eine klare Verantwortlichkeit  
+2. **Single Responsibility:** Jedes Module hat eine klare Verantwortlichkeit
 3. **Testability:** Verbesserte Testbarkeit durch kleinere, fokussierte Units
 4. **Maintainability:** Erhöhte Wartbarkeit durch modulare Struktur
 

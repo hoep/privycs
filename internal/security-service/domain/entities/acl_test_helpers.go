@@ -14,7 +14,7 @@ func BenchmarkNewACL(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		NewACL(testACLName, "Description", resource, EffectDeny, testCreatedBy)
+		_, _ = NewACL(testACLName, "Description", resource, EffectDeny, testCreatedBy)
 	}
 }
 
@@ -34,9 +34,9 @@ func BenchmarkACL_CheckPermission(b *testing.B) {
 			Effect:      EffectAllow,
 			Priority:    100 + i,
 		}
-		acl.AddEntry(entry)
+		_ = acl.AddEntry(entry)
 	}
-	acl.Activate("activator")
+	_ = acl.Activate("activator")
 
 	context := map[string]interface{}{
 		"source_ip": net.IPv4(127, 0, 0, 100).String(),
@@ -45,7 +45,7 @@ func BenchmarkACL_CheckPermission(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		acl.CheckPermission(principal, PermissionRead, context)
+		_, _ = acl.CheckPermission(principal, PermissionRead, context)
 	}
 }
 
@@ -63,10 +63,10 @@ func BenchmarkACL_Validate(b *testing.B) {
 		Effect:      EffectAllow,
 		Priority:    100,
 	}
-	acl.AddEntry(entry)
+	_ = acl.AddEntry(entry)
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		acl.Validate()
+		_ = acl.Validate()
 	}
 }

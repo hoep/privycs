@@ -33,7 +33,7 @@ func TestSecurityEvent_ComplexScenarios(t *testing.T) {
 			"backup_status":  "enabled",
 		},
 	}
-	event.SetTarget(target)
+	_ = event.SetTarget(target)
 
 	// Set rich context
 	context := EventContext{
@@ -70,8 +70,8 @@ func TestSecurityEvent_ComplexScenarios(t *testing.T) {
 	event.SetThreatIndicators(indicators)
 
 	// Process the event through its lifecycle
-	event.Acknowledge("soc_analyst_001")
-	event.Assign("incident_responder_001", "soc_manager_001")
+	_ = event.Acknowledge("soc_analyst_001")
+	_ = event.Assign("incident_responder_001", "soc_manager_001")
 
 	// Add multiple response actions
 	responseActions := []string{
@@ -160,7 +160,7 @@ func TestSecurityEvent_ComplexScenarios(t *testing.T) {
 
 	// Finally resolve the event
 	resolution := "Advanced persistent threat successfully contained and eradicated. All affected systems cleaned and patched. Enhanced monitoring implemented to detect similar threats. Post-incident review completed with lessons learned documented."
-	event.Resolve("incident_commander_001", resolution)
+	_ = event.Resolve("incident_commander_001", resolution)
 
 	// Comprehensive validation
 	err := event.Validate()

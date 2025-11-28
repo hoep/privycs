@@ -122,8 +122,8 @@ func TestMockAuditLogRepository_ComplianceFeatures(t *testing.T) {
 		}
 	}
 
-	if gdprLogs != 3 { // user.created, gdpr.data_export, data.exported
-		t.Errorf("Expected 3 GDPR-compliant logs, got %d", gdprLogs)
+	if gdprLogs != 4 { // user.created, gdpr.data_export, data.exported, security.data_breach (GDPR Article 33)
+		t.Errorf("Expected 4 GDPR-compliant logs, got %d", gdprLogs)
 	}
 }
 

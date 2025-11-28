@@ -27,11 +27,11 @@ func NewLinkRoutingInterfacesUseCase(
 
 // LinkRequest contains the link request parameters
 type LinkRequest struct {
-	ServerInterfaceID      int         // wg0
-	RoutingInterfaceIDs    []uuid.UUID // [wg-mullvad-de, wg-mullvad-at, ...]
-	RoutingStrategy        string      // "round-robin", "failover", "geo-based", "manual"
-	CurrentProviderID      *uuid.UUID  // Optional: set initial active provider
-	LinkedBy               *string     // User who created the link
+	ServerInterfaceID   int         // wg0
+	RoutingInterfaceIDs []uuid.UUID // [wg-mullvad-de, wg-mullvad-at, ...]
+	RoutingStrategy     string      // "round-robin", "failover", "geo-based", "manual"
+	CurrentProviderID   *uuid.UUID  // Optional: set initial active provider
+	LinkedBy            *string     // User who created the link
 }
 
 // LinkResponse contains the link result
@@ -226,14 +226,14 @@ func isDuplicateError(err error) bool {
 	// Check for PostgreSQL duplicate key error
 	errMsg := err.Error()
 	return contains(errMsg, "duplicate key") ||
-	       contains(errMsg, "already exists") ||
-	       contains(errMsg, "unique constraint")
+		contains(errMsg, "already exists") ||
+		contains(errMsg, "unique constraint")
 }
 
 // contains checks if string contains substring (case-insensitive)
 func contains(s, substr string) bool {
 	return len(s) >= len(substr) &&
-	       (s == substr || len(s) > len(substr) && findSubstring(s, substr))
+		(s == substr || len(s) > len(substr) && findSubstring(s, substr))
 }
 
 // findSubstring performs case-insensitive substring search

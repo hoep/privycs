@@ -38,24 +38,24 @@ const (
 // - Configurable retention periods meet data minimization requirements
 // - Audit trail maintained via UpdatedBy and UpdatedAt fields
 type RetentionConfig struct {
-	ID                          int64     `json:"id"`
-	Preset                      Preset    `json:"preset"`
-	RawRetentionHours           int       `json:"raw_retention_hours"`
-	OneMinRetentionDays         int       `json:"one_min_retention_days"`
-	FiveMinRetentionDays        int       `json:"five_min_retention_days"`
-	HourlyRetentionDays         int       `json:"hourly_retention_days"`
-	DailyRetentionDays          int       `json:"daily_retention_days"`
-	NonAggregatedRetentionDays  int       `json:"non_aggregated_retention_days"`
-	CleanupEnabled              bool      `json:"cleanup_enabled"`
-	CleanupIntervalHours        int       `json:"cleanup_interval_hours"`
-	DryRun                      bool      `json:"dry_run"`
-	Enabled                     bool      `json:"enabled"`
-	CreatedAt                   time.Time `json:"created_at"`
-	UpdatedAt                   time.Time `json:"updated_at"`
-	UpdatedBy                   string    `json:"updated_by"`
-	ChangeReason                string    `json:"change_reason,omitempty"`
-	EstimatedSizeMB             int       `json:"estimated_size_mb,omitempty"`
-	EstimatedSavingsPercent     float64   `json:"estimated_savings_percent,omitempty"`
+	ID                         int64     `json:"id"`
+	Preset                     Preset    `json:"preset"`
+	RawRetentionHours          int       `json:"raw_retention_hours"`
+	OneMinRetentionDays        int       `json:"one_min_retention_days"`
+	FiveMinRetentionDays       int       `json:"five_min_retention_days"`
+	HourlyRetentionDays        int       `json:"hourly_retention_days"`
+	DailyRetentionDays         int       `json:"daily_retention_days"`
+	NonAggregatedRetentionDays int       `json:"non_aggregated_retention_days"`
+	CleanupEnabled             bool      `json:"cleanup_enabled"`
+	CleanupIntervalHours       int       `json:"cleanup_interval_hours"`
+	DryRun                     bool      `json:"dry_run"`
+	Enabled                    bool      `json:"enabled"`
+	CreatedAt                  time.Time `json:"created_at"`
+	UpdatedAt                  time.Time `json:"updated_at"`
+	UpdatedBy                  string    `json:"updated_by"`
+	ChangeReason               string    `json:"change_reason,omitempty"`
+	EstimatedSizeMB            int       `json:"estimated_size_mb,omitempty"`
+	EstimatedSavingsPercent    float64   `json:"estimated_savings_percent,omitempty"`
 }
 
 // NewRetentionConfig creates a new retention configuration with validation.
@@ -149,7 +149,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 14
 		rc.FiveMinRetentionDays = 90
 		rc.HourlyRetentionDays = 730
-		rc.DailyRetentionDays = 1825 // 5 years for long-term historical analysis
+		rc.DailyRetentionDays = 1825        // 5 years for long-term historical analysis
 		rc.NonAggregatedRetentionDays = 730 // 730 days (2 years) aligned with hourly retention
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 24

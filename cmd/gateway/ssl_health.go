@@ -215,5 +215,5 @@ func (h *SSLAPIHandler) storeHealthMetric(domain, metricName string, metricValue
 		) VALUES ($1, $2, $3, $4, $5)
 	`
 
-	h.getDB().Exec(query, configID, metricName, metricValue, metricUnit, metricStatus)
+	_, _ = h.getDB().Exec(query, configID, metricName, metricValue, metricUnit, metricStatus)
 }

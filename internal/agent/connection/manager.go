@@ -315,7 +315,7 @@ func (m *Manager) handleMessage(message *Message) {
 func (m *Manager) reconnect() {
 	m.connMutex.Lock()
 	if m.conn != nil {
-		m.conn.Close()
+		_ = m.conn.Close()
 		m.conn = nil
 		m.connected = false
 	}

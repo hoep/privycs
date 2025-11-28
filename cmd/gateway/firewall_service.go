@@ -52,14 +52,14 @@ func (s *FirewallService) SyncUserRules(ctx context.Context, userID string, inte
 	// Add rules to temporary chain
 	if err := s.addRulesToChain(tempChainName, rules); err != nil {
 		// Cleanup temporary chain on failure
-		s.deleteChain(tempChainName)
+		_ = s.deleteChain(tempChainName)
 		return fmt.Errorf("failed to add rules to temporary chain: %w", err)
 	}
 
 	// Atomic swap: rename chains
 	if err := s.atomicSwapChains(chainName, tempChainName); err != nil {
 		// Cleanup temporary chain on failure
-		s.deleteChain(tempChainName)
+		_ = s.deleteChain(tempChainName)
 		return fmt.Errorf("failed to swap chains atomically: %w", err)
 	}
 
@@ -130,7 +130,7 @@ func (s *FirewallService) CreateUserChain(userID string) error {
 	// Add jump rule from FORWARD chain to user chain
 	if err := s.addJumpRule(chainName); err != nil {
 		// Cleanup chain on failure
-		s.deleteChain(chainName)
+		_ = s.deleteChain(chainName)
 		return fmt.Errorf("failed to add jump rule: %w", err)
 	}
 
@@ -267,18 +267,18 @@ func (s *FirewallService) addRulesToChain(chainName string, rules []FirewallRule
 
 func (s *FirewallService) atomicSwapChains(oldChainName, newChainName string) error {
 	// Remove old jump rule
-	s.removeJumpRule(oldChainName)
+	_ = s.removeJumpRule(oldChainName)
 
 	// Add new jump rule
 	if err := s.addJumpRule(newChainName); err != nil {
 		// Rollback: re-add old jump rule
-		s.addJumpRule(oldChainName)
+		_ = s.addJumpRule(oldChainName)
 		return fmt.Errorf("failed to add jump rule for new chain: %w", err)
 	}
 
 	// Delete old chain (if exists)
-	s.flushChain(oldChainName)
-	s.deleteChain(oldChainName)
+	_ = s.flushChain(oldChainName)
+	_ = s.deleteChain(oldChainName)
 
 	// Rename new chain to old chain name
 	if err := s.renameChain(newChainName, oldChainName); err != nil {

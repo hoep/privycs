@@ -42,18 +42,18 @@ func (uc *RecordStorageSnapshotUseCase) GetDB() *sql.DB {
 
 // RecordStorageSnapshotOutput represents snapshot result.
 type RecordStorageSnapshotOutput struct {
-	SnapshotID       int                    `json:"snapshot_id"`
-	SnapshotDate     string                 `json:"snapshot_date"`
-	TotalSizeMB      float64                `json:"total_size_mb"`
-	RawSizeMB        float64                `json:"raw_size_mb"`
-	OneMinSizeMB     float64                `json:"one_min_size_mb"`
-	FiveMinSizeMB    float64                `json:"five_min_size_mb"`
-	HourlySizeMB     float64                `json:"hourly_size_mb"`
-	DailySizeMB      float64                `json:"daily_size_mb"`
-	PerTableSizes    map[string]interface{} `json:"per_table_sizes"`
-	ActivePreset     string                 `json:"active_preset"`
-	RecordedAt       time.Time              `json:"recorded_at"`
-	TablesQueried    []string               `json:"tables_queried"`
+	SnapshotID    int                    `json:"snapshot_id"`
+	SnapshotDate  string                 `json:"snapshot_date"`
+	TotalSizeMB   float64                `json:"total_size_mb"`
+	RawSizeMB     float64                `json:"raw_size_mb"`
+	OneMinSizeMB  float64                `json:"one_min_size_mb"`
+	FiveMinSizeMB float64                `json:"five_min_size_mb"`
+	HourlySizeMB  float64                `json:"hourly_size_mb"`
+	DailySizeMB   float64                `json:"daily_size_mb"`
+	PerTableSizes map[string]interface{} `json:"per_table_sizes"`
+	ActivePreset  string                 `json:"active_preset"`
+	RecordedAt    time.Time              `json:"recorded_at"`
+	TablesQueried []string               `json:"tables_queried"`
 }
 
 // Execute records a storage snapshot.
@@ -100,16 +100,16 @@ func (uc *RecordStorageSnapshotUseCase) Execute(ctx context.Context) (*RecordSto
 	// Create snapshot
 	now := time.Now()
 	snapshot := &repositories.StorageSnapshot{
-		SnapshotDate:      now.Truncate(24 * time.Hour), // Truncate to date
-		TotalSizeBytes:    totalBytes,
-		RawSizeBytes:      rawBytes,
-		OneMinSizeBytes:   oneMinBytes,
-		FiveMinSizeBytes:  fiveMinBytes,
-		HourlySizeBytes:   hourlyBytes,
-		DailySizeBytes:    dailyBytes,
-		PerTableSizes:     uc.formatPerTableSizes(tableSizes),
-		ActivePreset:      uc.getActivePreset(activeConfig),
-		ActiveConfig:      uc.formatActiveConfig(activeConfig),
+		SnapshotDate:     now.Truncate(24 * time.Hour), // Truncate to date
+		TotalSizeBytes:   totalBytes,
+		RawSizeBytes:     rawBytes,
+		OneMinSizeBytes:  oneMinBytes,
+		FiveMinSizeBytes: fiveMinBytes,
+		HourlySizeBytes:  hourlyBytes,
+		DailySizeBytes:   dailyBytes,
+		PerTableSizes:    uc.formatPerTableSizes(tableSizes),
+		ActivePreset:     uc.getActivePreset(activeConfig),
+		ActiveConfig:     uc.formatActiveConfig(activeConfig),
 	}
 
 	// Save to database
@@ -119,18 +119,18 @@ func (uc *RecordStorageSnapshotUseCase) Execute(ctx context.Context) (*RecordSto
 
 	// Build output
 	return &RecordStorageSnapshotOutput{
-		SnapshotID:       int(snapshot.ID),
-		SnapshotDate:     snapshot.SnapshotDate.Format("2006-01-02"),
-		TotalSizeMB:      float64(totalBytes) / 1024 / 1024,
-		RawSizeMB:        float64(rawBytes) / 1024 / 1024,
-		OneMinSizeMB:     float64(oneMinBytes) / 1024 / 1024,
-		FiveMinSizeMB:    float64(fiveMinBytes) / 1024 / 1024,
-		HourlySizeMB:     float64(hourlyBytes) / 1024 / 1024,
-		DailySizeMB:      float64(dailyBytes) / 1024 / 1024,
-		PerTableSizes:    snapshot.PerTableSizes,
-		ActivePreset:     snapshot.ActivePreset,
-		RecordedAt:       snapshot.CreatedAt,
-		TablesQueried:    tablesQueried, // Dynamically collected table names
+		SnapshotID:    int(snapshot.ID),
+		SnapshotDate:  snapshot.SnapshotDate.Format("2006-01-02"),
+		TotalSizeMB:   float64(totalBytes) / 1024 / 1024,
+		RawSizeMB:     float64(rawBytes) / 1024 / 1024,
+		OneMinSizeMB:  float64(oneMinBytes) / 1024 / 1024,
+		FiveMinSizeMB: float64(fiveMinBytes) / 1024 / 1024,
+		HourlySizeMB:  float64(hourlyBytes) / 1024 / 1024,
+		DailySizeMB:   float64(dailyBytes) / 1024 / 1024,
+		PerTableSizes: snapshot.PerTableSizes,
+		ActivePreset:  snapshot.ActivePreset,
+		RecordedAt:    snapshot.CreatedAt,
+		TablesQueried: tablesQueried, // Dynamically collected table names
 	}, nil
 }
 

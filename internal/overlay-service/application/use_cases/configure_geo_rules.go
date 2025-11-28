@@ -258,6 +258,6 @@ func isNotFoundError(err error) bool {
 	}
 	errMsg := err.Error()
 	return contains(errMsg, "not found") ||
-	       contains(errMsg, "no rows") ||
-	       contains(errMsg, "does not exist")
+		contains(errMsg, "no rows") ||
+		contains(errMsg, "does not exist")
 }

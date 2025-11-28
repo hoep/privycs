@@ -18,6 +18,7 @@ type WSMetricsCollector struct {
 	vpnTicker     *time.Ticker         // VPN metrics ticker (sends VPN message, separate interval)
 	stopCh        chan bool
 	vpnStopCh     chan bool // Separate stop channel for VPN ticker
+	stopped       bool      // Track if collector has been stopped to prevent double-close panic
 	// Cached WireGuard data to avoid multiple wg show calls
 	cachedWgData *WireGuardData
 	lastWgUpdate time.Time
@@ -84,6 +85,13 @@ func (c *WSMetricsCollector) Start() {
 
 // Stop stops the metrics collection for both system and VPN metrics
 func (c *WSMetricsCollector) Stop() {
+	// Prevent double-close panic by checking if already stopped
+	if c.stopped {
+		logger.Debug("[DEBUG] WebSocket metrics collector already stopped, skipping")
+		return
+	}
+	c.stopped = true
+
 	logger.Info("[INFO] Stopping WebSocket metrics collector")
 
 	// Stop system metrics ticker
@@ -267,10 +275,11 @@ func (c *WSMetricsCollector) collectAndSend() {
 	}
 
 	// Send single consolidated metrics message
-	c.wsAgent.SendMetrics(consolidatedMetrics)
+	_ = c.wsAgent.SendMetrics(consolidatedMetrics)
 
 	// WebSocket collector only handles system metrics - VPN metrics are handled by VPN metrics collector exclusively
 }
+
 // collectAndSendSystemMetrics collects and sends system + network metrics only
 func (c *WSMetricsCollector) collectAndSendSystemMetrics() {
 	startTime := time.Now()
@@ -348,7 +357,7 @@ func (c *WSMetricsCollector) collectAndSendSystemMetrics() {
 	}
 
 	// Send system + network metrics (VPN metrics sent separately by VPN ticker)
-	c.wsAgent.SendMetrics(consolidatedMetrics)
+	_ = c.wsAgent.SendMetrics(consolidatedMetrics)
 }
 
 // collectAndSendVPNMetrics collects and sends VPN metrics only
@@ -459,7 +468,7 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 
 	// Send VPN metrics
 	logger.Debug("collectAndSendVPNMetrics() - Sending VPN metrics: connected_peers=%d, total_peers=%d", totalConnected, totalPeers)
-	c.wsAgent.SendMetrics(consolidatedMetrics)
+	_ = c.wsAgent.SendMetrics(consolidatedMetrics)
 }
 
 // UpdateVPNInterval updates the VPN metrics collection interval at runtime

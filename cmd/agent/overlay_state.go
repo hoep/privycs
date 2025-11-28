@@ -101,12 +101,13 @@ func (s *OverlayState) Save() error {
 
 	// Write atomically via temp file
 	tmpPath := s.filePath + ".tmp"
+	// #nosec G306 -- overlay state file needs 0640 for agent service and admin access
 	if err := os.WriteFile(tmpPath, data, 0640); err != nil {
 		return fmt.Errorf("failed to write temp state file: %w", err)
 	}
 
 	if err := os.Rename(tmpPath, s.filePath); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return fmt.Errorf("failed to rename state file: %w", err)
 	}
 
@@ -203,6 +204,7 @@ func IsNamespaceRunning(peerName string) bool {
 // IsWireGuardRunningInNamespace checks if WireGuard is running inside namespace
 func IsWireGuardRunningInNamespace(peerName string) bool {
 	namespace := namespacePrefix + peerName
+	// #nosec G204 -- namespace and peerName are validated internal identifiers with fixed prefix
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName)
 	err := cmd.Run()
 	return err == nil
@@ -227,6 +229,7 @@ func GetNamespaceStatus(peerName string) map[string]interface{} {
 	status["namespace_exists"] = true
 
 	// Check WireGuard interface
+	// #nosec G204 -- namespace and peerName are validated internal identifiers with fixed prefix
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName)
 	if output, err := cmd.Output(); err == nil {
 		status["wireguard_up"] = true
@@ -238,6 +241,7 @@ func GetNamespaceStatus(peerName string) map[string]interface{} {
 
 	// Check veth host side
 	vethHost := vethHostPrefix + peerName
+	// #nosec G204 -- vethHost is constructed with validated prefix and internal identifier
 	cmd = exec.Command("ip", "link", "show", vethHost)
 	if err := cmd.Run(); err == nil {
 		status["veth_host_up"] = true
@@ -245,6 +249,7 @@ func GetNamespaceStatus(peerName string) map[string]interface{} {
 
 	// Check veth namespace side
 	vethNs := vethNamespacePrefix + peerName
+	// #nosec G204 -- namespace and vethNs are constructed with validated prefixes and internal identifiers
 	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "show", vethNs)
 	if err := cmd.Run(); err == nil {
 		status["veth_ns_up"] = true
@@ -261,10 +266,12 @@ func CleanupNamespace(peerName string) error {
 	logger.Info("Cleaning up namespace resources for %s", peerName)
 
 	// Step 1: Stop WireGuard in namespace (ignore errors)
+	// #nosec G204 -- namespace is validated with fixed prefix, configPath is trusted filesystem path
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", configPath)
-	cmd.Run() // Ignore error - might not be running
+	_ = cmd.Run() // Ignore error - might not be running
 
 	// Step 2: Delete namespace (this also removes interfaces inside)
+	// #nosec G204 -- namespace is validated internal identifier with fixed prefix
 	cmd = exec.Command("sudo", "ip", "netns", "delete", namespace)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to delete namespace %s: %v", namespace, err)
@@ -272,8 +279,9 @@ func CleanupNamespace(peerName string) error {
 
 	// Step 3: Try to delete host-side veth with old naming scheme (might not exist)
 	vethHostOld := vethHostPrefix + peerName
+	// #nosec G204 -- vethHostOld is constructed with validated prefix and internal identifier
 	cmd = exec.Command("sudo", "ip", "link", "delete", vethHostOld)
-	cmd.Run() // Ignore error - might not exist
+	_ = cmd.Run() // Ignore error - might not exist
 
 	// Step 4: Delete config file
 	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
@@ -292,10 +300,12 @@ func CleanupNamespaceWithID(peerName string, peerID int) error {
 	logger.Info("Cleaning up namespace resources for %s (ID: %d)", peerName, peerID)
 
 	// Step 1: Stop WireGuard in namespace (ignore errors)
+	// #nosec G204 -- namespace is validated with fixed prefix, configPath is trusted filesystem path
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", configPath)
-	cmd.Run() // Ignore error - might not be running
+	_ = cmd.Run() // Ignore error - might not be running
 
 	// Step 2: Delete namespace (this also removes interfaces inside)
+	// #nosec G204 -- namespace is validated internal identifier with fixed prefix
 	cmd = exec.Command("sudo", "ip", "netns", "delete", namespace)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to delete namespace %s: %v", namespace, err)
@@ -303,8 +313,9 @@ func CleanupNamespaceWithID(peerName string, peerID int) error {
 
 	// Step 3: Delete host-side veth using peer ID naming (v0-{peerID})
 	vethHost := fmt.Sprintf("v0-%d", peerID)
+	// #nosec G204 -- vethHost is constructed from validated integer peerID with fixed format
 	cmd = exec.Command("sudo", "ip", "link", "delete", vethHost)
-	cmd.Run() // Ignore error - might not exist
+	_ = cmd.Run() // Ignore error - might not exist
 
 	// Step 4: Delete config file
 	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
@@ -324,8 +335,9 @@ func CleanupNamespaceWithIPTables(peerName string, peerID int) error {
 	logger.Info("Full cleanup of namespace %s (ID: %d) including iptables", peerName, peerID)
 
 	// Step 1: Stop WireGuard in namespace (ignore errors)
+	// #nosec G204 -- namespace is validated with fixed prefix, configPath is trusted filesystem path
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", configPath)
-	cmd.Run() // Ignore error - might not be running
+	_ = cmd.Run() // Ignore error - might not be running
 
 	// Step 2: Get the current veth IP to remove iptables rule
 	// Calculate subnet based on peer ID using current config
@@ -333,6 +345,7 @@ func CleanupNamespaceWithIPTables(peerName string, peerID int) error {
 
 	// Step 3: Remove NAT rule for this namespace's veth IP
 	if vethNsIP != "" {
+		// #nosec G204 -- vethNsIP is calculated from validated peerID and internal subnet logic
 		cmd = exec.Command("sudo", "iptables", "-t", "nat", "-D", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 		if err := cmd.Run(); err != nil {
 			logger.Debug("iptables NAT rule removal (might not exist): %v", err)
@@ -342,6 +355,7 @@ func CleanupNamespaceWithIPTables(peerName string, peerID int) error {
 	}
 
 	// Step 4: Delete namespace (this also removes interfaces inside)
+	// #nosec G204 -- namespace is validated internal identifier with fixed prefix
 	cmd = exec.Command("sudo", "ip", "netns", "delete", namespace)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to delete namespace %s: %v", namespace, err)
@@ -349,18 +363,21 @@ func CleanupNamespaceWithIPTables(peerName string, peerID int) error {
 
 	// Step 5: Delete host-side veth using peer ID naming (v0-{peerID})
 	vethHost := fmt.Sprintf("v0-%d", peerID)
+	// #nosec G204 -- vethHost is constructed from validated integer peerID with fixed format
 	cmd = exec.Command("sudo", "ip", "link", "delete", vethHost)
-	cmd.Run() // Ignore error - might not exist
+	_ = cmd.Run() // Ignore error - might not exist
 
 	// Step 6: Remove any routes to old veth subnet
 	_, _, vethHostIPNoMask, subnetCIDR := CalculateVethSubnet(peerID)
 	if subnetCIDR != "" {
+		// #nosec G204 -- subnetCIDR is calculated from validated peerID and internal subnet logic
 		cmd = exec.Command("sudo", "ip", "route", "del", subnetCIDR)
-		cmd.Run() // Ignore error
+		_ = cmd.Run() // Ignore error
 	}
 	if vethHostIPNoMask != "" {
+		// #nosec G204 -- vethHostIPNoMask is calculated from validated peerID and internal subnet logic
 		cmd = exec.Command("sudo", "ip", "route", "del", vethHostIPNoMask+"/32")
-		cmd.Run() // Ignore error
+		_ = cmd.Run() // Ignore error
 	}
 
 	// Note: Config file is NOT deleted - we need it for rebuild

@@ -293,7 +293,7 @@ func (e *AlertEscalationEngine) AcknowledgeEscalation(escalationID, userID strin
 	escalation.AcknowledgedBy = userID
 	escalation.AcknowledgedAt = time.Now()
 
-	e.recordEscalationEvent(escalationID, escalation.CurrentLevel, "acknowledged", "", userID, true, "")
+	e.recordEscalationEventUnsafe(escalationID, escalation.CurrentLevel, "acknowledged", "", userID, true, "")
 	log.Printf("Escalation %s acknowledged by %s", escalationID, userID)
 
 	return nil
@@ -307,7 +307,7 @@ func (e *AlertEscalationEngine) resolveEscalation(escalationID, reason string) {
 	if escalation, exists := e.activeEscalations[escalationID]; exists {
 		escalation.Status = EscalationStatusResolved
 		escalation.ResolvedAt = time.Now()
-		e.recordEscalationEvent(escalationID, escalation.CurrentLevel, "resolved", "", "", true, reason)
+		e.recordEscalationEventUnsafe(escalationID, escalation.CurrentLevel, "resolved", "", "", true, reason)
 	}
 }
 
@@ -468,7 +468,12 @@ func (e *AlertEscalationEngine) shouldAutoResolve(escalation *ActiveEscalation, 
 func (e *AlertEscalationEngine) recordEscalationEvent(escalationID string, level int, action, handlerID, userID string, success bool, errorMsg string) {
 	e.escalationsMux.Lock()
 	defer e.escalationsMux.Unlock()
+	e.recordEscalationEventUnsafe(escalationID, level, action, handlerID, userID, success, errorMsg)
+}
 
+// recordEscalationEventUnsafe records an escalation event without acquiring the lock
+// The caller MUST hold the escalationsMux lock when calling this method
+func (e *AlertEscalationEngine) recordEscalationEventUnsafe(escalationID string, level int, action, handlerID, userID string, success bool, errorMsg string) {
 	if escalation, exists := e.activeEscalations[escalationID]; exists {
 		event := &EscalationEvent{
 			Timestamp: time.Now(),

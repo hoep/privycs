@@ -122,7 +122,7 @@ func (h *RoleAssignmentHelpers) completeRoleAssignment(ctx context.Context, req 
 	// Simplified audit logging
 
 	// Publish event
-	h.eventPublisher.Publish("role.assigned", map[string]interface{}{
+	_ = h.eventPublisher.Publish("role.assigned", map[string]interface{}{
 		"role_id":   req.RoleID,
 		"user_id":   req.UserID,
 		"role_name": role.Name,
@@ -144,7 +144,7 @@ func (h *RoleAssignmentHelpers) completeRoleRevocation(ctx context.Context, role
 	// Simplified audit logging
 
 	// Publish event
-	h.eventPublisher.Publish("role.revoked", map[string]interface{}{
+	_ = h.eventPublisher.Publish("role.revoked", map[string]interface{}{
 		"role_id":   roleID,
 		"user_id":   userID,
 		"role_name": role.Name,
@@ -161,6 +161,6 @@ func (h *RoleAssignmentHelpers) clearUserRoleCaches(ctx context.Context, userID 
 		fmt.Sprintf("user_roles:%s", userID),
 	}
 	for _, key := range keys {
-		h.cacheRepo.Delete(ctx, key)
+		_ = h.cacheRepo.Delete(ctx, key)
 	}
 }

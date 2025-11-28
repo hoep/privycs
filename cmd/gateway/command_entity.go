@@ -102,8 +102,8 @@ const (
 // Command represents a command sent to an agent with state tracking
 type Command struct {
 	// Identity
-	ID          uuid.UUID   `json:"id"`
-	CommandType CommandType `json:"command_type"`
+	ID          uuid.UUID      `json:"id"`
+	CommandType CommandType    `json:"command_type"`
 	Payload     CommandPayload `json:"command_payload"`
 
 	// Target
@@ -129,8 +129,8 @@ type Command struct {
 	ExecutionTimeoutMs      int `json:"execution_timeout_ms"`
 
 	// Result tracking
-	Success      *bool              `json:"success,omitempty"`
-	ErrorMessage string             `json:"error_message,omitempty"`
+	Success      *bool                  `json:"success,omitempty"`
+	ErrorMessage string                 `json:"error_message,omitempty"`
 	ResultData   map[string]interface{} `json:"result_data,omitempty"`
 
 	// Audit trail
@@ -172,7 +172,7 @@ func NewCommand(
 		InitiatedByUsername:     username,
 		CreatedAt:               now,
 		UpdatedAt:               now,
-		AcknowledgmentTimeoutMs: 500,  // 500ms default
+		AcknowledgmentTimeoutMs: 500,   // 500ms default
 		ExecutionTimeoutMs:      30000, // 30s default
 		RetryCount:              0,
 		MaxRetries:              3,

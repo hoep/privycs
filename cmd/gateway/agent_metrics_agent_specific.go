@@ -30,7 +30,7 @@ type CPUInfo struct {
 type SystemMetricPoint struct {
 	Time              time.Time  `json:"time"`
 	CPU               CPUInfo    `json:"cpu"`
-	CPUUsagePercent   float64    `json:"cpu_usage_percent"`   // Flattened for frontend compatibility
+	CPUUsagePercent   float64    `json:"cpu_usage_percent"` // Flattened for frontend compatibility
 	MemoryUsedPercent float64    `json:"memory_used_percent"`
 	NetworkRxBytes    int64      `json:"network_rx_bytes"`
 	NetworkTxBytes    int64      `json:"network_tx_bytes"`

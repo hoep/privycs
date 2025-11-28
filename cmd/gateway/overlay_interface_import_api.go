@@ -29,27 +29,27 @@ func NewOverlayInterfaceImportHandler(getDB func() *sql.DB, gateway *Gateway) *O
 
 // ImportInterfaceRequest represents the import request body
 type ImportInterfaceRequest struct {
-	ConfigFile   string  `json:"config_file"`    // base64 encoded
-	CountryCode  string  `json:"country_code"`   // REQUIRED: ISO 3166-1 alpha-2 (DE, US, FR) - assigned to peer
-	ImportedBy   *string `json:"imported_by"`    // optional
-	AutoActivate bool    `json:"auto_activate"`  // optional: automatically activate peer after import (default: false)
+	ConfigFile   string  `json:"config_file"`   // base64 encoded
+	CountryCode  string  `json:"country_code"`  // REQUIRED: ISO 3166-1 alpha-2 (DE, US, FR) - assigned to peer
+	ImportedBy   *string `json:"imported_by"`   // optional
+	AutoActivate bool    `json:"auto_activate"` // optional: automatically activate peer after import (default: false)
 }
 
 // ImportInterfaceResponse represents the import response
 type ImportInterfaceResponse struct {
-	InterfaceID      int      `json:"interface_id"`
-	InterfaceName    string   `json:"interface_name"`
-	IsNewInterface   bool     `json:"is_new_interface"`
-	PeerID           int      `json:"peer_id"`
-	PeerPublicKey    string   `json:"peer_public_key"`
-	PeerEndpoint     string   `json:"peer_endpoint"`
-	PeerCountryCode  string   `json:"peer_country_code"`
-	PeerNamespace    string   `json:"peer_namespace"`
-	IsPeerNew        bool     `json:"is_peer_new"`
-	IsDuplicate      bool     `json:"is_duplicate"`
-	Activated        bool     `json:"activated"`           // true if peer was auto-activated
-	ActivationError  string   `json:"activation_error,omitempty"`  // error during activation (non-fatal)
-	Warnings         []string `json:"warnings,omitempty"`
+	InterfaceID     int      `json:"interface_id"`
+	InterfaceName   string   `json:"interface_name"`
+	IsNewInterface  bool     `json:"is_new_interface"`
+	PeerID          int      `json:"peer_id"`
+	PeerPublicKey   string   `json:"peer_public_key"`
+	PeerEndpoint    string   `json:"peer_endpoint"`
+	PeerCountryCode string   `json:"peer_country_code"`
+	PeerNamespace   string   `json:"peer_namespace"`
+	IsPeerNew       bool     `json:"is_peer_new"`
+	IsDuplicate     bool     `json:"is_duplicate"`
+	Activated       bool     `json:"activated"`                  // true if peer was auto-activated
+	ActivationError string   `json:"activation_error,omitempty"` // error during activation (non-fatal)
+	Warnings        []string `json:"warnings,omitempty"`
 }
 
 // HandleImportInterface handles POST /api/v1/overlay/interfaces/import
@@ -166,7 +166,7 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // findOrCreateInterface finds interface by PrivateKey only (one interface, many peers with namespaces)

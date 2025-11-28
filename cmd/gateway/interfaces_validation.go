@@ -90,14 +90,14 @@ func requiresNATForRoleMode(role, mode string) bool {
 
 // RoleModeCombination represents a valid Role×Mode combination with metadata
 type RoleModeCombination struct {
-	Role              string `json:"role"`
-	Mode              string `json:"mode"`
-	DisplayName       string `json:"display_name"`
-	Description       string `json:"description"`
-	RequiresNAT       bool   `json:"requires_nat"`
-	RequiresListenPort bool  `json:"requires_listen_port"`
-	RequiresEndpoints  bool  `json:"requires_endpoints"`
-	UseCase           string `json:"use_case"`
+	Role               string `json:"role"`
+	Mode               string `json:"mode"`
+	DisplayName        string `json:"display_name"`
+	Description        string `json:"description"`
+	RequiresNAT        bool   `json:"requires_nat"`
+	RequiresListenPort bool   `json:"requires_listen_port"`
+	RequiresEndpoints  bool   `json:"requires_endpoints"`
+	UseCase            string `json:"use_case"`
 }
 
 // getAllRoleModeCombinations returns all valid Role×Mode combinations with metadata
@@ -141,14 +141,14 @@ func getAllRoleModeCombinations() []RoleModeCombination {
 			requiresEndpoints := mode == entities.InterfaceModeClient || mode == entities.InterfaceModeHybrid
 
 			combo := RoleModeCombination{
-				Role:              string(role),
-				Mode:              string(mode),
-				DisplayName:       entities.GetRoleModeDisplayName(role, mode),
-				Description:       entities.GetRoleModeDescription(role, mode),
-				RequiresNAT:       entities.RequiresNATForRoleMode(role, mode),
+				Role:               string(role),
+				Mode:               string(mode),
+				DisplayName:        entities.GetRoleModeDisplayName(role, mode),
+				Description:        entities.GetRoleModeDescription(role, mode),
+				RequiresNAT:        entities.RequiresNATForRoleMode(role, mode),
 				RequiresListenPort: requiresListenPort,
 				RequiresEndpoints:  requiresEndpoints,
-				UseCase:           useCases[string(role)][string(mode)],
+				UseCase:            useCases[string(role)][string(mode)],
 			}
 
 			combinations = append(combinations, combo)

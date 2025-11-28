@@ -12,11 +12,11 @@ import (
 
 // PeerMetricsResponse represents the complete peer analytics response
 type PeerMetricsResponse struct {
-	Metrics           *PeerMetrics            `json:"metrics"`
-	Traffic           []TrafficDataPoint      `json:"traffic"`
-	Peers             []PeerStatistics        `json:"peers"`
-	ConnectionHistory []PeerConnectionPoint   `json:"connection_history"`
-	DataSource        DataSourceInfo          `json:"data_source"`
+	Metrics           *PeerMetrics          `json:"metrics"`
+	Traffic           []TrafficDataPoint    `json:"traffic"`
+	Peers             []PeerStatistics      `json:"peers"`
+	ConnectionHistory []PeerConnectionPoint `json:"connection_history"`
+	DataSource        DataSourceInfo        `json:"data_source"`
 }
 
 // PeerConnectionPoint represents a peer's connection status at a specific time
@@ -29,11 +29,11 @@ type PeerConnectionPoint struct {
 
 // DataSourceInfo provides information about the data source used
 type DataSourceInfo struct {
-	TableName   string `json:"table_name"`
-	Type        string `json:"type"`         // "raw", "hourly", "daily"
-	TimeRange   string `json:"time_range"`   // "1h", "1d", "1w", "1m", "1y"
-	DataPoints  int    `json:"data_points"`
-	IsAggregated bool  `json:"is_aggregated"`
+	TableName    string `json:"table_name"`
+	Type         string `json:"type"`       // "raw", "hourly", "daily"
+	TimeRange    string `json:"time_range"` // "1h", "1d", "1w", "1m", "1y"
+	DataPoints   int    `json:"data_points"`
+	IsAggregated bool   `json:"is_aggregated"`
 }
 
 // PeerMetrics represents aggregated peer metrics
@@ -127,7 +127,7 @@ func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // calculateStartTime converts time_range string to actual start time
@@ -188,8 +188,8 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 	if isRawTable {
 		// RAW TABLE: Use latest - earliest logic for counters
 		if peerID != nil {
-		// Query with peer ID filter
-		query = `
+			// Query with peer ID filter
+			query = `
 			WITH latest AS (
 				SELECT DISTINCT ON (p.id)
 					p.id,
@@ -222,10 +222,10 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 			FROM latest
 			LEFT JOIN earliest ON latest.id = earliest.id
 		`
-		args = []interface{}{startTime, *peerID, startTime, *peerID}
-	} else {
-		// Query without peer ID filter (all peers)
-		query = `
+			args = []interface{}{startTime, *peerID, startTime, *peerID}
+		} else {
+			// Query without peer ID filter (all peers)
+			query = `
 			WITH latest AS (
 				SELECT DISTINCT ON (p.id)
 					p.id,
@@ -258,7 +258,7 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 			FROM latest
 			LEFT JOIN earliest ON latest.id = earliest.id
 		`
-		args = []interface{}{startTime}
+			args = []interface{}{startTime}
 		}
 	} else {
 		// AGGREGATED TABLE: Contains cumulative values - use max-min delta calculation per peer

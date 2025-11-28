@@ -42,9 +42,9 @@ type ReplayProtection struct {
 	noncesMu   sync.RWMutex
 
 	// Configuration
-	maxAge            time.Duration
-	cleanupInterval   time.Duration
-	stopCleanup       chan struct{}
+	maxAge             time.Duration
+	cleanupInterval    time.Duration
+	stopCleanup        chan struct{}
 	timestampTolerance time.Duration
 }
 
@@ -72,9 +72,9 @@ func NewReplayProtection(
 // NewDefaultReplayProtection creates replay protection with default settings
 func NewDefaultReplayProtection() *ReplayProtection {
 	return NewReplayProtection(
-		10*time.Minute,      // maxAge: 10 minutes
-		1*time.Minute,       // cleanupInterval: 1 minute
-		5*time.Minute,       // timestampTolerance: 5 minutes
+		10*time.Minute, // maxAge: 10 minutes
+		1*time.Minute,  // cleanupInterval: 1 minute
+		5*time.Minute,  // timestampTolerance: 5 minutes
 	)
 }
 

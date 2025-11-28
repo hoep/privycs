@@ -23,22 +23,22 @@ type OverlayClientRoutingManager struct {
 type RoutingPolicy string
 
 const (
-	RoutingPolicyManual       RoutingPolicy = "manual"
-	RoutingPolicyGeo          RoutingPolicy = "geo"
+	RoutingPolicyManual        RoutingPolicy = "manual"
+	RoutingPolicyGeo           RoutingPolicy = "geo"
 	RoutingPolicyLowestLatency RoutingPolicy = "lowest_latency"
-	RoutingPolicyRoundRobin   RoutingPolicy = "round_robin"
+	RoutingPolicyRoundRobin    RoutingPolicy = "round_robin"
 )
 
 // ExitSelection represents a selected VPN exit for a client
 type ExitSelection struct {
-	ExitPeerID       int     `json:"exit_peer_id"`
-	ExitPeerName     string  `json:"exit_peer_name"`
-	ExitCountryCode  string  `json:"exit_country_code"`
-	ExitCity         string  `json:"exit_city"`
-	ExitLatencyMs    float64 `json:"exit_latency_ms"`
-	TotalLatencyMs   float64 `json:"total_latency_ms"`
-	SelectionReason  string  `json:"selection_reason"`
-	Region           string  `json:"region,omitempty"`
+	ExitPeerID      int     `json:"exit_peer_id"`
+	ExitPeerName    string  `json:"exit_peer_name"`
+	ExitCountryCode string  `json:"exit_country_code"`
+	ExitCity        string  `json:"exit_city"`
+	ExitLatencyMs   float64 `json:"exit_latency_ms"`
+	TotalLatencyMs  float64 `json:"total_latency_ms"`
+	SelectionReason string  `json:"selection_reason"`
+	Region          string  `json:"region,omitempty"`
 }
 
 // BypassNetwork represents a network that bypasses VPN routing

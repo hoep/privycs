@@ -22,8 +22,8 @@ type AgentConnection struct {
 	LatestMetrics  map[string]interface{}
 	SystemMetrics  map[string]interface{}
 	VPNMetrics     map[string]interface{}
-	mutex          sync.RWMutex  // Protects fields (LastHeartbeat, MetricsBuffer, etc.)
-	writeMutex     sync.Mutex    // Dedicated mutex for WebSocket write operations (gorilla/websocket is not thread-safe)
+	mutex          sync.RWMutex        // Protects fields (LastHeartbeat, MetricsBuffer, etc.)
+	writeMutex     sync.Mutex          // Dedicated mutex for WebSocket write operations (gorilla/websocket is not thread-safe)
 	commandChannel chan GatewayMessage // Outgoing commands to agent (buffer: 100)
 	messageQueue   chan GatewayMessage // Incoming messages from agent for async processing (buffer: 1000)
 	closeOnce      sync.Once

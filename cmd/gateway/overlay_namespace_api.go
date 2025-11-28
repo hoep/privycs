@@ -61,9 +61,9 @@ type DeactivatePeerResponse struct {
 
 // SyncRequest represents agent sync request
 type SyncRequest struct {
-	AgentID    string                   `json:"agent_id"`
-	Namespaces []NamespaceSyncInfo      `json:"namespaces"`
-	UpdatedAt  string                   `json:"updated_at"`
+	AgentID    string              `json:"agent_id"`
+	Namespaces []NamespaceSyncInfo `json:"namespaces"`
+	UpdatedAt  string              `json:"updated_at"`
 }
 
 // NamespaceSyncInfo represents namespace sync information from agent
@@ -86,13 +86,13 @@ type ListNamespacesResponse struct {
 
 // NamespaceInfo represents namespace information
 type NamespaceInfo struct {
-	PeerID       int    `json:"peer_id"`
-	Namespace    string `json:"namespace"`
-	CountryCode  string `json:"country_code"`
-	Endpoint     string `json:"endpoint"`
-	InterfaceID  int    `json:"interface_id"`
-	IsActive     bool   `json:"is_active"`
-	Status       string `json:"status"`
+	PeerID      int    `json:"peer_id"`
+	Namespace   string `json:"namespace"`
+	CountryCode string `json:"country_code"`
+	Endpoint    string `json:"endpoint"`
+	InterfaceID int    `json:"interface_id"`
+	IsActive    bool   `json:"is_active"`
+	Status      string `json:"status"`
 }
 
 // HandleActivatePeer activates a peer in its namespace
@@ -127,7 +127,7 @@ func (h *OverlayNamespaceAPIHandler) HandleActivatePeer(w http.ResponseWriter, r
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(response)
+		_ = json.NewEncoder(w).Encode(response)
 		return
 	}
 
@@ -143,7 +143,7 @@ func (h *OverlayNamespaceAPIHandler) HandleActivatePeer(w http.ResponseWriter, r
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(response)
+		_ = json.NewEncoder(w).Encode(response)
 		return
 	}
 
@@ -157,7 +157,7 @@ func (h *OverlayNamespaceAPIHandler) HandleActivatePeer(w http.ResponseWriter, r
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleDeactivatePeer deactivates a peer and removes its namespace
@@ -191,7 +191,7 @@ func (h *OverlayNamespaceAPIHandler) HandleDeactivatePeer(w http.ResponseWriter,
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(response)
+		_ = json.NewEncoder(w).Encode(response)
 		return
 	}
 
@@ -206,7 +206,7 @@ func (h *OverlayNamespaceAPIHandler) HandleDeactivatePeer(w http.ResponseWriter,
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(response)
+		_ = json.NewEncoder(w).Encode(response)
 		return
 	}
 
@@ -219,7 +219,7 @@ func (h *OverlayNamespaceAPIHandler) HandleDeactivatePeer(w http.ResponseWriter,
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleListNamespaces lists all overlay peer namespaces
@@ -285,7 +285,7 @@ func (h *OverlayNamespaceAPIHandler) HandleListNamespaces(w http.ResponseWriter,
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleGetNamespaceStatus gets status of a specific namespace
@@ -317,7 +317,7 @@ func (h *OverlayNamespaceAPIHandler) HandleGetNamespaceStatus(w http.ResponseWri
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(status)
+		_ = json.NewEncoder(w).Encode(status)
 		return
 	}
 
@@ -329,7 +329,7 @@ func (h *OverlayNamespaceAPIHandler) HandleGetNamespaceStatus(w http.ResponseWri
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(status)
+	_ = json.NewEncoder(w).Encode(status)
 }
 
 // HandleCleanupOrphanedNamespaces cleans up orphaned namespaces
@@ -349,7 +349,7 @@ func (h *OverlayNamespaceAPIHandler) HandleCleanupOrphanedNamespaces(w http.Resp
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleSyncNamespaces receives namespace state sync from agent
@@ -412,7 +412,7 @@ func (h *OverlayNamespaceAPIHandler) HandleSyncNamespaces(w http.ResponseWriter,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleGetAutostartPeers returns peers with autostart enabled for an agent
@@ -490,14 +490,14 @@ func (h *OverlayNamespaceAPIHandler) HandleGetAutostartPeers(w http.ResponseWrit
 	}
 
 	response := map[string]interface{}{
-		"success": true,
+		"success":  true,
 		"agent_id": agentID,
-		"peers":   peers,
-		"count":   len(peers),
+		"peers":    peers,
+		"count":    len(peers),
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // RegisterOverlayNamespaceRoutes registers namespace-related routes

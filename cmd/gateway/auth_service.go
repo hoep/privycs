@@ -173,7 +173,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	// Verify password
 	if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
 		// Increment failed attempts
-		as.IncrementFailedAttempts(user.ID)
+		_ = as.IncrementFailedAttempts(user.ID)
 		as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid password")
 		return &LoginResponse{
 			Success: false,
@@ -182,7 +182,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	}
 
 	// Reset failed attempts on successful password verification
-	as.ResetFailedAttempts(user.ID)
+	_ = as.ResetFailedAttempts(user.ID)
 
 	// Check if any MFA method is enabled - Intelligent Authentication Hierarchy
 	if user.TOTPEnabled || user.PasskeyEnabled {
@@ -443,7 +443,7 @@ func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, 
 	}
 
 	// Revoke all existing sessions for this user (force re-login)
-	as.RevokeAllUserSessions(userID)
+	_ = as.RevokeAllUserSessions(userID)
 
 	as.LogAuthEvent(userID, user.Email, "password_change", ipAddress, userAgent, true, "Password changed successfully")
 	return nil

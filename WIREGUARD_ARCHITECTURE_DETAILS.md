@@ -705,9 +705,9 @@ Peer entity (domain)
     → PeerConfigEngine.GeneratePeerConfig()
         → WireGuard client .conf text
             → ~/.wg/config.conf (client-side)
-    
+
     AND
-    
+
     → FirewallManager.SetupPeerFirewall()
         → iptables -A INPUT -s <peer_allowed_ip> -j ACCEPT
             → System firewall state
@@ -839,4 +839,3 @@ What's MISSING:
 ├── Type enforcement in API
 └── Type-specific frontend forms
 ```
-

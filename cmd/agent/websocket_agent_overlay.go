@@ -241,6 +241,7 @@ func (w *WebSocketAgent) writeOverlayConfig(interfaceName, config string) error 
 	configPath := filepath.Join("/etc/wireguard", interfaceName+".conf")
 
 	// Ensure directory exists
+	// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access
 	if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
 		return fmt.Errorf("mkdir failed: %w", err)
 	}
@@ -270,6 +271,7 @@ func (w *WebSocketAgent) startOverlayInterface(interfaceName string) error {
 func (w *WebSocketAgent) enableOverlayService(interfaceName string) error {
 	serviceName := fmt.Sprintf("wg-quick@%s", interfaceName)
 
+	// #nosec G204 -- interface name validated and sanitized in calling function
 	cmd := exec.Command("systemctl", "enable", serviceName)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("systemctl enable failed: %w", err)
@@ -342,6 +344,7 @@ func (w *WebSocketAgent) updateAndSyncConfig(
 	configPath := filepath.Join("/etc/wireguard", interfaceName+".conf")
 
 	// Read current configuration
+	// #nosec G304 -- interfaceName is from validated command args, reading WireGuard config
 	currentConfig, err := os.ReadFile(configPath)
 	if err != nil {
 		return fmt.Errorf("read config failed: %w", err)
@@ -355,14 +358,14 @@ func (w *WebSocketAgent) updateAndSyncConfig(
 
 	// Write updated configuration
 	if err := os.WriteFile(configPath, []byte(newConfig), 0600); err != nil {
-		os.WriteFile(configPath, currentConfig, 0600)
+		_ = os.WriteFile(configPath, currentConfig, 0600)
 		return fmt.Errorf("write config failed: %w", err)
 	}
 
 	// Zero-downtime sync with wg syncconf
 	if err := w.syncWireGuardConfig(interfaceName); err != nil {
-		os.WriteFile(configPath, currentConfig, 0600)
-		w.syncWireGuardConfig(interfaceName)
+		_ = os.WriteFile(configPath, currentConfig, 0600)
+		_ = w.syncWireGuardConfig(interfaceName)
 		return fmt.Errorf("wg syncconf failed: %w", err)
 	}
 

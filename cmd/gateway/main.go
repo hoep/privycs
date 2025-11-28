@@ -91,12 +91,12 @@ func performGracefulShutdown(gateway *Gateway) {
 
 // workerCollection holds all background workers
 type workerCollection struct {
-	snapshot      *StorageSnapshotWorker
-	aggregation   *AggregationWorker
-	cleanup       *CleanupWorker
-	rotation      *workers.ProviderRotationWorker
-	health        *workers.OverlayHealthWorker
-	exitRerouter  *workers.OverlayExitHealthRerouter
+	snapshot     *StorageSnapshotWorker
+	aggregation  *AggregationWorker
+	cleanup      *CleanupWorker
+	rotation     *workers.ProviderRotationWorker
+	health       *workers.OverlayHealthWorker
+	exitRerouter *workers.OverlayExitHealthRerouter
 }
 
 // startGatewayAndWorkers starts gateway and all background workers
@@ -134,12 +134,12 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	go exitRerouter.Start()
 
 	return &workerCollection{
-		snapshot:      snapshotWorker,
-		aggregation:   aggregationWorker,
-		cleanup:       cleanupWorker,
-		rotation:      rotationWorker,
-		health:        healthWorker,
-		exitRerouter:  exitRerouter,
+		snapshot:     snapshotWorker,
+		aggregation:  aggregationWorker,
+		cleanup:      cleanupWorker,
+		rotation:     rotationWorker,
+		health:       healthWorker,
+		exitRerouter: exitRerouter,
 	}
 }
 

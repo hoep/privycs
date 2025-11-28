@@ -122,15 +122,15 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 	switch timeRange {
 	case "1h":
 		startTime = endTime.Add(-1 * time.Hour)
-		tableName = "site_gateway_latency"        // Raw data for 1 hour
+		tableName = "site_gateway_latency" // Raw data for 1 hour
 		timeColumn = "timestamp"
 	case "6h":
 		startTime = endTime.Add(-6 * time.Hour)
-		tableName = "site_gateway_latency_5min"   // 5-minute aggregates for 6 hours
+		tableName = "site_gateway_latency_5min" // 5-minute aggregates for 6 hours
 		timeColumn = "time"
 	case "1d":
 		startTime = endTime.Add(-24 * time.Hour)
-		tableName = "site_gateway_latency_5min"   // 5-minute aggregates for 1 day
+		tableName = "site_gateway_latency_5min" // 5-minute aggregates for 1 day
 		timeColumn = "time"
 	case "1w":
 		startTime = endTime.Add(-7 * 24 * time.Hour)
@@ -138,11 +138,11 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 		timeColumn = "time"
 	case "1m":
 		startTime = endTime.Add(-30 * 24 * time.Hour)
-		tableName = "site_gateway_latency_daily"  // Daily aggregates for 1 month
+		tableName = "site_gateway_latency_daily" // Daily aggregates for 1 month
 		timeColumn = "time"
 	case "1y":
 		startTime = endTime.Add(-365 * 24 * time.Hour)
-		tableName = "site_gateway_latency_daily"  // Daily aggregates for 1 year
+		tableName = "site_gateway_latency_daily" // Daily aggregates for 1 year
 		timeColumn = "time"
 	default:
 		http.Error(w, "Invalid time_range (use: 1h, 6h, 1d, 1w, 1m, 1y)", http.StatusBadRequest)

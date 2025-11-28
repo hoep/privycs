@@ -266,10 +266,10 @@ func (dmw *DatabaseMetricsWriter) WriteVPNMetrics(agentID string, metrics []Gate
 
 		// Handle new agent_metrics structure with nested VPN data
 		if metric.Data["metric_type"] == "agent_metrics" {
-			dmw.writeAgentMetricsVPNData(agentID, metric)
+			_ = dmw.writeAgentMetricsVPNData(agentID, metric)
 		} else {
 			// Legacy flat structure for backward compatibility
-			dmw.writeFlatVPNMetric(agentID, metric)
+			_ = dmw.writeFlatVPNMetric(agentID, metric)
 		}
 	}
 

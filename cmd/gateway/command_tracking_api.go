@@ -229,25 +229,25 @@ func (g *Gateway) handleGetCommandStats(w http.ResponseWriter, r *http.Request) 
 
 // CreateCommandRequest represents a command creation request from frontend
 type CreateCommandRequest struct {
-	CommandType string                 `json:"command_type"`
-	Payload     CommandPayload         `json:"payload"`
-	AgentID     string                 `json:"agent_id"`
-	InterfaceID *uuid.UUID             `json:"interface_id,omitempty"`
-	PeerID      *uuid.UUID             `json:"peer_id,omitempty"`
+	CommandType string         `json:"command_type"`
+	Payload     CommandPayload `json:"payload"`
+	AgentID     string         `json:"agent_id"`
+	InterfaceID *uuid.UUID     `json:"interface_id,omitempty"`
+	PeerID      *uuid.UUID     `json:"peer_id,omitempty"`
 }
 
 // CommandStatistics represents command execution statistics
 type CommandStatistics struct {
-	TotalCommands         int                    `json:"total_commands"`
-	ActiveCommands        int                    `json:"active_commands"`
-	SuccessfulCommands    int                    `json:"successful_commands"`
-	FailedCommands        int                    `json:"failed_commands"`
-	TimedOutCommands      int                    `json:"timed_out_commands"`
-	AverageLatencyMs      float64                `json:"average_latency_ms"`
-	AverageDurationMs     float64                `json:"average_duration_ms"`
-	SuccessRate           float64                `json:"success_rate"`
-	CommandsByType        map[string]int         `json:"commands_by_type"`
-	CommandsByAgent       map[string]int         `json:"commands_by_agent"`
+	TotalCommands      int            `json:"total_commands"`
+	ActiveCommands     int            `json:"active_commands"`
+	SuccessfulCommands int            `json:"successful_commands"`
+	FailedCommands     int            `json:"failed_commands"`
+	TimedOutCommands   int            `json:"timed_out_commands"`
+	AverageLatencyMs   float64        `json:"average_latency_ms"`
+	AverageDurationMs  float64        `json:"average_duration_ms"`
+	SuccessRate        float64        `json:"success_rate"`
+	CommandsByType     map[string]int `json:"commands_by_type"`
+	CommandsByAgent    map[string]int `json:"commands_by_agent"`
 }
 
 // ============================================================================

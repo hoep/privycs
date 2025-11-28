@@ -67,7 +67,7 @@ func (h *UserManagementHelpers) GetUser(ctx context.Context, userID entities.Use
 	}
 
 	// Cache the result
-	h.cacheRepo.Set(ctx, cacheKey, user, 15*time.Minute)
+	_ = h.cacheRepo.Set(ctx, cacheKey, user, 15*time.Minute)
 
 	// Create audit log
 	h.createAuditLog(entities.AuditActionDataAccessed, "user", userID, actorContext)
@@ -147,10 +147,10 @@ func (h *UserManagementHelpers) ChangePassword(ctx context.Context, req *ChangeP
 	}
 
 	// Revoke all sessions except current
-	h.sessionRepo.RevokeAllByUser(ctx, user.ID)
+	_ = h.sessionRepo.RevokeAllByUser(ctx, user.ID)
 
 	// Publish event
-	h.eventPublisher.Publish("user.password_changed", map[string]interface{}{
+	_ = h.eventPublisher.Publish("user.password_changed", map[string]interface{}{
 		"user_id": user.ID,
 	})
 
@@ -200,7 +200,7 @@ func (h *UserManagementHelpers) SoftDeleteUser(ctx context.Context, userID entit
 	}
 
 	// Publish event
-	h.eventPublisher.Publish("user.deleted", map[string]interface{}{
+	_ = h.eventPublisher.Publish("user.deleted", map[string]interface{}{
 		"user_id": userID,
 		"type":    "soft_delete",
 	})
@@ -315,7 +315,7 @@ func (h *UserManagementHelpers) createUserUpdateAudit(ctx context.Context, req *
 // completeUserUpdate completes user update with events and cache clearing
 func (h *UserManagementHelpers) completeUserUpdate(ctx context.Context, user *entities.User, auditLog *entities.AuditLog) {
 	// Publish event
-	h.eventPublisher.Publish("user.updated", map[string]interface{}{
+	_ = h.eventPublisher.Publish("user.updated", map[string]interface{}{
 		"user_id": user.ID,
 		"changes": auditLog.Changes.Fields,
 	})
@@ -370,7 +370,7 @@ func (h *UserManagementHelpers) clearUserCaches(ctx context.Context, userID enti
 		fmt.Sprintf("user:username:%s", username),
 	}
 	for _, key := range keys {
-		h.cacheRepo.Delete(ctx, key)
+		_ = h.cacheRepo.Delete(ctx, key)
 	}
 }
 

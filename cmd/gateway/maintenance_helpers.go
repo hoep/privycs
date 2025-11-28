@@ -50,7 +50,7 @@ func (g *Gateway) checkTierStatus(ctx context.Context, db *sql.DB, tierName, sou
 	var expectedCount, actualCount int
 	pointsPerDay := (24 * 60) / intervalMinutes
 
-	db.QueryRowContext(ctx, fmt.Sprintf(`
+	_ = db.QueryRowContext(ctx, fmt.Sprintf(`
 		SELECT COUNT(DISTINCT time)
 		FROM %s
 		WHERE time >= NOW() - INTERVAL '24 hours'
@@ -207,6 +207,7 @@ func getTableTimeRange(ctx context.Context, db *sql.DB, tableName string) (time.
 	var firstTime, lastTime sql.NullTime
 	timeColumn := getTimeColumnForTable(tableName)
 
+	// #nosec G202 -- tableName and timeColumn are from validated table list in analyzeAllTables(), not user input
 	err := db.QueryRowContext(ctx, fmt.Sprintf("SELECT MIN(%s), MAX(%s) FROM %s", timeColumn, timeColumn, tableName)).Scan(&firstTime, &lastTime)
 	if err != nil || !firstTime.Valid || !lastTime.Valid {
 		return time.Time{}, time.Time{}
@@ -289,6 +290,7 @@ func getTimeColumnForTable(tableName string) string {
 func getActualPoints(ctx context.Context, db *sql.DB, tableName string, startTime time.Time) int {
 	var count int
 	timeColumn := getTimeColumnForTable(tableName)
+	// #nosec G202 -- tableName and timeColumn are from validated table list in analyzeAllTables(), not user input
 	err := db.QueryRowContext(ctx, fmt.Sprintf(`
 		SELECT COUNT(DISTINCT %s)
 		FROM %s
@@ -508,6 +510,7 @@ func (g *Gateway) countSourceDataInGap(ctx context.Context, db *sql.DB, sourceTa
 
 	// Try with 'time' column first (most tables)
 	// Use >= start and < end (standard interval pattern: [start, end))
+	// #nosec G201 -- sourceTable comes from getSourceTableForTarget() validated mapping, not user input
 	query := fmt.Sprintf(`
 		SELECT COUNT(*)
 		FROM %s
@@ -517,6 +520,7 @@ func (g *Gateway) countSourceDataInGap(ctx context.Context, db *sql.DB, sourceTa
 	err := db.QueryRowContext(ctx, query, startTime, endTime).Scan(&count)
 	if err != nil {
 		// If 'time' column doesn't exist, try 'timestamp' column (server_metrics tables)
+		// #nosec G201 -- sourceTable comes from getSourceTableForTarget() validated mapping, not user input
 		query = fmt.Sprintf(`
 			SELECT COUNT(*)
 			FROM %s

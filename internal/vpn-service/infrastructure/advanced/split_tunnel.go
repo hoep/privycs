@@ -461,7 +461,7 @@ func (stm *SplitTunnelManager) configureApplicationRouting(ctx context.Context, 
 	if _, err := fmt.Fprintf(stdin, "%s\n", classID); err != nil {
 		return fmt.Errorf("failed to write to stdin: %w", err)
 	}
-	stdin.Close()
+	_ = stdin.Close()
 	if err := cmd.Wait(); err != nil {
 		return fmt.Errorf("failed to set cgroup class ID: %w", err)
 	}

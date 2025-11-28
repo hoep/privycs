@@ -16,9 +16,9 @@ import (
 
 // OverlayRoutingAPIHandler handles overlay routing HTTP API endpoints
 type OverlayRoutingAPIHandler struct {
-	getDB                  func() *sql.DB
-	gateway                *Gateway
-	linkUseCase            *use_cases.LinkRoutingInterfacesUseCase
+	getDB                    func() *sql.DB
+	gateway                  *Gateway
+	linkUseCase              *use_cases.LinkRoutingInterfacesUseCase
 	configureGeoRulesUseCase *use_cases.ConfigureGeoRulesUseCase
 }
 
@@ -46,9 +46,9 @@ func NewOverlayRoutingAPIHandler(
 	)
 
 	return &OverlayRoutingAPIHandler{
-		getDB:                  getDB,
-		gateway:                gateway,
-		linkUseCase:            linkUseCase,
+		getDB:                    getDB,
+		gateway:                  gateway,
+		linkUseCase:              linkUseCase,
 		configureGeoRulesUseCase: configureGeoRulesUseCase,
 	}
 }

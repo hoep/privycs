@@ -37,7 +37,7 @@ func TestMockSessionRepository_ErrorHandling(t *testing.T) {
 
 	// Test security error
 	repo.SetError(nil)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	repo.SetSecurityError(true)
 	_, err = repo.ValidateSession(ctx, session.Token)
@@ -63,9 +63,9 @@ func TestMockSessionRepository_CallTracking(t *testing.T) {
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
 
 	// Test call counting
-	repo.Create(ctx, session)
-	repo.GetByID(ctx, session.ID)
-	repo.GetByID(ctx, session.ID)
+	_ = repo.Create(ctx, session)
+	_, _ = repo.GetByID(ctx, session.ID)
+	_, _ = repo.GetByID(ctx, session.ID)
 
 	if repo.GetCallCount("Create") != 1 {
 		t.Errorf("Expected 1 Create call, got %d", repo.GetCallCount("Create"))
@@ -86,7 +86,7 @@ func TestMockSessionRepository_GetErrors(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test GetByID with failure flag
 	repo.getShouldFail = true
@@ -146,7 +146,7 @@ func TestMockSessionRepository_UpdateErrors(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test Update with failure flag
 	repo.SetUpdateShouldFail(true)
@@ -224,7 +224,7 @@ func TestMockSessionRepository_DeleteErrors(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test Delete with failure flag
 	repo.deleteShouldFail = true
@@ -266,7 +266,7 @@ func TestMockSessionRepository_QueryErrors(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test List with query error
 	repo.queryError = true
@@ -320,7 +320,7 @@ func TestMockSessionRepository_SecurityErrors(t *testing.T) {
 	ip := net.IPv4(127, 0, 0, 1)
 
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	// Test ValidateSession with security error
 	repo.SetSecurityError(true)

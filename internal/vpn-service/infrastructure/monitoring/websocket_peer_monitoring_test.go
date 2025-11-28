@@ -270,14 +270,15 @@ func TestHandshakeMonitorPeerStateManagement(t *testing.T) {
 		// No alert expected for fresh peer
 	}
 
-	// Test triggering alert manually
-	monitor.triggerAlert(peerState, AlertTypePeerDisconnected, AlertSeverityWarning, "Manual trigger test", now)
+	// Test triggering alert manually - use a different peer to avoid cooldown
+	newPeerState := monitor.getOrCreatePeerState("wg0", "new-test-peer")
+	monitor.triggerAlert(newPeerState, AlertTypePeerDisconnected, AlertSeverityWarning, "Manual trigger test", now)
 
 	// Verify alert was sent to handlers
 	select {
 	case receivedAlert := <-testHandler.alerts:
-		if receivedAlert.PeerID != "test-peer" {
-			t.Errorf("Expected peer ID 'test-peer', got %s", receivedAlert.PeerID)
+		if receivedAlert.PeerID != "new-test-peer" {
+			t.Errorf("Expected peer ID 'new-test-peer', got %s", receivedAlert.PeerID)
 		}
 	case <-time.After(100 * time.Millisecond):
 		t.Error("Expected alert to be received")

@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
@@ -18,6 +19,7 @@ type MockArchiveCriteria struct {
 
 // MockUserRepository for testing
 type MockUserRepository struct {
+	mu               sync.RWMutex
 	users            map[entities.UserID]*entities.User
 	usersByEmail     map[string]*entities.User
 	usersByUsername  map[string]*entities.User
@@ -41,6 +43,13 @@ func (m *MockUserRepository) AddUser(user *entities.User) {
 	if user == nil {
 		return
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.addUserUnsafe(user)
+}
+
+// addUserUnsafe adds a user without acquiring the lock - caller must hold the lock
+func (m *MockUserRepository) addUserUnsafe(user *entities.User) {
 	m.users[user.ID] = user
 	m.usersByEmail[user.Email] = user
 	m.usersByUsername[user.Username] = user
@@ -63,15 +72,25 @@ func (m *MockUserRepository) SetListShouldFail(fail bool) {
 }
 
 func (m *MockUserRepository) GetCallCount(method string) int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	return m.callCount[method]
 }
 
+func (m *MockUserRepository) incrementCallUnsafe(method string) {
+	m.callCount[method]++
+}
+
 func (m *MockUserRepository) incrementCall(method string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.callCount[method]++
 }
 
 func (m *MockUserRepository) Create(ctx context.Context, user *entities.User) error {
-	m.incrementCall("Create")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.incrementCallUnsafe("Create")
 	if m.createShouldFail {
 		return errors.New("create failed")
 	}
@@ -81,12 +100,14 @@ func (m *MockUserRepository) Create(ctx context.Context, user *entities.User) er
 	if _, exists := m.usersByUsername[user.Username]; exists {
 		return errors.New("user with username already exists")
 	}
-	m.AddUser(user)
+	m.addUserUnsafe(user)
 	return nil
 }
 
 func (m *MockUserRepository) GetByID(ctx context.Context, id entities.UserID) (*entities.User, error) {
-	m.incrementCall("GetByID")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.incrementCallUnsafe("GetByID")
 	if m.getShouldFail {
 		return nil, errors.New("get failed")
 	}
@@ -98,7 +119,9 @@ func (m *MockUserRepository) GetByID(ctx context.Context, id entities.UserID) (*
 }
 
 func (m *MockUserRepository) GetByEmail(ctx context.Context, email string) (*entities.User, error) {
-	m.incrementCall("GetByEmail")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.incrementCallUnsafe("GetByEmail")
 	if m.getShouldFail {
 		return nil, errors.New("get failed")
 	}
@@ -110,7 +133,9 @@ func (m *MockUserRepository) GetByEmail(ctx context.Context, email string) (*ent
 }
 
 func (m *MockUserRepository) GetByUsername(ctx context.Context, username string) (*entities.User, error) {
-	m.incrementCall("GetByUsername")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.incrementCallUnsafe("GetByUsername")
 	if m.getShouldFail {
 		return nil, errors.New("get failed")
 	}
@@ -122,26 +147,32 @@ func (m *MockUserRepository) GetByUsername(ctx context.Context, username string)
 }
 
 func (m *MockUserRepository) Update(ctx context.Context, user *entities.User) error {
-	m.incrementCall("Update")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.incrementCallUnsafe("Update")
 	if m.updateShouldFail {
 		return errors.New("update failed")
 	}
-	m.AddUser(user)
+	m.addUserUnsafe(user)
 	return nil
 }
 
 func (m *MockUserRepository) Delete(ctx context.Context, id entities.UserID) error {
-	m.incrementCall("Delete")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.incrementCallUnsafe("Delete")
 	return nil
 }
 
 func (m *MockUserRepository) List(ctx context.Context, opts repositories.UserListOptions) (*repositories.UserListResult, error) {
-	m.incrementCall("List")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.incrementCallUnsafe("List")
 	if m.listShouldFail {
 		return nil, errors.New("failed to list users")
 	}
 
-	filteredUsers := m.applyFilters(opts)
+	filteredUsers := m.applyFiltersUnsafe(opts)
 	paginatedUsers, total := m.applyPagination(filteredUsers, opts)
 
 	return &repositories.UserListResult{
@@ -153,7 +184,8 @@ func (m *MockUserRepository) List(ctx context.Context, opts repositories.UserLis
 	}, nil
 }
 
-func (m *MockUserRepository) applyFilters(opts repositories.UserListOptions) []*entities.User {
+// applyFiltersUnsafe applies filters - caller must hold the lock
+func (m *MockUserRepository) applyFiltersUnsafe(opts repositories.UserListOptions) []*entities.User {
 	var users []*entities.User
 	for _, user := range m.users {
 		if m.userMatchesStatusFilter(user, opts.Status) && m.userMatchesRoleFilter(user, opts.RoleIDs) {

@@ -79,14 +79,14 @@ func (s *ConfigImportService) ImportConfig(
 	parsedConfig, err := s.parser.Parse(configContent)
 	if err != nil {
 		configImport.MarkAsFailed(fmt.Sprintf("Parse error: %s", err.Error()))
-		s.importRepository.Create(ctx, configImport)
+		_ = s.importRepository.Create(ctx, configImport)
 		return nil, fmt.Errorf("parse config failed: %w", err)
 	}
 
 	// Validate parsed config
 	if err := s.validateParsedConfig(parsedConfig); err != nil {
 		configImport.MarkAsFailed(fmt.Sprintf("Validation error: %s", err.Error()))
-		s.importRepository.Create(ctx, configImport)
+		_ = s.importRepository.Create(ctx, configImport)
 		return nil, fmt.Errorf("validation failed: %w", err)
 	}
 
@@ -94,7 +94,7 @@ func (s *ConfigImportService) ImportConfig(
 	filterResult, err := s.securityFilter.SanitizeConfig(parsedConfig)
 	if err != nil {
 		configImport.MarkAsFailed(fmt.Sprintf("Security filter error: %s", err.Error()))
-		s.importRepository.Create(ctx, configImport)
+		_ = s.importRepository.Create(ctx, configImport)
 		return nil, fmt.Errorf("security filtering failed: %w", err)
 	}
 

@@ -34,7 +34,7 @@ func (g *Gateway) handleSiteGatewayLatency(agent *AgentConnection, msg GatewayMe
 	latency := &SiteGatewayLatency{
 		Timestamp:             msg.Timestamp,
 		AgentID:               agent.ID,
-		GatewayID:              latencyMsg.GatewayID,
+		GatewayID:             latencyMsg.GatewayID,
 		Hostname:              latencyMsg.Hostname,
 		LatencyMS:             latencyMsg.LatencyMS,
 		MinLatencyMS:          latencyMsg.MinLatencyMS,
@@ -48,7 +48,7 @@ func (g *Gateway) handleSiteGatewayLatency(agent *AgentConnection, msg GatewayMe
 		MeasurementDurationMS: latencyMsg.MeasurementDurationMS,
 		MeasurementSuccess:    latencyMsg.MeasurementSuccess,
 		ErrorMessage:          latencyMsg.ErrorMessage,
-		GatewayEndpoint:        latencyMsg.GatewayEndpoint,
+		GatewayEndpoint:       latencyMsg.GatewayEndpoint,
 		Protocol:              latencyMsg.Protocol,
 	}
 

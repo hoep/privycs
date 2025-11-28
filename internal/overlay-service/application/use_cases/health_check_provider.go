@@ -32,9 +32,9 @@ func NewHealthCheckProviderUseCase(
 
 // HealthCheckRequest contains the health check request parameters
 type HealthCheckRequest struct {
-	ProviderID      uuid.UUID
-	TimeoutSeconds  int
-	RecordFailure   bool
+	ProviderID     uuid.UUID
+	TimeoutSeconds int
+	RecordFailure  bool
 }
 
 // HealthCheckResponse contains the health check result
@@ -68,7 +68,7 @@ func (uc *HealthCheckProviderUseCase) Execute(
 
 	// Step 4: Record failure event if needed
 	if req.RecordFailure && healthResult.HealthStatus == value_objects.Unreachable {
-		uc.recordHealthCheckFailure(ctx, provider)
+		_ = uc.recordHealthCheckFailure(ctx, provider)
 	}
 
 	return healthResult, nil
@@ -113,7 +113,7 @@ func (uc *HealthCheckProviderUseCase) checkEndpointHealth(
 	}
 
 	// Close connection
-	conn.Close()
+	_ = conn.Close()
 
 	// Success - calculate health status based on latency
 	response.Reachable = true
@@ -173,23 +173,23 @@ func (uc *HealthCheckProviderUseCase) recordHealthCheckFailure(
 	return nil
 
 	/*
-	history, err := entities.NewEndpointHistory(
-		interfaceID, // Need interfaceID parameter or iterate over assigned interfaces
-		&provider.ID,
-		entities.EventHealthCheckFailed,
-		entities.TriggerHealthCheck,
-	)
-	if err != nil {
-		return err
-	}
+		history, err := entities.NewEndpointHistory(
+			interfaceID, // Need interfaceID parameter or iterate over assigned interfaces
+			&provider.ID,
+			entities.EventHealthCheckFailed,
+			entities.TriggerHealthCheck,
+		)
+		if err != nil {
+			return err
+		}
 
-	history.SetProviderInfo(
-		provider.ProviderName,
-		provider.CountryCode,
-		provider.PeerEndpoint,
-		provider.LatencyMs,
-	)
+		history.SetProviderInfo(
+			provider.ProviderName,
+			provider.CountryCode,
+			provider.PeerEndpoint,
+			provider.LatencyMs,
+		)
 
-	return uc.historyRepository.Create(ctx, history)
+		return uc.historyRepository.Create(ctx, history)
 	*/
 }

@@ -81,7 +81,7 @@ func TestMockSessionRepository_UserSessionManagement(t *testing.T) {
 	var sessions []*entities.Session
 	for i := 0; i < 3; i++ {
 		session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-		repo.Create(ctx, session)
+		_ = repo.Create(ctx, session)
 		sessions = append(sessions, session)
 	}
 
@@ -152,8 +152,8 @@ func TestMockSessionRepository_QueryOperations(t *testing.T) {
 	webSession.DeviceID = "device_1"
 	mobileSession.DeviceID = "device_2"
 
-	repo.Create(ctx, webSession)
-	repo.Create(ctx, mobileSession)
+	_ = repo.Create(ctx, webSession)
+	_ = repo.Create(ctx, mobileSession)
 
 	// Test List
 	result, err := repo.List(ctx, SessionListOptions{})
@@ -211,11 +211,11 @@ func TestMockSessionRepository_CleanupOperations(t *testing.T) {
 	// Create expired session
 	expiredSession, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
 	expiredSession.Status = entities.SessionStatusExpired
-	repo.Create(ctx, expiredSession)
+	_ = repo.Create(ctx, expiredSession)
 
 	// Create active session
 	activeSession, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, activeSession)
+	_ = repo.Create(ctx, activeSession)
 
 	// Test DeleteExpiredSessions
 	deleted, err := repo.DeleteExpiredSessions(ctx)
@@ -249,7 +249,7 @@ func BenchmarkMockSessionRepository_Create(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-		repo.Create(ctx, session)
+		_ = repo.Create(ctx, session)
 	}
 }
 
@@ -262,10 +262,10 @@ func BenchmarkMockSessionRepository_GetByToken(b *testing.B) {
 
 	// Setup
 	session, _ := entities.NewSession(userID, entities.SessionTypeWeb, ip)
-	repo.Create(ctx, session)
+	_ = repo.Create(ctx, session)
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		repo.GetByToken(ctx, session.Token)
+		_, _ = repo.GetByToken(ctx, session.Token)
 	}
 }

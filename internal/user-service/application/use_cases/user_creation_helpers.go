@@ -133,7 +133,7 @@ func (h *UserCreationHelpers) createUserCreationAudit(ctx context.Context, req *
 // completeUserCreation completes user creation with events and cache clearing
 func (h *UserCreationHelpers) completeUserCreation(ctx context.Context, user *entities.User) {
 	// Publish event
-	h.eventPublisher.Publish("user.created", map[string]interface{}{
+	_ = h.eventPublisher.Publish("user.created", map[string]interface{}{
 		"user_id":  user.ID,
 		"email":    user.Email,
 		"username": user.Username,
@@ -151,7 +151,7 @@ func (h *UserCreationHelpers) clearUserCaches(ctx context.Context, userID entiti
 		fmt.Sprintf("user:username:%s", username),
 	}
 	for _, key := range keys {
-		h.cacheRepo.Delete(ctx, key)
+		_ = h.cacheRepo.Delete(ctx, key)
 	}
 }
 

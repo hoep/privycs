@@ -2,6 +2,7 @@ package use_cases
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"testing"
 
@@ -166,7 +167,7 @@ func TestUserUseCase_CreateUser_Success(t *testing.T) {
 	assert.Equal(t, "testuser", result.Username)
 	assert.Equal(t, "Test", result.FirstName)
 	assert.Equal(t, "User", result.LastName)
-	assert.Equal(t, entities.UserStatusActive, result.Status)
+	assert.Equal(t, entities.UserStatusPending, result.Status)
 }
 
 // TestUserUseCase_CreateUser_ValidationError tests user creation with validation errors
@@ -551,10 +552,10 @@ func TestUserUseCase_ListUsers_Success(t *testing.T) {
 	// Create multiple users
 	for i := 1; i <= 3; i++ {
 		createReq := &CreateUserRequest{
-			Email:     "test" + string(rune(i)) + "@example.com",
-			Username:  "testuser" + string(rune(i)),
+			Email:     fmt.Sprintf("test%d@example.com", i),
+			Username:  fmt.Sprintf("testuser%d", i),
 			Password:  "Test@Password123!",
-			FirstName: "Test" + string(rune(i)),
+			FirstName: fmt.Sprintf("Test%d", i),
 			LastName:  "User",
 			RequestContext: RequestContext{
 				IPAddress: net.ParseIP(getTestIP()),
@@ -592,10 +593,10 @@ func TestUserUseCase_ListUsers_WithPagination(t *testing.T) {
 	// Create multiple users
 	for i := 1; i <= 5; i++ {
 		createReq := &CreateUserRequest{
-			Email:     "test" + string(rune(48+i)) + "@example.com", // ASCII 48 = '0'
-			Username:  "testuser" + string(rune(48+i)),
+			Email:     fmt.Sprintf("testpg%d@example.com", i),
+			Username:  fmt.Sprintf("testuserpg%d", i),
 			Password:  "Test@Password123!",
-			FirstName: "Test" + string(rune(48+i)),
+			FirstName: fmt.Sprintf("TestPg%d", i),
 			LastName:  "User",
 			RequestContext: RequestContext{
 				IPAddress: net.ParseIP(getTestIP()),
@@ -633,10 +634,10 @@ func TestUserUseCase_ListUsers_WithFilter(t *testing.T) {
 	// Create users with different statuses
 	for i := 1; i <= 3; i++ {
 		createReq := &CreateUserRequest{
-			Email:     "test" + string(rune(48+i)) + "@example.com",
-			Username:  "testuser" + string(rune(48+i)),
+			Email:     fmt.Sprintf("testfilter%d@example.com", i),
+			Username:  fmt.Sprintf("testuserfilter%d", i),
 			Password:  "Test@Password123!",
-			FirstName: "Test" + string(rune(48+i)),
+			FirstName: fmt.Sprintf("TestFilter%d", i),
 			LastName:  "User",
 			RequestContext: RequestContext{
 				IPAddress: net.ParseIP(getTestIP()),
@@ -650,10 +651,10 @@ func TestUserUseCase_ListUsers_WithFilter(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	// Filter by active status
-	activeStatus := string(entities.UserStatusActive)
+	// Filter by pending status (new users are created with pending status)
+	pendingStatus := string(entities.UserStatusPending)
 	filter := repositories.UserFilter{
-		Status: &activeStatus,
+		Status: &pendingStatus,
 	}
 	actorContext := RequestContext{
 		IPAddress: net.ParseIP(getTestIP()),
@@ -669,9 +670,9 @@ func TestUserUseCase_ListUsers_WithFilter(t *testing.T) {
 	assert.GreaterOrEqual(t, len(results), 3)
 	assert.GreaterOrEqual(t, total, int64(3))
 
-	// Verify all returned users have active status
+	// Verify all returned users have pending status
 	for _, user := range results {
-		assert.Equal(t, entities.UserStatusActive, user.Status)
+		assert.Equal(t, entities.UserStatusPending, user.Status)
 	}
 }
 

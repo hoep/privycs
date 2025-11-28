@@ -128,7 +128,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"message": "Certificate generation failed",
 			"error":   err.Error(),
@@ -141,7 +141,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	h.logDeployment(domain, "generation", "completed", "info", "Certificate generated successfully", 100)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Certificate generated successfully",
 		"output":  string(output),
@@ -157,7 +157,7 @@ func (h *SSLAPIHandler) RenewCertificate(w http.ResponseWriter, r *http.Request)
 		Force  bool `json:"force"`
 		DryRun bool `json:"dryRun"`
 	}
-	json.NewDecoder(r.Body).Decode(&options)
+	_ = json.NewDecoder(r.Body).Decode(&options)
 
 	// Log operation start
 	h.logDeployment(domain, "renewal", "in_progress", "info", "Starting certificate renewal", 10)
@@ -232,7 +232,7 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 		HotReload      bool     `json:"hotReload"`
 		CreateBackup   bool     `json:"createBackup"`
 	}
-	json.NewDecoder(r.Body).Decode(&options)
+	_ = json.NewDecoder(r.Body).Decode(&options)
 
 	// Log operation start
 	h.logDeployment(domain, "deployment", "in_progress", "info", "Starting certificate deployment", 10)

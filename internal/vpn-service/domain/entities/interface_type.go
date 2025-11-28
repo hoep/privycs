@@ -86,16 +86,16 @@ const (
 // NATConfig represents Network Address Translation configuration for an interface
 // NAT behavior varies based on InterfaceType to support different networking scenarios
 type NATConfig struct {
-	ID                  string        `json:"id"`
-	InterfaceID         string        `json:"interface_id"`
-	EnableIPv4NAT       bool          `json:"enable_ipv4_nat"`
-	EnableIPv6NAT       bool          `json:"enable_ipv6_nat"`
-	MasqueradeInterface string        `json:"masquerade_interface"` // e.g., "eth0", "wg1"
-	ExternalInterface   string        `json:"external_interface"`   // Auto-detected or manually specified
-	SourceNATRules      []string      `json:"source_nat_rules,omitempty"`
-	DestinationNATRules []string      `json:"destination_nat_rules,omitempty"`
-	CreatedAt           time.Time     `json:"created_at"`
-	UpdatedAt           time.Time     `json:"updated_at"`
+	ID                  string    `json:"id"`
+	InterfaceID         string    `json:"interface_id"`
+	EnableIPv4NAT       bool      `json:"enable_ipv4_nat"`
+	EnableIPv6NAT       bool      `json:"enable_ipv6_nat"`
+	MasqueradeInterface string    `json:"masquerade_interface"` // e.g., "eth0", "wg1"
+	ExternalInterface   string    `json:"external_interface"`   // Auto-detected or manually specified
+	SourceNATRules      []string  `json:"source_nat_rules,omitempty"`
+	DestinationNATRules []string  `json:"destination_nat_rules,omitempty"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 // NewNATConfig creates a NATConfig with defaults based on interface type

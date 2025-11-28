@@ -27,20 +27,20 @@ func NewWireGuardConfigGenerator(getDB func() *sql.DB) *WireGuardConfigGenerator
 
 // PeerConfig represents a complete peer configuration
 type PeerConfig struct {
-	PeerID          int
-	InterfaceID     int
-	InterfaceName   string
-	PrivateKey      string
-	Address         string // Interface address (fallback)
-	PeerVPNAddress  string // Peer's VPN address from provider .conf (preferred)
-	DNS             string
-	MTU             int
-	PeerPublicKey   string
-	PeerEndpoint    string
-	PeerAllowedIPs  string
-	PeerKeepalive   int
-	CountryCode     string
-	Namespace       string
+	PeerID         int
+	InterfaceID    int
+	InterfaceName  string
+	PrivateKey     string
+	Address        string // Interface address (fallback)
+	PeerVPNAddress string // Peer's VPN address from provider .conf (preferred)
+	DNS            string
+	MTU            int
+	PeerPublicKey  string
+	PeerEndpoint   string
+	PeerAllowedIPs string
+	PeerKeepalive  int
+	CountryCode    string
+	Namespace      string
 }
 
 // GenerateConfigForPeer generates a WireGuard config file for a specific peer
@@ -167,6 +167,7 @@ func (g *WireGuardConfigGenerator) generateConfigContent(config *PeerConfig) str
 // writeConfigFile writes the configuration to a file
 func (g *WireGuardConfigGenerator) writeConfigFile(config *PeerConfig, content string) (string, error) {
 	// Ensure config directory exists
+	// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access
 	if err := os.MkdirAll(g.configDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create config directory: %w", err)
 	}

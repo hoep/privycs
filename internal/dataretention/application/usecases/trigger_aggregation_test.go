@@ -174,13 +174,13 @@ func TestTriggerAggregationUseCase_Execute_InvalidInput(t *testing.T) {
 
 func TestTriggerAggregationUseCase_Execute_RunningJobExists(t *testing.T) {
 	tier := entities.JobTier1Min
-	runningJob, _ := entities.NewJobLog(
-		"peer_traffic_1min_agg",
-		entities.JobTypeAggregation,
-		&tier,
-		entities.TriggerSourceCron,
-		"system",
-	)
+	runningJob, _ := entities.NewJobLog(entities.JobLogConfig{
+		JobName:         "peer_traffic_1min_agg",
+		JobType:         entities.JobTypeAggregation,
+		Tier:            &tier,
+		TriggeredBy:     entities.TriggerSourceCron,
+		TriggeredByUser: "system",
+	})
 	runningJob.Status = entities.JobStatusRunning
 
 	jobLogRepo := &mockJobLogRepoForTriggerAggregation{
@@ -205,7 +205,7 @@ func TestTriggerAggregationUseCase_Execute_RunningJobExists(t *testing.T) {
 		t.Error("Expected nil output when job is running")
 	}
 
-	expectedMsg := "aggregation job is already running"
+	expectedMsg := "aggregation job already running"
 	if !contains(err.Error(), expectedMsg) {
 		t.Errorf("Expected error message to contain '%s', got: %s", expectedMsg, err.Error())
 	}

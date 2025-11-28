@@ -24,7 +24,7 @@ type WhitelistEntry struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
 	IsActive      bool       `json:"is_active"`
-	Source        *string    `json:"source,omitempty"`     // "gateway", "manual", "agent"
+	Source        *string    `json:"source,omitempty"`      // "gateway", "manual", "agent"
 	SyncStatus    *string    `json:"sync_status,omitempty"` // "synced", "pending", "conflict"
 }
 

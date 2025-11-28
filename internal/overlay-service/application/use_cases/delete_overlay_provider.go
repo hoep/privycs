@@ -92,32 +92,32 @@ func (uc *DeleteOverlayProviderUseCase) recordDeletion(
 	return nil
 
 	/*
-	history, err := entities.NewEndpointHistory(
-		interfaceID, // Need to iterate over all assigned interfaces
-		&provider.ID,
-		entities.EventDeactivated,
-		entities.TriggerManual,
-	)
-	if err != nil {
-		return err
-	}
+		history, err := entities.NewEndpointHistory(
+			interfaceID, // Need to iterate over all assigned interfaces
+			&provider.ID,
+			entities.EventDeactivated,
+			entities.TriggerManual,
+		)
+		if err != nil {
+			return err
+		}
 
-	history.SetProviderInfo(
-		provider.ProviderName,
-		provider.CountryCode,
-		provider.PeerEndpoint,
-		provider.LatencyMs,
-	)
+		history.SetProviderInfo(
+			provider.ProviderName,
+			provider.CountryCode,
+			provider.PeerEndpoint,
+			provider.LatencyMs,
+		)
 
-	now := time.Now()
-	history.DeactivatedAt = &now
+		now := time.Now()
+		history.DeactivatedAt = &now
 
-	// Add deletion metadata
-	history.Metadata = map[string]interface{}{
-		"action": "provider_deleted",
-		"reason": "manual_deletion",
-	}
+		// Add deletion metadata
+		history.Metadata = map[string]interface{}{
+			"action": "provider_deleted",
+			"reason": "manual_deletion",
+		}
 
-	return uc.historyRepository.Create(ctx, history)
+		return uc.historyRepository.Create(ctx, history)
 	*/
 }

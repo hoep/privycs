@@ -92,12 +92,13 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd.Run()                                    // Ignore errors if interface not running
+	_ = cmd.Run()                                // Ignore errors if interface not running
 
 	// Additional cleanup: remove interface link if still exists
 	// This handles cases where wg-quick down didn't fully clean up
+	// #nosec G204 -- interface name validated by security.ValidateInterface
 	cleanupCmd := exec.Command("ip", "link", "delete", interfaceName)
-	cleanupCmd.Run() // Ignore errors - interface might not exist
+	_ = cleanupCmd.Run() // Ignore errors - interface might not exist
 
 	// Write new config
 	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
@@ -349,7 +350,7 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 		}
 	}
 	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd.Run()                                    // Ignore error - interface might already be down
+	_ = cmd.Run()                                // Ignore error - interface might already be down
 
 	// Wait a moment to ensure clean shutdown
 	time.Sleep(500 * time.Millisecond)
@@ -514,7 +515,7 @@ func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *
 		}
 	}
 	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated
-	_ = cmd.Run() // Ignore error - interface might already be down
+	_ = cmd.Run()                                // Ignore error - interface might already be down
 
 	// Remove config file
 	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
@@ -527,11 +528,10 @@ func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *
 
 	// Also disable systemd service if it exists
 	disableCmd := exec.Command("systemctl", "disable", fmt.Sprintf("wg-quick@%s", interfaceName)) // #nosec G204
-	_ = disableCmd.Run() // Ignore error if service doesn't exist
+	_ = disableCmd.Run()                                                                          // Ignore error if service doesn't exist
 
 	return &CommandResult{
 		Success: true,
 		Result:  fmt.Sprintf("WireGuard interface %s deleted (stopped and config removed)", interfaceName),
 	}
 }
-

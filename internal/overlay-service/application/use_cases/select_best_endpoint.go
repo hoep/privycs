@@ -86,7 +86,7 @@ func (uc *SelectBestEndpointUseCase) Execute(
 
 	// Step 5: Update rotation timestamp if applicable
 	if policy.EnableRotation && policy.SelectionStrategy.SupportsRotation() {
-		uc.updateRotationTimestamp(ctx, policy)
+		_ = uc.updateRotationTimestamp(ctx, policy)
 	}
 
 	return &SelectEndpointResponse{
@@ -159,7 +159,7 @@ func (uc *SelectBestEndpointUseCase) activateProvider(
 	interfaceID := policy.InterfaceID
 	previousProvider, _ := uc.providerRepository.GetActive(ctx, interfaceID)
 	if previousProvider != nil {
-		uc.recordDeactivation(ctx, interfaceID, previousProvider, triggerType)
+		_ = uc.recordDeactivation(ctx, interfaceID, previousProvider, triggerType)
 	}
 
 	// Activate new provider

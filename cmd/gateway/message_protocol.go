@@ -111,7 +111,7 @@ type RoutingSyncResponse struct {
 
 // SiteGatewayLatencyMessage represents latency measurement from agent to gateway server
 type SiteGatewayLatencyMessage struct {
-	GatewayID              string  `json:"server_id"`
+	GatewayID             string  `json:"server_id"`
 	Hostname              string  `json:"hostname"`
 	LatencyMS             float64 `json:"latency_ms"`
 	MinLatencyMS          float64 `json:"min_latency_ms,omitempty"`
@@ -125,6 +125,6 @@ type SiteGatewayLatencyMessage struct {
 	MeasurementDurationMS int     `json:"measurement_duration_ms"`
 	MeasurementSuccess    bool    `json:"measurement_success"`
 	ErrorMessage          string  `json:"error_message,omitempty"`
-	GatewayEndpoint        string  `json:"server_endpoint,omitempty"`
+	GatewayEndpoint       string  `json:"server_endpoint,omitempty"`
 	Protocol              string  `json:"protocol"`
 }

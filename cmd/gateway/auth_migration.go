@@ -386,7 +386,7 @@ func (m *AuthMigration) CheckMigrationStatus() error {
 			log.Printf("Migration check failed for %s: %v", check.name, err)
 			return err
 		}
-		rows.Close() // CRITICAL: Close rows to prevent deadlock
+		_ = rows.Close() // CRITICAL: Close rows to prevent deadlock
 		log.Printf("Migration check passed: %s", check.name)
 	}
 

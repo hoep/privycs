@@ -11,7 +11,7 @@
 
 ### Severity Distribution:
 - **CRITICAL (30+ fields):** 6 structs
-- **HIGH (21-30 fields):** 19 structs  
+- **HIGH (21-30 fields):** 19 structs
 - **MEDIUM (16-20 fields):** 35 structs
 
 ### Estimated Refactoring Effort:
@@ -65,7 +65,7 @@ NetworkSettings (5 fields) - Core configuration
 ---
 
 ### 2. ServerMetric (36 fields) - DUPLICATE IN 2 FILES
-**Files:** 
+**Files:**
 - `/home/privycs/projects/privycs/internal/monitoring-service/domain/entities/server_metrics.go:10`
 - `/home/privycs/projects/privycs/cmd/gateway/server_metrics.go:10`
 

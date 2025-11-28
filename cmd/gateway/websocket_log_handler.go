@@ -226,10 +226,10 @@ func (g *Gateway) broadcastAgentLogBatch(agentID string, logs []interface{}) {
 func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) {
 	// Parse request body
 	var req struct {
-		AgentID         string                 `json:"agent_id"`
-		GlobalLevel     string                 `json:"global_level"`
-		ComponentLevels map[string]string      `json:"component_levels"`
-		EnableRemote    bool                   `json:"enable_remote_logging"`
+		AgentID         string            `json:"agent_id"`
+		GlobalLevel     string            `json:"global_level"`
+		ComponentLevels map[string]string `json:"component_levels"`
+		EnableRemote    bool              `json:"enable_remote_logging"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -262,8 +262,8 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 	select {
 	case agent.commandChannel <- msg:
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]string{
-			"status": "success",
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"status":  "success",
 			"message": "Log configuration updated",
 		})
 	default:

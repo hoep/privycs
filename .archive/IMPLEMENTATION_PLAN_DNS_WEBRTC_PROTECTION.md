@@ -2293,11 +2293,11 @@ func (api *WebRTCLeakTestAPI) HandleWebRTCLeakTestPage(w http.ResponseWriter, r 
     <div class="container">
         <h1>WebRTC Leak Test</h1>
         <p class="subtitle">Check if your real IP address is exposed via WebRTC</p>
-        
+
         <button id="startTest" onclick="startLeakTest()">Start Test</button>
-        
+
         <div class="spinner" id="spinner"></div>
-        
+
         <div class="result" id="result"></div>
     </div>
 
@@ -2306,20 +2306,20 @@ func (api *WebRTCLeakTestAPI) HandleWebRTCLeakTestPage(w http.ResponseWriter, r 
             const button = document.getElementById('startTest');
             const spinner = document.getElementById('spinner');
             const resultDiv = document.getElementById('result');
-            
+
             button.disabled = true;
             spinner.style.display = 'block';
             resultDiv.style.display = 'none';
-            
+
             try {
                 // Use WebRTC to get local IP addresses
                 const ips = await getLocalIPs();
-                
+
                 if (ips.length === 0) {
                     showResult('error', 'No IP detected', 'Could not detect IP address via WebRTC. Your browser may block WebRTC.');
                     return;
                 }
-                
+
                 // Send detected IPs to server for leak detection
                 const response = await fetch('/api/v1/webrtc-leak-test', {
                     method: 'POST',
@@ -2330,17 +2330,17 @@ func (api *WebRTCLeakTestAPI) HandleWebRTCLeakTestPage(w http.ResponseWriter, r 
                         detected_ip: ips[0]
                     })
                 });
-                
+
                 const result = await response.json();
-                
+
                 if (result.leak_detected) {
-                    showResult('leak', 'LEAK DETECTED!', 
+                    showResult('leak', 'LEAK DETECTED!',
                         'Your real IP address is exposed via WebRTC.<br>' +
                         'Detected IP: <span class="ip-address">' + result.detected_ip + '</span><br>' +
                         'VPN IP: <span class="ip-address">' + result.vpn_interface_ip + '</span>'
                     );
                 } else {
-                    showResult('success', 'No Leak Detected', 
+                    showResult('success', 'No Leak Detected',
                         'Your IP address is protected!<br>' +
                         'VPN IP: <span class="ip-address">' + result.vpn_interface_ip + '</span>'
                     );
@@ -2352,16 +2352,16 @@ func (api *WebRTCLeakTestAPI) HandleWebRTCLeakTestPage(w http.ResponseWriter, r 
                 spinner.style.display = 'none';
             }
         }
-        
+
         function getLocalIPs() {
             return new Promise((resolve, reject) => {
                 const ips = [];
                 const rtc = new RTCPeerConnection({
                     iceServers: [{urls: 'stun:stun.l.google.com:19302'}]
                 });
-                
+
                 rtc.createDataChannel('');
-                
+
                 rtc.onicecandidate = (event) => {
                     if (event.candidate) {
                         const candidate = event.candidate.candidate;
@@ -2374,18 +2374,18 @@ func (api *WebRTCLeakTestAPI) HandleWebRTCLeakTestPage(w http.ResponseWriter, r 
                         resolve(ips);
                     }
                 };
-                
+
                 rtc.createOffer()
                     .then(offer => rtc.setLocalDescription(offer))
                     .catch(reject);
-                
+
                 setTimeout(() => {
                     rtc.close();
                     resolve(ips);
                 }, 2000);
             });
         }
-        
+
         function showResult(type, title, message) {
             const resultDiv = document.getElementById('result');
             resultDiv.className = 'result ' + type;

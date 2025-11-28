@@ -170,7 +170,7 @@ func TestBulkPeerOperation_Integration_BulkAdd(t *testing.T) {
 				PeerName:            "Integration Test Peer 1",
 				PublicKey:           fmt.Sprintf("test_key_%d_1", time.Now().Unix()),
 				AllowedIPs:          "10.8.0.2/32",
-				Endpoint:            "1.2.3.4:51820",
+				Endpoint:            stringPtr("1.2.3.4:51820"),
 				PersistentKeepalive: 25,
 				PeerType:            "client",
 			},
@@ -178,7 +178,7 @@ func TestBulkPeerOperation_Integration_BulkAdd(t *testing.T) {
 				PeerName:            "Integration Test Peer 2",
 				PublicKey:           fmt.Sprintf("test_key_%d_2", time.Now().Unix()),
 				AllowedIPs:          "10.8.0.3/32",
-				Endpoint:            "5.6.7.8:51820",
+				Endpoint:            stringPtr("5.6.7.8:51820"),
 				PersistentKeepalive: 25,
 				PeerType:            "client",
 			},
@@ -262,9 +262,9 @@ func TestBulkPeerOperation_Integration_BulkRemove(t *testing.T) {
 		Type:        BulkPeerOperationRemove,
 		InterfaceID: tdb.interface1,
 		Peers: []PeerOperationItem{
-			{ID: peerIDs[0]},
-			{ID: peerIDs[1]},
-			{ID: peerIDs[2]},
+			{ID: intPtr(peerIDs[0])},
+			{ID: intPtr(peerIDs[1])},
+			{ID: intPtr(peerIDs[2])},
 		},
 	}
 
@@ -331,16 +331,16 @@ func TestBulkPeerOperation_Integration_BulkUpdate(t *testing.T) {
 		InterfaceID: tdb.interface1,
 		Peers: []PeerOperationItem{
 			{
-				ID:                  peerIDs[0],
+				ID:                  intPtr(peerIDs[0]),
 				PeerName:            "Updated Peer 1",
 				AllowedIPs:          "10.8.0.21/32",
 				PersistentKeepalive: 25,
 			},
 			{
-				ID:                  peerIDs[1],
+				ID:                  intPtr(peerIDs[1]),
 				PeerName:            "Updated Peer 2",
 				AllowedIPs:          "10.8.0.22/32",
-				Endpoint:            "9.10.11.12:51820",
+				Endpoint:            stringPtr("9.10.11.12:51820"),
 				PersistentKeepalive: 30,
 			},
 		},
@@ -397,9 +397,9 @@ func TestBulkPeerOperation_Integration_PartialSuccess(t *testing.T) {
 		Type:        BulkPeerOperationRemove,
 		InterfaceID: tdb.interface1,
 		Peers: []PeerOperationItem{
-			{ID: 999991}, // Non-existent
-			{ID: 999992}, // Non-existent
-			{ID: 999993}, // Non-existent
+			{ID: intPtr(999991)}, // Non-existent
+			{ID: intPtr(999992)}, // Non-existent
+			{ID: intPtr(999993)}, // Non-existent
 		},
 	}
 

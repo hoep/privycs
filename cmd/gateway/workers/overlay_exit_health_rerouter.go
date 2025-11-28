@@ -9,11 +9,11 @@ import (
 
 // OverlayExitHealthRerouter monitors exit health and reroutes clients from unhealthy exits
 type OverlayExitHealthRerouter struct {
-	db              *sql.DB
-	triggerReroute  func(clientPeerID, newExitPeerID, serverInterfaceID int)
-	stopChan        chan struct{}
-	doneChan        chan struct{}
-	checkInterval   time.Duration
+	db             *sql.DB
+	triggerReroute func(clientPeerID, newExitPeerID, serverInterfaceID int)
+	stopChan       chan struct{}
+	doneChan       chan struct{}
+	checkInterval  time.Duration
 }
 
 // RerouteCallback is the function signature for triggering a reroute

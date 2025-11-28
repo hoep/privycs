@@ -407,7 +407,7 @@ func (s *EmailService) testSMTPConnection(config *SMTPConfiguration) error {
 		}
 
 		if err = client.StartTLS(tlsConfig); err != nil {
-			client.Close()
+			_ = client.Close()
 			return fmt.Errorf("failed to start TLS: %w", err)
 		}
 

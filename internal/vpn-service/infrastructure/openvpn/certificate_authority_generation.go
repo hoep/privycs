@@ -116,7 +116,7 @@ func (ca *CertificateAuthority) GenerateServerCertificate(serverName string) (*C
 	}
 
 	// Update index file
-	ca.updateIndexFile(template.SerialNumber.String(), template.Subject.CommonName, "V")
+	_ = ca.updateIndexFile(template.SerialNumber.String(), template.Subject.CommonName, "V")
 
 	return &CertificateInfo{
 		CommonName:   serverName,
@@ -246,7 +246,7 @@ func (ca *CertificateAuthority) GenerateClientCertificate(req *ClientCertificate
 	}
 
 	// Update index file
-	ca.updateIndexFile(template.SerialNumber.String(), template.Subject.CommonName, "V")
+	_ = ca.updateIndexFile(template.SerialNumber.String(), template.Subject.CommonName, "V")
 
 	return &CertificateInfo{
 		CommonName:   req.CommonName,

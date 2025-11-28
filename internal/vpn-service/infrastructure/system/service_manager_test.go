@@ -29,7 +29,14 @@ func TestServiceManager(t *testing.T) {
 		ListenPort: 51820,
 		MTU:        1420,
 	}
-	iface, err := entities.NewVPNInterface("test-wg0", entities.VPNTypeWireGuard, config)
+	iface, err := entities.NewVPNInterface(
+		"test-wg0",
+		entities.VPNTypeWireGuard,
+		entities.InterfaceRoleServer,
+		entities.InterfaceModeServer,
+		config,
+		"", // externalInterface - empty for test
+	)
 	if err != nil {
 		t.Fatalf("Failed to create VPN interface: %v", err)
 	}
@@ -86,7 +93,14 @@ func TestServiceManagerConfiguration(t *testing.T) {
 		ListenPort: 51820,
 		MTU:        1420,
 	}
-	iface, _ := entities.NewVPNInterface("test-wg0", entities.VPNTypeWireGuard, config)
+	iface, _ := entities.NewVPNInterface(
+		"test-wg0",
+		entities.VPNTypeWireGuard,
+		entities.InterfaceRoleServer,
+		entities.InterfaceModeServer,
+		config,
+		"",
+	)
 
 	t.Run("EnableInterfaceService", func(t *testing.T) {
 		err := manager.EnableInterfaceService(ctx, iface)

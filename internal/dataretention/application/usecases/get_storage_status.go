@@ -57,17 +57,17 @@ type TableStorageInfo struct {
 
 // StorageStatusOutput represents comprehensive storage status.
 type StorageStatusOutput struct {
-	CurrentSizeBytes    int64                     `json:"current_size_bytes"`
-	CurrentSizeMB       float64                   `json:"current_size_mb"`
-	TargetSizeBytes     int64                     `json:"target_size_bytes"`
-	TargetSizeMB        float64                   `json:"target_size_mb"`
-	SavedBytes          int64                     `json:"saved_bytes"`
-	SavedMB             float64                   `json:"saved_mb"`
-	SavingsPercent      float64                   `json:"savings_percent"`
-	ActivePreset        entities.Preset           `json:"active_preset"`
-	ActiveConfig        *entities.RetentionConfig `json:"active_config"`
-	PerTableBreakdown   []*TableStorageInfo       `json:"per_table_breakdown"`
-	Tables              []*TableStorageInfo       `json:"tables"` // Alias for frontend compatibility
+	CurrentSizeBytes  int64                     `json:"current_size_bytes"`
+	CurrentSizeMB     float64                   `json:"current_size_mb"`
+	TargetSizeBytes   int64                     `json:"target_size_bytes"`
+	TargetSizeMB      float64                   `json:"target_size_mb"`
+	SavedBytes        int64                     `json:"saved_bytes"`
+	SavedMB           float64                   `json:"saved_mb"`
+	SavingsPercent    float64                   `json:"savings_percent"`
+	ActivePreset      entities.Preset           `json:"active_preset"`
+	ActiveConfig      *entities.RetentionConfig `json:"active_config"`
+	PerTableBreakdown []*TableStorageInfo       `json:"per_table_breakdown"`
+	Tables            []*TableStorageInfo       `json:"tables"` // Alias for frontend compatibility
 }
 
 // Execute retrieves comprehensive storage status.
@@ -98,9 +98,9 @@ func (uc *GetStorageStatusUseCase) Execute(ctx context.Context) (*StorageStatusO
 		len(perTableBreakdown), totalCurrentMB, totalTargetMB, totalSavedMB)
 
 	// Use calculated values from per-table breakdown
-	currentSizeMB := totalCurrentMB                    // Sum of all table current sizes
-	savedMB := totalSavedMB                             // Sum of all table savings
-	targetSizeMB := totalTargetMB                       // Sum of all table targets
+	currentSizeMB := totalCurrentMB // Sum of all table current sizes
+	savedMB := totalSavedMB         // Sum of all table savings
+	targetSizeMB := totalTargetMB   // Sum of all table targets
 
 	if targetSizeMB < 0 {
 		targetSizeMB = 0
@@ -269,4 +269,3 @@ func groupTablesByBaseName(perTableSizes map[string]interface{}) map[string]map[
 
 	return groups
 }
-

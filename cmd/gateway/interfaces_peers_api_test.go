@@ -127,7 +127,7 @@ func TestValidateAddPeerRequest(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := g.validateAddPeerRequest(tc.request)
+			err := g.validateAddPeerRequest(tc.request, false)
 
 			if tc.expectError {
 				if err == nil {
@@ -301,7 +301,7 @@ func BenchmarkValidateAddPeerRequest(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		g.validateAddPeerRequest(req)
+		g.validateAddPeerRequest(req, false)
 	}
 }
 
@@ -383,7 +383,7 @@ func TestValidateAddPeerRequestEdgeCases(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := g.validateAddPeerRequest(tc.request)
+			err := g.validateAddPeerRequest(tc.request, false)
 
 			if tc.expectError {
 				if err == nil {

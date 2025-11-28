@@ -30,16 +30,16 @@ type SiteLatencyHistoryRequest struct {
 
 // SiteLatencyHistoryResponse contains the historical data points
 type SiteLatencyHistoryResponse struct {
-	AgentID    string                     `json:"agent_id"`
-	GatewayID  string                     `json:"gateway_id"`
-	Hostname   string                     `json:"hostname"`
-	StartTime  time.Time                  `json:"start_time"`
-	EndTime    time.Time                  `json:"end_time"`
-	TableUsed  string                     `json:"table_used"`  // Which aggregation table was used
+	AgentID    string                    `json:"agent_id"`
+	GatewayID  string                    `json:"gateway_id"`
+	Hostname   string                    `json:"hostname"`
+	StartTime  time.Time                 `json:"start_time"`
+	EndTime    time.Time                 `json:"end_time"`
+	TableUsed  string                    `json:"table_used"` // Which aggregation table was used
 	DataPoints []SiteLatencyHistoryPoint `json:"data_points"`
-	MinLatency float64                    `json:"min_latency"`
-	MaxLatency float64                    `json:"max_latency"`
-	AvgLatency float64                    `json:"avg_latency"`
+	MinLatency float64                   `json:"min_latency"`
+	MaxLatency float64                   `json:"max_latency"`
+	AvgLatency float64                   `json:"avg_latency"`
 }
 
 // SiteLatencyHistoryPoint represents a single data point in history

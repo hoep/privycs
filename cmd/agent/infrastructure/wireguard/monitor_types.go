@@ -14,20 +14,20 @@ type WireGuardMonitor struct {
 	configTimestamps   map[string]int64 // map[filename]mtime
 	mu                 sync.RWMutex
 	encryption         *EncryptionService
-	wsAgent            WebSocketAgentInterface      // Interface for WebSocket communication
-	lastSeenInterfaces map[string]bool              // Track which interfaces were active in last check
+	wsAgent            WebSocketAgentInterface         // Interface for WebSocket communication
+	lastSeenInterfaces map[string]bool                 // Track which interfaces were active in last check
 	lastSeenPeers      map[string]*PeerConnectionState // Track peer connection states for auto-routing
 }
 
 // PeerConnectionState tracks peer connection status for auto-routing trigger
 type PeerConnectionState struct {
-	PublicKey      string
-	InterfaceName  string
-	Endpoint       string
-	EndpointIP     string
-	LastHandshake  time.Time
-	Connected      bool
-	FirstSeenAt    time.Time
+	PublicKey     string
+	InterfaceName string
+	Endpoint      string
+	EndpointIP    string
+	LastHandshake time.Time
+	Connected     bool
+	FirstSeenAt   time.Time
 }
 
 // Interface represents a WireGuard interface configuration

@@ -184,7 +184,10 @@ func TestCalculateRouteDelta(t *testing.T) {
 
 	delta := agent.calculateRouteDelta(desiredRoutes, currentRoutes)
 
-	// Expect: 1 to add (192.168.3.0/24), 1 to update (192.168.1.0/24), 1 to remove (192.168.2.0/24)
+	// Implementation intentionally does NOT automatically remove routes
+	// Routes are only removed via explicit UI delete action to prevent
+	// accidental deletion of WireGuard routes and other system routes
+	// Expect: 1 to add (192.168.3.0/24), 1 to update (192.168.1.0/24), 0 to remove (auto-remove disabled)
 	if len(delta.RoutesToAdd) != 1 {
 		t.Errorf("Expected 1 route to add, got %d", len(delta.RoutesToAdd))
 	}
@@ -193,17 +196,14 @@ func TestCalculateRouteDelta(t *testing.T) {
 		t.Errorf("Expected 1 route to update, got %d", len(delta.RoutesToUpdate))
 	}
 
-	if len(delta.RoutesToRemove) != 1 {
-		t.Errorf("Expected 1 route to remove, got %d", len(delta.RoutesToRemove))
+	// Auto-removal is intentionally disabled - routes are only removed via explicit UI action
+	if len(delta.RoutesToRemove) != 0 {
+		t.Errorf("Expected 0 routes to remove (auto-remove disabled), got %d", len(delta.RoutesToRemove))
 	}
 
 	// Verify correct routes identified
 	if len(delta.RoutesToAdd) > 0 && delta.RoutesToAdd[0].DestinationCIDR != "192.168.3.0/24" {
 		t.Errorf("Expected to add 192.168.3.0/24, got %s", delta.RoutesToAdd[0].DestinationCIDR)
-	}
-
-	if len(delta.RoutesToRemove) > 0 && delta.RoutesToRemove[0].DestinationCIDR != "192.168.2.0/24" {
-		t.Errorf("Expected to remove 192.168.2.0/24, got %s", delta.RoutesToRemove[0].DestinationCIDR)
 	}
 
 	if len(delta.RoutesToUpdate) > 0 && delta.RoutesToUpdate[0].DestinationCIDR != "192.168.1.0/24" {

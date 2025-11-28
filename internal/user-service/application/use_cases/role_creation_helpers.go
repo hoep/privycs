@@ -92,7 +92,7 @@ func (h *RoleCreationHelpers) completeRoleCreation(ctx context.Context, req *Cre
 	h.createRoleCreationAudit(ctx, req, role)
 
 	// Publish event
-	h.eventPublisher.Publish("role.created", map[string]interface{}{
+	_ = h.eventPublisher.Publish("role.created", map[string]interface{}{
 		"role_id":     role.ID,
 		"role_name":   role.Name,
 		"permissions": role.Permissions,
@@ -127,7 +127,7 @@ func (h *RoleCreationHelpers) clearRoleCaches(ctx context.Context, roleID entiti
 		"roles:list",
 	}
 	for _, key := range keys {
-		h.cacheRepo.Delete(ctx, key)
+		_ = h.cacheRepo.Delete(ctx, key)
 	}
 }
 

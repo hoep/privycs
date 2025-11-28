@@ -246,10 +246,10 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 	peers := []map[string]interface{}{}
 	for rows.Next() {
 		var (
-			peerID, interfaceID                          int
-			peerName, interfaceName, publicKey           string
-			endpoint, allowedIPs, namespace              *string
-			persistentKeepalive                          *int
+			peerID, interfaceID                int
+			peerName, interfaceName, publicKey string
+			endpoint, allowedIPs, namespace    *string
+			persistentKeepalive                *int
 		)
 
 		if err := rows.Scan(&peerID, &peerName, &interfaceID, &interfaceName,
@@ -291,7 +291,7 @@ func (g *Gateway) handleGetAutostartOverlayPeers(agent *AgentConnection, msg Gat
 	peers, err := g.GetAutostartOverlayPeersForAgent(agent.ID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get autostart peers for %s: %v", agent.ID, err)
-		agent.SendMessage(GatewayMessage{
+		_ = agent.SendMessage(GatewayMessage{
 			Type:      "autostart_overlay_peers_response",
 			AgentID:   agent.ID,
 			Timestamp: time.Now(),
@@ -305,7 +305,7 @@ func (g *Gateway) handleGetAutostartOverlayPeers(agent *AgentConnection, msg Gat
 	}
 
 	log.Printf("[INFO] Sending %d autostart overlay peers to agent %s", len(peers), agent.ID)
-	agent.SendMessage(GatewayMessage{
+	_ = agent.SendMessage(GatewayMessage{
 		Type:      "autostart_overlay_peers_response",
 		AgentID:   agent.ID,
 		Timestamp: time.Now(),

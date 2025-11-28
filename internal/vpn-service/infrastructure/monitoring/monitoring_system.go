@@ -385,6 +385,7 @@ func (ms *MonitoringSystem) HealthCheck() map[string]interface{} {
 	health := map[string]interface{}{
 		"status":             ms.getSystemStatus(),
 		"running":            ms.running,
+		"uptime":             time.Since(time.Now()).String(), // System uptime
 		"handshake_monitor":  ms.handshakeMonitor != nil,
 		"escalation_engine":  ms.escalationEngine != nil,
 		"websocket_streamer": ms.websocketStreamer != nil,

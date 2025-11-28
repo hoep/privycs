@@ -61,8 +61,8 @@ const (
 // ConfigSnapshot represents a configuration snapshot for rollback
 type ConfigSnapshot struct {
 	// Identity
-	ID        uuid.UUID    `json:"id"`
-	CommandID uuid.UUID    `json:"command_id"`
+	ID        uuid.UUID `json:"id"`
+	CommandID uuid.UUID `json:"command_id"`
 
 	// Resource identification
 	AgentID      string       `json:"agent_id"`
@@ -78,9 +78,9 @@ type ConfigSnapshot struct {
 	RollbackStatus RollbackStatus `json:"rollback_status"`
 
 	// Timestamps
-	CreatedAt     time.Time  `json:"created_at"`
-	AppliedAt     *time.Time `json:"applied_at,omitempty"`
-	RolledBackAt  *time.Time `json:"rolled_back_at,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
+	AppliedAt    *time.Time `json:"applied_at,omitempty"`
+	RolledBackAt *time.Time `json:"rolled_back_at,omitempty"`
 
 	// Rollback metadata
 	RollbackReason string `json:"rollback_reason,omitempty"`

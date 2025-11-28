@@ -29,7 +29,13 @@ func TestNewJobLog(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			log, err := NewJobLog(tt.jobName, tt.jobType, tt.tier, tt.triggeredBy, tt.triggeredByUser)
+			log, err := NewJobLog(JobLogConfig{
+				JobName:         tt.jobName,
+				JobType:         tt.jobType,
+				Tier:            tt.tier,
+				TriggeredBy:     tt.triggeredBy,
+				TriggeredByUser: tt.triggeredByUser,
+			})
 
 			if tt.expectError {
 				if err == nil {
@@ -60,7 +66,12 @@ func TestNewJobLog(t *testing.T) {
 // TestJobLogComplete tests job completion.
 func TestJobLogComplete(t *testing.T) {
 	tier := JobTierRaw
-	log, err := NewJobLog("test-job", JobTypeAggregation, &tier, TriggerSourceCron, "")
+	log, err := NewJobLog(JobLogConfig{
+		JobName:     "test-job",
+		JobType:     JobTypeAggregation,
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 	if err != nil {
 		t.Fatalf("failed to create job log: %v", err)
 	}
@@ -78,23 +89,23 @@ func TestJobLogComplete(t *testing.T) {
 		t.Errorf("status: got %s, want %s", log.Status, JobStatusSucceeded)
 	}
 
-	if log.RowsProcessed != 1000 {
-		t.Errorf("rowsProcessed: got %d, want 1000", log.RowsProcessed)
+	if log.Metrics.RowsProcessed != 1000 {
+		t.Errorf("rowsProcessed: got %d, want 1000", log.Metrics.RowsProcessed)
 	}
 
-	if log.RowsDeleted != 500 {
-		t.Errorf("rowsDeleted: got %d, want 500", log.RowsDeleted)
+	if log.Metrics.RowsDeleted != 500 {
+		t.Errorf("rowsDeleted: got %d, want 500", log.Metrics.RowsDeleted)
 	}
 
-	if log.SpaceFreedMB != 10 {
-		t.Errorf("spaceFreedMB: got %d, want 10", log.SpaceFreedMB)
+	if log.Metrics.SpaceFreedMB != 10 {
+		t.Errorf("spaceFreedMB: got %d, want 10", log.Metrics.SpaceFreedMB)
 	}
 
 	if log.EndTime == nil {
 		t.Error("expected end time to be set")
 	}
 
-	if log.DurationMS == nil || *log.DurationMS < 10 {
+	if log.Metrics.DurationMS == nil || *log.Metrics.DurationMS < 10 {
 		t.Error("expected duration to be at least 10ms")
 	}
 }
@@ -102,7 +113,12 @@ func TestJobLogComplete(t *testing.T) {
 // TestJobLogFail tests job failure.
 func TestJobLogFail(t *testing.T) {
 	tier := JobTierRaw
-	log, _ := NewJobLog("test-job", JobTypeAggregation, &tier, TriggerSourceCron, "")
+	log, _ := NewJobLog(JobLogConfig{
+		JobName:     "test-job",
+		JobType:     JobTypeAggregation,
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 
 	log.Fail("test error message", "ERR_TEST")
 
@@ -114,12 +130,12 @@ func TestJobLogFail(t *testing.T) {
 		t.Errorf("status: got %s, want %s", log.Status, JobStatusFailed)
 	}
 
-	if log.ErrorMessage != "test error message" {
-		t.Errorf("errorMessage: got %s, want 'test error message'", log.ErrorMessage)
+	if log.Error.ErrorMessage != "test error message" {
+		t.Errorf("errorMessage: got %s, want 'test error message'", log.Error.ErrorMessage)
 	}
 
-	if log.ErrorCode != "ERR_TEST" {
-		t.Errorf("errorCode: got %s, want ERR_TEST", log.ErrorCode)
+	if log.Error.ErrorCode != "ERR_TEST" {
+		t.Errorf("errorCode: got %s, want ERR_TEST", log.Error.ErrorCode)
 	}
 
 	if log.EndTime == nil {
@@ -130,7 +146,12 @@ func TestJobLogFail(t *testing.T) {
 // TestJobLogCancel tests job cancellation.
 func TestJobLogCancel(t *testing.T) {
 	tier := JobTierRaw
-	log, _ := NewJobLog("test-job", JobTypeAggregation, &tier, TriggerSourceCron, "")
+	log, _ := NewJobLog(JobLogConfig{
+		JobName:     "test-job",
+		JobType:     JobTypeAggregation,
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 
 	log.Cancel("user cancelled")
 
@@ -138,8 +159,8 @@ func TestJobLogCancel(t *testing.T) {
 		t.Errorf("status: got %s, want %s", log.Status, JobStatusCancelled)
 	}
 
-	if log.ErrorMessage != "user cancelled" {
-		t.Errorf("errorMessage: got %s, want 'user cancelled'", log.ErrorMessage)
+	if log.Error.ErrorMessage != "user cancelled" {
+		t.Errorf("errorMessage: got %s, want 'user cancelled'", log.Error.ErrorMessage)
 	}
 
 	if log.EndTime == nil {
@@ -150,7 +171,12 @@ func TestJobLogCancel(t *testing.T) {
 // TestGetDuration tests duration calculation.
 func TestGetDuration(t *testing.T) {
 	tier := JobTierRaw
-	log, _ := NewJobLog("test-job", JobTypeAggregation, &tier, TriggerSourceCron, "")
+	log, _ := NewJobLog(JobLogConfig{
+		JobName:     "test-job",
+		JobType:     JobTypeAggregation,
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 
 	// Running job
 	duration := log.GetDuration()
@@ -171,7 +197,12 @@ func TestGetDuration(t *testing.T) {
 // TestGetRowsPerSecond tests throughput calculation.
 func TestGetRowsPerSecond(t *testing.T) {
 	tier := JobTierRaw
-	log, _ := NewJobLog("test-job", JobTypeAggregation, &tier, TriggerSourceCron, "")
+	log, _ := NewJobLog(JobLogConfig{
+		JobName:     "test-job",
+		JobType:     JobTypeAggregation,
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 
 	time.Sleep(100 * time.Millisecond)
 	log.Complete(10000, 0, 0)
@@ -190,7 +221,12 @@ func TestGetRowsPerSecond(t *testing.T) {
 // TestSetConfigurationSnapshot tests configuration snapshot.
 func TestSetConfigurationSnapshot(t *testing.T) {
 	tier := JobTierRaw
-	log, _ := NewJobLog("test-job", JobTypeAggregation, &tier, TriggerSourceCron, "")
+	log, _ := NewJobLog(JobLogConfig{
+		JobName:     "test-job",
+		JobType:     JobTypeAggregation,
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 
 	config := map[string]interface{}{
 		"preset":              "balanced",
@@ -297,7 +333,12 @@ func TestJobTypeValidation(t *testing.T) {
 
 	for _, jt := range validTypes {
 		tier := JobTierRaw
-		_, err := NewJobLog("test", jt, &tier, TriggerSourceCron, "")
+		_, err := NewJobLog(JobLogConfig{
+			JobName:     "test",
+			JobType:     jt,
+			Tier:        &tier,
+			TriggeredBy: TriggerSourceCron,
+		})
 		if err != nil {
 			t.Errorf("valid job type %s failed: %v", jt, err)
 		}
@@ -305,7 +346,12 @@ func TestJobTypeValidation(t *testing.T) {
 
 	// Invalid type
 	tier := JobTierRaw
-	_, err := NewJobLog("test", JobType("invalid"), &tier, TriggerSourceCron, "")
+	_, err := NewJobLog(JobLogConfig{
+		JobName:     "test",
+		JobType:     JobType("invalid"),
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 	if err == nil {
 		t.Error("expected error for invalid job type")
 	}
@@ -314,7 +360,12 @@ func TestJobTypeValidation(t *testing.T) {
 // TestJobStatusStates tests status state checking.
 func TestJobStatusStates(t *testing.T) {
 	tier := JobTierRaw
-	log, _ := NewJobLog("test-job", JobTypeAggregation, &tier, TriggerSourceCron, "")
+	log, _ := NewJobLog(JobLogConfig{
+		JobName:     "test-job",
+		JobType:     JobTypeAggregation,
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 
 	// Initially running
 	if !log.IsRunning() {
@@ -337,7 +388,12 @@ func TestJobStatusStates(t *testing.T) {
 	}
 
 	// Create new job and fail it
-	log2, _ := NewJobLog("test-job-2", JobTypeAggregation, &tier, TriggerSourceCron, "")
+	log2, _ := NewJobLog(JobLogConfig{
+		JobName:     "test-job-2",
+		JobType:     JobTypeAggregation,
+		Tier:        &tier,
+		TriggeredBy: TriggerSourceCron,
+	})
 	log2.Fail("error", "ERR")
 
 	if log2.IsRunning() || log2.IsCompleted() {

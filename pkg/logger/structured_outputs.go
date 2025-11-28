@@ -127,12 +127,14 @@ func NewFileOutput(filePath string) (*FileOutput, error) {
 	}
 
 	if dir != "" {
+		// #nosec G301 -- log directory needs 0755 for service access
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return nil, fmt.Errorf("failed to create log directory: %w", err)
 		}
 	}
 
 	// Open file in append mode, create if not exists
+	// #nosec G302 G304 -- log file path is from configuration, not user input; 0644 is appropriate for log files
 	file, err := os.OpenFile(filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open log file: %w", err)
@@ -162,7 +164,7 @@ func (f *FileOutput) Write(log StructuredLog) error {
 
 	// Sync to disk for important logs (can be optimized later with buffering)
 	if log.Level == "ERROR" || log.Level == "WARNING" {
-		f.file.Sync()
+		_ = f.file.Sync()
 	}
 
 	return nil
@@ -175,7 +177,7 @@ func (f *FileOutput) Close() error {
 
 	if f.file != nil {
 		// Final sync before close
-		f.file.Sync()
+		_ = f.file.Sync()
 		return f.file.Close()
 	}
 	return nil

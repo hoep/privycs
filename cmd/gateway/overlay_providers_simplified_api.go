@@ -157,7 +157,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderPeers(w http.Response
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleGetProviderPeer gets a single provider peer
@@ -235,7 +235,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetProviderPeer(w http.ResponseWr
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(p)
+	_ = json.NewEncoder(w).Encode(p)
 }
 
 // ActivateProviderRequest represents the request to activate a provider peer
@@ -283,7 +283,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleActivateProviderPeer(w http.Respo
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleDeactivateProviderPeer deactivates a provider peer (stops WireGuard and removes namespace)
@@ -334,7 +334,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeactivateProviderPeer(w http.Res
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // UpdateProviderPeerRequest represents the request to update provider peer metadata
@@ -386,7 +386,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleUpdateProviderPeer(w http.Respons
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // SelectBestProviderRequest represents the request to select the best provider
@@ -486,7 +486,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSelectBestProvider(w http.Respons
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // SetRoutingRuleRequest represents the request to set a routing rule
@@ -552,7 +552,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleGetRoutingRules gets routing rules for a server interface
@@ -591,18 +591,18 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetRoutingRules(w http.ResponseWr
 	defer rows.Close()
 
 	type RoutingRule struct {
-		ID                    int        `json:"id"`
-		ServerInterfaceID     int        `json:"server_interface_id"`
-		PeerID                *int       `json:"peer_id,omitempty"`
-		PeerCountryCode       *string    `json:"peer_country_code,omitempty"`
-		RoutingProviderPeerID *int       `json:"routing_provider_peer_id,omitempty"`
-		RoutingPolicy         string     `json:"routing_policy"`
-		Priority              int        `json:"priority"`
-		Enabled               bool       `json:"enabled"`
-		CreatedAt             time.Time  `json:"created_at"`
-		UpdatedAt             time.Time  `json:"updated_at"`
-		ProviderName          *string    `json:"provider_name,omitempty"`
-		ProviderCountry       *string    `json:"provider_country,omitempty"`
+		ID                    int       `json:"id"`
+		ServerInterfaceID     int       `json:"server_interface_id"`
+		PeerID                *int      `json:"peer_id,omitempty"`
+		PeerCountryCode       *string   `json:"peer_country_code,omitempty"`
+		RoutingProviderPeerID *int      `json:"routing_provider_peer_id,omitempty"`
+		RoutingPolicy         string    `json:"routing_policy"`
+		Priority              int       `json:"priority"`
+		Enabled               bool      `json:"enabled"`
+		CreatedAt             time.Time `json:"created_at"`
+		UpdatedAt             time.Time `json:"updated_at"`
+		ProviderName          *string   `json:"provider_name,omitempty"`
+		ProviderCountry       *string   `json:"provider_country,omitempty"`
 	}
 
 	var rules []RoutingRule
@@ -649,7 +649,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetRoutingRules(w http.ResponseWr
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleDeleteRoutingRule deletes a routing rule
@@ -684,7 +684,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeleteRoutingRule(w http.Response
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleHealthCheckProviderPeer performs a health check on a provider peer
@@ -738,15 +738,15 @@ func (api *SimplifiedOverlayProviderAPI) HandleHealthCheckProviderPeer(w http.Re
 	`, peerID)
 
 	response := map[string]interface{}{
-		"peer_id":         peerID,
-		"health_status":   healthStatus,
-		"namespace":       nsName,
+		"peer_id":          peerID,
+		"health_status":    healthStatus,
+		"namespace":        nsName,
 		"namespace_exists": nsName != "",
-		"checked_at":      time.Now(),
+		"checked_at":       time.Now(),
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleListProviderInterfaces lists all interfaces with role 'overlay_providers'
@@ -826,7 +826,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderInterfaces(w http.Res
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // HandleSyncOverlayStatus syncs connection status for all overlay peers
@@ -860,7 +860,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSyncOverlayStatus(w http.Response
 
 	if len(agentIDs) == 0 {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": true,
 			"message": "No overlay interfaces found",
 			"synced":  0,
@@ -880,7 +880,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSyncOverlayStatus(w http.Response
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": len(errors) == 0,
 		"message": fmt.Sprintf("Synced %d/%d agents", synced, len(agentIDs)),
 		"synced":  synced,

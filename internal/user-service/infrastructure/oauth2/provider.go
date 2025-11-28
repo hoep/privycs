@@ -159,7 +159,7 @@ func (s *OAuth2Service) ExchangeCodeForToken(provider, code, redirectURI string)
 		}
 
 		if resp != nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 		}
 
 		if retry < s.maxRetries-1 {

@@ -38,12 +38,12 @@ func (g *Gateway) broadcastWhitelistUpdate(agentID string, updateType string, en
 
 // WhitelistFileUpdateMessage represents file update from agent
 type WhitelistFileUpdateMessage struct {
-	AgentID        string                   `json:"agent_id"`
-	FileModTime    time.Time                `json:"file_mod_time"`
-	EntryCount     int                      `json:"entry_count"`
-	Entries        []WhitelistFileEntry     `json:"entries"`
-	ParserFilePath string                   `json:"parser_file_path"`
-	Metadata       map[string]interface{}   `json:"metadata,omitempty"`
+	AgentID        string                 `json:"agent_id"`
+	FileModTime    time.Time              `json:"file_mod_time"`
+	EntryCount     int                    `json:"entry_count"`
+	Entries        []WhitelistFileEntry   `json:"entries"`
+	ParserFilePath string                 `json:"parser_file_path"`
+	Metadata       map[string]interface{} `json:"metadata,omitempty"`
 }
 
 // WhitelistFileEntry represents a parsed entry from whitelist YAML file
@@ -150,16 +150,16 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 	username := "file_sync"
 	for _, fileEntry := range entriesToAdd {
 		entry := &WhitelistEntry{
-			AgentID:      fileUpdate.AgentID,
-			IPAddress:    fileEntry.CIDRNotation,
-			CIDRNotation: fileEntry.CIDRNotation,
+			AgentID:       fileUpdate.AgentID,
+			IPAddress:     fileEntry.CIDRNotation,
+			CIDRNotation:  fileEntry.CIDRNotation,
 			WhitelistType: determineWhitelistType(fileEntry.CIDRNotation),
-			Reason:       &fileEntry.Reason,
-			CreatedBy:    &username,
-			CreatedAt:    fileUpdate.FileModTime,
-			IsActive:     true,
-			Source:       stringPtr("manual"),
-			SyncStatus:   stringPtr("synced"),
+			Reason:        &fileEntry.Reason,
+			CreatedBy:     &username,
+			CreatedAt:     fileUpdate.FileModTime,
+			IsActive:      true,
+			Source:        stringPtr("manual"),
+			SyncStatus:    stringPtr("synced"),
 		}
 
 		if err := repo.CreateEntry(entry); err != nil {

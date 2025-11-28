@@ -32,17 +32,17 @@ func NewAdaptiveSecurityMetricsRepository(db *sql.DB, retentionConfigRepo reposi
 // IMPORTANT: Field names must match frontend expectations from SecurityAnalyticsTab.vue
 // Frontend expects: alerts_generated, events_processed_total, events_processed_ok, events_processed_failed, etc.
 type SecurityMetricsCommonResult struct {
-	Timestamp              time.Time `json:"timestamp"`
-	AlertsGenerated        int64     `json:"alerts_generated"`
-	ActiveThreats          int64     `json:"active_threats"`
-	BlockDecisionsTotal    int64     `json:"block_decisions_total"`
-	EventsProcessedTotal   int64     `json:"events_processed_total"`
-	EventsProcessedOk      int64     `json:"events_processed_ok"`
-	EventsProcessedFailed  int64     `json:"events_processed_failed"`
-	ProcessingSuccessRate  float64   `json:"processing_success_rate"`
-	MemoryUsageMb          int64     `json:"memory_usage_mb"`
-	CpuUsagePercent        float64   `json:"cpu_usage_percent"`
-	CollectionDurationMs   int64     `json:"collection_duration_ms"`
+	Timestamp             time.Time `json:"timestamp"`
+	AlertsGenerated       int64     `json:"alerts_generated"`
+	ActiveThreats         int64     `json:"active_threats"`
+	BlockDecisionsTotal   int64     `json:"block_decisions_total"`
+	EventsProcessedTotal  int64     `json:"events_processed_total"`
+	EventsProcessedOk     int64     `json:"events_processed_ok"`
+	EventsProcessedFailed int64     `json:"events_processed_failed"`
+	ProcessingSuccessRate float64   `json:"processing_success_rate"`
+	MemoryUsageMb         int64     `json:"memory_usage_mb"`
+	CpuUsagePercent       float64   `json:"cpu_usage_percent"`
+	CollectionDurationMs  int64     `json:"collection_duration_ms"`
 }
 
 // GetSecurityMetricsCommon retrieves common security metrics with adaptive table selection.
@@ -157,6 +157,7 @@ func (r *AdaptiveSecurityMetricsRepository) queryAggregatedMetrics(
 	// ALL metrics available in aggregated tables with same field names as raw tables
 	// IMPORTANT: Aggregated tables already contain deltas (MAX-MIN per aggregation period)
 	// For single-row-per-bucket tables, just select the values directly
+	// #nosec G201 -- table name comes from validated TableSelector enum, not user input
 	query := fmt.Sprintf(`
 		SELECT
 			time as timestamp,
@@ -249,7 +250,6 @@ func (r *AdaptiveSecurityMetricsRepository) scanMetricsRows(rows *sql.Rows) ([]S
 
 	return results, nil
 }
-
 
 // GetTableAvailability returns retention information for security metrics tables.
 func (r *AdaptiveSecurityMetricsRepository) GetTableAvailability(ctx context.Context) (map[string]interface{}, error) {

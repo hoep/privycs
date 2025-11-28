@@ -21,13 +21,13 @@ type PeerTrafficData struct {
 
 // MetricsBatch represents a batch of metrics for efficient DB writes
 type MetricsBatch struct {
-	AgentID             string
-	NetworkMetrics      []GatewayMessage
-	SystemMetrics       []GatewayMessage
-	VPNMetrics          []GatewayMessage
-	HealthMetrics       []GatewayMessage
-	PeerTrafficMetrics  []PeerTrafficData
-	Timestamp           time.Time
+	AgentID            string
+	NetworkMetrics     []GatewayMessage
+	SystemMetrics      []GatewayMessage
+	VPNMetrics         []GatewayMessage
+	HealthMetrics      []GatewayMessage
+	PeerTrafficMetrics []PeerTrafficData
+	Timestamp          time.Time
 }
 
 // MetricsBatcher batches all metrics types to reduce database contention
@@ -210,21 +210,21 @@ func (b *MetricsBatcher) processBatches() {
 				case batch := <-b.metricsQueue:
 					// Quick flush remaining
 					if len(batch.NetworkMetrics) > 0 {
-						b.gateway.dbManager.WriteNetworkMetrics(batch.AgentID, batch.NetworkMetrics)
+						_ = b.gateway.dbManager.WriteNetworkMetrics(batch.AgentID, batch.NetworkMetrics)
 					}
 					if len(batch.SystemMetrics) > 0 {
-						b.gateway.dbManager.WriteSystemMetrics(batch.AgentID, batch.SystemMetrics)
+						_ = b.gateway.dbManager.WriteSystemMetrics(batch.AgentID, batch.SystemMetrics)
 					}
 					if len(batch.VPNMetrics) > 0 {
-						b.gateway.dbManager.WriteVPNMetrics(batch.AgentID, batch.VPNMetrics)
+						_ = b.gateway.dbManager.WriteVPNMetrics(batch.AgentID, batch.VPNMetrics)
 					}
 					if len(batch.HealthMetrics) > 0 {
-						b.gateway.dbManager.WriteHealthStatus(batch.AgentID, batch.HealthMetrics)
+						_ = b.gateway.dbManager.WriteHealthStatus(batch.AgentID, batch.HealthMetrics)
 					}
 					if len(batch.PeerTrafficMetrics) > 0 {
 						// Write peer traffic metrics individually during shutdown
 						for _, traffic := range batch.PeerTrafficMetrics {
-							b.gateway.dbManager.StorePeerTrafficMetrics(
+							_ = b.gateway.dbManager.StorePeerTrafficMetrics(
 								traffic.AgentID,
 								traffic.InterfaceName,
 								traffic.PeerPublicKey,

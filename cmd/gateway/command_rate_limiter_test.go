@@ -25,15 +25,15 @@ func TestCommandTokenBucketTryConsume(t *testing.T) {
 
 	// Should succeed with enough tokens
 	assert.True(t, bucket.TryConsume(5.0))
-	assert.Equal(t, 5.0, bucket.GetTokens())
+	assert.InDelta(t, 5.0, bucket.GetTokens(), 0.1)
 
 	// Should succeed with exact tokens
 	assert.True(t, bucket.TryConsume(5.0))
-	assert.Equal(t, 0.0, bucket.GetTokens())
+	assert.InDelta(t, 0.0, bucket.GetTokens(), 0.1)
 
 	// Should fail without enough tokens
 	assert.False(t, bucket.TryConsume(1.0))
-	assert.Equal(t, 0.0, bucket.GetTokens())
+	assert.InDelta(t, 0.0, bucket.GetTokens(), 0.1)
 }
 
 // TestTokenBucketRefill tests token refill mechanism
@@ -42,7 +42,7 @@ func TestCommandTokenBucketRefill(t *testing.T) {
 
 	// Consume all tokens
 	assert.True(t, bucket.TryConsume(10.0))
-	assert.Equal(t, 0.0, bucket.GetTokens())
+	assert.InDelta(t, 0.0, bucket.GetTokens(), 0.1)
 
 	// Wait for refill (100ms = 1 token at 10 tokens/sec)
 	time.Sleep(100 * time.Millisecond)
@@ -171,14 +171,14 @@ func TestGetAgentTokens(t *testing.T) {
 
 	// Initial tokens should be at max
 	tokens := rl.GetAgentTokens("agent-1")
-	assert.Equal(t, 10.0, tokens)
+	assert.InDelta(t, 10.0, tokens, 0.1)
 
 	// After consuming one command
 	_, err := rl.AllowCommand(ctx, "agent-1", "user-1")
 	require.NoError(t, err)
 
 	tokens = rl.GetAgentTokens("agent-1")
-	assert.Equal(t, 9.0, tokens)
+	assert.InDelta(t, 9.0, tokens, 0.1)
 }
 
 // TestGetUserTokens tests retrieving user tokens
@@ -188,14 +188,14 @@ func TestGetUserTokens(t *testing.T) {
 
 	// Initial tokens should be at max
 	tokens := rl.GetUserTokens("user-1")
-	assert.Equal(t, 50.0, tokens)
+	assert.InDelta(t, 50.0, tokens, 0.1)
 
 	// After consuming one command
 	_, err := rl.AllowCommand(ctx, "agent-1", "user-1")
 	require.NoError(t, err)
 
 	tokens = rl.GetUserTokens("user-1")
-	assert.Equal(t, 49.0, tokens)
+	assert.InDelta(t, 49.0, tokens, 0.1)
 }
 
 // TestRateLimiterGetMetrics tests rate limiter metrics retrieval

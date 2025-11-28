@@ -28,7 +28,7 @@ func TestACL_Validate(t *testing.T) {
 					Effect:      EffectAllow,
 					Priority:    100,
 				}
-				acl.AddEntry(entry)
+				_ = acl.AddEntry(entry)
 				return acl
 			},
 			wantErr: false,

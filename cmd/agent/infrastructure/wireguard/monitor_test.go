@@ -597,7 +597,11 @@ func TestMonitorLifecycle(t *testing.T) {
 }
 
 func TestCollectMetrics_NoInterfaces(t *testing.T) {
-	monitor := &WireGuardMonitor{agentID: "test-agent"}
+	monitor := &WireGuardMonitor{
+		agentID:            "test-agent",
+		lastSeenPeers:      make(map[string]*PeerConnectionState),
+		lastSeenInterfaces: make(map[string]bool),
+	}
 	err := monitor.collectMetrics()
 	if err != nil {
 		assert.Contains(t, err.Error(), "failed to get active interfaces")

@@ -1,9 +1,9 @@
 package main
 
 import (
-	"github.com/hoep/privycs/pkg/logger"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"strings"
 	"time"

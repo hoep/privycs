@@ -222,7 +222,7 @@ func (a *Agent) Stop(ctx context.Context) error {
 
 		// Stop WebSocket agent
 		if a.wsAgent != nil {
-			a.wsAgent.Stop()
+			_ = a.wsAgent.Stop()
 			logger.Info("WebSocket agent stopped")
 		}
 

@@ -120,7 +120,7 @@ func (rm *RollbackManager) Rollback(
 	// Execute rollback
 	if err := rm.executeRollback(ctx, snapshot); err != nil {
 		snapshot.MarkRollbackFailed(err)
-		rm.updateSnapshotInDB(ctx, snapshot)
+		_ = rm.updateSnapshotInDB(ctx, snapshot)
 		return fmt.Errorf("rollback execution failed: %w", err)
 	}
 

@@ -30,19 +30,19 @@ stop_process() {
     local process_name="$1"
     local pattern="$2"
     local max_wait="${3:-10}"
-    
+
     echo -e "${CYAN}Step: Stopping $process_name...${NC}"
-    
+
     # Find PIDs matching the pattern
     local pids=$(pgrep -f "$pattern" 2>/dev/null || true)
-    
+
     if [ -z "$pids" ]; then
         echo -e "${YELLOW}No $process_name processes found${NC}"
         return 0
     fi
-    
+
     echo -e "${YELLOW}Found $process_name processes: $pids${NC}"
-    
+
     # Send SIGTERM first (graceful shutdown)
     echo "Sending SIGTERM to $process_name..."
     for pid in $pids; do
@@ -50,7 +50,7 @@ stop_process() {
             echo "Sent SIGTERM to PID $pid"
         fi
     done
-    
+
     # Wait for graceful shutdown
     local count=0
     while [ $count -lt $max_wait ]; do
@@ -64,7 +64,7 @@ stop_process() {
         echo -n "."
     done
     echo ""
-    
+
     # Force kill if still running
     local remaining_pids=$(pgrep -f "$pattern" 2>/dev/null || true)
     if [ -n "$remaining_pids" ]; then
@@ -75,7 +75,7 @@ stop_process() {
             fi
         done
         sleep 2
-        
+
         # Final check
         local final_pids=$(pgrep -f "$pattern" 2>/dev/null || true)
         if [ -z "$final_pids" ]; then
@@ -90,7 +90,7 @@ stop_process() {
 stop_by_pidfile() {
     local service_name="$1"
     local pidfile="$2"
-    
+
     if [ -f "$pidfile" ]; then
         local pid=$(cat "$pidfile" 2>/dev/null || true)
         if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
@@ -102,7 +102,7 @@ stop_by_pidfile() {
                     sleep 1
                     count=$((count + 1))
                 done
-                
+
                 # Force kill if still running
                 if kill -0 "$pid" 2>/dev/null; then
                     echo -e "${YELLOW}Force killing $service_name${NC}"

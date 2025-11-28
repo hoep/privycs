@@ -61,7 +61,7 @@ func (h *AuthHelpers) authenticateUser(ctx context.Context, req *LoginRequest) (
 	// Verify password
 	if !user.VerifyPassword(req.Password) {
 		user.RecordFailedAttempt()
-		h.userRepo.Update(ctx, user)
+		_ = h.userRepo.Update(ctx, user)
 		h.createFailedLoginAudit(ctx, req.Email, "invalid_password", req.RequestContext)
 		return nil, fmt.Errorf("invalid credentials")
 	}
@@ -179,7 +179,7 @@ func (h *AuthHelpers) completeLogin(ctx context.Context, req *LoginRequest, user
 	h.createSuccessfulLoginAudit(ctx, req, user, session)
 
 	// Publish event
-	h.eventPublisher.Publish("auth.login", map[string]interface{}{
+	_ = h.eventPublisher.Publish("auth.login", map[string]interface{}{
 		"user_id":    user.ID,
 		"session_id": session.ID,
 		"ip_address": req.RequestContext.IPAddress,
@@ -237,7 +237,7 @@ func (h *AuthHelpers) completeTokenRefresh(ctx context.Context, session *entitie
 	h.createSuccessfulTokenRefreshAudit(ctx, session)
 
 	// Publish event
-	h.eventPublisher.Publish("auth.token_refreshed", map[string]interface{}{
+	_ = h.eventPublisher.Publish("auth.token_refreshed", map[string]interface{}{
 		"user_id":    user.ID,
 		"session_id": session.ID,
 	})
@@ -271,7 +271,7 @@ func (h *AuthHelpers) performMFAVerification(ctx context.Context, req *VerifyMFA
 
 	if !verified {
 		session.RecordFailedAttempt()
-		h.sessionRepo.Update(ctx, session)
+		_ = h.sessionRepo.Update(ctx, session)
 		h.createFailedMFAVerificationAudit(ctx, req, session, user)
 		return fmt.Errorf("invalid MFA code")
 	}
@@ -291,7 +291,7 @@ func (h *AuthHelpers) completeMFAVerification(ctx context.Context, req *VerifyMF
 	h.createSuccessfulMFAVerificationAudit(ctx, req, session, user)
 
 	// Publish event
-	h.eventPublisher.Publish("auth.mfa_verified", map[string]interface{}{
+	_ = h.eventPublisher.Publish("auth.mfa_verified", map[string]interface{}{
 		"user_id":    user.ID,
 		"session_id": session.ID,
 	})
@@ -313,8 +313,8 @@ func (h *AuthHelpers) checkLoginRateLimit(ctx context.Context, ip net.IP) error 
 	}
 
 	// Increment attempts
-	h.cacheRepo.Increment(ctx, key)
-	h.cacheRepo.Set(ctx, key+"_expiry", "1", 15*time.Minute)
+	_, _ = h.cacheRepo.Increment(ctx, key)
+	_ = h.cacheRepo.Set(ctx, key+"_expiry", "1", 15*time.Minute)
 
 	return nil
 }
@@ -322,7 +322,7 @@ func (h *AuthHelpers) checkLoginRateLimit(ctx context.Context, ip net.IP) error 
 // clearLoginRateLimit clears login rate limit for IP
 func (h *AuthHelpers) clearLoginRateLimit(ctx context.Context, ip net.IP) {
 	key := fmt.Sprintf("login_attempts:%s", ip)
-	h.cacheRepo.Delete(ctx, key)
+	_ = h.cacheRepo.Delete(ctx, key)
 }
 
 // Audit logging helpers

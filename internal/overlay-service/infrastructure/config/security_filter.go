@@ -7,7 +7,7 @@ import (
 
 // SecurityFilter filters dangerous commands from PostUp/PostDown scripts
 type SecurityFilter struct {
-	allowedCommands []string
+	allowedCommands   []string
 	dangerousCommands []string
 }
 
@@ -62,9 +62,9 @@ func NewSecurityFilter() *SecurityFilter {
 
 // FilterResult contains the result of security filtering
 type FilterResult struct {
-	AllowedCommands  []string
-	BlockedCommands  []string
-	Warnings         []string
+	AllowedCommands []string
+	BlockedCommands []string
+	Warnings        []string
 }
 
 // FilterPostUpDown filters PostUp and PostDown commands
@@ -155,18 +155,18 @@ func (sf *SecurityFilter) validateCommandArguments(cmdParts []string) bool {
 // containsShellMetacharacters checks for dangerous shell characters
 func (sf *SecurityFilter) containsShellMetacharacters(arg string) bool {
 	dangerousChars := []string{
-		";",   // Command separator
-		"|",   // Pipe
-		"&",   // Background execution
-		"$",   // Variable expansion
-		"`",   // Command substitution
-		"(",   // Subshell
-		")",   // Subshell
-		">",   // Redirection
-		"<",   // Redirection
-		"'",   // String delimiter
-		"\"",  // String delimiter
-		"\\",  // Escape character
+		";",  // Command separator
+		"|",  // Pipe
+		"&",  // Background execution
+		"$",  // Variable expansion
+		"`",  // Command substitution
+		"(",  // Subshell
+		")",  // Subshell
+		">",  // Redirection
+		"<",  // Redirection
+		"'",  // String delimiter
+		"\"", // String delimiter
+		"\\", // Escape character
 	}
 
 	for _, char := range dangerousChars {

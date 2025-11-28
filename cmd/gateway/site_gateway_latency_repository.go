@@ -201,8 +201,8 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgent(agentID string) ([]*Site
 
 		// Set quality based on metrics
 		latency := SiteGatewayLatency{
-			LatencyMS:         summary.LatencyMS,
-			PacketLossPercent: summary.PacketLossPercent,
+			LatencyMS:          summary.LatencyMS,
+			PacketLossPercent:  summary.PacketLossPercent,
 			MeasurementSuccess: true,
 		}
 		summary.Quality = latency.GetQuality()
@@ -235,10 +235,10 @@ func (r *SiteGatewayLatencyRepository) GetLatencyHistory(agentID, gatewayID stri
 	defer rows.Close()
 
 	history := &SiteGatewayLatencyHistory{
-		AgentID:   agentID,
+		AgentID:    agentID,
 		GatewayID:  gatewayID,
-		StartTime: startTime,
-		EndTime:   endTime,
+		StartTime:  startTime,
+		EndTime:    endTime,
 		MinLatency: 999999,
 		MaxLatency: 0,
 	}

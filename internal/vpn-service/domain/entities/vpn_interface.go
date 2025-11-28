@@ -33,19 +33,19 @@ const (
 
 // VPNInterface represents a VPN network interface
 type VPNInterface struct {
-	ID            string           `json:"id"`
-	Name          string           `json:"name"`
-	Type          VPNInterfaceType `json:"type"`           // Protocol type (wireguard/openvpn/ipsec)
-	Role          InterfaceRole    `json:"role"`           // Business purpose (server/routing/overlay)
-	Mode          InterfaceMode    `json:"mode"`           // Connectivity mode (server/client/hybrid)
-	Status        InterfaceStatus  `json:"status"`
-	Config        InterfaceConfig  `json:"config"`
-	NATConfig     *NATConfig       `json:"nat_config,omitempty"` // NAT configuration (nil if NAT disabled)
-	Statistics    InterfaceStats   `json:"statistics"`
-	CreatedAt     time.Time        `json:"created_at"`
-	UpdatedAt     time.Time        `json:"updated_at"`
-	LastStarted   time.Time        `json:"last_started,omitempty"`
-	ErrorMsg      string           `json:"error_msg,omitempty"`
+	ID          string           `json:"id"`
+	Name        string           `json:"name"`
+	Type        VPNInterfaceType `json:"type"` // Protocol type (wireguard/openvpn/ipsec)
+	Role        InterfaceRole    `json:"role"` // Business purpose (server/routing/overlay)
+	Mode        InterfaceMode    `json:"mode"` // Connectivity mode (server/client/hybrid)
+	Status      InterfaceStatus  `json:"status"`
+	Config      InterfaceConfig  `json:"config"`
+	NATConfig   *NATConfig       `json:"nat_config,omitempty"` // NAT configuration (nil if NAT disabled)
+	Statistics  InterfaceStats   `json:"statistics"`
+	CreatedAt   time.Time        `json:"created_at"`
+	UpdatedAt   time.Time        `json:"updated_at"`
+	LastStarted time.Time        `json:"last_started,omitempty"`
+	ErrorMsg    string           `json:"error_msg,omitempty"`
 
 	// DEPRECATED: Use Role instead
 	InterfaceType InterfaceType `json:"interface_type,omitempty"` // Kept for backward compatibility

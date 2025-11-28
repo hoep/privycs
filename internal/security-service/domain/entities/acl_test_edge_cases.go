@@ -40,9 +40,9 @@ func TestACL_GetEntriesForPrincipal(t *testing.T) {
 		Priority:    150,
 	}
 
-	acl.AddEntry(entry1)
-	acl.AddEntry(entry2)
-	acl.AddEntry(entry3)
+	_ = acl.AddEntry(entry1)
+	_ = acl.AddEntry(entry2)
+	_ = acl.AddEntry(entry3)
 
 	// Test getting entries for principal1
 	entries1 := acl.GetEntriesForPrincipal(principal1)
@@ -108,10 +108,10 @@ func TestACL_TimeBasedAccess(t *testing.T) {
 		ValidTo:     now.Add(1 * time.Hour),
 	}
 
-	acl.AddEntry(futureEntry)
-	acl.AddEntry(expiredEntry)
-	acl.AddEntry(currentEntry)
-	acl.Activate("activator")
+	_ = acl.AddEntry(futureEntry)
+	_ = acl.AddEntry(expiredEntry)
+	_ = acl.AddEntry(currentEntry)
+	_ = acl.Activate("activator")
 
 	// Test future permission (should be denied)
 	result, err := acl.CheckPermission(principal, PermissionRead, map[string]interface{}{})

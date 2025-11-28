@@ -69,19 +69,19 @@ func TestHandleGetRoleModeCombinations_VerifyAll9Combinations(t *testing.T) {
 
 	// Expected combinations
 	expectedCombinations := []struct {
-		role       string
-		mode       string
+		role        string
+		mode        string
 		requiresNAT bool
 	}{
-		{"server", "server", true},      // VPN Server with NAT
-		{"server", "client", true},      // VPN Client with NAT
-		{"server", "hybrid", true},      // Cascaded VPN with NAT
-		{"routing", "server", false},    // Site Hub without NAT
-		{"routing", "client", false},    // Site Spoke without NAT
-		{"routing", "hybrid", false},    // Site Mesh (Router1) without NAT
-		{"overlay", "server", false},    // Chain Entry without NAT
-		{"overlay", "client", true},     // Chain Exit with NAT
-		{"overlay", "hybrid", false},    // Chain Bridge without NAT
+		{"server", "server", true},   // VPN Server with NAT
+		{"server", "client", true},   // VPN Client with NAT
+		{"server", "hybrid", true},   // Cascaded VPN with NAT
+		{"routing", "server", false}, // Site Hub without NAT
+		{"routing", "client", false}, // Site Spoke without NAT
+		{"routing", "hybrid", false}, // Site Mesh (Router1) without NAT
+		{"overlay", "server", false}, // Chain Entry without NAT
+		{"overlay", "client", true},  // Chain Exit with NAT
+		{"overlay", "hybrid", false}, // Chain Bridge without NAT
 	}
 
 	// Verify all expected combinations exist
@@ -103,10 +103,10 @@ func TestHandleGetRoleModeCombinations_VerifyAll9Combinations(t *testing.T) {
 // TestHandleDetectInterfaceMode tests the POST /api/v1/interfaces/detect-mode endpoint
 func TestHandleDetectInterfaceMode(t *testing.T) {
 	tests := []struct {
-		name           string
-		listenPort     int
-		hasEndpoints   bool
-		expectedMode   string
+		name         string
+		listenPort   int
+		hasEndpoints bool
+		expectedMode string
 	}{
 		{
 			name:         "server mode - has listen port, no endpoints",

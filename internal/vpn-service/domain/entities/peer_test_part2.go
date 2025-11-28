@@ -47,7 +47,7 @@ func TestPeer_IsExpired(t *testing.T) {
 
 	// Future expiration
 	futureTime := time.Now().Add(1 * time.Hour)
-	peer.SetExpiration(futureTime)
+	_ = peer.SetExpiration(futureTime)
 
 	if peer.IsExpired() {
 		t.Errorf("IsExpired() = true, want false for future expiration")
@@ -140,7 +140,7 @@ func TestPeer_ClearExpiration(t *testing.T) {
 
 	// Set expiration first
 	futureTime := time.Now().Add(1 * time.Hour)
-	peer.SetExpiration(futureTime)
+	_ = peer.SetExpiration(futureTime)
 
 	// Clear expiration
 	beforeTime := time.Now()
@@ -190,7 +190,7 @@ func TestPeer_RemoveAllowedIP(t *testing.T) {
 
 	// Add extra IP so we can remove one
 	extraIP := net.IPNet{IP: net.ParseIP(getTestExtraIP()), Mask: net.CIDRMask(32, 32)}
-	peer.AddAllowedIP(extraIP)
+	_ = peer.AddAllowedIP(extraIP)
 
 	// Remove the extra IP
 	err := peer.RemoveAllowedIP(extraIP)
@@ -249,7 +249,7 @@ func TestPeer_ToWireGuardConfig(t *testing.T) {
 	peer := createTestPeer(t)
 	peer.SetPresharedKey("preshared-key")
 	peer.SetEndpoint(&net.UDPAddr{IP: net.ParseIP(getTestEndpointIP()), Port: 51820})
-	peer.SetKeepalive(25)
+	_ = peer.SetKeepalive(25)
 
 	config := peer.ToWireGuardConfig()
 

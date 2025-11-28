@@ -391,7 +391,9 @@ func (w *WebSocketAlertStreamer) GetClientStats() map[string]interface{} {
 
 	stats := map[string]interface{}{
 		"total_clients":         len(w.clients),
+		"active_clients":        w.countAuthenticatedClients(), // active = authenticated
 		"authenticated_clients": w.countAuthenticatedClients(),
+		"total_alerts_sent":     w.getTotalAlertsCount(),
 		"buffer_usage":          len(w.alertBuffer),
 		"buffer_capacity":       w.bufferSize,
 	}

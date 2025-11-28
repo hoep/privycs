@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Privycs 2.0 - RELIABLE System Startup Script  
+# Privycs 2.0 - RELIABLE System Startup Script
 # Based on systematic testing - implements proper WebSocket restart dependencies
 
 set -euo pipefail
@@ -42,20 +42,20 @@ wait_for_service() {
     local url="$2"
     local max_attempts="${3:-30}"
     local attempt=1
-    
+
     echo -e "${YELLOW}Waiting for $name to be ready...${NC}"
-    
+
     while [ $attempt -le $max_attempts ]; do
         if curl -s "$url" >/dev/null 2>&1; then
             echo -e "${GREEN}$name is ready! (attempt $attempt/$max_attempts)${NC}"
             return 0
         fi
-        
+
         echo -n "."
         sleep 1
         attempt=$((attempt + 1))
     done
-    
+
     echo -e "\n${RED}$name failed to become ready after ${max_attempts}s${NC}"
     return 1
 }
@@ -67,36 +67,36 @@ start_service_reliable() {
     local args="$3"
     local health_url="$4"
     local expected_delay="${5:-5}"
-    
+
     echo -e "${YELLOW}Starting $name...${NC}"
-    
+
     # Check if binary exists
     if [ ! -f "$binary_path" ]; then
         echo -e "${RED}Binary not found: $binary_path${NC}"
         return 1
     fi
-    
+
     # Make binary executable
     chmod +x "$binary_path"
-    
+
     # Start service in background
     local log_file="$LOG_DIR/${name}.log"
     local pid_file="$PID_DIR/${name}.pid"
-    
+
     echo "Starting: $binary_path $args"
     echo "Log file: $log_file"
-    
+
     # Start directly without bash wrapper to allow proper signal handling
     cd "$SCRIPT_DIR"
     nohup "$binary_path" $args > "$log_file" 2>&1 &
     local pid=$!
     echo $pid > "$pid_file"
     cd - > /dev/null
-    
+
     # Give service time to initialize
     echo "Waiting ${expected_delay}s for $name to initialize..."
     sleep $expected_delay
-    
+
     # Check if process is still running
     if ! kill -0 "$pid" 2>/dev/null; then
         echo -e "${RED}$name failed to start (process died)${NC}"
@@ -104,9 +104,9 @@ start_service_reliable() {
         tail -20 "$log_file" 2>/dev/null || echo "No log available"
         return 1
     fi
-    
+
     echo -e "${GREEN}$name started successfully (PID: $pid)${NC}"
-    
+
     # Health check if URL provided
     if [ -n "$health_url" ]; then
         if wait_for_service "$name Health Check" "$health_url" 30; then
@@ -115,37 +115,37 @@ start_service_reliable() {
             echo -e "${YELLOW}$name started but health check failed (may still be initializing)${NC}"
         fi
     fi
-    
+
     return 0
 }
 
 # Function to check for existing processes and stop them
 cleanup_existing_processes() {
     echo -e "${CYAN}Checking for existing Privycs processes...${NC}"
-    
+
     # Check for production binaries
     local existing_agent=$(pgrep -f "$BIN_DIR/agent" 2>/dev/null || true)
     local existing_gateway=$(pgrep -f "$BIN_DIR/gateway" 2>/dev/null || true)
-    
+
     # Check for development processes
     local existing_dev=$(pgrep -f "cmd/agent\|cmd/gateway" 2>/dev/null || true)
-    
+
     if [ -n "$existing_agent" ] || [ -n "$existing_gateway" ] || [ -n "$existing_dev" ]; then
         echo -e "${YELLOW}Found existing Privycs processes. Stopping them first...${NC}"
-        
+
         # Stop existing processes
         [ -n "$existing_agent" ] && kill -TERM $existing_agent 2>/dev/null || true
         [ -n "$existing_gateway" ] && kill -TERM $existing_gateway 2>/dev/null || true
         [ -n "$existing_dev" ] && kill -TERM $existing_dev 2>/dev/null || true
-        
+
         # Wait for graceful shutdown
         sleep 3
-        
+
         # Force kill if needed
         [ -n "$existing_agent" ] && kill -KILL $existing_agent 2>/dev/null || true
         [ -n "$existing_gateway" ] && kill -KILL $existing_gateway 2>/dev/null || true
         [ -n "$existing_dev" ] && kill -KILL $existing_dev 2>/dev/null || true
-        
+
         echo -e "${GREEN}Existing processes cleaned up${NC}"
     else
         echo -e "${GREEN}No existing processes found${NC}"
@@ -205,26 +205,26 @@ echo -e "${PURPLE}Phase 2: Binary Management${NC}"
 # Check for production binaries
 if [ -f "$BIN_DIR/gateway" ] && [ -f "$BIN_DIR/agent" ]; then
     echo -e "${GREEN}Production binaries found in $BIN_DIR${NC}"
-    
+
     # Check if they're recent (last 24 hours) or if source is newer
     gateway_age=$(find "$BIN_DIR/gateway" -mtime -1 2>/dev/null | wc -l)
     agent_age=$(find "$BIN_DIR/agent" -mtime -1 2>/dev/null | wc -l)
-    
+
     if [ "$gateway_age" -eq 0 ] || [ "$agent_age" -eq 0 ]; then
         echo -e "${YELLOW}Binaries are older than 24h. Consider rebuilding.${NC}"
     fi
-    
+
     GATEWAY_BINARY="$BIN_DIR/gateway"
     AGENT_BINARY="$BIN_DIR/agent"
-    
+
 elif [ -f "$CMD_DIR/gateway/gateway" ] && [ -f "$CMD_DIR/agent/agent" ]; then
     echo -e "${YELLOW}Using development binaries from cmd/ directories${NC}"
     GATEWAY_BINARY="$CMD_DIR/gateway/gateway"
     AGENT_BINARY="$CMD_DIR/agent/agent"
-    
+
 else
     echo -e "${YELLOW}Binaries not found. Building them now...${NC}"
-    
+
     # Build Gateway
     echo "Building Gateway..."
     cd "$CMD_DIR/gateway"
@@ -235,7 +235,7 @@ else
         echo -e "${RED}Failed to build Gateway${NC}"
         exit 1
     fi
-    
+
     # Build Agent
     echo "Building Agent..."
     cd "$CMD_DIR/agent"
@@ -246,7 +246,7 @@ else
         echo -e "${RED}Failed to build Agent${NC}"
         exit 1
     fi
-    
+
     cd "$SCRIPT_DIR"
 fi
 
@@ -314,7 +314,7 @@ if grep -q "Agent registered" "$LOG_DIR/gateway.log" 2>/dev/null; then
     echo "Gateway shows: $(grep "Agent registered" "$LOG_DIR/gateway.log" | tail -1)"
 else
     echo -e "${YELLOW}WebSocket connection not yet established. Checking status...${NC}"
-    
+
     # Show recent logs
     echo "Recent Gateway logs:"
     tail -5 "$LOG_DIR/gateway.log" 2>/dev/null || echo "No Gateway logs available"
@@ -399,7 +399,7 @@ Services:
 Access:
   Frontend:   https://app.privycs.com/
   Gateway:    http://localhost:8090/health
-  
+
 Status: RUNNING (with verified restart dependencies)
 
 To stop: ./privycs-stop.sh

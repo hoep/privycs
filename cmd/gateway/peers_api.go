@@ -93,18 +93,18 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	var peers []map[string]interface{}
 	for rows.Next() {
 		var (
-			id, interfaceID                                                        int
-			peerName, publicKey, agentID, interfaceName, interfaceStatus          string
-			peerType                                                               string
-			userID                                                                 *string
-			allowedIPsRaw                                                          string
-			endpoint, wgInterfaceIP, peerNetworks, serverNetworks                  sql.NullString
-			persistentKeepalive                                                    int
-			presharedKeyEncrypted                                                  sql.NullString // Use NullString for nullable column
-			createdAt, updatedAt, lastHandshakeTime                                interface{}
-			isConnected, inConfigFile                                              bool
-			transferRx, transferTx                                                 int64
-			latencyMs                                                              float64
+			id, interfaceID                                              int
+			peerName, publicKey, agentID, interfaceName, interfaceStatus string
+			peerType                                                     string
+			userID                                                       *string
+			allowedIPsRaw                                                string
+			endpoint, wgInterfaceIP, peerNetworks, serverNetworks        sql.NullString
+			persistentKeepalive                                          int
+			presharedKeyEncrypted                                        sql.NullString // Use NullString for nullable column
+			createdAt, updatedAt, lastHandshakeTime                      interface{}
+			isConnected, inConfigFile                                    bool
+			transferRx, transferTx                                       int64
+			latencyMs                                                    float64
 		)
 
 		err := rows.Scan(

@@ -108,7 +108,7 @@ func (cpm *ConnectionPoolManager) RotatePassword(newPassword string) error {
 	// Step 2: Test new connection pool
 	err = cpm.testConnectionPool(newDB)
 	if err != nil {
-		newDB.Close()
+		_ = newDB.Close()
 		return fmt.Errorf("new connection pool test failed: %w", err)
 	}
 
@@ -176,7 +176,7 @@ func (cpm *ConnectionPoolManager) createConnectionPool(config DatabaseConfig) (*
 
 	err = db.PingContext(ctx)
 	if err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 

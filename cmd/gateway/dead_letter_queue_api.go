@@ -33,9 +33,9 @@ import (
 
 // DLQAPIHandlers manages dead letter queue API endpoints
 type DLQAPIHandlers struct {
-	manager      *DeadLetterQueueManager
-	authMiddle   *AuthMiddleware
-	auditLogger  *AuditLogger
+	manager     *DeadLetterQueueManager
+	authMiddle  *AuthMiddleware
+	auditLogger *AuditLogger
 }
 
 // NewDLQAPIHandlers creates new DLQ API handlers
@@ -191,7 +191,7 @@ func (h *DLQAPIHandlers) HandleRetryEntry(w http.ResponseWriter, r *http.Request
 	h.logDLQAction(ctx, r, "retry_entry", &DLQFilter{ID: &entryID})
 
 	h.sendSuccess(w, map[string]interface{}{
-		"message": "Entry marked for retry",
+		"message":  "Entry marked for retry",
 		"entry_id": entryID,
 	})
 }
@@ -226,7 +226,7 @@ func (h *DLQAPIHandlers) HandleCancelEntry(w http.ResponseWriter, r *http.Reques
 	h.logDLQAction(ctx, r, "cancel_entry", &DLQFilter{ID: &entryID})
 
 	h.sendSuccess(w, map[string]interface{}{
-		"message": "Entry cancelled successfully",
+		"message":  "Entry cancelled successfully",
 		"entry_id": entryID,
 	})
 }
@@ -276,7 +276,7 @@ func (h *DLQAPIHandlers) HandleCleanup(w http.ResponseWriter, r *http.Request) {
 	h.logDLQAction(ctx, r, "cleanup", nil)
 
 	h.sendSuccess(w, map[string]interface{}{
-		"deleted_count": deletedCount,
+		"deleted_count":  deletedCount,
 		"retention_days": retentionDays,
 		"message": fmt.Sprintf("Cleaned up %d resolved entries older than %d days",
 			deletedCount, retentionDays),
@@ -409,7 +409,7 @@ func (h *DLQAPIHandlers) logDLQAction(
 	event.WithTag("admin_access")
 	event.WithTag("dlq_management")
 
-	h.auditLogger.LogSystemEvent(ctx, event)
+	_ = h.auditLogger.LogSystemEvent(ctx, event)
 }
 
 // Helper functions
@@ -421,7 +421,7 @@ func (h *DLQAPIHandlers) sendSuccess(w http.ResponseWriter, data map[string]inte
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 func (h *DLQAPIHandlers) sendError(w http.ResponseWriter, statusCode int, message string, err error) {
@@ -434,5 +434,5 @@ func (h *DLQAPIHandlers) sendError(w http.ResponseWriter, statusCode int, messag
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
