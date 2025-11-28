@@ -1,0 +1,469 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/gorilla/mux"
+)
+
+// ============================================================================
+// OpenVPN PKI API Handlers
+// ============================================================================
+
+// HandleGetOpenVPNCAs returns all OpenVPN certificate authorities.
+// GET /api/v1/openvpn/cas
+func (g *Gateway) HandleGetOpenVPNCAs(w http.ResponseWriter, r *http.Request) {
+	agentID := r.URL.Query().Get("agent_id")
+
+	filters := &OpenVPNCAListFilters{}
+	if agentID != "" {
+		filters.AgentID = &agentID
+	}
+
+	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	cas, total, err := repo.GetAll(r.Context(), filters)
+	if err != nil {
+		log.Printf("ERROR: Failed to get OpenVPN CAs: %v", err)
+		http.Error(w, "Failed to retrieve CAs", http.StatusInternalServerError)
+		return
+	}
+
+	response := make([]OpenVPNCAResponse, 0, len(cas))
+	for _, ca := range cas {
+		response = append(response, OpenVPNCAResponse{
+			ID:         ca.ID,
+			Name:       ca.Name,
+			CommonName: ca.CommonName,
+			CreatedAt:  ca.CreatedAt,
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"cas":   response,
+		"total": total,
+	})
+}
+
+// HandleGetOpenVPNCA returns a single OpenVPN certificate authority.
+// GET /api/v1/openvpn/cas/{id}
+func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	ca, err := repo.GetByIDPublic(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get OpenVPN CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	response := OpenVPNCAResponse{
+		ID:         ca.ID,
+		Name:       ca.Name,
+		CommonName: ca.CommonName,
+		CreatedAt:  ca.CreatedAt,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, response)
+}
+
+// HandleCreateOpenVPNCA creates a new OpenVPN certificate authority.
+// POST /api/v1/openvpn/cas
+func (g *Gateway) HandleCreateOpenVPNCA(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name       string `json:"name"`
+		AgentID    string `json:"agent_id"`
+		CommonName string `json:"common_name"`
+		KeySize    int    `json:"key_size,omitempty"`
+		ValidDays  int    `json:"valid_days,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Name == "" || req.AgentID == "" {
+		http.Error(w, "name and agent_id are required", http.StatusBadRequest)
+		return
+	}
+
+	agent := g.GetAgentByID(req.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		return
+	}
+
+	// Set defaults
+	if req.KeySize == 0 {
+		req.KeySize = 4096
+	}
+	if req.ValidDays == 0 {
+		req.ValidDays = 3650 // 10 years
+	}
+	if req.CommonName == "" {
+		req.CommonName = req.Name + " CA"
+	}
+
+	msg := GatewayMessage{
+		Type:      "openvpn_create_ca",
+		AgentID:   req.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"name":        req.Name,
+			"common_name": req.CommonName,
+			"key_size":    req.KeySize,
+			"valid_days":  req.ValidDays,
+		},
+	}
+
+	response, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		http.Error(w, "Failed to create CA: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// CA creation is handled by agent, database entry is created via WebSocket update
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	g.respondJSON(w, response.Data)
+}
+
+// HandleRevokeOpenVPNClientCert revokes a client certificate.
+// POST /api/v1/openvpn/clients/{id}/revoke
+func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		return
+	}
+
+	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
+	client, err := repo.GetByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Client not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get client %d: %v", id, err)
+		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		return
+	}
+
+	if client.CertificateRevoked {
+		http.Error(w, "Client certificate is already revoked", http.StatusBadRequest)
+		return
+	}
+
+	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Interface not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get interface %d: %v", client.InterfaceID, err)
+		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		return
+	}
+
+	agent := g.GetAgentByID(iface.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		return
+	}
+
+	msg := GatewayMessage{
+		Type:      "openvpn_revoke_cert",
+		AgentID:   iface.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"interface_name": iface.InterfaceName,
+			"client_name":    client.ClientName,
+		},
+	}
+
+	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+	if err != nil {
+		http.Error(w, "Failed to revoke certificate: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if err := repo.RevokeClient(r.Context(), id, "Revoked via API"); err != nil {
+		log.Printf("WARN: Failed to mark certificate as revoked in database: %v", err)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Certificate revoked successfully",
+	})
+}
+
+// HandleUpdateOpenVPNCRL manually triggers a CRL update.
+// POST /api/v1/openvpn/cas/{id}/update-crl
+func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	ca, err := repo.GetByIDPublic(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	agent := g.GetAgentByID(ca.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		return
+	}
+
+	msg := GatewayMessage{
+		Type:      "openvpn_update_crl",
+		AgentID:   ca.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"ca_name": ca.Name,
+		},
+	}
+
+	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+	if err != nil {
+		http.Error(w, "Failed to update CRL: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "CRL updated successfully",
+	})
+}
+
+// HandleGetOpenVPNCRL retrieves the Certificate Revocation List for a CA.
+// GET /api/v1/openvpn/cas/{id}/crl
+func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	ca, err := repo.GetByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	if ca.CRL == nil || *ca.CRL == "" {
+		http.Error(w, "CRL not yet generated for this CA", http.StatusNotFound)
+		return
+	}
+
+	format := r.URL.Query().Get("format")
+	if format == "pem" {
+		w.Header().Set("Content-Type", "application/x-pem-file")
+		w.Header().Set("Content-Disposition", "attachment; filename=\""+ca.CommonName+".crl\"")
+		w.Write([]byte(*ca.CRL))
+		return
+	}
+
+	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	interfaces, _, err := interfaceRepo.GetAll(r.Context(), &OpenVPNInterfaceListFilters{})
+	if err != nil {
+		log.Printf("ERROR: Failed to get interfaces: %v", err)
+		http.Error(w, "Failed to retrieve interfaces", http.StatusInternalServerError)
+		return
+	}
+
+	type RevokedClientInfo struct {
+		ClientID   int       `json:"client_id"`
+		ClientName string    `json:"client_name"`
+		RevokedAt  time.Time `json:"revoked_at"`
+	}
+
+	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
+	var revokedList []RevokedClientInfo
+
+	for _, iface := range interfaces {
+		if iface.CAID != nil && *iface.CAID == id {
+			revokedClients, err := clientRepo.GetRevokedClients(r.Context(), iface.ID)
+			if err != nil {
+				log.Printf("WARN: Failed to get revoked clients for interface %d: %v", iface.ID, err)
+				continue
+			}
+
+			for _, client := range revokedClients {
+				revokedList = append(revokedList, RevokedClientInfo{
+					ClientID:   client.ID,
+					ClientName: client.ClientName,
+					RevokedAt:  client.UpdatedAt,
+				})
+			}
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"ca_id":            ca.ID,
+		"ca_common_name":   ca.CommonName,
+		"crl_last_updated": ca.CRLUpdatedAt,
+		"revoked_count":    len(revokedList),
+		"revoked_clients":  revokedList,
+		"crl_pem":          *ca.CRL,
+	})
+}
+
+// HandleGenerateDHParams generates Diffie-Hellman parameters for a CA.
+// POST /api/v1/openvpn/cas/{id}/generate-dh
+func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	var req struct {
+		KeySize int `json:"key_size,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		req.KeySize = 2048
+	}
+
+	if req.KeySize != 2048 && req.KeySize != 4096 {
+		http.Error(w, "key_size must be 2048 or 4096", http.StatusBadRequest)
+		return
+	}
+
+	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	ca, err := repo.GetByIDPublic(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	agent := g.GetAgentByID(ca.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		return
+	}
+
+	msg := GatewayMessage{
+		Type:      "openvpn_generate_dh",
+		AgentID:   ca.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"ca_name":  ca.Name,
+			"key_size": req.KeySize,
+		},
+	}
+
+	response, err := g.sendCommandWithTimeout(agent, msg, 300*time.Second)
+	if err != nil {
+		http.Error(w, "Failed to generate DH params: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "DH parameters generated successfully",
+		"data":    response.Data,
+	})
+}
+
+// HandleGenerateTLSAuth generates a TLS authentication key for a CA.
+// POST /api/v1/openvpn/cas/{id}/generate-tls-auth
+func (g *Gateway) HandleGenerateTLSAuth(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	ca, err := repo.GetByIDPublic(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	agent := g.GetAgentByID(ca.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		return
+	}
+
+	msg := GatewayMessage{
+		Type:      "openvpn_generate_tls_auth",
+		AgentID:   ca.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"ca_name": ca.Name,
+		},
+	}
+
+	response, err := g.sendCommandWithTimeout(agent, msg, 10*time.Second)
+	if err != nil {
+		http.Error(w, "Failed to generate TLS auth key: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "TLS auth key generated successfully",
+		"data":    response.Data,
+	})
+}
