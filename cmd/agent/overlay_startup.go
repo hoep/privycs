@@ -50,11 +50,14 @@ func (m *OverlayStartupManager) RunStartupSequence(ctx context.Context) error {
 		len(syncResult.Running), len(syncResult.Expected),
 		len(syncResult.NeedStart), len(syncResult.Orphaned))
 
-	// Step 3: Update status for already running namespaces
+	// Step 3: Update status for already running namespaces and ensure endpoint routes exist
 	for _, peerName := range syncResult.Running {
 		if entry, ok := m.state.GetNamespace(peerName); ok {
 			if IsWireGuardRunningInNamespace(peerName) {
 				entry.Status = "active"
+				// Ensure endpoint route exists for running namespaces
+				// This is critical after system reboot when namespaces persist but routes are lost
+				m.ensureEndpointRouteForRunningNamespace(peerName, entry.PeerID)
 			} else {
 				entry.Status = "partial"
 			}
@@ -361,6 +364,57 @@ func (m *OverlayStartupManager) DeactivateNamespace(peerName string, removeAutos
 	}
 
 	return m.state.Save()
+}
+
+// ensureEndpointRouteForRunningNamespace checks and adds endpoint route for an already running namespace
+// This is called during startup to fix namespaces that survived a reboot but lost their routes
+func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName string, peerID int) {
+	namespace := namespacePrefix + peerName
+
+	// Calculate veth gateway IP from peer ID
+	_, _, vethHostIPNoMask, _ := CalculateVethSubnet(peerID)
+
+	// Check if endpoint route already exists
+	// #nosec G204 -- namespace and peer name are derived from validated data
+	checkCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
+	output, err := checkCmd.Output()
+	if err != nil {
+		return // WireGuard not running or error
+	}
+
+	// Parse endpoint
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for _, line := range lines {
+		parts := strings.Split(line, "\t")
+		if len(parts) >= 2 {
+			endpoint := parts[1]
+			if colonIdx := strings.Index(endpoint, ":"); colonIdx != -1 {
+				endpointIP := endpoint[:colonIdx]
+
+				// Check if route already exists
+				// #nosec G204 -- namespace and endpoint IP are derived from validated data
+				routeCheckCmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
+					"ip", "route", "get", endpointIP)
+				routeOutput, _ := routeCheckCmd.Output()
+
+				// If route goes via veth (contains "via"), it's correct
+				if strings.Contains(string(routeOutput), "via") {
+					return // Route already exists and is correct
+				}
+
+				// Route is missing or incorrect - add it
+				// #nosec G204 -- namespace, endpoint IP, and gateway IP are derived from validated data
+				addRouteCmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
+					"ip", "route", "add", endpointIP, "via", vethHostIPNoMask)
+				if addErr := addRouteCmd.Run(); addErr != nil {
+					logger.Debug("Endpoint route for %s might already exist: %v", endpointIP, addErr)
+				} else {
+					logger.Info("Added missing endpoint route: %s via %s in namespace %s", endpointIP, vethHostIPNoMask, namespace)
+				}
+				return
+			}
+		}
+	}
 }
 
 // addEndpointRouteAfterWGStart adds a route for the VPN endpoint via veth gateway
