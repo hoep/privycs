@@ -220,6 +220,9 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 	totalRows += w.runAggregation(ctx, db, "Security Common", "aggregate_security_common_to_1min()")
 	totalRows += w.runAggregation(ctx, db, "Security Source", "aggregate_security_source_to_1min()")
 	totalRows += w.runSiteLatencyAggregation(ctx, db, "Site Latency", "aggregate_site_latency_1min()")
+	// OpenVPN Traffic Aggregation
+	totalRows += w.runAggregation(ctx, db, "OpenVPN Traffic", "aggregate_openvpn_traffic_to_1min()")
+	totalRows += w.runAggregation(ctx, db, "OpenVPN Interface", "aggregate_openvpn_interface_metrics_to_1min()")
 
 	log.Printf("[AggregationWorker] Timeseries→1min completed: %d total rows aggregated", totalRows)
 }
@@ -241,6 +244,8 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 	totalRows += w.runAggregation(ctx, db, "Security Common 1min→5min", "aggregate_security_metrics_common_1min_to_5min()")
 	totalRows += w.runAggregation(ctx, db, "Security Source 1min→5min", "aggregate_security_metrics_source_specific_1min_to_5min()")
 	totalRows += w.runSiteLatencyAggregation(ctx, db, "Site Latency 1min→5min", "aggregate_site_latency_5min()")
+	// OpenVPN Traffic Aggregation
+	totalRows += w.runAggregation(ctx, db, "OpenVPN Traffic 1min→5min", "aggregate_openvpn_traffic_1min_to_5min()")
 
 	log.Printf("[AggregationWorker] 1min→5min completed: %d total rows aggregated", totalRows)
 }
@@ -262,6 +267,12 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 	totalRows += w.runAggregation(ctx, db, "Security Common 5min→hourly", "aggregate_security_metrics_common_5min_to_hourly()")
 	totalRows += w.runAggregation(ctx, db, "Security Source 5min→hourly", "aggregate_security_metrics_source_specific_5min_to_hourly()")
 	totalRows += w.runSiteLatencyAggregation(ctx, db, "Site Latency 5min→hourly", "aggregate_site_latency_hourly()")
+	// Connected Clients: timeseries → hourly (runs with hourly aggregations)
+	totalRows += w.runAggregation(ctx, db, "Connected Clients→hourly", "aggregate_connected_clients_to_hourly()")
+	// Connected Clients: hourly → 12hourly
+	totalRows += w.runAggregation(ctx, db, "Connected Clients→12hourly", "aggregate_connected_clients_hourly_to_12hourly()")
+	// OpenVPN Traffic Aggregation
+	totalRows += w.runAggregation(ctx, db, "OpenVPN Traffic 5min→hourly", "aggregate_openvpn_traffic_5min_to_hourly()")
 
 	log.Printf("[AggregationWorker] 5min→hourly completed: %d total rows aggregated", totalRows)
 }
@@ -282,6 +293,15 @@ func (w *AggregationWorker) runHourlyDailyAggregations() {
 	// Site latency daily aggregation (separate call)
 	w.runSiteLatencyAggregation(ctx, db, "Site Latency hourly→daily", "aggregate_site_latency_daily()")
 
+	// Connected Clients: hourly → daily
+	w.runAggregation(ctx, db, "Connected Clients→daily", "aggregate_connected_clients_hourly_to_daily()")
+
+	// Peer Traffic: hourly → daily
+	w.runAggregation(ctx, db, "Peer Traffic→daily", "aggregate_peer_traffic_metrics_hourly_to_daily()")
+
+	// OpenVPN Traffic: hourly → daily
+	w.runAggregation(ctx, db, "OpenVPN Traffic→daily", "aggregate_openvpn_traffic_hourly_to_daily()")
+
 	log.Println("[AggregationWorker] Daily aggregation completed successfully")
 }
 
@@ -292,6 +312,7 @@ func (w *AggregationWorker) runAggregation(ctx context.Context, db *sql.DB, name
 	var execTime float64
 
 	startTime := time.Now()
+	// #nosec G201 -- sqlFunc is from hardcoded function list in run*Aggregations(), not user input
 	err := db.QueryRowContext(ctx, "SELECT * FROM "+sqlFunc).Scan(&rows, &start, &end, &execTime)
 	duration := time.Since(startTime)
 
@@ -310,6 +331,7 @@ func (w *AggregationWorker) runAggregation(ctx context.Context, db *sql.DB, name
 // Site latency aggregation functions return void, unlike other metrics which return row counts.
 func (w *AggregationWorker) runSiteLatencyAggregation(ctx context.Context, db *sql.DB, name, sqlFunc string) int64 {
 	startTime := time.Now()
+	// #nosec G202 -- sqlFunc is from hardcoded aggregationFunctions list, not user input
 	_, err := db.ExecContext(ctx, "SELECT "+sqlFunc)
 	duration := time.Since(startTime)
 

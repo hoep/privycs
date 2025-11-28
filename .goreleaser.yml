@@ -70,6 +70,8 @@ nfpms:
     bindir: /usr/bin
 
 release:
+  # Allow replacing/updating existing releases (fixes "already_exists" error on retries)
+  mode: replace
   extra_files:
     - glob: ./artifacts/frontend-*.tar.gz
 
