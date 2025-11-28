@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -180,10 +181,11 @@ func (w *WebSocketAgent) Start() error {
 	return nil
 }
 
-// Stop stops the WebSocket agent
+// Stop stops the WebSocket agent with clean WebSocket close handshake
 func (w *WebSocketAgent) Stop() error {
-	// logger.Info("Stopping WebSocket agent...")
+	logger.Info("Stopping WebSocket agent - initiating clean shutdown...")
 
+	// Signal all goroutines to stop
 	close(w.stopCh)
 
 	// Stop whitelist file watcher
@@ -191,13 +193,47 @@ func (w *WebSocketAgent) Stop() error {
 		w.whitelistFileWatcher.Stop()
 	}
 
-	w.mutex.Lock()
-	if w.conn != nil {
-		if err := w.conn.Close(); err != nil {
-			logger.Error("Failed to close connection: %v", err)
-		}
+	// Cancel overlay context
+	if w.ctxCancel != nil {
+		w.ctxCancel()
 	}
+
+	w.mutex.Lock()
+	conn := w.conn
 	w.mutex.Unlock()
+
+	if conn != nil {
+		// Send clean WebSocket close message (1000 = Normal Closure)
+		// This tells the Gateway we're shutting down gracefully
+		logger.Info("Sending WebSocket close message to Gateway...")
+
+		// Set a short deadline for the close handshake
+		closeDeadline := time.Now().Add(2 * time.Second)
+		if err := conn.SetWriteDeadline(closeDeadline); err != nil {
+			logger.Debug("Failed to set write deadline: %v", err)
+		}
+
+		// Send close frame with normal closure code
+		closeMsg := websocket.FormatCloseMessage(websocket.CloseNormalClosure, "agent shutdown")
+		if err := conn.WriteMessage(websocket.CloseMessage, closeMsg); err != nil {
+			logger.Debug("Failed to send close message: %v", err)
+		} else {
+			logger.Info("WebSocket close message sent successfully")
+		}
+
+		// Give Gateway a moment to process the close message
+		time.Sleep(100 * time.Millisecond)
+
+		// Now close the underlying connection
+		w.mutex.Lock()
+		if err := conn.Close(); err != nil {
+			logger.Debug("Connection close: %v", err)
+		}
+		w.conn = nil
+		w.mutex.Unlock()
+
+		logger.Info("WebSocket connection closed cleanly")
+	}
 
 	return nil
 }
