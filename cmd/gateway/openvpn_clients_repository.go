@@ -1,0 +1,358 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+
+	"github.com/lib/pq"
+)
+
+// ============================================================================
+// OpenVPN Clients Repository - Core CRUD Operations
+// ============================================================================
+// Types are defined in openvpn_repository_types.go
+// Query operations are in openvpn_clients_repository_queries.go
+// ============================================================================
+
+// OpenVPNClientsRepository handles OpenVPN client database operations
+type OpenVPNClientsRepository struct {
+	db *sql.DB
+}
+
+// NewOpenVPNClientsRepository creates a new OpenVPN clients repository
+func NewOpenVPNClientsRepository(db *sql.DB) *OpenVPNClientsRepository {
+	return &OpenVPNClientsRepository{db: db}
+}
+
+// Create creates a new OpenVPN client
+func (r *OpenVPNClientsRepository) Create(ctx context.Context, req *CreateOpenVPNClientRequest) (*OpenVPNClient, error) {
+	if req.ClientType == "" {
+		req.ClientType = "client"
+	}
+
+	query := `
+		INSERT INTO openvpn_clients (
+			interface_id, client_name, client_type, user_id,
+			certificate_cn, certificate_serial, certificate_fingerprint,
+			certificate_issued_at, certificate_expires_at,
+			certificate_pem, private_key_encrypted,
+			assigned_ip, assigned_ip_ipv6,
+			push_routes, iroute, push_reset, ifconfig_push_netmask, ccd_config,
+			created_at, updated_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW()
+		)
+		RETURNING id
+	`
+
+	var id int
+	err := r.db.QueryRowContext(ctx, query,
+		req.InterfaceID, req.ClientName, req.ClientType, req.UserID,
+		req.CertificateCN, req.CertificateSerial, req.CertificateFingerprint,
+		req.CertificateIssuedAt, req.CertificateExpiresAt,
+		req.CertificatePEM, req.PrivateKeyEncrypted,
+		req.AssignedIP, req.AssignedIPIPv6,
+		pq.Array(req.PushRoutes), pq.Array(req.IRoute), req.PushReset, req.IfconfigPushNetmask, req.CCDConfig,
+	).Scan(&id)
+
+	if err != nil {
+		return nil, handleClientError(err, req.ClientName)
+	}
+
+	return r.GetByID(ctx, id)
+}
+
+// Update updates an existing OpenVPN client
+func (r *OpenVPNClientsRepository) Update(ctx context.Context, id int, req *CreateOpenVPNClientRequest) (*OpenVPNClient, error) {
+	query := `
+		UPDATE openvpn_clients SET
+			client_name = $1, client_type = $2, user_id = $3,
+			certificate_cn = $4, certificate_serial = $5, certificate_fingerprint = $6,
+			certificate_issued_at = $7, certificate_expires_at = $8,
+			certificate_pem = $9, private_key_encrypted = $10,
+			assigned_ip = $11, assigned_ip_ipv6 = $12,
+			push_routes = $13, iroute = $14, push_reset = $15, ifconfig_push_netmask = $16, ccd_config = $17,
+			updated_at = NOW()
+		WHERE id = $18
+	`
+
+	result, err := r.db.ExecContext(ctx, query,
+		req.ClientName, req.ClientType, req.UserID,
+		req.CertificateCN, req.CertificateSerial, req.CertificateFingerprint,
+		req.CertificateIssuedAt, req.CertificateExpiresAt,
+		req.CertificatePEM, req.PrivateKeyEncrypted,
+		req.AssignedIP, req.AssignedIPIPv6,
+		pq.Array(req.PushRoutes), pq.Array(req.IRoute), req.PushReset, req.IfconfigPushNetmask, req.CCDConfig,
+		id,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to update OpenVPN client: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return nil, fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+
+	return r.GetByID(ctx, id)
+}
+
+// Delete deletes an OpenVPN client by ID
+func (r *OpenVPNClientsRepository) Delete(ctx context.Context, id int) error {
+	result, err := r.db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete OpenVPN client: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+	return nil
+}
+
+// RevokeClient revokes a client's certificate
+func (r *OpenVPNClientsRepository) RevokeClient(ctx context.Context, id int, reason string) error {
+	query := `
+		UPDATE openvpn_clients SET
+			certificate_revoked = TRUE,
+			certificate_revoked_at = NOW(),
+			certificate_revoked_reason = $1,
+			is_connected = FALSE,
+			updated_at = NOW()
+		WHERE id = $2
+	`
+
+	result, err := r.db.ExecContext(ctx, query, reason, id)
+	if err != nil {
+		return fmt.Errorf("failed to revoke client: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+	return nil
+}
+
+// UnrevokeClient unrevolves a client's certificate
+func (r *OpenVPNClientsRepository) UnrevokeClient(ctx context.Context, id int) error {
+	query := `
+		UPDATE openvpn_clients SET
+			certificate_revoked = FALSE,
+			certificate_revoked_at = NULL,
+			certificate_revoked_reason = NULL,
+			updated_at = NOW()
+		WHERE id = $1
+	`
+
+	result, err := r.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to unrevoke client: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+	return nil
+}
+
+// UpdateCertificate updates the certificate information for a client
+func (r *OpenVPNClientsRepository) UpdateCertificate(ctx context.Context, id int, req *UpdateCertificateRequest) error {
+	query := `
+		UPDATE openvpn_clients SET
+			certificate_pem = $1, private_key_encrypted = $2,
+			certificate_cn = $3, certificate_serial = $4, certificate_fingerprint = $5,
+			certificate_issued_at = $6, certificate_expires_at = $7,
+			certificate_revoked = FALSE, certificate_revoked_at = NULL,
+			certificate_revoked_reason = NULL, updated_at = NOW()
+		WHERE id = $8
+	`
+
+	result, err := r.db.ExecContext(ctx, query,
+		req.CertificatePEM, req.PrivateKeyEncrypted, req.CertificateCN,
+		req.CertificateSerial, req.Fingerprint, req.IssuedAt, req.ExpiresAt, id)
+	if err != nil {
+		return fmt.Errorf("failed to update certificate: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+	return nil
+}
+
+// UpdateConnectionStatus updates the connection status from management interface
+func (r *OpenVPNClientsRepository) UpdateConnectionStatus(ctx context.Context, id int, status *ConnectionStatusUpdate) error {
+	query := `
+		UPDATE openvpn_clients SET
+			is_connected = $1, real_address = $2, virtual_address = $3,
+			bytes_received = $4, bytes_sent = $5, connected_since = $6,
+			last_ref = NOW(), updated_at = NOW()
+		WHERE id = $7
+	`
+
+	result, err := r.db.ExecContext(ctx, query,
+		status.IsConnected, status.RealAddress, status.VirtualAddress,
+		status.BytesReceived, status.BytesSent, status.ConnectedSince, id)
+	if err != nil {
+		return fmt.Errorf("failed to update connection status: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+	return nil
+}
+
+// UpdateConnectionStatusByCommonName updates connection status by CN
+func (r *OpenVPNClientsRepository) UpdateConnectionStatusByCommonName(ctx context.Context, interfaceID int, commonName string, status *ConnectionStatusUpdate) error {
+	query := `
+		UPDATE openvpn_clients SET
+			is_connected = $1, real_address = $2, virtual_address = $3,
+			bytes_received = $4, bytes_sent = $5, connected_since = $6,
+			last_ref = NOW(), updated_at = NOW()
+		WHERE interface_id = $7 AND certificate_cn = $8
+	`
+
+	result, err := r.db.ExecContext(ctx, query,
+		status.IsConnected, status.RealAddress, status.VirtualAddress,
+		status.BytesReceived, status.BytesSent, status.ConnectedSince, interfaceID, commonName)
+	if err != nil {
+		return fmt.Errorf("failed to update connection status by CN: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("client with CN %s not found on interface %d", commonName, interfaceID)
+	}
+	return nil
+}
+
+// DisconnectAllClients marks all clients on an interface as disconnected
+func (r *OpenVPNClientsRepository) DisconnectAllClients(ctx context.Context, interfaceID int) error {
+	query := `
+		UPDATE openvpn_clients SET is_connected = FALSE, updated_at = NOW()
+		WHERE interface_id = $1 AND is_connected = TRUE
+	`
+	_, err := r.db.ExecContext(ctx, query, interfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to disconnect all clients: %w", err)
+	}
+	return nil
+}
+
+// GetClientCount returns the count of clients for an interface
+func (r *OpenVPNClientsRepository) GetClientCount(ctx context.Context, interfaceID int) (total int, connected int, err error) {
+	query := `
+		SELECT
+			COUNT(*) AS total,
+			COUNT(*) FILTER (WHERE is_connected = TRUE) AS connected
+		FROM openvpn_clients WHERE interface_id = $1
+	`
+
+	err = r.db.QueryRowContext(ctx, query, interfaceID).Scan(&total, &connected)
+	if err != nil {
+		return 0, 0, fmt.Errorf("failed to get client count: %w", err)
+	}
+	return total, connected, nil
+}
+
+// handleClientError handles PostgreSQL errors for client operations
+func handleClientError(err error, name string) error {
+	if pqErr, ok := err.(*pq.Error); ok {
+		if pqErr.Code == "23505" && pqErr.Constraint == "openvpn_clients_interface_name_unique" {
+			return fmt.Errorf("client %s already exists on this interface", name)
+		}
+		if pqErr.Code == "23503" {
+			return fmt.Errorf("referenced interface does not exist")
+		}
+		if pqErr.Code == "23514" {
+			return fmt.Errorf("invalid value for constrained field: %s", pqErr.Constraint)
+		}
+	}
+	return fmt.Errorf("failed to create OpenVPN client: %w", err)
+}
+
+// scanClient scans a single row into an OpenVPNClient struct
+func (r *OpenVPNClientsRepository) scanClient(row *sql.Row) (*OpenVPNClient, error) {
+	var client OpenVPNClient
+	var pushRoutes, iroute pq.StringArray
+
+	err := row.Scan(
+		&client.ID, &client.InterfaceID, &client.ClientName, &client.ClientType, &client.UserID,
+		&client.CertificateCN, &client.CertificateSerial, &client.CertificateFingerprint,
+		&client.CertificateIssuedAt, &client.CertificateExpiresAt, &client.CertificateRevoked,
+		&client.CertificateRevokedAt, &client.CertificateRevokedReason,
+		&client.CertificatePEM, &client.PrivateKeyEncrypted,
+		&client.AssignedIP, &client.AssignedIPIPv6,
+		&pushRoutes, &iroute, &client.PushReset, &client.IfconfigPushNetmask, &client.CCDConfig,
+		&client.ConnectedSince, &client.RealAddress, &client.VirtualAddress, &client.VirtualAddressIPv6,
+		&client.BytesReceived, &client.BytesSent, &client.IsConnected, &client.LastRef,
+		&client.OpenVPNClientID, &client.OpenVPNPeerID,
+		&client.CreatedAt, &client.UpdatedAt,
+		&client.InterfaceName, &client.AgentID, &client.UserEmail,
+	)
+
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("OpenVPN client not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan client: %w", err)
+	}
+
+	client.PushRoutes = []string(pushRoutes)
+	client.IRoute = []string(iroute)
+
+	return &client, nil
+}
+
+// scanClients scans multiple rows into a slice of OpenVPNClient structs
+func (r *OpenVPNClientsRepository) scanClients(rows *sql.Rows) ([]OpenVPNClient, error) {
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
+
+	var clients []OpenVPNClient
+	for rows.Next() {
+		var client OpenVPNClient
+		var pushRoutes, iroute pq.StringArray
+
+		err := rows.Scan(
+			&client.ID, &client.InterfaceID, &client.ClientName, &client.ClientType, &client.UserID,
+			&client.CertificateCN, &client.CertificateSerial, &client.CertificateFingerprint,
+			&client.CertificateIssuedAt, &client.CertificateExpiresAt, &client.CertificateRevoked,
+			&client.CertificateRevokedAt, &client.CertificateRevokedReason,
+			&client.CertificatePEM, &client.PrivateKeyEncrypted,
+			&client.AssignedIP, &client.AssignedIPIPv6,
+			&pushRoutes, &iroute, &client.PushReset, &client.IfconfigPushNetmask, &client.CCDConfig,
+			&client.ConnectedSince, &client.RealAddress, &client.VirtualAddress, &client.VirtualAddressIPv6,
+			&client.BytesReceived, &client.BytesSent, &client.IsConnected, &client.LastRef,
+			&client.OpenVPNClientID, &client.OpenVPNPeerID,
+			&client.CreatedAt, &client.UpdatedAt,
+			&client.InterfaceName, &client.AgentID, &client.UserEmail,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan client row: %w", err)
+		}
+
+		client.PushRoutes = []string(pushRoutes)
+		client.IRoute = []string(iroute)
+
+		clients = append(clients, client)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating client rows: %w", err)
+	}
+
+	return clients, nil
+}

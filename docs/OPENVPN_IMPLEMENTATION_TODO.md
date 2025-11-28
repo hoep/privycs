@@ -198,124 +198,155 @@
 
 ---
 
-## Phase 2: Gateway Repository Layer
+## Phase 2: Gateway Repository Layer [COMPLETED]
 
-### 2.1 OpenVPN Interfaces Repository
+### 2.1 OpenVPN Interfaces Repository [COMPLETED]
 
 **File:** `cmd/gateway/openvpn_interfaces_repository.go`
 
 ```
-TODO-2.1.1: Create OpenVPNInterfacesRepository struct
+[x] TODO-2.1.1: Create OpenVPNInterfacesRepository struct
 - getDB func() *sql.DB
 
-TODO-2.1.2: Implement Create(ctx, interface) error
+[x] TODO-2.1.2: Implement Create(ctx, interface) error
 - INSERT with parameterized query
 - Encrypt server_key before storage
 - Return created ID
 
-TODO-2.1.3: Implement GetByID(ctx, id) (*OpenVPNInterface, error)
+[x] TODO-2.1.3: Implement GetByID(ctx, id) (*OpenVPNInterface, error)
 - SELECT with JOIN to get CA info
 - Decrypt sensitive fields
 
-TODO-2.1.4: Implement GetByAgentID(ctx, agentID) ([]OpenVPNInterface, error)
+[x] TODO-2.1.4: Implement GetByAgentID(ctx, agentID) ([]OpenVPNInterface, error)
 - List all interfaces for agent
 - Include client counts (subquery)
 
-TODO-2.1.5: Implement GetAll(ctx, filters) ([]OpenVPNInterface, error)
+[x] TODO-2.1.5: Implement GetAll(ctx, filters) ([]OpenVPNInterface, error)
 - Support filters: agent_id, status, type
 - Pagination support
 
-TODO-2.1.6: Implement Update(ctx, id, data) error
+[x] TODO-2.1.6: Implement Update(ctx, id, data) error
 - Partial update support
 - Re-encrypt keys if changed
 
-TODO-2.1.7: Implement Delete(ctx, id) error
+[x] TODO-2.1.7: Implement Delete(ctx, id) error
 - CASCADE handles clients
 - Return error if not found
 
-TODO-2.1.8: Implement UpdateStatus(ctx, id, status, pid) error
+[x] TODO-2.1.8: Implement UpdateStatus(ctx, id, status, pid) error
 - Quick status update from agent events
 
-TODO-2.1.9: Implement GetByName(ctx, agentID, name) (*OpenVPNInterface, error)
+[x] TODO-2.1.9: Implement GetByName(ctx, agentID, name) (*OpenVPNInterface, error)
 - Lookup by name for duplicate checks
+
+[x] BONUS: Implemented additional methods:
+- UpdateConfigFilePath(ctx, id, configPath) error
+- SetAutostart(ctx, id, autostart) error
+- SetSystemdEnabled(ctx, id, enabled) error
+- GetAutostartInterfaces(ctx, agentID) ([]OpenVPNInterface, error)
+- GetActiveInterfaces(ctx, agentID) ([]OpenVPNInterface, error)
 ```
 
 **Compliance:** Parameterized queries, encryption for keys, proper error handling
 
 ---
 
-### 2.2 OpenVPN Clients Repository
+### 2.2 OpenVPN Clients Repository [COMPLETED]
 
 **File:** `cmd/gateway/openvpn_clients_repository.go`
 
 ```
-TODO-2.2.1: Create OpenVPNClientsRepository struct
+[x] TODO-2.2.1: Create OpenVPNClientsRepository struct
 
-TODO-2.2.2: Implement Create(ctx, client) error
+[x] TODO-2.2.2: Implement Create(ctx, client) error
 - INSERT with interface_id FK validation
 - Encrypt private_key before storage
 
-TODO-2.2.3: Implement GetByID(ctx, id) (*OpenVPNClient, error)
+[x] TODO-2.2.3: Implement GetByID(ctx, id) (*OpenVPNClient, error)
 - Include interface info via JOIN
 
-TODO-2.2.4: Implement GetByInterfaceID(ctx, interfaceID) ([]OpenVPNClient, error)
+[x] TODO-2.2.4: Implement GetByInterfaceID(ctx, interfaceID) ([]OpenVPNClient, error)
 - List all clients for interface
 - Order by client_name
 
-TODO-2.2.5: Implement GetByUserID(ctx, userID) ([]OpenVPNClient, error)
+[x] TODO-2.2.5: Implement GetByUserID(ctx, userID) ([]OpenVPNClient, error)
 - List all clients assigned to user
 - Include interface info
 
-TODO-2.2.6: Implement GetByCommonName(ctx, interfaceID, cn) (*OpenVPNClient, error)
+[x] TODO-2.2.6: Implement GetByCommonName(ctx, interfaceID, cn) (*OpenVPNClient, error)
 - Lookup by certificate CN
 
-TODO-2.2.7: Implement Update(ctx, id, data) error
+[x] TODO-2.2.7: Implement Update(ctx, id, data) error
 - Partial update support
 
-TODO-2.2.8: Implement UpdateConnectionState(ctx, cn, state) error
+[x] TODO-2.2.8: Implement UpdateConnectionState(ctx, cn, state) error
 - Batch-friendly connection updates
 - Used by metrics collector
 
-TODO-2.2.9: Implement Delete(ctx, id) error
+[x] TODO-2.2.9: Implement Delete(ctx, id) error
 - Soft delete (mark revoked) option
 
-TODO-2.2.10: Implement BulkUpdateConnectionState(ctx, interfaceID, states) error
+[x] TODO-2.2.10: Implement BulkUpdateConnectionState(ctx, interfaceID, states) error
 - Efficient bulk update from status polling
+
+[x] BONUS: Implemented additional methods:
+- GetByName(ctx, interfaceID, clientName) (*OpenVPNClient, error)
+- RevokeClient(ctx, id, reason) error
+- UnrevokeClient(ctx, id) error
+- UpdateCertificate(ctx, id, certPEM, keyEncrypted, cn, serial, fingerprint, issuedAt, expiresAt) error
+- GetRevokedClients(ctx, interfaceID) ([]OpenVPNClient, error)
+- GetExpiringCertificates(ctx, withinDays) ([]OpenVPNClient, error)
+- UpdateConnectionStatusByCommonName(ctx, interfaceID, cn, ...) error
+- DisconnectAllClients(ctx, interfaceID) error
+- GetConnectedClients(ctx, interfaceID) ([]OpenVPNClient, error)
+- GetClientCount(ctx, interfaceID) (total, connected int, err error)
 ```
 
 **Compliance:** FK validation, bulk operations, encryption
 
 ---
 
-### 2.3 OpenVPN CA Repository
+### 2.3 OpenVPN CA Repository [COMPLETED]
 
 **File:** `cmd/gateway/openvpn_ca_repository.go`
 
 ```
-TODO-2.3.1: Create OpenVPNCARepository struct
+[x] TODO-2.3.1: Create OpenVPNCARepository struct
 
-TODO-2.3.2: Implement Create(ctx, ca) error
+[x] TODO-2.3.2: Implement Create(ctx, ca) error
 - Store encrypted CA key
 - Initialize serial counter
 
-TODO-2.3.3: Implement GetByID(ctx, id) (*OpenVPNCA, error)
+[x] TODO-2.3.3: Implement GetByID(ctx, id) (*OpenVPNCA, error)
 - Decrypt CA key for operations
 
-TODO-2.3.4: Implement GetByAgentID(ctx, agentID) ([]OpenVPNCA, error)
+[x] TODO-2.3.4: Implement GetByAgentID(ctx, agentID) ([]OpenVPNCA, error)
 - List CAs for agent
 
-TODO-2.3.5: Implement IncrementSerial(ctx, id) (int, error)
+[x] TODO-2.3.5: Implement IncrementSerial(ctx, id) (int, error)
 - Atomic serial increment
 - Return new serial
 
-TODO-2.3.6: Implement UpdateCRL(ctx, id, crl) error
+[x] TODO-2.3.6: Implement UpdateCRL(ctx, id, crl) error
 - Update CRL after revocation
 
-TODO-2.3.7: Implement Delete(ctx, id) error
+[x] TODO-2.3.7: Implement Delete(ctx, id) error
 - Check no interfaces reference this CA
+
+[x] BONUS: Implemented additional methods:
+- GetByIDPublic(ctx, id) (*OpenVPNCAPublic, error) - Safe for API responses
+- GetByAgentIDPublic(ctx, agentID) ([]OpenVPNCAPublic, error)
+- GetAll(ctx, filters) ([]OpenVPNCA, int, error)
+- GetAllPublic(ctx, filters) ([]OpenVPNCAPublic, int, error)
+- GetByName(ctx, agentID, name) (*OpenVPNCA, error)
+- Update(ctx, id, req) (*OpenVPNCA, error)
+- GetCRL(ctx, id) (crl, updatedAt, nextUpdate, error)
+- GetCAsWithExpiredCRL(ctx) ([]OpenVPNCA, error)
+- GetSerial(ctx, id) (int, error)
+- ToPublic() method on OpenVPNCA struct
 ```
 
-**Compliance:** Atomic operations, CA key encryption
+**Compliance:** Atomic operations, CA key encryption, Public structs for API safety
 
 ---
 
