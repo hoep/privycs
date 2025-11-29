@@ -103,6 +103,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// New simplified overlay provider API
 	simplifiedOverlayAPI := NewSimplifiedOverlayProviderAPI(g)
 	simplifiedOverlayAPI.RegisterRoutes(router, authMiddleware)
+
+	// OpenVPN management API (Phase 3 complete)
+	g.registerOpenVPNRoutes(router)
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups
@@ -120,4 +123,5 @@ func logRegisteredEndpoints() {
 	log.Println("Command Tracking API endpoints registered (Enterprise C&C)")
 	log.Println("Overlay Provider API endpoints registered (Multi-Hop VPN)")
 	log.Println("Overlay Client Routing API endpoints registered (Policy-Based Routing)")
+	log.Println("OpenVPN API endpoints registered (37 endpoints - Interface/Client/PKI/Analytics)")
 }

@@ -120,6 +120,22 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent completed command execution (Enterprise C&C)
 		logger.Debug("Received command_complete from agent %s", agent.ID)
 		g.handleCommandComplete(agent, msg)
+	case "openvpn_status_update":
+		// Agent sends OpenVPN interface status updates
+		logger.Debug("Received openvpn_status_update from agent %s", agent.ID)
+		g.handleOpenVPNStatusUpdate(agent, msg)
+	case "openvpn_client_connect":
+		// Agent sends OpenVPN client connection event
+		logger.Debug("Received openvpn_client_connect from agent %s", agent.ID)
+		g.handleOpenVPNClientConnect(agent, msg)
+	case "openvpn_client_disconnect":
+		// Agent sends OpenVPN client disconnection event
+		logger.Debug("Received openvpn_client_disconnect from agent %s", agent.ID)
+		g.handleOpenVPNClientDisconnect(agent, msg)
+	case "openvpn_client_stats":
+		// Agent sends OpenVPN client traffic statistics
+		logger.Debug("Received openvpn_client_stats from agent %s", agent.ID)
+		g.handleOpenVPNClientStats(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

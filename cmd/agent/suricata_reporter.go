@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -240,12 +242,45 @@ func (r *SuricataReporter) tailEVELog() error {
 
 // processEVEEntry parses and processes a single EVE JSON entry
 func (r *SuricataReporter) processEVEEntry(line string) {
-	var entry map[string]interface{}
-	if err := json.Unmarshal([]byte(line), &entry); err != nil {
-		logger.Error("Failed to parse EVE entry: %v", err)
+	// Skip empty lines
+	line = strings.TrimSpace(line)
+	if line == "" {
 		return
 	}
 
+	// Handle multiple JSON objects on one line (separated by newlines in the original file)
+	// Split by common JSON object boundaries if line contains multiple objects
+	decoder := json.NewDecoder(strings.NewReader(line))
+
+	for {
+		var entry map[string]interface{}
+		if err := decoder.Decode(&entry); err != nil {
+			if err == io.EOF {
+				// Normal end of line
+				return
+			}
+			// Log parse errors but don't spam - only log first 10 chars of bad line
+			linePreview := line
+			if len(linePreview) > 100 {
+				linePreview = linePreview[:100] + "..."
+			}
+			logger.Debug("Failed to parse EVE entry (preview: %s): %v", linePreview, err)
+			return
+		}
+
+		// Process this JSON object
+		r.processParsedEntry(entry)
+
+		// Check if there's more JSON on this line
+		// If decoder has no more, break
+		if !decoder.More() {
+			break
+		}
+	}
+}
+
+// processParsedEntry processes a single parsed EVE JSON entry
+func (r *SuricataReporter) processParsedEntry(entry map[string]interface{}) {
 	// Get event type
 	eventType, ok := entry["event_type"].(string)
 	if !ok {
