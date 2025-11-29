@@ -136,6 +136,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent sends OpenVPN client traffic statistics
 		logger.Debug("Received openvpn_client_stats from agent %s", agent.ID)
 		g.handleOpenVPNClientStats(agent, msg)
+	case "agent_request":
+		// Agent sends various requests (overlay sync, etc.)
+		logger.Debug("Received agent_request from agent %s", agent.ID)
+		g.handleAgentRequest(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

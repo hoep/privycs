@@ -322,10 +322,20 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName) // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("wg-quick up failed: %w (output: %s)", err, string(output))
+		// Check if error is because interface already exists (after reboot/restart)
+		if !strings.Contains(string(output), "already exists") {
+			return fmt.Errorf("wg-quick up failed: %w (output: %s)", err, string(output))
+		}
+		logger.Info("WireGuard %s already running in namespace %s", interfaceName, namespace)
+	} else {
+		logger.Info("Started WireGuard %s in namespace %s", interfaceName, namespace)
 	}
 
-	logger.Info("Started WireGuard %s in namespace %s", interfaceName, namespace)
+	// Add NAT MASQUERADE for WireGuard traffic inside namespace
+	// This enables internet connectivity for traffic routed through this overlay exit point
+	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
+	natCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", interfaceName, "-j", "MASQUERADE") // #nosec G204
+	_ = natCmd.Run()                                                                                                                                        // Ignore error if rule already exists
 
 	// Add endpoint route AFTER WireGuard starts (wg-quick sets default route via WG)
 	_ = w.addEndpointRouteInNamespace(namespace, interfaceName)

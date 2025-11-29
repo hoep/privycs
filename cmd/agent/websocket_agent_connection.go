@@ -53,11 +53,14 @@ func (w *WebSocketAgent) connect() error {
 		HandshakeTimeout: 10 * time.Second,
 	}
 
-	logger.Info("connect() - Dialing WebSocket...")
+	logger.Info("connect() - Dialing WebSocket... (timeout: 10s)")
 	// Connect to gateway
+	dialStart := time.Now()
 	conn, _, err := dialer.Dial(u.String(), nil)
+	dialDuration := time.Since(dialStart)
+	logger.Info("connect() - Dial completed in %v", dialDuration)
 	if err != nil {
-		logger.Info("connect() FAILED - Dial error: %v", err)
+		logger.Info("connect() FAILED - Dial error after %v: %v", dialDuration, err)
 		return fmt.Errorf("failed to connect to gateway: %w", err)
 	}
 
@@ -103,6 +106,10 @@ func (w *WebSocketAgent) connect() error {
 	logger.Info("DEBUG: connect() - Sending route discovery...")
 	// Send route discovery to Gateway (discover existing kernel routes)
 	go w.discoverAndSendRoutes()
+
+	logger.Info("DEBUG: connect() - Syncing overlay client routing...")
+	// Sync overlay client routing for already-connected peers
+	go w.syncOverlayClientRouting()
 
 	logger.Info("DEBUG: connect() COMPLETED successfully")
 	return nil
@@ -210,6 +217,23 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleLogConfigUpdate(msg)
 		case "autostart_overlay_peers_response":
 			w.handleAutostartOverlayPeersResponse(msg)
+		// OpenVPN Interface Management Commands
+		case "openvpn_create_interface":
+			w.handleOpenvpnCreateInterface(msg)
+		case "openvpn_update_interface":
+			w.handleOpenvpnUpdateInterface(msg)
+		case "openvpn_delete_interface":
+			w.handleOpenvpnDeleteInterface(msg)
+		case "openvpn_start":
+			w.handleOpenvpnStart(msg)
+		case "openvpn_stop":
+			w.handleOpenvpnStop(msg)
+		case "openvpn_restart":
+			w.handleOpenvpnRestart(msg)
+		case "openvpn_reload":
+			w.handleOpenvpnReload(msg)
+		case "openvpn_status":
+			w.handleOpenvpnStatus(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}
@@ -238,9 +262,12 @@ func (w *WebSocketAgent) connectionManager() {
 	ticker := time.NewTicker(w.config.ReconnectInterval)
 	defer ticker.Stop()
 
+	logger.Info("DEBUG: connectionManager STARTED with interval: %v", w.config.ReconnectInterval)
+
 	for {
 		select {
 		case <-w.reconnectCh:
+			logger.Info("DEBUG: connectionManager - received reconnectCh signal")
 			// CRITICAL: Check if shutting down FIRST before attempting reconnect
 			select {
 			case <-w.stopCh:
@@ -281,6 +308,7 @@ func (w *WebSocketAgent) connectionManager() {
 			}
 
 		case <-ticker.C:
+			logger.Info("DEBUG: connectionManager - ticker fired")
 			// CRITICAL: Check if shutting down FIRST before periodic check
 			select {
 			case <-w.stopCh:
@@ -295,6 +323,8 @@ func (w *WebSocketAgent) connectionManager() {
 			w.mutex.RLock()
 			connectionExists := w.conn != nil
 			w.mutex.RUnlock()
+
+			logger.Info("DEBUG: connectionManager - periodic check: conn exists = %v", connectionExists)
 
 			if !connectionExists {
 				logger.Info("DEBUG: Connection check: no connection object, attempting to reconnect...")
@@ -466,5 +496,70 @@ func (w *WebSocketAgent) sendHomeNetUpdateResponse(requestID string, success boo
 		logger.Error("Failed to send HOME_NET update response to gateway: %v", err)
 	} else {
 		logger.Debug("HOME_NET update response sent to gateway: success=%v", success)
+	}
+}
+
+// OpenVPN Interface Management Handlers
+func (w *WebSocketAgent) handleOpenvpnCreateInterface(msg GatewayMessage) {
+	logger.Info("Received OpenVPN create interface request from gateway")
+	result := w.createOpenVPNInterfaceCommand(msg.Data)
+	if !result.Success {
+		logger.Error("OpenVPN create interface failed: %s", result.Error)
+	}
+}
+
+func (w *WebSocketAgent) handleOpenvpnUpdateInterface(msg GatewayMessage) {
+	logger.Info("Received OpenVPN update interface request from gateway")
+	result := w.updateOpenVPNInterfaceCommand(msg.Data)
+	if !result.Success {
+		logger.Error("OpenVPN update interface failed: %s", result.Error)
+	}
+}
+
+func (w *WebSocketAgent) handleOpenvpnDeleteInterface(msg GatewayMessage) {
+	logger.Info("Received OpenVPN delete interface request from gateway")
+	result := w.deleteOpenVPNInterfaceCommand(msg.Data)
+	if !result.Success {
+		logger.Error("OpenVPN delete interface failed: %s", result.Error)
+	}
+}
+
+func (w *WebSocketAgent) handleOpenvpnStart(msg GatewayMessage) {
+	logger.Info("Received OpenVPN start request from gateway")
+	result := w.startOpenVPNInterfaceCommand(msg.Data)
+	if !result.Success {
+		logger.Error("OpenVPN start failed: %s", result.Error)
+	}
+}
+
+func (w *WebSocketAgent) handleOpenvpnStop(msg GatewayMessage) {
+	logger.Info("Received OpenVPN stop request from gateway")
+	result := w.stopOpenVPNInterfaceCommand(msg.Data)
+	if !result.Success {
+		logger.Error("OpenVPN stop failed: %s", result.Error)
+	}
+}
+
+func (w *WebSocketAgent) handleOpenvpnRestart(msg GatewayMessage) {
+	logger.Info("Received OpenVPN restart request from gateway")
+	result := w.restartOpenVPNInterfaceCommand(msg.Data)
+	if !result.Success {
+		logger.Error("OpenVPN restart failed: %s", result.Error)
+	}
+}
+
+func (w *WebSocketAgent) handleOpenvpnReload(msg GatewayMessage) {
+	logger.Info("Received OpenVPN reload request from gateway")
+	result := w.reloadOpenVPNInterfaceCommand(msg.Data)
+	if !result.Success {
+		logger.Error("OpenVPN reload failed: %s", result.Error)
+	}
+}
+
+func (w *WebSocketAgent) handleOpenvpnStatus(msg GatewayMessage) {
+	logger.Info("Received OpenVPN status request from gateway")
+	result := w.getOpenVPNStatusCommand(msg.Data)
+	if !result.Success {
+		logger.Error("OpenVPN get status failed: %s", result.Error)
 	}
 }

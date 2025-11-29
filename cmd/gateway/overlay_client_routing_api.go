@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/logger"
@@ -593,26 +595,30 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 		return
 	}
 
-	// Get interface and peer details for the routing command
+	// Get interface, peer details, and bypass networks for the routing command
 	var interfaceName string
 	var exitNamespace string
+	var serverNetworks sql.NullString
+	var peerAllowedIP string
 
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `
 		SELECT
 			i.interface_name,
-			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name))
+			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name)),
+			cp.server_networks,
+			cp.wg_interface_ip
 		FROM wireguard_interfaces i
 		JOIN wireguard_peers cp ON cp.interface_id = i.id
 		JOIN wireguard_peers ep ON ep.id = $1
 		WHERE cp.id = $2
-	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace)
+	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &serverNetworks, &peerAllowedIP)
 
 	if err != nil {
 		logger.Error("Failed to get routing details: %v", err)
 		return
 	}
 
-	// Send WebSocket command to agent
+	// Send WebSocket command to agent for routing setup
 	cmd := map[string]interface{}{
 		"command": "setup_overlay_client_routing",
 		"args": map[string]interface{}{
@@ -625,6 +631,34 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
+
+	// Send bypass networks command immediately after routing setup
+	if serverNetworks.Valid && serverNetworks.String != "" {
+		// Parse comma-separated server_networks into array
+		networks := strings.Split(serverNetworks.String, ",")
+		var cleanNetworks []string
+		for _, network := range networks {
+			network = strings.TrimSpace(network)
+			if network != "" {
+				cleanNetworks = append(cleanNetworks, network)
+			}
+		}
+
+		if len(cleanNetworks) > 0 {
+			bypassCmd := map[string]interface{}{
+				"command": "update_peer_bypass_networks",
+				"args": map[string]interface{}{
+					"peer_id":         clientPeerID,
+					"interface_name":  interfaceName,
+					"peer_allowed_ip": peerAllowedIP,
+					"networks":        cleanNetworks,
+				},
+			}
+
+			g.sendOverlayRoutingCommand(agentID, bypassCmd)
+			logger.Info("Sent bypass networks for peer %d: %d networks", clientPeerID, len(cleanNetworks))
+		}
+	}
 }
 
 // triggerBypassNetworkUpdate sends a WebSocket command to update bypass networks

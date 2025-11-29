@@ -223,12 +223,23 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		_ = cmd.Run()
 	}
 
-	// Step 9: Start WireGuard in namespace
+	// Step 9: Start WireGuard in namespace (skip if already running)
 	// #nosec G204 -- namespace and config path are derived from validated peer name
 	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", configPath)
 	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to start WireGuard: %s", string(output))
+		// Check if error is because interface already exists (after reboot/restart)
+		if !strings.Contains(string(output), "already exists") {
+			return fmt.Errorf("failed to start WireGuard: %s", string(output))
+		}
+		logger.Info("WireGuard %s already running in namespace %s", peerName, namespace)
 	}
+
+	// Step 9.5: Add NAT MASQUERADE for WireGuard traffic inside namespace
+	// This enables internet connectivity for traffic routed through this overlay exit point
+	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
+	// #nosec G204 -- namespace and interface name are derived from validated peer name
+	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	_ = cmd.Run() // Ignore error if rule already exists
 
 	// Step 10: Add endpoint route via veth gateway AFTER WireGuard starts
 	// WireGuard with AllowedIPs=0.0.0.0/0 sets default route via WG interface

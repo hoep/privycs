@@ -138,6 +138,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		interfaces = append(interfaces, iface)
 	}
 
+	// Return array directly for frontend compatibility (v0.7.2.118 format)
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, interfaces)
 }
