@@ -147,6 +147,41 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.removeOverlayClientRoutingCommand(args)
 	case "get_overlay_client_routing_status":
 		return w.getOverlayClientRoutingStatusCommand(args)
+	// OpenVPN Interface Management Commands (Phase 4.1)
+	case "openvpn_create_interface":
+		return w.createOpenVPNInterfaceCommand(args)
+	case "openvpn_update_interface":
+		return w.updateOpenVPNInterfaceCommand(args)
+	case "openvpn_delete_interface":
+		return w.deleteOpenVPNInterfaceCommand(args)
+	case "openvpn_start":
+		return w.startOpenVPNInterfaceCommand(args)
+	case "openvpn_stop":
+		return w.stopOpenVPNInterfaceCommand(args)
+	case "openvpn_restart":
+		return w.restartOpenVPNInterfaceCommand(args)
+	case "openvpn_reload":
+		return w.reloadOpenVPNInterfaceCommand(args)
+	case "openvpn_status":
+		return w.getOpenVPNStatusCommand(args)
+	// OpenVPN Client Management Commands (Phase 4.2)
+	case "openvpn_generate_client_cert":
+		return w.generateOpenVPNClientCertCommand(args)
+	case "openvpn_update_client_ccd":
+		return w.updateOpenVPNClientCCDCommand(args)
+	case "openvpn_revoke_client":
+		return w.revokeOpenVPNClientCommand(args)
+	case "openvpn_disconnect_client":
+		return w.disconnectOpenVPNClientCommand(args)
+	// OpenVPN PKI Management Commands (Phase 4.3)
+	case "openvpn_create_ca":
+		return w.createOpenVPNCACommand(args)
+	case "openvpn_generate_server_cert":
+		return w.generateOpenVPNServerCertCommand(args)
+	case "openvpn_generate_dh":
+		return w.generateOpenVPNDHCommand(args)
+	case "openvpn_generate_tls_auth":
+		return w.generateOpenVPNTLSAuthCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

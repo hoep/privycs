@@ -1,0 +1,525 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// OPENVPN COMMAND HANDLERS - PHASE 4.1
+// ============================================================================
+//
+// This file implements OpenVPN interface management commands for the Agent.
+// These commands are received via WebSocket from the Gateway and execute
+// system-level OpenVPN operations.
+//
+// Architecture Compliance:
+// - ALL database operations happen in Gateway ONLY
+// - ALL system commands happen in Agent ONLY
+// - Communication via WebSocket commands and responses
+//
+// Supported Commands:
+// - openvpn_create_interface: Create new OpenVPN server interface
+// - openvpn_update_interface: Update existing interface configuration
+// - openvpn_delete_interface: Remove interface and cleanup
+// - openvpn_start: Start OpenVPN service instance
+// - openvpn_stop: Stop OpenVPN service instance
+// - openvpn_restart: Restart OpenVPN service instance
+// - openvpn_reload: Reload configuration (SIGHUP)
+// - openvpn_status: Get interface status via management interface
+
+const (
+	openVPNServerConfigDir = "/etc/openvpn/server"
+	openVPNLogDir          = "/var/log/openvpn"
+	openVPNRunDir          = "/run/openvpn"
+)
+
+// ============================================================================
+// TODO-4.1.1: Create OpenVPN Interface
+// ============================================================================
+
+// createOpenVPNInterfaceCommand creates a new OpenVPN server interface
+func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("Creating OpenVPN interface: %s", interfaceName)
+
+	// Validate interface name (alphanumeric + underscore/hyphen only)
+	if !isValidInterfaceName(interfaceName) {
+		return &CommandResult{
+			Success: false,
+			Error:   "invalid interface name - use alphanumeric characters, underscore, or hyphen only",
+		}
+	}
+
+	// Create server config directory if needed
+	if err := os.MkdirAll(openVPNServerConfigDir, 0755); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create config directory: %v", err),
+		}
+	}
+
+	// Create CCD directory for client-specific configs
+	ccdDir := filepath.Join(openVPNServerConfigDir, interfaceName, "ccd")
+	if err := os.MkdirAll(ccdDir, 0755); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create ccd directory: %v", err),
+		}
+	}
+
+	// Generate server configuration file
+	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
+	if err := generateOpenVPNServerConfig(configPath, args); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate config: %v", err),
+		}
+	}
+
+	// Set secure permissions (root only)
+	if err := os.Chmod(configPath, 0600); err != nil {
+		logger.Warning("Failed to set config permissions: %v", err)
+	}
+
+	logger.Info("OpenVPN interface created: %s", interfaceName)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"config_path":    configPath,
+			"ccd_dir":        ccdDir,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.1.2: Update OpenVPN Interface
+// ============================================================================
+
+// updateOpenVPNInterfaceCommand updates an existing OpenVPN interface
+func (w *WebSocketAgent) updateOpenVPNInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("Updating OpenVPN interface: %s", interfaceName)
+
+	// Check if interface is running
+	wasRunning := isOpenVPNServiceRunning(interfaceName)
+
+	// Stop interface if running
+	if wasRunning {
+		if err := stopOpenVPNService(interfaceName); err != nil {
+			logger.Warning("Failed to stop interface before update: %v", err)
+		}
+	}
+
+	// Update configuration file
+	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
+	if err := generateOpenVPNServerConfig(configPath, args); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to update config: %v", err),
+		}
+	}
+
+	// Restart if was running
+	if wasRunning {
+		if err := startOpenVPNService(interfaceName); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("config updated but failed to restart: %v", err),
+			}
+		}
+	}
+
+	logger.Info("OpenVPN interface updated: %s", interfaceName)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"config_path":    configPath,
+			"restarted":      wasRunning,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.1.3: Delete OpenVPN Interface
+// ============================================================================
+
+// deleteOpenVPNInterfaceCommand deletes an OpenVPN interface
+func (w *WebSocketAgent) deleteOpenVPNInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("Deleting OpenVPN interface: %s", interfaceName)
+
+	// Stop service if running
+	if isOpenVPNServiceRunning(interfaceName) {
+		if err := stopOpenVPNService(interfaceName); err != nil {
+			logger.Warning("Failed to stop service: %v", err)
+		}
+	}
+
+	// Disable systemd service
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := exec.Command("sudo", "systemctl", "disable", serviceName)
+	if err := cmd.Run(); err != nil {
+		logger.Warning("Failed to disable service: %v", err)
+	}
+
+	// Remove config file
+	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
+	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+		logger.Warning("Failed to remove config: %v", err)
+	}
+
+	// Remove CCD directory
+	ccdDir := filepath.Join(openVPNServerConfigDir, interfaceName)
+	if err := os.RemoveAll(ccdDir); err != nil {
+		logger.Warning("Failed to remove ccd directory: %v", err)
+	}
+
+	logger.Info("OpenVPN interface deleted: %s", interfaceName)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.1.4: Start OpenVPN Interface
+// ============================================================================
+
+// startOpenVPNInterfaceCommand starts an OpenVPN interface
+func (w *WebSocketAgent) startOpenVPNInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("Starting OpenVPN interface: %s", interfaceName)
+
+	if err := startOpenVPNService(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start: %v", err),
+		}
+	}
+
+	// Get PID
+	pid := getOpenVPNServicePID(interfaceName)
+
+	logger.Info("OpenVPN interface started: %s (PID: %d)", interfaceName, pid)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"status":         "active",
+			"pid":            pid,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.1.5: Stop OpenVPN Interface
+// ============================================================================
+
+// stopOpenVPNInterfaceCommand stops an OpenVPN interface
+func (w *WebSocketAgent) stopOpenVPNInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("Stopping OpenVPN interface: %s", interfaceName)
+
+	if err := stopOpenVPNService(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to stop: %v", err),
+		}
+	}
+
+	logger.Info("OpenVPN interface stopped: %s", interfaceName)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"status":         "inactive",
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.1.6: Restart OpenVPN Interface
+// ============================================================================
+
+// restartOpenVPNInterfaceCommand restarts an OpenVPN interface
+func (w *WebSocketAgent) restartOpenVPNInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("Restarting OpenVPN interface: %s", interfaceName)
+
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := exec.Command("sudo", "systemctl", "restart", serviceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to restart: %v", err),
+		}
+	}
+
+	// Wait for service to start
+	time.Sleep(2 * time.Second)
+
+	// Get new PID
+	pid := getOpenVPNServicePID(interfaceName)
+
+	logger.Info("OpenVPN interface restarted: %s (PID: %d)", interfaceName, pid)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"status":         "active",
+			"pid":            pid,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.1.7: Reload OpenVPN Interface
+// ============================================================================
+
+// reloadOpenVPNInterfaceCommand reloads OpenVPN configuration (SIGHUP)
+func (w *WebSocketAgent) reloadOpenVPNInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("Reloading OpenVPN interface: %s", interfaceName)
+
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := exec.Command("sudo", "systemctl", "reload", serviceName)
+	if err := cmd.Run(); err != nil {
+		// If reload not supported, try kill -SIGHUP
+		pid := getOpenVPNServicePID(interfaceName)
+		if pid > 0 {
+			killCmd := exec.Command("sudo", "kill", "-SIGHUP", strconv.Itoa(pid))
+			if err := killCmd.Run(); err != nil {
+				return &CommandResult{
+					Success: false,
+					Error:   fmt.Sprintf("failed to reload: %v", err),
+				}
+			}
+		} else {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to reload: %v", err),
+			}
+		}
+	}
+
+	logger.Info("OpenVPN interface reloaded: %s", interfaceName)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.1.8: Get OpenVPN Status
+// ============================================================================
+
+// getOpenVPNStatusCommand gets OpenVPN interface status
+func (w *WebSocketAgent) getOpenVPNStatusCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Debug("Getting OpenVPN status: %s", interfaceName)
+
+	isRunning := isOpenVPNServiceRunning(interfaceName)
+	pid := getOpenVPNServicePID(interfaceName)
+
+	status := "inactive"
+	if isRunning {
+		status = "active"
+	}
+
+	// TODO Phase 4.5: Connect to management interface and get detailed status
+	// For now, return basic systemd status
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"status":         status,
+			"pid":            pid,
+			"running":        isRunning,
+		},
+	}
+}
+
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+// isValidInterfaceName validates interface name format
+func isValidInterfaceName(name string) bool {
+	if len(name) == 0 || len(name) > 64 {
+		return false
+	}
+	for _, c := range name {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// isOpenVPNServiceRunning checks if OpenVPN service is active
+func isOpenVPNServiceRunning(interfaceName string) bool {
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := exec.Command("sudo", "systemctl", "is-active", serviceName)
+	output, _ := cmd.Output()
+	return strings.TrimSpace(string(output)) == "active"
+}
+
+// startOpenVPNService starts OpenVPN service
+func startOpenVPNService(interfaceName string) error {
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := exec.Command("sudo", "systemctl", "start", serviceName)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("systemctl start failed: %v", err)
+	}
+
+	// Wait for service to initialize
+	time.Sleep(1 * time.Second)
+
+	// Verify it started
+	if !isOpenVPNServiceRunning(interfaceName) {
+		return fmt.Errorf("service failed to start")
+	}
+
+	return nil
+}
+
+// stopOpenVPNService stops OpenVPN service
+func stopOpenVPNService(interfaceName string) error {
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := exec.Command("sudo", "systemctl", "stop", serviceName)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("systemctl stop failed: %v", err)
+	}
+
+	// Wait for clean shutdown
+	time.Sleep(1 * time.Second)
+
+	return nil
+}
+
+// getOpenVPNServicePID gets the PID of OpenVPN service
+func getOpenVPNServicePID(interfaceName string) int {
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := exec.Command("sudo", "systemctl", "show", "--property=MainPID", serviceName)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	// Parse "MainPID=12345"
+	parts := strings.Split(strings.TrimSpace(string(output)), "=")
+	if len(parts) != 2 {
+		return 0
+	}
+
+	pid, err := strconv.Atoi(parts[1])
+	if err != nil {
+		return 0
+	}
+
+	return pid
+}
+
+// generateOpenVPNServerConfig generates OpenVPN server configuration file
+func generateOpenVPNServerConfig(configPath string, args map[string]interface{}) error {
+	// Parse args into ServerConfigData struct
+	configData := ParseServerConfigFromArgs(args)
+
+	// Set default paths if not provided
+	if configData.LogFile == "" {
+		configData.LogFile = "/var/log/openvpn/openvpn.log"
+	}
+	if configData.StatusFile == "" {
+		configData.StatusFile = "/var/log/openvpn/status.log"
+	}
+	if configData.CCDDir == "" {
+		configData.CCDDir = filepath.Join(openVPNServerConfigDir, configData.InterfaceName, "ccd")
+	}
+
+	// Generate config from template
+	config, err := GenerateServerConfig(configData)
+	if err != nil {
+		return fmt.Errorf("failed to generate config: %v", err)
+	}
+
+	// Write config file
+	return os.WriteFile(configPath, []byte(config), 0600)
+}

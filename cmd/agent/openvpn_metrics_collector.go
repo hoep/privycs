@@ -1,0 +1,286 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// OPENVPN METRICS COLLECTOR - PHASE 4.6
+// ============================================================================
+//
+// This file implements periodic metrics collection from OpenVPN interfaces.
+// Collects client connection status, traffic statistics, and sends to Gateway.
+//
+// Architecture Compliance:
+// - Runs as background goroutine in Agent
+// - Collects metrics via management interface
+// - Sends metrics to Gateway via WebSocket ONLY
+// - NO direct database access
+
+// OpenVPNMetricsCollector handles periodic metrics collection
+type OpenVPNMetricsCollector struct {
+	agent         *WebSocketAgent
+	interfaces    map[string]*OpenVPNInterfaceState
+	checkInterval time.Duration
+	stopCh        chan struct{}
+	mutex         sync.RWMutex
+}
+
+// OpenVPNInterfaceState tracks interface state
+type OpenVPNInterfaceState struct {
+	Name           string
+	ManagementPort int
+	LastCheck      time.Time
+}
+
+// ============================================================================
+// TODO-4.6.1: Implement OpenVPNMetricsCollector struct
+// ============================================================================
+
+// NewOpenVPNMetricsCollector creates a new metrics collector
+func NewOpenVPNMetricsCollector(agent *WebSocketAgent) *OpenVPNMetricsCollector {
+	return &OpenVPNMetricsCollector{
+		agent:         agent,
+		interfaces:    make(map[string]*OpenVPNInterfaceState),
+		checkInterval: 30 * time.Second,
+		stopCh:        make(chan struct{}),
+	}
+}
+
+// ============================================================================
+// TODO-4.6.2: Implement Start()
+// ============================================================================
+
+// Start begins metrics collection
+func (c *OpenVPNMetricsCollector) Start() {
+	logger.Info("Starting OpenVPN metrics collector (interval: %v)", c.checkInterval)
+
+	// Discover existing interfaces on startup
+	c.discoverInterfaces()
+
+	// Start collection loop
+	go c.collectionLoop()
+}
+
+// ============================================================================
+// TODO-4.6.3: Implement Stop()
+// ============================================================================
+
+// Stop stops metrics collection
+func (c *OpenVPNMetricsCollector) Stop() {
+	logger.Info("Stopping OpenVPN metrics collector")
+	close(c.stopCh)
+}
+
+// ============================================================================
+// TODO-4.6.4: Implement collectMetrics()
+// ============================================================================
+
+// collectionLoop runs periodic metrics collection
+func (c *OpenVPNMetricsCollector) collectionLoop() {
+	ticker := time.NewTicker(c.checkInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			c.collectAllMetrics()
+		case <-c.stopCh:
+			return
+		}
+	}
+}
+
+// collectAllMetrics collects metrics from all interfaces
+func (c *OpenVPNMetricsCollector) collectAllMetrics() {
+	// Rediscover interfaces periodically
+	c.discoverInterfaces()
+
+	c.mutex.RLock()
+	interfaces := make([]*OpenVPNInterfaceState, 0, len(c.interfaces))
+	for _, iface := range c.interfaces {
+		interfaces = append(interfaces, iface)
+	}
+	c.mutex.RUnlock()
+
+	// Collect from each interface
+	for _, iface := range interfaces {
+		if err := c.collectInterfaceMetrics(iface); err != nil {
+			logger.Debug("Failed to collect metrics for %s: %v", iface.Name, err)
+		}
+	}
+}
+
+// collectInterfaceMetrics collects metrics from a single interface
+func (c *OpenVPNMetricsCollector) collectInterfaceMetrics(iface *OpenVPNInterfaceState) error {
+	// Connect to management interface
+	mgmt := NewOpenVPNManagementClient("127.0.0.1", iface.ManagementPort, "")
+	if err := mgmt.Connect(); err != nil {
+		return err
+	}
+	defer mgmt.Close()
+
+	// Get status
+	status, err := mgmt.GetStatus()
+	if err != nil {
+		return err
+	}
+
+	// Get load stats
+	loadStats, err := mgmt.GetLoadStats()
+	if err != nil {
+		logger.Debug("Failed to get load stats for %s: %v", iface.Name, err)
+		loadStats = &LoadStats{} // Use empty stats
+	}
+
+	// Send metrics to Gateway via WebSocket
+	c.sendMetrics(iface.Name, status, loadStats)
+
+	// Update last check time
+	c.mutex.Lock()
+	if state, exists := c.interfaces[iface.Name]; exists {
+		state.LastCheck = time.Now()
+	}
+	c.mutex.Unlock()
+
+	return nil
+}
+
+// ============================================================================
+// TODO-4.6.5: Implement discoverInterfaces()
+// ============================================================================
+
+// discoverInterfaces discovers active OpenVPN interfaces
+func (c *OpenVPNMetricsCollector) discoverInterfaces() {
+	// List all .conf files in /etc/openvpn/server/
+	confFiles, err := filepath.Glob(filepath.Join(openVPNServerConfigDir, "*.conf"))
+	if err != nil {
+		logger.Debug("Failed to discover OpenVPN interfaces: %v", err)
+		return
+	}
+
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	// Check each config file
+	for _, confPath := range confFiles {
+		interfaceName := strings.TrimSuffix(filepath.Base(confPath), ".conf")
+
+		// Check if service is running
+		serviceName := "openvpn-server@" + interfaceName
+		cmd := exec.Command("sudo", "systemctl", "is-active", serviceName)
+		output, _ := cmd.Output()
+
+		if strings.TrimSpace(string(output)) == "active" {
+			// Parse management port from config (default: 7505)
+			managementPort := c.parseManagementPort(confPath)
+
+			// Add or update interface
+			if _, exists := c.interfaces[interfaceName]; !exists {
+				c.interfaces[interfaceName] = &OpenVPNInterfaceState{
+					Name:           interfaceName,
+					ManagementPort: managementPort,
+					LastCheck:      time.Time{},
+				}
+				logger.Info("Discovered OpenVPN interface: %s (management port: %d)", interfaceName, managementPort)
+			}
+		} else {
+			// Remove inactive interface
+			if _, exists := c.interfaces[interfaceName]; exists {
+				delete(c.interfaces, interfaceName)
+				logger.Info("Removed inactive OpenVPN interface: %s", interfaceName)
+			}
+		}
+	}
+}
+
+// parseManagementPort extracts management port from config file
+func (c *OpenVPNMetricsCollector) parseManagementPort(confPath string) int {
+	data, err := os.ReadFile(confPath)
+	if err != nil {
+		return 7505 // Default port
+	}
+
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "management ") {
+			parts := strings.Fields(line)
+			if len(parts) >= 3 {
+				var port int
+				if _, err := fmt.Sscanf(parts[2], "%d", &port); err == nil {
+					return port
+				}
+			}
+		}
+	}
+
+	return 7505 // Default port
+}
+
+// ============================================================================
+// TODO-4.6.6: Implement sendClientMetrics()
+// ============================================================================
+
+// sendMetrics sends metrics to Gateway via WebSocket
+func (c *OpenVPNMetricsCollector) sendMetrics(interfaceName string, status *OpenVPNStatus, loadStats *LoadStats) {
+	// Build clients array
+	clients := make([]map[string]interface{}, 0, len(status.Clients))
+	for _, client := range status.Clients {
+		clients = append(clients, map[string]interface{}{
+			"common_name":      client.CommonName,
+			"real_address":     client.RealAddress,
+			"virtual_address":  client.VirtualAddress,
+			"bytes_received":   client.BytesReceived,
+			"bytes_sent":       client.BytesSent,
+			"connected_since":  client.ConnectedSince,
+		})
+	}
+
+	// Send openvpn_client_stats message to Gateway
+	c.agent.SendMessage(GatewayMessage{
+		Type: "openvpn_client_stats",
+		Data: map[string]interface{}{
+			"interface_name": interfaceName,
+			"clients":        clients,
+			"num_clients":    loadStats.NumClients,
+			"bytes_in":       loadStats.BytesIn,
+			"bytes_out":      loadStats.BytesOut,
+			"timestamp":      time.Now().Unix(),
+		},
+	})
+
+	logger.Debug("Sent OpenVPN metrics for %s: %d clients, %d bytes in, %d bytes out",
+		interfaceName, loadStats.NumClients, loadStats.BytesIn, loadStats.BytesOut)
+}
+
+// AddInterface adds an interface to monitor
+func (c *OpenVPNMetricsCollector) AddInterface(name string, managementPort int) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	c.interfaces[name] = &OpenVPNInterfaceState{
+		Name:           name,
+		ManagementPort: managementPort,
+		LastCheck:      time.Time{},
+	}
+
+	logger.Info("Added OpenVPN interface to metrics collector: %s (port: %d)", name, managementPort)
+}
+
+// RemoveInterface removes an interface from monitoring
+func (c *OpenVPNMetricsCollector) RemoveInterface(name string) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	delete(c.interfaces, name)
+	logger.Info("Removed OpenVPN interface from metrics collector: %s", name)
+}

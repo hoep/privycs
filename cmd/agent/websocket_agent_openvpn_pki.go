@@ -1,0 +1,361 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// OPENVPN PKI COMMAND HANDLERS - PHASE 4.3
+// ============================================================================
+//
+// This file implements OpenVPN PKI (Public Key Infrastructure) management
+// commands for the Agent. These commands handle CA creation, server
+// certificate generation, DH parameters, and TLS-Auth keys.
+//
+// Architecture Compliance:
+// - NO database access (Agent only generates crypto material)
+// - Returns all keys/certs to Gateway for encrypted DB storage
+// - All openssl commands execute with appropriate permissions
+// - Temporary files cleaned up after operations
+
+// ============================================================================
+// TODO-4.3.1: Create OpenVPN CA
+// ============================================================================
+
+// createOpenVPNCACommand creates a new Certificate Authority
+func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *CommandResult {
+	caName, _ := args["name"].(string)
+	keySize := 2048
+	if ks, ok := args["key_size"].(float64); ok {
+		keySize = int(ks)
+	}
+	daysValid := 3650 // 10 years default
+	if days, ok := args["days_valid"].(float64); ok {
+		daysValid = int(days)
+	}
+
+	if caName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "ca name is required",
+		}
+	}
+
+	logger.Info("Creating OpenVPN CA: %s (key_size: %d, days: %d)", caName, keySize, daysValid)
+
+	// Create temporary directory for CA generation
+	tmpDir, err := os.MkdirTemp("", "openvpn-ca-*")
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
+		}
+	}
+	defer os.RemoveAll(tmpDir)
+
+	caKeyPath := filepath.Join(tmpDir, "ca.key")
+	caCertPath := filepath.Join(tmpDir, "ca.crt")
+
+	// Extract subject fields from args (optional)
+	country := "US"
+	if c, ok := args["country"].(string); ok && c != "" {
+		country = c
+	}
+	state := "California"
+	if s, ok := args["state"].(string); ok && s != "" {
+		state = s
+	}
+	locality := "San Francisco"
+	if l, ok := args["locality"].(string); ok && l != "" {
+		locality = l
+	}
+	organization := "Privycs"
+	if o, ok := args["organization"].(string); ok && o != "" {
+		organization = o
+	}
+
+	subject := fmt.Sprintf("/C=%s/ST=%s/L=%s/O=%s/CN=%s", country, state, locality, organization, caName)
+
+	// Generate CA key
+	cmd := exec.Command("openssl", "genrsa", "-out", caKeyPath, strconv.Itoa(keySize))
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate CA key: %v", err),
+		}
+	}
+
+	// Generate self-signed CA certificate
+	cmd = exec.Command("openssl", "req", "-x509", "-new", "-nodes",
+		"-key", caKeyPath, "-sha256", "-days", strconv.Itoa(daysValid),
+		"-out", caCertPath, "-subj", subject)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate CA certificate: %v", err),
+		}
+	}
+
+	// Read generated CA cert and key
+	caCertPEM, err := os.ReadFile(caCertPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read CA cert: %v", err),
+		}
+	}
+
+	caKeyPEM, err := os.ReadFile(caKeyPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read CA key: %v", err),
+		}
+	}
+
+	logger.Info("CA created successfully: %s", caName)
+
+	// Return CA cert and key for Gateway to encrypt and store in DB
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"ca_name":   caName,
+			"ca_cert":   string(caCertPEM),
+			"ca_key":    string(caKeyPEM),
+			"key_size":  keySize,
+			"days_valid": daysValid,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.3.2: Generate OpenVPN Server Certificate
+// ============================================================================
+
+// generateOpenVPNServerCertCommand generates server certificate
+func (w *WebSocketAgent) generateOpenVPNServerCertCommand(args map[string]interface{}) *CommandResult {
+	serverName, _ := args["server_name"].(string)
+	caCert, _ := args["ca_cert"].(string)
+	caKey, _ := args["ca_key"].(string)
+
+	daysValid := 365
+	if days, ok := args["days_valid"].(float64); ok {
+		daysValid = int(days)
+	}
+
+	if serverName == "" || caCert == "" || caKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "server_name, ca_cert, and ca_key are required",
+		}
+	}
+
+	logger.Info("Generating server certificate: %s", serverName)
+
+	// Create temporary directory
+	tmpDir, err := os.MkdirTemp("", "openvpn-server-cert-*")
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
+		}
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Write CA files
+	caCertPath := filepath.Join(tmpDir, "ca.crt")
+	caKeyPath := filepath.Join(tmpDir, "ca.key")
+	if err := os.WriteFile(caCertPath, []byte(caCert), 0600); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write CA cert: %v", err),
+		}
+	}
+	if err := os.WriteFile(caKeyPath, []byte(caKey), 0600); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write CA key: %v", err),
+		}
+	}
+
+	// Generate server key
+	serverKeyPath := filepath.Join(tmpDir, "server.key")
+	cmd := exec.Command("openssl", "genrsa", "-out", serverKeyPath, "2048")
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate server key: %v", err),
+		}
+	}
+
+	// Generate server CSR
+	csrPath := filepath.Join(tmpDir, "server.csr")
+	cmd = exec.Command("openssl", "req", "-new", "-key", serverKeyPath,
+		"-out", csrPath, "-subj", fmt.Sprintf("/CN=%s", serverName))
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate server CSR: %v", err),
+		}
+	}
+
+	// Sign with CA
+	serverCertPath := filepath.Join(tmpDir, "server.crt")
+	cmd = exec.Command("openssl", "x509", "-req", "-in", csrPath,
+		"-CA", caCertPath, "-CAkey", caKeyPath,
+		"-CAcreateserial", "-out", serverCertPath,
+		"-days", strconv.Itoa(daysValid), "-sha256")
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to sign server certificate: %v", err),
+		}
+	}
+
+	// Read generated cert and key
+	serverCertPEM, err := os.ReadFile(serverCertPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read server cert: %v", err),
+		}
+	}
+
+	serverKeyPEM, err := os.ReadFile(serverKeyPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read server key: %v", err),
+		}
+	}
+
+	logger.Info("Server certificate generated: %s", serverName)
+
+	// Return server cert and key for Gateway to encrypt and store
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"server_name": serverName,
+			"server_cert": string(serverCertPEM),
+			"server_key":  string(serverKeyPEM),
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.3.3: Generate OpenVPN DH Parameters
+// ============================================================================
+
+// generateOpenVPNDHCommand generates Diffie-Hellman parameters
+func (w *WebSocketAgent) generateOpenVPNDHCommand(args map[string]interface{}) *CommandResult {
+	keySize := 2048
+	if ks, ok := args["key_size"].(float64); ok {
+		keySize = int(ks)
+	}
+
+	// Validate key size
+	if keySize != 2048 && keySize != 4096 {
+		return &CommandResult{
+			Success: false,
+			Error:   "key_size must be 2048 or 4096",
+		}
+	}
+
+	logger.Info("Generating DH parameters (size: %d) - this may take several minutes...", keySize)
+
+	// Create temporary directory
+	tmpDir, err := os.MkdirTemp("", "openvpn-dh-*")
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
+		}
+	}
+	defer os.RemoveAll(tmpDir)
+
+	dhPath := filepath.Join(tmpDir, "dh.pem")
+
+	// Generate DH parameters (this is SLOW - 30s+ for 2048-bit, minutes for 4096-bit)
+	cmd := exec.Command("openssl", "dhparam", "-out", dhPath, strconv.Itoa(keySize))
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate DH parameters: %v", err),
+		}
+	}
+
+	// Read DH parameters
+	dhPEM, err := os.ReadFile(dhPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read DH parameters: %v", err),
+		}
+	}
+
+	logger.Info("DH parameters generated successfully (size: %d)", keySize)
+
+	// Return DH parameters for Gateway to store
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"dh_params": string(dhPEM),
+			"key_size":  keySize,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.3.4: Generate OpenVPN TLS-Auth Key
+// ============================================================================
+
+// generateOpenVPNTLSAuthCommand generates TLS-Auth key
+func (w *WebSocketAgent) generateOpenVPNTLSAuthCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("Generating TLS-Auth key...")
+
+	// Create temporary directory
+	tmpDir, err := os.MkdirTemp("", "openvpn-tlsauth-*")
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create temp dir: %v", err),
+		}
+	}
+	defer os.RemoveAll(tmpDir)
+
+	taKeyPath := filepath.Join(tmpDir, "ta.key")
+
+	// Generate TLS-Auth key using openvpn --genkey
+	cmd := exec.Command("sudo", "openvpn", "--genkey", "secret", taKeyPath)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate TLS-Auth key: %v", err),
+		}
+	}
+
+	// Read TLS-Auth key
+	taKey, err := os.ReadFile(taKeyPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read TLS-Auth key: %v", err),
+		}
+	}
+
+	logger.Info("TLS-Auth key generated successfully")
+
+	// Return TLS-Auth key for Gateway to store
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"tls_auth_key": string(taKey),
+		},
+	}
+}
