@@ -158,17 +158,38 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	if req.Cipher == "" {
 		req.Cipher = "AES-256-GCM"
 	}
+	if req.InterfaceRole == "" {
+		req.InterfaceRole = "server"
+	}
 
 	// TODO: Send command to agent to create interface
 	// For now, just store in database
+
+	// Convert string to *string for ServerNetwork
+	var serverNetwork *string
+	if req.ServerNetwork != "" {
+		serverNetwork = &req.ServerNetwork
+	}
+
+	// Convert int to *int for CAID
+	var caID *int
+	if req.CAID > 0 {
+		caID = &req.CAID
+	}
 
 	dbReq := &CreateOpenVPNInterfaceRequest{
 		AgentID:       req.AgentID,
 		InterfaceName: req.InterfaceName,
 		InterfaceType: req.InterfaceType,
+		InterfaceRole: req.InterfaceRole,
 		OVPNInterfaceNetwork: OVPNInterfaceNetwork{
-			ListenPort: req.ListenPort,
-			Protocol:   req.Protocol,
+			ListenPort:    req.ListenPort,
+			Protocol:      req.Protocol,
+			ServerNetwork: serverNetwork,
+			PushDNS:       req.PushDNS,
+		},
+		OVPNInterfacePKI: OVPNInterfacePKI{
+			CAID: caID,
 		},
 	}
 
@@ -216,7 +237,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 	// Build update request
 	updateReq := &CreateOpenVPNInterfaceRequest{
-		AgentID:       existing.AgentID, // Can't change agent
+		AgentID:       existing.AgentID,       // Can't change agent
 		InterfaceName: existing.InterfaceName, // Can't change name
 		InterfaceType: req.InterfaceType,
 		InterfaceRole: req.InterfaceRole,

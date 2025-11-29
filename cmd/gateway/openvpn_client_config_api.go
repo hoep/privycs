@@ -134,20 +134,20 @@ func (g *Gateway) HandleGetUserOpenVPNConfig(w http.ResponseWriter, r *http.Requ
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	clients, err := repo.GetByUserID(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get clients for user %d: %v", userID, err)
+		log.Printf("ERROR: Failed to get clients for user %s: %v", userID, err)
 		http.Error(w, "Failed to retrieve client configurations", http.StatusInternalServerError)
 		return
 	}
 
 	type UserConfigResponse struct {
-		ClientID          int    `json:"client_id"`
-		ClientName        string `json:"client_name"`
-		InterfaceID       int    `json:"interface_id"`
-		InterfaceName     string `json:"interface_name"`
-		IsConnected       bool   `json:"is_connected"`
-		CertificateRevoked bool  `json:"certificate_revoked"`
-		CanDownload       bool   `json:"can_download"`
-		AssignedIP        string `json:"assigned_ip,omitempty"`
+		ClientID           int    `json:"client_id"`
+		ClientName         string `json:"client_name"`
+		InterfaceID        int    `json:"interface_id"`
+		InterfaceName      string `json:"interface_name"`
+		IsConnected        bool   `json:"is_connected"`
+		CertificateRevoked bool   `json:"certificate_revoked"`
+		CanDownload        bool   `json:"can_download"`
+		AssignedIP         string `json:"assigned_ip,omitempty"`
 	}
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
@@ -161,13 +161,13 @@ func (g *Gateway) HandleGetUserOpenVPNConfig(w http.ResponseWriter, r *http.Requ
 		}
 
 		config := UserConfigResponse{
-			ClientID:          client.ID,
-			ClientName:        client.ClientName,
-			InterfaceID:       client.InterfaceID,
-			InterfaceName:     iface.InterfaceName,
-			IsConnected:       client.IsConnected,
+			ClientID:           client.ID,
+			ClientName:         client.ClientName,
+			InterfaceID:        client.InterfaceID,
+			InterfaceName:      iface.InterfaceName,
+			IsConnected:        client.IsConnected,
 			CertificateRevoked: client.CertificateRevoked,
-			CanDownload:       !client.CertificateRevoked,
+			CanDownload:        !client.CertificateRevoked,
 		}
 
 		if client.AssignedIP != nil {

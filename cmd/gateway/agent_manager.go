@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -226,12 +227,47 @@ func (g *Gateway) SendCommandToAgent(agentID string, command map[string]interfac
 // GetConnectedAgents returns list of connected agents
 func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	g.agentsMutex.RLock()
-	defer g.agentsMutex.RUnlock()
+	agentIDs := make([]string, 0, len(g.agents))
+	agentMap := make(map[string]*AgentConnection)
+	for id, agent := range g.agents {
+		agentIDs = append(agentIDs, id)
+		agentMap[id] = agent
+	}
+	g.agentsMutex.RUnlock()
 
 	// GetConnectedAgents called
+	db := g.dbManager.GetDB()
 
-	agents := make([]map[string]interface{}, 0, len(g.agents))
-	for _, agent := range g.agents {
+	agents := make([]map[string]interface{}, 0, len(agentIDs))
+	for _, agentID := range agentIDs {
+		agent := agentMap[agentID]
+
+		// Load DNS servers from agent_configurations table
+		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
+		err := db.QueryRow(`
+			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary
+			FROM agent_configurations
+			WHERE agent_id = $1`,
+			agentID,
+		).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary)
+
+		// Build DNS servers string (comma-separated)
+		dnsServers := ""
+		if err == nil {
+			if dnsIPv4Primary.Valid && dnsIPv4Primary.String != "" {
+				dnsServers = dnsIPv4Primary.String
+				if dnsIPv4Secondary.Valid && dnsIPv4Secondary.String != "" {
+					dnsServers += ", " + dnsIPv4Secondary.String
+				}
+			}
+		}
+
+		// Determine connection status
+		status := "disconnected"
+		if agent.Authenticated {
+			status = "connected"
+		}
+
 		agents = append(agents, map[string]interface{}{
 			"id":              agent.ID,
 			"location":        agent.Location,
@@ -244,6 +280,8 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 			"hostname":        agent.Hostname,
 			"version":         agent.Version,
 			"build_number":    agent.BuildNumber,
+			"status":          status,
+			"dns_servers":     dnsServers,
 		})
 	}
 	// Returning connected agents

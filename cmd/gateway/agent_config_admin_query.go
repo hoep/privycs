@@ -160,15 +160,18 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	var ac AgentConfiguration
 	var lastSeen sql.NullTime
 	var agentPublicIP, agentHostname, publicIPv4, publicIPv6, publicFQDN, endpointPref sql.NullString
+	var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
 	err := db.QueryRow(`
 		SELECT id, agent_id, agent_hostname, agent_public_ip,
 		       public_ipv4, public_ipv6, public_fqdn, endpoint_preference,
+		       dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary,
 		       global_version, drift_policy, last_seen, status, created_at, updated_at
 		FROM agent_configurations
 		WHERE agent_id = $1`, agentID,
 	).Scan(
 		&ac.ID, &ac.AgentID, &agentHostname, &agentPublicIP,
 		&publicIPv4, &publicIPv6, &publicFQDN, &endpointPref,
+		&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary,
 		&ac.GlobalVersion, &ac.DriftPolicy, &lastSeen, &ac.Status,
 		&ac.CreatedAt, &ac.UpdatedAt,
 	)
@@ -201,6 +204,18 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if endpointPref.Valid {
 		ac.EndpointPreference = endpointPref.String
+	}
+	if dnsIPv4Primary.Valid {
+		ac.DNSIPv4Primary = dnsIPv4Primary.String
+	}
+	if dnsIPv4Secondary.Valid {
+		ac.DNSIPv4Secondary = dnsIPv4Secondary.String
+	}
+	if dnsIPv6Primary.Valid {
+		ac.DNSIPv6Primary = dnsIPv6Primary.String
+	}
+	if dnsIPv6Secondary.Valid {
+		ac.DNSIPv6Secondary = dnsIPv6Secondary.String
 	}
 	if lastSeen.Valid {
 		ac.LastSeen = lastSeen.Time

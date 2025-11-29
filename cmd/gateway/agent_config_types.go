@@ -15,6 +15,10 @@ type AgentConfiguration struct {
 	PublicIPv6         string    `json:"public_ipv6"`
 	PublicFQDN         string    `json:"public_fqdn"`
 	EndpointPreference string    `json:"endpoint_preference"`
+	DNSIPv4Primary     string    `json:"dns_ipv4_primary"`
+	DNSIPv4Secondary   string    `json:"dns_ipv4_secondary"`
+	DNSIPv6Primary     string    `json:"dns_ipv6_primary"`
+	DNSIPv6Secondary   string    `json:"dns_ipv6_secondary"`
 	GlobalVersion      int       `json:"global_version"`
 	DriftPolicy        string    `json:"drift_policy"`
 	LastSeen           time.Time `json:"last_seen"`
