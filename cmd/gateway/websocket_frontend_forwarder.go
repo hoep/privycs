@@ -6,23 +6,28 @@ import (
 
 // forwardConsolidatedMetricsToFrontend forwards consolidated metrics to browser clients
 func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsData map[string]interface{}) {
-	// Forward to all connected browser clients
-	g.browserClientsMutex.RLock()
-	defer g.browserClientsMutex.RUnlock()
-
 	hasVPN := metricsData["connected_peers"] != nil || metricsData["vpn_interfaces"] != nil
 	hasSystem := metricsData["system"] != nil
-	log.Printf("[DEBUG] Forwarding metrics to %d frontend clients - VPN: %v, System: %v", len(g.browserClients), hasVPN, hasSystem)
 
+	// Copy client list quickly while holding lock
+	g.browserClientsMutex.RLock()
+	clients := make([]*BrowserClient, 0, len(g.browserClients))
 	for client := range g.browserClients {
-		// Send message to browser client via WebSocket
-		message := map[string]interface{}{
-			"type": "metrics",
-			"data": metricsData,
-		}
-		if err := client.conn.WriteJSON(message); err != nil {
-			log.Printf("Failed to send consolidated metrics to browser client: %v", err)
-		}
+		clients = append(clients, client)
+	}
+	g.browserClientsMutex.RUnlock()
+
+	log.Printf("[DEBUG] Forwarding metrics to %d frontend clients - VPN: %v, System: %v", len(clients), hasVPN, hasSystem)
+
+	// Send message to browser clients WITHOUT holding lock
+	message := map[string]interface{}{
+		"type": "metrics",
+		"data": metricsData,
+	}
+
+	for _, client := range clients {
+		// Use SendMessage which has proper mutex protection
+		client.SendMessage(message)
 	}
 }
 

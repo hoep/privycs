@@ -276,14 +276,30 @@ echo ""
 
 # STEP 2: Wait extra time for Gateway WebSocket server to be fully ready
 echo -e "${CYAN}Step 2: Ensuring Gateway WebSocket server is ready${NC}"
-echo "Waiting additional 2 seconds for WebSocket server initialization..."
-sleep 2
+echo "Waiting for Gateway HTTP server to accept connections..."
 
-# Verify Gateway is actually listening on WebSocket port
-if netstat -tlnp 2>/dev/null | grep ":8090.*LISTEN" >/dev/null; then
-    echo -e "${GREEN}Gateway is listening on port 8090${NC}"
+# Wait up to 15 seconds for Gateway to accept HTTP connections
+max_attempts=15
+attempt=0
+gateway_ready=false
+
+while [ $attempt -lt $max_attempts ]; do
+    if curl -s -f --connect-timeout 1 http://localhost:8090/health > /dev/null 2>&1; then
+        gateway_ready=true
+        echo -e "${GREEN}Gateway HTTP server is ready! (attempt $((attempt + 1))/$max_attempts)${NC}"
+        break
+    fi
+    attempt=$((attempt + 1))
+    sleep 1
+done
+
+if [ "$gateway_ready" = false ]; then
+    echo -e "${YELLOW}Gateway HTTP server not responding after ${max_attempts}s, but continuing...${NC}"
 else
-    echo -e "${YELLOW}Gateway port check failed, but continuing...${NC}"
+    # Give WebSocket handlers a moment to finish initialization
+    echo "Waiting additional 1 second for WebSocket handlers..."
+    sleep 1
+    echo -e "${GREEN}Gateway WebSocket server should be ready${NC}"
 fi
 
 echo ""

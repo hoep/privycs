@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -29,6 +30,29 @@ func (g *Gateway) handlePeerConnected(agent *AgentConnection, msg GatewayMessage
 	}
 
 	logger.Info("Peer connected event: interface=%s, endpoint=%s", interfaceName, endpointIP)
+
+	// Broadcast to frontend immediately (real-time notification)
+	allowedIPsData, _ := msg.Data["allowed_ips"].([]interface{})
+	allowedIPsStr := "unknown"
+	if len(allowedIPsData) > 0 {
+		allowedIPsStr = fmt.Sprintf("%v", allowedIPsData[0])
+	}
+
+	// Store activity event and broadcast to frontend
+	go func() {
+		if err := g.storePeerActivityEvent(
+			"connected",
+			peerPublicKey,
+			endpointIP,
+			allowedIPsStr,
+			interfaceName,
+			agent.ID,
+			"",
+			nil,
+		); err != nil {
+			logger.Error("Failed to store peer connected event: %v", err)
+		}
+	}()
 
 	// Process auto-routing in background
 	go g.processAutoRouting(agent.ID, interfaceName, peerPublicKey, endpointIP)

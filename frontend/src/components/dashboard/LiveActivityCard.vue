@@ -141,6 +141,32 @@ const enqueueMessage = (activity) => {
   processMessageQueue()
 }
 
+// Check if activity is duplicate (same event within 2 seconds)
+const isDuplicateActivity = (newActivity) => {
+  const timeWindow = 2000 // 2 seconds in milliseconds
+
+  return activities.value.some(existing => {
+    // Check if same event type
+    if (existing.event_type !== newActivity.event_type) return false
+
+    // For peer events, check peer identity (either by key or name)
+    if (newActivity.type === 'peer' && existing.type === 'peer') {
+      // Must match either peer_key or peer_name
+      const keyMatch = existing.peer_key && newActivity.peer_key && existing.peer_key === newActivity.peer_key
+      const nameMatch = existing.peer_name && newActivity.peer_name && existing.peer_name === newActivity.peer_name
+
+      if (!keyMatch && !nameMatch) return false
+    } else {
+      // For non-peer events, interface name must match
+      if (existing.interface_name !== newActivity.interface_name) return false
+    }
+
+    // Check if within time window (2 seconds) - tighter window to catch true duplicates
+    const timeDiff = Math.abs(new Date(existing.timestamp) - new Date(newActivity.timestamp))
+    return timeDiff < timeWindow
+  })
+}
+
 // Process message queue sequentially
 const processMessageQueue = async () => {
   // Prevent concurrent queue processing
@@ -154,8 +180,8 @@ const processMessageQueue = async () => {
     while (messageQueue.value.length > 0) {
       const activity = messageQueue.value.shift()
 
-      // Only add if within time range
-      if (isWithinTimeRange(activity.timestamp)) {
+      // Only add if within time range and not duplicate
+      if (isWithinTimeRange(activity.timestamp) && !isDuplicateActivity(activity)) {
         // Add to beginning of list (atomic operation)
         activities.value = [activity, ...activities.value]
       }
@@ -179,7 +205,7 @@ const loadActivity = async () => {
     if (response.status === 'success') {
       // Filter events: Remove alerts, keep only bans/unbans and other activities
       const allEvents = response.events || []
-      activities.value = allEvents.filter(event => {
+      const dbEvents = allEvents.filter(event => {
         // FILTER 1: Remove Suricata alert events (suricata_alert, suricata_alert_banned)
         if (event.event_type === 'suricata_alert' || event.event_type === 'suricata_alert_banned') {
           console.log('[LiveActivity] Filtered out Suricata alert event (alerts not shown in Live Activity):', event.event_type)
@@ -200,6 +226,34 @@ const loadActivity = async () => {
 
         return true
       })
+
+      // PRESERVE WebSocket events: Keep WebSocket events that are within the new time range
+      const wsEvents = activities.value.filter(activity => {
+        return activity.id && activity.id.startsWith('ws_') && isWithinTimeRange(activity.timestamp)
+      })
+
+      // Merge DB events with preserved WebSocket events
+      // Use Map to deduplicate by ID
+      const mergedMap = new Map()
+
+      // Add WebSocket events first (they have priority for real-time updates)
+      wsEvents.forEach(event => mergedMap.set(event.id, event))
+
+      // Add DB events (won't overwrite existing WebSocket events)
+      dbEvents.forEach(event => {
+        if (!mergedMap.has(event.id)) {
+          mergedMap.set(event.id, event)
+        }
+      })
+
+      // Convert back to array and sort by timestamp (newest first)
+      activities.value = Array.from(mergedMap.values()).sort((a, b) => {
+        const timeA = new Date(a.timestamp).getTime()
+        const timeB = new Date(b.timestamp).getTime()
+        return timeB - timeA
+      })
+
+      console.log(`[LiveActivity] Loaded ${dbEvents.length} DB events, preserved ${wsEvents.length} WS events, total ${activities.value.length} events`)
     }
   } catch (error) {
     console.error('[LiveActivity] Failed to load activity:', error)
@@ -256,6 +310,7 @@ const handlePeerActivityUpdate = (data) => {
     type: 'peer',
     event_type: data.event_type, // 'connected' or 'disconnected'
     interface_name: data.interface_name,
+    interface_role: data.interface_role || 'standard', // 'overlay_clients', 'overlay_provider', 'standard'
     agent_id: data.agent_id,
     peer_key: data.peer_key,
     peer_name: data.peer_name || '',

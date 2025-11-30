@@ -162,8 +162,34 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		req.InterfaceRole = "server"
 	}
 
-	// TODO: Send command to agent to create interface
-	// For now, just store in database
+	// Send command to agent to create interface configuration (async - don't wait for response)
+	msg := GatewayMessage{
+		Type:      "openvpn_create_interface",
+		AgentID:   req.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"interface_name": req.InterfaceName,
+			"interface_type": req.InterfaceType,
+			"interface_role": req.InterfaceRole,
+			"listen_port":    req.ListenPort,
+			"protocol":       req.Protocol,
+			"server_network": req.ServerNetwork,
+			"push_dns":       req.PushDNS,
+			"cipher":         req.Cipher,
+		},
+	}
+
+	// Send command async (don't block HTTP response)
+	log.Printf("DEBUG: Sending async openvpn_create_interface command for interface %s", req.InterfaceName)
+	go func() {
+		log.Printf("DEBUG: Executing SendMessage for interface %s", req.InterfaceName)
+		if err := agent.SendMessage(msg); err != nil {
+			log.Printf("ERROR: Failed to send create interface command to agent: %v", err)
+		} else {
+			log.Printf("DEBUG: Successfully sent openvpn_create_interface command for interface %s", req.InterfaceName)
+		}
+	}()
 
 	// Convert string to *string for ServerNetwork
 	var serverNetwork *string
@@ -235,6 +261,30 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Send update command to agent (async)
+	agent := g.GetAgentByID(existing.AgentID)
+	if agent != nil {
+		msg := GatewayMessage{
+			Type:      "openvpn_update_interface",
+			AgentID:   existing.AgentID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data: map[string]interface{}{
+				"interface_name": existing.InterfaceName,
+				"interface_type": req.InterfaceType,
+				"interface_role": req.InterfaceRole,
+				"listen_port":    req.ListenPort,
+				"protocol":       req.Protocol,
+			},
+		}
+
+		go func() {
+			if err := agent.SendMessage(msg); err != nil {
+				log.Printf("ERROR: Failed to send update interface command to agent: %v", err)
+			}
+		}()
+	}
+
 	// Build update request
 	updateReq := &CreateOpenVPNInterfaceRequest{
 		AgentID:       existing.AgentID,       // Can't change agent
@@ -280,6 +330,26 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
 		return
+	}
+
+	// Send delete command to agent (async)
+	agent := g.GetAgentByID(iface.AgentID)
+	if agent != nil {
+		msg := GatewayMessage{
+			Type:      "openvpn_delete_interface",
+			AgentID:   iface.AgentID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data: map[string]interface{}{
+				"interface_name": iface.InterfaceName,
+			},
+		}
+
+		go func() {
+			if err := agent.SendMessage(msg); err != nil {
+				log.Printf("ERROR: Failed to send delete interface command to agent: %v", err)
+			}
+		}()
 	}
 
 	if err := repo.Delete(r.Context(), id); err != nil {

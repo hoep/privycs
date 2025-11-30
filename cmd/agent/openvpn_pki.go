@@ -1,0 +1,342 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"fmt"
+	"math/big"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// OPENVPN PKI MANAGEMENT - AUTO-GENERATION
+// ============================================================================
+//
+// This file implements automatic PKI generation for OpenVPN interfaces.
+// Generates CA, server certificates, DH parameters, and TLS-Auth keys.
+//
+// Architecture:
+// - Fully automated (no user intervention required)
+// - Uses Go crypto/x509 for certificates
+// - Uses openssl command for DH params (faster than Go implementation)
+// - One CA per interface (isolation)
+//
+// Security:
+// - RSA 4096 for CA and server certs
+// - SHA-256 signing
+// - 10-year CA validity, 2-year server cert validity
+// - Proper key usage and extended key usage
+
+const (
+	pkiBaseDir = "/etc/openvpn/pki"
+)
+
+// PKIPaths holds all paths for interface PKI files
+type PKIPaths struct {
+	BaseDir         string
+	CAKeyPath       string
+	CACertPath      string
+	ServerKeyPath   string
+	ServerCertPath  string
+	DHParamsPath    string
+	TLSAuthKeyPath  string
+	CRLPath         string
+}
+
+// GetPKIPaths returns PKI file paths for interface
+func GetPKIPaths(interfaceName string) PKIPaths {
+	baseDir := filepath.Join(pkiBaseDir, interfaceName)
+	return PKIPaths{
+		BaseDir:        baseDir,
+		CAKeyPath:      filepath.Join(baseDir, "ca.key"),
+		CACertPath:     filepath.Join(baseDir, "ca.crt"),
+		ServerKeyPath:  filepath.Join(baseDir, "server.key"),
+		ServerCertPath: filepath.Join(baseDir, "server.crt"),
+		DHParamsPath:   filepath.Join(baseDir, "dh.pem"),
+		TLSAuthKeyPath: filepath.Join(baseDir, "ta.key"),
+		CRLPath:        filepath.Join(baseDir, "crl.pem"),
+	}
+}
+
+// GeneratePKI generates complete PKI for OpenVPN interface
+func GeneratePKI(interfaceName string) (*PKIPaths, error) {
+	logger.Info("Generating PKI for OpenVPN interface: %s", interfaceName)
+
+	paths := GetPKIPaths(interfaceName)
+
+	// Create PKI directory structure
+	if err := createPKIDirectory(paths.BaseDir); err != nil {
+		return nil, fmt.Errorf("failed to create PKI directory: %v", err)
+	}
+
+	// Generate CA
+	if err := generateCA(paths, interfaceName); err != nil {
+		return nil, fmt.Errorf("failed to generate CA: %v", err)
+	}
+
+	// Generate Server Certificate
+	if err := generateServerCert(paths, interfaceName); err != nil {
+		return nil, fmt.Errorf("failed to generate server certificate: %v", err)
+	}
+
+	// Generate DH Parameters
+	if err := generateDHParams(paths); err != nil {
+		return nil, fmt.Errorf("failed to generate DH parameters: %v", err)
+	}
+
+	// Generate TLS-Auth Key
+	if err := generateTLSAuthKey(paths); err != nil {
+		return nil, fmt.Errorf("failed to generate TLS-Auth key: %v", err)
+	}
+
+	logger.Info("PKI generation completed for: %s", interfaceName)
+	return &paths, nil
+}
+
+// createPKIDirectory creates PKI directory with secure permissions
+func createPKIDirectory(dir string) error {
+	cmd := exec.Command("sudo", "mkdir", "-p", dir)
+	if err := cmd.Run(); err != nil {
+		return err
+	}
+
+	// Set secure permissions (root only)
+	cmd = exec.Command("sudo", "chmod", "0700", dir)
+	return cmd.Run()
+}
+
+// generateCA generates Certificate Authority
+func generateCA(paths PKIPaths, interfaceName string) error {
+	logger.Info("Generating CA for: %s", interfaceName)
+
+	// Generate CA private key (RSA 4096)
+	caKey, err := rsa.GenerateKey(rand.Reader, 4096)
+	if err != nil {
+		return fmt.Errorf("failed to generate CA key: %v", err)
+	}
+
+	// CA Certificate Template
+	caTemplate := x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject: pkix.Name{
+			Organization:  []string{"Privycs OpenVPN"},
+			Country:       []string{"DE"},
+			CommonName:    fmt.Sprintf("Privycs OpenVPN CA - %s", interfaceName),
+		},
+		NotBefore:             time.Now(),
+		NotAfter:              time.Now().AddDate(10, 0, 0), // 10 years
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
+		BasicConstraintsValid: true,
+	}
+
+	// Self-sign CA certificate
+	caCertBytes, err := x509.CreateCertificate(rand.Reader, &caTemplate, &caTemplate, &caKey.PublicKey, caKey)
+	if err != nil {
+		return fmt.Errorf("failed to create CA certificate: %v", err)
+	}
+
+	// Write CA key to temp file, then move with sudo
+	caKeyPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "RSA PRIVATE KEY",
+		Bytes: x509.MarshalPKCS1PrivateKey(caKey),
+	})
+	if err := writeFileWithSudo(paths.CAKeyPath, caKeyPEM, 0600); err != nil {
+		return fmt.Errorf("failed to write CA key: %v", err)
+	}
+
+	// Write CA certificate
+	caCertPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: caCertBytes,
+	})
+	if err := writeFileWithSudo(paths.CACertPath, caCertPEM, 0644); err != nil {
+		return fmt.Errorf("failed to write CA certificate: %v", err)
+	}
+
+	logger.Info("CA generated successfully")
+	return nil
+}
+
+// generateServerCert generates server certificate signed by CA
+func generateServerCert(paths PKIPaths, interfaceName string) error {
+	logger.Info("Generating server certificate for: %s", interfaceName)
+
+	// Load CA certificate and key
+	caCert, caKey, err := loadCA(paths)
+	if err != nil {
+		return fmt.Errorf("failed to load CA: %v", err)
+	}
+
+	// Generate server private key (RSA 4096)
+	serverKey, err := rsa.GenerateKey(rand.Reader, 4096)
+	if err != nil {
+		return fmt.Errorf("failed to generate server key: %v", err)
+	}
+
+	// Server Certificate Template
+	serverTemplate := x509.Certificate{
+		SerialNumber: big.NewInt(2),
+		Subject: pkix.Name{
+			Organization:  []string{"Privycs OpenVPN"},
+			Country:       []string{"DE"},
+			CommonName:    fmt.Sprintf("Privycs OpenVPN Server - %s", interfaceName),
+		},
+		NotBefore:   time.Now(),
+		NotAfter:    time.Now().AddDate(2, 0, 0), // 2 years
+		KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+
+	// Sign server certificate with CA
+	serverCertBytes, err := x509.CreateCertificate(rand.Reader, &serverTemplate, caCert, &serverKey.PublicKey, caKey)
+	if err != nil {
+		return fmt.Errorf("failed to create server certificate: %v", err)
+	}
+
+	// Write server key
+	serverKeyPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "RSA PRIVATE KEY",
+		Bytes: x509.MarshalPKCS1PrivateKey(serverKey),
+	})
+	if err := writeFileWithSudo(paths.ServerKeyPath, serverKeyPEM, 0600); err != nil {
+		return fmt.Errorf("failed to write server key: %v", err)
+	}
+
+	// Write server certificate
+	serverCertPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: serverCertBytes,
+	})
+	if err := writeFileWithSudo(paths.ServerCertPath, serverCertPEM, 0644); err != nil {
+		return fmt.Errorf("failed to write server certificate: %v", err)
+	}
+
+	logger.Info("Server certificate generated successfully")
+	return nil
+}
+
+// generateDHParams generates Diffie-Hellman parameters using openssl
+func generateDHParams(paths PKIPaths) error {
+	logger.Info("Generating DH parameters (this may take a while)...")
+
+	// Use openssl for DH params (faster than Go implementation)
+	// Generate temporary file, then move with sudo
+	tmpFile := "/tmp/dh.pem"
+	cmd := exec.Command("openssl", "dhparam", "-out", tmpFile, "2048")
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to generate DH params: %v", err)
+	}
+
+	// Move to final location with sudo
+	cmd = exec.Command("sudo", "mv", tmpFile, paths.DHParamsPath)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to move DH params: %v", err)
+	}
+
+	// Set permissions
+	cmd = exec.Command("sudo", "chmod", "0644", paths.DHParamsPath)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to set DH params permissions: %v", err)
+	}
+
+	logger.Info("DH parameters generated successfully")
+	return nil
+}
+
+// generateTLSAuthKey generates TLS-Auth key for additional security
+func generateTLSAuthKey(paths PKIPaths) error {
+	logger.Info("Generating TLS-Auth key")
+
+	// Generate 256 bytes of random data for TLS-Auth key
+	tmpFile := "/tmp/ta.key"
+	cmd := exec.Command("openvpn", "--genkey", "secret", tmpFile)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to generate TLS-Auth key: %v", err)
+	}
+
+	// Move to final location with sudo
+	cmd = exec.Command("sudo", "mv", tmpFile, paths.TLSAuthKeyPath)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to move TLS-Auth key: %v", err)
+	}
+
+	// Set permissions
+	cmd = exec.Command("sudo", "chmod", "0600", paths.TLSAuthKeyPath)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to set TLS-Auth key permissions: %v", err)
+	}
+
+	logger.Info("TLS-Auth key generated successfully")
+	return nil
+}
+
+// loadCA loads CA certificate and private key
+func loadCA(paths PKIPaths) (*x509.Certificate, *rsa.PrivateKey, error) {
+	// Read CA certificate
+	caCertPEM, err := readFileWithSudo(paths.CACertPath)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to read CA certificate: %v", err)
+	}
+
+	block, _ := pem.Decode(caCertPEM)
+	if block == nil {
+		return nil, nil, fmt.Errorf("failed to decode CA certificate PEM")
+	}
+
+	caCert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to parse CA certificate: %v", err)
+	}
+
+	// Read CA private key
+	caKeyPEM, err := readFileWithSudo(paths.CAKeyPath)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to read CA key: %v", err)
+	}
+
+	block, _ = pem.Decode(caKeyPEM)
+	if block == nil {
+		return nil, nil, fmt.Errorf("failed to decode CA key PEM")
+	}
+
+	caKey, err := x509.ParsePKCS1PrivateKey(block.Bytes)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to parse CA key: %v", err)
+	}
+
+	return caCert, caKey, nil
+}
+
+// writeFileWithSudo writes file using sudo tee
+func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
+	// Write to temp file first
+	tmpFile := "/tmp/pki_temp_" + filepath.Base(path)
+	if err := os.WriteFile(tmpFile, data, 0600); err != nil {
+		return err
+	}
+
+	// Move with sudo
+	cmd := exec.Command("sudo", "mv", tmpFile, path)
+	if err := cmd.Run(); err != nil {
+		return err
+	}
+
+	// Set permissions
+	cmd = exec.Command("sudo", "chmod", fmt.Sprintf("%o", perm), path)
+	return cmd.Run()
+}
+
+// readFileWithSudo reads file using sudo cat
+func readFileWithSudo(path string) ([]byte, error) {
+	cmd := exec.Command("sudo", "cat", path)
+	return cmd.Output()
+}

@@ -58,6 +58,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case "peer_connected":
 		// Agent detected new peer connection - trigger auto-routing
 		g.handlePeerConnected(agent, msg)
+	case "peer_disconnected":
+		// Agent detected peer disconnection
+		g.handlePeerDisconnected(agent, msg)
 	case "config_applied":
 		g.handleConfigApplied(agent, msg)
 	case "drift_detected":

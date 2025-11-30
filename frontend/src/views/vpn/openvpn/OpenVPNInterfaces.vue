@@ -31,6 +31,15 @@
             <span class="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-900/30 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-700/10">
               OpenVPN
             </span>
+            <!-- Delete Selected Button (only visible when interfaces are selected) -->
+            <button
+              v-if="selectedInterfaces.length > 0"
+              @click="confirmBulkDelete"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500"
+            >
+              <TrashIcon class="-ml-0.5 h-5 w-5" />
+              Delete Selected ({{ selectedInterfaces.length }})
+            </button>
             <button
               @click="openCreateModal"
               class="inline-flex items-center gap-x-1.5 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500"
@@ -127,17 +136,88 @@
           <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead class="bg-gray-50 dark:bg-gray-900/50">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Interface</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Port</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Clients</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
+                  <input
+                    type="checkbox"
+                    :checked="selectedInterfaces.length === interfaces.length && interfaces.length > 0"
+                    :indeterminate="selectedInterfaces.length > 0 && selectedInterfaces.length < interfaces.length"
+                    @change="selectedInterfaces.length === interfaces.length ? clearSelection() : selectAll()"
+                    class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                  />
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('interface_name')" class="group inline-flex">
+                    Interface
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('agent_id')" class="group inline-flex">
+                    Agent
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('interface_type')" class="group inline-flex">
+                    Type
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_type' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_type' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('listen_port')" class="group inline-flex">
+                    Port
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'listen_port' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'listen_port' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('client_count')" class="group inline-flex">
+                    Clients
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'client_count' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'client_count' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('status')" class="group inline-flex">
+                    Status
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
                 <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-              <tr v-for="iface in interfaces" :key="iface.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+              <tr v-for="iface in sortedInterfaces" :key="iface.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                <td class="relative px-7 sm:w-12 sm:px-6">
+                  <input
+                    type="checkbox"
+                    :checked="isSelected(iface)"
+                    @change="toggleSelection(iface)"
+                    class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                  />
+                </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <router-link :to="`/vpn/openvpn/interfaces/${iface.id}`" class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-900">
                     {{ iface.interface_name }}
@@ -160,10 +240,70 @@
                     {{ iface.status }}
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                  <router-link :to="`/vpn/openvpn/interfaces/${iface.id}`" class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300">
-                    Manage
-                  </router-link>
+                <td class="whitespace-nowrap px-3 py-4 text-sm">
+                  <div class="flex items-center gap-0.5">
+                    <!-- Start Button -->
+                    <button
+                      type="button"
+                      @click="startInterface(iface)"
+                      :disabled="iface.status === 'active' || iface.status === 'running'"
+                      :class="[
+                        'p-1 rounded-md transition-colors',
+                        iface.status === 'active' || iface.status === 'running'
+                          ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
+                          : 'text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20'
+                      ]"
+                      title="Start Interface"
+                    >
+                      <PlayIcon class="h-5 w-5" />
+                    </button>
+
+                    <!-- Stop Button -->
+                    <button
+                      type="button"
+                      @click="stopInterface(iface)"
+                      :disabled="iface.status === 'inactive' || iface.status === 'stopped'"
+                      :class="[
+                        'p-1 rounded-md transition-colors',
+                        iface.status === 'inactive' || iface.status === 'stopped'
+                          ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
+                          : 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
+                      ]"
+                      title="Stop Interface"
+                    >
+                      <StopIcon class="h-5 w-5" />
+                    </button>
+
+                    <!-- Restart Button -->
+                    <button
+                      type="button"
+                      @click="restartInterface(iface)"
+                      class="p-1 rounded-md text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 transition-colors"
+                      title="Restart Interface"
+                    >
+                      <ArrowPathIcon class="h-5 w-5" />
+                    </button>
+
+                    <!-- Edit Button -->
+                    <button
+                      type="button"
+                      @click="openEditModal(iface)"
+                      class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
+                      title="Edit Interface"
+                    >
+                      <PencilIcon class="h-5 w-5" />
+                    </button>
+
+                    <!-- Delete Button -->
+                    <button
+                      type="button"
+                      @click="confirmDeleteInterface(iface)"
+                      class="p-1 rounded-md text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+                      title="Delete Interface"
+                    >
+                      <TrashIcon class="h-5 w-5" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -568,15 +708,72 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
-import { getOpenVPNInterfaces, createOpenVPNInterface } from '@/services/openvpnApi'
+import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
 import { apiRequest } from '@/config/api'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+
+const { showConfirm, showAlert } = useDialog()
+const { showToast } = useToast()
 
 const loading = ref(true)
 const interfaces = ref([])
+const selectedInterfaces = ref([])
+const sortColumn = ref(null)
+const sortOrder = ref(null)
+
+// Computed: Sorted interfaces
+const sortedInterfaces = computed(() => {
+  let sorted = [...interfaces.value]
+
+  if (sortColumn.value && sortOrder.value) {
+    sorted.sort((a, b) => {
+      const aVal = a[sortColumn.value]
+      const bVal = b[sortColumn.value]
+
+      if (aVal === null || aVal === undefined) return 1
+      if (bVal === null || bVal === undefined) return -1
+
+      if (typeof aVal === 'string' && typeof bVal === 'string') {
+        return sortOrder.value === 'asc'
+          ? aVal.localeCompare(bVal)
+          : bVal.localeCompare(aVal)
+      }
+
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return sortOrder.value === 'asc' ? aVal - bVal : bVal - aVal
+      }
+
+      return 0
+    })
+  }
+
+  return sorted
+})
+
+// Sort function
+const sortBy = (column) => {
+  if (sortColumn.value === column) {
+    // Same column clicked: cycle through states
+    if (sortOrder.value === 'asc') {
+      sortOrder.value = 'desc'
+    } else if (sortOrder.value === 'desc') {
+      // Third click: clear sorting
+      sortColumn.value = null
+      sortOrder.value = null
+    }
+  } else {
+    // Different column clicked: start with ascending
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
+}
 const showCreateModal = ref(false)
+const showEditModal = ref(false)
+const editingInterface = ref(null)
 const creating = ref(false)
 const wizardStep = ref(1)
 const agents = ref([])
@@ -824,6 +1021,188 @@ const loadInterfaces = async () => {
   }
 }
 
+const startInterface = async (iface) => {
+  try {
+    await startOpenVPNInterface(iface.id)
+    await loadInterfaces()
+    showToast(`Interface "${iface.interface_name}" gestartet`, 'success')
+  } catch (error) {
+    console.error('Failed to start interface:', error)
+    showAlert({
+      title: 'Fehler beim Starten',
+      message: `Interface "${iface.interface_name}" konnte nicht gestartet werden:\n${error.message || 'Unbekannter Fehler'}`,
+      type: 'error'
+    })
+  }
+}
+
+const stopInterface = async (iface) => {
+  try {
+    await stopOpenVPNInterface(iface.id)
+    await loadInterfaces()
+    showToast(`Interface "${iface.interface_name}" gestoppt`, 'success')
+  } catch (error) {
+    console.error('Failed to stop interface:', error)
+    showAlert({
+      title: 'Fehler beim Stoppen',
+      message: `Interface "${iface.interface_name}" konnte nicht gestoppt werden:\n${error.message || 'Unbekannter Fehler'}`,
+      type: 'error'
+    })
+  }
+}
+
+const restartInterface = async (iface) => {
+  try {
+    await restartOpenVPNInterface(iface.id)
+    await loadInterfaces()
+    showToast(`Interface "${iface.interface_name}" neu gestartet`, 'success')
+  } catch (error) {
+    console.error('Failed to restart interface:', error)
+    showAlert({
+      title: 'Fehler beim Neustarten',
+      message: `Interface "${iface.interface_name}" konnte nicht neu gestartet werden:\n${error.message || 'Unbekannter Fehler'}`,
+      type: 'error'
+    })
+  }
+}
+
+const openEditModal = (iface) => {
+  editingInterface.value = iface
+  // Pre-fill form with existing data
+  formData.value = {
+    agent_id: iface.agent_id,
+    interface_name: iface.interface_name,
+    interface_type: iface.interface_type,
+    interface_role: iface.interface_role || 'server',
+    protocol: iface.protocol || 'udp',
+    listen_port: String(iface.listen_port),
+    subnet: iface.server_network || '',
+    interface_ip: '', // Extract from server_network if needed
+    subnet_ipv6: '',
+    dns: iface.push_dns ? iface.push_dns.join(', ') : '',
+    ca_id: iface.ca_id || null
+  }
+  wizardStep.value = 1
+  showEditModal.value = true
+}
+
+const closeEditModal = () => {
+  showEditModal.value = false
+  editingInterface.value = null
+  wizardStep.value = 1
+}
+
+const updateInterface = async () => {
+  try {
+    creating.value = true
+
+    const payload = {
+      interface_type: formData.value.interface_type,
+      interface_role: formData.value.interface_role,
+      protocol: formData.value.protocol,
+      listen_port: parseInt(formData.value.listen_port),
+      ca_id: formData.value.ca_id || null
+    }
+
+    await updateOpenVPNInterface(editingInterface.value.id, payload)
+    await loadInterfaces()
+    closeEditModal()
+    showToast('Interface erfolgreich aktualisiert', 'success')
+  } catch (error) {
+    console.error('Failed to update interface:', error)
+    showAlert({
+      title: 'Fehler beim Aktualisieren',
+      message: `Interface konnte nicht aktualisiert werden:\n${error.message || 'Unbekannter Fehler'}`,
+      type: 'error'
+    })
+  } finally {
+    creating.value = false
+  }
+}
+
+const confirmDeleteInterface = async (iface) => {
+  const confirmed = await showConfirm({
+    title: 'Interface löschen?',
+    message: `Möchten Sie das Interface "${iface.interface_name}" wirklich löschen?\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,
+    confirmText: 'Löschen',
+    cancelText: 'Abbrechen',
+    danger: true
+  })
+
+  if (!confirmed) return
+
+  try {
+    await deleteOpenVPNInterface(iface.id)
+    await loadInterfaces()
+    showToast(`Interface "${iface.interface_name}" gelöscht`, 'success')
+  } catch (error) {
+    console.error('Failed to delete interface:', error)
+    showAlert({
+      title: 'Fehler beim Löschen',
+      message: `Interface "${iface.interface_name}" konnte nicht gelöscht werden:\n${error.message || 'Unbekannter Fehler'}`,
+      type: 'error'
+    })
+  }
+}
+
+// Selection Management
+const toggleSelection = (iface) => {
+  const index = selectedInterfaces.value.findIndex(i => i.id === iface.id)
+  if (index === -1) {
+    selectedInterfaces.value.push(iface)
+  } else {
+    selectedInterfaces.value.splice(index, 1)
+  }
+}
+
+const selectAll = () => {
+  selectedInterfaces.value = [...interfaces.value]
+}
+
+const clearSelection = () => {
+  selectedInterfaces.value = []
+}
+
+const isSelected = (iface) => {
+  return selectedInterfaces.value.some(i => i.id === iface.id)
+}
+
+// Bulk Delete
+const confirmBulkDelete = async () => {
+  const count = selectedInterfaces.value.length
+  const confirmed = await showConfirm({
+    title: `${count} Interface${count > 1 ? 's' : ''} löschen?`,
+    message: `Möchten Sie wirklich ${count} ausgewählte${count > 1 ? '' : 's'} Interface${count > 1 ? 's' : ''} löschen?\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,
+    confirmText: 'Alle löschen',
+    cancelText: 'Abbrechen',
+    danger: true
+  })
+
+  if (!confirmed) return
+
+  const interfaceNames = selectedInterfaces.value.map(i => i.interface_name).join(', ')
+
+  try {
+    // Delete all selected interfaces in parallel
+    await Promise.all(
+      selectedInterfaces.value.map(iface => deleteOpenVPNInterface(iface.id))
+    )
+
+    clearSelection()
+    await loadInterfaces()
+    showToast(`${count} Interface${count > 1 ? 's' : ''} gelöscht: ${interfaceNames}`, 'success')
+  } catch (error) {
+    console.error('Failed to delete interfaces:', error)
+    showAlert({
+      title: 'Fehler beim Löschen',
+      message: `Einige Interfaces konnten nicht gelöscht werden:\n${error.message || 'Unbekannter Fehler'}`,
+      type: 'error'
+    })
+    // Reload to refresh state
+    await loadInterfaces()
+  }
+}
+
 const getStatusClass = (status) => {
   const statusInfo = formatStatus(status)
   return `${statusInfo.bgColor} ${statusInfo.textColor} ${statusInfo.badgeColor}`
@@ -889,7 +1268,11 @@ const closeCreateModal = () => {
 
 const submitCreate = async () => {
   if (!canSubmit.value) {
-    alert('Bitte alle Validierungsfehler beheben')
+    showAlert({
+      title: 'Validierungsfehler',
+      message: 'Bitte beheben Sie alle Validierungsfehler bevor Sie fortfahren.',
+      type: 'error'
+    })
     return
   }
 

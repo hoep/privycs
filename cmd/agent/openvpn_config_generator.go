@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"net"
 	"strings"
 	"text/template"
 )
@@ -18,6 +19,28 @@ import (
 // - Template-based (no hardcoded values)
 // - All parameters from input config
 // - Proper validation and error handling
+
+// cidrToNetmask converts CIDR notation to IP and netmask
+// Example: "10.100.150.0/24" -> "10.100.150.0 255.255.255.0"
+func cidrToNetmask(cidr string) string {
+	if cidr == "" {
+		return ""
+	}
+
+	// Parse CIDR
+	_, ipNet, err := net.ParseCIDR(cidr)
+	if err != nil {
+		// If parsing fails, return as-is (might already be in correct format)
+		return cidr
+	}
+
+	// Convert netmask to dotted decimal
+	mask := ipNet.Mask
+	netmask := fmt.Sprintf("%d.%d.%d.%d", mask[0], mask[1], mask[2], mask[3])
+
+	// Return IP and netmask separated by space
+	return fmt.Sprintf("%s %s", ipNet.IP.String(), netmask)
+}
 
 // OpenVPN Server Config Template
 const serverConfigTemplate = `# OpenVPN Server Configuration
@@ -280,7 +303,8 @@ func ParseServerConfigFromArgs(args map[string]interface{}) ServerConfigData {
 		data.Topology = topo
 	}
 	if sn, ok := args["server_network"].(string); ok {
-		data.ServerNetwork = sn
+		// Convert CIDR to IP + netmask format for OpenVPN compatibility
+		data.ServerNetwork = cidrToNetmask(sn)
 	}
 	if sn6, ok := args["server_network_ipv6"].(string); ok {
 		data.ServerNetworkIPv6 = sn6

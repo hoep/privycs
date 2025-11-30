@@ -197,26 +197,122 @@ const routes: RouteRecordRaw[] = [
       }
     ]
   },
-  // Network Interfaces
+
+  // ============================================================================
+  // VPN MANAGEMENT (WireGuard + OpenVPN)
+  // ============================================================================
+
+  // VPN Overview Dashboard
   {
-    path: '/interfaces',
-    name: 'Interfaces',
+    path: '/vpn',
+    name: 'VPNOverview',
+    component: () => import('@/views/vpn/VPNOverview.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'VPN Overview'
+    }
+  },
+
+  // WireGuard Management
+  {
+    path: '/vpn/wireguard',
+    redirect: '/vpn/wireguard/interfaces',
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/vpn/wireguard/interfaces',
+    name: 'WireGuardInterfaces',
     component: () => import('@/views/InterfacesView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Interfaces'
+      title: 'WireGuard Interfaces'
     }
   },
-  // VPN Peers
   {
-    path: '/peers',
-    name: 'Peers',
+    path: '/vpn/wireguard/peers',
+    name: 'WireGuardPeers',
     component: () => import('@/views/PeersView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Peers'
+      title: 'WireGuard Peers'
     }
   },
+
+  // OpenVPN Management
+  {
+    path: '/vpn/openvpn',
+    redirect: '/vpn/openvpn/interfaces',
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/vpn/openvpn/interfaces',
+    name: 'OpenVPNInterfaces',
+    component: () => import('@/views/vpn/openvpn/OpenVPNInterfaces.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'OpenVPN Interfaces'
+    }
+  },
+  {
+    path: '/vpn/openvpn/interfaces/:id',
+    name: 'OpenVPNInterfaceDetail',
+    component: () => import('@/views/vpn/openvpn/OpenVPNInterfaceDetail.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'OpenVPN Interface Detail'
+    }
+  },
+  {
+    path: '/vpn/openvpn/clients',
+    name: 'OpenVPNClients',
+    component: () => import('@/views/vpn/openvpn/OpenVPNClients.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'OpenVPN Clients'
+    }
+  },
+  {
+    path: '/vpn/openvpn/clients/:id',
+    name: 'OpenVPNClientDetail',
+    component: () => import('@/views/vpn/openvpn/OpenVPNClientDetail.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'OpenVPN Client Detail'
+    }
+  },
+  {
+    path: '/vpn/openvpn/pki',
+    name: 'OpenVPNPKI',
+    component: () => import('@/views/vpn/openvpn/OpenVPNPKI.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'OpenVPN PKI Management'
+    }
+  },
+  {
+    path: '/vpn/openvpn/pki/cas/:id',
+    name: 'OpenVPNCADetail',
+    component: () => import('@/views/vpn/openvpn/OpenVPNCADetail.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Certificate Authority Detail'
+    }
+  },
+
+  // Backwards compatibility redirects
+  {
+    path: '/interfaces',
+    redirect: '/vpn/wireguard/interfaces'
+  },
+  {
+    path: '/peers',
+    redirect: '/vpn/wireguard/peers'
+  },
+
   // User Management
   {
     path: '/users',

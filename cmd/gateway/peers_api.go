@@ -60,7 +60,8 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
 			COALESCE(tm.rx_bytes, 0) as transfer_rx,
 			COALESCE(tm.tx_bytes, 0) as transfer_tx,
-			COALESCE(p.latency_ms, 0) as latency_ms
+			COALESCE(p.latency_ms, 0) as latency_ms,
+			COALESCE(p.health_status, 'unknown') as health_status
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (
@@ -105,6 +106,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			isConnected, inConfigFile                                    bool
 			transferRx, transferTx                                       int64
 			latencyMs                                                    float64
+			healthStatus                                                 string
 		)
 
 		err := rows.Scan(
@@ -132,6 +134,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&transferRx,
 			&transferTx,
 			&latencyMs,
+			&healthStatus,
 		)
 		if err != nil {
 			log.Printf("Failed to scan peer row: %v", err)
@@ -179,6 +182,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			"transfer_rx":          transferRx,
 			"transfer_tx":          transferTx,
 			"latency_ms":           latencyMs,
+			"health_status":        healthStatus,
 		}
 
 		peers = append(peers, peer)

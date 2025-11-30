@@ -918,6 +918,16 @@
                       </button>
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('health_status')" class="group inline-flex">
+                        Health
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                       <button @click="sortExitPointsBy('latency_ms')" class="group inline-flex">
                         Latency
                         <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -980,6 +990,15 @@
                         <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                           {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                         </span>
+                      </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="flex items-center" :title="getHealthStatusTooltip(peer.health_status)">
+                        <component
+                          :is="getHealthStatusIcon(peer.health_status)"
+                          :class="getHealthStatusClass(peer.health_status)"
+                          class="h-5 w-5"
+                        />
                       </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
@@ -1071,11 +1090,18 @@
                     {{ truncateKey(peer.public_key) }}
                   </dd>
 
-                  <!-- Status -->
+                  <!-- Status & Health -->
                   <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
                     <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                       {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                     </span>
+                    <div class="flex items-center" :title="getHealthStatusTooltip(peer.health_status)">
+                      <component
+                        :is="getHealthStatusIcon(peer.health_status)"
+                        :class="getHealthStatusClass(peer.health_status)"
+                        class="h-5 w-5"
+                      />
+                    </div>
                   </dd>
 
                   <!-- Allowed IPs -->
@@ -2017,6 +2043,7 @@ import {
   UsersIcon,
   CheckCircleIcon,
   XCircleIcon,
+  QuestionMarkCircleIcon,
   GlobeAltIcon,
   PlusIcon,
   MagnifyingGlassIcon,
@@ -2075,6 +2102,7 @@ interface Peer {
   transfer_rx?: number
   transfer_tx?: number
   latency_ms?: number
+  health_status?: string
   provider_country_code?: string
   provider_city?: string
 }
@@ -2569,6 +2597,28 @@ const getStatusBadge = (isConnected: boolean) => {
     : 'bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20'
 }
 
+// Health status helper functions
+const getHealthStatusIcon = (healthStatus?: string) => {
+  if (!healthStatus || healthStatus === 'unknown') return QuestionMarkCircleIcon
+  if (healthStatus === 'healthy') return CheckCircleIcon
+  if (healthStatus === 'unhealthy') return XCircleIcon
+  return QuestionMarkCircleIcon
+}
+
+const getHealthStatusClass = (healthStatus?: string) => {
+  if (!healthStatus || healthStatus === 'unknown') return 'text-gray-400 dark:text-gray-500'
+  if (healthStatus === 'healthy') return 'text-green-500 dark:text-green-400'
+  if (healthStatus === 'unhealthy') return 'text-red-500 dark:text-red-400'
+  return 'text-gray-400 dark:text-gray-500'
+}
+
+const getHealthStatusTooltip = (healthStatus?: string) => {
+  if (!healthStatus || healthStatus === 'unknown') return 'Health status unknown'
+  if (healthStatus === 'healthy') return 'Healthy - Internet connectivity working'
+  if (healthStatus === 'unhealthy') return 'Unhealthy - No internet connectivity'
+  return 'Health status unknown'
+}
+
 // Latency helper functions
 const getLatencyClass = (latency: number) => {
   if (latency < 50) return 'text-green-600 dark:text-green-400'
@@ -2680,6 +2730,7 @@ const loadPeers = async () => {
       in_config_file: peer.in_config_file !== undefined ? peer.in_config_file : true,
       last_handshake_time: peer.last_handshake_time || null,
       latency_ms: peer.latency_ms || 0,
+      health_status: peer.health_status || 'unknown',
       transfer_rx: peer.transfer_rx || 0,
       transfer_tx: peer.transfer_tx || 0
     }))

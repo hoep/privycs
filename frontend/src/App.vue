@@ -9,6 +9,9 @@
 
     <!-- Global Toast Container -->
     <ToastContainer />
+
+    <!-- Global Dialog Container -->
+    <DialogContainer />
   </div>
 </template>
 
@@ -18,6 +21,7 @@ import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
+import DialogContainer from '@/components/ui/DialogContainer.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useInactivityDetector } from '@/composables/useInactivityDetector'
 import { useWebSocket } from '@/composables/useWebSocket'

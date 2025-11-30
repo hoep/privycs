@@ -37,16 +37,17 @@ func NewVPNAnalyticsRepository(getDB func() *sql.DB) *VPNAnalyticsRepository {
 }
 
 // selectWireguardMetricsTable selects the optimal table based on time range
+// ALIGNED WITH peer_analytics_api.go selectAdaptiveTable() for consistent results
 func (r *VPNAnalyticsRepository) selectWireguardMetricsTable(from, to time.Time) string {
 	duration := to.Sub(from)
 
-	// Select table based on time range for optimal performance
+	// Select table based on time range to match Peer Analytics API behavior:
+	// - 1h → wireguard_metrics_1min
+	// - 1d (24h) → wireguard_metrics_hourly (MUST use hourly to match Peer Analytics!)
+	// - 1w (7d) → wireguard_metrics_hourly
+	// - 1m+ (30d+) → wireguard_metrics_daily
 	switch {
-	case duration <= 1*time.Hour:
-		return "wireguard_metrics_1min"
 	case duration <= 6*time.Hour:
-		return "wireguard_metrics_1min"
-	case duration <= 24*time.Hour:
 		return "wireguard_metrics_1min"
 	case duration <= 7*24*time.Hour:
 		return "wireguard_metrics_hourly"
@@ -56,16 +57,17 @@ func (r *VPNAnalyticsRepository) selectWireguardMetricsTable(from, to time.Time)
 }
 
 // selectPeerTrafficMetricsTable selects the optimal table based on time range
+// ALIGNED WITH peer_analytics_api.go selectAdaptiveTable() for consistent results
 func (r *VPNAnalyticsRepository) selectPeerTrafficMetricsTable(from, to time.Time) string {
 	duration := to.Sub(from)
 
-	// Select table based on time range for optimal performance
+	// Select table based on time range to match Peer Analytics API behavior:
+	// - 1h → peer_traffic_metrics_1min
+	// - 1d (24h) → peer_traffic_metrics_hourly (MUST use hourly to match Peer Analytics!)
+	// - 1w (7d) → peer_traffic_metrics_hourly
+	// - 1m+ (30d+) → peer_traffic_metrics_daily
 	switch {
-	case duration <= 1*time.Hour:
-		return "peer_traffic_metrics_1min"
 	case duration <= 6*time.Hour:
-		return "peer_traffic_metrics_1min"
-	case duration <= 24*time.Hour:
 		return "peer_traffic_metrics_1min"
 	case duration <= 7*24*time.Hour:
 		return "peer_traffic_metrics_hourly"
@@ -127,21 +129,30 @@ func (r *VPNAnalyticsRepository) GetVPNMetrics(ctx context.Context, agentID stri
 	// Use peer_traffic_metrics table (same as GetPeerStats) for consistency
 	tableName := r.selectPeerTrafficMetricsTable(from, to)
 
-	// Tables contain pre-calculated deltas - just SUM them directly
+	// Tables contain cumulative values - calculate MAX - MIN delta per peer
 	query := fmt.Sprintf(`
+		WITH peer_deltas AS (
+			SELECT
+				peer_public_key,
+				(MAX(rx_bytes) - MIN(rx_bytes)) as rx_delta,
+				(MAX(tx_bytes) - MIN(tx_bytes)) as tx_delta,
+				(array_agg(is_connected ORDER BY time DESC))[1] as is_connected
+			FROM %s
+			WHERE agent_id = $1
+			  AND time >= $2
+			  AND time <= $3
+			GROUP BY peer_public_key
+		)
 		SELECT
-			COALESCE(SUM(rx_bytes + tx_bytes), 0) as total_traffic,
-			COALESCE(SUM(rx_bytes), 0) as total_rx,
-			COALESCE(SUM(tx_bytes), 0) as total_tx,
+			COALESCE(SUM(rx_delta + tx_delta), 0) as total_traffic,
+			COALESCE(SUM(rx_delta), 0) as total_rx,
+			COALESCE(SUM(tx_delta), 0) as total_tx,
 			COALESCE(AVG(CASE WHEN is_connected THEN 1.0 ELSE 0.0 END), 0) as avg_connected,
-			COALESCE(COUNT(DISTINCT peer_public_key), 0) as max_total_peers,
+			COUNT(*) as max_total_peers,
 			0.0 as avg_latency,
 			0.0 as avg_packet_loss,
 			COUNT(*) as row_count
-		FROM %s
-		WHERE agent_id = $1
-		  AND time >= $2
-		  AND time <= $3
+		FROM peer_deltas
 	`, tableName)
 
 	var summary VPNMetricsSummary

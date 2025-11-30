@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -65,22 +64,42 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 		}
 	}
 
-	// Create server config directory if needed
-	if err := os.MkdirAll(openVPNServerConfigDir, 0755); err != nil {
+	// Create server config directory if needed (with sudo)
+	cmd := exec.Command("sudo", "mkdir", "-p", openVPNServerConfigDir)
+	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to create config directory: %v", err),
 		}
 	}
 
-	// Create CCD directory for client-specific configs
+	// Create CCD directory for client-specific configs (with sudo)
 	ccdDir := filepath.Join(openVPNServerConfigDir, interfaceName, "ccd")
-	if err := os.MkdirAll(ccdDir, 0755); err != nil {
+	cmd = exec.Command("sudo", "mkdir", "-p", ccdDir)
+	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to create ccd directory: %v", err),
 		}
 	}
+
+	// Generate PKI (CA, server cert, DH params, TLS-Auth key)
+	logger.Info("Generating PKI for interface: %s", interfaceName)
+	pkiPaths, err := GeneratePKI(interfaceName)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to generate PKI: %v", err),
+		}
+	}
+
+	// Add PKI paths to args for config generation
+	args["ca_path"] = pkiPaths.CACertPath
+	args["server_cert_path"] = pkiPaths.ServerCertPath
+	args["server_key_path"] = pkiPaths.ServerKeyPath
+	args["dh_params_path"] = pkiPaths.DHParamsPath
+	args["tls_auth_key_path"] = pkiPaths.TLSAuthKeyPath
+	args["crl_path"] = pkiPaths.CRLPath
 
 	// Generate server configuration file
 	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
@@ -91,8 +110,9 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 		}
 	}
 
-	// Set secure permissions (root only)
-	if err := os.Chmod(configPath, 0600); err != nil {
+	// Set secure permissions (root only) with sudo
+	cmd = exec.Command("sudo", "chmod", "0600", configPath)
+	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to set config permissions: %v", err)
 	}
 
@@ -195,15 +215,17 @@ func (w *WebSocketAgent) deleteOpenVPNInterfaceCommand(args map[string]interface
 		logger.Warning("Failed to disable service: %v", err)
 	}
 
-	// Remove config file
+	// Remove config file (with sudo)
 	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
-	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+	cmd = exec.Command("sudo", "rm", "-f", configPath)
+	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to remove config: %v", err)
 	}
 
-	// Remove CCD directory
+	// Remove CCD directory (with sudo)
 	ccdDir := filepath.Join(openVPNServerConfigDir, interfaceName)
-	if err := os.RemoveAll(ccdDir); err != nil {
+	cmd = exec.Command("sudo", "rm", "-rf", ccdDir)
+	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to remove ccd directory: %v", err)
 	}
 
@@ -520,6 +542,11 @@ func generateOpenVPNServerConfig(configPath string, args map[string]interface{})
 		return fmt.Errorf("failed to generate config: %v", err)
 	}
 
-	// Write config file
-	return os.WriteFile(configPath, []byte(config), 0600)
+	// Write config file with sudo using tee (redirect output to /dev/null)
+	cmd := exec.Command("bash", "-c", fmt.Sprintf("sudo tee %s > /dev/null", configPath))
+	cmd.Stdin = strings.NewReader(config)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to write config file: %v", err)
+	}
+	return nil
 }

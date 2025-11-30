@@ -59,6 +59,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	clientPeerID, _ := args["client_peer_id"].(float64)
 	exitPeerID, _ := args["exit_peer_id"].(float64)
 	clientInterface, _ := args["client_interface"].(string)
+	clientAllowedIP, _ := args["client_allowed_ip"].(string) // Gateway provides this to avoid lookup confusion
 	exitNamespace, _ := args["exit_namespace"].(string)
 	// serverInterfaceID from args - reserved for future use
 
@@ -78,10 +79,21 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	logger.Info("Setting up overlay client routing: client_peer=%d -> exit_namespace=%s (exit_peer=%d)",
 		clientPeerIDInt, exitNamespace, exitPeerIDInt)
 
-	// Step 1: Get client's WireGuard IP from the interface
-	clientWGIP, err := w.getClientWireGuardIP(clientInterface, clientPeerIDInt)
-	if err != nil {
-		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to get client WG IP: %v", err)}
+	// Step 1: Get client's WireGuard IP
+	var clientWGIP string
+	var err error
+
+	// Use provided client_allowed_ip if available (more reliable than lookup)
+	if clientAllowedIP != "" {
+		clientWGIP = clientAllowedIP
+		logger.Debug("Using provided client IP: %s", clientWGIP)
+	} else {
+		// Fallback: Try to get from the interface
+		clientWGIP, err = w.getClientWireGuardIP(clientInterface, clientPeerIDInt)
+		if err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to get client WG IP: %v", err)}
+		}
+		logger.Debug("Looked up client IP from interface: %s", clientWGIP)
 	}
 
 	// Step 2: Get the veth gateway IP for the exit namespace

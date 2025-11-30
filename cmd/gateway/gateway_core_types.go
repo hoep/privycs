@@ -45,7 +45,8 @@ type Gateway struct {
 	throughputHistory map[string]*ThroughputData
 	throughputMutex   sync.RWMutex
 	// Peer connection state tracking
-	peerConnectionStates map[string]bool // peerKey -> last known connected state
+	peerConnectionStates map[string]bool      // peerKey -> last known connected state
+	lastBroadcastTimes   map[string]time.Time // eventKey -> last broadcast time (for deduplication)
 	peerStatesMutex      sync.RWMutex
 	// Authentication system
 	authManager    *AuthManager

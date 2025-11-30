@@ -30,7 +30,7 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 		Location:          location,
 		Token:             "agent-token-" + serverID, // TODO: Implement proper JWT
 		SkipTLSVerify:     true,                      // For self-signed certificates
-		ReconnectInterval: 31 * time.Second,          // Quick reconnect when metrics flow shows disconnected (>30s)
+		ReconnectInterval: 10 * time.Second,          // Quick reconnect when metrics flow shows disconnected
 		HeartbeatInterval: 30 * time.Second,
 	}
 

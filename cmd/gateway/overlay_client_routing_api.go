@@ -618,6 +618,12 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 		return
 	}
 
+	// Extract client IP from wg_interface_ip (remove /32 suffix)
+	clientIP := peerAllowedIP
+	if idx := strings.Index(clientIP, "/"); idx != -1 {
+		clientIP = clientIP[:idx]
+	}
+
 	// Send WebSocket command to agent for routing setup
 	cmd := map[string]interface{}{
 		"command": "setup_overlay_client_routing",
@@ -625,6 +631,7 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 			"client_peer_id":      clientPeerID,
 			"exit_peer_id":        exitPeerID,
 			"client_interface":    interfaceName,
+			"client_allowed_ip":   clientIP, // Add client IP to avoid lookup confusion
 			"exit_namespace":      exitNamespace,
 			"server_interface_id": serverInterfaceID,
 		},

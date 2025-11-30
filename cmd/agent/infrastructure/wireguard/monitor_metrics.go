@@ -100,39 +100,114 @@ func (m *WireGuardMonitor) sendInterfaceStateChange(interfaceName, state string)
 		return
 	}
 
+	// Strip namespace prefix if present (ns-XXX:interfaceName -> interfaceName)
+	actualInterfaceName := interfaceName
+	if strings.Contains(interfaceName, ":") {
+		parts := strings.SplitN(interfaceName, ":", 2)
+		actualInterfaceName = parts[1]
+	}
+
 	message := GatewayMessage{
 		Type:      "interface_state_change",
 		AgentID:   m.agentID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"interface_name": interfaceName,
+			"interface_name": actualInterfaceName,
 			"state":          state, // "up" or "down"
 			"timestamp":      time.Now().Unix(),
 		},
 	}
 
 	if err := wsAgent.SendMessage(message); err != nil {
-		logger.Error("agent: Failed to send interface state change for %s: %v", interfaceName, err)
+		logger.Error("agent: Failed to send interface state change for %s: %v", actualInterfaceName, err)
 	} else {
-		logger.Debug("agent: Sent interface %s state change: %s", interfaceName, state)
+		logger.Debug("agent: Sent interface %s state change: %s", actualInterfaceName, state)
 	}
 }
 
-// getActiveInterfaces returns list of active WireGuard interfaces
+// getActiveInterfaces returns list of active WireGuard interfaces (main namespace + network namespaces)
 func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
+	var allInterfaces []string
+
+	// 1. Get interfaces from main namespace
 	cmd := exec.Command("sudo", "wg", "show", "interfaces")
 	output, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get interfaces: %w", err)
+		return nil, fmt.Errorf("failed to get main namespace interfaces: %w", err)
 	}
 
-	interfaces := strings.Fields(strings.TrimSpace(string(output)))
-	return interfaces, nil
+	mainInterfaces := strings.Fields(strings.TrimSpace(string(output)))
+	allInterfaces = append(allInterfaces, mainInterfaces...)
+
+	// 2. Get interfaces from network namespaces (for overlay provider monitoring)
+	namespaces, err := m.getNetworkNamespaces()
+	if err != nil {
+		logger.Warning("Failed to list network namespaces: %v", err)
+		// Continue with main namespace interfaces only
+		return allInterfaces, nil
+	}
+
+	for _, ns := range namespaces {
+		// Run 'wg show interfaces' inside the namespace
+		cmd := exec.Command("sudo", "ip", "netns", "exec", ns, "wg", "show", "interfaces")
+		output, err := cmd.Output()
+		if err != nil {
+			// Namespace might not have WireGuard interfaces, skip
+			continue
+		}
+
+		nsInterfaces := strings.Fields(strings.TrimSpace(string(output)))
+		for _, iface := range nsInterfaces {
+			// Prefix with namespace to make it unique and identifiable
+			allInterfaces = append(allInterfaces, ns+":"+iface)
+		}
+	}
+
+	return allInterfaces, nil
+}
+
+// getNetworkNamespaces returns list of network namespaces
+func (m *WireGuardMonitor) getNetworkNamespaces() ([]string, error) {
+	cmd := exec.Command("sudo", "ip", "netns", "list")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to list namespaces: %w", err)
+	}
+
+	var namespaces []string
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+		// Parse "ns-HK-PR-034 (id: 58)" -> "ns-HK-PR-034"
+		fields := strings.Fields(line)
+		if len(fields) > 0 {
+			namespaces = append(namespaces, fields[0])
+		}
+	}
+
+	return namespaces, nil
 }
 
 // getInterfaceStats gets runtime statistics for an interface
 func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceStats, error) {
-	cmd := exec.Command("sudo", "wg", "show", interfaceName, "dump")
+	var cmd *exec.Cmd
+	var actualInterfaceName string
+
+	// Check if interface is in a namespace (format: "ns-XXX:interfaceName")
+	if strings.Contains(interfaceName, ":") {
+		parts := strings.SplitN(interfaceName, ":", 2)
+		namespace := parts[0]
+		actualInterfaceName = parts[1]
+		// Run wg command inside the namespace
+		cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", actualInterfaceName, "dump")
+	} else {
+		// Main namespace interface
+		actualInterfaceName = interfaceName
+		cmd = exec.Command("sudo", "wg", "show", interfaceName, "dump")
+	}
+
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get interface stats: %w", err)
@@ -210,6 +285,13 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 			continue
 		}
 
+		// Strip namespace prefix for gateway communication (ns-XXX:interfaceName -> interfaceName)
+		actualInterfaceName := interfaceName
+		if strings.Contains(interfaceName, ":") {
+			parts := strings.SplitN(interfaceName, ":", 2)
+			actualInterfaceName = parts[1]
+		}
+
 		// Send peer traffic metrics to gateway for timestamp-based storage
 		for peerPublicKey, peer := range stats.Peers {
 			// Send all peers (including those with 0 traffic for status tracking)
@@ -227,7 +309,7 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 					AgentID:   m.agentID,
 					Timestamp: time.Now(),
 					Data: map[string]interface{}{
-						"interface_name":  interfaceName,
+						"interface_name":  actualInterfaceName, // Use stripped interface name
 						"peer_public_key": peerPublicKey,
 						"rx_bytes":        peer.RxBytes,
 						"tx_bytes":        peer.TxBytes,
@@ -302,12 +384,30 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 			m.mu.Lock()
 		} else if !isConnected && existed && prevState.Connected {
 			// Peer disconnected
-			logger.Debug("Peer disconnected: interface=%s, public_key=%s",
-				interfaceName, peerPublicKey[:16])
+			logger.Info("Peer disconnected: interface=%s, public_key=%s, last_endpoint=%s",
+				interfaceName, peerPublicKey[:16], prevState.EndpointIP)
 
 			// Update state to disconnected
 			prevState.Connected = false
+
+			// Send peer_disconnected event to gateway
+			m.mu.Unlock()
+			m.sendPeerDisconnectedEvent(interfaceName, peerPublicKey, prevState)
+			m.mu.Lock()
 		} else if isConnected && existed {
+			// Check if endpoint changed (IP or port - indicates reconnect)
+			endpointChanged := prevState.Endpoint != peerStats.Endpoint
+
+			if endpointChanged {
+				logger.Info("Peer reconnected with new endpoint: interface=%s, old=%s, new=%s",
+					interfaceName, prevState.Endpoint, peerStats.Endpoint)
+
+				// Endpoint changed → resend peer_connected event for auto-routing update
+				m.mu.Unlock()
+				m.sendPeerConnectedEvent(interfaceName, peerPublicKey, peerStats)
+				m.mu.Lock()
+			}
+
 			// Update existing connected state
 			prevState.LastHandshake = *peerStats.LastHandshake
 			prevState.Endpoint = peerStats.Endpoint
@@ -326,12 +426,19 @@ func (m *WireGuardMonitor) sendPeerConnectedEvent(interfaceName, peerPublicKey s
 		return
 	}
 
+	// Strip namespace prefix if present (ns-XXX:interfaceName -> interfaceName)
+	actualInterfaceName := interfaceName
+	if strings.Contains(interfaceName, ":") {
+		parts := strings.SplitN(interfaceName, ":", 2)
+		actualInterfaceName = parts[1]
+	}
+
 	message := GatewayMessage{
 		Type:      "peer_connected",
 		AgentID:   m.agentID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"interface_name":  interfaceName,
+			"interface_name":  actualInterfaceName,
 			"peer_public_key": peerPublicKey,
 			"endpoint":        peerStats.Endpoint,
 			"endpoint_ip":     peerStats.ConnectedIP,
@@ -345,7 +452,44 @@ func (m *WireGuardMonitor) sendPeerConnectedEvent(interfaceName, peerPublicKey s
 		logger.Error("Failed to send peer_connected event: %v", err)
 	} else {
 		logger.Info("Sent peer_connected event for peer on %s (endpoint: %s)",
-			interfaceName, peerStats.ConnectedIP)
+			actualInterfaceName, peerStats.ConnectedIP)
+	}
+}
+
+// sendPeerDisconnectedEvent sends peer disconnection event to gateway
+func (m *WireGuardMonitor) sendPeerDisconnectedEvent(interfaceName, peerPublicKey string, prevState *PeerConnectionState) {
+	wsAgent := m.getWebSocketAgent()
+	if wsAgent == nil {
+		logger.Warning("Cannot send peer_disconnected event - WebSocket agent not available")
+		return
+	}
+
+	// Strip namespace prefix if present (ns-XXX:interfaceName -> interfaceName)
+	actualInterfaceName := interfaceName
+	if strings.Contains(interfaceName, ":") {
+		parts := strings.SplitN(interfaceName, ":", 2)
+		actualInterfaceName = parts[1]
+	}
+
+	message := GatewayMessage{
+		Type:      "peer_disconnected",
+		AgentID:   m.agentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"interface_name":   actualInterfaceName,
+			"peer_public_key":  peerPublicKey,
+			"last_endpoint":    prevState.Endpoint,
+			"last_endpoint_ip": prevState.EndpointIP,
+			"last_handshake":   prevState.LastHandshake,
+			"timestamp":        time.Now().Unix(),
+		},
+	}
+
+	if err := wsAgent.SendMessage(message); err != nil {
+		logger.Error("Failed to send peer_disconnected event: %v", err)
+	} else {
+		logger.Info("Sent peer_disconnected event for peer on %s (last_endpoint: %s)",
+			actualInterfaceName, prevState.EndpointIP)
 	}
 }
 

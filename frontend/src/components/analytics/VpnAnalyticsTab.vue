@@ -367,7 +367,6 @@ const autoRefreshTimer = ref(null)
 // Time range options (matching Security Analytics)
 const timeRangeOptions = [
   { value: '1h', label: '1H' },
-  { value: '6h', label: '6H' },
   { value: '1d', label: '1D' },
   { value: '1w', label: '1W' },
   { value: '1m', label: '1M' },

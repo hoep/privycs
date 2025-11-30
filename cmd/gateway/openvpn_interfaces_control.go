@@ -52,12 +52,12 @@ func (g *Gateway) HandleStartOpenVPNInterface(w http.ResponseWriter, r *http.Req
 		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
 	}
 
-	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
-	if err != nil {
-		g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "start", r, false, err.Error())
-		http.Error(w, "Failed to start interface: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
+	// Send command async (don't block HTTP response)
+	go func() {
+		if err := agent.SendMessage(msg); err != nil {
+			log.Printf("ERROR: Failed to send start interface command to agent: %v", err)
+		}
+	}()
 
 	_ = repo.UpdateStatus(r.Context(), id, "running", nil)
 	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "start", r, true, "")
@@ -105,12 +105,12 @@ func (g *Gateway) HandleStopOpenVPNInterface(w http.ResponseWriter, r *http.Requ
 		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
 	}
 
-	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
-	if err != nil {
-		g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "stop", r, false, err.Error())
-		http.Error(w, "Failed to stop interface: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
+	// Send command async (don't block HTTP response)
+	go func() {
+		if err := agent.SendMessage(msg); err != nil {
+			log.Printf("ERROR: Failed to send stop interface command to agent: %v", err)
+		}
+	}()
 
 	_ = repo.UpdateStatus(r.Context(), id, "stopped", nil)
 	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "stop", r, true, "")
@@ -158,12 +158,12 @@ func (g *Gateway) HandleRestartOpenVPNInterface(w http.ResponseWriter, r *http.R
 		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
 	}
 
-	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
-	if err != nil {
-		g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "restart", r, false, err.Error())
-		http.Error(w, "Failed to restart interface: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
+	// Send command async (don't block HTTP response)
+	go func() {
+		if err := agent.SendMessage(msg); err != nil {
+			log.Printf("ERROR: Failed to send restart interface command to agent: %v", err)
+		}
+	}()
 
 	_ = repo.UpdateStatus(r.Context(), id, "running", nil)
 	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "restart", r, true, "")
@@ -211,12 +211,12 @@ func (g *Gateway) HandleReloadOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
 	}
 
-	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
-	if err != nil {
-		g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "reload", r, false, err.Error())
-		http.Error(w, "Failed to reload interface: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
+	// Send command async (don't block HTTP response)
+	go func() {
+		if err := agent.SendMessage(msg); err != nil {
+			log.Printf("ERROR: Failed to send reload interface command to agent: %v", err)
+		}
+	}()
 
 	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "reload", r, true, "")
 
@@ -320,12 +320,12 @@ func (g *Gateway) HandleSetOpenVPNAutostart(w http.ResponseWriter, r *http.Reque
 		},
 	}
 
-	_, err = g.sendCommandWithTimeout(agent, msg, 10*time.Second)
-	if err != nil {
-		g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "set_autostart", r, false, err.Error())
-		http.Error(w, "Failed to set autostart: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
+	// Send command async (don't block HTTP response)
+	go func() {
+		if err := agent.SendMessage(msg); err != nil {
+			log.Printf("ERROR: Failed to send set autostart command to agent: %v", err)
+		}
+	}()
 
 	_ = repo.SetAutostart(r.Context(), id, req.Autostart)
 	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "set_autostart", r, true, "")

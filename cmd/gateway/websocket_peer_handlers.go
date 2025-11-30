@@ -21,9 +21,14 @@ func (g *Gateway) storePeerActivityEvent(
 		return fmt.Errorf("database manager not available")
 	}
 
-	// ALWAYS broadcast to frontend, even if duplicate in DB
-	// This ensures real-time updates are never missed
-	g.broadcastPeerActivityEvent(eventType, peerPublicKey, peerEndpoint, interfaceName, agentID)
+	// Check if we should broadcast to frontend (with time-based deduplication)
+	shouldBroadcast := g.shouldBroadcastPeerEvent(eventType, peerPublicKey, interfaceName)
+	if shouldBroadcast {
+		g.broadcastPeerActivityEvent(eventType, peerPublicKey, peerEndpoint, interfaceName, agentID)
+	} else {
+		log.Printf("[DEBUG] gateway: Suppressed duplicate broadcast for PEER_%s | interface=%s, peer=%s",
+			eventType, interfaceName, peerPublicKey[:8])
+	}
 
 	// Check if we should store to database (duplicate detection for DB only)
 	shouldStore := !g.checkPeerEventDuplicate(eventType, peerPublicKey, interfaceName)
@@ -68,25 +73,48 @@ func (g *Gateway) storePeerActivityEvent(
 	return nil
 }
 
-// checkPeerEventDuplicate checks if peer event is duplicate and should be suppressed
-func (g *Gateway) checkPeerEventDuplicate(eventType, peerPublicKey, interfaceName string) bool {
-	// Check peer_connection_state table for current state
-	var isConnected bool
-	err := g.dbManager.GetDB().QueryRow(`
-		SELECT is_connected FROM peer_connection_state
-		WHERE peer_public_key = $1 AND interface_name = $2
-	`, peerPublicKey, interfaceName).Scan(&isConnected)
+// shouldBroadcastPeerEvent checks if we should broadcast this event to frontend (with time-based deduplication)
+func (g *Gateway) shouldBroadcastPeerEvent(eventType, peerPublicKey, interfaceName string) bool {
+	// Create cache key for this specific peer event
+	cacheKey := fmt.Sprintf("%s_%s_%s", eventType, peerPublicKey, interfaceName)
 
-	// If state exists in DB, check if it matches the event
-	if err == nil {
-		expectedConnected := (eventType == "connected")
-		if isConnected == expectedConnected {
-			log.Printf("[DEBUG] gateway: Suppressed duplicate PEER_%s event for %s (DB state already %t)", eventType, peerPublicKey[:8], isConnected)
-			return true
+	g.peerStatesMutex.Lock()
+	defer g.peerStatesMutex.Unlock()
+
+	// Check if we recently broadcast this same event (within last 2 seconds)
+	if lastBroadcast, exists := g.lastBroadcastTimes[cacheKey]; exists {
+		timeSinceLastBroadcast := time.Since(lastBroadcast)
+		if timeSinceLastBroadcast < 2*time.Second {
+			// Suppress duplicate broadcast within 2 seconds
+			return false
 		}
 	}
 
-	// Also suppress disconnect events that have no recent connection
+	// Update last broadcast time for this event
+	if g.lastBroadcastTimes == nil {
+		g.lastBroadcastTimes = make(map[string]time.Time)
+	}
+	g.lastBroadcastTimes[cacheKey] = time.Now()
+
+	// Cleanup old entries (older than 10 seconds) to prevent memory leak
+	for key, lastTime := range g.lastBroadcastTimes {
+		if time.Since(lastTime) > 10*time.Second {
+			delete(g.lastBroadcastTimes, key)
+		}
+	}
+
+	return true
+}
+
+// checkPeerEventDuplicate checks if peer event is duplicate and should be suppressed
+func (g *Gateway) checkPeerEventDuplicate(eventType, peerPublicKey, interfaceName string) bool {
+	// ALWAYS store peer_connected events (including reconnects with endpoint changes)
+	// This ensures activity history is complete and events persist across page navigation
+	if eventType == "connected" {
+		return false // Never suppress connected events
+	}
+
+	// For disconnect events: suppress if there was no recent connection
 	if eventType == "disconnected" && !g.peerConnectedRecently(peerPublicKey, interfaceName) {
 		log.Printf("[DEBUG] gateway: Suppressed PEER_disconnected event for %s (no connection in last 24h)", peerPublicKey[:8])
 		return true
@@ -171,18 +199,21 @@ func (g *Gateway) broadcastPeerActivityEvent(
 	interfaceName string,
 	agentID string,
 ) {
-	// Get peer_name from database if available
+	// Get peer_name and interface_role from database if available
 	var peerName string
+	var interfaceRole string
 	err := g.dbManager.GetDB().QueryRow(`
-		SELECT peer_name
-		FROM wireguard_peers
-		WHERE public_key = $1
+		SELECT p.peer_name, i.interface_role
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.public_key = $1
 		LIMIT 1
-	`, peerPublicKey).Scan(&peerName)
+	`, peerPublicKey).Scan(&peerName, &interfaceRole)
 
 	if err != nil {
-		// Peer not found or no name set, use empty string
+		// Peer not found or no name set, use empty strings
 		peerName = ""
+		interfaceRole = "standard"
 	}
 
 	updateMessage := map[string]interface{}{
@@ -193,6 +224,7 @@ func (g *Gateway) broadcastPeerActivityEvent(
 			"peer_name":      peerName,
 			"peer_endpoint":  peerEndpoint,
 			"interface_name": interfaceName,
+			"interface_role": interfaceRole, // Add interface role for frontend display logic
 			"agent_id":       agentID,
 			"timestamp":      time.Now().Unix(),
 		},
@@ -200,5 +232,5 @@ func (g *Gateway) broadcastPeerActivityEvent(
 
 	// Use existing broadcast mechanism to send to frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
-	log.Printf("[DEBUG] gateway: Broadcast peer_%s event to frontend clients", eventType)
+	log.Printf("[DEBUG] gateway: Broadcast peer_%s event to frontend clients | interface=%s, role=%s", eventType, interfaceName, interfaceRole)
 }
