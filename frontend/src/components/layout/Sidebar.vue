@@ -34,46 +34,145 @@
 
     <!-- Navigation Items -->
     <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto scrollbar-hide">
-      <router-link
-        v-for="item in navigationItems"
-        :key="item.name"
-        :to="item.to"
-        v-slot="{ isActive }"
-        custom
-      >
-        <a
-          :class="[
-            'sidebar-item group',
-            isActive ? 'active' : '',
-            collapsed ? 'justify-center' : ''
-          ]"
-          @click="handleNavClick(item.to)"
+      <template v-for="item in navigationItems" :key="item.name">
+        <!-- Regular menu item (no children) -->
+        <router-link
+          v-if="!item.children"
+          :to="item.to"
+          v-slot="{ isActive }"
+          custom
         >
-          <component
-            :is="item.icon"
+          <a
             :class="[
-              'flex-shrink-0',
-              collapsed ? 'h-6 w-6' : 'h-5 w-5',
-              isActive ? 'text-primary-500' : 'text-text-secondary'
+              'sidebar-item group',
+              isActive ? 'active' : '',
+              collapsed ? 'justify-center' : ''
             ]"
-          />
-          <Transition name="fade">
-            <span v-if="!collapsed" class="ml-3">
-              {{ item.name }}
-            </span>
-          </Transition>
+            @click="handleNavClick(item.to)"
+          >
+            <component
+              :is="item.icon"
+              :class="[
+                'flex-shrink-0',
+                collapsed ? 'h-6 w-6' : 'h-5 w-5',
+                isActive ? 'text-primary-500' : 'text-text-secondary'
+              ]"
+            />
+            <Transition name="fade">
+              <span v-if="!collapsed" class="ml-3">
+                {{ item.name }}
+              </span>
+            </Transition>
 
-          <!-- Badge for notifications -->
-          <Transition name="fade">
-            <span
-              v-if="!collapsed && item.badge"
-              :class="['ml-auto', 'badge', item.badgeClass || 'badge-primary']"
+            <!-- Badge for notifications -->
+            <Transition name="fade">
+              <span
+                v-if="!collapsed && item.badge"
+                :class="['ml-auto', 'badge', item.badgeClass || 'badge-primary']"
+              >
+                {{ item.badge }}
+              </span>
+            </Transition>
+          </a>
+        </router-link>
+
+        <!-- Expandable menu item (with children) -->
+        <div v-else>
+          <div
+            :class="[
+              'sidebar-item group cursor-pointer',
+              isVPNRouteActive ? 'active' : '',
+              collapsed ? 'justify-center' : ''
+            ]"
+          >
+            <!-- Main VPN link - navigates to overview -->
+            <router-link
+              :to="item.to || '/vpn'"
+              v-slot="{ navigate }"
+              custom
+              class="flex items-center flex-1"
             >
-              {{ item.badge }}
-            </span>
+              <div @click="navigate" class="flex items-center flex-1">
+                <component
+                  :is="item.icon"
+                  :class="[
+                    'flex-shrink-0',
+                    collapsed ? 'h-6 w-6' : 'h-5 w-5',
+                    isVPNRouteActive ? 'text-primary-500' : 'text-text-secondary'
+                  ]"
+                />
+                <Transition name="fade">
+                  <span v-if="!collapsed" class="ml-3 flex-1">
+                    {{ item.name }}
+                  </span>
+                </Transition>
+              </div>
+            </router-link>
+
+            <!-- Chevron toggle - only toggles submenu -->
+            <Transition name="fade">
+              <button
+                v-if="!collapsed"
+                @click.stop="toggleVPNMenu"
+                class="ml-auto p-1 hover:bg-surface-secondary rounded transition-colors"
+              >
+                <svg
+                  :class="[
+                    'h-4 w-4 text-text-secondary transition-transform duration-200',
+                    vpnMenuExpanded ? 'rotate-90' : ''
+                  ]"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke-width="1.5"
+                  stroke="currentColor"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                </svg>
+              </button>
+            </Transition>
+          </div>
+
+          <!-- Submenu items -->
+          <Transition
+            name="submenu"
+            @enter="onSubmenuEnter"
+            @leave="onSubmenuLeave"
+          >
+            <div v-if="vpnMenuExpanded && !collapsed" class="ml-4 mt-1 space-y-1">
+              <template v-for="child in item.children" :key="child.name">
+                <router-link
+                  :to="child.to"
+                  v-slot="{ isActive }"
+                  custom
+                >
+                  <a
+                    :class="[
+                      'sidebar-item group text-sm',
+                      isActive ? 'active' : ''
+                    ]"
+                    @click="handleNavClick(child.to)"
+                  >
+                    <component
+                      :is="child.icon"
+                      :class="[
+                        'flex-shrink-0 h-4 w-4',
+                        isActive ? 'text-primary-500' : 'text-text-secondary'
+                      ]"
+                    />
+                    <span class="ml-3">{{ child.name }}</span>
+                    <span
+                      v-if="child.badge"
+                      :class="['ml-auto', 'badge', 'text-xs', child.badgeClass || 'badge-primary']"
+                    >
+                      {{ child.badge }}
+                    </span>
+                  </a>
+                </router-link>
+              </template>
+            </div>
           </Transition>
-        </a>
-      </router-link>
+        </div>
+      </template>
     </nav>
 
     <!-- Bottom User Section (Sticky) -->
@@ -151,7 +250,7 @@
 
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { apiRequest } from '@/config/api'
@@ -172,6 +271,7 @@ import {
   Bars3Icon,
   ChevronLeftIcon,
   ArrowsRightLeftIcon,
+  LockClosedIcon,
 } from '@heroicons/vue/24/outline'
 import packageJson from '../../../package.json'
 
@@ -190,12 +290,16 @@ const emit = defineEmits<{
 
 // Router
 const router = useRouter()
+const route = useRoute()
 
 // Auth store
 const authStore = useAuthStore()
 
 // App version from package.json
 const appVersion = packageJson.version
+
+// VPN Menu state
+const vpnMenuExpanded = ref(false)
 
 // Navigation items
 // Real counts from API
@@ -380,7 +484,9 @@ const loadInterfaceCount = async () => {
 
   try {
     const data = await apiRequest('/api/v1/interfaces')
-    interfaceCount.value = Array.isArray(data) ? data.length : 0
+    // API returns array directly (not wrapped in object)
+    const interfaces = Array.isArray(data) ? data : (data.interfaces || [])
+    interfaceCount.value = interfaces.length
   } catch (error) {
     console.error('Failed to load interface count:', error)
   }
@@ -457,16 +563,38 @@ const navigationItems = computed(() => [
     badge: serverCount.value > 0 ? serverCount.value.toString() : null,
   },
   {
-    name: 'Interfaces',
-    to: '/interfaces',
-    icon: GlobeAltIcon,
-    badge: interfaceCount.value > 0 ? interfaceCount.value.toString() : null,
-  },
-  {
-    name: 'Peers',
-    to: '/peers',
-    icon: UsersIcon,
-    badge: peerCount.value > 0 ? peerCount.value.toString() : null,
+    name: 'VPN',
+    to: '/vpn',
+    icon: KeyIcon,
+    children: [
+      {
+        name: 'WG Interfaces',
+        to: '/vpn/wireguard/interfaces',
+        icon: GlobeAltIcon,
+        badge: interfaceCount.value > 0 ? interfaceCount.value.toString() : null,
+      },
+      {
+        name: 'WG Peers',
+        to: '/vpn/wireguard/peers',
+        icon: UsersIcon,
+        badge: peerCount.value > 0 ? peerCount.value.toString() : null,
+      },
+      {
+        name: 'OpenVPN Interfaces',
+        to: '/vpn/openvpn/interfaces',
+        icon: GlobeAltIcon,
+      },
+      {
+        name: 'OpenVPN Clients',
+        to: '/vpn/openvpn/clients',
+        icon: UsersIcon,
+      },
+      {
+        name: 'OpenVPN PKI',
+        to: '/vpn/openvpn/pki',
+        icon: LockClosedIcon,
+      },
+    ],
   },
   {
     name: 'Users',
@@ -549,6 +677,38 @@ const userInitials = computed(() => {
 // Handle user profile click
 const handleUserProfileClick = () => {
   router.push('/user-settings')
+}
+
+// VPN Menu helpers
+const isVPNRouteActive = computed(() => {
+  return route.path.startsWith('/vpn') || route.path.startsWith('/interfaces') || route.path.startsWith('/peers')
+})
+
+const toggleVPNMenu = () => {
+  vpnMenuExpanded.value = !vpnMenuExpanded.value
+}
+
+// Submenu transition handlers
+const onSubmenuEnter = (el: Element) => {
+  const element = el as HTMLElement
+  element.style.height = '0'
+  element.style.overflow = 'hidden'
+
+  requestAnimationFrame(() => {
+    element.style.transition = 'height 0.2s ease-in-out'
+    element.style.height = element.scrollHeight + 'px'
+  })
+}
+
+const onSubmenuLeave = (el: Element) => {
+  const element = el as HTMLElement
+  element.style.height = element.scrollHeight + 'px'
+  element.style.overflow = 'hidden'
+
+  requestAnimationFrame(() => {
+    element.style.transition = 'height 0.2s ease-in-out'
+    element.style.height = '0'
+  })
 }
 
 // Format net change with compact notation for large numbers
@@ -652,6 +812,13 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     networksCount.value = 0
   }
 })
+
+// Watch for VPN route changes to auto-expand menu
+watch(() => route.path, (newPath) => {
+  if (newPath.startsWith('/vpn') || newPath.startsWith('/interfaces') || newPath.startsWith('/peers')) {
+    vpnMenuExpanded.value = true
+  }
+}, { immediate: true })
 </script>
 
 <style scoped>
@@ -662,6 +829,18 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
 
 .fade-enter-from,
 .fade-leave-to {
+  opacity: 0;
+}
+
+.submenu-enter-active,
+.submenu-leave-active {
+  transition: height 0.2s ease-in-out, opacity 0.2s ease-in-out;
+  overflow: hidden;
+}
+
+.submenu-enter-from,
+.submenu-leave-to {
+  height: 0;
   opacity: 0;
 }
 </style>

@@ -1570,7 +1570,8 @@ const loadInterfaces = async () => {
 
   try {
     const data = await apiRequest('/api/v1/interfaces')
-    interfaces.value = data
+    // API returns array directly (not wrapped in object)
+    interfaces.value = Array.isArray(data) ? data : (data.interfaces || [])
   } catch (err: any) {
     error.value = err.message || 'Failed to load interfaces'
     console.error('Failed to load interfaces:', err)

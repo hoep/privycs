@@ -134,8 +134,8 @@ func (g *InterfaceConfigGenerator) GeneratePostUp(iface *entities.VPNInterface) 
 		// Overlay providers: outgoing connections to VPN providers, no NAT needed
 		commands = g.generateOverlayProvidersRolePostUp(iface, externalIf)
 	case entities.InterfaceRoleOverlayClients:
-		// Overlay clients: clients connect here, NAT enabled (like server)
-		commands = g.generateServerRolePostUp(iface, externalIf)
+		// Overlay clients: clients connect here, NAT enabled + local routing fixes
+		commands = g.generateOverlayClientsRolePostUp(iface, externalIf)
 	default:
 		return nil, fmt.Errorf("unsupported interface role: %s", iface.Role)
 	}
@@ -242,8 +242,8 @@ func (g *InterfaceConfigGenerator) GeneratePostDown(iface *entities.VPNInterface
 		// Overlay providers: minimal cleanup (no NAT rules to remove)
 		commands = g.generateOverlayProvidersRolePostDown(iface, externalIf)
 	case entities.InterfaceRoleOverlayClients:
-		// Overlay clients: same cleanup as server (NAT rules)
-		commands = g.generateServerRolePostDown(iface, externalIf)
+		// Overlay clients: NAT cleanup + routing table 100 cleanup
+		commands = g.generateOverlayClientsRolePostDown(iface, externalIf)
 	default:
 		return nil, fmt.Errorf("unsupported interface role: %s", iface.Role)
 	}
@@ -330,6 +330,44 @@ func (g *InterfaceConfigGenerator) generateOverlayProvidersRolePostDown(iface *e
 	// Remove forwarding rules (no NAT rules to remove)
 	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -i %s -j ACCEPT", iface.Name))
 	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -o %s -j ACCEPT", iface.Name))
+
+	return commands
+}
+
+// generateOverlayClientsRolePostUp generates PostUp for OverlayClients role
+// OverlayClients are like Server role (NAT enabled) but need additional sysctl
+// and routing fixes to allow connectivity to the server's own local IP
+func (g *InterfaceConfigGenerator) generateOverlayClientsRolePostUp(iface *entities.VPNInterface, externalIf string) []string {
+	var commands []string
+
+	// Start with server role commands (IP forwarding, NAT, FORWARD rules)
+	commands = g.generateServerRolePostUp(iface, externalIf)
+
+	// CRITICAL FIX: Allow interface to accept packets destined to local IPs
+	// Without this, packets from overlay clients to server's own IP (e.g., 10.100.10.150) are dropped
+	commands = append(commands, fmt.Sprintf("sysctl -w net.ipv4.conf.%s.accept_local=1", iface.Name))
+	commands = append(commands, fmt.Sprintf("sysctl -w net.ipv4.conf.%s.route_localnet=1", iface.Name))
+
+	// CRITICAL FIX: Add route to routing table 100 for this interface's subnet
+	// This fixes asymmetric routing when server replies to overlay clients
+	// (server's local IP 10.100.10.150 has policy routing that uses table 100)
+	interfaceSubnet := g.getFirstSubnet(iface.Config.Address)
+	commands = append(commands, fmt.Sprintf("ip route add %s dev %s scope link table 100 || true", interfaceSubnet, iface.Name))
+
+	return commands
+}
+
+// generateOverlayClientsRolePostDown generates PostDown for OverlayClients role
+func (g *InterfaceConfigGenerator) generateOverlayClientsRolePostDown(iface *entities.VPNInterface, externalIf string) []string {
+	var commands []string
+
+	// Remove routing table 100 entry first (before interface goes down)
+	interfaceSubnet := g.getFirstSubnet(iface.Config.Address)
+	commands = append(commands, fmt.Sprintf("ip route del %s dev %s scope link table 100 || true", interfaceSubnet, iface.Name))
+
+	// Then cleanup NAT and FORWARD rules using server role cleanup
+	serverCleanup := g.generateServerRolePostDown(iface, externalIf)
+	commands = append(commands, serverCleanup...)
 
 	return commands
 }
