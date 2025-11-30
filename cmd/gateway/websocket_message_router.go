@@ -143,6 +143,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent sends various requests (overlay sync, etc.)
 		logger.Debug("Received agent_request from agent %s", agent.ID)
 		g.handleAgentRequest(agent, msg)
+	case "system_activity_event":
+		// Agent sends system activity events (OpenVPN start/stop/restart, etc.)
+		logger.Debug("Received system_activity_event from agent %s", agent.ID)
+		g.handleSystemActivityEvent(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

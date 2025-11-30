@@ -56,6 +56,9 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 	// ========================================================================
 	// PKI Management Routes
 	// ========================================================================
+	// Alias route for frontend compatibility
+	ovpn.HandleFunc("/pki", g.HandleGetOpenVPNCAs).Methods("GET")
+
 	ovpn.HandleFunc("/cas", g.HandleGetOpenVPNCAs).Methods("GET")
 	ovpn.HandleFunc("/cas", g.HandleCreateOpenVPNCA).Methods("POST")
 	ovpn.HandleFunc("/cas/{id}", g.HandleGetOpenVPNCA).Methods("GET")

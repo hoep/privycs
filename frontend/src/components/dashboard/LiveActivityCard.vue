@@ -498,6 +498,12 @@ const getActivityIcon = (type, eventType) => {
   if (eventType === 'state_change_down' || eventType === 'stop') return ArrowDownIcon
   if (eventType === 'restart') return ArrowPathIcon
 
+  // OpenVPN events
+  if (eventType === 'openvpn_started') return PlayIcon
+  if (eventType === 'openvpn_stopped') return StopIcon
+  if (eventType === 'openvpn_restarted') return ArrowPathIcon
+  if (eventType === 'openvpn_autostart_changed') return ServerIcon
+
   return GlobeAltIcon
 }
 
@@ -730,6 +736,21 @@ const getActivityMessage = (activity) => {
   if (activity.event_type === 'start') return 'Interface started'
   if (activity.event_type === 'stop') return 'Interface stopped'
   if (activity.event_type === 'restart') return 'Interface restarted'
+
+  // OpenVPN events
+  if (activity.event_type === 'openvpn_started') {
+    return `OpenVPN interface started${activity.target_name ? ': ' + activity.target_name : ''}`
+  }
+  if (activity.event_type === 'openvpn_stopped') {
+    return `OpenVPN interface stopped${activity.target_name ? ': ' + activity.target_name : ''}`
+  }
+  if (activity.event_type === 'openvpn_restarted') {
+    return `OpenVPN interface restarted${activity.target_name ? ': ' + activity.target_name : ''}`
+  }
+  if (activity.event_type === 'openvpn_autostart_changed') {
+    const autostartStatus = activity.metadata && activity.metadata.autostart ? 'enabled' : 'disabled'
+    return `Autostart ${autostartStatus}${activity.target_name ? ' for ' + activity.target_name : ''}`
+  }
 
   return activity.event_type
 }

@@ -234,6 +234,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleOpenvpnReload(msg)
 		case "openvpn_status":
 			w.handleOpenvpnStatus(msg)
+		case "openvpn_set_autostart":
+			w.handleOpenvpnSetAutostart(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}
@@ -561,5 +563,32 @@ func (w *WebSocketAgent) handleOpenvpnStatus(msg GatewayMessage) {
 	result := w.getOpenVPNStatusCommand(msg.Data)
 	if !result.Success {
 		logger.Error("OpenVPN get status failed: %s", result.Error)
+	}
+}
+
+func (w *WebSocketAgent) handleOpenvpnSetAutostart(msg GatewayMessage) {
+	logger.Info("Received OpenVPN set autostart request from gateway")
+
+	// Extract request_id
+	requestID, _ := msg.Data["request_id"].(string)
+
+	// Execute the command
+	result := w.setOpenVPNAutostartCommand(msg.Data)
+
+	// Send response back to gateway
+	response := GatewayMessage{
+		Type:      "response",
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"success": result.Success,
+			"error":   result.Error,
+			"result":  result.Result,
+		},
+	}
+
+	if err := w.sendMessage(response); err != nil {
+		logger.Error("Failed to send autostart response to gateway: %v", err)
+	} else {
+		logger.Info("Autostart response sent to gateway: success=%v", result.Success)
 	}
 }

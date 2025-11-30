@@ -164,6 +164,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.reloadOpenVPNInterfaceCommand(args)
 	case "openvpn_status":
 		return w.getOpenVPNStatusCommand(args)
+	case "openvpn_set_autostart":
+		return w.setOpenVPNAutostartCommand(args)
 	// OpenVPN Client Management Commands (Phase 4.2)
 	case "openvpn_generate_client_cert":
 		return w.generateOpenVPNClientCertCommand(args)

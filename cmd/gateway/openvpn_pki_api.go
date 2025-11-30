@@ -36,12 +36,43 @@ func (g *Gateway) HandleGetOpenVPNCAs(w http.ResponseWriter, r *http.Request) {
 
 	response := make([]OpenVPNCAResponse, 0, len(cas))
 	for _, ca := range cas {
-		response = append(response, OpenVPNCAResponse{
-			ID:         ca.ID,
-			Name:       ca.Name,
-			CommonName: ca.CommonName,
-			CreatedAt:  ca.CreatedAt,
-		})
+		resp := OpenVPNCAResponse{
+			ID:             ca.ID,
+			Name:           ca.Name,
+			AgentID:        ca.AgentID,
+			CASerial:       ca.CASerial,
+			KeySize:        ca.KeySize,
+			Digest:         ca.Digest,
+			DaysValid:      ca.DaysValid,
+			CommonName:     ca.CommonName,
+			CRLUpdatedAt:   ca.CRLUpdatedAt,
+			CRLNextUpdate:  ca.CRLNextUpdate,
+			InterfaceCount: ca.InterfaceCount,
+			ClientCount:    ca.ClientCount,
+			CreatedAt:      ca.CreatedAt,
+		}
+
+		// Dereference pointer fields
+		if ca.Country != nil {
+			resp.Country = *ca.Country
+		}
+		if ca.State != nil {
+			resp.State = *ca.State
+		}
+		if ca.Locality != nil {
+			resp.Locality = *ca.Locality
+		}
+		if ca.Organization != nil {
+			resp.Organization = *ca.Organization
+		}
+		if ca.OrganizationalUnit != nil {
+			resp.OrganizationalUnit = *ca.OrganizationalUnit
+		}
+		if ca.Email != nil {
+			resp.Email = *ca.Email
+		}
+
+		response = append(response, resp)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

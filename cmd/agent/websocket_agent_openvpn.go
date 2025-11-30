@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -267,6 +268,13 @@ func (w *WebSocketAgent) startOpenVPNInterfaceCommand(args map[string]interface{
 
 	logger.Info("OpenVPN interface started: %s (PID: %d)", interfaceName, pid)
 
+	// Send activity event
+	w.sendOpenVPNActivityEvent("openvpn_started", interfaceName, map[string]interface{}{
+		"pid":            pid,
+		"protocol":       "openvpn",
+		"interface_type": "openvpn",
+	})
+
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
@@ -301,6 +309,12 @@ func (w *WebSocketAgent) stopOpenVPNInterfaceCommand(args map[string]interface{}
 	}
 
 	logger.Info("OpenVPN interface stopped: %s", interfaceName)
+
+	// Send activity event
+	w.sendOpenVPNActivityEvent("openvpn_stopped", interfaceName, map[string]interface{}{
+		"protocol":       "openvpn",
+		"interface_type": "openvpn",
+	})
 
 	return &CommandResult{
 		Success: true,
@@ -343,6 +357,13 @@ func (w *WebSocketAgent) restartOpenVPNInterfaceCommand(args map[string]interfac
 	pid := getOpenVPNServicePID(interfaceName)
 
 	logger.Info("OpenVPN interface restarted: %s (PID: %d)", interfaceName, pid)
+
+	// Send activity event
+	w.sendOpenVPNActivityEvent("openvpn_restarted", interfaceName, map[string]interface{}{
+		"pid":            pid,
+		"protocol":       "openvpn",
+		"interface_type": "openvpn",
+	})
 
 	return &CommandResult{
 		Success: true,
@@ -418,6 +439,7 @@ func (w *WebSocketAgent) getOpenVPNStatusCommand(args map[string]interface{}) *C
 	logger.Debug("Getting OpenVPN status: %s", interfaceName)
 
 	isRunning := isOpenVPNServiceRunning(interfaceName)
+	isEnabled := isOpenVPNServiceEnabled(interfaceName)
 	pid := getOpenVPNServicePID(interfaceName)
 
 	status := "inactive"
@@ -431,10 +453,96 @@ func (w *WebSocketAgent) getOpenVPNStatusCommand(args map[string]interface{}) *C
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"interface_name": interfaceName,
-			"status":         status,
-			"pid":            pid,
-			"running":        isRunning,
+			"interface_name":  interfaceName,
+			"status":          status,
+			"pid":             pid,
+			"running":         isRunning,
+			"autostart":       isEnabled,
+			"systemd_enabled": isEnabled,
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.1.9: Set OpenVPN Autostart
+// ============================================================================
+
+// setOpenVPNAutostartCommand enables or disables autostart for OpenVPN interface
+func (w *WebSocketAgent) setOpenVPNAutostartCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("[AUTOSTART] Command received with args: %+v", args)
+
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		logger.Error("[AUTOSTART] Missing interface_name in args")
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	autostart, ok := args["autostart"].(bool)
+	if !ok {
+		logger.Error("[AUTOSTART] Invalid or missing autostart boolean in args")
+		return &CommandResult{
+			Success: false,
+			Error:   "autostart (boolean) is required",
+		}
+	}
+
+	logger.Info("[AUTOSTART] Setting OpenVPN autostart for %s: %v", interfaceName, autostart)
+
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	logger.Info("[AUTOSTART] Service name: %s", serviceName)
+
+	var cmd *exec.Cmd
+	if autostart {
+		// Enable autostart
+		cmd = exec.Command("sudo", "systemctl", "enable", serviceName)
+		logger.Info("[AUTOSTART] Executing: sudo systemctl enable %s", serviceName)
+	} else {
+		// Disable autostart
+		cmd = exec.Command("sudo", "systemctl", "disable", serviceName)
+		logger.Info("[AUTOSTART] Executing: sudo systemctl disable %s", serviceName)
+	}
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		logger.Error("[AUTOSTART] systemctl command failed: %v, output: %s", err, string(output))
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to set autostart: %v (output: %s)", err, string(output)),
+		}
+	}
+	logger.Info("[AUTOSTART] systemctl command succeeded, output: %s", string(output))
+
+	// Verify the change
+	isEnabled := isOpenVPNServiceEnabled(interfaceName)
+	logger.Info("[AUTOSTART] Verification: isEnabled=%v, expected=%v", isEnabled, autostart)
+
+	if isEnabled != autostart {
+		logger.Error("[AUTOSTART] Verification failed! isEnabled=%v but expected=%v", isEnabled, autostart)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("autostart setting verification failed: isEnabled=%v but expected=%v", isEnabled, autostart),
+		}
+	}
+
+	logger.Info("[AUTOSTART] Successfully updated autostart for %s to %v", interfaceName, autostart)
+
+	// Send activity event
+	w.sendOpenVPNActivityEvent("openvpn_autostart_changed", interfaceName, map[string]interface{}{
+		"autostart":       autostart,
+		"systemd_enabled": isEnabled,
+		"protocol":        "openvpn",
+		"interface_type":  "openvpn",
+	})
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name":  interfaceName,
+			"autostart":       autostart,
+			"systemd_enabled": isEnabled,
 		},
 	}
 }
@@ -462,6 +570,14 @@ func isOpenVPNServiceRunning(interfaceName string) bool {
 	cmd := exec.Command("sudo", "systemctl", "is-active", serviceName)
 	output, _ := cmd.Output()
 	return strings.TrimSpace(string(output)) == "active"
+}
+
+// isOpenVPNServiceEnabled checks if OpenVPN service is enabled (autostart)
+func isOpenVPNServiceEnabled(interfaceName string) bool {
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := exec.Command("sudo", "systemctl", "is-enabled", serviceName)
+	output, _ := cmd.Output()
+	return strings.TrimSpace(string(output)) == "enabled"
 }
 
 // startOpenVPNService starts OpenVPN service
@@ -549,4 +665,48 @@ func generateOpenVPNServerConfig(configPath string, args map[string]interface{})
 		return fmt.Errorf("failed to write config file: %v", err)
 	}
 	return nil
+}
+
+// ============================================================================
+// ACTIVITY EVENT LOGGING
+// ============================================================================
+
+// sendOpenVPNActivityEvent sends an activity event to the gateway for logging
+func (w *WebSocketAgent) sendOpenVPNActivityEvent(eventType, interfaceName string, metadata map[string]interface{}) {
+	if w.conn == nil {
+		logger.Warning("Cannot send activity event: no WebSocket connection")
+		return
+	}
+
+	eventData := map[string]interface{}{
+		"event_id":        uuid.New().String(),
+		"event_type":      eventType,
+		"event_category":  "vpn",
+		"event_timestamp": time.Now().UTC().Format(time.RFC3339),
+		"actor_type":      "agent",
+		"actor_id":        w.config.AgentID,
+		"target_type":     "interface",
+		"target_id":       interfaceName,
+		"target_name":     interfaceName,
+		"severity":        "info",
+		"success":         true,
+	}
+
+	// Add metadata if provided
+	if metadata != nil {
+		eventData["metadata"] = metadata
+	}
+
+	msg := GatewayMessage{
+		Type:      "system_activity_event",
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data:      eventData,
+	}
+
+	if err := w.conn.WriteJSON(msg); err != nil {
+		logger.Error("Failed to send OpenVPN activity event: %v", err)
+	} else {
+		logger.Debug("Sent OpenVPN activity event: %s for %s", eventType, interfaceName)
+	}
 }

@@ -76,16 +76,17 @@ func (dmr *DatabaseMetricsReader) GetLatestMetrics(agentID string, limit int) ([
 // GetAgentSummary returns aggregated count of active agents, VPN endpoints, connected clients
 // with WireGuard/OpenVPN breakdown using the 5-minute active window
 func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
-	query := `
+	// Query for WireGuard metrics
+	wgQuery := `
 		WITH active_agents AS (
 			-- Get agents that have sent metrics in the last 5 minutes
 			SELECT DISTINCT agent_id
 			FROM wireguard_metrics_timeseries
 			WHERE time >= NOW() - INTERVAL '5 minutes'
 		),
-		configured_interfaces AS (
+		configured_wg_interfaces AS (
 			-- Count actual configured WireGuard interfaces (not namespace overlays)
-			SELECT COUNT(*) as total_interfaces
+			SELECT COUNT(*) as total_wg_interfaces
 			FROM wireguard_interfaces
 		),
 		latest_interface_metrics AS (
@@ -114,28 +115,34 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		)
 		SELECT
 			COALESCE(COUNT(DISTINCT aa.agent_id), 0) as total_agents,
-			(SELECT total_interfaces FROM configured_interfaces) as vpn_endpoints,
+			(SELECT COALESCE(total_wg_interfaces, 0) FROM configured_wg_interfaces) as wireguard_endpoints,
 			COALESCE(SUM(ws.wg_connected_clients), 0) as connected_clients,
-			COALESCE(SUM(ws.wg_total_peers), 0) as total_peers,
-			(SELECT total_interfaces FROM configured_interfaces) as wireguard_endpoints,
-			0 as openvpn_endpoints  -- OpenVPN metrics not implemented yet
+			COALESCE(SUM(ws.wg_total_peers), 0) as total_peers
 		FROM active_agents aa
 		LEFT JOIN wireguard_stats ws ON aa.agent_id = ws.agent_id
 	`
 
 	var summary AgentSummary
-	err := dmr.connectionPool.GetDB().QueryRow(query).Scan(
+	err := dmr.connectionPool.GetDB().QueryRow(wgQuery).Scan(
 		&summary.TotalAgents,
-		&summary.VPNEndpoints,
+		&summary.WireguardEndpoints,
 		&summary.ConnectedClients,
 		&summary.TotalPeers,
-		&summary.WireguardEndpoints,
-		&summary.OpenVPNEndpoints,
 	)
 
 	if err != nil {
-		return nil, fmt.Errorf("failed to get agent summary: %w", err)
+		return nil, fmt.Errorf("failed to get WireGuard summary: %w", err)
 	}
+
+	// Count OpenVPN interfaces using the existing repository count method
+	openvpnCountQuery := `SELECT COUNT(*) FROM openvpn_interfaces WHERE status = 'active'`
+	err = dmr.connectionPool.GetDB().QueryRow(openvpnCountQuery).Scan(&summary.OpenVPNEndpoints)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count OpenVPN interfaces: %w", err)
+	}
+
+	// Calculate total VPN endpoints
+	summary.VPNEndpoints = summary.WireguardEndpoints + summary.OpenVPNEndpoints
 
 	return &summary, nil
 }

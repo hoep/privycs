@@ -40,13 +40,48 @@
               <TrashIcon class="-ml-0.5 h-5 w-5" />
               Delete Selected ({{ selectedInterfaces.length }})
             </button>
-            <button
-              @click="openCreateModal"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500"
-            >
-              <PlusIcon class="-ml-0.5 h-5 w-5" />
-              Create Interface
-            </button>
+            <Menu as="div" class="relative inline-block text-left">
+              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+                <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+                Create Interface
+                <ChevronDownIcon class="-mr-1 h-4 w-4" aria-hidden="true" />
+              </MenuButton>
+              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black/5 dark:ring-white/10 focus:outline-none">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="openSetupWizard"
+                        :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center w-full px-4 py-2 text-sm text-gray-700 dark:text-gray-300']"
+                      >
+                        <svg class="mr-3 h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <div class="flex flex-col items-start">
+                          <span class="font-medium">Setup Wizard</span>
+                          <span class="text-xs text-gray-500 dark:text-gray-400">Guided configuration</span>
+                        </div>
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="openExpertMode"
+                        :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center w-full px-4 py-2 text-sm text-gray-700 dark:text-gray-300']"
+                      >
+                        <svg class="mr-3 h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
+                        </svg>
+                        <div class="flex flex-col items-start">
+                          <span class="font-medium">Expert Mode</span>
+                          <span class="text-xs text-gray-500 dark:text-gray-400">Advanced configuration</span>
+                        </div>
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
           </div>
         </div>
       </div>
@@ -106,10 +141,114 @@
         </div>
       </div>
 
-      <!-- Interfaces List -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <!-- View Toggle and Filter Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        <div class="flex items-center space-x-2 flex-wrap gap-2">
+          <!-- View Toggle -->
+          <nav class="flex space-x-1" aria-label="View toggle">
+            <button
+              @click="viewMode = 'table'"
+              :class="[
+                viewMode === 'table'
+                  ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
+                  : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Table View"
+            >
+              <TableCellsIcon class="h-5 w-5" />
+            </button>
+            <button
+              @click="viewMode = 'cards'"
+              :class="[
+                viewMode === 'cards'
+                  ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
+                  : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Card View"
+            >
+              <Squares2X2Icon class="h-5 w-5" />
+            </button>
+          </nav>
+
+          <!-- Search -->
+          <div class="relative">
+            <input
+              type="text"
+              v-model="filters.search"
+              placeholder="Search interfaces..."
+              class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+            />
+            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+              <MagnifyingGlassIcon class="h-5 w-5 text-gray-400" />
+            </div>
+          </div>
+
+          <!-- Agent Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+              {{ filters.agent !== 'all' ? filters.agent : 'All Agents' }}
+              <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.agent = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ServerIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                      All Agents
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-for="agent in availableAgents" :key="agent" v-slot="{ active }">
+                    <button @click="filters.agent = agent" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ServerIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                      {{ agent }}
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <!-- Status Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+              {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+              <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'text-gray-700 dark:text-gray-300 flex items-center px-4 py-2 text-sm w-full text-left']">
+                      All Status
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.status = 'active'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'text-gray-700 dark:text-gray-300 flex items-center px-4 py-2 text-sm w-full text-left']">
+                      Active
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.status = 'inactive'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'text-gray-700 dark:text-gray-300 flex items-center px-4 py-2 text-sm w-full text-left']">
+                      Inactive
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+        </div>
+      </div>
+
+      <!-- Table View -->
+      <div v-if="viewMode === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
         <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Interfaces</h2>
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Interfaces</h2>
+            <span class="text-sm text-gray-500 dark:text-gray-400">{{ filteredInterfaces.length }} interface(s) total</span>
+          </div>
         </div>
 
         <div v-if="loading" class="p-12 text-center">
@@ -148,6 +287,9 @@
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('interface_name')" class="group inline-flex">
                     Interface
+                    <span class="ml-1 text-gray-400 font-normal normal-case">
+                      ({{ interfaces.length }} interface{{ interfaces.length !== 1 ? 's' : '' }} total)
+                    </span>
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                       <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
@@ -205,6 +347,7 @@
                     </span>
                   </button>
                 </th>
+                <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Autostart</th>
                 <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
@@ -226,8 +369,15 @@
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
                   {{ iface.agent_id }}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                  {{ iface.interface_type }}
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <span :class="[
+                    'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
+                    iface.interface_type === 'server'
+                      ? 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-400/30'
+                      : 'bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/30 dark:text-purple-400 dark:ring-purple-400/30'
+                  ]">
+                    {{ iface.interface_type }}
+                  </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                   {{ iface.protocol }}:{{ iface.listen_port }}
@@ -239,6 +389,31 @@
                   <span :class="getStatusClass(iface.status)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset">
                     {{ iface.status }}
                   </span>
+                </td>
+                <!-- Autostart Toggle Column -->
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-center">
+                  <SwitchGroup>
+                    <div class="flex items-center justify-center">
+                      <Switch
+                        :model-value="iface.autostart"
+                        @update:model-value="toggleAutostart(iface)"
+                        :disabled="autostartLoading[iface.id]"
+                        :class="[
+                          iface.autostart ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700',
+                          autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
+                          'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                        ]"
+                      >
+                        <span class="sr-only">Autostart {{ iface.autostart ? 'enabled' : 'disabled' }}</span>
+                        <span
+                          :class="[
+                            iface.autostart ? 'translate-x-5' : 'translate-x-0',
+                            'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                          ]"
+                        />
+                      </Switch>
+                    </div>
+                  </SwitchGroup>
                 </td>
                 <td class="whitespace-nowrap px-3 py-4 text-sm">
                   <div class="flex items-center gap-0.5">
@@ -309,6 +484,128 @@
             </tbody>
           </table>
         </div>
+      </div>
+
+      <!-- Card View -->
+      <div v-else-if="viewMode === 'cards'" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
+        <div
+          v-for="iface in filteredInterfaces"
+          :key="iface.id"
+          class="col-span-1 flex flex-col divide-y divide-gray-200 dark:divide-gray-700 rounded-lg bg-white dark:bg-gray-800 shadow border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow"
+        >
+          <div class="flex flex-1 flex-col p-6">
+            <!-- Icon -->
+            <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center">
+              <GlobeAltIcon class="h-8 w-8 text-white" />
+            </div>
+
+            <!-- Interface Name -->
+            <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white text-center">{{ iface.interface_name }}</h3>
+
+            <dl class="mt-1 flex grow flex-col justify-between">
+              <!-- Agent ID -->
+              <dt class="sr-only">Agent</dt>
+              <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1 mt-2">
+                <ServerIcon class="h-3 w-3" />
+                <span>{{ iface.agent_id }}</span>
+              </dd>
+
+              <!-- Type & Role Badge -->
+              <dt class="sr-only">Type</dt>
+              <dd class="mt-3 flex justify-center flex-wrap gap-2">
+                <span :class="[
+                  'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+                  iface.interface_type === 'server'
+                    ? 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-400/30'
+                    : 'bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/30 dark:text-purple-400 dark:ring-purple-400/30'
+                ]">
+                  {{ iface.interface_type }}
+                </span>
+                <span class="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-900/30 dark:text-gray-400">
+                  {{ iface.protocol }}:{{ iface.listen_port }}
+                </span>
+              </dd>
+
+              <!-- Status and Clients -->
+              <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+                <span :class="getStatusClass(iface.status)" class="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                  {{ iface.status }}
+                </span>
+                <span class="inline-flex items-center rounded-md bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400 ring-1 ring-inset ring-blue-500/20">
+                  <UsersIcon class="h-3 w-3 mr-1" />
+                  {{ iface.connected_clients || 0 }}/{{ iface.client_count || 0 }}
+                </span>
+              </dd>
+
+              <!-- Autostart Toggle -->
+              <dd class="mt-3 flex justify-center items-center">
+                <SwitchGroup as="div" class="flex items-center gap-2">
+                  <SwitchLabel class="text-xs font-medium text-gray-700 dark:text-gray-300">Autostart</SwitchLabel>
+                  <Switch
+                    :model-value="iface.autostart"
+                    @update:model-value="toggleAutostart(iface)"
+                    :disabled="autostartLoading[iface.id]"
+                    :class="[
+                      iface.autostart ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700',
+                      autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
+                      'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                    ]"
+                  >
+                    <span class="sr-only">Autostart {{ iface.autostart ? 'enabled' : 'disabled' }}</span>
+                    <span
+                      :class="[
+                        iface.autostart ? 'translate-x-5' : 'translate-x-0',
+                        'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                      ]"
+                    />
+                  </Switch>
+                </SwitchGroup>
+              </dd>
+            </dl>
+          </div>
+
+          <!-- Card Actions -->
+          <div class="flex divide-x divide-gray-200 dark:divide-gray-700">
+            <div class="flex w-0 flex-1">
+              <button
+                @click="startInterface(iface)"
+                :disabled="iface.status === 'active'"
+                class="relative -mr-px inline-flex w-0 flex-1 items-center justify-center gap-x-2 rounded-bl-lg border border-transparent py-4 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-green-600 dark:text-green-400"
+              >
+                <PlayIcon class="h-5 w-5" />
+                Start
+              </button>
+            </div>
+            <div class="-ml-px flex w-0 flex-1">
+              <button
+                @click="stopInterface(iface)"
+                :disabled="iface.status === 'inactive'"
+                class="relative inline-flex w-0 flex-1 items-center justify-center gap-x-2 border border-transparent py-4 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-red-600 dark:text-red-400"
+              >
+                <StopIcon class="h-5 w-5" />
+                Stop
+              </button>
+            </div>
+            <div class="-ml-px flex w-0 flex-1">
+              <button
+                @click="openEditModal(iface)"
+                class="relative inline-flex w-0 flex-1 items-center justify-center gap-x-2 rounded-br-lg border border-transparent py-4 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-indigo-600 dark:text-indigo-400"
+              >
+                <PencilIcon class="h-5 w-5" />
+                Edit
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div v-if="!loading && filteredInterfaces.length === 0" class="mt-8 text-center py-12 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+        <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No interfaces found</h3>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          {{ filters.search || filters.agent !== 'all' || filters.status !== 'all' ? 'Try adjusting your filters' : 'Get started by creating a new OpenVPN interface.' }}
+        </p>
       </div>
     </div>
 
@@ -568,17 +865,16 @@
               <ChevronUpIcon :class="[open ? 'rotate-180 transform' : '', 'h-5 w-5 transition-transform duration-200']" />
             </DisclosureButton>
             <DisclosurePanel class="px-4 pt-4 pb-2 space-y-4">
-              <!-- VPN Subnet IPv4 -->
+              <!-- Gateway IP/CIDR IPv4 -->
               <div>
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  VPN Subnet (IPv4) <span class="text-red-500">*</span>
+                  Gateway IP/CIDR (IPv4) <span class="text-red-500">*</span>
                 </label>
                 <input
                   v-model="formData.subnet"
                   type="text"
                   required
-                  placeholder="10.8.0.0/24"
-                  @input="autoCalculateInterfaceIP"
+                  placeholder="10.100.150.254/24"
                   @blur="checkSubnetConflict"
                   :class="[
                     'w-full rounded-md border shadow-sm focus:ring-indigo-500',
@@ -592,24 +888,11 @@
                   Subnet {{ formData.subnet }} kollidiert mit {{ subnetConflict }}
                 </p>
                 <p v-else-if="!isCIDRValid(formData.subnet) && formData.subnet" class="mt-1 text-xs text-red-600 dark:text-red-400">
-                  Ungültige CIDR Notation (z.B. 10.8.0.0/24)
+                  Ungültige CIDR Notation. Bitte Gateway-IP mit Prefix angeben (z.B. 10.100.150.254/24)
                 </p>
-                <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">CIDR Notation (z.B. 10.8.0.0/24)</p>
-              </div>
-
-              <!-- Interface IP (auto-calculated) -->
-              <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Interface IP <span class="text-red-500">*</span>
-                </label>
-                <input
-                  v-model="formData.interface_ip"
-                  type="text"
-                  required
-                  placeholder="10.8.0.1"
-                  class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                />
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">IP-Adresse des OpenVPN Interfaces (automatisch .1 des Subnets)</p>
+                <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Gateway-IP mit CIDR (z.B. 10.100.150.254/24). Client-Pool: 10.100.150.1-253
+                </p>
               </div>
 
               <!-- VPN Subnet IPv6 -->
@@ -704,13 +987,134 @@
       </div>
     </div>
   </div>
+
+  <!-- Edit Interface Modal (reuses same structure as create) -->
+  <div v-if="showEditModal && editingInterface" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+      <!-- Modal Header -->
+      <div class="sticky top-0 bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700 z-10">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">Edit OpenVPN Interface</h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ editingInterface.interface_name }}</p>
+          </div>
+          <button @click="closeEditModal" class="text-gray-400 hover:text-gray-500">
+            <XMarkIcon class="h-6 w-6" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Edit Form -->
+      <form @submit.prevent="updateInterface" class="p-6 space-y-6">
+        <!-- Protocol -->
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Protocol <span class="text-red-500">*</span>
+          </label>
+          <Listbox v-model="formData.protocol">
+            <div class="relative">
+              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <span class="block truncate text-gray-900 dark:text-white">{{ selectedProtocol.label }}</span>
+                <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                  <ChevronUpIcon class="h-5 w-5 text-gray-400 rotate-180" aria-hidden="true" />
+                </span>
+              </ListboxButton>
+              <transition
+                leave-active-class="transition duration-100 ease-in"
+                leave-from-class="opacity-100"
+                leave-to-class="opacity-0"
+              >
+                <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                  <ListboxOption
+                    v-for="option in protocolOptions"
+                    :key="option.value"
+                    :value="option.value"
+                    v-slot="{ active, selected }"
+                    as="template"
+                  >
+                    <li :class="[active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
+                      <div>
+                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ option.label }}</span>
+                        <span :class="[active ? 'text-indigo-200' : 'text-gray-500 dark:text-gray-400', 'text-xs']">{{ option.description }}</span>
+                      </div>
+                    </li>
+                  </ListboxOption>
+                </ListboxOptions>
+              </transition>
+            </div>
+          </Listbox>
+        </div>
+
+        <!-- Listen Port -->
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Listen Port <span class="text-red-500">*</span>
+          </label>
+          <div class="relative">
+            <input
+              v-model="formData.listen_port"
+              type="text"
+              required
+              placeholder="1194"
+              @blur="validatePort"
+              :class="[
+                'w-full rounded-md border shadow-sm focus:ring-indigo-500 pr-8',
+                portConflict || !isPortValid
+                  ? 'border-red-500 focus:border-red-500'
+                  : 'border-gray-300 dark:border-gray-600 focus:border-indigo-500',
+                'bg-white dark:bg-gray-700 text-gray-900 dark:text-white'
+              ]"
+            />
+            <!-- Tailwind Chevron Increment/Decrement Buttons -->
+            <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+              <button
+                type="button"
+                @click="incrementPort"
+                class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center justify-center flex-1 border-b border-gray-300 dark:border-gray-600 rounded-tr-md transition-colors"
+              >
+                <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+              </button>
+              <button
+                type="button"
+                @click="decrementPort"
+                class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center justify-center flex-1 rounded-br-md transition-colors"
+              >
+                <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+              </button>
+            </div>
+          </div>
+          <p v-if="portConflict" class="mt-1 text-xs text-red-600 dark:text-red-400">Port {{ formData.listen_port }} bereits belegt</p>
+          <p v-else-if="!isPortValid" class="mt-1 text-xs text-red-600 dark:text-red-400">Port muss zwischen 1-65535 sein</p>
+          <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Port 1-65535</p>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <button
+            type="button"
+            @click="closeEditModal"
+            class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+          >
+            Abbrechen
+          </button>
+          <button
+            type="submit"
+            :disabled="creating"
+            class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {{ creating ? 'Speichere...' : 'Änderungen Speichern' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon } from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
-import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface } from '@/services/openvpnApi'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon } from '@heroicons/vue/24/outline'
+import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
+import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
 import { apiRequest } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
@@ -725,9 +1129,65 @@ const selectedInterfaces = ref([])
 const sortColumn = ref(null)
 const sortOrder = ref(null)
 
-// Computed: Sorted interfaces
+// View Mode and Filters
+const viewMode = ref('table')
+const filters = ref({
+  search: '',
+  agent: 'all',
+  role: 'all',
+  status: 'all',
+  protocol: 'all'
+})
+
+// Computed: Available agents from interfaces
+const availableAgents = computed(() => {
+  const agents = new Set()
+  interfaces.value.forEach(iface => {
+    if (iface.agent_id) agents.add(iface.agent_id)
+  })
+  return Array.from(agents).sort()
+})
+
+// Computed: Filtered interfaces
+const filteredInterfaces = computed(() => {
+  let filtered = [...interfaces.value]
+
+  // Search filter
+  if (filters.value.search) {
+    const searchLower = filters.value.search.toLowerCase()
+    filtered = filtered.filter(iface =>
+      iface.interface_name?.toLowerCase().includes(searchLower) ||
+      iface.agent_id?.toLowerCase().includes(searchLower) ||
+      iface.subnet?.toLowerCase().includes(searchLower)
+    )
+  }
+
+  // Agent filter
+  if (filters.value.agent !== 'all') {
+    filtered = filtered.filter(iface => iface.agent_id === filters.value.agent)
+  }
+
+  // Role filter
+  if (filters.value.role !== 'all') {
+    filtered = filtered.filter(iface => iface.interface_role === filters.value.role)
+  }
+
+  // Status filter
+  if (filters.value.status !== 'all') {
+    filtered = filtered.filter(iface => iface.status === filters.value.status)
+  }
+
+  // Protocol filter
+  if (filters.value.protocol !== 'all') {
+    filtered = filtered.filter(iface => iface.protocol === filters.value.protocol)
+  }
+
+  return filtered
+})
+
+// Computed: Sorted interfaces (applies to filtered)
 const sortedInterfaces = computed(() => {
-  let sorted = [...interfaces.value]
+  let sorted = [...filteredInterfaces.value]
 
   if (sortColumn.value && sortOrder.value) {
     sorted.sort((a, b) => {
@@ -782,6 +1242,7 @@ const portConflict = ref(false)
 const subnetConflict = ref(null)
 const isPortValid = ref(true)
 const wireguardInterfaces = ref([])
+const autostartLoading = ref({})
 
 const protocolOptions = [
   { value: 'udp', label: 'UDP', description: 'Schneller, empfohlen für die meisten Fälle' },
@@ -797,8 +1258,7 @@ const formData = ref({
   interface_role: '',
   protocol: 'udp',
   listen_port: '1194',
-  subnet: '10.8.0.0/24',
-  interface_ip: '10.8.0.1', // NEW: Interface IP
+  subnet: '10.100.150.254/24', // Gateway IP/CIDR (will be parsed by agent)
   subnet_ipv6: '',
   dns: '',
   ca_id: ''
@@ -816,7 +1276,6 @@ const canSubmit = computed(() => {
   return formData.value.agent_id &&
          formData.value.interface_name &&
          formData.value.listen_port &&
-         formData.value.interface_ip &&
          isCIDRValid(formData.value.subnet) &&
          (!formData.value.subnet_ipv6 || isCIDRv6Valid(formData.value.subnet_ipv6)) &&
          !portConflict.value &&
@@ -844,16 +1303,10 @@ const isCIDRv6Valid = (cidr) => {
   return cidrRegex.test(cidr)
 }
 
-// Auto-calculate Interface IP as .1 of subnet - ONLY if Interface IP is empty
-const autoCalculateInterfaceIP = () => {
-  if (isCIDRValid(formData.value.subnet) && !formData.value.interface_ip) {
-    const [network, prefix] = formData.value.subnet.split('/')
-    const octets = network.split('.')
-    // Set last octet to 1 for interface IP
-    octets[3] = '1'
-    formData.value.interface_ip = octets.join('.')
-  }
-}
+// Gateway IP/CIDR will be parsed by agent to extract:
+// - Gateway IP for interface
+// - Subnet mask
+// - Client IP pool (all IPs except gateway)
 
 // Port Increment/Decrement
 const incrementPort = () => {
@@ -1023,9 +1476,18 @@ const loadInterfaces = async () => {
 
 const startInterface = async (iface) => {
   try {
-    await startOpenVPNInterface(iface.id)
-    await loadInterfaces()
-    showToast(`Interface "${iface.interface_name}" gestartet`, 'success')
+    const response = await startOpenVPNInterface(iface.id)
+
+    if (response && response.success) {
+      await loadInterfaces()
+      showToast(response.message || `Interface "${iface.interface_name}" gestartet`, 'success')
+    } else {
+      showAlert({
+        title: 'Fehler beim Starten',
+        message: response?.message || `Interface "${iface.interface_name}" konnte nicht gestartet werden`,
+        type: 'error'
+      })
+    }
   } catch (error) {
     console.error('Failed to start interface:', error)
     showAlert({
@@ -1038,9 +1500,18 @@ const startInterface = async (iface) => {
 
 const stopInterface = async (iface) => {
   try {
-    await stopOpenVPNInterface(iface.id)
-    await loadInterfaces()
-    showToast(`Interface "${iface.interface_name}" gestoppt`, 'success')
+    const response = await stopOpenVPNInterface(iface.id)
+
+    if (response && response.success) {
+      await loadInterfaces()
+      showToast(response.message || `Interface "${iface.interface_name}" gestoppt`, 'success')
+    } else {
+      showAlert({
+        title: 'Fehler beim Stoppen',
+        message: response?.message || `Interface "${iface.interface_name}" konnte nicht gestoppt werden`,
+        type: 'error'
+      })
+    }
   } catch (error) {
     console.error('Failed to stop interface:', error)
     showAlert({
@@ -1053,9 +1524,18 @@ const stopInterface = async (iface) => {
 
 const restartInterface = async (iface) => {
   try {
-    await restartOpenVPNInterface(iface.id)
-    await loadInterfaces()
-    showToast(`Interface "${iface.interface_name}" neu gestartet`, 'success')
+    const response = await restartOpenVPNInterface(iface.id)
+
+    if (response && response.success) {
+      await loadInterfaces()
+      showToast(response.message || `Interface "${iface.interface_name}" neu gestartet`, 'success')
+    } else {
+      showAlert({
+        title: 'Fehler beim Neustarten',
+        message: response?.message || `Interface "${iface.interface_name}" konnte nicht neu gestartet werden`,
+        type: 'error'
+      })
+    }
   } catch (error) {
     console.error('Failed to restart interface:', error)
     showAlert({
@@ -1063,6 +1543,51 @@ const restartInterface = async (iface) => {
       message: `Interface "${iface.interface_name}" konnte nicht neu gestartet werden:\n${error.message || 'Unbekannter Fehler'}`,
       type: 'error'
     })
+  }
+}
+
+const toggleAutostart = async (iface) => {
+  const newAutostart = !iface.autostart
+
+  // Set loading state
+  autostartLoading.value[iface.id] = true
+
+  // Optimistic UI update
+  const oldAutostart = iface.autostart
+  iface.autostart = newAutostart
+
+  try {
+    const response = await setOpenVPNAutostart(iface.id, newAutostart)
+
+    if (response && response.success) {
+      showToast(
+        newAutostart
+          ? `Autostart für "${iface.interface_name}" aktiviert`
+          : `Autostart für "${iface.interface_name}" deaktiviert`,
+        'success'
+      )
+      // Reload to ensure we have the latest data
+      await loadInterfaces()
+    } else {
+      // Revert on failure
+      iface.autostart = oldAutostart
+      showAlert({
+        title: 'Fehler beim Ändern der Autostart-Einstellung',
+        message: response?.message || 'Autostart-Einstellung konnte nicht geändert werden',
+        type: 'error'
+      })
+    }
+  } catch (error) {
+    // Revert on error
+    iface.autostart = oldAutostart
+    console.error('Failed to toggle autostart:', error)
+    showAlert({
+      title: 'Fehler beim Ändern der Autostart-Einstellung',
+      message: error.message || 'Unbekannter Fehler',
+      type: 'error'
+    })
+  } finally {
+    autostartLoading.value[iface.id] = false
   }
 }
 
@@ -1076,8 +1601,7 @@ const openEditModal = (iface) => {
     interface_role: iface.interface_role || 'server',
     protocol: iface.protocol || 'udp',
     listen_port: String(iface.listen_port),
-    subnet: iface.server_network || '',
-    interface_ip: '', // Extract from server_network if needed
+    subnet: iface.server_network || '',  // Gateway IP/CIDR format
     subnet_ipv6: '',
     dns: iface.push_dns ? iface.push_dns.join(', ') : '',
     ca_id: iface.ca_id || null
@@ -1213,18 +1737,15 @@ const selectRole = (role) => {
   if (role === 'server') {
     formData.value.interface_type = 'server'
     formData.value.listen_port = '1194'
-    formData.value.subnet = '10.8.0.0/24'
-    formData.value.interface_ip = '10.8.0.1'
+    formData.value.subnet = '10.8.0.254/24'  // Gateway IP/CIDR
   } else if (role === 'routing') {
     formData.value.interface_type = 'p2p'
     formData.value.listen_port = '1195'
-    formData.value.subnet = '10.9.0.0/30'
-    formData.value.interface_ip = '10.9.0.1'
+    formData.value.subnet = '10.9.0.1/30'  // Gateway IP/CIDR
   } else if (role === 'overlay') {
     formData.value.interface_type = 'server'
     formData.value.listen_port = '1196'
-    formData.value.subnet = '10.10.0.0/16'
-    formData.value.interface_ip = '10.10.0.1'
+    formData.value.subnet = '10.10.0.254/16'  // Gateway IP/CIDR
   }
 }
 
@@ -1239,10 +1760,26 @@ const selectAgent = (agent) => {
   checkSubnetConflict()
 }
 
-const openCreateModal = async () => {
+const openSetupWizard = async () => {
   await loadAgents()
   await loadWireGuardInterfaces()
   showCreateModal.value = true
+  wizardStep.value = 1  // Start with role selection
+}
+
+const openExpertMode = async () => {
+  await loadAgents()
+  await loadWireGuardInterfaces()
+  // Pre-select a default role for expert mode
+  formData.value.interface_role = 'server'
+  selectRole('server')
+  showCreateModal.value = true
+  wizardStep.value = 2  // Skip role selection, go directly to configuration
+}
+
+const openCreateModal = async () => {
+  // Legacy function - redirect to wizard
+  await openSetupWizard()
 }
 
 const closeCreateModal = () => {
@@ -1258,8 +1795,7 @@ const closeCreateModal = () => {
     interface_role: '',
     protocol: 'udp',
     listen_port: '1194',
-    subnet: '10.8.0.0/24',
-    interface_ip: '10.8.0.1',
+    subnet: '10.100.150.254/24',  // Gateway IP/CIDR
     subnet_ipv6: '',
     dns: '',
     ca_id: ''
@@ -1311,7 +1847,6 @@ watch(() => formData.value.listen_port, () => {
 // Watch for subnet changes
 watch(() => formData.value.subnet, () => {
   checkSubnetConflict()
-  autoCalculateInterfaceIP()
 })
 
 // Watch for agent changes

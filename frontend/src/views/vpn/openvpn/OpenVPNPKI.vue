@@ -34,7 +34,7 @@
               OpenVPN
             </span>
             <button
-              @click="showCreateModal = true"
+              @click="openCreateModal"
               class="inline-flex items-center gap-x-1.5 rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
             >
               <PlusIcon class="-ml-0.5 h-5 w-5" />
@@ -91,8 +91,8 @@
         </div>
       </div>
 
-      <!-- CAs List -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <!-- CAs Table -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
           <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Certificate Authorities</h2>
         </div>
@@ -110,7 +110,7 @@
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Get started by creating a new CA.</p>
           <div class="mt-6">
             <button
-              @click="showCreateModal = true"
+              @click="openCreateModal"
               class="inline-flex items-center rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
             >
               <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" />
@@ -119,33 +119,93 @@
           </div>
         </div>
 
-        <div v-else class="divide-y divide-gray-200 dark:divide-gray-700">
-          <div v-for="ca in cas" :key="ca.id" class="p-6 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-            <div class="flex items-start justify-between">
-              <div class="flex-1">
-                <router-link :to="`/vpn/openvpn/pki/cas/${ca.id}`" class="text-lg font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-900">
-                  {{ ca.name }}
-                </router-link>
-                <dl class="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
-                  <div>
-                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Agent</dt>
-                    <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ ca.agent_id }}</dd>
-                  </div>
-                  <div>
-                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Key Size</dt>
-                    <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ ca.key_size }} bit</dd>
-                  </div>
-                  <div>
-                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Serial</dt>
-                    <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">#{{ ca.ca_serial }}</dd>
-                  </div>
-                </dl>
-              </div>
-              <button class="ml-4 text-sm text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300">
-                Manage
-              </button>
-            </div>
-          </div>
+        <div v-else class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <thead class="bg-gray-50 dark:bg-gray-900/50">
+              <tr>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('name')" class="group inline-flex">
+                    CA Name
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'name' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'name' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('agent_id')" class="group inline-flex">
+                    Agent
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('key_size')" class="group inline-flex">
+                    Key Size
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'key_size' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'key_size' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('ca_serial')" class="group inline-flex">
+                    Serial
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'ca_serial' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'ca_serial' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('certificates_issued')" class="group inline-flex">
+                    Issued
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'certificates_issued' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'certificates_issued' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tr v-for="ca in sortedCAs" :key="ca.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <button @click="openCADetail(ca)" class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-900">
+                    {{ ca.name }}
+                  </button>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
+                  {{ ca.agent_id }}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
+                  {{ ca.key_size }} bit
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                  #{{ ca.ca_serial }}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
+                  {{ ca.certificates_issued || 0 }}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
+                  <button
+                    @click="openCADetail(ca)"
+                    class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                  >
+                    View Details
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -164,19 +224,31 @@
 
         <form @submit.prevent="submitCreate" class="p-6 space-y-6">
           <!-- Agent Selection -->
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <Listbox v-model="selectedAgent" as="div">
+            <ListboxLabel class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Agent <span class="text-red-500">*</span>
-            </label>
-            <select
-              v-model="formData.agent_id"
-              required
-              class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
-            >
-              <option value="">Select agent...</option>
-              <option value="agent-privycs-dev">agent-privycs-dev</option>
-            </select>
-          </div>
+            </ListboxLabel>
+            <div class="relative">
+              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 sm:text-sm sm:leading-6">
+                <span class="block truncate">{{ selectedAgent || 'Select agent...' }}</span>
+                <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                  <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                </span>
+              </ListboxButton>
+              <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <ListboxOption v-for="agent in availableAgents" :key="agent" :value="agent" v-slot="{ active, selected }">
+                    <li :class="[active ? 'bg-purple-600 text-white' : 'text-gray-900 dark:text-white', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
+                      <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ agent }}</span>
+                      <span v-if="selected" :class="[active ? 'text-white' : 'text-purple-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                        <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                      </span>
+                    </li>
+                  </ListboxOption>
+                </ListboxOptions>
+              </transition>
+            </div>
+          </Listbox>
 
           <!-- CA Name -->
           <div>
@@ -196,12 +268,11 @@
           <div class="grid grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Organization <span class="text-red-500">*</span>
+                Organization
               </label>
               <input
                 v-model="formData.organization"
                 type="text"
-                required
                 placeholder="Privycs Inc"
                 class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
               />
@@ -223,12 +294,11 @@
           <div class="grid grid-cols-3 gap-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Country <span class="text-red-500">*</span>
+                Country
               </label>
               <input
                 v-model="formData.country"
                 type="text"
-                required
                 maxlength="2"
                 placeholder="US"
                 class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
@@ -262,12 +332,11 @@
           <!-- Email -->
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Email <span class="text-red-500">*</span>
+              Email
             </label>
             <input
               v-model="formData.email"
               type="email"
-              required
               placeholder="admin@privycs.com"
               class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
             />
@@ -275,20 +344,31 @@
 
           <!-- Key Settings -->
           <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <Listbox v-model="selectedKeySize" as="div">
+              <ListboxLabel class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 Key Size <span class="text-red-500">*</span>
-              </label>
-              <select
-                v-model.number="formData.key_size"
-                required
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
-              >
-                <option :value="2048">2048 bit</option>
-                <option :value="3072">3072 bit</option>
-                <option :value="4096">4096 bit (recommended)</option>
-              </select>
-            </div>
+              </ListboxLabel>
+              <div class="relative">
+                <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 sm:text-sm sm:leading-6">
+                  <span class="block truncate">{{ selectedKeySize.label }}</span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  </span>
+                </ListboxButton>
+                <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                  <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <ListboxOption v-for="option in keySizeOptions" :key="option.value" :value="option" v-slot="{ active, selected }">
+                      <li :class="[active ? 'bg-purple-600 text-white' : 'text-gray-900 dark:text-white', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
+                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ option.label }}</span>
+                        <span v-if="selected" :class="[active ? 'text-white' : 'text-purple-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                        </span>
+                      </li>
+                    </ListboxOption>
+                  </ListboxOptions>
+                </transition>
+              </div>
+            </Listbox>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 Validity (days) <span class="text-red-500">*</span>
@@ -316,7 +396,7 @@
             </button>
             <button
               type="submit"
-              :disabled="creating"
+              :disabled="creating || !formData.name || !formData.agent_id"
               class="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-md hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {{ creating ? 'Creating CA...' : 'Create CA' }}
@@ -325,18 +405,178 @@
         </form>
       </div>
     </div>
+
+    <!-- CA Detail Modal -->
+    <div v-if="showDetailModal && selectedCA" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-lg max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div class="sticky top-0 bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-medium text-gray-900 dark:text-white">{{ selectedCA.name }}</h3>
+              <p class="text-sm text-gray-500 dark:text-gray-400">Certificate Authority Details</p>
+            </div>
+            <button @click="closeCADetail" class="text-gray-400 hover:text-gray-500">
+              <XMarkIcon class="h-6 w-6" />
+            </button>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- Basic Information -->
+          <div>
+            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Basic Information</h4>
+            <dl class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+              <div>
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">CA Name</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.name }}</dd>
+              </div>
+              <div>
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Agent ID</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.agent_id }}</dd>
+              </div>
+              <div>
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Serial Number</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono">#{{ selectedCA.ca_serial }}</dd>
+              </div>
+              <div>
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Key Size</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.key_size }} bit</dd>
+              </div>
+              <div v-if="selectedCA.key_algorithm">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Algorithm</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.key_algorithm }}</dd>
+              </div>
+              <div v-if="selectedCA.digest_algorithm">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Digest</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.digest_algorithm }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Organization Details -->
+          <div v-if="selectedCA.organization || selectedCA.country">
+            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Organization</h4>
+            <dl class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+              <div v-if="selectedCA.organization">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Organization</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.organization }}</dd>
+              </div>
+              <div v-if="selectedCA.organizational_unit">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Organizational Unit</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.organizational_unit }}</dd>
+              </div>
+              <div v-if="selectedCA.country">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Country</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.country }}</dd>
+              </div>
+              <div v-if="selectedCA.state">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">State/Province</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.state }}</dd>
+              </div>
+              <div v-if="selectedCA.locality">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">City/Locality</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.locality }}</dd>
+              </div>
+              <div v-if="selectedCA.email">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Email</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.email }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Certificate Statistics -->
+          <div>
+            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Statistics</h4>
+            <dl class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-3">
+              <div>
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificates Issued</dt>
+                <dd class="mt-1 text-2xl font-semibold text-green-600 dark:text-green-400">{{ selectedCA.certificates_issued || 0 }}</dd>
+              </div>
+              <div>
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificates Revoked</dt>
+                <dd class="mt-1 text-2xl font-semibold text-red-600 dark:text-red-400">{{ selectedCA.certificates_revoked || 0 }}</dd>
+              </div>
+              <div>
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Active Certificates</dt>
+                <dd class="mt-1 text-2xl font-semibold text-blue-600 dark:text-blue-400">{{ (selectedCA.certificates_issued || 0) - (selectedCA.certificates_revoked || 0) }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Validity Period -->
+          <div>
+            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Validity Period</h4>
+            <dl class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+              <div v-if="selectedCA.not_before">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Valid From</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.not_before).toLocaleString() }}</dd>
+              </div>
+              <div v-if="selectedCA.not_after">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Valid Until</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.not_after).toLocaleString() }}</dd>
+              </div>
+              <div v-if="selectedCA.created_at">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Created At</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.created_at).toLocaleString() }}</dd>
+              </div>
+              <div v-if="selectedCA.updated_at">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Last Updated</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.updated_at).toLocaleString() }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- File Paths -->
+          <div v-if="selectedCA.ca_cert_path || selectedCA.ca_key_path">
+            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">File Locations</h4>
+            <dl class="grid grid-cols-1 gap-x-4 gap-y-4">
+              <div v-if="selectedCA.ca_cert_path">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificate Path</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono bg-gray-100 dark:bg-gray-700 p-2 rounded">{{ selectedCA.ca_cert_path }}</dd>
+              </div>
+              <div v-if="selectedCA.ca_key_path">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Private Key Path</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono bg-gray-100 dark:bg-gray-700 p-2 rounded">{{ selectedCA.ca_key_path }}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="sticky bottom-0 bg-gray-50 dark:bg-gray-900 px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex justify-end">
+            <button
+              @click="closeCADetail"
+              class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ChevronUpDownIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/20/solid'
+import { Listbox, ListboxButton, ListboxOptions, ListboxOption, ListboxLabel } from '@headlessui/vue'
 import { getOpenVPNCAs, createOpenVPNCA } from '@/services/openvpnApi'
+import { getOpenVPNInterfaces } from '@/services/openvpnApi'
+import { useToast } from '@/composables/useToast'
+
+const { showToast } = useToast()
 
 const loading = ref(true)
 const cas = ref([])
 const showCreateModal = ref(false)
+const showDetailModal = ref(false)
+const selectedCA = ref(null)
 const creating = ref(false)
+const availableAgents = ref([])
+const sortColumn = ref(null)
+const sortOrder = ref(null)
 
 const formData = ref({
   agent_id: '',
@@ -351,10 +591,83 @@ const formData = ref({
   validity_days: 3650
 })
 
-const stats = ref({
-  total: 0,
-  issued: 0,
-  revoked: 0
+// Computed stats from CA data
+const stats = computed(() => {
+  const total = cas.value.length
+  // Count CAs with certificates_issued > 0 (if available)
+  const issued = cas.value.reduce((sum, ca) => sum + (ca.certificates_issued || 0), 0)
+  // Count CAs with certificates_revoked > 0 (if available)
+  const revoked = cas.value.reduce((sum, ca) => sum + (ca.certificates_revoked || 0), 0)
+
+  return {
+    total,
+    issued,
+    revoked
+  }
+})
+
+// Sorted CAs
+const sortedCAs = computed(() => {
+  let sorted = [...cas.value]
+
+  if (sortColumn.value && sortOrder.value) {
+    sorted.sort((a, b) => {
+      const aVal = a[sortColumn.value]
+      const bVal = b[sortColumn.value]
+
+      if (aVal === null || aVal === undefined) return 1
+      if (bVal === null || bVal === undefined) return -1
+
+      if (typeof aVal === 'string' && typeof bVal === 'string') {
+        return sortOrder.value === 'asc'
+          ? aVal.localeCompare(bVal)
+          : bVal.localeCompare(aVal)
+      }
+
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return sortOrder.value === 'asc' ? aVal - bVal : bVal - aVal
+      }
+
+      return 0
+    })
+  }
+
+  return sorted
+})
+
+// Sort function
+const sortBy = (column) => {
+  if (sortColumn.value === column) {
+    // Same column clicked: cycle through states
+    if (sortOrder.value === 'asc') {
+      sortOrder.value = 'desc'
+    } else if (sortOrder.value === 'desc') {
+      // Third click: clear sorting
+      sortColumn.value = null
+      sortOrder.value = null
+    }
+  } else {
+    // Different column clicked: start with ascending
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
+}
+
+// Key size options
+const keySizeOptions = [
+  { value: 2048, label: '2048 bit' },
+  { value: 3072, label: '3072 bit' },
+  { value: 4096, label: '4096 bit (recommended)' }
+]
+
+const selectedKeySize = computed({
+  get: () => keySizeOptions.find(opt => opt.value === formData.value.key_size) || keySizeOptions[2],
+  set: (option) => { formData.value.key_size = option.value }
+})
+
+const selectedAgent = computed({
+  get: () => formData.value.agent_id,
+  set: (agentId) => { formData.value.agent_id = agentId }
 })
 
 const loadCAs = async () => {
@@ -362,16 +675,37 @@ const loadCAs = async () => {
     loading.value = true
     const response = await getOpenVPNCAs()
 
-    // OpenVPN API returns data directly (not wrapped)
+    // API returns { cas: [...], total: X }
     if (response && response.cas) {
       cas.value = response.cas || []
-      stats.value.total = response.total || 0
-      // Issued and revoked stats would come from additional API calls
+    } else if (response && Array.isArray(response)) {
+      // Fallback if API returns array directly
+      cas.value = response
     }
   } catch (error) {
     console.error('Failed to load OpenVPN CAs:', error)
+    showToast('Failed to load Certificate Authorities', 'error')
   } finally {
     loading.value = false
+  }
+}
+
+// Load available agents from interfaces
+const loadAvailableAgents = async () => {
+  try {
+    const response = await getOpenVPNInterfaces()
+    const interfaces = response.data || response || []
+    const agents = new Set(interfaces.map(iface => iface.agent_id).filter(Boolean))
+    availableAgents.value = Array.from(agents).sort()
+
+    // If no agents, add default
+    if (availableAgents.value.length === 0) {
+      availableAgents.value = ['agent-privycs-dev']
+    }
+  } catch (error) {
+    console.error('Failed to load agents:', error)
+    // Fallback to default agent
+    availableAgents.value = ['agent-privycs-dev']
   }
 }
 
@@ -392,18 +726,50 @@ const closeCreateModal = () => {
   }
 }
 
+const openCreateModal = () => {
+  showCreateModal.value = true
+  loadAvailableAgents()
+}
+
+const openCADetail = (ca) => {
+  selectedCA.value = ca
+  showDetailModal.value = true
+}
+
+const closeCADetail = () => {
+  showDetailModal.value = false
+  selectedCA.value = null
+}
+
 const submitCreate = async () => {
   try {
     creating.value = true
 
-    await createOpenVPNCA(formData.value)
+    // Prepare data (remove empty optional fields)
+    const data = {
+      agent_id: formData.value.agent_id,
+      name: formData.value.name,
+      key_size: formData.value.key_size,
+      days_valid: formData.value.validity_days
+    }
 
-    // Success - reload CAs and close modal
+    if (formData.value.organization) data.organization = formData.value.organization
+    if (formData.value.organizational_unit) data.organizational_unit = formData.value.organizational_unit
+    if (formData.value.country) data.country = formData.value.country
+    if (formData.value.state) data.state = formData.value.state
+    if (formData.value.city) data.locality = formData.value.city
+    if (formData.value.email) data.email = formData.value.email
+
+    await createOpenVPNCA(data)
+
+    showToast(`CA "${data.name}" created successfully`, 'success')
+
+    // Reload CAs and close modal
     await loadCAs()
     closeCreateModal()
   } catch (error) {
     console.error('Failed to create OpenVPN CA:', error)
-    alert('Failed to create CA: ' + (error.message || 'Unknown error'))
+    showToast(error.message || 'Failed to create Certificate Authority', 'error')
   } finally {
     creating.value = false
   }

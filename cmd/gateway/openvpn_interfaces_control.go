@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"log"
@@ -16,51 +17,90 @@ import (
 // OpenVPN Interface Control API Handlers
 // ============================================================================
 
-// HandleStartOpenVPNInterface starts an OpenVPN interface.
-// POST /api/v1/openvpn/interfaces/{id}/start
-func (g *Gateway) HandleStartOpenVPNInterface(w http.ResponseWriter, r *http.Request) {
+// openvpnControlContext holds common context for control operations
+type openvpnControlContext struct {
+	InterfaceID   int
+	Interface     *OpenVPNInterface
+	Agent         *AgentConnection
+	Repository    *OpenVPNInterfacesRepository
+	CommandType   string
+	SuccessStatus string
+}
+
+// prepareOpenVPNControlContext extracts and validates common control operation parameters
+func (g *Gateway) prepareOpenVPNControlContext(w http.ResponseWriter, r *http.Request, commandType string) (*openvpnControlContext, bool) {
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
-		return
+		return nil, false
 	}
 
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
 		http.Error(w, "Interface not found", http.StatusNotFound)
-		return
+		return nil, false
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
 		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
-		return
+		return nil, false
 	}
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
 		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		return nil, false
+	}
+
+	return &openvpnControlContext{
+		InterfaceID: id,
+		Interface:   iface,
+		Agent:       agent,
+		Repository:  repo,
+		CommandType: commandType,
+	}, true
+}
+
+// sendOpenVPNControlCommand sends a control command to the agent asynchronously
+func (g *Gateway) sendOpenVPNControlCommand(ctx *openvpnControlContext, data map[string]interface{}) {
+	msg := GatewayMessage{
+		Type:      ctx.CommandType,
+		AgentID:   ctx.Interface.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data:      data,
+	}
+
+	go func() {
+		if err := ctx.Agent.SendMessage(msg); err != nil {
+			log.Printf("ERROR: Failed to send %s command to agent: %v", ctx.CommandType, err)
+		}
+	}()
+}
+
+// updateOpenVPNInterfaceStatus updates the interface status in database
+func (g *Gateway) updateOpenVPNInterfaceStatus(ctx context.Context, repo *OpenVPNInterfacesRepository, id int, status string) {
+	if err := repo.UpdateStatus(ctx, id, status, nil); err != nil {
+		log.Printf("ERROR: Failed to update interface status: %v", err)
+	}
+}
+
+// HandleStartOpenVPNInterface starts an OpenVPN interface.
+// POST /api/v1/openvpn/interfaces/{id}/start
+func (g *Gateway) HandleStartOpenVPNInterface(w http.ResponseWriter, r *http.Request) {
+	ctx, ok := g.prepareOpenVPNControlContext(w, r, "openvpn_start")
+	if !ok {
 		return
 	}
 
-	msg := GatewayMessage{
-		Type:      "openvpn_start",
-		AgentID:   iface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
-	}
+	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
+		"interface_name": ctx.Interface.InterfaceName,
+	})
 
-	// Send command async (don't block HTTP response)
-	go func() {
-		if err := agent.SendMessage(msg); err != nil {
-			log.Printf("ERROR: Failed to send start interface command to agent: %v", err)
-		}
-	}()
-
-	_ = repo.UpdateStatus(r.Context(), id, "running", nil)
-	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "start", r, true, "")
+	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "active")
+	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "start", r, true, "")
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -72,48 +112,17 @@ func (g *Gateway) HandleStartOpenVPNInterface(w http.ResponseWriter, r *http.Req
 // HandleStopOpenVPNInterface stops an OpenVPN interface.
 // POST /api/v1/openvpn/interfaces/{id}/stop
 func (g *Gateway) HandleStopOpenVPNInterface(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+	ctx, ok := g.prepareOpenVPNControlContext(w, r, "openvpn_stop")
+	if !ok {
 		return
 	}
 
-	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
-		return
-	}
+	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
+		"interface_name": ctx.Interface.InterfaceName,
+	})
 
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
-		return
-	}
-
-	msg := GatewayMessage{
-		Type:      "openvpn_stop",
-		AgentID:   iface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
-	}
-
-	// Send command async (don't block HTTP response)
-	go func() {
-		if err := agent.SendMessage(msg); err != nil {
-			log.Printf("ERROR: Failed to send stop interface command to agent: %v", err)
-		}
-	}()
-
-	_ = repo.UpdateStatus(r.Context(), id, "stopped", nil)
-	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "stop", r, true, "")
+	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "inactive")
+	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "stop", r, true, "")
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -125,48 +134,17 @@ func (g *Gateway) HandleStopOpenVPNInterface(w http.ResponseWriter, r *http.Requ
 // HandleRestartOpenVPNInterface restarts an OpenVPN interface.
 // POST /api/v1/openvpn/interfaces/{id}/restart
 func (g *Gateway) HandleRestartOpenVPNInterface(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+	ctx, ok := g.prepareOpenVPNControlContext(w, r, "openvpn_restart")
+	if !ok {
 		return
 	}
 
-	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
-		return
-	}
+	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
+		"interface_name": ctx.Interface.InterfaceName,
+	})
 
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
-		return
-	}
-
-	msg := GatewayMessage{
-		Type:      "openvpn_restart",
-		AgentID:   iface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
-	}
-
-	// Send command async (don't block HTTP response)
-	go func() {
-		if err := agent.SendMessage(msg); err != nil {
-			log.Printf("ERROR: Failed to send restart interface command to agent: %v", err)
-		}
-	}()
-
-	_ = repo.UpdateStatus(r.Context(), id, "running", nil)
-	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "restart", r, true, "")
+	g.updateOpenVPNInterfaceStatus(r.Context(), ctx.Repository, ctx.InterfaceID, "active")
+	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "restart", r, true, "")
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -178,47 +156,16 @@ func (g *Gateway) HandleRestartOpenVPNInterface(w http.ResponseWriter, r *http.R
 // HandleReloadOpenVPNInterface reloads an OpenVPN interface configuration.
 // POST /api/v1/openvpn/interfaces/{id}/reload
 func (g *Gateway) HandleReloadOpenVPNInterface(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+	ctx, ok := g.prepareOpenVPNControlContext(w, r, "openvpn_reload")
+	if !ok {
 		return
 	}
 
-	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
-		return
-	}
+	g.sendOpenVPNControlCommand(ctx, map[string]interface{}{
+		"interface_name": ctx.Interface.InterfaceName,
+	})
 
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
-		return
-	}
-
-	msg := GatewayMessage{
-		Type:      "openvpn_reload",
-		AgentID:   iface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
-	}
-
-	// Send command async (don't block HTTP response)
-	go func() {
-		if err := agent.SendMessage(msg); err != nil {
-			log.Printf("ERROR: Failed to send reload interface command to agent: %v", err)
-		}
-	}()
-
-	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "reload", r, true, "")
+	g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "reload", r, true, "")
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -230,40 +177,20 @@ func (g *Gateway) HandleReloadOpenVPNInterface(w http.ResponseWriter, r *http.Re
 // HandleGetOpenVPNInterfaceStatus returns the current status of an OpenVPN interface.
 // GET /api/v1/openvpn/interfaces/{id}/status
 func (g *Gateway) HandleGetOpenVPNInterfaceStatus(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
-		return
-	}
-
-	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
-		return
-	}
-
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+	ctx, ok := g.prepareOpenVPNControlContext(w, r, "openvpn_status")
+	if !ok {
 		return
 	}
 
 	msg := GatewayMessage{
-		Type:      "openvpn_status",
-		AgentID:   iface.AgentID,
+		Type:      ctx.CommandType,
+		AgentID:   ctx.Interface.AgentID,
 		Timestamp: time.Now(),
 		RequestID: uuid.New().String(),
-		Data:      map[string]interface{}{"interface_name": iface.InterfaceName},
+		Data:      map[string]interface{}{"interface_name": ctx.Interface.InterfaceName},
 	}
 
-	response, err := g.sendCommandWithTimeout(agent, msg, 10*time.Second)
+	response, err := g.sendCommandWithTimeout(ctx.Agent, msg, 10*time.Second)
 	if err != nil {
 		http.Error(w, "Failed to get interface status: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -276,13 +203,6 @@ func (g *Gateway) HandleGetOpenVPNInterfaceStatus(w http.ResponseWriter, r *http
 // HandleSetOpenVPNAutostart enables or disables autostart for an OpenVPN interface.
 // PUT /api/v1/openvpn/interfaces/{id}/autostart
 func (g *Gateway) HandleSetOpenVPNAutostart(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id, err := strconv.Atoi(vars["id"])
-	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
-		return
-	}
-
 	var req struct {
 		Autostart bool `json:"autostart"`
 	}
@@ -291,49 +211,67 @@ func (g *Gateway) HandleSetOpenVPNAutostart(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := repo.GetByID(r.Context(), id)
-	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+	ctx, ok := g.prepareOpenVPNControlContext(w, r, "openvpn_set_autostart")
+	if !ok {
 		return
 	}
 
-	agent := g.GetAgentByID(iface.AgentID)
-	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
-		return
-	}
-
-	msg := GatewayMessage{
-		Type:      "openvpn_set_autostart",
-		AgentID:   iface.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"interface_name": iface.InterfaceName,
-			"autostart":      req.Autostart,
-		},
-	}
-
-	// Send command async (don't block HTTP response)
-	go func() {
-		if err := agent.SendMessage(msg); err != nil {
-			log.Printf("ERROR: Failed to send set autostart command to agent: %v", err)
-		}
-	}()
-
-	_ = repo.SetAutostart(r.Context(), id, req.Autostart)
-	g.logOpenVPNControlEvent(iface.AgentID, iface.InterfaceName, "set_autostart", r, true, "")
-
-	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success":   true,
-		"message":   "Autostart setting updated successfully",
-		"autostart": req.Autostart,
+	// Send command to agent and WAIT for response
+	responseChan, requestID, err := g.sendAgentCommand(ctx.Agent, "openvpn_set_autostart", map[string]interface{}{
+		"interface_name": ctx.Interface.InterfaceName,
+		"autostart":      req.Autostart,
 	})
+
+	if err != nil {
+		log.Printf("ERROR: Failed to send autostart command to agent: %v", err)
+		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		return
+	}
+
+	// Wait for response with timeout
+	select {
+	case response := <-responseChan:
+		g.cleanupPendingCommand(requestID, responseChan)
+
+		if response == nil {
+			log.Printf("ERROR: No response received from agent for autostart command")
+			http.Error(w, "Agent did not respond", http.StatusGatewayTimeout)
+			return
+		}
+
+		// Check if command was successful
+		success, _ := response.Data["success"].(bool)
+		if !success {
+			errorMsg, _ := response.Data["error"].(string)
+			log.Printf("ERROR: Agent failed to set autostart: %s", errorMsg)
+			w.Header().Set("Content-Type", "application/json")
+			g.respondJSON(w, map[string]interface{}{
+				"success": false,
+				"error":   errorMsg,
+			})
+			return
+		}
+
+		// SUCCESS: Update database with actual systemd status
+		systemdEnabled, _ := response.Data["result"].(map[string]interface{})["systemd_enabled"].(bool)
+
+		if err := ctx.Repository.SetAutostart(r.Context(), ctx.InterfaceID, systemdEnabled); err != nil {
+			log.Printf("ERROR: Failed to update autostart in database: %v", err)
+		}
+
+		g.logOpenVPNControlEvent(ctx.Interface.AgentID, ctx.Interface.InterfaceName, "set_autostart", r, true, "")
+
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success":        true,
+			"message":        "Autostart setting updated successfully",
+			"autostart":      systemdEnabled,
+			"systemd_status": systemdEnabled,
+		})
+
+	case <-time.After(10 * time.Second):
+		g.cleanupPendingCommand(requestID, responseChan)
+		log.Printf("ERROR: Timeout waiting for agent response on autostart command")
+		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
+	}
 }
