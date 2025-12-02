@@ -20,6 +20,11 @@ func getMapKeys(m map[string]interface{}) []string {
 
 // processAgentMessage routes messages to appropriate handlers
 func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
+	// Debug log for overlay_shield_metrics routing
+	if msg.Type == "overlay_shield_metrics" {
+		log.Printf("[ROUTE-ENTRY] Entered processAgentMessage with type: '%s' from agent %s", msg.Type, agent.ID)
+		logger.Debug("[ROUTE] Processing message type: '%s' from agent %s", msg.Type, agent.ID)
+	}
 	switch msg.Type {
 	case MessageTypeAuth:
 		logger.Debug("Processing auth message from agent %s", agent.ID)
@@ -149,9 +154,13 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleSystemActivityEvent(agent, msg)
 	case "overlay_shield_metrics":
 		// Agent sends overlay client connection metrics for Active Shields visualization
+		log.Printf("[CASE-MATCH] Matched overlay_shield_metrics case for agent %s", agent.ID)
 		logger.Debug("Received overlay_shield_metrics from agent %s", agent.ID)
 		g.handleOverlayShieldMetrics(agent, msg)
 	default:
+		if msg.Type == "overlay_shield_metrics" {
+			log.Printf("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)
+		}
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}
 }

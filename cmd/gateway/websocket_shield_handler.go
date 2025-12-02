@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"log"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -69,23 +71,62 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 		return fmt.Errorf("failed to get/create peer: %w", err)
 	}
 
-	// Client location
+	// Client location - perform GeoIP lookup on gateway
 	clientIP := getStringField(conn, "client_ip")
-	clientCountryCode := getStringField(conn, "client_country_code")
-	clientCountryName := getStringField(conn, "client_country_name")
-	clientCity := getStringField(conn, "client_city")
-	clientLat := getFloatField(conn, "client_latitude")
-	clientLng := getFloatField(conn, "client_longitude")
+	var clientCountryCode, clientCountryName, clientCity string
+	var clientLat, clientLng float64
 
-	// Exit point information
+	log.Printf("[GEOIP-DEBUG] Shield connection: clientIP='%s', geoDBAvailable=%v", clientIP, g.isGeolocationDBAvailable())
+	if clientIP != "" && g.isGeolocationDBAvailable() {
+		log.Printf("[GEOIP-DEBUG] Calling lookupIP for client %s", clientIP)
+		if geoData, err := g.lookupIP(clientIP); err == nil {
+			clientCountryCode = geoData.CountryCode
+			clientCountryName = geoData.Country
+			clientCity = geoData.City
+			clientLat = geoData.Latitude
+			clientLng = geoData.Longitude
+			log.Printf("[GEOIP-SUCCESS] Client %s: %s, %s (%.4f, %.4f)",
+				clientIP, clientCity, clientCountryName, clientLat, clientLng)
+		} else {
+			log.Printf("[GEOIP-ERROR] Failed to lookup client IP %s: %v", clientIP, err)
+		}
+	}
+
+	// Exit point information - perform GeoIP lookup on gateway
 	exitPeerName := getStringField(conn, "exit_peer_name")
 	exitPeerPublicKey := getStringField(conn, "exit_peer_public_key")
 	exitAgentID := getStringField(conn, "exit_agent_id")
-	exitCountryCode := getStringField(conn, "exit_country_code")
-	exitCountryName := getStringField(conn, "exit_country_name")
-	exitCity := getStringField(conn, "exit_city")
-	exitLat := getFloatField(conn, "exit_latitude")
-	exitLng := getFloatField(conn, "exit_longitude")
+	var exitCountryCode, exitCountryName, exitCity string
+	var exitLat, exitLng float64
+
+	// Lookup exit peer IP from database (endpoint field in wireguard_peers)
+	if exitPeerName != "" {
+		var exitEndpoint string
+		query := `SELECT endpoint FROM wireguard_peers WHERE peer_name = $1 OR public_key = $1 LIMIT 1`
+		err := g.dbManager.GetDB().QueryRow(query, exitPeerName).Scan(&exitEndpoint)
+		if err == nil && exitEndpoint != "" {
+			// Extract IP from endpoint (format: "IP:port")
+			if colonIdx := strings.LastIndex(exitEndpoint, ":"); colonIdx > 0 {
+				exitIP := exitEndpoint[:colonIdx]
+
+				if g.isGeolocationDBAvailable() {
+					if geoData, err := g.lookupIP(exitIP); err == nil {
+						exitCountryCode = geoData.CountryCode
+						exitCountryName = geoData.Country
+						exitCity = geoData.City
+						exitLat = geoData.Latitude
+						exitLng = geoData.Longitude
+						logger.Debug("GeoIP lookup for exit %s (%s): %s, %s (%.4f, %.4f)",
+							exitPeerName, exitIP, exitCity, exitCountryName, exitLat, exitLng)
+					} else {
+						logger.Debug("GeoIP lookup failed for exit IP %s: %v", exitIP, err)
+					}
+				}
+			}
+		} else {
+			logger.Debug("Exit peer endpoint not found for %s", exitPeerName)
+		}
+	}
 
 	// Get or create exit peer (if exit information provided)
 	var exitPeerID *int

@@ -147,10 +147,10 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	logger.Debug("GET /api/v1/vpn/overlay/active-shields | interface=%s, policy=%s, max_latency=%s",
 		interfaceName, routingPolicy, latencyMax)
 
-	// Build SQL query with filters
+	// Build SQL query with filters - get only latest entry per peer
 	query := `
-		SELECT
-			osc.id, osc.peer_id, osc.peer_name, osc.peer_public_key,
+		SELECT DISTINCT ON (osc.peer_id)
+			osc.id, osc.peer_id, COALESCE(wp.peer_name, osc.peer_name) as peer_name, osc.peer_public_key,
 			osc.client_ip, osc.client_country_code, osc.client_country_name,
 			osc.client_city, osc.client_latitude, osc.client_longitude,
 			osc.exit_peer_id, osc.exit_peer_name,
@@ -170,6 +170,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake
 		FROM overlay_shield_connections osc
 		JOIN wireguard_interfaces wi ON osc.interface_id = wi.id
+		LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
 		WHERE osc.connection_status = 'active'
 		  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
 	`
@@ -195,7 +196,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 		argCount++
 	}
 
-	query += " ORDER BY osc.latency_ms ASC"
+	query += " ORDER BY osc.peer_id, osc.updated_at DESC"
 
 	// Execute query
 	rows, err := g.dbManager.GetDB().QueryContext(ctx, query, args...)

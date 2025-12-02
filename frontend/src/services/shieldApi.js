@@ -19,7 +19,7 @@ export async function getActiveShields(filters = {}) {
   if (filters.max_latency) params.append('max_latency', filters.max_latency)
 
   const queryString = params.toString()
-  const url = `/vpn/overlay/active-shields${queryString ? `?${queryString}` : ''}`
+  const url = `/api/v1/vpn/overlay/active-shields${queryString ? `?${queryString}` : ''}`
 
   return apiRequest(url, { method: 'GET' })
 }
@@ -29,7 +29,7 @@ export async function getActiveShields(filters = {}) {
  * @returns {Promise<Object>} Shield statistics (total, by policy, latency distribution)
  */
 export async function getShieldStats() {
-  return apiRequest('/vpn/overlay/stats', { method: 'GET' })
+  return apiRequest('/api/v1/vpn/overlay/shield-stats', { method: 'GET' })
 }
 
 /**
@@ -37,7 +37,7 @@ export async function getShieldStats() {
  * @returns {Promise<Array>} Available exit points with geo data
  */
 export async function getExitPoints() {
-  return apiRequest('/vpn/overlay/exit-points', { method: 'GET' })
+  return apiRequest('/api/v1/vpn/overlay/exit-points', { method: 'GET' })
 }
 
 /**
@@ -46,7 +46,7 @@ export async function getExitPoints() {
  * @returns {Promise<Object>} Shield connection details
  */
 export async function getShieldDetail(peerId) {
-  return apiRequest(`/vpn/overlay/shields/${encodeURIComponent(peerId)}`, {
+  return apiRequest(`/api/v1/vpn/overlay/shields/${encodeURIComponent(peerId)}`, {
     method: 'GET'
   })
 }
@@ -58,7 +58,7 @@ export async function getShieldDetail(peerId) {
  * @returns {Promise<Object>} Updated shield connection
  */
 export async function changeExitPoint(peerId, exitPeerId) {
-  return apiRequest(`/vpn/overlay/shields/${encodeURIComponent(peerId)}/change-exit`, {
+  return apiRequest(`/api/v1/vpn/overlay/shields/${encodeURIComponent(peerId)}/change-exit`, {
     method: 'POST',
     body: JSON.stringify({ exit_peer_id: exitPeerId })
   })

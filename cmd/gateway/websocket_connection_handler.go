@@ -92,12 +92,19 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 		}
 
 		// Received message from agent - enqueue for async processing
+		// Debug log for overlay_shield_metrics
+		if msg.Type == "overlay_shield_metrics" {
+			log.Printf("[DEBUG] Received overlay_shield_metrics message from agent %s, enqueueing...", agent.ID)
+		}
 		select {
 		case agent.messageQueue <- msg:
 			// Message enqueued successfully
+			if msg.Type == "overlay_shield_metrics" {
+				log.Printf("[DEBUG] overlay_shield_metrics successfully enqueued for agent %s", agent.ID)
+			}
 		default:
 			// Queue full - log warning but don't block
-			log.Printf("Warning: Message queue full for agent %s (buffer: 1000), dropping message type: %s", agent.ID, msg.Type)
+			log.Printf("Warning: Message queue full for agent %s (buffer: 10000), dropping message type: %s", agent.ID, msg.Type)
 		}
 
 		// Update last heartbeat time
@@ -120,8 +127,15 @@ func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 // This prevents blocking the WebSocket read loop during message processing
 func (g *Gateway) processMessageQueue(agent *AgentConnection) {
 	for msg := range agent.messageQueue {
+		// Debug log for overlay_shield_metrics
+		if msg.Type == "overlay_shield_metrics" {
+			log.Printf("[QUEUE] Processing overlay_shield_metrics from queue for agent %s", agent.ID)
+		}
 		// Process message based on type (non-blocking)
 		g.processAgentMessage(agent, msg)
+		if msg.Type == "overlay_shield_metrics" {
+			log.Printf("[QUEUE] Finished processing overlay_shield_metrics for agent %s", agent.ID)
+		}
 	}
 	log.Printf("Message queue processor stopped for agent %s", agent.ID)
 }
