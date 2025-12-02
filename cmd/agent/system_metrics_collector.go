@@ -19,17 +19,19 @@ import (
 
 // SystemMetrics represents collected system metrics
 type SystemMetrics struct {
-	CPUUsage      float64
-	MemoryUsage   float64
-	MemoryTotal   int64
-	DiskUsage     float64
-	DiskTotal     int64
-	LoadAverage   float64 // Load1 for backward compatibility
-	LoadAvg1m     float64
-	LoadAvg5m     float64
-	LoadAvg15m    float64
-	ProcessCount  int
-	UptimeSeconds int64
+	CPUUsage        float64
+	MemoryUsage     float64
+	MemoryTotal     int64
+	MemoryUsed      int64
+	MemoryAvailable int64
+	DiskUsage       float64
+	DiskTotal       int64
+	LoadAverage     float64 // Load1 for backward compatibility
+	LoadAvg1m       float64
+	LoadAvg5m       float64
+	LoadAvg15m      float64
+	ProcessCount    int
+	UptimeSeconds   int64
 
 	// System Information
 	OSName           string
@@ -81,6 +83,8 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 	if err == nil {
 		metrics.MemoryUsage = memInfo.UsedPercent
 		metrics.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
+		metrics.MemoryUsed = saturateUint64ToInt64(memInfo.Used)
+		metrics.MemoryAvailable = saturateUint64ToInt64(memInfo.Available)
 	}
 
 	// Disk usage - safe conversion with saturation

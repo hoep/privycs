@@ -220,7 +220,7 @@ func (g *Gateway) broadcastPeerActivityEvent(
 		"type": "peer_activity_update",
 		"data": map[string]interface{}{
 			"event_type":     eventType,
-			"peer_key":       peerPublicKey[:8] + "...", // Masked for security
+			"peer_key":       peerPublicKey, // Public key is safe to transmit (WSS encrypted)
 			"peer_name":      peerName,
 			"peer_endpoint":  peerEndpoint,
 			"interface_name": interfaceName,

@@ -20,6 +20,7 @@ type SecurityServices struct {
 	suricataReporter         *SuricataReporter
 	securityMetricsCollector *SecurityMetricsCollector
 	wireguardKernelMonitor   *WireGuardKernelMonitor
+	shieldMetricsCollector   *ShieldMetricsCollector
 }
 
 // Agent represents the Privycs Agent
@@ -174,6 +175,11 @@ func (a *Agent) startSecurityReporters(ctx context.Context) {
 	a.security.wireguardKernelMonitor = NewWireGuardKernelMonitor(a.wsAgent, kernelMonitorInterval)
 	go a.security.wireguardKernelMonitor.Start()
 	logger.Info("WireGuard kernel monitor started (interval: %v)", kernelMonitorInterval)
+
+	// Start Shield Metrics Collector (overlay client connections visualization)
+	a.security.shieldMetricsCollector = NewShieldMetricsCollector(a.serverID, a.wsAgent)
+	go a.security.shieldMetricsCollector.Start(ctx)
+	logger.Info("Shield metrics collector started (interval: 30s)")
 }
 
 // startMonitoringServices starts metrics collection and monitoring services
@@ -242,6 +248,12 @@ func (a *Agent) Stop(ctx context.Context) error {
 		if a.security.wireguardKernelMonitor != nil {
 			a.security.wireguardKernelMonitor.Stop()
 			logger.Info("WireGuard kernel monitor stopped")
+		}
+
+		// Stop Shield metrics collector
+		if a.security.shieldMetricsCollector != nil {
+			a.security.shieldMetricsCollector.Stop()
+			logger.Info("Shield metrics collector stopped")
 		}
 
 		// Stop CrowdSec reporter

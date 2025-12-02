@@ -57,7 +57,7 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			"message":       message,
 		},
 	}
-	if err := agent.Conn.WriteJSON(response); err != nil {
+	if err := agent.SendMessage(response); err != nil {
 		log.Printf("Warning: Failed to send WebSocket message: %v", err)
 	}
 
@@ -98,7 +98,7 @@ func (g *Gateway) sendLogLevelConfig(agent *AgentConnection) {
 	logger.Debug("Sending log level config to agent %s: level=%s, debug=%v",
 		agent.ID, g.config.LogLevel, g.config.EnableDebug)
 
-	if err := agent.Conn.WriteJSON(configMsg); err != nil {
+	if err := agent.SendMessage(configMsg); err != nil {
 		logger.Error("Failed to send log level config to agent %s: %v", agent.ID, err)
 	}
 }
@@ -158,7 +158,7 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 	logger.Info("Sending system config to agent %s: Metrics=%s, WireGuard=%s, CrowdSec=%s, Firewall=%s, OverlaySubnet=%s/%d",
 		agent.ID, metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval, overlayVethBaseSubnet, overlayVethPrefixLength)
 
-	if err := agent.Conn.WriteJSON(systemConfigMsg); err != nil {
+	if err := agent.SendMessage(systemConfigMsg); err != nil {
 		logger.Error("Failed to send system config to agent %s: %v", agent.ID, err)
 	} else {
 		logger.Debug("System config sent successfully to agent %s", agent.ID)

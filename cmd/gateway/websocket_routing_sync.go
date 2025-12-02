@@ -51,7 +51,7 @@ func (g *Gateway) sendRoutingSyncToAgent(agent *AgentConnection) {
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(routingSyncMsg); err != nil {
+	if err := agent.SendMessage(routingSyncMsg); err != nil {
 		logger.Error("Failed to send routing sync to agent %s: %v", agent.ID, err)
 		return
 	}
@@ -72,7 +72,7 @@ func (g *Gateway) sendRoutingSyncError(agent *AgentConnection, errorMsg string) 
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(errorResponse); err != nil {
+	if err := agent.SendMessage(errorResponse); err != nil {
 		logger.Error("Failed to send routing sync error to agent %s: %v", agent.ID, err)
 	}
 }
