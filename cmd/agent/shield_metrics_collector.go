@@ -188,8 +188,9 @@ func (c *ShieldMetricsCollector) CollectShieldMetrics(ctx context.Context) ([]*S
 			// Get exit point geo location (mock for now)
 			exitGeo := c.mockExitGeoLocation(exitInfo.ExitNamespace)
 
-			// Measure latency to exit endpoint
-			latency := c.measureLatency(ctx, exitInfo.ExitEndpoint)
+			// Latency measurement disabled - should be done by gateway to external IPs
+			// Agent measures local tunnel latency which is not representative
+			latency := float64(0)
 
 			// Calculate handshake age
 			handshakeAgo := int64(0)
@@ -551,8 +552,14 @@ func (c *ShieldMetricsCollector) measureLatency(ctx context.Context, endpoint st
 		return 0
 	}
 
+	// Extract IP from endpoint (format: "IP:port")
+	ip := endpoint
+	if colonIdx := strings.LastIndex(endpoint, ":"); colonIdx > 0 {
+		ip = endpoint[:colonIdx]
+	}
+
 	// Simple ping measurement
-	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "1", endpoint)
+	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return 0 // Endpoint not reachable
