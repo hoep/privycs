@@ -287,8 +287,8 @@ func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID string) (in
 	// Create the peer
 	insertQuery := `
 		INSERT INTO wireguard_peers (
-			interface_id, name, public_key, type, status, created_at, updated_at
-		) VALUES ($1, $2, $3, 'overlay_client', 'active', NOW(), NOW())
+			interface_id, peer_name, public_key, peer_type, is_connected, created_at, updated_at
+		) VALUES ($1, $2, $3, 'overlay_client', true, NOW(), NOW())
 		RETURNING id
 	`
 	err = g.dbManager.GetDB().QueryRow(insertQuery, interfaceID, peerName, publicKey).Scan(&peerID)
@@ -307,8 +307,8 @@ func (g *Gateway) getOrCreateShieldInterface(agentID, peerName string) (int, err
 	var interfaceID int
 	query := `
 		SELECT id FROM wireguard_interfaces
-		WHERE name LIKE 'wgShield%'
-		AND server_id = $1
+		WHERE interface_name LIKE 'wgShield%'
+		AND agent_id = $1
 		ORDER BY id ASC
 		LIMIT 1
 	`
@@ -319,10 +319,12 @@ func (g *Gateway) getOrCreateShieldInterface(agentID, peerName string) (int, err
 	}
 
 	// No shield interface found - create a default one
+	// Need to get public_key from actual interface on agent
+	// For now, create without public_key and let it be updated later
 	insertQuery := `
 		INSERT INTO wireguard_interfaces (
-			server_id, name, listen_port, address, type, status, created_at, updated_at
-		) VALUES ($1, 'wgShield1', 51820, '10.200.0.1/24', 'overlay_clients', 'active', NOW(), NOW())
+			agent_id, interface_name, interface_type, listen_port, address, public_key, status, created_at, updated_at
+		) VALUES ($1, 'wgShield1', 'overlay_clients', 51823, '10.100.113.1/24', '', 'active', NOW(), NOW())
 		RETURNING id
 	`
 	err = g.dbManager.GetDB().QueryRow(insertQuery, agentID).Scan(&interfaceID)

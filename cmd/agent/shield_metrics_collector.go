@@ -200,7 +200,7 @@ func (c *ShieldMetricsCollector) CollectShieldMetrics(ctx context.Context) ([]*S
 
 			// Build metric
 			metric := &ShieldConnectionMetric{
-				PeerName:      c.derivePeerName(peer.PublicKey, peer.AllowedIPs),
+				PeerName:      peer.PublicKey, // Use public key as unique identifier
 				PeerPublicKey: peer.PublicKey,
 				InterfaceName: iface.Name,
 				InterfaceRole: "overlay_clients",
@@ -443,7 +443,7 @@ func (c *ShieldMetricsCollector) getExitPointInfo(ctx context.Context, peerPubli
 		ExitPeerName:  exitNamespace, // Namespace name IS the peer name (e.g., AT-PR-104)
 		ExitNamespace: "ns-" + exitNamespace,
 		ExitEndpoint:  exitGateway,
-		RoutingPolicy: "manual",
+		RoutingPolicy: "geo", // Geo-based routing via exit namespace selection
 	}
 
 	return exitInfo, nil
