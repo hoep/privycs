@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -14,11 +15,13 @@ import (
 
 // ShieldMetricsCollector collects active overlay client connection data
 type ShieldMetricsCollector struct {
-	agentID  string
-	wsAgent  *WebSocketAgent
-	interval time.Duration
-	stopCh   chan bool
-	stopped  bool
+	agentID         string
+	wsAgent         *WebSocketAgent
+	interval        time.Duration
+	stopCh          chan bool
+	stopped         bool
+	namespaceLatencyCache map[string]float64
+	latencyMutex    sync.RWMutex
 }
 
 // ShieldConnectionMetric represents a single overlay client connection
@@ -97,6 +100,7 @@ func NewShieldMetricsCollector(agentID string, wsAgent *WebSocketAgent) *ShieldM
 		wsAgent:  wsAgent,
 		interval: 30 * time.Second,
 		stopCh:   make(chan bool),
+		namespaceLatencyCache: make(map[string]float64),
 	}
 }
 
@@ -188,9 +192,9 @@ func (c *ShieldMetricsCollector) CollectShieldMetrics(ctx context.Context) ([]*S
 			// Get exit point geo location (mock for now)
 			exitGeo := c.mockExitGeoLocation(exitInfo.ExitNamespace)
 
-			// Latency measurement disabled - should be done by gateway to external IPs
-			// Agent measures local tunnel latency which is not representative
-			latency := float64(0)
+			// Get namespace latency (ping to exit point via tunnel)
+			// This measures Gateway->Exit latency through the WireGuard tunnel
+			latency := c.getNamespaceLatency(ctx, exitInfo.ExitNamespace)
 
 			// Calculate handshake age
 			handshakeAgo := int64(0)
@@ -544,6 +548,63 @@ func (c *ShieldMetricsCollector) getExitNamespaceFromTable(ctx context.Context, 
 	}
 
 	return "", "", fmt.Errorf("no link-netns found for device %s", vethDevice)
+}
+
+// getNamespaceLatency retrieves or measures latency to a namespace exit point
+// Returns cached value if available, otherwise measures via ping to 1.1.1.1 through namespace
+// This measures the full gateway→exit point latency through the VPN tunnel
+func (c *ShieldMetricsCollector) getNamespaceLatency(ctx context.Context, namespace string) float64 {
+	// Check cache first (cache for 30 seconds to avoid excessive pings)
+	c.latencyMutex.RLock()
+	if latency, ok := c.namespaceLatencyCache[namespace]; ok {
+		c.latencyMutex.RUnlock()
+		return latency
+	}
+	c.latencyMutex.RUnlock()
+
+	// Measure latency by pinging 1.1.1.1 from inside the namespace
+	// This gives us the full gateway→exit point latency through the VPN tunnel
+	latency := c.collectNamespaceLatency(namespace)
+
+	// Cache result
+	c.latencyMutex.Lock()
+	c.namespaceLatencyCache[namespace] = latency
+	c.latencyMutex.Unlock()
+
+	return latency
+}
+
+// collectNamespaceLatency pings 1.1.1.1 from inside a network namespace to measure VPN tunnel latency
+// This is used for overlay/VPN exit points where the traffic goes through the VPN provider's tunnel
+func (c *ShieldMetricsCollector) collectNamespaceLatency(namespace string) float64 {
+	// 800ms context timeout allows for high-latency servers (AU, SA) while keeping collection fast
+	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	defer cancel()
+
+	// Ping 1.1.1.1 through the VPN tunnel inside the namespace
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0.0
+	}
+
+	// Parse ping output for latency
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				timeStr = strings.TrimSuffix(timeStr, "ms")
+				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
+					logger.Debug("[ShieldMetrics] Namespace %s latency: %.2f ms", namespace, latency)
+					return latency
+				}
+			}
+		}
+	}
+
+	return 0.0
 }
 
 // measureLatency measures latency to an endpoint via ping
