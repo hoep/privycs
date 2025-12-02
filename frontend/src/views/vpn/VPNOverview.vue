@@ -161,6 +161,17 @@
             </router-link>
 
             <router-link
+              to="/vpn/active-shields"
+              class="flex items-center p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            >
+              <ShieldCheckIcon class="h-8 w-8 text-purple-600 dark:text-purple-400" />
+              <div class="ml-3">
+                <p class="text-sm font-medium text-gray-900 dark:text-white">Active Shields</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Real-time overlay clients</p>
+              </div>
+            </router-link>
+
+            <router-link
               to="/vpn/openvpn/interfaces"
               class="flex items-center p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
             >
@@ -239,7 +250,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { GlobeAltIcon, UsersIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import { getInterfaces } from '@/services/interfacesApi'
 import { getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'
 import { VPNProtocolBadge } from '@/components/vpn'

@@ -52,8 +52,7 @@ type ShieldConnectionMetric struct {
 	BandwidthDownMbps float64 `json:"bandwidth_down_mbps"`
 	PacketLoss        float64 `json:"packet_loss"`
 
-	// Routing
-	RoutingPolicy string `json:"routing_policy"`
+	// Routing (gateway determines policy based on exit point selection)
 	RoutingVia    string `json:"routing_via"`
 
 	// Status
@@ -84,11 +83,11 @@ type ShieldPeerData struct {
 }
 
 // ExitPointInfo represents exit point routing information
+// Agent only reports facts - gateway determines routing policy
 type ExitPointInfo struct {
 	ExitPeerName  string
 	ExitNamespace string
 	ExitEndpoint  string
-	RoutingPolicy string
 }
 
 // NewShieldMetricsCollector creates a new shield metrics collector
@@ -225,7 +224,6 @@ func (c *ShieldMetricsCollector) CollectShieldMetrics(ctx context.Context) ([]*S
 				BandwidthDownMbps: float64(peer.TransferRX) / (1024 * 1024),
 				PacketLoss:        0, // TODO: Implement packet loss calculation
 
-				RoutingPolicy: exitInfo.RoutingPolicy,
 				RoutingVia:    fmt.Sprintf("%s -> %s", iface.Name, exitInfo.ExitPeerName),
 
 				ConnectionStatus:    c.determineConnectionStatus(peer),
@@ -443,7 +441,6 @@ func (c *ShieldMetricsCollector) getExitPointInfo(ctx context.Context, peerPubli
 		ExitPeerName:  exitNamespace, // Namespace name IS the peer name (e.g., AT-PR-104)
 		ExitNamespace: "ns-" + exitNamespace,
 		ExitEndpoint:  exitGateway,
-		RoutingPolicy: "geo", // Geo-based routing via exit namespace selection
 	}
 
 	return exitInfo, nil

@@ -212,6 +212,15 @@ const routes: RouteRecordRaw[] = [
       title: 'VPN Overview'
     }
   },
+  {
+    path: '/vpn/active-shields',
+    name: 'ActiveShields',
+    component: () => import('@/views/vpn/ActiveShields.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Active Shields'
+    }
+  },
 
   // WireGuard Management
   {

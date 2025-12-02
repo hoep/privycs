@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -43,6 +44,78 @@ type ShieldConnection struct {
 	UpdatedAt             time.Time `json:"updated_at"`
 	LatencyQuality        string    `json:"latency_quality"`
 	SecondsSinceHandshake int       `json:"seconds_since_handshake"`
+}
+
+// shieldConnectionDB is for scanning nullable database columns
+type shieldConnectionDB struct {
+	ID                    int
+	PeerID                int
+	PeerName              string
+	PeerPublicKey         string
+	ClientIP              string
+	ClientCountryCode     string
+	ClientCountry         string
+	ClientCity            string
+	ClientLatitude        sql.NullFloat64
+	ClientLongitude       sql.NullFloat64
+	ExitPeerID            sql.NullInt32
+	ExitPeerName          string
+	ExitCountryCode       string
+	ExitCountry           string
+	ExitCity              string
+	ExitLatitude          sql.NullFloat64
+	ExitLongitude         sql.NullFloat64
+	ConnectionStatus      string
+	LatencyMs             sql.NullFloat64
+	BandwidthUpMbps       sql.NullFloat64
+	BandwidthDownMbps     sql.NullFloat64
+	PacketLoss            sql.NullFloat64
+	RoutingPolicy         string
+	RoutingVia            string
+	InterfaceName         string
+	InterfaceRole         string
+	ConnectedAt           time.Time
+	LastHandshake         time.Time
+	UpdatedAt             time.Time
+	LatencyQuality        string
+	SecondsSinceHandshake int
+}
+
+// toShieldConnection converts DB struct with NullFloat64 to API struct
+func (db *shieldConnectionDB) toShieldConnection() ShieldConnection {
+	return ShieldConnection{
+		ID:                    db.ID,
+		PeerID:                db.PeerID,
+		PeerName:              db.PeerName,
+		PeerPublicKey:         db.PeerPublicKey,
+		InterfaceName:         db.InterfaceName,
+		InterfaceRole:         db.InterfaceRole,
+		ClientIP:              db.ClientIP,
+		ClientCountry:         db.ClientCountry,
+		ClientCountryCode:     db.ClientCountryCode,
+		ClientCity:            db.ClientCity,
+		ClientLatitude:        db.ClientLatitude.Float64,
+		ClientLongitude:       db.ClientLongitude.Float64,
+		ExitPeerID:            int(db.ExitPeerID.Int32),
+		ExitPeerName:          db.ExitPeerName,
+		ExitCountry:           db.ExitCountry,
+		ExitCountryCode:       db.ExitCountryCode,
+		ExitCity:              db.ExitCity,
+		ExitLatitude:          db.ExitLatitude.Float64,
+		ExitLongitude:         db.ExitLongitude.Float64,
+		ConnectionStatus:      db.ConnectionStatus,
+		LatencyMs:             db.LatencyMs.Float64,
+		BandwidthUpMbps:       db.BandwidthUpMbps.Float64,
+		BandwidthDownMbps:     db.BandwidthDownMbps.Float64,
+		PacketLoss:            db.PacketLoss.Float64,
+		RoutingPolicy:         db.RoutingPolicy,
+		RoutingVia:            db.RoutingVia,
+		ConnectedAt:           db.ConnectedAt,
+		LastHandshake:         db.LastHandshake,
+		UpdatedAt:             db.UpdatedAt,
+		LatencyQuality:        db.LatencyQuality,
+		SecondsSinceHandshake: db.SecondsSinceHandshake,
+	}
 }
 
 // ExitPoint represents an available VPN exit point
@@ -133,48 +206,56 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	}
 	defer rows.Close()
 
+	logger.Debug("Query executed successfully, reading rows...")
 	shields := []ShieldConnection{}
+	rowCount := 0
 	for rows.Next() {
-		var shield ShieldConnection
+		rowCount++
+		var dbShield shieldConnectionDB
 		err := rows.Scan(
-			&shield.ID,
-			&shield.PeerID,
-			&shield.PeerName,
-			&shield.PeerPublicKey,
-			&shield.ClientIP,
-			&shield.ClientCountryCode,
-			&shield.ClientCountry,
-			&shield.ClientCity,
-			&shield.ClientLatitude,
-			&shield.ClientLongitude,
-			&shield.ExitPeerID,
-			&shield.ExitPeerName,
-			&shield.ExitCountryCode,
-			&shield.ExitCountry,
-			&shield.ExitCity,
-			&shield.ExitLatitude,
-			&shield.ExitLongitude,
-			&shield.ConnectionStatus,
-			&shield.LatencyMs,
-			&shield.BandwidthUpMbps,
-			&shield.BandwidthDownMbps,
-			&shield.PacketLoss,
-			&shield.RoutingPolicy,
-			&shield.RoutingVia,
-			&shield.InterfaceName,
-			&shield.InterfaceRole,
-			&shield.ConnectedAt,
-			&shield.LastHandshake,
-			&shield.UpdatedAt,
-			&shield.LatencyQuality,
-			&shield.SecondsSinceHandshake,
+			&dbShield.ID,
+			&dbShield.PeerID,
+			&dbShield.PeerName,
+			&dbShield.PeerPublicKey,
+			&dbShield.ClientIP,
+			&dbShield.ClientCountryCode,
+			&dbShield.ClientCountry,
+			&dbShield.ClientCity,
+			&dbShield.ClientLatitude,
+			&dbShield.ClientLongitude,
+			&dbShield.ExitPeerID,
+			&dbShield.ExitPeerName,
+			&dbShield.ExitCountryCode,
+			&dbShield.ExitCountry,
+			&dbShield.ExitCity,
+			&dbShield.ExitLatitude,
+			&dbShield.ExitLongitude,
+			&dbShield.ConnectionStatus,
+			&dbShield.LatencyMs,
+			&dbShield.BandwidthUpMbps,
+			&dbShield.BandwidthDownMbps,
+			&dbShield.PacketLoss,
+			&dbShield.RoutingPolicy,
+			&dbShield.RoutingVia,
+			&dbShield.InterfaceName,
+			&dbShield.InterfaceRole,
+			&dbShield.ConnectedAt,
+			&dbShield.LastHandshake,
+			&dbShield.UpdatedAt,
+			&dbShield.LatencyQuality,
+			&dbShield.SecondsSinceHandshake,
 		)
 		if err != nil {
-			logger.Error("Failed to scan shield row: %v", err)
+			logger.Error("CRITICAL: Failed to scan shield row %d: %v", rowCount, err)
+			logger.Error("Row data types may not match struct fields")
 			continue
 		}
+		shield := dbShield.toShieldConnection()
 		shields = append(shields, shield)
+		logger.Debug("Scanned shield: peer=%s, interface=%s, latency=%.1fms", shield.PeerName, shield.InterfaceName, shield.LatencyMs)
 	}
+
+	logger.Info("Processed %d rows, successfully scanned %d shields", rowCount, len(shields))
 
 	// Calculate statistics
 	stats := g.calculateShieldStats(shields)

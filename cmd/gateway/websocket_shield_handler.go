@@ -110,9 +110,20 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	bandwidthDownMbps := getFloatField(conn, "bandwidth_down_mbps")
 	packetLoss := getFloatField(conn, "packet_loss_percent")
 
-	// Routing information
-	routingPolicy := getStringField(conn, "routing_policy")
+	// Routing information - gateway determines policy from peer_routing_rules
 	routingVia := getStringField(conn, "routing_via")
+
+	// Get routing policy from database (peer_routing_rules table)
+	// Gateway responsibility: lookup policy from configuration, not from agent data
+	routingPolicy := g.getRoutingPolicyForPeer(peerID)
+
+	// Prepare nullable routing_policy (NULL if empty string)
+	var routingPolicyNullable interface{}
+	if routingPolicy != "" {
+		routingPolicyNullable = routingPolicy
+	} else {
+		routingPolicyNullable = nil
+	}
 
 	// Timestamps
 	connectedAt := getTimeField(conn, "connected_at")
@@ -175,7 +186,7 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 		exitCountryCode, exitCountryName, exitCity,
 		nullIfZero(exitLat), nullIfZero(exitLng),
 		connectionStatus, nullIfZero(latencyMs), nullIfZero(bandwidthUpMbps), nullIfZero(bandwidthDownMbps),
-		nullIfZero(packetLoss), routingPolicy, routingVia,
+		nullIfZero(packetLoss), routingPolicyNullable, routingVia,
 		connectedAt, lastHandshake,
 	)
 
@@ -258,6 +269,34 @@ func nullIfZero(val float64) interface{} {
 		return nil
 	}
 	return val
+}
+
+// getRoutingPolicyForPeer retrieves routing policy from peer_routing_rules table
+// Returns the routing_policy value or empty string if not found
+// Gateway responsibility: determine policy based on configuration, not agent
+func (g *Gateway) getRoutingPolicyForPeer(peerID int) string {
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		logger.Warning("Database not available to query routing policy")
+		return ""
+	}
+
+	var routingPolicy string
+	query := `
+		SELECT COALESCE(routing_policy, '') as routing_policy
+		FROM peer_routing_rules
+		WHERE peer_id = $1
+		LIMIT 1
+	`
+
+	err := g.dbManager.GetDB().QueryRow(query, peerID).Scan(&routingPolicy)
+	if err != nil {
+		// No routing rule found - this is acceptable, return empty string
+		logger.Debug("No routing policy found for peer_id=%d (may not have routing rule yet)", peerID)
+		return ""
+	}
+
+	logger.Debug("Routing policy for peer_id=%d: %s", peerID, routingPolicy)
+	return routingPolicy
 }
 
 // getOrCreateShieldPeer gets existing peer_id or creates new peer in wireguard_peers table

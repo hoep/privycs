@@ -1,0 +1,65 @@
+import { apiRequest } from '@/config/api'
+
+/**
+ * Shield API Service
+ * Handles Active Shields (Overlay Client Connections) API calls
+ */
+
+/**
+ * Get all active shield connections
+ * @param {Object} filters - Optional filters (interface, policy, latency)
+ * @returns {Promise<Array>} Active shield connections with geo data
+ */
+export async function getActiveShields(filters = {}) {
+  const params = new URLSearchParams()
+
+  if (filters.interface) params.append('interface', filters.interface)
+  if (filters.policy) params.append('policy', filters.policy)
+  if (filters.min_latency) params.append('min_latency', filters.min_latency)
+  if (filters.max_latency) params.append('max_latency', filters.max_latency)
+
+  const queryString = params.toString()
+  const url = `/vpn/overlay/active-shields${queryString ? `?${queryString}` : ''}`
+
+  return apiRequest(url, { method: 'GET' })
+}
+
+/**
+ * Get shield statistics
+ * @returns {Promise<Object>} Shield statistics (total, by policy, latency distribution)
+ */
+export async function getShieldStats() {
+  return apiRequest('/vpn/overlay/stats', { method: 'GET' })
+}
+
+/**
+ * Get available exit points for routing
+ * @returns {Promise<Array>} Available exit points with geo data
+ */
+export async function getExitPoints() {
+  return apiRequest('/vpn/overlay/exit-points', { method: 'GET' })
+}
+
+/**
+ * Get details for a specific shield connection
+ * @param {string} peerId - Peer ID (public key)
+ * @returns {Promise<Object>} Shield connection details
+ */
+export async function getShieldDetail(peerId) {
+  return apiRequest(`/vpn/overlay/shields/${encodeURIComponent(peerId)}`, {
+    method: 'GET'
+  })
+}
+
+/**
+ * Change exit point for a shield connection
+ * @param {string} peerId - Peer ID (public key)
+ * @param {string} exitPeerId - New exit peer ID
+ * @returns {Promise<Object>} Updated shield connection
+ */
+export async function changeExitPoint(peerId, exitPeerId) {
+  return apiRequest(`/vpn/overlay/shields/${encodeURIComponent(peerId)}/change-exit`, {
+    method: 'POST',
+    body: JSON.stringify({ exit_peer_id: exitPeerId })
+  })
+}
