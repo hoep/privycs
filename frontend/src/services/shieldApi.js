@@ -34,10 +34,14 @@ export async function getShieldStats() {
 
 /**
  * Get available exit points for routing
+ * @param {number} peerId - Optional peer ID to filter by routing policy
  * @returns {Promise<Array>} Available exit points with geo data
  */
-export async function getExitPoints() {
-  return apiRequest('/api/v1/vpn/overlay/exit-points', { method: 'GET' })
+export async function getExitPoints(peerId = null) {
+  const url = peerId
+    ? `/api/v1/vpn/overlay/exit-points?peer_id=${peerId}`
+    : '/api/v1/vpn/overlay/exit-points'
+  return apiRequest(url, { method: 'GET' })
 }
 
 /**
@@ -60,6 +64,9 @@ export async function getShieldDetail(peerId) {
 export async function changeExitPoint(peerId, exitPeerId) {
   return apiRequest(`/api/v1/vpn/overlay/shields/${encodeURIComponent(peerId)}/change-exit`, {
     method: 'POST',
-    body: JSON.stringify({ exit_peer_id: exitPeerId })
+    body: JSON.stringify({
+      new_exit_peer_id: exitPeerId,
+      reason: 'manual'
+    })
   })
 }

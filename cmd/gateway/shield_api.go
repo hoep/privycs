@@ -173,6 +173,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 		LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
 		WHERE osc.connection_status = 'active'
 		  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
+		  AND wi.interface_role = 'overlay_clients'
 	`
 
 	args := []interface{}{}
@@ -388,7 +389,7 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 		SELECT p.peer_name, i.agent_id, i.id
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1 AND i.interface_role = 'overlay_provider'
+		WHERE p.id = $1 AND i.interface_role = 'overlay_providers'
 	`, req.NewExitPeerID).Scan(&exitPeerName, &exitAgentID, &interfaceID)
 
 	if err != nil {
@@ -397,11 +398,10 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Update routing rule in database
+	// Update routing rule in database (keep existing routing_policy)
 	_, err = g.dbManager.GetDB().ExecContext(ctx, `
 		UPDATE peer_routing_rules
 		SET routing_provider_peer_id = $1,
-			routing_policy = 'manual',
 			updated_at = NOW()
 		WHERE peer_id = $2
 	`, req.NewExitPeerID, peerID)
@@ -432,38 +432,141 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 }
 
 // HandleGetExitPoints returns available VPN exit points
-// GET /api/v1/vpn/overlay/exit-points
+// GET /api/v1/vpn/overlay/exit-points?peer_id=123
 func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	logger.Debug("GET /api/v1/vpn/overlay/exit-points")
+	// Get peer_id from query parameter to filter by routing policy
+	peerIDStr := r.URL.Query().Get("peer_id")
+	var routingPolicy string
+	var clientCountryCode string
+	var clientLatency float64
 
-	query := `
-		SELECT
-			p.id,
-			p.peer_name,
-			i.agent_id,
-			p.geo_country_code,
-			p.geo_country_name,
-			p.geo_city,
-			p.geo_latitude,
-			p.geo_longitude,
-			COUNT(osc.id) as active_clients,
-			COALESCE(AVG(osc.latency_ms), 0) as avg_latency_ms,
-			CASE
-				WHEN i.status = 'active' THEN 'online'
-				ELSE 'offline'
-			END as status
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		LEFT JOIN overlay_shield_connections osc ON osc.exit_peer_id = p.id
-		WHERE i.interface_role = 'overlay_provider'
-		GROUP BY p.id, p.peer_name, i.agent_id, p.geo_country_code,
-				 p.geo_country_name, p.geo_city, p.geo_latitude, p.geo_longitude, i.status
-		ORDER BY active_clients DESC, avg_latency_ms ASC
-	`
+	if peerIDStr != "" {
+		var peerID int
+		if _, err := fmt.Sscanf(peerIDStr, "%d", &peerID); err == nil {
+			// Get routing policy, client country, and client latency for this peer
+			err := g.dbManager.GetDB().QueryRowContext(ctx, `
+				SELECT COALESCE(routing_policy, 'geo'),
+				       COALESCE(client_country_code, ''),
+				       COALESCE(latency_ms, 0)
+				FROM overlay_shield_connections
+				WHERE peer_id = $1 AND connection_status = 'active'
+				LIMIT 1
+			`, peerID).Scan(&routingPolicy, &clientCountryCode, &clientLatency)
 
-	rows, err := g.dbManager.GetDB().QueryContext(ctx, query)
+			if err != nil {
+				logger.Debug("No routing policy found for peer_id %d, using 'geo' as default", peerID)
+				routingPolicy = "geo"
+			}
+		}
+	} else {
+		// No peer_id provided, default to 'geo'
+		routingPolicy = "geo"
+	}
+
+	logger.Debug("GET /api/v1/vpn/overlay/exit-points (peer_id=%s, routing_policy=%s, client_country=%s, client_latency=%.2f)", peerIDStr, routingPolicy, clientCountryCode, clientLatency)
+
+	var query string
+	var args []interface{}
+
+	if routingPolicy == "geo" && clientCountryCode != "" {
+		// GEO routing: Try to get exit points in same country first, fallback to nearest by total latency
+		query = `
+			WITH same_country AS (
+				SELECT
+					p.id,
+					p.peer_name,
+					i.agent_id,
+					COALESCE(p.provider_country_code, p.country_code, '') as country_code,
+					COALESCE(p.provider_country_code, p.country_code, '') as country_name,
+					COALESCE(p.provider_city, '') as city,
+					0 as latitude,
+					0 as longitude,
+					COUNT(osc.id) as active_clients,
+					COALESCE(p.latency_ms, 0) as avg_latency_ms,
+					'online' as status,
+					($2 + COALESCE(p.latency_ms, 0)) as total_latency
+				FROM wireguard_peers p
+				JOIN wireguard_interfaces i ON p.interface_id = i.id
+				LEFT JOIN overlay_shield_connections osc ON osc.exit_peer_id = p.id AND osc.connection_status = 'active'
+				WHERE i.interface_role = 'overlay_providers'
+				  AND p.is_connected = true
+				  AND p.health_status = 'healthy'
+				  AND COALESCE(p.provider_country_code, p.country_code) = $1
+				GROUP BY p.id, p.peer_name, i.agent_id, p.provider_country_code,
+						 p.country_code, p.provider_city, p.latency_ms
+				ORDER BY total_latency ASC
+			),
+			nearby AS (
+				SELECT
+					p.id,
+					p.peer_name,
+					i.agent_id,
+					COALESCE(p.provider_country_code, p.country_code, '') as country_code,
+					COALESCE(p.provider_country_code, p.country_code, '') as country_name,
+					COALESCE(p.provider_city, '') as city,
+					0 as latitude,
+					0 as longitude,
+					COUNT(osc.id) as active_clients,
+					COALESCE(p.latency_ms, 0) as avg_latency_ms,
+					'online' as status,
+					($2 + COALESCE(p.latency_ms, 0)) as total_latency
+				FROM wireguard_peers p
+				JOIN wireguard_interfaces i ON p.interface_id = i.id
+				LEFT JOIN overlay_shield_connections osc ON osc.exit_peer_id = p.id AND osc.connection_status = 'active'
+				WHERE i.interface_role = 'overlay_providers'
+				  AND p.is_connected = true
+				  AND p.health_status = 'healthy'
+				  AND COALESCE(p.provider_country_code, p.country_code) != $1
+				GROUP BY p.id, p.peer_name, i.agent_id, p.provider_country_code,
+						 p.country_code, p.provider_city, p.latency_ms
+				ORDER BY total_latency ASC
+				LIMIT 5
+			)
+			SELECT id, peer_name, agent_id, country_code, country_name, city, latitude, longitude, active_clients, avg_latency_ms, status
+			FROM (
+				SELECT *, 1 as priority FROM same_country
+				UNION ALL
+				SELECT *, 2 as priority FROM nearby WHERE (SELECT COUNT(*) FROM same_country) = 0
+			) combined
+			ORDER BY priority, total_latency ASC
+		`
+		args = []interface{}{clientCountryCode, clientLatency}
+	} else {
+		// MANUAL routing or no country: return all healthy exit points
+		query = `
+			SELECT
+				p.id,
+				p.peer_name,
+				i.agent_id,
+				COALESCE(p.provider_country_code, p.country_code, ''),
+				COALESCE(p.provider_country_code, p.country_code, ''),
+				COALESCE(p.provider_city, ''),
+				0 as latitude,
+				0 as longitude,
+				COUNT(osc.id) as active_clients,
+				COALESCE(p.latency_ms, 0) as avg_latency_ms,
+				'online' as status
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			LEFT JOIN overlay_shield_connections osc ON osc.exit_peer_id = p.id AND osc.connection_status = 'active'
+			WHERE i.interface_role = 'overlay_providers'
+			  AND p.is_connected = true
+			  AND p.health_status = 'healthy'
+			GROUP BY p.id, p.peer_name, i.agent_id, p.provider_country_code,
+					 p.country_code, p.provider_city, p.latency_ms
+			ORDER BY active_clients DESC, avg_latency_ms ASC
+		`
+	}
+
+	var rows *sql.Rows
+	var err error
+	if len(args) > 0 {
+		rows, err = g.dbManager.GetDB().QueryContext(ctx, query, args...)
+	} else {
+		rows, err = g.dbManager.GetDB().QueryContext(ctx, query)
+	}
 	if err != nil {
 		logger.Error("Failed to query exit points: %v", err)
 		http.Error(w, "Database query failed", http.StatusInternalServerError)

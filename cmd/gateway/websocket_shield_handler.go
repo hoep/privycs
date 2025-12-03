@@ -131,13 +131,34 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	// Get or create exit peer (if exit information provided)
 	var exitPeerID *int
 	var exitInterfaceID *int
-	if exitPeerPublicKey != "" && exitPeerName != "" {
-		exitPID, exitIID, err := g.getOrCreateShieldPeer(exitPeerName, exitPeerPublicKey, exitAgentID)
-		if err != nil {
-			logger.Warning("Failed to get/create exit peer %s: %v", exitPeerName, err)
+	if exitPeerName != "" {
+		if exitPeerPublicKey != "" {
+			// Create from public key if available
+			exitPID, exitIID, err := g.getOrCreateShieldPeer(exitPeerName, exitPeerPublicKey, exitAgentID)
+			if err != nil {
+				logger.Warning("Failed to get/create exit peer %s: %v", exitPeerName, err)
+			} else {
+				exitPeerID = &exitPID
+				exitInterfaceID = &exitIID
+			}
 		} else {
-			exitPeerID = &exitPID
-			exitInterfaceID = &exitIID
+			// Lookup exit peer by name only
+			var exitPID int
+			var exitIID int
+			query := `
+				SELECT p.id, p.interface_id
+				FROM wireguard_peers p
+				WHERE p.peer_name = $1
+				LIMIT 1
+			`
+			err := g.dbManager.GetDB().QueryRow(query, exitPeerName).Scan(&exitPID, &exitIID)
+			if err == nil {
+				exitPeerID = &exitPID
+				exitInterfaceID = &exitIID
+				logger.Debug("Found exit peer by name: %s (ID=%d)", exitPeerName, exitPID)
+			} else {
+				logger.Debug("Exit peer not found by name: %s: %v", exitPeerName, err)
+			}
 		}
 	}
 

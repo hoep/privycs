@@ -27,26 +27,18 @@
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
               <!-- Header -->
               <div class="bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-3">
-                    <div class="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center">
-                      <ArrowPathRoundedSquareIcon class="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <DialogTitle as="h3" class="text-lg font-semibold text-gray-900 dark:text-white">
-                        Change Exit Point
-                      </DialogTitle>
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
-                        Select a new VPN exit point for this peer
-                      </p>
-                    </div>
+                <div class="flex items-center space-x-3">
+                  <div class="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center">
+                    <ArrowPathRoundedSquareIcon class="w-6 h-6 text-white" />
                   </div>
-                  <button
-                    @click="$emit('close')"
-                    class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
+                  <div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-gray-900 dark:text-white">
+                      Change Exit Point
+                    </DialogTitle>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      Select a new VPN exit point for this peer
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -94,7 +86,7 @@
 
                   <!-- Exit Points List -->
                   <RadioGroup v-else v-model="selectedExitPoint">
-                    <div class="space-y-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                       <RadioGroupOption
                         v-for="exitPoint in availableExitPoints"
                         :key="exitPoint.namespace"
@@ -102,35 +94,72 @@
                         v-slot="{ checked, active }"
                       >
                         <div :class="[
-                          checked ? 'border-blue-600 dark:border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-300 dark:border-gray-600',
+                          exitPoint.id === connection?.exit_peer_id
+                            ? 'border-green-500 dark:border-green-400 bg-green-50 dark:bg-green-900/20'
+                            : checked
+                              ? 'border-blue-600 dark:border-blue-400 bg-blue-50 dark:bg-blue-900/20'
+                              : 'border-gray-300 dark:border-gray-600',
                           active ? 'ring-2 ring-blue-600 dark:ring-blue-400' : '',
-                          'relative flex cursor-pointer rounded-lg border p-4 focus:outline-none transition-colors'
+                          exitPoint.id === connection?.exit_peer_id ? 'ring-2 ring-green-500 dark:ring-green-400' : '',
+                          'relative flex cursor-pointer rounded-lg border p-3 focus:outline-none transition-colors hover:border-blue-400 dark:hover:border-blue-500'
                         ]">
-                          <div class="flex flex-1">
-                            <div class="flex items-center">
-                              <div class="text-sm">
-                                <RadioGroupLabel as="div" class="flex items-center space-x-2">
-                                  <GlobeAltIcon class="h-5 w-5 text-blue-500 dark:text-blue-400" />
-                                  <span :class="[
-                                    checked ? 'text-blue-900 dark:text-blue-100 font-semibold' : 'text-gray-900 dark:text-white font-medium'
-                                  ]">
-                                    {{ exitPoint.name }}
-                                  </span>
-                                </RadioGroupLabel>
-                                <RadioGroupDescription as="div" class="mt-1 flex items-center space-x-4 text-xs">
-                                  <span class="text-gray-500 dark:text-gray-400">
-                                    {{ exitPoint.city }}, {{ exitPoint.country }}
-                                  </span>
-                                  <span v-if="exitPoint.latency" :class="[
-                                    'inline-flex items-center px-2 py-0.5 rounded-full font-medium',
-                                    getLatencyClass(exitPoint.latency)
-                                  ]">
-                                    {{ exitPoint.latency }}ms
-                                  </span>
-                                </RadioGroupDescription>
+                          <div class="flex flex-1 items-center space-x-3">
+                            <!-- Country Flag -->
+                            <div class="flex-shrink-0">
+                              <img
+                                v-if="exitPoint.country_code"
+                                :src="`https://hatscripts.github.io/circle-flags/flags/${exitPoint.country_code.toLowerCase()}.svg`"
+                                :alt="exitPoint.country_code"
+                                class="h-10 w-10 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
+                                @error="$event.target.style.display='none'"
+                              />
+                              <div v-else class="h-10 w-10 rounded-lg bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center">
+                                <GlobeAltIcon class="h-6 w-6 text-gray-500" />
                               </div>
                             </div>
+
+                            <!-- Exit Point Info -->
+                            <div class="flex-1 min-w-0">
+                              <RadioGroupLabel as="div" class="flex items-center flex-wrap gap-2">
+                                <span :class="[
+                                  exitPoint.id === connection?.exit_peer_id
+                                    ? 'text-green-900 dark:text-green-100 font-semibold'
+                                    : checked
+                                      ? 'text-blue-900 dark:text-blue-100 font-semibold'
+                                      : 'text-gray-900 dark:text-white font-medium',
+                                  'text-sm'
+                                ]">
+                                  {{ exitPoint.peer_name }}
+                                </span>
+                                <span v-if="exitPoint.id === connection?.exit_peer_id" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
+                                  Current
+                                </span>
+                                <span v-else-if="exitPoint.status === 'online'" class="flex-shrink-0 inline-block h-2 w-2 rounded-full bg-green-500"></span>
+                              </RadioGroupLabel>
+
+                              <RadioGroupDescription as="div" class="mt-1 flex items-center flex-wrap gap-2 text-xs">
+                                <!-- Location -->
+                                <span class="text-gray-600 dark:text-gray-400">
+                                  {{ exitPoint.city }}
+                                </span>
+
+                                <!-- Latency Badge -->
+                                <span v-if="exitPoint.avg_latency_ms" :class="[
+                                  'inline-flex items-center px-2 py-0.5 rounded-full font-medium text-xs',
+                                  getLatencyClass(exitPoint.avg_latency_ms)
+                                ]">
+                                  {{ Math.round(exitPoint.avg_latency_ms) }}ms
+                                </span>
+
+                                <!-- Active Clients -->
+                                <span v-if="exitPoint.active_clients > 0" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
+                                  {{ exitPoint.active_clients }} clients
+                                </span>
+                              </RadioGroupDescription>
+                            </div>
                           </div>
+
+                          <!-- Checkmark -->
                           <div v-if="checked" class="flex-shrink-0 flex items-center text-blue-600 dark:text-blue-400">
                             <CheckCircleIcon class="h-6 w-6" />
                           </div>
@@ -246,12 +275,11 @@ async function loadExitPoints() {
   errorMessage.value = null
 
   try {
-    const response = await getExitPoints()
+    // Pass peer_id to get exit points filtered by routing policy
+    const response = await getExitPoints(props.connection?.peer_id)
 
-    // Filter out current exit point
-    availableExitPoints.value = (response.exit_points || []).filter(
-      ep => ep.peer_id !== props.connection?.exit_peer_id
-    )
+    // Keep all exit points (including current one for visual reference)
+    availableExitPoints.value = response.exit_points || []
   } catch (error) {
     console.error('Failed to load exit points:', error)
     errorMessage.value = error.message || 'Failed to load exit points'
@@ -285,9 +313,9 @@ async function handleConfirm() {
 
   try {
     // Call API to change exit point
-    await changeExitPoint(props.connection.peer_id, selectedExitPoint.value.peer_id)
+    await changeExitPoint(props.connection.peer_id, selectedExitPoint.value.id)
 
-    addToast('Exit point change initiated successfully', 'success')
+    addToast('Exit point changed successfully', 'success')
 
     emit('confirm', {
       connection: props.connection,
@@ -295,6 +323,9 @@ async function handleConfirm() {
     })
 
     selectedExitPoint.value = null
+
+    // Close modal after successful change
+    emit('close')
   } catch (error) {
     console.error('Failed to change exit point:', error)
     errorMessage.value = error.message || 'Failed to change exit point'
