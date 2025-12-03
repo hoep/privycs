@@ -173,6 +173,7 @@
                 :selected-connection="selectedConnection"
                 @connection-click="handleConnectionClick"
                 @change-exit="handleChangeExit"
+                @manage-routing="handleManageRouting"
                 @view-details="handleViewDetails"
               />
             </div>
@@ -194,12 +195,31 @@
               :selected-connection="selectedConnection"
               @connection-click="handleConnectionClick"
               @change-exit="handleChangeExit"
+              @manage-routing="handleManageRouting"
               @view-details="handleViewDetails"
             />
           </div>
         </div>
       </div>
     </div>
+
+    <!-- Change Exit Point Modal -->
+    <ChangeExitModal
+      :open="showChangeExitModal"
+      :connection="selectedConnectionForModal"
+      @close="showChangeExitModal = false"
+      @confirm="handleConfirmExitChange"
+    />
+
+    <!-- Peer Routing Config Modal -->
+    <PeerRoutingConfig
+      v-if="showRoutingModal && selectedConnectionForModal"
+      :peer-id="selectedConnectionForModal.peer_id"
+      :peer-name="selectedConnectionForModal.peer_name"
+      :current-policy="selectedConnectionForModal.routing_policy"
+      @close="showRoutingModal = false"
+      @updated="handleRoutingUpdated"
+    />
   </div>
 </template>
 
@@ -215,6 +235,8 @@ import {
 } from '@heroicons/vue/24/outline'
 import ShieldMap from '@/components/shields/ShieldMap.vue'
 import ShieldList from '@/components/shields/ShieldList.vue'
+import ChangeExitModal from '@/components/shields/ChangeExitModal.vue'
+import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import { getActiveShields } from '@/services/shieldApi'
 import { useWebSocket } from '@/composables/useWebSocket'
 
@@ -226,6 +248,11 @@ const loading = ref(true)
 const error = ref(null)
 const connections = ref([])
 const selectedConnection = ref(null)
+
+// Modal states
+const showChangeExitModal = ref(false)
+const showRoutingModal = ref(false)
+const selectedConnectionForModal = ref(null)
 
 // WebSocket for real-time updates
 const { on: subscribe, connect: connectWS } = useWebSocket()
@@ -299,13 +326,36 @@ function handleConnectionClick(connection) {
 }
 
 function handleChangeExit(connection) {
-  // TODO: Implement change exit modal
-  console.log('Change exit for:', connection)
+  selectedConnectionForModal.value = connection
+  showChangeExitModal.value = true
+}
+
+function handleManageRouting(connection) {
+  selectedConnectionForModal.value = connection
+  showRoutingModal.value = true
 }
 
 function handleViewDetails(connection) {
   // TODO: Implement details modal
   console.log('View details for:', connection)
+}
+
+// Handle change exit confirmation
+async function handleConfirmExitChange({ connection, newExitPoint }) {
+  console.log('Changing exit point for peer:', connection.peer_id, 'to:', newExitPoint)
+
+  // Close modal
+  showChangeExitModal.value = false
+
+  // Reload shields to reflect changes
+  await loadShields()
+}
+
+// Handle routing policy update
+function handleRoutingUpdated() {
+  showRoutingModal.value = false
+  // Reload shields to reflect changes
+  loadShields()
 }
 
 // Lifecycle

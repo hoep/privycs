@@ -187,18 +187,32 @@
 
             <!-- Actions -->
             <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
-              <button
-                @click.stop="$emit('change-exit', conn)"
-                class="text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 mr-3"
-              >
-                Change Exit
-              </button>
-              <button
-                @click.stop="$emit('view-details', conn)"
-                class="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-300"
-              >
-                Details
-              </button>
+              <div class="flex items-center justify-end space-x-2">
+                <!-- Change Exit -->
+                <button
+                  @click.stop="$emit('change-exit', conn)"
+                  class="p-1.5 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-900 dark:hover:text-blue-300 transition-colors"
+                  title="Change Exit Point"
+                >
+                  <ArrowPathRoundedSquareIcon class="w-5 h-5" />
+                </button>
+                <!-- Manage Routing -->
+                <button
+                  @click.stop="$emit('manage-routing', conn)"
+                  class="p-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-900 dark:hover:text-indigo-300 transition-colors"
+                  title="Manage Routing Policy"
+                >
+                  <GlobeAltIcon class="w-5 h-5" />
+                </button>
+                <!-- View Details -->
+                <button
+                  @click.stop="$emit('view-details', conn)"
+                  class="p-1.5 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-300 transition-colors"
+                  title="View Details"
+                >
+                  <InformationCircleIcon class="w-5 h-5" />
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -254,7 +268,9 @@ import {
   FunnelIcon,
   ArrowsUpDownIcon,
   GlobeAltIcon,
-  ShieldExclamationIcon
+  ShieldExclamationIcon,
+  ArrowPathRoundedSquareIcon,
+  InformationCircleIcon
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -269,7 +285,7 @@ const props = defineProps({
   }
 })
 
-defineEmits(['connection-click', 'change-exit', 'view-details'])
+defineEmits(['connection-click', 'change-exit', 'view-details', 'manage-routing'])
 
 // Search and filters
 const searchQuery = ref('')

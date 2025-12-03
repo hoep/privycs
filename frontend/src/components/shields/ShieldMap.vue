@@ -1,37 +1,33 @@
 <template>
-  <div class="relative h-full w-full rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700">
-    <!-- Map Container -->
-    <div id="shield-map" class="h-full w-full"></div>
-
-    <!-- Map Controls Overlay -->
-    <div class="absolute top-4 right-4 z-[1000] space-y-2">
-      <!-- View Controls -->
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 p-2">
-        <button
-          @click="resetView"
-          class="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
-          title="Reset View"
-        >
-          <GlobeAltIcon class="w-5 h-5" />
-        </button>
+  <div class="relative h-full w-full rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+    <!-- Loading State -->
+    <div v-if="loading" class="flex items-center justify-center h-full">
+      <div class="text-center">
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 dark:border-blue-400"></div>
+        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">Loading map data...</p>
       </div>
+    </div>
 
-      <!-- Layer Control -->
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 p-2">
-        <button
-          v-for="layer in mapLayers"
-          :key="layer.name"
-          @click="changeMapLayer(layer.name)"
-          :class="[
-            'p-2 rounded-md transition-colors',
-            currentLayer === layer.name
-              ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'
-          ]"
-          :title="layer.title"
-        >
-          {{ layer.icon }}
-        </button>
+    <!-- Error State -->
+    <div v-else-if="error" class="flex items-center justify-center h-full">
+      <div class="text-center">
+        <svg class="mx-auto h-12 w-12 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">{{ error }}</p>
+      </div>
+    </div>
+
+    <!-- Chart Container -->
+    <div v-show="!loading && !error" ref="chartRef" class="w-full h-full"></div>
+
+    <!-- Connection Count Badge -->
+    <div class="absolute top-4 left-4 z-[1000] bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 px-4 py-2">
+      <div class="flex items-center space-x-2">
+        <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+        <span class="text-sm font-medium text-gray-900 dark:text-white">
+          {{ connections.length }} Active Shields
+        </span>
       </div>
     </div>
 
@@ -45,24 +41,13 @@
         </div>
       </div>
     </div>
-
-    <!-- Connection Count Badge -->
-    <div class="absolute top-4 left-4 z-[1000] bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 px-4 py-2">
-      <div class="flex items-center space-x-2">
-        <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-        <span class="text-sm font-medium text-gray-900 dark:text-white">
-          {{ connections.length }} Active Shields
-        </span>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
-import { GlobeAltIcon } from '@heroicons/vue/24/outline'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
+import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import * as echarts from 'echarts'
+import { useTheme } from '@/composables/useTheme'
 
 const props = defineProps({
   connections: {
@@ -78,42 +63,14 @@ const props = defineProps({
 
 const emit = defineEmits(['connection-click'])
 
-// Map instance
-let map = null
-let markersLayer = null
-let linesLayer = null
+const { isDark } = useTheme()
+const chartRef = ref(null)
+const loading = ref(true)
+const error = ref(null)
 
-// Current layer
-const currentLayer = ref('dark')
+let chartInstance = null
 
-// Map layers configuration
-const mapLayers = [
-  {
-    name: 'dark',
-    title: 'Dark',
-    icon: '🌙',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-  },
-  {
-    name: 'light',
-    title: 'Light',
-    icon: '☀️',
-    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-  },
-  {
-    name: 'satellite',
-    title: 'Satellite',
-    icon: '🛰️',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri'
-  }
-]
-
-let currentTileLayer = null
-
-// Legend items
+// Legend items (same as Leaflet version)
 const legendItems = [
   { color: '#10b981', label: '< 50ms (Excellent)' },
   { color: '#f59e0b', label: '50-100ms (Good)' },
@@ -121,7 +78,7 @@ const legendItems = [
   { color: '#ef4444', label: '> 200ms (Poor)' }
 ]
 
-// Get color based on latency
+// Get color based on latency (same as Leaflet version)
 function getLatencyColor(latencyMs) {
   if (latencyMs < 50) return '#10b981'  // green
   if (latencyMs < 100) return '#f59e0b' // yellow
@@ -130,202 +87,409 @@ function getLatencyColor(latencyMs) {
 }
 
 // Initialize map
-function initMap() {
-  // Create map
-  map = L.map('shield-map', {
-    center: [30, 0],
-    zoom: 2,
-    zoomControl: false,
-    attributionControl: true
-  })
+async function initMap() {
+  try {
+    loading.value = true
+    error.value = null
 
-  // Add zoom control to bottom right
-  L.control.zoom({ position: 'bottomright' }).addTo(map)
+    // Load world map GeoJSON (same as PeersGeoGraph.vue)
+    const response = await fetch('/world.json')
+    if (!response.ok) {
+      throw new Error(`Failed to fetch world map: ${response.status}`)
+    }
 
-  // Add initial tile layer
-  const initialLayer = mapLayers.find(l => l.name === currentLayer.value)
-  currentTileLayer = L.tileLayer(initialLayer.url, {
-    attribution: initialLayer.attribution,
-    maxZoom: 18
-  }).addTo(map)
+    const worldGeoJSON = await response.json()
+    echarts.registerMap('world', worldGeoJSON)
 
-  // Create layers for markers and lines
-  markersLayer = L.layerGroup().addTo(map)
-  linesLayer = L.layerGroup().addTo(map)
-
-  // Fix Leaflet marker icon issue
-  delete L.Icon.Default.prototype._getIconUrl
-  L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png'
-  })
+    console.log('[ShieldMap] World map successfully registered')
+  } catch (err) {
+    console.error('[ShieldMap] Failed to load world map:', err)
+    error.value = 'Failed to load world map data'
+  } finally {
+    loading.value = false
+  }
 }
 
-// Change map layer
-function changeMapLayer(layerName) {
-  currentLayer.value = layerName
-  const layer = mapLayers.find(l => l.name === layerName)
+// Create/Update chart
+function createChart() {
+  if (!chartRef.value || loading.value || error.value) return
 
-  if (currentTileLayer) {
-    map.removeLayer(currentTileLayer)
+  // Initialize chart if not exists
+  if (!chartInstance) {
+    chartInstance = echarts.init(chartRef.value, isDark.value ? 'dark' : undefined)
   }
 
-  currentTileLayer = L.tileLayer(layer.url, {
-    attribution: layer.attribution,
-    maxZoom: 18
-  }).addTo(map)
-}
+  // Prepare data for ECharts
+  const clientData = []
+  const exitData = []
+  const connectionLines = []
 
-// Reset view to show all connections
-function resetView() {
-  if (props.connections.length === 0) {
-    map.setView([30, 0], 2)
-    return
-  }
+  // Calculate bounds for intelligent zoom
+  let minLon = Infinity, maxLon = -Infinity
+  let minLat = Infinity, maxLat = -Infinity
 
-  const bounds = []
+  // Group clients by location to create circle layouts for peers at same location
+  const clientsByLocation = new Map()
+  const exitsByLocation = new Map()
+
   props.connections.forEach(conn => {
     if (conn.client_latitude && conn.client_longitude) {
-      bounds.push([conn.client_latitude, conn.client_longitude])
+      const locationKey = `${conn.client_latitude.toFixed(4)},${conn.client_longitude.toFixed(4)}`
+      if (!clientsByLocation.has(locationKey)) {
+        clientsByLocation.set(locationKey, [])
+      }
+      clientsByLocation.get(locationKey).push(conn)
     }
+
     if (conn.exit_latitude && conn.exit_longitude) {
-      bounds.push([conn.exit_latitude, conn.exit_longitude])
+      const exitKey = `${conn.exit_latitude.toFixed(4)},${conn.exit_longitude.toFixed(4)}`
+      if (!exitsByLocation.has(exitKey)) {
+        exitsByLocation.set(exitKey, [])
+      }
+      exitsByLocation.get(exitKey).push(conn)
     }
   })
 
-  if (bounds.length > 0) {
-    map.fitBounds(bounds, { padding: [50, 50] })
-  }
-}
+  // Create individual markers for each peer, arranged in circle if multiple at same location
+  clientsByLocation.forEach((conns, locationKey) => {
+    const baseLat = conns[0].client_latitude
+    const baseLon = conns[0].client_longitude
 
-// Update map markers and connections
-function updateMap() {
-  if (!map || !markersLayer || !linesLayer) return
+    minLon = Math.min(minLon, baseLon)
+    maxLon = Math.max(maxLon, baseLon)
+    minLat = Math.min(minLat, baseLat)
+    maxLat = Math.max(maxLat, baseLat)
 
-  // Clear existing markers and lines
-  markersLayer.clearLayers()
-  linesLayer.clearLayers()
+    if (conns.length === 1) {
+      // Single peer - place at exact location
+      const conn = conns[0]
+      const latencyColor = getLatencyColor(conn.latency_ms || 0)
 
-  props.connections.forEach(conn => {
+      clientData.push({
+        name: conn.peer_name || 'Unknown Client',
+        value: [baseLon, baseLat],
+        itemStyle: {
+          color: latencyColor + 'DD',
+          shadowBlur: 8,
+          shadowColor: latencyColor + '66'
+        },
+        connection: conn,
+        tooltip: {
+          client_city: conn.client_city,
+          client_country: conn.client_country_name,
+          latency_ms: conn.latency_ms
+        }
+      })
+    } else {
+      // Multiple peers - arrange in circle
+      const radius = 0.08 // degrees offset for circle layout
+      const angleStep = (2 * Math.PI) / conns.length
+
+      conns.forEach((conn, index) => {
+        const latencyColor = getLatencyColor(conn.latency_ms || 0)
+        const angle = index * angleStep
+        const offsetLon = Math.cos(angle) * radius
+        const offsetLat = Math.sin(angle) * radius
+
+        clientData.push({
+          name: conn.peer_name || 'Unknown Client',
+          value: [baseLon + offsetLon, baseLat + offsetLat],
+          itemStyle: {
+            color: latencyColor + 'DD',
+            shadowBlur: 8,
+            shadowColor: latencyColor + '66'
+          },
+          connection: conn,
+          tooltip: {
+            client_city: conn.client_city,
+            client_country: conn.client_country_name,
+            latency_ms: conn.latency_ms,
+            peers_at_location: conns.length
+          }
+        })
+
+        // Update bounds for offsetted positions
+        minLon = Math.min(minLon, baseLon + offsetLon)
+        maxLon = Math.max(maxLon, baseLon + offsetLon)
+        minLat = Math.min(minLat, baseLat + offsetLat)
+        maxLat = Math.max(maxLat, baseLat + offsetLat)
+      })
+    }
+  })
+
+  // Create exit point markers (deduplicated by location)
+  exitsByLocation.forEach((conns, locationKey) => {
+    const baseLat = conns[0].exit_latitude
+    const baseLon = conns[0].exit_longitude
+
+    minLon = Math.min(minLon, baseLon)
+    maxLon = Math.max(maxLon, baseLon)
+    minLat = Math.min(minLat, baseLat)
+    maxLat = Math.max(maxLat, baseLat)
+
+    // Use first connection for exit point info
+    const conn = conns[0]
+    exitData.push({
+      name: conn.exit_peer_name || 'Unknown Exit',
+      value: [baseLon, baseLat],
+      itemStyle: {
+        color: '#3b82f6DD',
+        shadowBlur: 8,
+        shadowColor: '#3b82f666'
+      },
+      connection: conn,
+      tooltip: {
+        exit_city: conn.exit_city,
+        exit_country: conn.exit_country_name,
+        connections_count: conns.length
+      }
+    })
+  })
+
+  // Create connection lines from each client to its exit point
+  clientData.forEach((clientPoint) => {
+    const conn = clientPoint.connection
     const latencyColor = getLatencyColor(conn.latency_ms || 0)
 
-    // Add client marker
-    if (conn.client_latitude && conn.client_longitude) {
-      const clientMarker = L.circleMarker([conn.client_latitude, conn.client_longitude], {
-        radius: 8,
-        fillColor: latencyColor,
-        color: '#fff',
-        weight: 2,
-        opacity: 1,
-        fillOpacity: 0.8
-      })
-
-      clientMarker.bindPopup(`
-        <div class="p-2">
-          <div class="font-semibold text-gray-900">${conn.peer_name?.substring(0, 16)}...</div>
-          <div class="text-sm text-gray-600 mt-1">
-            ${conn.client_city || 'Unknown'}, ${conn.client_country_name || 'Unknown'}
-          </div>
-          <div class="text-xs text-gray-500 mt-1">
-            ${conn.latency_ms ? conn.latency_ms.toFixed(1) + 'ms' : 'N/A'}
-          </div>
-        </div>
-      `)
-
-      clientMarker.on('click', () => {
-        emit('connection-click', conn)
-      })
-
-      clientMarker.addTo(markersLayer)
-    }
-
-    // Add exit marker
     if (conn.exit_latitude && conn.exit_longitude) {
-      const exitMarker = L.circleMarker([conn.exit_latitude, conn.exit_longitude], {
-        radius: 10,
-        fillColor: '#3b82f6',
-        color: '#fff',
-        weight: 2,
-        opacity: 1,
-        fillOpacity: 0.9
-      })
-
-      exitMarker.bindPopup(`
-        <div class="p-2">
-          <div class="font-semibold text-blue-600">${conn.exit_peer_name || 'Unknown Exit'}</div>
-          <div class="text-sm text-gray-600 mt-1">
-            ${conn.exit_city || 'Unknown'}, ${conn.exit_country_name || 'Unknown'}
-          </div>
-        </div>
-      `)
-
-      exitMarker.addTo(markersLayer)
-    }
-
-    // Add connection line (arc)
-    if (conn.client_latitude && conn.client_longitude && conn.exit_latitude && conn.exit_longitude) {
-      const line = L.polyline(
-        [
-          [conn.client_latitude, conn.client_longitude],
-          [conn.exit_latitude, conn.exit_longitude]
+      connectionLines.push({
+        coords: [
+          clientPoint.value, // Use actual client position (offsetted if grouped)
+          [conn.exit_longitude, conn.exit_latitude]
         ],
-        {
+        lineStyle: {
           color: latencyColor,
-          weight: 2,
-          opacity: 0.6,
-          dashArray: '5, 10'
+          width: 2,
+          opacity: 0.8,
+          curveness: 0.2
         }
-      )
-
-      line.addTo(linesLayer)
+      })
     }
   })
 
-  // Auto-fit bounds if connections exist
-  if (props.connections.length > 0) {
-    resetView()
+  // Calculate intelligent zoom and center (same logic as PeersGeoGraph.vue)
+  if (minLon === Infinity || maxLon === -Infinity) {
+    minLon = -180
+    maxLon = 180
+    minLat = -60
+    maxLat = 80
+  }
+
+  // Add padding to bounding box (30% on each side - same as PeersGeoGraph)
+  const lonPadding = (maxLon - minLon) * 0.3 || 30
+  const latPadding = (maxLat - minLat) * 0.3 || 20
+
+  const paddedMinLon = Math.max(-180, minLon - lonPadding)
+  const paddedMaxLon = Math.min(180, maxLon + lonPadding)
+  const paddedMinLat = Math.max(-85, minLat - latPadding)
+  const paddedMaxLat = Math.min(85, maxLat + latPadding)
+
+  const centerLon = (paddedMinLon + paddedMaxLon) / 2
+  const centerLat = (paddedMinLat + paddedMaxLat) / 2
+  const lonRange = paddedMaxLon - paddedMinLon
+  const latRange = paddedMaxLat - paddedMinLat
+
+  // Calculate zoom level (same as PeersGeoGraph)
+  let zoom = 1
+  if (lonRange > 0 && latRange > 0) {
+    const maxRange = Math.max(lonRange, latRange * 2)
+    const calculatedZoom = 360 / maxRange
+    zoom = Math.max(1, Math.min(12, calculatedZoom * 1.5))
+  }
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      confine: true,
+      formatter: (params) => {
+        // Dynamic dark mode detection (same as PeersGeoGraph)
+        const dark = document.documentElement.classList.contains('dark')
+        const bgColor = dark ? 'rgba(17, 24, 39, 0.98)' : 'rgba(255, 255, 255, 0.98)'
+        const borderColor = dark ? 'rgba(75, 85, 99, 0.8)' : 'rgba(229, 231, 235, 0.8)'
+        const textColor = dark ? '#F9FAFB' : '#111827'
+        const secondaryText = dark ? '#9CA3AF' : '#6B7280'
+        const dividerColor = dark ? 'rgba(75, 85, 99, 0.5)' : 'rgba(229, 231, 235, 0.8)'
+
+        if (!params.data || !params.data.connection) return params.name
+
+        const conn = params.data.connection
+
+        // Client marker tooltip
+        if (params.data.tooltip.client_city) {
+          const latency = conn.latency_ms || 0
+          const latencyColor = getLatencyColor(latency)
+
+          return `<div style="padding: 12px; min-width: 220px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
+            <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px; color: ${textColor}; border-bottom: 1px solid ${dividerColor}; padding-bottom: 6px;">
+              ${params.data.name}
+            </div>
+            <div style="font-size: 11px; color: ${textColor}; margin-bottom: 6px;">
+              <svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span style="margin-left: 4px;">${params.data.tooltip.client_city || 'Unknown'}, ${params.data.tooltip.client_country || 'Unknown'}</span>
+            </div>
+            <div style="font-size: 11px; color: ${secondaryText}; margin-top: 6px; display: flex; align-items: center; gap: 6px;">
+              <svg style="width: 14px; height: 14px; color: ${latencyColor};" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              <span>Latency: <span style="font-weight: 600; color: ${latencyColor};">${latency.toFixed(1)} ms</span></span>
+            </div>
+          </div>`
+        }
+
+        // Exit marker tooltip
+        if (params.data.tooltip.exit_city) {
+          return `<div style="padding: 12px; min-width: 220px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
+            <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px; color: #3b82f6; border-bottom: 1px solid ${dividerColor}; padding-bottom: 6px;">
+              ${params.data.name}
+            </div>
+            <div style="font-size: 11px; color: ${textColor}; margin-bottom: 6px;">
+              <svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span style="margin-left: 4px;">${params.data.tooltip.exit_city || 'Unknown'}, ${params.data.tooltip.exit_country || 'Unknown'}</span>
+            </div>
+            <div style="margin-top: 8px; padding: 6px; background: ${dark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)'}; border-radius: 4px; border-left: 3px solid #3b82f6;">
+              <span style="color: #3b82f6; font-size: 12px; font-weight: 600;">Exit Point</span>
+            </div>
+          </div>`
+        }
+
+        return params.name
+      },
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      padding: 0
+    },
+    geo: {
+      map: 'world',
+      roam: true,
+      zoom: zoom,
+      center: [centerLon, centerLat],
+      itemStyle: {
+        // Exact same colors as PeersGeoGraph.vue
+        areaColor: isDark.value ? '#4B5563' : '#F3F4F6',
+        borderColor: isDark.value ? '#6B7280' : '#D1D5DB'
+      },
+      emphasis: {
+        itemStyle: {
+          areaColor: isDark.value ? '#6B7280' : '#E5E7EB'
+        },
+        label: {
+          show: false
+        }
+      },
+      label: {
+        show: false
+      },
+      silent: false
+    },
+    series: [
+      // Client markers (colored by latency)
+      {
+        name: 'Clients',
+        type: 'scatter',
+        coordinateSystem: 'geo',
+        data: clientData,
+        symbolSize: 14, // Same as PeersGeoGraph connected peers
+        emphasis: {
+          itemStyle: {
+            shadowBlur: 16
+          }
+        }
+      },
+      // Exit markers (blue)
+      {
+        name: 'Exit Points',
+        type: 'scatter',
+        coordinateSystem: 'geo',
+        data: exitData,
+        symbolSize: 18, // Slightly larger, same as PeersGeoGraph interfaces
+        emphasis: {
+          itemStyle: {
+            shadowBlur: 16
+          }
+        }
+      },
+      // Connection lines (animated like PeersGeoGraph connected lines)
+      {
+        name: 'Connections',
+        type: 'lines',
+        coordinateSystem: 'geo',
+        zlevel: 2,
+        effect: {
+          show: true,
+          period: 6, // Same as PeersGeoGraph (6 seconds)
+          trailLength: 0.15, // Same as PeersGeoGraph
+          symbol: 'circle',
+          symbolSize: 3,
+          color: 'rgba(255, 255, 255, 0.6)'
+        },
+        lineStyle: {
+          opacity: 0.7 // Same as PeersGeoGraph
+        },
+        data: connectionLines
+      }
+    ]
+  }
+
+  chartInstance.setOption(option)
+
+  // Add click event handler
+  chartInstance.off('click')
+  chartInstance.on('click', (params) => {
+    if (params.data && params.data.connection) {
+      emit('connection-click', params.data.connection)
+    }
+  })
+}
+
+// Handle window resize
+function handleResize() {
+  if (chartInstance) {
+    chartInstance.resize()
   }
 }
 
 // Watch for connection changes
 watch(() => props.connections, () => {
-  updateMap()
+  createChart()
 }, { deep: true })
+
+// Watch for theme changes (same as PeersGeoGraph)
+watch(isDark, () => {
+  if (chartInstance) {
+    chartInstance.dispose()
+    chartInstance = null
+  }
+  nextTick(() => {
+    createChart()
+  })
+})
 
 // Watch for selected connection changes
 watch(() => props.selectedConnection, (newConn) => {
-  if (newConn && newConn.client_latitude && newConn.client_longitude) {
-    map.setView([newConn.client_latitude, newConn.client_longitude], 6)
+  if (newConn && newConn.client_latitude && newConn.client_longitude && chartInstance) {
+    // Center on selected connection
+    chartInstance.setOption({
+      geo: {
+        center: [newConn.client_longitude, newConn.client_latitude],
+        zoom: 6
+      }
+    })
   }
 })
 
-onMounted(() => {
-  initMap()
-  updateMap()
+onMounted(async () => {
+  await initMap()
+  await nextTick()
+  createChart()
+  window.addEventListener('resize', handleResize)
 })
 
 onBeforeUnmount(() => {
-  if (map) {
-    map.remove()
+  if (chartInstance) {
+    chartInstance.dispose()
+    chartInstance = null
   }
+  window.removeEventListener('resize', handleResize)
 })
 </script>
-
-<style scoped>
-#shield-map {
-  z-index: 0;
-}
-
-:deep(.leaflet-popup-content-wrapper) {
-  @apply bg-white dark:bg-gray-800 rounded-lg shadow-lg;
-}
-
-:deep(.leaflet-popup-content) {
-  @apply m-0;
-}
-
-:deep(.leaflet-popup-tip) {
-  @apply bg-white dark:bg-gray-800;
-}
-</style>
