@@ -31,104 +31,116 @@
       <!-- Protocol Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <!-- WireGuard Card -->
-        <router-link
-          to="/vpn/wireguard/interfaces"
-          class="group relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-all duration-200"
-        >
-          <div class="p-6">
-            <div class="flex items-start justify-between mb-4">
-              <div class="flex items-center space-x-3">
-                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                  <svg class="h-7 w-7 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-4">
+                <div class="p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg">
+                  <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
                   </svg>
                 </div>
                 <div>
-                  <h3 class="text-lg font-semibold text-gray-900 dark:text-white">WG</h3>
+                  <h3 class="text-xl font-bold text-gray-900 dark:text-white">WireGuard</h3>
                   <p class="text-sm text-gray-500 dark:text-gray-400">Modern kernel-based VPN</p>
                 </div>
               </div>
               <VPNProtocolBadge protocol="wireguard" variant="default" />
             </div>
+          </div>
 
-            <div class="grid grid-cols-2 gap-4">
-              <router-link
-                to="/interfaces"
-                class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
-                @click.stop
-              >
-                <p class="text-2xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{{ wireguardStats.interfaces }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Interfaces →</p>
-              </router-link>
-              <router-link
-                to="/peers"
-                class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
-                @click.stop
-              >
-                <p class="text-2xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{{ wireguardStats.peers }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Peers →</p>
-              </router-link>
+          <div class="p-6 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/10 dark:to-indigo-900/10">
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <div class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-blue-200 dark:border-blue-800/30 hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Interfaces</span>
+                  <div class="p-1.5 bg-blue-100 dark:bg-blue-900/30 rounded-md">
+                    <GlobeAltIcon class="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  </div>
+                </div>
+                <p class="text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{{ wireguardStats.interfaces }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Active tunnels</p>
+              </div>
+
+              <div class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-green-200 dark:border-green-800/30 hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Peers</span>
+                  <div class="p-1.5 bg-green-100 dark:bg-green-900/30 rounded-md">
+                    <UsersIcon class="h-4 w-4 text-green-600 dark:text-green-400" />
+                  </div>
+                </div>
+                <p class="text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{{ wireguardStats.peers }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Connected peers</p>
+              </div>
             </div>
 
-            <div class="mt-4 flex items-center text-sm text-blue-600 dark:text-blue-400 group-hover:translate-x-1 transition-transform">
-              <span>Manage WG</span>
-              <svg class="ml-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <router-link
+              to="/vpn/wireguard/interfaces"
+              class="flex items-center justify-center w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-sm transition-colors group"
+            >
+              <span>Manage WireGuard</span>
+              <svg class="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
               </svg>
-            </div>
+            </router-link>
           </div>
-          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
-        </router-link>
+        </div>
 
         <!-- OpenVPN Card -->
-        <router-link
-          to="/vpn/openvpn/interfaces"
-          class="group relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-all duration-200"
-        >
-          <div class="p-6">
-            <div class="flex items-start justify-between mb-4">
-              <div class="flex items-center space-x-3">
-                <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-                  <svg class="h-7 w-7 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-4">
+                <div class="p-3 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-lg">
+                  <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                   </svg>
                 </div>
                 <div>
-                  <h3 class="text-lg font-semibold text-gray-900 dark:text-white">OpenVPN</h3>
+                  <h3 class="text-xl font-bold text-gray-900 dark:text-white">OpenVPN</h3>
                   <p class="text-sm text-gray-500 dark:text-gray-400">Enterprise SSL/TLS VPN</p>
                 </div>
               </div>
               <VPNProtocolBadge protocol="openvpn" variant="default" />
             </div>
+          </div>
 
-            <div class="grid grid-cols-2 gap-4">
-              <router-link
-                to="/vpn/openvpn/interfaces"
-                class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
-                @click.stop
-              >
-                <p class="text-2xl font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{{ openvpnStats.interfaces }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Interfaces →</p>
-              </router-link>
-              <router-link
-                to="/vpn/openvpn/clients"
-                class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors group"
-                @click.stop
-              >
-                <p class="text-2xl font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{{ openvpnStats.clients }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Clients →</p>
-              </router-link>
+          <div class="p-6 bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/10 dark:to-purple-900/10">
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <div class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-indigo-200 dark:border-indigo-800/30 hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Interfaces</span>
+                  <div class="p-1.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-md">
+                    <GlobeAltIcon class="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  </div>
+                </div>
+                <p class="text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{{ openvpnStats.interfaces }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Active tunnels</p>
+              </div>
+
+              <div class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-green-200 dark:border-green-800/30 hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Clients</span>
+                  <div class="p-1.5 bg-green-100 dark:bg-green-900/30 rounded-md">
+                    <UsersIcon class="h-4 w-4 text-green-600 dark:text-green-400" />
+                  </div>
+                </div>
+                <p class="text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{{ openvpnStats.clients }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Connected clients</p>
+              </div>
             </div>
 
-            <div class="mt-4 flex items-center text-sm text-indigo-600 dark:text-indigo-400 group-hover:translate-x-1 transition-transform">
+            <router-link
+              to="/vpn/openvpn/interfaces"
+              class="flex items-center justify-center w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium text-sm transition-colors group"
+            >
               <span>Manage OpenVPN</span>
-              <svg class="ml-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+              <svg class="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
               </svg>
-            </div>
+            </router-link>
           </div>
-          <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
-        </router-link>
+        </div>
       </div>
 
       <!-- Quick Actions -->
@@ -197,52 +209,65 @@
       </div>
 
       <!-- Combined Statistics -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <router-link
-          to="/peers"
-          class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 hover:shadow-lg transition-all duration-200 group"
-        >
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Connections</h3>
-            <div class="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <svg class="h-5 w-5 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-              </svg>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Total Connections -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Connections</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalConnections }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                </div>
+              </div>
             </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active VPN peer connections</p>
           </div>
-          <p class="text-3xl font-bold text-gray-900 dark:text-white group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors">{{ totalConnections }}</p>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Active VPN connections →</p>
-        </router-link>
+          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        </div>
 
-        <router-link
-          to="/interfaces"
-          class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 hover:shadow-lg transition-all duration-200 group"
-        >
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Interfaces</h3>
-            <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <GlobeAltIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+        <!-- Total Interfaces -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Interfaces</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalInterfaces }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                </div>
+              </div>
             </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">WireGuard + OpenVPN interfaces</p>
           </div>
-          <p class="text-3xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{{ totalInterfaces }}</p>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">WG + OpenVPN →</p>
-        </router-link>
+          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        </div>
 
-        <router-link
-          to="/analytics"
-          class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 hover:shadow-lg transition-all duration-200 group"
-        >
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Traffic</h3>
-            <div class="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <svg class="h-5 w-5 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-              </svg>
+        <!-- Total Traffic -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Traffic</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalTraffic }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                  </svg>
+                </div>
+              </div>
             </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Combined data transfer</p>
           </div>
-          <p class="text-3xl font-bold text-gray-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">{{ totalTraffic }}</p>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Combined data transfer →</p>
-        </router-link>
+          <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+        </div>
       </div>
     </div>
   </div>
