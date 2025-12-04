@@ -254,20 +254,14 @@ func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router, 
 		authMiddleware.RequireAuthentication(h.handleAgentNetworkHistory)).Methods("GET", "OPTIONS")
 }
 
-// checkMetricsFlow checks the health of VPN metrics data flow
+// checkMetricsFlow checks the health of VPN metrics data flow using WebSocket heartbeat
 func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
-	agents := h.gateway.GetConnectedAgents()
-	if len(agents) == 0 {
-		return MetricsFlow{
-			Status:             "active",
-			LastUpdateTime:     now,
-			SecondsSinceUpdate: 0,
-			Healthy:            true,
-		}
-	}
+	// Access agent connections directly to get heartbeat timestamps
+	h.gateway.agentsMutex.RLock()
+	agentCount := len(h.gateway.agents)
 
-	lastMetricTime, err := h.gateway.dbManager.GetLastVPNMetricTime()
-	if err != nil {
+	if agentCount == 0 {
+		h.gateway.agentsMutex.RUnlock()
 		return MetricsFlow{
 			Status:             "disconnected",
 			LastUpdateTime:     time.Time{},
@@ -276,17 +270,53 @@ func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
 		}
 	}
 
-	secondsSinceUpdate := int(now.Sub(lastMetricTime).Seconds())
-	healthy := secondsSinceUpdate <= 30
+	// Use WebSocket heartbeat for real-time metrics flow health
+	// Find the most recent heartbeat across all connected agents
+	var mostRecentHeartbeat time.Time
+	for _, agent := range h.gateway.agents {
+		heartbeat := agent.GetLastHeartbeat()
+		if heartbeat.After(mostRecentHeartbeat) {
+			mostRecentHeartbeat = heartbeat
+		}
+	}
+	h.gateway.agentsMutex.RUnlock()
+
+	if mostRecentHeartbeat.IsZero() {
+		// No heartbeats received yet
+		return MetricsFlow{
+			Status:             "disconnected",
+			LastUpdateTime:     time.Time{},
+			SecondsSinceUpdate: 0,
+			Healthy:            false,
+		}
+	}
+
+	// Calculate seconds since last heartbeat (real-time connection health)
+	secondsSinceHeartbeat := int(now.Sub(mostRecentHeartbeat).Seconds())
+	healthy := secondsSinceHeartbeat <= 30
 	status := "active"
 	if !healthy {
 		status = "disconnected"
 	}
 
+	// Optional: Fallback check for metrics in DB (detects if agent connected but not sending metrics)
+	// This provides additional debugging insight but is not the primary health indicator
+	if healthy {
+		lastMetricTime, err := h.gateway.dbManager.GetLastVPNMetricTime()
+		if err == nil {
+			secondsSinceMetric := int(now.Sub(lastMetricTime).Seconds())
+			// If metrics are significantly older than heartbeat, mark as degraded
+			if secondsSinceMetric > secondsSinceHeartbeat+10 {
+				status = "degraded"
+				healthy = false
+			}
+		}
+	}
+
 	return MetricsFlow{
 		Status:             status,
-		LastUpdateTime:     lastMetricTime,
-		SecondsSinceUpdate: secondsSinceUpdate,
+		LastUpdateTime:     mostRecentHeartbeat,
+		SecondsSinceUpdate: secondsSinceHeartbeat,
 		Healthy:            healthy,
 	}
 }
