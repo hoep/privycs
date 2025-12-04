@@ -186,13 +186,11 @@ func (c *BrowserClient) sendAgentList() {
 
 // sendMetricsUpdate sends latest metrics to browser
 func (c *BrowserClient) sendMetricsUpdate() {
-	// FIRST: Send Gateway's own system metrics (from SystemMetricsChecker)
+	// Send Gateway's own system metrics (with correct structure to avoid nesting)
 	c.sendGatewaySystemMetrics()
-
-	// SECOND: Send Gateway's own latency metrics (from LatencyMonitor)
 	c.sendGatewayLatencyMetrics()
 
-	// THIRD: Get connected agents and their latest metrics
+	// Get connected agents and their latest metrics
 	c.gateway.agentsMutex.RLock()
 	defer c.gateway.agentsMutex.RUnlock()
 
@@ -200,7 +198,6 @@ func (c *BrowserClient) sendMetricsUpdate() {
 		// Send system metrics
 		systemMetrics := agent.GetSystemMetrics()
 		if systemMetrics != nil && len(systemMetrics) > 0 {
-
 			metricsMsg := map[string]interface{}{
 				"agent_id":  agentID,
 				"location":  agent.Location,
@@ -213,7 +210,6 @@ func (c *BrowserClient) sendMetricsUpdate() {
 		// Send VPN metrics separately
 		vpnMetrics := agent.GetVPNMetrics()
 		if vpnMetrics != nil && len(vpnMetrics) > 0 {
-
 			vpnMsg := map[string]interface{}{
 				"agent_id":  agentID,
 				"location":  agent.Location,
@@ -240,13 +236,19 @@ func (c *BrowserClient) sendGatewaySystemMetrics() {
 	// Get Gateway's current system metrics
 	systemMetrics := c.gateway.systemMetricsChecker.GetCurrentMetrics()
 	if systemMetrics != nil {
+		// CRITICAL: Don't nest systemMetrics under "data" - sendMessage() already wraps it
+		// Merge systemMetrics fields directly into message to avoid data.data nesting
 		metricsMsg := map[string]interface{}{
 			"agent_id":        "privycs-server",
 			"location":        "privycs-dev",
 			"timestamp":       time.Now(),
 			"metric_type":     "system",
 			"metric_category": "system_metrics",
-			"data":            systemMetrics,
+			"source":          "system_metrics_checker",
+		}
+		// Merge all systemMetrics fields directly (avoid nesting)
+		for k, v := range systemMetrics {
+			metricsMsg[k] = v
 		}
 		// System metrics sent to browser
 		c.sendMessage("metrics", metricsMsg)

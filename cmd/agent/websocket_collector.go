@@ -52,6 +52,10 @@ func (c *WSMetricsCollector) Start() {
 	logger.Info("System metrics collection interval: %v", systemInterval)
 
 	go func() {
+		// CRITICAL FIX: Send initial metrics IMMEDIATELY on startup
+		// Don't wait for first ticker interval to avoid 30+ second delay in frontend
+		c.collectAndSendSystemMetrics()
+
 		for {
 			select {
 			case <-c.collectTicker.C:
@@ -72,6 +76,10 @@ func (c *WSMetricsCollector) Start() {
 	logger.Info("VPN metrics collection interval: %v (offset: 500ms)", vpnInterval)
 
 	go func() {
+		// CRITICAL FIX: Send initial VPN metrics IMMEDIATELY after offset
+		// Don't wait for first ticker interval to avoid 30+ second delay in frontend
+		c.collectAndSendVPNMetrics()
+
 		for {
 			select {
 			case <-c.vpnTicker.C:

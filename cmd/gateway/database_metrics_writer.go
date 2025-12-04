@@ -203,6 +203,25 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 			}
 		}
 
+		// Validate and sanitize memory_used_percent to prevent invalid display values
+		memoryUsedPercent := getDBFloat64Value(systemData, "memory_usage", 0.0)
+		// If memory_usage looks like bytes instead of percent (> 100), calculate from bytes
+		if memoryUsedPercent > 100 {
+			memoryTotal := getDBInt64Value(systemData, "memory_total", 0)
+			memoryUsed := getDBInt64Value(systemData, "memory_used", 0)
+			if memoryTotal > 0 {
+				memoryUsedPercent = (float64(memoryUsed) / float64(memoryTotal)) * 100.0
+			} else {
+				memoryUsedPercent = 0.0
+			}
+		}
+		// Clamp to valid range [0, 100]
+		if memoryUsedPercent < 0 {
+			memoryUsedPercent = 0.0
+		} else if memoryUsedPercent > 100 {
+			memoryUsedPercent = 100.0
+		}
+
 		_, err := dmw.connectionPool.GetDB().Exec(`
 			INSERT INTO system_metrics_timeseries (
 				time, agent_id, cpu_usage_percent, cpu_cores,
@@ -221,7 +240,7 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 			getDBInt64Value(systemData, "memory_total", 0),
 			getDBInt64Value(systemData, "memory_used", 0),
 			getDBInt64Value(systemData, "memory_available", 0),
-			getDBFloat64Value(systemData, "memory_usage", 0.0),
+			memoryUsedPercent,
 			getDBInt64Value(systemData, "network_total_rx_bytes", 0),
 			getDBInt64Value(systemData, "network_total_tx_bytes", 0),
 			getDBIntValue(systemData, "network_active_connections", 0),

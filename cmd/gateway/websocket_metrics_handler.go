@@ -56,6 +56,9 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 	// Store latest VPN metrics for real-time forwarding to browser clients
 	agent.UpdateLatestMetrics(msg.Data)
 
+	// CRITICAL: Also store in VPNMetrics for BrowserClient access
+	agent.VPNMetrics = msg.Data
+
 	// Forward ONLY actual VPN metrics to Frontend - check for VPN peer data
 	if g.hasVPNPeerData(msg.Data) {
 		g.forwardVPNMetricsToFrontend(agent.ID, msg.Data)
@@ -96,11 +99,18 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 	// Add system metrics if present
 	if systemRaw, hasSystemKey := msg.Data["system"]; hasSystemKey {
 		frontendMessage["system"] = systemRaw
+		// CRITICAL: Also store in SystemMetrics for BrowserClient access
+		if systemData, ok := systemRaw.(map[string]interface{}); ok {
+			agent.SystemMetrics = systemData
+		}
 	}
 
 	// Add VPN metrics if present
 	if vpnRaw, hasVpnKey := msg.Data["vpn"]; hasVpnKey {
 		if vpnData, exists := vpnRaw.(map[string]interface{}); exists {
+			// CRITICAL: Also store in VPNMetrics for BrowserClient access
+			agent.VPNMetrics = vpnData
+
 			// Extract summary data for Frontend
 			if summary, summaryExists := vpnData["summary"].(map[string]interface{}); summaryExists {
 				frontendMessage["connected_peers"] = summary["connected_peers"]
