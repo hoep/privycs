@@ -425,8 +425,8 @@ export function useRealtimeMetrics(options = {}) {
                 // Only update fields that are actually provided in this message
                 if (metricData.cpu_usage !== undefined) gatewaySystemMetrics.value.cpu_usage = metricData.cpu_usage
                 if (metricData.memory_usage !== undefined) gatewaySystemMetrics.value.memory_usage = metricData.memory_usage
-
                 if (metricData.memory_total !== undefined) gatewaySystemMetrics.value.memory_total = metricData.memory_total
+                if (metricData.memory_used !== undefined) gatewaySystemMetrics.value.memory_used = metricData.memory_used
                 if (metricData.disk_usage !== undefined) gatewaySystemMetrics.value.disk_usage = metricData.disk_usage
                 if (metricData.disk_total !== undefined) gatewaySystemMetrics.value.disk_total = metricData.disk_total
                 if (metricData.load_average !== undefined) gatewaySystemMetrics.value.load_average = metricData.load_average

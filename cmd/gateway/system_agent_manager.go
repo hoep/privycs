@@ -443,9 +443,15 @@ func (sam *SystemAgentManager) OnAgentConnected(agent *AgentConnection) {
 		// Remove virtual system agent
 		sam.gateway.agentsMutex.Lock()
 		delete(sam.gateway.agents, "privycs-system")
+		newCount := len(sam.gateway.agents)
 		sam.gateway.agentsMutex.Unlock()
 
 		logger.Info("Removed virtual system agent 'privycs-system'")
+
+		// CRITICAL FIX: Update connected agents count after removing virtual agent
+		if sam.gateway.systemMetricsChecker != nil {
+			sam.gateway.systemMetricsChecker.UpdateConnectedAgents(newCount)
+		}
 	}
 
 	// Mark real agent as system agent (hybrid mode)

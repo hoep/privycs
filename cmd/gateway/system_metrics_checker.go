@@ -53,6 +53,7 @@ type SystemMetricsData struct {
 	CPUUsage      float64 `json:"cpu_usage"`
 	MemoryUsage   float64 `json:"memory_usage"`
 	MemoryTotal   int64   `json:"memory_total"`
+	MemoryUsed    int64   `json:"memory_used"`
 	DiskUsage     float64 `json:"disk_usage"`
 	DiskTotal     int64   `json:"disk_total"`
 	LoadAverage   float64 `json:"load_average"`
@@ -175,6 +176,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		systemData.MemoryUsage = memInfo.UsedPercent
 		systemData.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
+		systemData.MemoryUsed = saturateUint64ToInt64(memInfo.Used)
 
 		// Convert to ServerMetric format (MB) - safe conversion with saturation
 		serverMetric.MemoryUsagePercent = memInfo.UsedPercent
@@ -295,6 +297,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 				"cpu_usage":              systemData.CPUUsage,
 				"memory_usage":           systemData.MemoryUsage,
 				"memory_total":           systemData.MemoryTotal,
+				"memory_used":            systemData.MemoryUsed,
 				"disk_usage":             systemData.DiskUsage,
 				"disk_total":             systemData.DiskTotal,
 				"load_average":           systemData.LoadAverage,
