@@ -273,6 +273,13 @@ func (mc *MetricsCollector) collectSystemMetrics(timestamp time.Time) (SystemMet
 	memTotal := mc.getTotalMemory()
 	memAvail := mc.getAvailableMemory()
 	memUsed := memTotal - memAvail
+
+	// FIX: Prevent negative memory_used_bytes when MemAvailable > MemTotal
+	// This can happen when kernel reports available memory including cache
+	if memUsed < 0 {
+		memUsed = 0
+	}
+
 	var memUsedPercent float64
 	if memTotal > 0 {
 		memUsedPercent = float64(memUsed) / float64(memTotal) * 100.0
