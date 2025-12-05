@@ -81,10 +81,24 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 	// Memory usage - safe conversion with saturation
 	memInfo, err := mem.VirtualMemoryWithContext(ctx)
 	if err == nil {
-		metrics.MemoryUsage = memInfo.UsedPercent
 		metrics.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
-		metrics.MemoryUsed = saturateUint64ToInt64(memInfo.Used)
+		memFree := saturateUint64ToInt64(memInfo.Free)
 		metrics.MemoryAvailable = saturateUint64ToInt64(memInfo.Available)
+
+		// FIX: Use MemFree instead of gopsutil's Used calculation
+		// MemAvailable includes swap and can be > MemTotal, causing negative values
+		// MemoryUsed = MemTotal - MemFree is always correct (physical RAM only)
+		metrics.MemoryUsed = metrics.MemoryTotal - memFree
+		if metrics.MemoryUsed < 0 {
+			metrics.MemoryUsed = 0
+		}
+
+		// Calculate percentage from physical RAM only
+		if metrics.MemoryTotal > 0 {
+			metrics.MemoryUsage = float64(metrics.MemoryUsed) / float64(metrics.MemoryTotal) * 100.0
+		} else {
+			metrics.MemoryUsage = 0
+		}
 	}
 
 	// Disk usage - safe conversion with saturation

@@ -11,127 +11,8 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// ShieldConnection represents an active overlay client connection
-type ShieldConnection struct {
-	ID                    int       `json:"id"`
-	PeerID                int       `json:"peer_id"`
-	PeerName              string    `json:"peer_name"`
-	PeerPublicKey         string    `json:"peer_public_key"`
-	InterfaceName         string    `json:"interface_name"`
-	InterfaceRole         string    `json:"interface_role"`
-	ClientIP              string    `json:"client_ip"`
-	ClientCountry         string    `json:"client_country_name"`
-	ClientCountryCode     string    `json:"client_country_code"`
-	ClientCity            string    `json:"client_city"`
-	ClientLatitude        float64   `json:"client_latitude"`
-	ClientLongitude       float64   `json:"client_longitude"`
-	ExitPeerID            int       `json:"exit_peer_id"`
-	ExitPeerName          string    `json:"exit_peer_name"`
-	ExitCountry           string    `json:"exit_country_name"`
-	ExitCountryCode       string    `json:"exit_country_code"`
-	ExitCity              string    `json:"exit_city"`
-	ExitLatitude          float64   `json:"exit_latitude"`
-	ExitLongitude         float64   `json:"exit_longitude"`
-	ConnectionStatus      string    `json:"connection_status"`
-	LatencyMs             float64   `json:"latency_ms"`
-	BandwidthUpMbps       float64   `json:"bandwidth_up_mbps"`
-	BandwidthDownMbps     float64   `json:"bandwidth_down_mbps"`
-	PacketLoss            float64   `json:"packet_loss_percent"`
-	RoutingPolicy         string    `json:"routing_policy"`
-	RoutingVia            string    `json:"routing_via"`
-	ConnectedAt           time.Time `json:"connected_at"`
-	LastHandshake         time.Time `json:"last_handshake"`
-	UpdatedAt             time.Time `json:"updated_at"`
-	LatencyQuality        string    `json:"latency_quality"`
-	SecondsSinceHandshake int       `json:"seconds_since_handshake"`
-}
-
-// shieldConnectionDB is for scanning nullable database columns
-type shieldConnectionDB struct {
-	ID                    int
-	PeerID                int
-	PeerName              string
-	PeerPublicKey         string
-	ClientIP              string
-	ClientCountryCode     string
-	ClientCountry         string
-	ClientCity            string
-	ClientLatitude        sql.NullFloat64
-	ClientLongitude       sql.NullFloat64
-	ExitPeerID            sql.NullInt32
-	ExitPeerName          string
-	ExitCountryCode       string
-	ExitCountry           string
-	ExitCity              string
-	ExitLatitude          sql.NullFloat64
-	ExitLongitude         sql.NullFloat64
-	ConnectionStatus      string
-	LatencyMs             sql.NullFloat64
-	BandwidthUpMbps       sql.NullFloat64
-	BandwidthDownMbps     sql.NullFloat64
-	PacketLoss            sql.NullFloat64
-	RoutingPolicy         string
-	RoutingVia            string
-	InterfaceName         string
-	InterfaceRole         string
-	ConnectedAt           time.Time
-	LastHandshake         time.Time
-	UpdatedAt             time.Time
-	LatencyQuality        string
-	SecondsSinceHandshake int
-}
-
-// toShieldConnection converts DB struct with NullFloat64 to API struct
-func (db *shieldConnectionDB) toShieldConnection() ShieldConnection {
-	return ShieldConnection{
-		ID:                    db.ID,
-		PeerID:                db.PeerID,
-		PeerName:              db.PeerName,
-		PeerPublicKey:         db.PeerPublicKey,
-		InterfaceName:         db.InterfaceName,
-		InterfaceRole:         db.InterfaceRole,
-		ClientIP:              db.ClientIP,
-		ClientCountry:         db.ClientCountry,
-		ClientCountryCode:     db.ClientCountryCode,
-		ClientCity:            db.ClientCity,
-		ClientLatitude:        db.ClientLatitude.Float64,
-		ClientLongitude:       db.ClientLongitude.Float64,
-		ExitPeerID:            int(db.ExitPeerID.Int32),
-		ExitPeerName:          db.ExitPeerName,
-		ExitCountry:           db.ExitCountry,
-		ExitCountryCode:       db.ExitCountryCode,
-		ExitCity:              db.ExitCity,
-		ExitLatitude:          db.ExitLatitude.Float64,
-		ExitLongitude:         db.ExitLongitude.Float64,
-		ConnectionStatus:      db.ConnectionStatus,
-		LatencyMs:             db.LatencyMs.Float64,
-		BandwidthUpMbps:       db.BandwidthUpMbps.Float64,
-		BandwidthDownMbps:     db.BandwidthDownMbps.Float64,
-		PacketLoss:            db.PacketLoss.Float64,
-		RoutingPolicy:         db.RoutingPolicy,
-		RoutingVia:            db.RoutingVia,
-		ConnectedAt:           db.ConnectedAt,
-		LastHandshake:         db.LastHandshake,
-		UpdatedAt:             db.UpdatedAt,
-		LatencyQuality:        db.LatencyQuality,
-		SecondsSinceHandshake: db.SecondsSinceHandshake,
-	}
-}
-
-// ExitPoint represents an available VPN exit point
-type ExitPoint struct {
-	ID            int     `json:"id"`
-	PeerName      string  `json:"peer_name"`
-	AgentID       string  `json:"agent_id"`
-	CountryCode   string  `json:"country_code"`
-	CountryName   string  `json:"country_name"`
-	City          string  `json:"city"`
-	Latitude      float64 `json:"latitude"`
-	Longitude     float64 `json:"longitude"`
-	ActiveClients int     `json:"active_clients"`
-	AvgLatencyMs  float64 `json:"avg_latency_ms"`
-	Status        string  `json:"status"`
-}
+// Note: Type definitions (ShieldConnection, ExitPoint) moved to shield_api_types.go
+// Note: Helper functions (calculateShieldStats) moved to shield_api_helpers.go
 
 // HandleGetActiveShields returns all active overlay client connections
 // GET /api/v1/vpn/overlay/active-shields
@@ -167,7 +48,8 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				WHEN osc.latency_ms < 200 THEN 'acceptable'
 				ELSE 'poor'
 			END as latency_quality,
-			EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake
+			EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake,
+			COALESCE(wp.peer_type, 'other') as peer_type
 		FROM overlay_shield_connections osc
 		JOIN wireguard_interfaces wi ON osc.interface_id = wi.id
 		LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
@@ -246,6 +128,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			&dbShield.UpdatedAt,
 			&dbShield.LatencyQuality,
 			&dbShield.SecondsSinceHandshake,
+			&dbShield.PeerType,
 		)
 		if err != nil {
 			logger.Error("CRITICAL: Failed to scan shield row %d: %v", rowCount, err)
@@ -446,12 +329,15 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 		var peerID int
 		if _, err := fmt.Sscanf(peerIDStr, "%d", &peerID); err == nil {
 			// Get routing policy, client country, and client latency for this peer
+			// IMPORTANT: Use ORDER BY updated_at DESC to get the LATEST location
+			// Fixes bug where old US location was used instead of current AT location
 			err := g.dbManager.GetDB().QueryRowContext(ctx, `
 				SELECT COALESCE(routing_policy, 'geo'),
 				       COALESCE(client_country_code, ''),
 				       COALESCE(latency_ms, 0)
 				FROM overlay_shield_connections
 				WHERE peer_id = $1 AND connection_status = 'active'
+				ORDER BY updated_at DESC
 				LIMIT 1
 			`, peerID).Scan(&routingPolicy, &clientCountryCode, &clientLatency)
 
@@ -609,103 +495,6 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 	logger.Info("API Request: GET /api/v1/vpn/overlay/exit-points | Count: %d", len(exitPoints))
 }
 
-// HandleGetShieldStats returns statistics for active shields
-// GET /api/v1/vpn/overlay/shield-stats
-func (g *Gateway) HandleGetShieldStats(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	logger.Debug("GET /api/v1/vpn/overlay/shield-stats")
-
-	// Query all active shields
-	query := `
-		SELECT
-			osc.latency_ms,
-			osc.client_country_code
-		FROM overlay_shield_connections osc
-		WHERE osc.connection_status = 'active'
-		  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
-	`
-
-	rows, err := g.dbManager.GetDB().QueryContext(ctx, query)
-	if err != nil {
-		logger.Error("Failed to query shield stats: %v", err)
-		http.Error(w, "Database query failed", http.StatusInternalServerError)
-		return
-	}
-	defer rows.Close()
-
-	shields := []ShieldConnection{}
-	for rows.Next() {
-		var shield ShieldConnection
-		if err := rows.Scan(&shield.LatencyMs, &shield.ClientCountryCode); err != nil {
-			continue
-		}
-		shields = append(shields, shield)
-	}
-
-	stats := g.calculateShieldStats(shields)
-
-	response := map[string]interface{}{
-		"status":    "success",
-		"stats":     stats,
-		"timestamp": time.Now().Unix(),
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
-}
-
-// calculateShieldStats generates statistics for active shields
-func (g *Gateway) calculateShieldStats(shields []ShieldConnection) map[string]interface{} {
-	if len(shields) == 0 {
-		return map[string]interface{}{
-			"total_active":       0,
-			"countries":          0,
-			"avg_latency_ms":     0,
-			"latency_excellent":  0,
-			"latency_good":       0,
-			"latency_acceptable": 0,
-			"latency_poor":       0,
-		}
-	}
-
-	countrySet := make(map[string]bool)
-	var totalLatency float64
-	latencyBuckets := map[string]int{
-		"excellent":  0, // < 50ms
-		"good":       0, // 50-100ms
-		"acceptable": 0, // 100-200ms
-		"poor":       0, // > 200ms
-	}
-
-	for _, shield := range shields {
-		if shield.ClientCountryCode != "" {
-			countrySet[shield.ClientCountryCode] = true
-		}
-		totalLatency += shield.LatencyMs
-
-		// Categorize latency
-		if shield.LatencyMs < 50 {
-			latencyBuckets["excellent"]++
-		} else if shield.LatencyMs < 100 {
-			latencyBuckets["good"]++
-		} else if shield.LatencyMs < 200 {
-			latencyBuckets["acceptable"]++
-		} else {
-			latencyBuckets["poor"]++
-		}
-	}
-
-	return map[string]interface{}{
-		"total_active":       len(shields),
-		"countries":          len(countrySet),
-		"avg_latency_ms":     totalLatency / float64(len(shields)),
-		"latency_excellent":  latencyBuckets["excellent"],
-		"latency_good":       latencyBuckets["good"],
-		"latency_acceptable": latencyBuckets["acceptable"],
-		"latency_poor":       latencyBuckets["poor"],
-	}
-}
-
 // Note: triggerRoutingUpdate is already implemented in overlay_client_routing_api.go
 // This method sends WebSocket commands to agents to update routing for overlay clients
+// Note: HandleGetShieldStats and calculateShieldStats moved to shield_api_helpers.go for better code organization

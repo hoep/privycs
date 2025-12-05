@@ -353,9 +353,9 @@ func TestHelperFunctions(t *testing.T) {
 	memory := collector.getTotalMemory()
 	assert.True(t, memory >= 0, "Total memory should be non-negative")
 
-	// Test getAvailableMemory - should return >= 0
-	available := collector.getAvailableMemory()
-	assert.True(t, available >= 0, "Available memory should be non-negative")
+	// Test getFreeMemory - should return >= 0
+	free := collector.getFreeMemory()
+	assert.True(t, free >= 0, "Free memory should be non-negative")
 
 	// Test getSystemUptimeSeconds - should return > 0 on real systems
 	uptime := collector.getSystemUptimeSeconds()

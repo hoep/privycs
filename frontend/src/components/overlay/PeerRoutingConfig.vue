@@ -376,6 +376,11 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'saved'])
 
+// Support both peer.id (from PeersView) and peer.peer_id (from ActiveShields)
+// ActiveShields passes connection objects that have BOTH id (connection ID) and peer_id (wireguard peer ID)
+// We need peer_id for API calls, so prefer peer_id if it exists
+const peerId = computed(() => props.peer?.peer_id || props.peer?.id)
+
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
@@ -458,8 +463,9 @@ const formatDuration = (seconds) => {
 }
 
 const loadData = async () => {
-  if (!props.peer?.id) {
-    console.error('PeerRoutingConfig: No peer ID provided')
+  // Check if we have either peer.id OR peer.peer_id
+  if (!props.peer?.id && !props.peer?.peer_id) {
+    console.error('PeerRoutingConfig: No peer ID provided in peer object:', props.peer)
     error.value = 'No peer selected'
     loading.value = false
     return
@@ -472,6 +478,8 @@ const loadData = async () => {
     // Load all data in parallel with individual error handling
     console.log('PeerRoutingConfig: Starting API calls...')
 
+    console.log('PeerRoutingConfig: Using peer ID:', peerId.value, 'from peer object:', props.peer)
+
     const [exitsRes, regionsRes, routingRes, bypassRes, networksRes] = await Promise.all([
       listAvailableExits(props.providerInterfaceId).catch(e => {
         console.error('Failed to load exits:', e)
@@ -481,12 +489,13 @@ const loadData = async () => {
         console.error('Failed to load regions:', e)
         return { regions: [] }
       }),
-      getPeerRouting(props.peer.id).catch(e => {
+      getPeerRouting(peerId.value).catch(e => {
         console.error('Failed to load peer routing:', e)
         return { configured: false }
       }),
-      listPeerBypassNetworks(props.peer.id).catch(e => {
-        console.error('Failed to load bypass networks:', e)
+      listPeerBypassNetworks(peerId.value).catch(e => {
+        console.error('Failed to load bypass networks for peer ID:', peerId.value, 'Error:', e)
+        console.error('Error status:', e?.status, 'Error message:', e?.message)
         return { networks: [] }
       }),
       apiRequest('/api/v1/networks', { method: 'GET' }).catch(e => {
@@ -496,11 +505,15 @@ const loadData = async () => {
     ])
 
     console.log('PeerRoutingConfig: API responses:', { exitsRes, regionsRes, routingRes, bypassRes, networksRes })
+    console.log('PeerRoutingConfig: Bypass networks raw response:', bypassRes)
+    console.log('PeerRoutingConfig: Bypass networks array:', bypassRes?.networks)
 
     availableExits.value = exitsRes?.exits || []
     availableRegions.value = regionsRes?.regions || []
     bypassNetworks.value = bypassRes?.networks || []
     allNetworks.value = networksRes?.networks || []
+
+    console.log('PeerRoutingConfig: Assigned bypassNetworks.value:', bypassNetworks.value)
 
     console.log('PeerRoutingConfig: Data loaded:', {
       exits: availableExits.value.length,
@@ -538,10 +551,10 @@ const loadData = async () => {
 
 // Bypass network management
 const addBypassNetwork = async () => {
-  if (!newBypassNetwork.value || !props.peer?.id) return
+  if (!newBypassNetwork.value || !peerId.value) return
 
   try {
-    await addPeerBypassNetwork(props.peer.id, newBypassNetwork.value)
+    await addPeerBypassNetwork(peerId.value, newBypassNetwork.value)
     bypassNetworks.value.push(newBypassNetwork.value)
     newBypassNetwork.value = ''
   } catch (err) {
@@ -550,10 +563,10 @@ const addBypassNetwork = async () => {
 }
 
 const removeBypassNetwork = async (network) => {
-  if (!props.peer?.id) return
+  if (!peerId.value) return
 
   try {
-    await deletePeerBypassNetwork(props.peer.id, network)
+    await deletePeerBypassNetwork(peerId.value, network)
     bypassNetworks.value = bypassNetworks.value.filter(n => n !== network)
   } catch (err) {
     error.value = err.message || 'Failed to remove bypass network'
@@ -561,10 +574,10 @@ const removeBypassNetwork = async (network) => {
 }
 
 const addBypassNetworkFromPicker = async (network) => {
-  if (!props.peer?.id) return
+  if (!peerId.value) return
 
   try {
-    await addPeerBypassNetwork(props.peer.id, network.network_cidr)
+    await addPeerBypassNetwork(peerId.value, network.network_cidr)
     bypassNetworks.value.push(network.network_cidr)
   } catch (err) {
     error.value = err.message || 'Failed to add bypass network'
@@ -572,7 +585,7 @@ const addBypassNetworkFromPicker = async (network) => {
 }
 
 const saveRouting = async () => {
-  if (!props.peer?.id) return
+  if (!peerId.value) return
 
   saving.value = true
   error.value = ''
@@ -583,16 +596,16 @@ const saveRouting = async () => {
         error.value = 'Please select a VPN exit'
         return
       }
-      await setPeerExit(props.peer.id, selectedExit.value.exit_peer_id, props.serverInterfaceId)
+      await setPeerExit(peerId.value, selectedExit.value.exit_peer_id, props.serverInterfaceId)
     } else if (selectedPolicy.value === 'round_robin') {
-      await setRoundRobin(props.peer.id, props.serverInterfaceId, roundRobinRegion.value, roundRobinInterval.value)
+      await setRoundRobin(peerId.value, props.serverInterfaceId, roundRobinRegion.value, roundRobinInterval.value)
     } else {
       // For geo and lowest_latency, trigger exit selection and store policy
-      await selectExit(props.peer.id, selectedPolicy.value, props.providerInterfaceId, props.serverInterfaceId)
+      await selectExit(peerId.value, selectedPolicy.value, props.providerInterfaceId, props.serverInterfaceId)
     }
 
     emit('saved', {
-      peerId: props.peer.id,
+      peerId: peerId.value,
       policy: selectedPolicy.value
     })
     close()

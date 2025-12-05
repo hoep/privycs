@@ -681,6 +681,18 @@ const stats = ref([
 
       const cpu = currentMetrics.value.system.cpu_usage || 0
       const memory = currentMetrics.value.system.memory_usage || 0
+
+      // DEBUG: Log memory value in DashboardView Systems Health Card
+      if (memory > 1000) {
+        console.error('[BUG] DashboardView Systems Health Card - memory overflow:', {
+          memory_value: memory,
+          currentMetrics_system: currentMetrics.value?.system,
+          memory_usage: currentMetrics.value?.system?.memory_usage,
+          memory_total: currentMetrics.value?.system?.memory_total,
+          full_metrics: currentMetrics.value
+        })
+      }
+
       const sslStatus = sslHealth.value
 
       const details = []

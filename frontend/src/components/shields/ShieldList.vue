@@ -128,15 +128,9 @@
           >
             <!-- Client -->
             <td class="px-4 py-3 whitespace-nowrap">
-              <div class="flex items-center">
-                <div class="flex-shrink-0 h-10 w-10">
-                  <div class="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
-                    <span class="text-sm font-medium text-white">
-                      {{ getInitials(conn.peer_name) }}
-                    </span>
-                  </div>
-                </div>
-                <div class="ml-3">
+              <div class="flex items-center gap-3">
+                <PeerAvatar :peer-type="conn.peer_type || 'other'" size="md" />
+                <div>
                   <div class="text-sm font-medium text-gray-900 dark:text-white">
                     {{ formatPeerName(conn.peer_name) }}
                   </div>
@@ -198,7 +192,7 @@
                 </button>
                 <!-- Manage Routing -->
                 <button
-                  @click.stop="$emit('manage-routing', conn)"
+                  @click.stop="(event) => { console.log('Globe icon clicked!', conn); $emit('manage-routing', conn); }"
                   class="p-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-900 dark:hover:text-indigo-300 transition-colors"
                   title="Manage Routing Policy"
                 >
@@ -272,6 +266,7 @@ import {
   ArrowPathRoundedSquareIcon,
   InformationCircleIcon
 } from '@heroicons/vue/24/outline'
+import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 
 const props = defineProps({
   connections: {

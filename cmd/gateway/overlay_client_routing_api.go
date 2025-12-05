@@ -734,7 +734,17 @@ func (g *Gateway) HandleListPeerBypassNetworks(w http.ResponseWriter, r *http.Re
 	networks, err := routingManager.GetPeerBypassNetworks(r.Context(), peerID)
 
 	if err != nil {
-		logger.Error("Failed to list peer bypass networks: %v", err)
+		if err == sql.ErrNoRows {
+			// Peer not found - return empty list instead of error
+			g.respondJSON(w, map[string]interface{}{
+				"success":  true,
+				"peer_id":  peerID,
+				"networks": []PeerBypassNetworkEntry{},
+				"count":    0,
+			})
+			return
+		}
+		logger.Error("Failed to list peer bypass networks for peer %d: %v", peerID, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

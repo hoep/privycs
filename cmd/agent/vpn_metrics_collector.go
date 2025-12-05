@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -305,6 +306,7 @@ func (v *VPNMetricsCollector) calculatePacketLossPerInterface() map[string]float
 // collectNamespaceInterfaceMetrics collects WireGuard metrics from network namespaces
 // Used for overlay peer interfaces that run inside isolated namespaces (ns-*)
 // Interface names are prefixed with namespace name for identification: wg0@ns-AT-VIE-001
+// OPTIMIZED: Parallel execution with worker pool for 60+ namespaces
 func (v *VPNMetricsCollector) collectNamespaceInterfaceMetrics() string {
 	// Get list of network namespaces
 	nsOutput, err := runCommand("sudo", "ip", "netns", "list")
@@ -312,10 +314,9 @@ func (v *VPNMetricsCollector) collectNamespaceInterfaceMetrics() string {
 		return ""
 	}
 
-	var allOutput strings.Builder
-
 	// Parse namespaces - format: "ns-AT-VIE-001 (id: 1)"
 	lines := strings.Split(nsOutput, "\n")
+	var namespaces []string
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -329,34 +330,71 @@ func (v *VPNMetricsCollector) collectNamespaceInterfaceMetrics() string {
 		if !strings.HasPrefix(nsName, "ns-") {
 			continue
 		}
+		namespaces = append(namespaces, nsName)
+	}
 
-		// Run wg show inside namespace
-		output, err := runCommand("sudo", "ip", "netns", "exec", nsName, "wg", "show", "all")
-		if err != nil || strings.TrimSpace(output) == "" {
-			continue
-		}
+	if len(namespaces) == 0 {
+		return ""
+	}
 
-		// Tag interface names with namespace for gateway identification
-		// Transform "interface: wg0" to "interface: wg0@ns-AT-VIE-001"
-		var taggedLines []string
-		for _, outputLine := range strings.Split(output, "\n") {
-			if strings.HasPrefix(strings.TrimSpace(outputLine), "interface:") {
-				// Extract interface name and append namespace tag
-				parts := strings.SplitN(outputLine, ":", 2)
-				if len(parts) == 2 {
-					ifaceName := strings.TrimSpace(parts[1])
-					taggedLines = append(taggedLines, "interface: "+ifaceName+"@"+nsName)
+	// PARALLEL execution with worker pool (max 20 concurrent)
+	type nsResult struct {
+		nsName string
+		output string
+	}
+
+	resultChan := make(chan nsResult, len(namespaces))
+	semaphore := make(chan struct{}, 20) // Limit concurrent goroutines
+
+	var wg sync.WaitGroup
+	for _, nsName := range namespaces {
+		wg.Add(1)
+		go func(ns string) {
+			defer wg.Done()
+			semaphore <- struct{}{}        // Acquire
+			defer func() { <-semaphore }() // Release
+
+			// Run wg show inside namespace
+			output, err := runCommand("sudo", "ip", "netns", "exec", ns, "wg", "show", "all")
+			if err != nil || strings.TrimSpace(output) == "" {
+				return
+			}
+
+			// Tag interface names with namespace for gateway identification
+			// Transform "interface: wg0" to "interface: wg0@ns-AT-VIE-001"
+			var taggedLines []string
+			for _, outputLine := range strings.Split(output, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(outputLine), "interface:") {
+					// Extract interface name and append namespace tag
+					parts := strings.SplitN(outputLine, ":", 2)
+					if len(parts) == 2 {
+						ifaceName := strings.TrimSpace(parts[1])
+						taggedLines = append(taggedLines, "interface: "+ifaceName+"@"+ns)
+					} else {
+						taggedLines = append(taggedLines, outputLine)
+					}
 				} else {
 					taggedLines = append(taggedLines, outputLine)
 				}
-			} else {
-				taggedLines = append(taggedLines, outputLine)
 			}
-		}
-		taggedOutput := strings.Join(taggedLines, "\n")
+			taggedOutput := strings.Join(taggedLines, "\n")
 
-		// Append to combined output
-		allOutput.WriteString(taggedOutput)
+			if taggedOutput != "" {
+				resultChan <- nsResult{nsName: ns, output: taggedOutput}
+			}
+		}(nsName)
+	}
+
+	// Wait for all goroutines to complete
+	go func() {
+		wg.Wait()
+		close(resultChan)
+	}()
+
+	// Collect results
+	var allOutput strings.Builder
+	for result := range resultChan {
+		allOutput.WriteString(result.output)
 		allOutput.WriteString("\n")
 	}
 
@@ -505,28 +543,32 @@ func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
 	return 0
 }
 
-// pingNamespace pings 1.1.1.1 from inside a network namespace to measure VPN tunnel latency
+// pingNamespace pings 1.1.1.1 from inside a network namespace
+// Uses optimized ping command with minimal overhead
 func (v *VPNMetricsCollector) pingNamespace(namespace string) float64 {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	// Ping 1.1.1.1 through the VPN tunnel inside the namespace
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "1.1.1.1")
+	// Use single ping with minimal output parsing (-c 1 = one ping, -W 2 = 2 sec timeout, -q = quiet)
+	cmd := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "-q", "1.1.1.1")
 	output, err := cmd.Output()
 	if err != nil {
 		return 0
 	}
 
-	// Parse ping output for latency
+	// Parse minimal output: "rtt min/avg/max/mdev = 5.123/5.123/5.123/0.000 ms"
 	lines := strings.Split(string(output), "\n")
 	for _, line := range lines {
-		if strings.Contains(line, "time=") {
-			parts := strings.Split(line, "time=")
-			if len(parts) > 1 {
-				timeStr := strings.Split(parts[1], " ")[0]
-				var latency float64
-				_, _ = fmt.Sscanf(timeStr, "%f", &latency)
-				return latency
+		if strings.Contains(line, "rtt min/avg/max") {
+			// Extract avg value (second number)
+			parts := strings.Split(line, "=")
+			if len(parts) >= 2 {
+				values := strings.Split(strings.TrimSpace(parts[1]), "/")
+				if len(values) >= 2 {
+					if latency, err := strconv.ParseFloat(values[1], 64); err == nil {
+						return latency
+					}
+				}
 			}
 		}
 	}

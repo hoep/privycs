@@ -7,10 +7,7 @@ import (
 	"log"
 	"math"
 	"os"
-	"os/exec"
 	"runtime"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -165,23 +162,43 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 		Location:   "privycs-frontend-server",
 	}
 
-	// CPU Metrics
-	if cpuPercent, err := cpu.PercentWithContext(ctx, time.Second, false); err == nil && len(cpuPercent) > 0 {
-		systemData.CPUUsage = cpuPercent[0]
-		serverMetric.CPUUsagePercent = cpuPercent[0]
+	// CPU Metrics - use gopsutil with proper averaging
+	// NOTE: cpu.Percent with interval > 0 blocks, so we use percpu=true and calculate average
+	if cpuPercents, err := cpu.PercentWithContext(ctx, 0, true); err == nil && len(cpuPercents) > 0 {
+		var total float64
+		for _, p := range cpuPercents {
+			total += p
+		}
+		avgCPU := total / float64(len(cpuPercents))
+		systemData.CPUUsage = avgCPU
+		serverMetric.CPUUsagePercent = avgCPU
 		serverMetric.CPUCores = runtime.NumCPU()
 	}
 
 	// Memory Metrics
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
-		systemData.MemoryUsage = memInfo.UsedPercent
 		systemData.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
-		systemData.MemoryUsed = saturateUint64ToInt64(memInfo.Used)
+		memFree := saturateUint64ToInt64(memInfo.Free)
+
+		// FIX: Use MemFree instead of gopsutil's Used calculation
+		// MemAvailable includes swap and can be > MemTotal, causing negative values
+		// MemoryUsed = MemTotal - MemFree is always correct (physical RAM only)
+		systemData.MemoryUsed = systemData.MemoryTotal - memFree
+		if systemData.MemoryUsed < 0 {
+			systemData.MemoryUsed = 0
+		}
+
+		// Calculate percentage from physical RAM only
+		if systemData.MemoryTotal > 0 {
+			systemData.MemoryUsage = float64(systemData.MemoryUsed) / float64(systemData.MemoryTotal) * 100.0
+		} else {
+			systemData.MemoryUsage = 0
+		}
 
 		// Convert to ServerMetric format (MB) - safe conversion with saturation
-		serverMetric.MemoryUsagePercent = memInfo.UsedPercent
+		serverMetric.MemoryUsagePercent = systemData.MemoryUsage
 		serverMetric.MemoryTotalMB = saturateUint64ToInt64(memInfo.Total / (1024 * 1024))
-		serverMetric.MemoryUsedMB = saturateUint64ToInt64(memInfo.Used / (1024 * 1024))
+		serverMetric.MemoryUsedMB = systemData.MemoryUsed / (1024 * 1024)
 		serverMetric.MemoryAvailableMB = saturateUint64ToInt64(memInfo.Available / (1024 * 1024))
 		serverMetric.MemoryFreeMB = saturateUint64ToInt64(memInfo.Free / (1024 * 1024))
 		serverMetric.MemoryCachedMB = saturateUint64ToInt64(memInfo.Cached / (1024 * 1024))
@@ -330,112 +347,6 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 }
 
 // updateExternalLatency tests connectivity to external providers
-func (smc *SystemMetricsChecker) updateExternalLatency() {
-	var wg sync.WaitGroup
-
-	for i := range smc.latencyProviders {
-		wg.Add(1)
-		go func(provider *LatencyProvider) {
-			defer wg.Done()
-			provider.Latency = smc.pingHost(provider.Host)
-		}(&smc.latencyProviders[i])
-	}
-
-	wg.Wait()
-}
-
-// pingHost tests connectivity to external host
-func (smc *SystemMetricsChecker) pingHost(host string) float64 {
-	cmd := exec.Command("ping", "-c", "1", "-W", "2", host)
-	output, err := cmd.Output()
-	if err != nil {
-		return 0.0 // Connection failed
-	}
-
-	return smc.parseLatencyFromPingOutput(string(output))
-}
-
-// getActiveNetworkConnections counts active TCP/UDP connections for the Gateway server
-func (smc *SystemMetricsChecker) getActiveNetworkConnections() int {
-	connections := 0
-	tcpCount := 0
-	tcp6Count := 0
-	udpCount := 0
-
-	// Count TCP connections directly from /proc/net/tcp (state 01 = ESTABLISHED)
-	if data, err := os.ReadFile("/proc/net/tcp"); err == nil {
-		lines := strings.Split(string(data), "\n")
-		for _, line := range lines[1:] { // Skip header
-			if strings.Contains(line, " 01 ") {
-				tcpCount++
-			}
-		}
-		connections += tcpCount
-	}
-
-	// Count TCP6 connections if available
-	if data, err := os.ReadFile("/proc/net/tcp6"); err == nil {
-		lines := strings.Split(string(data), "\n")
-		for _, line := range lines[1:] { // Skip header
-			if strings.Contains(line, " 01 ") {
-				tcp6Count++
-			}
-		}
-		connections += tcp6Count
-	}
-
-	// Count UDP connections (active sockets)
-	if data, err := os.ReadFile("/proc/net/udp"); err == nil {
-		lines := strings.Split(string(data), "\n")
-		udpCount = len(lines) - 2 // Subtract header and empty line
-		if udpCount < 0 {
-			udpCount = 0
-		}
-		connections += udpCount
-	}
-
-	return connections
-}
-
-// parseLatencyFromPingOutput extracts latency from ping command output
-func (smc *SystemMetricsChecker) parseLatencyFromPingOutput(output string) float64 {
-	lines := strings.Split(output, "\n")
-	for _, line := range lines {
-		// Look for line containing "time=" (e.g., "64 bytes from 1.1.1.1: icmp_seq=1 ttl=59 time=15.2 ms")
-		if strings.Contains(line, "time=") {
-			parts := strings.Split(line, "time=")
-			if len(parts) > 1 {
-				timePart := strings.TrimSpace(parts[1])
-				// Remove "ms" suffix
-				timePart = strings.Replace(timePart, "ms", "", -1)
-				timePart = strings.TrimSpace(timePart)
-
-				if latency, err := strconv.ParseFloat(timePart, 64); err == nil {
-					return latency
-				}
-			}
-		}
-	}
-	return 0.0
-}
-
-// DEPRECATED: Direct WireGuard access removed - VPN metrics come from agents only
-// The gateway should NEVER directly read WireGuard data
-// All VPN metrics are collected by agents and sent to gateway for DB storage
-func (smc *SystemMetricsChecker) getWireGuardPeerCount() int {
-	// This function should not be used anymore
-	// VPN data comes from agents via WebSocket
-	return 0
-}
-
-// DEPRECATED: VPN peer counting moved to dedicated VPN metrics handler
-// SystemMetricsChecker only handles local system metrics
-// VPN metrics are processed separately and stored in DB
-func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {
-	// This function should not be used by SystemMetricsChecker
-	// VPN metrics are handled by the gateway's VPN metrics processor
-	return 0
-}
 
 // GetCurrentMetrics returns the current system metrics data
 func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
@@ -457,9 +368,25 @@ func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
 
 	// Memory Metrics
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
-		metrics["memory_usage"] = memInfo.UsedPercent
-		metrics["memory_total"] = saturateUint64ToInt64(memInfo.Total)
-		metrics["memory_used"] = saturateUint64ToInt64(memInfo.Used)
+		memTotal := saturateUint64ToInt64(memInfo.Total)
+		memFree := saturateUint64ToInt64(memInfo.Free)
+
+		// FIX: Use MemFree instead of gopsutil's Used
+		// MemAvailable can include swap, causing overflow
+		memUsed := memTotal - memFree
+		if memUsed < 0 {
+			memUsed = 0
+		}
+
+		// Calculate percentage from physical RAM
+		var memUsage float64
+		if memTotal > 0 {
+			memUsage = float64(memUsed) / float64(memTotal) * 100.0
+		}
+
+		metrics["memory_usage"] = memUsage
+		metrics["memory_total"] = memTotal
+		metrics["memory_used"] = memUsed
 		metrics["memory_available"] = saturateUint64ToInt64(memInfo.Available)
 	}
 

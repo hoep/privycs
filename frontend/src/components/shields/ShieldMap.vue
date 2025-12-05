@@ -31,13 +31,12 @@
       </div>
     </div>
 
-    <!-- Legend -->
-    <div class="absolute bottom-4 left-4 z-[1000] bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 p-4 text-sm">
-      <div class="font-semibold text-gray-900 dark:text-white mb-2">Latency</div>
-      <div class="space-y-1">
-        <div v-for="(item, index) in legendItems" :key="index" class="flex items-center space-x-2">
-          <div class="w-3 h-3 rounded-full" :style="{ backgroundColor: item.color }"></div>
-          <span class="text-gray-600 dark:text-gray-400">{{ item.label }}</span>
+    <!-- Legend (smaller, without box, bottom edge) -->
+    <div class="absolute bottom-0 left-0 right-0 z-[1000] bg-gradient-to-t from-white/90 dark:from-gray-900/90 to-transparent px-4 py-2">
+      <div class="flex items-center justify-center space-x-4 text-xs">
+        <div v-for="(item, index) in legendItems" :key="index" class="flex items-center space-x-1.5">
+          <div class="w-2 h-2 rounded-full" :style="{ backgroundColor: item.color }"></div>
+          <span class="text-gray-700 dark:text-gray-300 font-medium">{{ item.label }}</span>
         </div>
       </div>
     </div>
@@ -275,9 +274,9 @@ function createChart() {
     maxLat = 80
   }
 
-  // Add padding to bounding box (30% on each side - same as PeersGeoGraph)
-  const lonPadding = (maxLon - minLon) * 0.3 || 30
-  const latPadding = (maxLat - minLat) * 0.3 || 20
+  // Minimal padding for maximum zoom (only 2% on each side)
+  const lonPadding = (maxLon - minLon) * 0.02 || 1
+  const latPadding = (maxLat - minLat) * 0.02 || 0.5
 
   const paddedMinLon = Math.max(-180, minLon - lonPadding)
   const paddedMaxLon = Math.min(180, maxLon + lonPadding)
@@ -289,12 +288,13 @@ function createChart() {
   const lonRange = paddedMaxLon - paddedMinLon
   const latRange = paddedMaxLat - paddedMinLat
 
-  // Calculate zoom level (same as PeersGeoGraph)
+  // Maximum zoom: use actual range without multipliers, high minimum zoom
   let zoom = 1
   if (lonRange > 0 && latRange > 0) {
-    const maxRange = Math.max(lonRange, latRange * 2)
+    const maxRange = Math.max(lonRange, latRange)
     const calculatedZoom = 360 / maxRange
-    zoom = Math.max(1, Math.min(12, calculatedZoom * 1.5))
+    // Reduced max zoom from 100 to 30 (5 steps less)
+    zoom = Math.max(6, Math.min(30, calculatedZoom * 8.0))
   }
 
   const option = {

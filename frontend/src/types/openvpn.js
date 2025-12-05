@@ -474,37 +474,42 @@ export function formatStatus(status) {
     active: {
       label: 'Active',
       color: 'green',
-      bgColor: 'bg-green-100',
-      textColor: 'text-green-800',
-      badgeColor: 'bg-green-500'
+      bgColor: 'bg-green-500/10',
+      textColor: 'text-green-600 dark:text-green-400',
+      badgeColor: 'bg-green-500',
+      ringColor: 'ring-green-500/20'
     },
     inactive: {
       label: 'Inactive',
       color: 'gray',
-      bgColor: 'bg-gray-100',
-      textColor: 'text-gray-800',
-      badgeColor: 'bg-gray-500'
+      bgColor: 'bg-gray-500/10',
+      textColor: 'text-gray-600 dark:text-gray-400',
+      badgeColor: 'bg-gray-500',
+      ringColor: 'ring-gray-500/20'
     },
     error: {
       label: 'Error',
       color: 'red',
-      bgColor: 'bg-red-100',
-      textColor: 'text-red-800',
-      badgeColor: 'bg-red-500'
+      bgColor: 'bg-red-500/10',
+      textColor: 'text-red-600 dark:text-red-400',
+      badgeColor: 'bg-red-500',
+      ringColor: 'ring-red-500/20'
     },
     starting: {
       label: 'Starting',
       color: 'yellow',
-      bgColor: 'bg-yellow-100',
-      textColor: 'text-yellow-800',
-      badgeColor: 'bg-yellow-500'
+      bgColor: 'bg-yellow-500/10',
+      textColor: 'text-yellow-600 dark:text-yellow-400',
+      badgeColor: 'bg-yellow-500',
+      ringColor: 'ring-yellow-500/20'
     },
     stopping: {
       label: 'Stopping',
       color: 'orange',
-      bgColor: 'bg-orange-100',
-      textColor: 'text-orange-800',
-      badgeColor: 'bg-orange-500'
+      bgColor: 'bg-orange-500/10',
+      textColor: 'text-orange-600 dark:text-orange-400',
+      badgeColor: 'bg-orange-500',
+      ringColor: 'ring-orange-500/20'
     }
   }
 

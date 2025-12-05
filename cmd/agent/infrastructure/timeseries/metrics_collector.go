@@ -271,11 +271,12 @@ func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]Networ
 // collectSystemMetrics collects system-wide metrics
 func (mc *MetricsCollector) collectSystemMetrics(timestamp time.Time) (SystemMetric, error) {
 	memTotal := mc.getTotalMemory()
-	memAvail := mc.getAvailableMemory()
-	memUsed := memTotal - memAvail
+	memFree := mc.getFreeMemory()
+	memUsed := memTotal - memFree
 
-	// FIX: Prevent negative memory_used_bytes when MemAvailable > MemTotal
-	// This can happen when kernel reports available memory including cache
+	// FIX: Use MemFree instead of MemAvailable
+	// MemAvailable includes swap and can be > MemTotal, causing negative values
+	// MemoryUsed = MemTotal - MemFree is always correct (physical RAM only)
 	if memUsed < 0 {
 		memUsed = 0
 	}
@@ -298,7 +299,7 @@ func (mc *MetricsCollector) collectSystemMetrics(timestamp time.Time) (SystemMet
 		Memory: MemoryMetrics{
 			TotalBytes:     memTotal,
 			UsedBytes:      memUsed,
-			AvailableBytes: memAvail,
+			AvailableBytes: memFree,
 			UsedPercent:    memUsedPercent,
 		},
 		NetworkTotal: NetworkTotalMetrics{
@@ -495,8 +496,8 @@ func (mc *MetricsCollector) getTotalMemory() int64 {
 	return memKB * 1024
 }
 
-func (mc *MetricsCollector) getAvailableMemory() int64 {
-	cmd := exec.Command("sh", "-c", "grep '^MemAvailable:' /proc/meminfo | awk '{print $2}'")
+func (mc *MetricsCollector) getFreeMemory() int64 {
+	cmd := exec.Command("sh", "-c", "grep '^MemFree:' /proc/meminfo | awk '{print $2}'")
 	output, err := cmd.Output()
 	if err != nil {
 		return 0

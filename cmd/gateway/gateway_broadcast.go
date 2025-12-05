@@ -3,6 +3,9 @@ package main
 import (
 	"log"
 	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
 )
 
 // registerBrowserClient registers a browser client for broadcasts
@@ -54,9 +57,18 @@ func (c *BrowserClient) SendMessage(message map[string]interface{}) {
 	c.writeMutex.Lock()
 	defer c.writeMutex.Unlock()
 
+	// Set write deadline to prevent hanging (10 second timeout)
+	if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		// Connection might already be closed, skip this client
+		return
+	}
+
 	if err := c.conn.WriteJSON(message); err != nil {
-		log.Printf("Failed to send message to browser client: %v", err)
-		// Remove client on error
-		c.gateway.unregisterBrowserClient(c)
+		// Only log non-close errors
+		if !websocket.IsCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNormalClosure) {
+			log.Printf("Failed to send message to browser client: %v", err)
+		}
+		// Don't call unregisterBrowserClient here to avoid potential deadlock
+		// The client will be cleaned up when the connection handler exits
 	}
 }

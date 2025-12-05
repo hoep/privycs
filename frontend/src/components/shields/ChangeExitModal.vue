@@ -86,9 +86,9 @@
 
                   <!-- Exit Points List -->
                   <RadioGroup v-else v-model="selectedExitPoint">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       <RadioGroupOption
-                        v-for="exitPoint in availableExitPoints"
+                        v-for="exitPoint in topExitPoints"
                         :key="exitPoint.namespace"
                         :value="exitPoint"
                         v-slot="{ checked, active }"
@@ -101,67 +101,69 @@
                               : 'border-gray-300 dark:border-gray-600',
                           active ? 'ring-2 ring-blue-600 dark:ring-blue-400' : '',
                           exitPoint.id === connection?.exit_peer_id ? 'ring-2 ring-green-500 dark:ring-green-400' : '',
-                          'relative flex cursor-pointer rounded-lg border p-3 focus:outline-none transition-colors hover:border-blue-400 dark:hover:border-blue-500'
+                          'relative flex flex-col cursor-pointer rounded-lg border p-2 focus:outline-none transition-colors hover:border-blue-400 dark:hover:border-blue-500'
                         ]">
-                          <div class="flex flex-1 items-center space-x-3">
-                            <!-- Country Flag -->
-                            <div class="flex-shrink-0">
-                              <img
+                          <!-- Header: Exit Point Name with Status and Current Badge -->
+                          <div class="text-center mb-2 flex items-center justify-center gap-1.5">
+                            <!-- Online Status Dot -->
+                            <span v-if="exitPoint.status === 'online'" class="flex-shrink-0 inline-block h-2 w-2 rounded-full bg-green-500"></span>
+
+                            <!-- Current Badge -->
+                            <span v-if="exitPoint.id === connection?.exit_peer_id" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
+                              Current
+                            </span>
+
+                            <!-- Exit Point Name -->
+                            <span :class="[
+                              exitPoint.id === connection?.exit_peer_id
+                                ? 'text-green-900 dark:text-green-100'
+                                : checked
+                                  ? 'text-blue-900 dark:text-blue-100'
+                                  : 'text-gray-900 dark:text-white',
+                              'text-xs font-semibold'
+                            ]">
+                              {{ exitPoint.peer_name }}
+                            </span>
+                          </div>
+
+                          <!-- Content: Flag, Location, Latency in one line -->
+                          <div class="flex items-center justify-between gap-2">
+                            <!-- Left: Flag + Location -->
+                            <div class="flex items-center gap-1.5 flex-1 min-w-0">
+                              <!-- Country Flag -->
+                              <FlagIcon
                                 v-if="exitPoint.country_code"
-                                :src="`https://hatscripts.github.io/circle-flags/flags/${exitPoint.country_code.toLowerCase()}.svg`"
-                                :alt="exitPoint.country_code"
-                                class="h-10 w-10 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
-                                @error="$event.target.style.display='none'"
+                                :country-code="exitPoint.country_code"
+                                size="sm"
+                                :show-tooltip="false"
                               />
-                              <div v-else class="h-10 w-10 rounded-lg bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center">
-                                <GlobeAltIcon class="h-6 w-6 text-gray-500" />
+                              <div v-else class="h-4 w-4 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center flex-shrink-0">
+                                <GlobeAltIcon class="h-3 w-3 text-gray-500" />
                               </div>
+
+                              <!-- Location -->
+                              <span class="text-xs text-gray-600 dark:text-gray-400 truncate">
+                                {{ normalizeCity(exitPoint.city) }}
+                              </span>
                             </div>
 
-                            <!-- Exit Point Info -->
-                            <div class="flex-1 min-w-0">
-                              <RadioGroupLabel as="div" class="flex items-center flex-wrap gap-2">
-                                <span :class="[
-                                  exitPoint.id === connection?.exit_peer_id
-                                    ? 'text-green-900 dark:text-green-100 font-semibold'
-                                    : checked
-                                      ? 'text-blue-900 dark:text-blue-100 font-semibold'
-                                      : 'text-gray-900 dark:text-white font-medium',
-                                  'text-sm'
-                                ]">
-                                  {{ exitPoint.peer_name }}
-                                </span>
-                                <span v-if="exitPoint.id === connection?.exit_peer_id" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
-                                  Current
-                                </span>
-                                <span v-else-if="exitPoint.status === 'online'" class="flex-shrink-0 inline-block h-2 w-2 rounded-full bg-green-500"></span>
-                              </RadioGroupLabel>
-
-                              <RadioGroupDescription as="div" class="mt-1 flex items-center flex-wrap gap-2 text-xs">
-                                <!-- Location -->
-                                <span class="text-gray-600 dark:text-gray-400">
-                                  {{ exitPoint.city }}
-                                </span>
-
-                                <!-- Latency Badge -->
-                                <span v-if="exitPoint.avg_latency_ms" :class="[
-                                  'inline-flex items-center px-2 py-0.5 rounded-full font-medium text-xs',
-                                  getLatencyClass(exitPoint.avg_latency_ms)
-                                ]">
-                                  {{ Math.round(exitPoint.avg_latency_ms) }}ms
-                                </span>
-
-                                <!-- Active Clients -->
-                                <span v-if="exitPoint.active_clients > 0" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
-                                  {{ exitPoint.active_clients }} clients
-                                </span>
-                              </RadioGroupDescription>
+                            <!-- Right: Latency Badge -->
+                            <div v-if="exitPoint.avg_latency_ms" :class="[
+                              'inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium flex-shrink-0',
+                              getLatencyClass(exitPoint.avg_latency_ms)
+                            ]">
+                              {{ Math.round(exitPoint.avg_latency_ms) }}ms
                             </div>
                           </div>
 
-                          <!-- Checkmark -->
-                          <div v-if="checked" class="flex-shrink-0 flex items-center text-blue-600 dark:text-blue-400">
-                            <CheckCircleIcon class="h-6 w-6" />
+                          <!-- Connected Peers Count (if any) -->
+                          <div v-if="exitPoint.connected_peers !== undefined && exitPoint.connected_peers > 0" class="mt-1 text-xs text-gray-500 dark:text-gray-400 text-center">
+                            {{ exitPoint.connected_peers }} peer{{ exitPoint.connected_peers !== 1 ? 's' : '' }}
+                          </div>
+
+                          <!-- Checkmark (smaller) -->
+                          <div v-if="checked" class="absolute top-1 right-1 text-blue-600 dark:text-blue-400">
+                            <CheckCircleIcon class="h-4 w-4" />
                           </div>
                         </div>
                       </RadioGroupOption>
@@ -227,7 +229,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, computed } from 'vue'
 import {
   Dialog,
   DialogPanel,
@@ -249,6 +251,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { getExitPoints, changeExitPoint } from '@/services/shieldApi'
 import { useToast } from '@/composables/useToast'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
 
 const props = defineProps({
   open: {
@@ -269,6 +272,69 @@ const loadingExitPoints = ref(false)
 const submitting = ref(false)
 const availableExitPoints = ref([])
 const errorMessage = ref(null)
+
+// City name normalization map (German to English)
+const cityNormalizationMap = {
+  'Wien': 'Vienna',
+  'Muenchen': 'Munich',
+  'München': 'Munich',
+  'Koeln': 'Cologne',
+  'Köln': 'Cologne',
+  'Nuernberg': 'Nuremberg',
+  'Nürnberg': 'Nuremberg'
+}
+
+// Normalize city names to English
+function normalizeCity(city) {
+  if (!city) return ''
+  return cityNormalizationMap[city] || city
+}
+
+// Compute top exit points based on country logic
+const topExitPoints = computed(() => {
+  if (!availableExitPoints.value || availableExitPoints.value.length === 0) {
+    return []
+  }
+
+  // Get current exit point's country
+  const currentExitPoint = availableExitPoints.value.find(ep => ep.id === props.connection?.exit_peer_id)
+  const currentCountry = currentExitPoint?.country_code
+
+  // Sort all exit points by latency
+  const sortedByLatency = [...availableExitPoints.value].sort((a, b) => {
+    const latencyA = a.avg_latency_ms || 999999
+    const latencyB = b.avg_latency_ms || 999999
+    return latencyA - latencyB
+  })
+
+  if (!currentCountry) {
+    // No current country, just show top 6 by latency
+    return sortedByLatency.slice(0, 6)
+  }
+
+  // Filter by current country
+  const sameCountryExitPoints = sortedByLatency.filter(ep => ep.country_code === currentCountry)
+
+  if (sameCountryExitPoints.length >= 6) {
+    // If 6 or more in same country, show all from that country
+    return sameCountryExitPoints
+  } else {
+    // If less than 6 in same country, add best latency from other countries
+    const otherCountryExitPoints = sortedByLatency.filter(ep => ep.country_code !== currentCountry)
+    const needed = 6 - sameCountryExitPoints.length
+    const combined = [...sameCountryExitPoints, ...otherCountryExitPoints.slice(0, needed)]
+
+    // Sort combined list: current exit point first, then by latency
+    return combined.sort((a, b) => {
+      if (a.id === props.connection?.exit_peer_id) return -1
+      if (b.id === props.connection?.exit_peer_id) return 1
+
+      const latencyA = a.avg_latency_ms || 999999
+      const latencyB = b.avg_latency_ms || 999999
+      return latencyA - latencyB
+    })
+  }
+})
 
 async function loadExitPoints() {
   loadingExitPoints.value = true

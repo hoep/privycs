@@ -82,7 +82,18 @@ export function useRealtimeMetrics(options = {}) {
           cores: gatewaySystemMetrics.value.cpu_cores || 4
         },
         memory: {
-          used_percent: gatewaySystemMetrics.value.memory_usage || 0,
+          used_percent: (() => {
+            const val = gatewaySystemMetrics.value.memory_usage || 0
+            if (val > 1000) {
+              console.error('[BUG] memory.used_percent overflow in metrics computed:', {
+                value: val,
+                memory_total: gatewaySystemMetrics.value.memory_total,
+                memory_used: gatewaySystemMetrics.value.memory_used,
+                raw_metrics: gatewaySystemMetrics.value
+              })
+            }
+            return val
+          })(),
           total_bytes: gatewaySystemMetrics.value.memory_total || 0,
           used_bytes: gatewaySystemMetrics.value.memory_used || 0
         },
@@ -424,9 +435,35 @@ export function useRealtimeMetrics(options = {}) {
 
                 // Only update fields that are actually provided in this message
                 if (metricData.cpu_usage !== undefined) gatewaySystemMetrics.value.cpu_usage = metricData.cpu_usage
-                if (metricData.memory_usage !== undefined) gatewaySystemMetrics.value.memory_usage = metricData.memory_usage
+                if (metricData.memory_usage !== undefined) {
+                  // FIX: Ignore absurd values caused by INT64 overflow - keep last good value
+                  const memUsage = metricData.memory_usage
+                  if (memUsage > 1000) {
+                    console.error('[BUG] memory_usage overflow - IGNORING (keeping last value):', {
+                      memory_usage: memUsage,
+                      memory_total: metricData.memory_total,
+                      memory_used: metricData.memory_used,
+                      keeping: gatewaySystemMetrics.value.memory_usage
+                    })
+                    // Don't update - keep last good value
+                  } else {
+                    gatewaySystemMetrics.value.memory_usage = memUsage
+                  }
+                }
                 if (metricData.memory_total !== undefined) gatewaySystemMetrics.value.memory_total = metricData.memory_total
-                if (metricData.memory_used !== undefined) gatewaySystemMetrics.value.memory_used = metricData.memory_used
+                if (metricData.memory_used !== undefined) {
+                  // FIX: Ignore INT64 overflow values - keep last good value
+                  const memUsed = metricData.memory_used
+                  if (memUsed > 9000000000000000000) {
+                    console.error('[BUG] memory_used INT64 overflow - IGNORING (keeping last value):', {
+                      overflow_value: memUsed,
+                      keeping: gatewaySystemMetrics.value.memory_used
+                    })
+                    // Don't update - keep last good value
+                  } else {
+                    gatewaySystemMetrics.value.memory_used = memUsed
+                  }
+                }
                 if (metricData.disk_usage !== undefined) gatewaySystemMetrics.value.disk_usage = metricData.disk_usage
                 if (metricData.disk_total !== undefined) gatewaySystemMetrics.value.disk_total = metricData.disk_total
                 if (metricData.load_average !== undefined) gatewaySystemMetrics.value.load_average = metricData.load_average

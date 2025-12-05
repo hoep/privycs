@@ -89,55 +89,81 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Interfaces</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.total }}</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Total Interfaces -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Interfaces</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+                </div>
+              </div>
             </div>
-            <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-              <GlobeAltIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
-            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All configured interfaces</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Active</p>
-              <p class="mt-2 text-3xl font-bold text-green-600 dark:text-green-400">{{ stats.active }}</p>
+        <!-- Active -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                </div>
+              </div>
             </div>
-            <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Running interfaces</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Connected Clients</p>
-              <p class="mt-2 text-3xl font-bold text-blue-600 dark:text-blue-400">{{ stats.connectedClients }}</p>
+        <!-- Connected Clients -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected Clients</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.connectedClients }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                </div>
+              </div>
             </div>
-            <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
-            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active connections</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Clients</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.totalClients }}</p>
+        <!-- Total Clients -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Clients</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.totalClients }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-gray-100 dark:bg-gray-700 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-gray-600 dark:text-gray-400" />
+                </div>
+              </div>
             </div>
-            <div class="p-2.5 bg-gray-100 dark:bg-gray-700 rounded-lg">
-              <UsersIcon class="h-7 w-7 text-gray-600 dark:text-gray-400" />
-            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All configured clients</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-gray-400 to-gray-500"></div>
         </div>
       </div>
 
@@ -244,10 +270,12 @@
 
       <!-- Table View -->
       <div v-if="viewMode === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
           <div class="flex items-center justify-between">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Interfaces</h2>
-            <span class="text-sm text-gray-500 dark:text-gray-400">{{ filteredInterfaces.length }} interface(s) total</span>
+            <div>
+              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Interfaces</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ interfaces.length }} interface{{ interfaces.length !== 1 ? 's' : '' }} total</p>
+            </div>
           </div>
         </div>
 
@@ -287,9 +315,6 @@
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('interface_name')" class="group inline-flex">
                     Interface
-                    <span class="ml-1 text-gray-400 font-normal normal-case">
-                      ({{ interfaces.length }} interface{{ interfaces.length !== 1 ? 's' : '' }} total)
-                    </span>
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                       <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
@@ -386,7 +411,8 @@
                   {{ iface.connected_clients || 0 }} / {{ iface.client_count || 0 }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span :class="getStatusClass(iface.status)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset">
+                  <span :class="getStatusClass(iface.status)" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium">
+                    <span v-if="iface.status === 'active'" class="w-1.5 h-1.5 rounded-full bg-green-600 dark:bg-green-400"></span>
                     {{ iface.status }}
                   </span>
                 </td>
@@ -528,10 +554,11 @@
 
               <!-- Status and Clients -->
               <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
-                <span :class="getStatusClass(iface.status)" class="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                <span :class="getStatusClass(iface.status)" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium">
+                  <span v-if="iface.status === 'active'" class="w-1.5 h-1.5 rounded-full bg-green-600 dark:bg-green-400"></span>
                   {{ iface.status }}
                 </span>
-                <span class="inline-flex items-center rounded-md bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400 ring-1 ring-inset ring-blue-500/20">
+                <span class="inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-400">
                   <UsersIcon class="h-3 w-3 mr-1" />
                   {{ iface.connected_clients || 0 }}/{{ iface.client_count || 0 }}
                 </span>
@@ -1112,7 +1139,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
 import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
@@ -1729,7 +1756,7 @@ const confirmBulkDelete = async () => {
 
 const getStatusClass = (status) => {
   const statusInfo = formatStatus(status)
-  return `${statusInfo.bgColor} ${statusInfo.textColor} ${statusInfo.badgeColor}`
+  return `${statusInfo.bgColor} ${statusInfo.textColor} ring-1 ring-inset ${statusInfo.ringColor}`
 }
 
 const selectRole = (role) => {

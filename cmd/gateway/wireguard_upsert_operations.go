@@ -262,8 +262,8 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 		return fmt.Errorf("failed to cleanup orphaned peers: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
+		if closeErr := rows.Close(); closeErr != nil {
+			log.Printf("[ERROR] Failed to close rows: %v", closeErr)
 		}
 	}()
 
@@ -331,8 +331,8 @@ func (dm *DatabaseManager) GetWireGuardPeers(interfaceID int) ([]WireGuardPeer, 
 		return nil, fmt.Errorf("failed to query WireGuard peers: %w", err)
 	}
 	defer func() {
-		if err := rows.Close(); err != nil {
-			// Failed to close rows
+		if closeErr := rows.Close(); closeErr != nil {
+			log.Printf("[ERROR] Failed to close rows: %v", closeErr)
 		}
 	}()
 

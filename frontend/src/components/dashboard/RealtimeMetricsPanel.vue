@@ -804,8 +804,21 @@ const currentCpuValue = computed(() => {
 })
 
 const currentMemoryValue = computed(() => {
-  return performanceMetrics.value?.memory?.current ??
+  const val = performanceMetrics.value?.memory?.current ??
     (memoryHistory.value.length > 0 ? memoryHistory.value[memoryHistory.value.length - 1] : 0)
+
+  // DEBUG: Log memory value in RealtimeMetricsPanel
+  if (val > 1000) {
+    console.error('[BUG] RealtimeMetricsPanel - currentMemoryValue overflow:', {
+      memory_value: val,
+      performanceMetrics: performanceMetrics.value,
+      memory_current: performanceMetrics.value?.memory?.current,
+      memoryHistory_last: memoryHistory.value.length > 0 ? memoryHistory.value[memoryHistory.value.length - 1] : null,
+      memoryHistory_length: memoryHistory.value.length
+    })
+  }
+
+  return val
 })
 
 const currentDiskValue = computed(() => {
