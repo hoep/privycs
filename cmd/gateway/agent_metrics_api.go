@@ -270,19 +270,19 @@ func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
 		}
 	}
 
-	// Use last metrics update time for real-time metrics flow health
-	// Find the most recent metric update across all connected agents
-	var mostRecentUpdate time.Time
+	// Use WebSocket heartbeat for real-time metrics flow health
+	// Find the most recent heartbeat across all connected agents
+	var mostRecentHeartbeat time.Time
 	for _, agent := range h.gateway.agents {
-		lastUpdate := agent.GetLastMetricUpdate()
-		if lastUpdate.After(mostRecentUpdate) {
-			mostRecentUpdate = lastUpdate
+		heartbeat := agent.GetLastHeartbeat()
+		if heartbeat.After(mostRecentHeartbeat) {
+			mostRecentHeartbeat = heartbeat
 		}
 	}
 	h.gateway.agentsMutex.RUnlock()
 
-	if mostRecentUpdate.IsZero() {
-		// No metrics received yet
+	if mostRecentHeartbeat.IsZero() {
+		// No heartbeats received yet
 		return MetricsFlow{
 			Status:             "disconnected",
 			LastUpdateTime:     time.Time{},
@@ -291,9 +291,9 @@ func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
 		}
 	}
 
-	// Calculate seconds since last metric update (real-time metrics health)
-	secondsSinceUpdate := int(now.Sub(mostRecentUpdate).Seconds())
-	healthy := secondsSinceUpdate <= 30
+	// Calculate seconds since last heartbeat (real-time connection health)
+	secondsSinceHeartbeat := int(now.Sub(mostRecentHeartbeat).Seconds())
+	healthy := secondsSinceHeartbeat <= 30
 	status := "active"
 	if !healthy {
 		status = "disconnected"
@@ -315,8 +315,8 @@ func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
 
 	return MetricsFlow{
 		Status:             status,
-		LastUpdateTime:     mostRecentUpdate,
-		SecondsSinceUpdate: secondsSinceUpdate,
+		LastUpdateTime:     mostRecentHeartbeat,
+		SecondsSinceUpdate: secondsSinceHeartbeat,
 		Healthy:            healthy,
 	}
 }

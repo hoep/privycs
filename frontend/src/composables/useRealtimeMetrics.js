@@ -255,22 +255,7 @@ export function useRealtimeMetrics(options = {}) {
 
       websocket.onmessage = (event) => {
         try {
-          // CRITICAL DEBUG: Log RAW WebSocket message BEFORE any processing
-          console.log('🟣 RAW WEBSOCKET MESSAGE:', event.data.substring(0, 500))
-
           const data = JSON.parse(event.data)
-
-          // CRITICAL DEBUG: Log PARSED data object structure
-          if (data.type === 'metrics' && data.data) {
-            const dataKeys = Object.keys(data.data)
-            console.log('🟣 DATA KEYS RECEIVED:', dataKeys.join(', '))
-            console.log('🟣 HAS memory_usage:', 'memory_usage' in data.data)
-            console.log('🟣 HAS cpu_usage:', 'cpu_usage' in data.data)
-            console.log('🟣 HAS external_latency:', 'external_latency' in data.data)
-          }
-
-          if (data.data) {
-          }
 
           if (data.type === 'metrics') {
 
@@ -439,67 +424,7 @@ export function useRealtimeMetrics(options = {}) {
 
                 // Only update fields that are actually provided in this message
                 if (metricData.cpu_usage !== undefined) gatewaySystemMetrics.value.cpu_usage = metricData.cpu_usage
-
-                // CRITICAL DEBUG: Log ENTIRE metricData to see what we actually receive
-                console.log('🔵 COMPLETE METRIC DATA:', JSON.stringify(metricData, null, 2))
-
-                // CRITICAL FIX: Validate memory_usage to prevent invalid display values
-                if (metricData.memory_usage !== undefined) {
-                  let memoryValue = metricData.memory_usage
-
-                  // DEBUG: Log raw values to track down the bug
-                  if (memoryValue > 100 || memoryValue < 1) {
-                    console.log('🔴 MEMORY BUG - RAW VALUES:')
-                    console.log('  memory_usage (received):', metricData.memory_usage, '(should be percentage like 12.5)')
-                    console.log('  memory_total:', metricData.memory_total, '(bytes)')
-                    console.log('  memory_used:', metricData.memory_used, '(bytes)')
-                    console.log('  memory_available:', metricData.memory_available, '(bytes)')
-
-                    // Check which calculation makes sense
-                    const calc1 = (metricData.memory_used / metricData.memory_total) * 100
-                    const calc2 = (metricData.memory_total / metricData.memory_used) * 100
-                    console.log('🔍 CALCULATIONS:')
-                    console.log('  memory_used / memory_total * 100 =', calc1.toFixed(2), '%')
-                    console.log('  memory_total / memory_used * 100 =', calc2.toFixed(2), '%')
-                  }
-                  // If value looks like bytes instead of percent (> 100), calculate from bytes
-                  if (memoryValue > 100 && metricData.memory_total !== undefined && metricData.memory_used !== undefined) {
-                    const memTotal = metricData.memory_total
-                    const memUsed = metricData.memory_used
-                    if (memTotal > 0) {
-                      memoryValue = (memUsed / memTotal) * 100
-                      console.log('MEMORY BUG: Recalculated from bytes:', memoryValue)
-                    } else {
-                      memoryValue = 0
-                    }
-                  }
-
-                  // CRITICAL FIX: If value is suspiciously low (< 1), it might be a decimal fraction
-                  // Example: 0.008 (0.8% as fraction) should be multiplied by 100 to get 0.8%
-                  if (memoryValue < 1 && memoryValue > 0) {
-                    console.log('MEMORY BUG: Value < 1%, might be fraction. Original:', memoryValue)
-                    // Check if we have byte values to verify
-                    if (metricData.memory_total !== undefined && metricData.memory_used !== undefined) {
-                      const memTotal = metricData.memory_total
-                      const memUsed = metricData.memory_used
-                      if (memTotal > 0) {
-                        const calculatedPercent = (memUsed / memTotal) * 100
-                        console.log('MEMORY BUG: Calculated from bytes:', calculatedPercent, 'vs received:', memoryValue)
-                        // If calculated value is significantly different, use calculated
-                        if (Math.abs(calculatedPercent - memoryValue) > 0.1) {
-                          memoryValue = calculatedPercent
-                          console.log('MEMORY BUG: Using calculated value:', memoryValue)
-                        }
-                      }
-                    }
-                  }
-
-                  // Clamp to valid range [0, 100]
-                  memoryValue = Math.max(0, Math.min(100, memoryValue))
-                  gatewaySystemMetrics.value.memory_usage = memoryValue
-                } else {
-                  console.log('⚠️  memory_usage is UNDEFINED in metricData!')
-                }
+                if (metricData.memory_usage !== undefined) gatewaySystemMetrics.value.memory_usage = metricData.memory_usage
 
                 if (metricData.memory_total !== undefined) gatewaySystemMetrics.value.memory_total = metricData.memory_total
                 if (metricData.disk_usage !== undefined) gatewaySystemMetrics.value.disk_usage = metricData.disk_usage

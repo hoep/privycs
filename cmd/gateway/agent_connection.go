@@ -66,13 +66,6 @@ func (a *AgentConnection) GetLastHeartbeat() time.Time {
 	return a.LastHeartbeat
 }
 
-// GetLastMetricUpdate returns the last metric update time
-func (a *AgentConnection) GetLastMetricUpdate() time.Time {
-	a.mutex.RLock()
-	defer a.mutex.RUnlock()
-	return a.LastMetricUpdate
-}
-
 // AddMetric adds a metric to the buffer
 func (a *AgentConnection) AddMetric(metric GatewayMessage) {
 	a.mutex.Lock()

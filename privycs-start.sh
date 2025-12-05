@@ -276,31 +276,56 @@ echo ""
 
 # STEP 2: Wait extra time for Gateway WebSocket server to be fully ready
 echo -e "${CYAN}Step 2: Ensuring Gateway WebSocket server is ready${NC}"
-echo "Waiting for Gateway HTTP server to accept connections..."
 
-# Wait up to 15 seconds for Gateway to accept HTTP connections
-max_attempts=15
-attempt=0
-gateway_ready=false
+# First check if port 8090 is open and accepting connections
+echo "Checking if Gateway port 8090 is open..."
+max_port_attempts=20
+port_attempt=0
+port_ready=false
 
-while [ $attempt -lt $max_attempts ]; do
-    if curl -s -f --connect-timeout 1 http://localhost:8090/health > /dev/null 2>&1; then
-        gateway_ready=true
-        echo -e "${GREEN}Gateway HTTP server is ready! (attempt $((attempt + 1))/$max_attempts)${NC}"
+while [ $port_attempt -lt $max_port_attempts ]; do
+    if nc -z localhost 8090 2>/dev/null; then
+        port_ready=true
+        echo -e "${GREEN}Gateway port 8090 is open! (attempt $((port_attempt + 1))/$max_port_attempts)${NC}"
         break
     fi
-    attempt=$((attempt + 1))
-    sleep 1
+    echo -n "."
+    port_attempt=$((port_attempt + 1))
+    sleep 0.5
 done
 
-if [ "$gateway_ready" = false ]; then
-    echo -e "${YELLOW}Gateway HTTP server not responding after ${max_attempts}s, but continuing...${NC}"
-else
-    # Give WebSocket handlers a moment to finish initialization
-    echo "Waiting additional 1 second for WebSocket handlers..."
-    sleep 1
-    echo -e "${GREEN}Gateway WebSocket server should be ready${NC}"
+if [ "$port_ready" = false ]; then
+    echo -e "\n${RED}Gateway port 8090 not responding after ${max_port_attempts} attempts!${NC}"
+    echo "Agent startup will likely fail. Check Gateway logs:"
+    tail -20 "$LOG_DIR/gateway.log" 2>/dev/null || echo "No Gateway logs available"
+    exit 1
 fi
+
+# Now verify HTTP health endpoint is responding
+echo "Verifying Gateway HTTP health endpoint..."
+max_health_attempts=10
+health_attempt=0
+health_ready=false
+
+while [ $health_attempt -lt $max_health_attempts ]; do
+    if curl -s -f --connect-timeout 1 http://localhost:8090/health > /dev/null 2>&1; then
+        health_ready=true
+        echo -e "${GREEN}Gateway HTTP server is healthy! (attempt $((health_attempt + 1))/$max_health_attempts)${NC}"
+        break
+    fi
+    echo -n "."
+    health_attempt=$((health_attempt + 1))
+    sleep 0.5
+done
+
+if [ "$health_ready" = false ]; then
+    echo -e "\n${YELLOW}Gateway health endpoint not responding, but port is open. Continuing...${NC}"
+fi
+
+# Give WebSocket handlers additional time to finish initialization
+echo "Waiting additional 2 seconds for WebSocket handlers to initialize..."
+sleep 2
+echo -e "${GREEN}Gateway WebSocket server is ready for Agent connections${NC}"
 
 echo ""
 

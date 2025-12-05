@@ -17,10 +17,12 @@ import (
 
 // VPNMetricsCollector collects comprehensive VPN metrics
 type VPNMetricsCollector struct {
-	confPath           string // /etc/wireguard/
-	lastConfModTime    map[string]time.Time
-	cachedSubnetGWs    map[string]string  // subnet -> gateway IP
-	namespaceLatencies map[string]float64 // namespace -> latency_ms
+	confPath                  string // /etc/wireguard/
+	lastConfModTime           map[string]time.Time
+	cachedSubnetGWs           map[string]string  // subnet -> gateway IP
+	namespaceLatencies        map[string]float64 // namespace -> latency_ms
+	latencyCollectionRunning  bool               // Track if background latency collection is running
+	lastLatencyCollectionTime time.Time          // Track when last latency collection started
 }
 
 // NewVPNMetricsCollector creates a new VPN metrics collector
@@ -63,8 +65,16 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 		output = output + "\n" + nsInterfaces
 	}
 
-	// Collect latency measurements for all namespaces (runs in parallel)
-	v.collectNamespaceLatencies()
+	// Start background latency collection if not already running
+	// This prevents blocking VPN metrics delivery while waiting for ping responses
+	if !v.latencyCollectionRunning {
+		// Only start new collection if last one finished more than 5 seconds ago
+		if time.Since(v.lastLatencyCollectionTime) > 5*time.Second {
+			go v.collectNamespaceLatenciesAsync()
+		}
+	}
+	// Use cached latencies from previous collection (if available)
+	// First metrics send will have latency=0, subsequent sends will have real latencies
 
 	// Parse the output
 	currentInterface := ""
@@ -522,6 +532,18 @@ func (v *VPNMetricsCollector) pingNamespace(namespace string) float64 {
 	}
 
 	return 0
+}
+
+// collectNamespaceLatenciesAsync collects latency measurements in background without blocking
+// This allows VPN metrics to be sent immediately while latencies are collected asynchronously
+func (v *VPNMetricsCollector) collectNamespaceLatenciesAsync() {
+	v.latencyCollectionRunning = true
+	v.lastLatencyCollectionTime = time.Now()
+	defer func() {
+		v.latencyCollectionRunning = false
+	}()
+
+	v.collectNamespaceLatencies()
 }
 
 // collectNamespaceLatencies collects latency measurements for all overlay peer namespaces

@@ -236,21 +236,14 @@ func (c *BrowserClient) sendGatewaySystemMetrics() {
 	// Get Gateway's current system metrics
 	systemMetrics := c.gateway.systemMetricsChecker.GetCurrentMetrics()
 	if systemMetrics != nil {
-		// CRITICAL: Don't nest systemMetrics under "data" - sendMessage() already wraps it
-		// Merge systemMetrics fields directly into message to avoid data.data nesting
 		metricsMsg := map[string]interface{}{
 			"agent_id":        "privycs-server",
 			"location":        "privycs-dev",
 			"timestamp":       time.Now(),
 			"metric_type":     "system",
 			"metric_category": "system_metrics",
-			"source":          "system_metrics_checker",
+			"data":            systemMetrics,
 		}
-		// Merge all systemMetrics fields directly (avoid nesting)
-		for k, v := range systemMetrics {
-			metricsMsg[k] = v
-		}
-		// System metrics sent to browser
 		c.sendMessage("metrics", metricsMsg)
 	}
 }

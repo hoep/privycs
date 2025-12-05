@@ -53,7 +53,6 @@ type SystemMetricsData struct {
 	CPUUsage      float64 `json:"cpu_usage"`
 	MemoryUsage   float64 `json:"memory_usage"`
 	MemoryTotal   int64   `json:"memory_total"`
-	MemoryUsed    int64   `json:"memory_used"`
 	DiskUsage     float64 `json:"disk_usage"`
 	DiskTotal     int64   `json:"disk_total"`
 	LoadAverage   float64 `json:"load_average"`
@@ -174,51 +173,8 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 
 	// Memory Metrics
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
-		// CRITICAL FIX: Validate memory values before using them
-		// gopsutil sometimes returns invalid values (MaxUint64) at very low memory usage
-		memUsed := memInfo.Used
-		memTotal := memInfo.Total
-		memUsagePercent := memInfo.UsedPercent
-
-		// Step 1: Check if UsedPercent is insane (> 100, negative, NaN, Inf)
-		usedPercentValid := memUsagePercent >= 0 && memUsagePercent <= 100 && !math.IsNaN(memUsagePercent) && !math.IsInf(memUsagePercent, 0)
-
-		// Step 2: Check if memUsed is insane (> memTotal or MaxInt64)
-		memUsedValid := memUsed <= memTotal && memUsed < (1<<63-1)
-
-		// Step 3: Fix invalid values using whichever is valid
-		if !usedPercentValid && !memUsedValid {
-			// BOTH invalid - use Available to calculate
-			log.Printf("⚠️  BOTH INVALID! UsedPercent=%f, Used=%d, Total=%d, Available=%d",
-				memInfo.UsedPercent, memInfo.Used, memTotal, memInfo.Available)
-			if memInfo.Available > 0 && memInfo.Available <= memTotal {
-				memUsed = memTotal - memInfo.Available
-				memUsagePercent = (float64(memUsed) / float64(memTotal)) * 100.0
-				log.Printf("⚠️  FIXED BOTH INVALID - used Available: memUsed=%dMB, percent=%f%%", memUsed/(1024*1024), memUsagePercent)
-			} else {
-				// Everything is broken - default to safe values
-				memUsed = 0
-				memUsagePercent = 0.0
-				log.Printf("⚠️  FATAL: ALL memory values invalid (Available=%d), using 0", memInfo.Available)
-			}
-		} else if !usedPercentValid && memUsedValid {
-			// UsedPercent invalid, but memUsed is valid - recalculate percent from bytes
-			memUsagePercent = (float64(memUsed) / float64(memTotal)) * 100.0
-			log.Printf("⚠️  FIXED INVALID UsedPercent: was %f, recalculated to %f%%", memInfo.UsedPercent, memUsagePercent)
-		} else if usedPercentValid && !memUsedValid {
-			// memUsed invalid, but UsedPercent is valid - recalculate bytes from percent
-			memUsed = uint64(float64(memTotal) * memUsagePercent / 100.0)
-			log.Printf("⚠️  FIXED INVALID memUsed: was %d, recalculated to %dMB", memInfo.Used, memUsed/(1024*1024))
-		}
-		// else: both valid, use as-is
-
-		systemData.MemoryUsage = memUsagePercent
-		systemData.MemoryTotal = saturateUint64ToInt64(memTotal)
-		systemData.MemoryUsed = saturateUint64ToInt64(memUsed)
-
-		// PARANOID LOGGING: Always log to catch the bug (use log.Printf to write to log file)
-		log.Printf("[MEMORY] gopsutil=%f%%, validated=%f%%, Total=%dGB, Used=%dMB",
-			memInfo.UsedPercent, systemData.MemoryUsage, memTotal/(1024*1024*1024), memUsed/(1024*1024))
+		systemData.MemoryUsage = memInfo.UsedPercent
+		systemData.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
 
 		// Convert to ServerMetric format (MB) - safe conversion with saturation
 		serverMetric.MemoryUsagePercent = memInfo.UsedPercent
@@ -339,7 +295,6 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 				"cpu_usage":              systemData.CPUUsage,
 				"memory_usage":           systemData.MemoryUsage,
 				"memory_total":           systemData.MemoryTotal,
-				"memory_used":            systemData.MemoryUsed,
 				"disk_usage":             systemData.DiskUsage,
 				"disk_total":             systemData.DiskTotal,
 				"load_average":           systemData.LoadAverage,
@@ -499,25 +454,10 @@ func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
 
 	// Memory Metrics
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
-		// CRITICAL FIX: Validate memory values before using them
-		// gopsutil sometimes returns invalid values (MaxUint64) at very low memory usage
-		memUsed := memInfo.Used
-		memTotal := memInfo.Total
-
-		// If memUsed is suspiciously large (> memTotal or close to MaxInt64), recalculate
-		if memUsed > memTotal || memUsed > (1<<63-1) {
-			// gopsutil bug: recalculate from percentage
-			if memInfo.UsedPercent > 0 && memInfo.UsedPercent < 100 {
-				memUsed = uint64(float64(memTotal) * memInfo.UsedPercent / 100.0)
-			} else {
-				memUsed = 0
-			}
-		}
-
-		metrics["memory_usage"] = memInfo.UsedPercent  // Percentage (e.g., 8.9 for 8.9%)
-		metrics["memory_total"] = saturateUint64ToInt64(memTotal)  // Bytes
-		metrics["memory_used"] = saturateUint64ToInt64(memUsed)    // Bytes (validated)
-		metrics["memory_available"] = saturateUint64ToInt64(memInfo.Available)  // Bytes
+		metrics["memory_usage"] = memInfo.UsedPercent
+		metrics["memory_total"] = saturateUint64ToInt64(memInfo.Total)
+		metrics["memory_used"] = saturateUint64ToInt64(memInfo.Used)
+		metrics["memory_available"] = saturateUint64ToInt64(memInfo.Available)
 	}
 
 	// Disk Metrics
