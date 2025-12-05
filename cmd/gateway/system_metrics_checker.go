@@ -8,13 +8,14 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/load"
-	"github.com/shirou/gopsutil/v3/mem"
 	"github.com/shirou/gopsutil/v3/net"
 )
 
@@ -175,35 +176,26 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 		serverMetric.CPUCores = runtime.NumCPU()
 	}
 
-	// Memory Metrics
-	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
-		systemData.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
-		memFree := saturateUint64ToInt64(memInfo.Free)
+	// Memory Metrics - read directly from /proc/meminfo for htop/free/Proxmox compatibility
+	memTotal, memUsed, memAvailable, memFree, memCached, memBuffers := getGatewayMemoryFromProc()
+	systemData.MemoryTotal = memTotal
+	systemData.MemoryUsed = memUsed
 
-		// FIX: Use MemFree instead of gopsutil's Used calculation
-		// MemAvailable includes swap and can be > MemTotal, causing negative values
-		// MemoryUsed = MemTotal - MemFree is always correct (physical RAM only)
-		systemData.MemoryUsed = systemData.MemoryTotal - memFree
-		if systemData.MemoryUsed < 0 {
-			systemData.MemoryUsed = 0
-		}
-
-		// Calculate percentage from physical RAM only
-		if systemData.MemoryTotal > 0 {
-			systemData.MemoryUsage = float64(systemData.MemoryUsed) / float64(systemData.MemoryTotal) * 100.0
-		} else {
-			systemData.MemoryUsage = 0
-		}
-
-		// Convert to ServerMetric format (MB) - safe conversion with saturation
-		serverMetric.MemoryUsagePercent = systemData.MemoryUsage
-		serverMetric.MemoryTotalMB = saturateUint64ToInt64(memInfo.Total / (1024 * 1024))
-		serverMetric.MemoryUsedMB = systemData.MemoryUsed / (1024 * 1024)
-		serverMetric.MemoryAvailableMB = saturateUint64ToInt64(memInfo.Available / (1024 * 1024))
-		serverMetric.MemoryFreeMB = saturateUint64ToInt64(memInfo.Free / (1024 * 1024))
-		serverMetric.MemoryCachedMB = saturateUint64ToInt64(memInfo.Cached / (1024 * 1024))
-		serverMetric.MemoryBuffersMB = saturateUint64ToInt64(memInfo.Buffers / (1024 * 1024))
+	// Calculate percentage
+	if systemData.MemoryTotal > 0 {
+		systemData.MemoryUsage = float64(systemData.MemoryUsed) / float64(systemData.MemoryTotal) * 100.0
+	} else {
+		systemData.MemoryUsage = 0
 	}
+
+	// Convert to ServerMetric format (MB)
+	serverMetric.MemoryUsagePercent = systemData.MemoryUsage
+	serverMetric.MemoryTotalMB = memTotal / (1024 * 1024)
+	serverMetric.MemoryUsedMB = memUsed / (1024 * 1024)
+	serverMetric.MemoryAvailableMB = memAvailable / (1024 * 1024)
+	serverMetric.MemoryFreeMB = memFree / (1024 * 1024)
+	serverMetric.MemoryCachedMB = memCached / (1024 * 1024)
+	serverMetric.MemoryBuffersMB = memBuffers / (1024 * 1024)
 
 	// Disk Metrics
 	if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil {
@@ -366,29 +358,18 @@ func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
 		metrics["cpu_usage"] = cpuPercent[0]
 	}
 
-	// Memory Metrics
-	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
-		memTotal := saturateUint64ToInt64(memInfo.Total)
-		memFree := saturateUint64ToInt64(memInfo.Free)
+	// Memory Metrics - use htop/free/Proxmox compatible calculation
+	memTotal, memUsed, memAvailable, _, _, _ := getGatewayMemoryFromProc()
 
-		// FIX: Use MemFree instead of gopsutil's Used
-		// MemAvailable can include swap, causing overflow
-		memUsed := memTotal - memFree
-		if memUsed < 0 {
-			memUsed = 0
-		}
-
-		// Calculate percentage from physical RAM
-		var memUsage float64
-		if memTotal > 0 {
-			memUsage = float64(memUsed) / float64(memTotal) * 100.0
-		}
-
-		metrics["memory_usage"] = memUsage
-		metrics["memory_total"] = memTotal
-		metrics["memory_used"] = memUsed
-		metrics["memory_available"] = saturateUint64ToInt64(memInfo.Available)
+	var memUsage float64
+	if memTotal > 0 {
+		memUsage = float64(memUsed) / float64(memTotal) * 100.0
 	}
+
+	metrics["memory_usage"] = memUsage
+	metrics["memory_total"] = memTotal
+	metrics["memory_used"] = memUsed
+	metrics["memory_available"] = memAvailable
 
 	// Disk Metrics
 	if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil {
@@ -469,3 +450,54 @@ func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {
 	// See gateway VPN metrics handler for proper implementation
 }
 */
+
+// getGatewayMemoryFromProc reads memory stats directly from /proc/meminfo
+// Uses the same calculation as htop, free, and Proxmox:
+// Used = MemTotal - MemFree - Buffers - Cached - SReclaimable
+func getGatewayMemoryFromProc() (total int64, used int64, available int64, free int64, cached int64, buffers int64) {
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0, 0, 0, 0, 0, 0
+	}
+
+	var memTotal, memFree, memBuffers, memCached, sreclaimable, memAvailable int64
+
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+
+		value, err := strconv.ParseInt(fields[1], 10, 64)
+		if err != nil {
+			continue
+		}
+
+		// Convert from KB to bytes
+		valueBytes := value * 1024
+
+		switch fields[0] {
+		case "MemTotal:":
+			memTotal = valueBytes
+		case "MemFree:":
+			memFree = valueBytes
+		case "Buffers:":
+			memBuffers = valueBytes
+		case "Cached:":
+			memCached = valueBytes
+		case "SReclaimable:":
+			sreclaimable = valueBytes
+		case "MemAvailable:":
+			memAvailable = valueBytes
+		}
+	}
+
+	// Calculate used memory like htop/free/Proxmox
+	memUsed := memTotal - memFree - memBuffers - memCached - sreclaimable
+	if memUsed < 0 {
+		memUsed = 0
+	}
+
+	return memTotal, memUsed, memAvailable, memFree, memCached, memBuffers
+}

@@ -12,7 +12,6 @@ import (
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/load"
-	"github.com/shirou/gopsutil/v3/mem"
 	"github.com/shirou/gopsutil/v3/net"
 	"github.com/shirou/gopsutil/v3/process"
 )
@@ -78,27 +77,17 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 		metrics.CPUUsage = cpuPercent[0]
 	}
 
-	// Memory usage - safe conversion with saturation
-	memInfo, err := mem.VirtualMemoryWithContext(ctx)
-	if err == nil {
-		metrics.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
-		memFree := saturateUint64ToInt64(memInfo.Free)
-		metrics.MemoryAvailable = saturateUint64ToInt64(memInfo.Available)
+	// Memory usage - read directly from /proc/meminfo for accuracy (like htop/free/Proxmox)
+	memTotal, memUsed, memAvailable := getMemoryFromProc()
+	metrics.MemoryTotal = memTotal
+	metrics.MemoryUsed = memUsed
+	metrics.MemoryAvailable = memAvailable
 
-		// FIX: Use MemFree instead of gopsutil's Used calculation
-		// MemAvailable includes swap and can be > MemTotal, causing negative values
-		// MemoryUsed = MemTotal - MemFree is always correct (physical RAM only)
-		metrics.MemoryUsed = metrics.MemoryTotal - memFree
-		if metrics.MemoryUsed < 0 {
-			metrics.MemoryUsed = 0
-		}
-
-		// Calculate percentage from physical RAM only
-		if metrics.MemoryTotal > 0 {
-			metrics.MemoryUsage = float64(metrics.MemoryUsed) / float64(metrics.MemoryTotal) * 100.0
-		} else {
-			metrics.MemoryUsage = 0
-		}
+	// Calculate percentage
+	if metrics.MemoryTotal > 0 {
+		metrics.MemoryUsage = float64(metrics.MemoryUsed) / float64(metrics.MemoryTotal) * 100.0
+	} else {
+		metrics.MemoryUsage = 0
 	}
 
 	// Disk usage - safe conversion with saturation
@@ -301,4 +290,55 @@ func (c *WSMetricsCollector) SendStatusUpdate() {
 	if err := c.wsAgent.SendStatus(status); err != nil {
 		// log.Printf("Failed to send status update: %v", err)
 	}
+}
+
+// getMemoryFromProc reads memory stats directly from /proc/meminfo
+// Uses the same calculation as htop, free, and Proxmox:
+// Used = MemTotal - MemFree - Buffers - Cached - SReclaimable
+func getMemoryFromProc() (total int64, used int64, available int64) {
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0, 0, 0
+	}
+
+	var memTotal, memFree, buffers, cached, sreclaimable, memAvailable int64
+
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+
+		value, err := strconv.ParseInt(fields[1], 10, 64)
+		if err != nil {
+			continue
+		}
+
+		// Convert from KB to bytes
+		valueBytes := value * 1024
+
+		switch fields[0] {
+		case "MemTotal:":
+			memTotal = valueBytes
+		case "MemFree:":
+			memFree = valueBytes
+		case "Buffers:":
+			buffers = valueBytes
+		case "Cached:":
+			cached = valueBytes
+		case "SReclaimable:":
+			sreclaimable = valueBytes
+		case "MemAvailable:":
+			memAvailable = valueBytes
+		}
+	}
+
+	// Calculate used memory like htop/free/Proxmox
+	memUsed := memTotal - memFree - buffers - cached - sreclaimable
+	if memUsed < 0 {
+		memUsed = 0
+	}
+
+	return memTotal, memUsed, memAvailable
 }

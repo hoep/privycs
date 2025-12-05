@@ -230,7 +230,7 @@ func (w *CleanupWorker) runCleanup() {
 
 	totalRowsDeleted := 0
 
-	// Cleanup functions to call (16 total)
+	// Cleanup functions to call (26 total)
 	cleanupFunctions := []string{
 		// Peer Traffic (4)
 		"cleanup_peer_traffic_raw",
@@ -252,6 +252,18 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_system_1min",
 		"cleanup_system_5min",
 		"cleanup_system_hourly",
+		// Security & Logs (6)
+		"cleanup_old_security_metrics",
+		"cleanup_agent_logs",
+		"cleanup_suricata_alerts",
+		"cleanup_suricata_auto_bans",
+		"cleanup_crowdsec_decisions",
+		"cleanup_agent_health_status",
+		// Expired data (4)
+		"cleanup_expired_audit_events",
+		"cleanup_expired_oauth_states",
+		"cleanup_stale_agent_routes",
+		"cleanup_stale_shield_connections",
 	}
 
 	for _, fn := range cleanupFunctions {
@@ -289,18 +301,59 @@ func (w *CleanupWorker) runCleanup() {
 func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, functionName string) int {
 	query := "SELECT * FROM " + functionName + "()"
 
-	var rowsDeleted int
-	var timeTaken string
-
-	err := db.QueryRowContext(ctx, query).Scan(&rowsDeleted, &timeTaken)
-	if err != nil {
-		logger.Error("Failed to call %s: %v", functionName, err)
-		return 0
+	// Functions that return TABLE(rows_deleted integer, time_taken interval)
+	tableFunctions := map[string]bool{
+		"cleanup_peer_traffic_raw":       true,
+		"cleanup_peer_traffic_1min":      true,
+		"cleanup_peer_traffic_5min":      true,
+		"cleanup_peer_traffic_hourly":    true,
+		"cleanup_wireguard_raw":          true,
+		"cleanup_wireguard_1min":         true,
+		"cleanup_wireguard_5min":         true,
+		"cleanup_wireguard_hourly":       true,
+		"cleanup_network_raw":            true,
+		"cleanup_network_1min":           true,
+		"cleanup_network_5min":           true,
+		"cleanup_network_hourly":         true,
+		"cleanup_system_raw":             true,
+		"cleanup_system_1min":            true,
+		"cleanup_system_5min":            true,
+		"cleanup_system_hourly":          true,
+		"cleanup_old_security_metrics":   true,
+		"cleanup_agent_logs":             true,
+		"cleanup_suricata_alerts":        true,
+		"cleanup_suricata_auto_bans":     true,
+		"cleanup_crowdsec_decisions":     true,
+		"cleanup_agent_health_status":    true,
 	}
 
-	if rowsDeleted > 0 {
-		log.Printf("[CleanupWorker] %s: deleted %d rows (took %s)\n",
-			functionName, rowsDeleted, timeTaken)
+	var rowsDeleted int
+
+	if tableFunctions[functionName] {
+		// TABLE return type: (rows_deleted integer, time_taken interval)
+		var timeTaken string
+		err := db.QueryRowContext(ctx, query).Scan(&rowsDeleted, &timeTaken)
+		if err != nil {
+			logger.Error("Failed to call %s: %v", functionName, err)
+			return 0
+		}
+
+		if rowsDeleted > 0 {
+			log.Printf("[CleanupWorker] %s: deleted %d rows (took %s)\n",
+				functionName, rowsDeleted, timeTaken)
+		}
+	} else {
+		// INTEGER return type
+		err := db.QueryRowContext(ctx, query).Scan(&rowsDeleted)
+		if err != nil {
+			logger.Error("Failed to call %s: %v", functionName, err)
+			return 0
+		}
+
+		if rowsDeleted > 0 {
+			log.Printf("[CleanupWorker] %s: deleted %d rows\n",
+				functionName, rowsDeleted)
+		}
 	}
 
 	return rowsDeleted

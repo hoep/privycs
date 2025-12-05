@@ -270,16 +270,8 @@ func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]Networ
 
 // collectSystemMetrics collects system-wide metrics
 func (mc *MetricsCollector) collectSystemMetrics(timestamp time.Time) (SystemMetric, error) {
-	memTotal := mc.getTotalMemory()
-	memFree := mc.getFreeMemory()
-	memUsed := memTotal - memFree
-
-	// FIX: Use MemFree instead of MemAvailable
-	// MemAvailable includes swap and can be > MemTotal, causing negative values
-	// MemoryUsed = MemTotal - MemFree is always correct (physical RAM only)
-	if memUsed < 0 {
-		memUsed = 0
-	}
+	// Use htop/free/Proxmox compatible memory calculation
+	memTotal, memUsed, memAvailable := mc.getMemoryStats()
 
 	var memUsedPercent float64
 	if memTotal > 0 {
@@ -299,7 +291,7 @@ func (mc *MetricsCollector) collectSystemMetrics(timestamp time.Time) (SystemMet
 		Memory: MemoryMetrics{
 			TotalBytes:     memTotal,
 			UsedBytes:      memUsed,
-			AvailableBytes: memFree,
+			AvailableBytes: memAvailable,
 			UsedPercent:    memUsedPercent,
 		},
 		NetworkTotal: NetworkTotalMetrics{
@@ -504,6 +496,38 @@ func (mc *MetricsCollector) getFreeMemory() int64 {
 	}
 	memKB, _ := strconv.ParseInt(strings.TrimSpace(string(output)), 10, 64)
 	return memKB * 1024
+}
+
+// getMemoryStats reads memory directly from /proc/meminfo using htop/free/Proxmox formula
+// Used = MemTotal - MemFree - Buffers - Cached - SReclaimable
+func (mc *MetricsCollector) getMemoryStats() (total int64, used int64, available int64) {
+	cmd := exec.Command("sh", "-c", `cat /proc/meminfo | awk '
+/^MemTotal:/ {total=$2}
+/^MemFree:/ {free=$2}
+/^Buffers:/ {buffers=$2}
+/^Cached:/ {cached=$2}
+/^SReclaimable:/ {sreclaimable=$2}
+/^MemAvailable:/ {available=$2}
+END {
+    used = total - free - buffers - cached - sreclaimable
+    if (used < 0) used = 0
+    printf "%d %d %d", total, used, available
+}'`)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0, 0, 0
+	}
+
+	fields := strings.Fields(strings.TrimSpace(string(output)))
+	if len(fields) < 3 {
+		return 0, 0, 0
+	}
+
+	totalKB, _ := strconv.ParseInt(fields[0], 10, 64)
+	usedKB, _ := strconv.ParseInt(fields[1], 10, 64)
+	availableKB, _ := strconv.ParseInt(fields[2], 10, 64)
+
+	return totalKB * 1024, usedKB * 1024, availableKB * 1024
 }
 
 func (mc *MetricsCollector) getTotalNetworkBytes() (int64, int64) {
