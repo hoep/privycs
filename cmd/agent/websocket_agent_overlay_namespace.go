@@ -298,18 +298,41 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
 		}
 
-		// Set ownership to root:root (UID=0, GID=0)
-		// WireGuard configs must be owned by root for security
-		if err := os.Chown(configPath, 0, 0); err != nil {
-			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to set config ownership to root: %v", err)}
+		// Try to set ownership to root:root (UID=0, GID=0) if running as root
+		// WireGuard configs should be owned by root for security, but this is optional
+		// If agent runs as non-root user, wg-quick will still work with current user ownership
+		if os.Getuid() == 0 {
+			if err := os.Chown(configPath, 0, 0); err != nil {
+				logger.Warning("Failed to set config ownership to root (non-critical): %v", err)
+			}
 		}
 
 		logger.Info("Wrote WireGuard config to %s", configPath)
-	}
 
-	// Start WireGuard in namespace
-	if err := w.startWireGuardInNamespace(namespace, interfaceName); err != nil {
-		return &CommandResult{Success: false, Error: fmt.Sprintf("start wireguard failed: %v", err)}
+		// Resolve DNS endpoint and replace in config before starting WireGuard
+		resolvedIPs, originalEndpoint, err := resolveAndUpdateEndpoint(configPath)
+		if err != nil {
+			logger.Warning("Failed to resolve DNS endpoint for %s: %v (will try with original endpoint)", peerName, err)
+		} else if len(resolvedIPs) > 0 {
+			logger.Info("Resolved %s to %d IPs: %v", originalEndpoint, len(resolvedIPs), resolvedIPs)
+		}
+
+		// Start WireGuard in namespace
+		if err := w.startWireGuardInNamespace(namespace, interfaceName); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("start wireguard failed: %v", err)}
+		}
+
+		// Verify handshake and implement failover if multiple IPs available
+		if len(resolvedIPs) > 1 {
+			if err := verifyAndFailoverEndpoint(namespace, peerName, resolvedIPs, originalEndpoint); err != nil {
+				logger.Warning("Endpoint failover failed for %s: %v", peerName, err)
+			}
+		}
+	} else {
+		// No config content provided, just start existing config
+		if err := w.startWireGuardInNamespace(namespace, interfaceName); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("start wireguard failed: %v", err)}
+		}
 	}
 
 	return &CommandResult{
@@ -475,8 +498,17 @@ func (w *WebSocketAgent) overlayNamespaceDeleteCommand(args map[string]interface
 	// Stop WireGuard if running - requires sudo
 	_ = exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName).Run() // #nosec G204
 
-	// Delete config file - requires sudo
-	_ = exec.Command("sudo", "rm", "-f", configPath).Run() // #nosec G204
+	// Delete config file - try with sudo first, fallback to direct delete
+	if err := exec.Command("sudo", "rm", "-f", configPath).Run(); err != nil { // #nosec G204
+		// Sudo rm failed, try direct delete (works if file owned by current user)
+		if err := os.Remove(configPath); err != nil {
+			logger.Warning("Failed to delete config file %s: %v (non-critical)", configPath, err)
+		} else {
+			logger.Info("Deleted config file %s (direct)", configPath)
+		}
+	} else {
+		logger.Info("Deleted config file %s (sudo)", configPath)
+	}
 
 	// Delete veth pair using peer_id (short names) - requires sudo
 	veth0 := fmt.Sprintf("v0-%d", peerIDInt)
