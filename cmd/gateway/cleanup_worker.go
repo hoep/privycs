@@ -230,7 +230,7 @@ func (w *CleanupWorker) runCleanup() {
 
 	totalRowsDeleted := 0
 
-	// Cleanup functions to call (26 total)
+	// Cleanup functions to call (30 total)
 	cleanupFunctions := []string{
 		// Peer Traffic (4)
 		"cleanup_peer_traffic_raw",
@@ -242,6 +242,11 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_wireguard_1min",
 		"cleanup_wireguard_5min",
 		"cleanup_wireguard_hourly",
+		// OpenVPN (4)
+		"cleanup_openvpn_traffic_timeseries",
+		"cleanup_openvpn_traffic_1min",
+		"cleanup_openvpn_traffic_5min",
+		"cleanup_openvpn_traffic_hourly",
 		// Network (4)
 		"cleanup_network_raw",
 		"cleanup_network_1min",
@@ -307,11 +312,15 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 		"cleanup_peer_traffic_1min":      true,
 		"cleanup_peer_traffic_5min":      true,
 		"cleanup_peer_traffic_hourly":    true,
-		"cleanup_wireguard_raw":          true,
-		"cleanup_wireguard_1min":         true,
-		"cleanup_wireguard_5min":         true,
-		"cleanup_wireguard_hourly":       true,
-		"cleanup_network_raw":            true,
+		"cleanup_wireguard_raw":             true,
+		"cleanup_wireguard_1min":            true,
+		"cleanup_wireguard_5min":            true,
+		"cleanup_wireguard_hourly":          true,
+		"cleanup_openvpn_traffic_timeseries": true,
+		"cleanup_openvpn_traffic_1min":       true,
+		"cleanup_openvpn_traffic_5min":       true,
+		"cleanup_openvpn_traffic_hourly":     true,
+		"cleanup_network_raw":               true,
 		"cleanup_network_1min":           true,
 		"cleanup_network_5min":           true,
 		"cleanup_network_hourly":         true,

@@ -267,6 +267,15 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/vpn/openvpn/interfaces/add',
+    name: 'AddOpenVPNInterface',
+    component: () => import('@/views/vpn/openvpn/AddOpenVPNInterface.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Add OpenVPN Interface'
+    }
+  },
+  {
     path: '/vpn/openvpn/interfaces/:id',
     name: 'OpenVPNInterfaceDetail',
     component: () => import('@/views/vpn/openvpn/OpenVPNInterfaceDetail.vue'),

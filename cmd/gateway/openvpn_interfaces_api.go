@@ -151,6 +151,15 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Validate Role+Mode combination before processing
+	if req.InterfaceRole != "" && req.InterfaceMode != "" {
+		if statusCode, errMsg := validateOpenVPNRoleModeCombination(req); statusCode != 0 {
+			log.Printf("ERROR: OpenVPN Role+Mode validation failed: %s", errMsg)
+			http.Error(w, errMsg, statusCode)
+			return
+		}
+	}
+
 	// Set defaults
 	if req.Protocol == "" {
 		req.Protocol = "udp"
@@ -160,6 +169,9 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	}
 	if req.InterfaceRole == "" {
 		req.InterfaceRole = "server"
+	}
+	if req.InterfaceMode == "" {
+		req.InterfaceMode = "server"
 	}
 
 	// Send command to agent to create interface configuration (async - don't wait for response)
@@ -172,6 +184,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			"interface_name": req.InterfaceName,
 			"interface_type": req.InterfaceType,
 			"interface_role": req.InterfaceRole,
+			"interface_mode": req.InterfaceMode,
 			"listen_port":    req.ListenPort,
 			"protocol":       req.Protocol,
 			"server_network": req.ServerNetwork,
@@ -249,6 +262,15 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Validate Role+Mode combination if both provided
+	if req.InterfaceRole != "" && req.InterfaceMode != "" {
+		if statusCode, errMsg := validateOpenVPNRoleModeCombination(req); statusCode != 0 {
+			log.Printf("ERROR: OpenVPN Role+Mode validation failed: %s", errMsg)
+			http.Error(w, errMsg, statusCode)
+			return
+		}
+	}
+
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	existing, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
@@ -273,6 +295,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"interface_name": existing.InterfaceName,
 				"interface_type": req.InterfaceType,
 				"interface_role": req.InterfaceRole,
+				"interface_mode": req.InterfaceMode,
 				"listen_port":    req.ListenPort,
 				"protocol":       req.Protocol,
 			},
@@ -459,4 +482,75 @@ func (g *Gateway) logOpenVPNControlEvent(agentID, interfaceName, eventType strin
 	if err != nil {
 		log.Printf("WARN: Failed to log OpenVPN control event: %v", err)
 	}
+}
+
+// validateOpenVPNRoleModeCombination validates OpenVPN interface role and mode combination
+// Returns HTTP status code and error message if validation fails, (0, "") if valid
+func validateOpenVPNRoleModeCombination(req OpenVPNInterfaceCreateRequest) (int, string) {
+	// Validate Role and Mode are provided together
+	if (req.InterfaceRole == "" && req.InterfaceMode != "") || (req.InterfaceRole != "" && req.InterfaceMode == "") {
+		return http.StatusBadRequest, "both interface_role and interface_mode must be provided together, or neither"
+	}
+
+	// If neither Role nor Mode provided, use legacy InterfaceType (backward compatibility)
+	if req.InterfaceRole == "" && req.InterfaceMode == "" {
+		// Legacy validation: ensure InterfaceType is valid
+		validTypes := []string{"server", "client", "p2p"}
+		isValid := false
+		for _, t := range validTypes {
+			if req.InterfaceType == t {
+				isValid = true
+				break
+			}
+		}
+		if !isValid {
+			return http.StatusBadRequest, "invalid interface_type: must be server, client, or p2p"
+		}
+		return 0, ""
+	}
+
+	// Validate Role
+	validRoles := []string{"server", "client", "routing", "overlay", "overlay_providers", "overlay_clients"}
+	isValidRole := false
+	for _, role := range validRoles {
+		if req.InterfaceRole == role {
+			isValidRole = true
+			break
+		}
+	}
+	if !isValidRole {
+		return http.StatusBadRequest, "invalid interface_role: must be server, client, routing, overlay, overlay_providers, or overlay_clients"
+	}
+
+	// Validate Mode
+	validModes := []string{"server", "client", "hybrid"}
+	isValidMode := false
+	for _, mode := range validModes {
+		if req.InterfaceMode == mode {
+			isValidMode = true
+			break
+		}
+	}
+	if !isValidMode {
+		return http.StatusBadRequest, "invalid interface_mode: must be server, client, or hybrid"
+	}
+
+	// Validate Mode consistency with configuration
+	// server mode: must have listen_port, no endpoints
+	// client mode: must have endpoints, typically no listen_port
+	// hybrid mode: must have both listen_port and endpoints
+	if req.InterfaceMode == "server" {
+		if req.ListenPort <= 0 {
+			return http.StatusBadRequest, "server mode requires a valid listen_port"
+		}
+	} else if req.InterfaceMode == "client" {
+		// Client mode typically doesn't require listen_port for OpenVPN
+		// This is different from WireGuard where clients might still listen
+	} else if req.InterfaceMode == "hybrid" {
+		if req.ListenPort <= 0 {
+			return http.StatusBadRequest, "hybrid mode requires a valid listen_port"
+		}
+	}
+
+	return 0, ""
 }
