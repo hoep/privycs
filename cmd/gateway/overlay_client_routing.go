@@ -715,15 +715,6 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 ) ([]PeerBypassNetworkEntry, error) {
 	db := m.getDB()
 
-	var serverNetworks sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT server_networks FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&serverNetworks)
-
-	if err != nil {
-		return nil, err
-	}
-
 	// Build a map of CIDR -> network name from networks table
 	networkNames := make(map[string]string)
 	rows, err := db.QueryContext(ctx, `SELECT network_cidr, network_name FROM networks`)
@@ -738,20 +729,63 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	}
 
 	var networks []PeerBypassNetworkEntry
-	if serverNetworks.Valid && serverNetworks.String != "" {
-		// Parse comma-separated networks
-		for _, network := range strings.Split(serverNetworks.String, ",") {
-			network = strings.TrimSpace(network)
-			if network != "" {
-				entry := PeerBypassNetworkEntry{
-					Network: network,
-					Enabled: true,
+
+	// First try to read from peer_bypass_networks table (new implementation)
+	networkRows, err := db.QueryContext(ctx, `
+		SELECT network, enabled
+		FROM peer_bypass_networks
+		WHERE peer_id = $1
+		ORDER BY priority DESC, network ASC
+	`, peerID)
+
+	if err == nil {
+		defer networkRows.Close()
+		for networkRows.Next() {
+			var network string
+			var enabled bool
+
+			if err := networkRows.Scan(&network, &enabled); err != nil {
+				continue
+			}
+
+			entry := PeerBypassNetworkEntry{
+				Network: network,
+				Enabled: enabled,
+			}
+			// Look up network name
+			if name, ok := networkNames[network]; ok {
+				entry.NetworkName = name
+			}
+			networks = append(networks, entry)
+		}
+	}
+
+	// If no networks found in peer_bypass_networks table, fall back to server_networks field (old implementation)
+	if len(networks) == 0 {
+		var serverNetworks sql.NullString
+		err := db.QueryRowContext(ctx, `
+			SELECT server_networks FROM wireguard_peers WHERE id = $1
+		`, peerID).Scan(&serverNetworks)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if serverNetworks.Valid && serverNetworks.String != "" {
+			// Parse comma-separated networks
+			for _, network := range strings.Split(serverNetworks.String, ",") {
+				network = strings.TrimSpace(network)
+				if network != "" {
+					entry := PeerBypassNetworkEntry{
+						Network: network,
+						Enabled: true,
+					}
+					// Look up network name
+					if name, ok := networkNames[network]; ok {
+						entry.NetworkName = name
+					}
+					networks = append(networks, entry)
 				}
-				// Look up network name
-				if name, ok := networkNames[network]; ok {
-					entry.NetworkName = name
-				}
-				networks = append(networks, entry)
 			}
 		}
 	}

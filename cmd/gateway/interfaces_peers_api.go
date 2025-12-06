@@ -53,6 +53,11 @@ type AddPeerRequest struct {
 	ProviderCountryCode string `json:"provider_country_code,omitempty"`
 	ProviderCity        string `json:"provider_city,omitempty"`
 	OverlayAutostart    *bool  `json:"overlay_autostart,omitempty"` // Auto-start namespace on boot
+	// VPN Exit Networks fields (for overlay_clients interfaces)
+	BypassNetworks     string `json:"bypass_networks,omitempty"`      // Comma-separated CIDRs to bypass VPN
+	RoutingPolicy      string `json:"routing_policy,omitempty"`       // manual, geo, lowest_latency, round_robin
+	RoundRobinRegion   string `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
+	RoundRobinInterval int    `json:"round_robin_interval,omitempty"` // Interval in seconds for round_robin rotation
 }
 
 // AddPeerWebSocketPayload represents the WebSocket command payload for agent
@@ -290,8 +295,8 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 			interface_id, peer_name, peer_type, public_key, private_key_encrypted, wg_interface_ip,
 			allowed_ips, server_networks, peer_networks, endpoint,
 			persistent_keepalive, preshared_key_encrypted, user_id,
-			provider_country_code, provider_city, overlay_autostart, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), NOW())
+			provider_country_code, provider_city, overlay_autostart, routing_policy, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW(), NOW())
 		RETURNING id
 	`
 
@@ -393,6 +398,12 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		overlayAutostart = *req.OverlayAutostart
 	}
 
+	// Handle routing_policy - use NULL if empty
+	var routingPolicy interface{}
+	if req.RoutingPolicy != "" {
+		routingPolicy = req.RoutingPolicy
+	}
+
 	var peerID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, query,
 		interfaceID,
@@ -411,10 +422,50 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		providerCountryCode,
 		providerCity,
 		overlayAutostart,
+		routingPolicy,
 	).Scan(&peerID)
 
 	if err != nil {
 		return 0, err
+	}
+
+	// Insert bypass networks if provided (for overlay_clients interfaces)
+	if req.BypassNetworks != "" {
+		networks := strings.Split(req.BypassNetworks, ",")
+		for _, network := range networks {
+			network = strings.TrimSpace(network)
+			if network == "" {
+				continue
+			}
+			_, err := g.dbManager.GetDB().ExecContext(ctx,
+				`INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority) VALUES ($1, $2, true, 100)
+				 ON CONFLICT (peer_id, network) DO NOTHING`,
+				peerID, network)
+			if err != nil {
+				log.Printf("[ERROR] Failed to insert bypass network %s for peer %d: %v", network, peerID, err)
+			}
+		}
+	}
+
+	// Insert peer routing rule if routing policy provided (for overlay_clients interfaces)
+	if req.RoutingPolicy != "" {
+		var roundRobinRegion, roundRobinInterval interface{}
+		if req.RoundRobinRegion != "" {
+			roundRobinRegion = req.RoundRobinRegion
+		}
+		if req.RoundRobinInterval > 0 {
+			roundRobinInterval = req.RoundRobinInterval
+		}
+
+		_, err := g.dbManager.GetDB().ExecContext(ctx,
+			`INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_policy, round_robin_region, round_robin_interval_seconds, enabled)
+			 VALUES ($1, $2, $3, $4, $5, true)
+			 ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+			 DO UPDATE SET routing_policy = EXCLUDED.routing_policy, round_robin_region = EXCLUDED.round_robin_region, round_robin_interval_seconds = EXCLUDED.round_robin_interval_seconds`,
+			interfaceID, peerID, req.RoutingPolicy, roundRobinRegion, roundRobinInterval)
+		if err != nil {
+			log.Printf("[ERROR] Failed to insert peer routing rule for peer %d: %v", peerID, err)
+		}
 	}
 
 	return peerID, nil
