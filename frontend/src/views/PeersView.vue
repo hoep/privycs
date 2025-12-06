@@ -1243,7 +1243,7 @@
                     <input
                       v-model="formData.peer_name"
                       type="text"
-                      :maxlength="20"
+                      :maxlength="isProviderInterface ? 20 : 255"
                       :class="[
                         'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
                         !peerNameValidation.valid
@@ -1253,9 +1253,9 @@
                       ]"
                       placeholder="John's Laptop"
                     />
-                    <!-- Byte counter -->
+                    <!-- Byte counter (only for overlay_providers interfaces) -->
                     <span
-                      v-if="formData.peer_name"
+                      v-if="formData.peer_name && isProviderInterface"
                       :class="[
                         'absolute right-2 top-1/2 -translate-y-1/2 text-xs',
                         peerNameByteCount > 15 ? 'text-red-500' : peerNameByteCount > 12 ? 'text-yellow-500' : 'text-text-tertiary'
@@ -1268,8 +1268,11 @@
                   <p v-if="!peerNameValidation.valid" class="mt-1 text-xs text-red-500">
                     {{ peerNameValidation.error }}
                   </p>
+                  <p v-else-if="isProviderInterface" class="mt-1 text-xs text-text-tertiary">
+                    Max 15 bytes (special chars like umlauts count as 2 bytes) - required for namespace interface names
+                  </p>
                   <p v-else class="mt-1 text-xs text-text-tertiary">
-                    Max 15 bytes (special chars like umlauts count as 2 bytes)
+                    Friendly name for this peer (no strict format required)
                   </p>
                 </div>
 
@@ -2196,7 +2199,11 @@ const formData = ref({
   persistent_keepalive: 0,
   preshared_key: '',
   user_id: '',
-  overlay_autostart: true
+  overlay_autostart: true,
+  bypass_networks: '',
+  routing_policy: null,
+  round_robin_region: null,
+  round_robin_interval: null
 })
 
 // Peer name validation constants
@@ -2207,12 +2214,24 @@ const PEER_NAME_FORBIDDEN_CHARS = /[\/\s\0]/  // slash, whitespace, null byte
 const PEER_NAME_FORBIDDEN_START = /^[0-9]/     // should not start with digit
 
 // Computed: Peer name validation
+// CRITICAL: Strict validation only applies to overlay_providers interfaces
+// because the peer name becomes the namespace interface name (ns-XX-YYY)
+// For all other interface types (server, routing, overlay_clients), peer name is just a label
 const peerNameValidation = computed(() => {
   const name = formData.value.peer_name
   if (!name || name.trim() === '') {
     return { valid: true, error: '' }  // Optional field
   }
 
+  // Only apply strict validation for overlay_providers interfaces
+  const isOverlayProvider = isProviderInterface.value
+
+  if (!isOverlayProvider) {
+    // For non-overlay-provider interfaces, peer name is just a label - no strict validation needed
+    return { valid: true, error: '' }
+  }
+
+  // STRICT VALIDATION for overlay_providers interfaces (namespace creation)
   // Check for forbidden characters
   if (PEER_NAME_FORBIDDEN_CHARS.test(name)) {
     return { valid: false, error: 'Name cannot contain / (slash), spaces or special characters' }
@@ -2863,7 +2882,12 @@ const openAddModal = () => {
     provider_country_code: '',
     provider_city: '',
     provider_private_key: '',  // Private key from VPN provider .conf file
-    overlay_autostart: true    // Auto-start namespace on boot (for overlay_providers)
+    overlay_autostart: true,   // Auto-start namespace on boot (for overlay_providers)
+    // VPN Exit Networks fields (for overlay_clients)
+    bypass_networks: '',
+    routing_policy: null,
+    round_robin_region: null,
+    round_robin_interval: null
   }
 
   modalOpen.value = true
@@ -3147,6 +3171,20 @@ const applyTemplate = (template: any) => {
   if (template.peer_networks && template.peer_networks.length > 0) {
     formData.value.peer_networks = template.peer_networks.join(', ')
   }
+
+  // Apply VPN Exit Networks fields (for overlay_clients templates)
+  if (template.bypass_networks && template.bypass_networks.length > 0) {
+    formData.value.bypass_networks = template.bypass_networks.join(', ')
+  }
+  if (template.routing_policy) {
+    formData.value.routing_policy = template.routing_policy
+  }
+  if (template.round_robin_region) {
+    formData.value.round_robin_region = template.round_robin_region
+  }
+  if (template.round_robin_interval) {
+    formData.value.round_robin_interval = template.round_robin_interval
+  }
 }
 
 // Clear template selection
@@ -3158,6 +3196,10 @@ const clearTemplate = () => {
   formData.value.server_networks = ''
   formData.value.peer_networks = ''
   formData.value.persistent_keepalive = 0
+  formData.value.bypass_networks = ''
+  formData.value.routing_policy = null
+  formData.value.round_robin_region = null
+  formData.value.round_robin_interval = null
 }
 
 // Watch for interface selection changes
@@ -3429,6 +3471,20 @@ const savePeer = async () => {
       endpoint: formData.value.endpoint?.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       user_id: formData.value.user_id || null
+    }
+
+    // Add VPN Exit Networks fields (for overlay_clients peers)
+    if (formData.value.bypass_networks) {
+      peerData.bypass_networks = formData.value.bypass_networks.trim()
+    }
+    if (formData.value.routing_policy) {
+      peerData.routing_policy = formData.value.routing_policy
+    }
+    if (formData.value.round_robin_region) {
+      peerData.round_robin_region = formData.value.round_robin_region
+    }
+    if (formData.value.round_robin_interval) {
+      peerData.round_robin_interval = formData.value.round_robin_interval
     }
 
     // Add VPN Provider specific fields if this is a provider interface

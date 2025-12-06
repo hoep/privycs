@@ -129,9 +129,10 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 	log.Printf("Bulk peer operation completed (interface_id=%d, type=%s, total=%d, success=%d, failed=%d, duration=%dms)",
 		interfaceID, request.Type, result.TotalCount, result.SuccessCount, result.FailureCount, result.DurationMs)
 
-	// For remove operations, cleanup namespaces via WebSocket command to agent
+	// For remove operations, cleanup namespaces and remove peers from WireGuard config via WebSocket command to agent
 	if request.Type == usecases.BulkPeerOperationRemove && len(peersToDelete) > 0 {
 		g.cleanupNamespacesViaAgent(ctx, db, interfaceID, peersToDelete)
+		g.removePeersFromWireGuardConfig(ctx, db, interfaceID, request.Peers)
 	}
 
 	// Return result
@@ -315,5 +316,77 @@ func (g *Gateway) cleanupOverlayInterface(peerName string) {
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected > 0 {
 		log.Printf("[BULK] Deleted overlay interface entry for %s", peerName)
+	}
+}
+
+// removePeersFromWireGuardConfig sends delete_peer commands to agent to remove peers from WireGuard config
+func (g *Gateway) removePeersFromWireGuardConfig(ctx context.Context, db interface{}, interfaceID int, peers []usecases.PeerOperationItem) {
+	// Get agent ID and interface name
+	type querier interface {
+		QueryRowContext(ctx context.Context, query string, args ...interface{}) interface {
+			Scan(dest ...interface{}) error
+		}
+	}
+
+	dbQuery, ok := db.(querier)
+	if !ok {
+		log.Printf("[BULK] Failed to get database querier for peer removal")
+		return
+	}
+
+	var agentID, interfaceName string
+	err := dbQuery.QueryRowContext(ctx, `SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&agentID, &interfaceName)
+	if err != nil {
+		log.Printf("[BULK] Failed to get agent ID and interface name for interface %d: %v", interfaceID, err)
+		return
+	}
+
+	if agentID == "" {
+		log.Printf("[BULK] No agent ID found for interface %d", interfaceID)
+		return
+	}
+
+	// Get agent connection
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists || agent == nil {
+		log.Printf("[BULK] Agent %s not connected", agentID)
+		return
+	}
+
+	// For each peer, get public key and send delete_peer command
+	for _, peer := range peers {
+		if peer.ID == nil {
+			continue
+		}
+
+		var publicKey string
+		err := dbQuery.QueryRowContext(ctx, `SELECT public_key FROM wireguard_peers WHERE id = $1`, *peer.ID).Scan(&publicKey)
+		if err != nil {
+			log.Printf("[BULK] Failed to get public key for peer %d: %v", *peer.ID, err)
+			continue
+		}
+
+		// Send delete_peer command via WebSocket
+		message := GatewayMessage{
+			Type: "command",
+			Data: map[string]interface{}{
+				"command": "delete_peer",
+				"args": map[string]interface{}{
+					"interface":  interfaceName,
+					"public_key": publicKey,
+					"peer_id":    *peer.ID,
+				},
+			},
+			RequestID: generateRequestID(),
+		}
+
+		if err := agent.SendMessage(message); err != nil {
+			log.Printf("[BULK] Failed to send delete_peer command for peer %d to agent %s: %v", *peer.ID, agentID, err)
+		} else {
+			log.Printf("[BULK] Sent delete_peer command for peer %d (public_key=%s) to agent %s", *peer.ID, publicKey[:12], agentID)
+		}
 	}
 }
