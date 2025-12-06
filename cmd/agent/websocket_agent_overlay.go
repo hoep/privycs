@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -204,7 +205,9 @@ func (w *WebSocketAgent) generatePeerSection(
 	}
 
 	if endpoint, ok := provider["endpoint"].(string); ok {
-		sb.WriteString(fmt.Sprintf("%sEndpoint = %s\n", prefix, endpoint))
+		// Resolve DNS hostname to IP if endpoint contains hostname
+		resolvedEndpoint := w.resolveEndpointToIP(endpoint)
+		sb.WriteString(fmt.Sprintf("%sEndpoint = %s\n", prefix, resolvedEndpoint))
 	}
 
 	if allowedIPs, ok := provider["allowed_ips"].(string); ok {
@@ -478,4 +481,56 @@ func (w *WebSocketAgent) syncWireGuardConfig(interfaceName string) error {
 
 	logger.Info("Synced WireGuard config for %s", interfaceName)
 	return nil
+}
+
+// resolveEndpointToIP resolves DNS hostname in endpoint to IP address
+// Endpoint format: "hostname:port" or "ip:port"
+// Returns: "ip:port" (hostname resolved to IP, or original if already IP)
+func (w *WebSocketAgent) resolveEndpointToIP(endpoint string) string {
+	// Split endpoint into host and port
+	colonIdx := strings.LastIndex(endpoint, ":")
+	if colonIdx == -1 {
+		logger.Info("Endpoint has no port, returning as-is: %s", endpoint)
+		return endpoint
+	}
+
+	host := endpoint[:colonIdx]
+	port := endpoint[colonIdx+1:]
+
+	// Check if host is already an IP address
+	if net.ParseIP(host) != nil {
+		logger.Info("Endpoint already contains IP address: %s", endpoint)
+		return endpoint
+	}
+
+	// Resolve hostname to IP
+	logger.Info("Resolving DNS hostname: %s", host)
+	ips, err := net.LookupIP(host)
+	if err != nil {
+		logger.Info("DNS resolution failed for %s, using hostname: %v", host, err)
+		return endpoint // Return original endpoint on failure
+	}
+
+	if len(ips) == 0 {
+		logger.Info("No IP addresses found for %s, using hostname", host)
+		return endpoint
+	}
+
+	// Use first IPv4 address found
+	var resolvedIP string
+	for _, ip := range ips {
+		if ip.To4() != nil {
+			resolvedIP = ip.String()
+			break
+		}
+	}
+
+	// If no IPv4 found, use first IP (might be IPv6)
+	if resolvedIP == "" {
+		resolvedIP = ips[0].String()
+	}
+
+	resolvedEndpoint := fmt.Sprintf("%s:%s", resolvedIP, port)
+	logger.Info("Resolved endpoint: %s -> %s", endpoint, resolvedEndpoint)
+	return resolvedEndpoint
 }
