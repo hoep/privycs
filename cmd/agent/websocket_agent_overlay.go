@@ -251,6 +251,12 @@ func (w *WebSocketAgent) writeOverlayConfig(interfaceName, config string) error 
 		return fmt.Errorf("write file failed: %w", err)
 	}
 
+	// Set ownership to root:root (UID=0, GID=0)
+	// WireGuard configs must be owned by root for security
+	if err := os.Chown(configPath, 0, 0); err != nil {
+		return fmt.Errorf("failed to set config ownership to root: %w", err)
+	}
+
 	logger.Info("Wrote overlay config to %s", configPath)
 	return nil
 }

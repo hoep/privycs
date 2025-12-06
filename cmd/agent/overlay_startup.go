@@ -329,6 +329,12 @@ func (m *OverlayStartupManager) ActivateNamespace(ctx context.Context, peerName 
 		return fmt.Errorf("failed to write config: %w", err)
 	}
 
+	// Set ownership to root:root (UID=0, GID=0)
+	// WireGuard configs must be owned by root for security
+	if err := os.Chown(configPath, 0, 0); err != nil {
+		return fmt.Errorf("failed to set config ownership to root: %w", err)
+	}
+
 	// Create state entry
 	entry := &OverlayNamespaceEntry{
 		PeerName:    peerName,

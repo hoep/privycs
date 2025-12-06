@@ -297,6 +297,13 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 		if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
 		}
+
+		// Set ownership to root:root (UID=0, GID=0)
+		// WireGuard configs must be owned by root for security
+		if err := os.Chown(configPath, 0, 0); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to set config ownership to root: %v", err)}
+		}
+
 		logger.Info("Wrote WireGuard config to %s", configPath)
 	}
 
@@ -590,6 +597,12 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 		}
 		if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
+		}
+
+		// Set ownership to root:root (UID=0, GID=0)
+		// WireGuard configs must be owned by root for security
+		if err := os.Chown(configPath, 0, 0); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to set config ownership to root: %v", err)}
 		}
 
 		// Create namespace

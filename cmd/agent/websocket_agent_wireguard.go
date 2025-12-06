@@ -100,11 +100,20 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 	cleanupCmd := exec.Command("ip", "link", "delete", interfaceName)
 	_ = cleanupCmd.Run() // Ignore errors - interface might not exist
 
-	// Write new config
+	// Write new config with correct permissions (0600, root:root)
 	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to write config: %v", err),
+		}
+	}
+
+	// Set ownership to root:root (UID=0, GID=0)
+	// WireGuard configs must be owned by root for security
+	if err := os.Chown(configPath, 0, 0); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to set config ownership to root: %v", err),
 		}
 	}
 
