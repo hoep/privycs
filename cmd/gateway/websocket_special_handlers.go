@@ -312,6 +312,26 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 				g.LogPeerDeleted(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), cmd.PublicKey[:12], cmd.InterfaceName)
 			}
 
+		case "delete_overlay":
+			// TWO-PHASE COMMIT PHASE 2: Agent successfully deleted namespace and cleaned up resources
+			// NOW complete deletion by removing overlay provider peer from database
+			_, err := g.dbManager.GetDB().Exec(`
+				DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
+			`, cmd.PeerID)
+
+			if err != nil {
+				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Cannot delete overlay provider peer %d from database after agent success: %v",
+					cmd.PeerID, err)
+			} else {
+				log.Printf("[INFO] gateway: PHASE 2 COMPLETE - Overlay provider peer %d deleted from database after agent namespace cleanup confirmation",
+					cmd.PeerID)
+				log.Printf("[INFO] gateway: OVERLAY_PEER_DELETED | peer_id=%d, interface=%s, agent=%s, user=%s",
+					cmd.PeerID, cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
+
+				// Log to system activity
+				g.LogPeerDeleted(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), "overlay-provider", cmd.InterfaceName)
+			}
+
 		case "add":
 			// Agent successfully added peer to config file
 			// Confirm in_config_file=true (was set optimistically, now confirmed)
@@ -356,6 +376,23 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			} else {
 				log.Printf("[INFO] gateway: Rollback successful - peer %d pending_deletion reverted to false",
 					cmd.PeerID)
+			}
+
+		case "delete_overlay":
+			// TWO-PHASE COMMIT ROLLBACK: Agent failed to cleanup namespace
+			// Revert pending_deletion flag to restore overlay provider peer
+			_, err := g.dbManager.GetDB().Exec(`
+				UPDATE wireguard_peers
+				SET pending_deletion = false, is_active = true
+				WHERE id = $1
+			`, cmd.PeerID)
+
+			if err != nil {
+				log.Printf("[CRITICAL] gateway: Failed to rollback pending_deletion for overlay provider peer %d: %v - MANUAL INTERVENTION REQUIRED",
+					cmd.PeerID, err)
+			} else {
+				log.Printf("[INFO] gateway: Rollback successful - overlay provider peer %d pending_deletion reverted to false, namespace cleanup failed: %s",
+					cmd.PeerID, errorMsg)
 			}
 
 		case "add":

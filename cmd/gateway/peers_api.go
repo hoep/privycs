@@ -409,30 +409,104 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 
 	// Special handling for overlay_providers peers
 	// These peers don't have entries in the interface config file - they run in namespaces
+	// CRITICAL: Use TWO-PHASE deletion just like regular peers
 	if interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
-		log.Printf("[INFO] Deleting overlay provider peer %d (%s)", peerID, peerName.String)
+		log.Printf("[INFO] Starting TWO-PHASE deletion for overlay provider peer %d (%s)", peerID, peerName.String)
 
-		// Always try to deactivate namespace and cleanup resources, even if network_namespace is NULL
-		// This ensures config files and namespaces are cleaned up
-		log.Printf("[INFO] Deactivating resources for peer %d (%s)", peerID, peerName.String)
-		nsManager := NewOverlayNamespaceManager(g.dbManager.GetDB, g)
-		if err := nsManager.DeactivatePeerNamespace(r.Context(), peerID, interfaceID); err != nil {
-			log.Printf("[WARN] Failed to deactivate namespace for peer %d: %v (continuing with deletion)", peerID, err)
-		}
-
-		// Delete peer from database
-		_, err = db.Exec(`DELETE FROM wireguard_peers WHERE id = $1`, peerID)
+		// PHASE 1: Mark peer for deletion (soft delete) - DO NOT DELETE YET
+		_, err = db.Exec(`
+			UPDATE wireguard_peers
+			SET pending_deletion = true, is_active = false
+			WHERE id = $1
+		`, peerID)
 		if err != nil {
-			log.Printf("[ERROR] Failed to delete overlay provider peer %d: %v", peerID, err)
-			http.Error(w, "Failed to delete peer", http.StatusInternalServerError)
+			log.Printf("[ERROR] Failed to mark overlay provider peer %d for deletion: %v", peerID, err)
+			http.Error(w, "Failed to mark peer for deletion", http.StatusInternalServerError)
 			return
 		}
 
-		log.Printf("[INFO] Successfully deleted overlay provider peer %d", peerID)
+		log.Printf("[INFO] PHASE 1: Overlay provider peer %d marked pending_deletion=true", peerID)
+
+		// PHASE 2: Send namespace cleanup command to agent via WebSocket
+		// The agent will delete namespace and respond with success
+		// Database deletion happens in handlePeerCommandResponse ONLY after agent confirms success
+		log.Printf("[INFO] PHASE 2: Sending delete_overlay_namespace command to agent for peer %d", peerID)
+
+		g.agentsMutex.RLock()
+		agent, exists := g.agents[agentID]
+		g.agentsMutex.RUnlock()
+
+		if !exists {
+			// Agent offline - revert pending_deletion flag
+			log.Printf("[ERROR] Agent %s not connected - reverting pending_deletion for overlay peer %d", agentID, peerID)
+			_, _ = db.Exec(`UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, peerID)
+			http.Error(w, "Agent not connected - cannot cleanup namespace", http.StatusServiceUnavailable)
+			return
+		}
+
+		// Create command context for tracking
+		requestID := generateRequestID()
+		cmdContext := &PeerCommandContext{
+			RequestID:     requestID,
+			PeerID:        peerID,
+			InterfaceID:   interfaceID,
+			InterfaceName: interfaceName,
+			PublicKey:     publicKey,
+			AgentID:       agentID,
+			CommandType:   "delete_overlay",
+			UserEmail:     userEmail.(string),
+			SentAt:        time.Now(),
+		}
+
+		// Register command for response tracking
+		g.peerCommandsMutex.Lock()
+		if g.peerCommands == nil {
+			g.peerCommands = make(map[string]*PeerCommandContext)
+		}
+		g.peerCommands[requestID] = cmdContext
+		g.peerCommandsMutex.Unlock()
+
+		// Determine namespace name from peer_name or network_namespace field
+		namespaceName := ""
+		if peerName.Valid && peerName.String != "" {
+			namespaceName = fmt.Sprintf("ns-%s", peerName.String)
+		} else if networkNamespace.Valid && networkNamespace.String != "" {
+			namespaceName = networkNamespace.String
+		}
+
+		// Send command to agent
+		message := GatewayMessage{
+			Type: "command",
+			Data: map[string]interface{}{
+				"command": "delete_overlay_namespace",
+				"args": map[string]interface{}{
+					"peer_id":   peerID,
+					"namespace": namespaceName,
+				},
+			},
+			RequestID: requestID,
+		}
+
+		if err := agent.SendMessage(message); err != nil {
+			// Revert pending_deletion flag
+			log.Printf("[ERROR] Failed to send delete_overlay_namespace to agent %s: %v - reverting pending_deletion", agentID, err)
+			_, _ = db.Exec(`UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, peerID)
+
+			// Remove from tracking
+			g.peerCommandsMutex.Lock()
+			delete(g.peerCommands, requestID)
+			g.peerCommandsMutex.Unlock()
+
+			http.Error(w, fmt.Sprintf("Failed to send cleanup command to agent: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		log.Printf("[INFO] Sent delete_overlay_namespace command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
+
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": true,
-			"message": "Overlay provider peer deleted successfully",
+			"message": "Overlay provider peer deletion initiated - waiting for agent confirmation",
 			"peer_id": peerID,
 		})
 		return
