@@ -92,6 +92,8 @@ type Gateway struct {
 	// Batching for high-load scenarios
 	peerEventBatcher *PeerEventBatcher // Peer connection state events
 	metricsBatcher   *MetricsBatcher   // All metrics (network, system, VPN, health)
+	// Round-Robin Rotation Worker
+	roundRobinWorker *RoundRobinRotationWorker
 }
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response

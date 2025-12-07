@@ -149,6 +149,9 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.removeOverlayClientRoutingCommand(args)
 	case "get_overlay_client_routing_status":
 		return w.getOverlayClientRoutingStatusCommand(args)
+	// Round-Robin Rotation Command (automatic exit rotation for round-robin policy)
+	case "rotate_round_robin_exit":
+		return w.rotateRoundRobinExitCommand(args)
 	// OpenVPN Interface Management Commands (Phase 4.1)
 	case "openvpn_create_interface":
 		return w.createOpenVPNInterfaceCommand(args)

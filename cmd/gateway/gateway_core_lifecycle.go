@@ -70,6 +70,12 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 // Stop gracefully stops the gateway
 func (g *Gateway) Stop() error {
 
+	// Stop Round-Robin Rotation Worker
+	if g.roundRobinWorker != nil {
+		g.roundRobinWorker.Stop()
+		log.Printf("Round-Robin rotation worker stopped")
+	}
+
 	// Close all agent connections
 	g.agentsMutex.Lock()
 	for _, agent := range g.agents {
@@ -117,6 +123,12 @@ func (g *Gateway) startHTTPServer(handler http.Handler) error {
 	// Start LatencyMonitor for network latency monitoring
 	if err := g.latencyMonitor.Start(); err != nil {
 		log.Printf("Warning: Failed to start LatencyMonitor: %v", err)
+	}
+
+	// Start Round-Robin Rotation Worker for automatic exit rotation
+	if g.roundRobinWorker != nil {
+		g.roundRobinWorker.Start()
+		log.Printf("Round-Robin rotation worker started")
 	}
 
 	// Start HTTP server

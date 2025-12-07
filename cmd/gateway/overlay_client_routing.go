@@ -420,7 +420,7 @@ func (m *OverlayClientRoutingManager) getExitsInRegion(
 		WHERE i.id = $1
 		  AND r.region_code = $2
 		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
+		  AND p.health_status = 'healthy'
 		ORDER BY p.latency_ms ASC NULLS LAST
 	`, providerInterfaceID, regionCode)
 

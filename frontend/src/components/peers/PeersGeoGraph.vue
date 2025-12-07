@@ -99,6 +99,48 @@ const interfaceColors = {
   unknown: '#6b7280'           // gray-500
 }
 
+// Status colors
+const statusColors = {
+  disconnected: '#ef4444',  // red-500 - for disconnected peers
+  unhealthy: '#f97316'      // orange-500 - for unhealthy peers
+}
+
+// Helper function to mix two hex colors (50/50 blend)
+const mixColors = (color1, color2) => {
+  const r1 = parseInt(color1.substring(1, 3), 16)
+  const g1 = parseInt(color1.substring(3, 5), 16)
+  const b1 = parseInt(color1.substring(5, 7), 16)
+  const r2 = parseInt(color2.substring(1, 3), 16)
+  const g2 = parseInt(color2.substring(3, 5), 16)
+  const b2 = parseInt(color2.substring(5, 7), 16)
+
+  const r = Math.round((r1 + r2) / 2).toString(16).padStart(2, '0')
+  const g = Math.round((g1 + g2) / 2).toString(16).padStart(2, '0')
+  const b = Math.round((b1 + b2) / 2).toString(16).padStart(2, '0')
+
+  return `#${r}${g}${b}`
+}
+
+// Helper function to get peer color based on connection and health status
+const getPeerColor = (peer, opacity = 'DD') => {
+  if (!peer.is_connected) {
+    // Disconnected: RED
+    return statusColors.disconnected + opacity
+  }
+
+  const role = peer.interface_role || peer.interface_type || 'unknown'
+  const baseColor = interfaceColors[role] || interfaceColors.unknown
+
+  if (peer.health_status === 'unhealthy') {
+    // Unhealthy but connected: 50% Interface color + 50% Red
+    const mixedColor = mixColors(baseColor, statusColors.disconnected)
+    return mixedColor + opacity
+  }
+
+  // Healthy and connected: Full Interface color
+  return baseColor + opacity
+}
+
 const fetchGeoData = async () => {
   try {
     loading.value = true
@@ -366,9 +408,28 @@ const renderChart = (graphData) => {
     if (sourceNode && targetNode && sourceNode.value && targetNode.value) {
       // Draw lines from interface to peer
       if (sourceNode.type === 'interface' && targetNode.type === 'peer') {
-        // Get interface color for the line
-        const role = sourceNode.interface_role || sourceNode.interface_type || 'unknown'
-        const baseColor = interfaceColors[role] || interfaceColors.unknown
+        // Get line color based on peer status
+        let lineColor
+        let lineWidth
+        let lineOpacity
+
+        if (!targetNode.is_connected) {
+          // Disconnected: RED
+          lineColor = statusColors.disconnected
+          lineWidth = 1.5
+          lineOpacity = 0.6
+        } else if (targetNode.health_status === 'unhealthy') {
+          // Unhealthy: ORANGE
+          lineColor = statusColors.unhealthy
+          lineWidth = 2.5
+          lineOpacity = 0.7
+        } else {
+          // Healthy: Interface color
+          const role = sourceNode.interface_role || sourceNode.interface_type || 'unknown'
+          lineColor = interfaceColors[role] || interfaceColors.unknown
+          lineWidth = 2.5
+          lineOpacity = 0.8
+        }
 
         const lineData = {
           coords: [
@@ -376,10 +437,10 @@ const renderChart = (graphData) => {
             [targetNode.value[0], targetNode.value[1]]
           ],
           lineStyle: {
-            color: targetNode.is_connected ? baseColor : 'rgba(156, 163, 175, 0.4)',
-            width: targetNode.is_connected ? 2.5 : 1.5,
+            color: lineColor,
+            width: lineWidth,
             curveness: 0.2,
-            opacity: targetNode.is_connected ? 0.8 : 0.5
+            opacity: lineOpacity
           }
         }
 
@@ -543,9 +604,21 @@ const renderChart = (graphData) => {
           // List all peers
           html += `<div style="margin-top: 10px; max-height: 300px; overflow-y: auto;">`
           peers.forEach((peer, idx) => {
-            const statusColor = peer.is_connected ? '#10b981' : '#ef4444'
-            const statusIcon = peer.is_connected ? '●' : '○'
-            const statusText = peer.is_connected ? 'Connected' : 'Disconnected'
+            // Get status color based on connection and health
+            let statusColor, statusIcon, statusText
+            if (!peer.is_connected) {
+              statusColor = statusColors.disconnected
+              statusIcon = '●'
+              statusText = 'Disconnected'
+            } else if (peer.health_status === 'unhealthy') {
+              statusColor = statusColors.unhealthy
+              statusIcon = '●'
+              statusText = 'Connected (Unhealthy)'
+            } else {
+              statusColor = '#10b981' // green
+              statusIcon = '●'
+              statusText = 'Connected (Healthy)'
+            }
 
             html += `<div style="margin-bottom: 8px; padding: 10px; background: ${cardBg}; border-radius: 6px; border-left: 3px solid ${statusColor};">
               <div style="font-weight: 600; font-size: 13px; color: ${textColor}; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
@@ -610,9 +683,21 @@ const renderChart = (graphData) => {
         }
 
         if (node.type === 'peer' && node.is_connected !== undefined) {
-          const status = node.is_connected ? 'Connected' : 'Disconnected'
-          const color = node.is_connected ? '#10b981' : '#ef4444'
-          const icon = node.is_connected ? '●' : '○'
+          // Get status color based on connection and health
+          let status, color, icon
+          if (!node.is_connected) {
+            status = 'Disconnected'
+            color = statusColors.disconnected
+            icon = '●'
+          } else if (node.health_status === 'unhealthy') {
+            status = 'Connected (Unhealthy)'
+            color = statusColors.unhealthy
+            icon = '●'
+          } else {
+            status = 'Connected (Healthy)'
+            color = '#10b981'
+            icon = '●'
+          }
           html += `<div style="margin-top: 8px; padding: 6px; background: ${cardBg}; border-radius: 4px; border-left: 3px solid ${color};">
             <span style="color: ${color}; font-size: 12px; font-weight: 600;">
               ${icon} ${status}
@@ -753,26 +838,21 @@ const renderChart = (graphData) => {
             if (params.data.peers && params.data.peers.length > 0) {
               const peers = params.data.peers
               const connectedPeers = peers.filter(p => p.is_connected)
+              const healthyPeers = peers.filter(p => p.is_connected && p.health_status === 'healthy')
 
+              // All disconnected: RED
               if (connectedPeers.length === 0) {
-                return isDarkMode.value ? 'rgba(107, 114, 128, 0.4)' : 'rgba(156, 163, 175, 0.4)'
+                return statusColors.disconnected + 'DD'
               }
 
-              // Use color from first connected peer's interface
-              const firstConnected = connectedPeers[0]
-              const role = firstConnected.interface_role || firstConnected.interface_type || 'unknown'
-              const baseColor = interfaceColors[role] || interfaceColors.unknown
-              return baseColor + 'DD' // ~87% opacity
+              // Mixed or all unhealthy: Use first peer's color
+              const firstPeer = connectedPeers[0]
+              return getPeerColor(firstPeer, 'DD')
             }
 
             // Single peer
             const node = params.data.node
-            if (!node.is_connected) {
-              return isDarkMode.value ? 'rgba(107, 114, 128, 0.4)' : 'rgba(156, 163, 175, 0.4)'
-            }
-            const role = node.interface_role || node.interface_type || 'unknown'
-            const baseColor = interfaceColors[role] || interfaceColors.unknown
-            return baseColor + 'DD'
+            return getPeerColor(node, 'DD')
           },
           shadowBlur: 6,
           shadowColor: (params) => {
@@ -782,23 +862,16 @@ const renderChart = (graphData) => {
               const connectedPeers = peers.filter(p => p.is_connected)
 
               if (connectedPeers.length === 0) {
-                return isDarkMode.value ? 'rgba(107, 114, 128, 0.2)' : 'rgba(156, 163, 175, 0.2)'
+                return statusColors.disconnected + '40'
               }
 
-              const firstConnected = connectedPeers[0]
-              const role = firstConnected.interface_role || firstConnected.interface_type || 'unknown'
-              const baseColor = interfaceColors[role] || interfaceColors.unknown
-              return baseColor + '40' // ~25% opacity
+              const firstPeer = connectedPeers[0]
+              return getPeerColor(firstPeer, '40')
             }
 
             // Single peer
             const node = params.data.node
-            if (!node.is_connected) {
-              return isDarkMode.value ? 'rgba(107, 114, 128, 0.2)' : 'rgba(156, 163, 175, 0.2)'
-            }
-            const role = node.interface_role || node.interface_type || 'unknown'
-            const baseColor = interfaceColors[role] || interfaceColors.unknown
-            return baseColor + '40'
+            return getPeerColor(node, '40')
           }
         },
         emphasis: {
@@ -810,21 +883,16 @@ const renderChart = (graphData) => {
                 const connectedPeers = peers.filter(p => p.is_connected)
 
                 if (connectedPeers.length === 0) {
-                  return isDarkMode.value ? 'rgba(107, 114, 128, 0.6)' : 'rgba(156, 163, 175, 0.6)'
+                  return statusColors.disconnected
                 }
 
-                const firstConnected = connectedPeers[0]
-                const role = firstConnected.interface_role || firstConnected.interface_type || 'unknown'
-                return interfaceColors[role] || interfaceColors.unknown
+                const firstPeer = connectedPeers[0]
+                return getPeerColor(firstPeer, '')
               }
 
               // Single peer
               const node = params.data.node
-              if (!node.is_connected) {
-                return isDarkMode.value ? 'rgba(107, 114, 128, 0.6)' : 'rgba(156, 163, 175, 0.6)'
-              }
-              const role = node.interface_role || node.interface_type || 'unknown'
-              return interfaceColors[role] || interfaceColors.unknown
+              return getPeerColor(node, '')
             },
             shadowBlur: 12
           }

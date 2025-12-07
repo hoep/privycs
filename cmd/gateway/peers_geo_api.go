@@ -31,6 +31,7 @@ type GeoGraphNode struct {
 	InterfaceRole string  `json:"interface_role,omitempty"` // For interface/peer nodes
 	PeerType      string  `json:"peer_type,omitempty"`      // "client", "router"
 	IsConnected   bool    `json:"is_connected,omitempty"`   // For peer nodes
+	HealthStatus  string  `json:"health_status,omitempty"`  // For peer nodes - "healthy", "unhealthy", "unknown"
 	LatencyMs     float64 `json:"latency_ms,omitempty"`     // For peer nodes - latency in milliseconds
 	SymbolSize    int     `json:"symbolSize"`
 	Category      int     `json:"category"` // Index in categories array
@@ -139,7 +140,8 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 				NULLIF(SPLIT_PART(p.endpoint, ':', 1), ''),
 				NULLIF(p.endpoint, '')
 			) as connected_ip,
-			COALESCE(p.latency_ms, 0) as latency_ms
+			COALESCE(p.latency_ms, 0) as latency_ms,
+			p.health_status
 		FROM wireguard_interfaces i
 		LEFT JOIN wireguard_peers p ON p.interface_id = i.id
 		ORDER BY i.agent_id, i.id, p.id
@@ -204,6 +206,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 			lastHandshake *time.Time
 			connectedIP   *string
 			latencyMs     float64
+			healthStatus  *string
 		)
 
 		err := rows.Scan(
@@ -220,6 +223,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 			&lastHandshake,
 			&connectedIP,
 			&latencyMs,
+			&healthStatus,
 		)
 		if err != nil {
 			log.Printf("[ERROR] Failed to scan row: %v", err)
@@ -318,6 +322,12 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 				endpointValue = *endpoint
 			}
 
+			// Get health_status value
+			healthStatusValue := ""
+			if healthStatus != nil && *healthStatus != "" {
+				healthStatusValue = *healthStatus
+			}
+
 			nodes = append(nodes, GeoGraphNode{
 				ID:            "peer-" + strconv.Itoa(*peerID),
 				Name:          pName,
@@ -329,6 +339,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 				InterfaceRole: iRole,
 				PeerType:      pType,
 				IsConnected:   isConnected,
+				HealthStatus:  healthStatusValue,
 				LatencyMs:     latencyMs,
 				SymbolSize:    20,
 				Category:      categoryIdx,

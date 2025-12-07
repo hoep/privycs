@@ -690,8 +690,10 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ exitPointStats.connected }}</p>
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected / Healthy</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                    {{ exitPointStats.connected }}<span class="text-2xl text-gray-400 dark:text-gray-500 mx-1">/</span><span class="text-3xl text-green-600 dark:text-green-400">{{ exitPointStats.healthy }}</span>
+                  </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
@@ -699,7 +701,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active exit points</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active and healthy exit points</p>
             </div>
             <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
           </div>
@@ -2378,6 +2380,7 @@ const exitPointPeersCount = computed(() => exitPointPeers.value.length)
 const exitPointStats = computed(() => {
   const total = exitPointPeers.value.length
   const connected = exitPointPeers.value.filter(p => p.is_connected).length
+  const healthy = exitPointPeers.value.filter(p => p.is_connected && p.health_status === 'healthy').length
   // Count unique countries from endpoint geolocation data
   const countryCodes = exitPointPeers.value
     .map(p => {
@@ -2389,7 +2392,7 @@ const exitPointStats = computed(() => {
     })
     .filter(Boolean)
   const countries = new Set(countryCodes).size
-  return { total, connected, countries }
+  return { total, connected, healthy, countries }
 })
 
 // Computed: Filtered exit points (with search and filters)

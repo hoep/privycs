@@ -126,6 +126,10 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Metrics Batcher: 100 batches (could be 100s of metrics), 1s flush
 	gateway.metricsBatcher = NewMetricsBatcher(gateway, 100, 1*time.Second)
 
+	// Initialize Round-Robin Rotation Worker for automatic exit rotation
+	gateway.roundRobinWorker = NewRoundRobinRotationWorker(gateway)
+	log.Printf("[INFO] Round-Robin rotation worker initialized")
+
 	gateway.apiHandlers = NewAPIHandlers(gateway)
 
 	// Initialize SystemMetricsChecker for local Privycs server metrics

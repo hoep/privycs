@@ -1,0 +1,582 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// RoundRobinRotationWorker manages automatic rotation for round-robin and lowest-latency routing policies
+type RoundRobinRotationWorker struct {
+	gateway *Gateway
+	ticker  *time.Ticker
+	stopCh  chan struct{}
+}
+
+// NewRoundRobinRotationWorker creates a new rotation worker
+func NewRoundRobinRotationWorker(gateway *Gateway) *RoundRobinRotationWorker {
+	return &RoundRobinRotationWorker{
+		gateway: gateway,
+		ticker:  time.NewTicker(30 * time.Second), // Check every 30 seconds
+		stopCh:  make(chan struct{}),
+	}
+}
+
+// Start begins the rotation worker
+func (w *RoundRobinRotationWorker) Start() {
+	logger.Info("[ROUTING-POLICY-WORKER] Starting Rotation Worker (check interval: 30s)")
+
+	go func() {
+		for {
+			select {
+			case <-w.ticker.C:
+				w.processRotations()
+			case <-w.stopCh:
+				logger.Info("[ROUTING-POLICY-WORKER] Rotation Worker stopped")
+				return
+			}
+		}
+	}()
+}
+
+// Stop stops the rotation worker
+func (w *RoundRobinRotationWorker) Stop() {
+	w.ticker.Stop()
+	close(w.stopCh)
+}
+
+// PeerRotationInfo contains info for a peer that needs rotation
+type PeerRotationInfo struct {
+	RuleID              int
+	PeerID              int
+	PeerName            string
+	AgentID             string
+	ClientInterfaceID   int
+	ClientInterfaceName string
+	ClientAllowedIP     string
+	ServerInterfaceID   int
+	ProviderInterfaceID int
+	Region              string
+	IntervalSeconds     int
+	CurrentIndex        int
+	CurrentExitPeerID   int
+	CurrentExitName     string
+	CurrentExitLatency  float64
+	RoutingPolicy       string
+}
+
+// processRotations finds and processes all peers that need rotation (round-robin + lowest-latency)
+func (w *RoundRobinRotationWorker) processRotations() {
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+
+	// Process round-robin rotations
+	w.processRoundRobinRotations(ctx)
+
+	// Process lowest-latency optimizations
+	w.processLowestLatencyOptimizations(ctx)
+}
+
+// processRoundRobinRotations handles time-based round-robin rotations
+func (w *RoundRobinRotationWorker) processRoundRobinRotations(ctx context.Context) {
+	db := w.gateway.dbManager.GetDB()
+
+	// Find peers that need rotation
+	query := `
+		SELECT
+			prr.id as rule_id,
+			prr.peer_id,
+			p.peer_name,
+			i_client.agent_id,
+			p.interface_id as client_interface_id,
+			i_client.interface_name as client_interface_name,
+			p.allowed_ips as client_allowed_ip,
+			prr.server_interface_id,
+			i_server.overlay_provider_interface_id,
+			prr.round_robin_region,
+			prr.round_robin_interval_seconds,
+			prr.round_robin_current_index,
+			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
+			COALESCE(p_exit.peer_name, 'none') as current_exit_name
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers p ON prr.peer_id = p.id
+		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
+		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
+		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
+		WHERE prr.routing_policy = 'round_robin'
+		  AND prr.enabled = true
+		  AND p.is_connected = true
+		  AND (
+		      prr.round_robin_last_rotation IS NULL
+		      OR NOW() - prr.round_robin_last_rotation >=
+		         INTERVAL '1 second' * prr.round_robin_interval_seconds
+		  )
+		ORDER BY prr.round_robin_last_rotation ASC NULLS FIRST
+		LIMIT 10
+	`
+
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		logger.Error("[ROUND-ROBIN] Failed to query peers needing rotation: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	var peers []PeerRotationInfo
+	for rows.Next() {
+		var peer PeerRotationInfo
+		peer.RoutingPolicy = "round_robin"
+		err := rows.Scan(
+			&peer.RuleID, &peer.PeerID, &peer.PeerName, &peer.AgentID,
+			&peer.ClientInterfaceID, &peer.ClientInterfaceName, &peer.ClientAllowedIP,
+			&peer.ServerInterfaceID, &peer.ProviderInterfaceID,
+			&peer.Region, &peer.IntervalSeconds, &peer.CurrentIndex,
+			&peer.CurrentExitPeerID, &peer.CurrentExitName,
+		)
+		if err != nil {
+			logger.Error("[ROUND-ROBIN] Failed to scan peer info: %v", err)
+			continue
+		}
+		peers = append(peers, peer)
+	}
+
+	if len(peers) == 0 {
+		return // No rotations needed
+	}
+
+	logger.Info("[ROUND-ROBIN] Found %d peer(s) needing rotation", len(peers))
+
+	// Process each peer
+	for _, peer := range peers {
+		if err := w.rotateRoundRobinPeer(ctx, &peer); err != nil {
+			logger.Error("[ROUND-ROBIN] Failed to rotate peer %d (%s): %v",
+				peer.PeerID, peer.PeerName, err)
+		}
+	}
+}
+
+// processLowestLatencyOptimizations checks if better exits are available for lowest-latency peers
+func (w *RoundRobinRotationWorker) processLowestLatencyOptimizations(ctx context.Context) {
+	db := w.gateway.dbManager.GetDB()
+
+	// Find peers with lowest_latency policy
+	query := `
+		SELECT
+			prr.id as rule_id,
+			prr.peer_id,
+			p.peer_name,
+			i_client.agent_id,
+			p.interface_id as client_interface_id,
+			i_client.interface_name as client_interface_name,
+			p.allowed_ips as client_allowed_ip,
+			prr.server_interface_id,
+			i_server.overlay_provider_interface_id,
+			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
+			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
+			COALESCE(p_exit.latency_ms, 999999) as current_exit_latency
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers p ON prr.peer_id = p.id
+		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
+		JOIN wireguard_interfaces i_server ON prr.server_interface_id = i_server.id
+		LEFT JOIN wireguard_peers p_exit ON prr.routing_provider_peer_id = p_exit.id
+		WHERE prr.routing_policy = 'lowest_latency'
+		  AND prr.enabled = true
+		  AND p.is_connected = true
+		ORDER BY prr.updated_at ASC
+		LIMIT 20
+	`
+
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		logger.Error("[LOWEST-LATENCY] Failed to query peers: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	var peers []PeerRotationInfo
+	for rows.Next() {
+		var peer PeerRotationInfo
+		peer.RoutingPolicy = "lowest_latency"
+		err := rows.Scan(
+			&peer.RuleID, &peer.PeerID, &peer.PeerName, &peer.AgentID,
+			&peer.ClientInterfaceID, &peer.ClientInterfaceName, &peer.ClientAllowedIP,
+			&peer.ServerInterfaceID, &peer.ProviderInterfaceID,
+			&peer.CurrentExitPeerID, &peer.CurrentExitName, &peer.CurrentExitLatency,
+		)
+		if err != nil {
+			logger.Error("[LOWEST-LATENCY] Failed to scan peer info: %v", err)
+			continue
+		}
+		peers = append(peers, peer)
+	}
+
+	if len(peers) == 0 {
+		return // No peers to optimize
+	}
+
+	optimized := 0
+	for _, peer := range peers {
+		if err := w.optimizeLowestLatencyPeer(ctx, &peer); err != nil {
+			// Only log if it's not a "no better exit" error
+			if !strings.Contains(err.Error(), "no better exit") {
+				logger.Error("[LOWEST-LATENCY] Failed to optimize peer %d (%s): %v",
+					peer.PeerID, peer.PeerName, err)
+			}
+		} else {
+			optimized++
+		}
+	}
+
+	if optimized > 0 {
+		logger.Info("[LOWEST-LATENCY] Optimized %d peer(s) to better exits", optimized)
+	}
+}
+
+// rotateRoundRobinPeer performs round-robin rotation for a single peer
+func (w *RoundRobinRotationWorker) rotateRoundRobinPeer(ctx context.Context, peer *PeerRotationInfo) error {
+	db := w.gateway.dbManager.GetDB()
+
+	// Step 1: Get ONLY healthy exits in region (round-robin must use only healthy exits)
+	exits, err := w.getHealthyExitsInRegion(ctx, peer.ProviderInterfaceID, peer.Region)
+	if err != nil || len(exits) == 0 {
+		return fmt.Errorf("no healthy exits in region %s: %w", peer.Region, err)
+	}
+
+	// Step 2: Calculate next index
+	nextIndex := (peer.CurrentIndex + 1) % len(exits)
+	newExit := exits[nextIndex]
+
+	logger.Info("[ROUND-ROBIN] Rotating peer %d (%s): %s → %s (index: %d→%d, region: %s)",
+		peer.PeerID, peer.PeerName,
+		peer.CurrentExitName, newExit.ExitPeerName,
+		peer.CurrentIndex, nextIndex, peer.Region)
+
+	// Step 3: Get agent connection
+	agent := w.gateway.GetAgentByID(peer.AgentID)
+	if agent == nil {
+		return fmt.Errorf("agent %s not connected", peer.AgentID)
+	}
+
+	// Step 4: Get new exit namespace
+	var exitNamespace string
+	err = db.QueryRowContext(ctx, `
+		SELECT 'ns-' || peer_name FROM wireguard_peers WHERE id = $1
+	`, newExit.ExitPeerID).Scan(&exitNamespace)
+	if err != nil {
+		return fmt.Errorf("failed to get exit namespace: %w", err)
+	}
+
+	// Step 5: Send WebSocket command to Agent
+	commandArgs := map[string]interface{}{
+		"client_peer_id":    float64(peer.PeerID),
+		"old_exit_peer_id":  float64(peer.CurrentExitPeerID),
+		"exit_peer_id":      float64(newExit.ExitPeerID),
+		"exit_namespace":    exitNamespace,
+		"client_interface":  peer.ClientInterfaceName,
+		"client_allowed_ip": extractFirstIP(peer.ClientAllowedIP),
+		"region":            peer.Region,
+		"next_index":        float64(nextIndex),
+	}
+
+	logger.Debug("[ROUND-ROBIN] Sending rotate command to agent %s: %+v", peer.AgentID, commandArgs)
+
+	result, err := w.gateway.SendCommandAndWait(peer.AgentID, "rotate_round_robin_exit", commandArgs, 10*time.Second)
+	if err != nil {
+		return fmt.Errorf("failed to send rotate command to agent: %w", err)
+	}
+
+	// Check if command was successful
+	success, ok := result["success"].(bool)
+	if !ok || !success {
+		errorMsg := "unknown error"
+		if errStr, ok := result["error"].(string); ok {
+			errorMsg = errStr
+		}
+		return fmt.Errorf("agent rotation failed: %s", errorMsg)
+	}
+
+	logger.Info("[ROUND-ROBIN] Agent confirmed rotation for peer %d (%s): %s → %s",
+		peer.PeerID, peer.PeerName, peer.CurrentExitName, newExit.ExitPeerName)
+
+	// Step 6: ONLY NOW update database (after Agent confirmation)
+	_, err = db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET round_robin_current_index = $1,
+		    round_robin_last_rotation = NOW(),
+		    routing_provider_peer_id = $2,
+		    updated_at = NOW()
+		WHERE id = $3
+	`, nextIndex, newExit.ExitPeerID, peer.RuleID)
+
+	if err != nil {
+		// Log error but rotation was successful on agent side
+		logger.Error("[ROUND-ROBIN] Failed to update database after successful rotation: %v", err)
+		return fmt.Errorf("rotation succeeded on agent but DB update failed: %w", err)
+	}
+
+	// Step 7: Log rotation event
+	w.logRotationEvent(ctx, peer.AgentID, peer.PeerID, newExit.ExitPeerID, peer.Region, nextIndex)
+
+	logger.Info("[ROUND-ROBIN] ✅ Successfully rotated peer %d (%s) to %s (index: %d)",
+		peer.PeerID, peer.PeerName, newExit.ExitPeerName, nextIndex)
+
+	return nil
+}
+
+// optimizeLowestLatencyPeer checks if a better exit is available and switches to it
+func (w *RoundRobinRotationWorker) optimizeLowestLatencyPeer(ctx context.Context, peer *PeerRotationInfo) error {
+	db := w.gateway.dbManager.GetDB()
+
+	// Step 1: Find the current best exit (lowest latency)
+	var bestExitPeerID int
+	var bestExitPeerName string
+	var bestExitLatency float64
+
+	err := db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms > 0
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, peer.ProviderInterfaceID).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
+
+	if err != nil {
+		return fmt.Errorf("failed to find best exit: %w", err)
+	}
+
+	// Step 2: Check if we're already using the best exit
+	if bestExitPeerID == peer.CurrentExitPeerID {
+		return fmt.Errorf("no better exit available (current: %s @ %.1fms)",
+			peer.CurrentExitName, peer.CurrentExitLatency)
+	}
+
+	// Step 3: Check if the improvement is significant (>5ms difference)
+	latencyImprovement := peer.CurrentExitLatency - bestExitLatency
+	if latencyImprovement < 5.0 {
+		return fmt.Errorf("no better exit available (improvement %.1fms < 5ms threshold)",
+			latencyImprovement)
+	}
+
+	logger.Info("[LOWEST-LATENCY] Optimizing peer %d (%s): %s (%.1fms) → %s (%.1fms) [improvement: %.1fms]",
+		peer.PeerID, peer.PeerName,
+		peer.CurrentExitName, peer.CurrentExitLatency,
+		bestExitPeerName, bestExitLatency,
+		latencyImprovement)
+
+	// Step 4: Get agent connection
+	agent := w.gateway.GetAgentByID(peer.AgentID)
+	if agent == nil {
+		return fmt.Errorf("agent %s not connected", peer.AgentID)
+	}
+
+	// Step 5: Get new exit namespace
+	var exitNamespace string
+	err = db.QueryRowContext(ctx, `
+		SELECT 'ns-' || peer_name FROM wireguard_peers WHERE id = $1
+	`, bestExitPeerID).Scan(&exitNamespace)
+	if err != nil {
+		return fmt.Errorf("failed to get exit namespace: %w", err)
+	}
+
+	// Step 6: Send WebSocket command to Agent
+	commandArgs := map[string]interface{}{
+		"client_peer_id":    float64(peer.PeerID),
+		"old_exit_peer_id":  float64(peer.CurrentExitPeerID),
+		"exit_peer_id":      float64(bestExitPeerID),
+		"exit_namespace":    exitNamespace,
+		"exit_peer_name":    bestExitPeerName,
+		"routing_policy":    "lowest_latency",
+		"latency_ms":        bestExitLatency,
+		"latency_improvement": latencyImprovement,
+	}
+
+	logger.Debug("[LOWEST-LATENCY] Sending rotate command to agent %s: %+v", peer.AgentID, commandArgs)
+
+	result, err := w.gateway.SendCommandAndWait(peer.AgentID, "rotate_round_robin_exit", commandArgs, 10*time.Second)
+	if err != nil {
+		return fmt.Errorf("failed to send rotate command to agent: %w", err)
+	}
+
+	// Check if command was successful
+	success, ok := result["success"].(bool)
+	if !ok || !success {
+		errorMsg := "unknown error"
+		if errStr, ok := result["error"].(string); ok {
+			errorMsg = errStr
+		}
+		return fmt.Errorf("agent rotation failed: %s", errorMsg)
+	}
+
+	logger.Info("[LOWEST-LATENCY] Agent confirmed rotation for peer %d (%s): %s → %s",
+		peer.PeerID, peer.PeerName, peer.CurrentExitName, bestExitPeerName)
+
+	// Step 7: ONLY NOW update database (after Agent confirmation)
+	_, err = db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_provider_peer_id = $1,
+		    updated_at = NOW()
+		WHERE id = $2
+	`, bestExitPeerID, peer.RuleID)
+
+	if err != nil {
+		// Log error but rotation was successful on agent side
+		logger.Error("[LOWEST-LATENCY] Failed to update database after successful rotation: %v", err)
+		return fmt.Errorf("rotation succeeded on agent but DB update failed: %w", err)
+	}
+
+	// Step 8: Log rotation event
+	w.logLatencyOptimizationEvent(ctx, peer.AgentID, peer.PeerID, bestExitPeerID,
+		peer.CurrentExitLatency, bestExitLatency, latencyImprovement)
+
+	logger.Info("[LOWEST-LATENCY] ✅ Successfully optimized peer %d (%s) to %s (latency: %.1fms → %.1fms)",
+		peer.PeerID, peer.PeerName, bestExitPeerName, peer.CurrentExitLatency, bestExitLatency)
+
+	return nil
+}
+
+// logRotationEvent logs rotation to database
+func (w *RoundRobinRotationWorker) logRotationEvent(
+	ctx context.Context,
+	agentID string,
+	peerID int,
+	exitPeerID int,
+	region string,
+	index int,
+) {
+	db := w.gateway.dbManager.GetDB()
+
+	metadata := fmt.Sprintf(`{"region":"%s","index":%d}`, region, index)
+
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO routing_events (
+			agent_id,
+			peer_id,
+			exit_peer_id,
+			routing_policy,
+			trigger_type,
+			event_type,
+			metadata,
+			success,
+			created_at
+		) VALUES ($1, $2, $3, 'round_robin', 'timer_rotation', 'rotation', $4::jsonb, true, NOW())
+	`, agentID, peerID, exitPeerID, metadata)
+
+	if err != nil {
+		logger.Error("[ROUND-ROBIN] Failed to log rotation event: %v", err)
+	}
+}
+
+// getHealthyExitsInRegion returns ONLY healthy exits for round-robin rotation
+func (w *RoundRobinRotationWorker) getHealthyExitsInRegion(
+	ctx context.Context,
+	providerInterfaceID int,
+	regionCode string,
+) ([]*ExitSelection, error) {
+	db := w.gateway.dbManager.GetDB()
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		WHERE i.id = $1
+		  AND r.region_code = $2
+		  AND p.is_connected = true
+		  AND p.health_status = 'healthy'
+		ORDER BY p.latency_ms ASC NULLS LAST
+	`, providerInterfaceID, regionCode)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var exits []*ExitSelection
+	for rows.Next() {
+		var exitPeerID int
+		var exitPeerName, exitCountryCode, exitCity string
+		var exitLatencyMs float64
+
+		if err := rows.Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs); err != nil {
+			logger.Error("[ROUND-ROBIN] Failed to scan exit: %v", err)
+			continue
+		}
+
+		exits = append(exits, &ExitSelection{
+			ExitPeerID:      exitPeerID,
+			ExitPeerName:    exitPeerName,
+			ExitCountryCode: exitCountryCode,
+			ExitCity:        exitCity,
+			ExitLatencyMs:   exitLatencyMs,
+		})
+	}
+
+	return exits, nil
+}
+
+// logLatencyOptimizationEvent logs latency optimization to database
+func (w *RoundRobinRotationWorker) logLatencyOptimizationEvent(
+	ctx context.Context,
+	agentID string,
+	peerID int,
+	exitPeerID int,
+	oldLatency float64,
+	newLatency float64,
+	improvement float64,
+) {
+	db := w.gateway.dbManager.GetDB()
+
+	metadata := fmt.Sprintf(`{"old_latency_ms":%.1f,"new_latency_ms":%.1f,"improvement_ms":%.1f}`,
+		oldLatency, newLatency, improvement)
+
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO routing_events (
+			agent_id,
+			peer_id,
+			exit_peer_id,
+			routing_policy,
+			trigger_type,
+			event_type,
+			metadata,
+			success,
+			created_at
+		) VALUES ($1, $2, $3, 'lowest_latency', 'latency_optimization', 'rotation', $4::jsonb, true, NOW())
+	`, agentID, peerID, exitPeerID, metadata)
+
+	if err != nil {
+		logger.Error("[LOWEST-LATENCY] Failed to log optimization event: %v", err)
+	}
+}
+
+// extractFirstIP extracts first IP from allowed_ips string
+func extractFirstIP(allowedIPs string) string {
+	if allowedIPs == "" {
+		return ""
+	}
+	// Format can be: "10.100.113.2/32" or "10.100.113.2/32,fd00::2/128"
+	parts := strings.Split(allowedIPs, ",")
+	if len(parts) > 0 {
+		ip := strings.TrimSpace(parts[0])
+		// Remove CIDR suffix
+		if idx := strings.Index(ip, "/"); idx != -1 {
+			return ip[:idx]
+		}
+		return ip
+	}
+	return ""
+}
