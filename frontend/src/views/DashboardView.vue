@@ -575,6 +575,7 @@ const stats = ref([
     vpnBreakdown: computed(() => {
       // Use Agent database data first - it has the proper protocol breakdown
       const agentSummary = agentMetrics.value?.summary?.value
+
       if (agentSummary) {
         const wireguardCount = agentSummary.wireguard_endpoints || 0
         const openvpnCount = agentSummary.openvpn_endpoints || 0
@@ -589,13 +590,19 @@ const stats = ref([
         }
       }
 
-      // Fallback to Gateway data only
+      // Fallback to Gateway data only - FILTER for VPN interfaces only
       const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+
       if (gatewayVpnInterfaces && Array.isArray(gatewayVpnInterfaces) && gatewayVpnInterfaces.length > 0) {
+        // Filter for VPN interfaces only (wg* for WireGuard, tun* for OpenVPN)
+        const vpnOnly = gatewayVpnInterfaces.filter(i =>
+          i.name?.startsWith('wg') || i.name?.startsWith('tun')
+        )
+
         return {
-          total: gatewayVpnInterfaces.length,
-          wireguard: gatewayVpnInterfaces.filter(i => i.name?.startsWith('wg')).length,
-          openvpn: gatewayVpnInterfaces.filter(i => i.name?.startsWith('tun')).length
+          total: vpnOnly.length,
+          wireguard: vpnOnly.filter(i => i.name?.startsWith('wg')).length,
+          openvpn: vpnOnly.filter(i => i.name?.startsWith('tun')).length
         }
       }
 

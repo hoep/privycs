@@ -378,7 +378,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 				SUM(max_per_interface)::int as total_connected_clients
 			FROM (
 				SELECT
-					date_trunc('minute', time) + INTERVAL '3 minutes' * floor(EXTRACT(minute FROM time) / 3) as bucket,
+					date_trunc('hour', time) + INTERVAL '3 minutes' * floor(EXTRACT(minute FROM time) / 3) as bucket,
 					interface_name,
 					MAX(connected_peers) as max_per_interface
 				FROM wireguard_metrics_timeseries

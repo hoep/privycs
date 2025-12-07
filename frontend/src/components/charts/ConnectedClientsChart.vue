@@ -174,7 +174,25 @@ const chartOption = computed(() => ({
       const dataIndex = params[0]?.dataIndex
       if (dataIndex !== undefined && chartData.value[dataIndex]) {
         const point = chartData.value[dataIndex]
-        const date = new Date(point.timestamp).toLocaleString()
+
+        // Parse timestamp - handle both ISO strings and Unix timestamps
+        let timestamp = point.timestamp
+        if (typeof timestamp === 'string') {
+          // ISO string from backend
+          timestamp = new Date(timestamp).getTime()
+        }
+
+        // Create date object and format for Europe/Vienna timezone
+        const date = new Date(timestamp).toLocaleString('de-AT', {
+          timeZone: 'Europe/Vienna',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        })
+
         return `${point.connected_clients} clients<br/>${date}`
       }
       return 'No data'
