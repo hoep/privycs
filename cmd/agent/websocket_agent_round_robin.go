@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -34,6 +35,7 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 	clientAllowedIP, _ := args["client_allowed_ip"].(string)
 	region, _ := args["region"].(string)
 	nextIndex, _ := args["next_index"].(float64)
+	serverNetworks, _ := args["server_networks"].(string) // Bypass networks from gateway
 
 	if clientPeerID == 0 || newExitPeerID == 0 || newExitNamespace == "" {
 		return &CommandResult{
@@ -113,6 +115,18 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 		// Non-fatal
 	}
 
+	// Step 7: Update bypass networks for this client
+	if serverNetworks != "" {
+		networks := parseNetworks(serverNetworks)
+		if len(networks) > 0 {
+			logger.Info("[ROUND-ROBIN] Updating bypass networks for client %d: %v", clientPeerIDInt, networks)
+			if err := w.updateBypassNetworksForClient(clientWGIP, clientPeerIDInt, networks); err != nil {
+				logger.Warning("[ROUND-ROBIN] Failed to update bypass networks: %v", err)
+				// Non-fatal - continue with rotation
+			}
+		}
+	}
+
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("[ROUND-ROBIN] ✅ Rotation completed for client %d in %dms: routing via %s (table %d)",
 		clientPeerIDInt, executionTime, newExitNamespace, tableNum)
@@ -132,4 +146,38 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 			"execution_time_ms": executionTime,
 		},
 	}
+}
+
+// updateBypassNetworksForClient updates bypass network rules for a client during rotation
+func (w *WebSocketAgent) updateBypassNetworksForClient(clientIP string, clientPeerID int, networks []string) error {
+	tableNum := overlayClientTableBase + clientPeerID
+
+	// Remove existing bypass rules for this client
+	if err := w.removeBypassRulesForClient(clientIP); err != nil {
+		logger.Warning("Failed to remove existing bypass rules: %v", err)
+	}
+
+	// Add bypass rules for each network
+	for _, network := range networks {
+		if err := w.addBypassNetworkRule(clientIP, network, tableNum); err != nil {
+			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
+		}
+	}
+
+	return nil
+}
+
+// parseNetworks parses a comma-separated list of networks
+func parseNetworks(networksStr string) []string {
+	if networksStr == "" {
+		return []string{}
+	}
+	networks := []string{}
+	for _, network := range strings.Split(networksStr, ",") {
+		network = strings.TrimSpace(network)
+		if network != "" {
+			networks = append(networks, network)
+		}
+	}
+	return networks
 }

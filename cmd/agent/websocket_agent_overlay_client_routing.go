@@ -45,6 +45,10 @@ const (
 
 	// ip rule priority for bypass networks (higher priority = checked first)
 	bypassNetworkRulePriority = 500
+
+	// Routing table number for bypass networks (local infrastructure access)
+	// This table contains ONLY routes to local networks, NO default route
+	bypassRoutingTable = 50
 )
 
 // ============================================================================
@@ -846,6 +850,64 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 	return nil
 }
 
+// ensureBypassRoutingTable initializes the bypass routing table with local network routes
+// This table is used for bypass rules and contains ONLY local network routes, NO default route
+func (w *WebSocketAgent) ensureBypassRoutingTable() error {
+	bypassTable := strconv.Itoa(bypassRoutingTable)
+
+	// Check if bypass table already has routes
+	checkCmd := exec.Command("sudo", "ip", "route", "show", "table", bypassTable)
+	output, _ := checkCmd.Output()
+	if len(output) > 10 {
+		// Table already initialized
+		return nil
+	}
+
+	logger.Info("Initializing bypass routing table %s with local network routes", bypassTable)
+
+	// Copy local network routes from main table to bypass table
+	// Get all routes from main table (excluding default route)
+	mainRoutesCmd := exec.Command("sudo", "ip", "route", "show", "table", "main")
+	mainOutput, err := mainRoutesCmd.Output()
+	if err != nil {
+		return fmt.Errorf("failed to get main routing table: %w", err)
+	}
+
+	// Parse and add each local network route to bypass table
+	lines := strings.Split(string(mainOutput), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		// Skip default route - we ONLY want local network routes
+		if strings.HasPrefix(line, "default") {
+			continue
+		}
+		// Skip link-local routes
+		if strings.Contains(line, "169.254.") {
+			continue
+		}
+		// Add this route to bypass table
+		parts := strings.Fields(line)
+		if len(parts) < 2 {
+			continue
+		}
+		// Build route add command
+		addRouteCmd := exec.Command("sudo", "ip", "route", "add", "table", bypassTable)
+		addRouteCmd.Args = append(addRouteCmd.Args, parts...) // #nosec G204
+		if output, err := addRouteCmd.CombinedOutput(); err != nil {
+			// Ignore errors for routes that already exist
+			if !strings.Contains(string(output), "File exists") {
+				logger.Debug("Failed to add bypass route '%s': %v", line, err)
+			}
+		}
+	}
+
+	logger.Info("Bypass routing table %s initialized with local network routes (no default route)", bypassTable)
+	return nil
+}
+
 // addBypassNetworkRule adds a rule to bypass VPN for a specific destination network
 func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTable int) error {
 	if clientIP == "" || network == "" {
@@ -854,15 +916,22 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 
 	priority := strconv.Itoa(bypassNetworkRulePriority)
 
-	// Add rule to use main table for traffic to bypass network
+	// Ensure bypass routing table is initialized with local network routes
+	if err := w.ensureBypassRoutingTable(); err != nil {
+		logger.Warning("Failed to initialize bypass routing table: %v", err)
+	}
+
+	// Add rule to use bypass table (not main!) for traffic to bypass network
+	// Bypass table contains ONLY local network routes, NO default route
 	// Priority is lower (checked first) than the default overlay routing rule
+	bypassTable := strconv.Itoa(bypassRoutingTable)
 	addCmd := exec.Command("sudo", "ip", "rule", "add", "from", clientIP+"/32",
-		"to", network, "lookup", "main", "priority", priority) // #nosec G204
+		"to", network, "lookup", bypassTable, "priority", priority) // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip rule add bypass failed: %w (%s)", err, string(output))
 	}
 
-	logger.Debug("Added bypass rule: from %s to %s lookup main priority %s", clientIP, network, priority)
+	logger.Debug("Added bypass rule: from %s to %s lookup table %s priority %s", clientIP, network, bypassTable, priority)
 	return nil
 }
 

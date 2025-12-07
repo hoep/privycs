@@ -66,6 +66,7 @@ type PeerRotationInfo struct {
 	CurrentExitName     string
 	CurrentExitLatency  float64
 	RoutingPolicy       string
+	ServerNetworks      string // Bypass networks for this peer
 }
 
 // processRotations finds and processes all peers that need rotation (round-robin + lowest-latency)
@@ -100,7 +101,8 @@ func (w *RoundRobinRotationWorker) processRoundRobinRotations(ctx context.Contex
 			prr.round_robin_interval_seconds,
 			prr.round_robin_current_index,
 			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
-			COALESCE(p_exit.peer_name, 'none') as current_exit_name
+			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
+			COALESCE(p.server_networks, '') as server_networks
 		FROM peer_routing_rules prr
 		JOIN wireguard_peers p ON prr.peer_id = p.id
 		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
@@ -134,7 +136,7 @@ func (w *RoundRobinRotationWorker) processRoundRobinRotations(ctx context.Contex
 			&peer.ClientInterfaceID, &peer.ClientInterfaceName, &peer.ClientAllowedIP,
 			&peer.ServerInterfaceID, &peer.ProviderInterfaceID,
 			&peer.Region, &peer.IntervalSeconds, &peer.CurrentIndex,
-			&peer.CurrentExitPeerID, &peer.CurrentExitName,
+			&peer.CurrentExitPeerID, &peer.CurrentExitName, &peer.ServerNetworks,
 		)
 		if err != nil {
 			logger.Error("[ROUND-ROBIN] Failed to scan peer info: %v", err)
@@ -279,6 +281,7 @@ func (w *RoundRobinRotationWorker) rotateRoundRobinPeer(ctx context.Context, pee
 		"client_allowed_ip": extractFirstIP(peer.ClientAllowedIP),
 		"region":            peer.Region,
 		"next_index":        float64(nextIndex),
+		"server_networks":   peer.ServerNetworks, // Bypass networks to apply during rotation
 	}
 
 	logger.Debug("[ROUND-ROBIN] Sending rotate command to agent %s: %+v", peer.AgentID, commandArgs)
@@ -498,7 +501,7 @@ func (w *RoundRobinRotationWorker) getHealthyExitsInRegion(
 		  AND r.region_code = $2
 		  AND p.is_connected = true
 		  AND p.health_status = 'healthy'
-		ORDER BY p.latency_ms ASC NULLS LAST
+		ORDER BY p.id ASC
 	`, providerInterfaceID, regionCode)
 
 	if err != nil {
