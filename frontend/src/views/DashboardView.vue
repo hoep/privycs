@@ -510,6 +510,8 @@ const router = useRouter()
 // Refresh functionality
 const isRefreshing = ref(false)
 
+// Removed broken database API - using agentSummary for accurate counts
+
 // Handle stat card clicks
 const handleStatCardClick = (stat: any, index: number) => {
   // Active Sites card (index 0) -> navigate to /sites
@@ -549,7 +551,7 @@ const stats = ref([
   },
   {
     name: 'VPN Status',
-    // Show both VPN Endpoints and Connected Users (using hybrid metrics)
+    // Show both VPN Endpoints and Connected Users (using agentSummary)
     vpnEndpoints: computed(() => {
       // Prioritize Agent database data for accurate endpoint count
       const agentSummary = agentMetrics.value?.summary?.value
@@ -571,11 +573,10 @@ const stats = ref([
       // Fallback to Gateway/performance metrics
       return performanceMetrics.value?.vpn?.connections || vpnMetrics.value?.connected_peers || 0
     }),
-    // VPN breakdown for mini cards (using database API data)
+    // VPN breakdown for mini cards (using agentSummary)
     vpnBreakdown: computed(() => {
       // Use Agent database data first - it has the proper protocol breakdown
       const agentSummary = agentMetrics.value?.summary?.value
-
       if (agentSummary) {
         const wireguardCount = agentSummary.wireguard_endpoints || 0
         const openvpnCount = agentSummary.openvpn_endpoints || 0
@@ -587,22 +588,6 @@ const stats = ref([
             wireguard: wireguardCount,
             openvpn: openvpnCount
           }
-        }
-      }
-
-      // Fallback to Gateway data only - FILTER for VPN interfaces only
-      const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
-
-      if (gatewayVpnInterfaces && Array.isArray(gatewayVpnInterfaces) && gatewayVpnInterfaces.length > 0) {
-        // Filter for VPN interfaces only (wg* for WireGuard, tun* for OpenVPN)
-        const vpnOnly = gatewayVpnInterfaces.filter(i =>
-          i.name?.startsWith('wg') || i.name?.startsWith('tun')
-        )
-
-        return {
-          total: vpnOnly.length,
-          wireguard: vpnOnly.filter(i => i.name?.startsWith('wg')).length,
-          openvpn: vpnOnly.filter(i => i.name?.startsWith('tun')).length
         }
       }
 
@@ -905,7 +890,7 @@ const refreshAllData = async () => {
 
 // Start latency monitoring on component mount
 onMounted(() => {
-  // Initial fetch
+  // Initial fetch of latency data
   updateLatencyData()
 
   // Update every 60 seconds

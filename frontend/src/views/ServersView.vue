@@ -577,7 +577,7 @@ const loadServersData = async () => {
   }
 }
 
-// VPN Endpoints computed properties (using agent database data)
+// VPN Endpoints computed properties (using agentSummary - accurate counts from agent metrics)
 const vpnEndpoints = computed(() => {
   // Keep previous value during loading to prevent flickering
   if (!hasAgentData.value && !agentSummary.value) return 0
