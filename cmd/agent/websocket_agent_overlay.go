@@ -205,9 +205,14 @@ func (w *WebSocketAgent) generatePeerSection(
 	}
 
 	if endpoint, ok := provider["endpoint"].(string); ok {
-		// Resolve DNS hostname to IP if endpoint contains hostname
-		resolvedEndpoint := w.resolveEndpointToIP(endpoint)
-		sb.WriteString(fmt.Sprintf("%sEndpoint = %s\n", prefix, resolvedEndpoint))
+		// Resolve DNS hostname to IP ONLY for VPN Exit Points
+		peerType, _ := provider["peer_type"].(string)
+		if peerType == "vpn_exit" {
+			resolvedEndpoint := w.resolveEndpointToIP(endpoint)
+			sb.WriteString(fmt.Sprintf("%sEndpoint = %s\n", prefix, resolvedEndpoint))
+		} else {
+			sb.WriteString(fmt.Sprintf("%sEndpoint = %s\n", prefix, endpoint))
+		}
 	}
 
 	if allowedIPs, ok := provider["allowed_ips"].(string); ok {
@@ -448,7 +453,14 @@ func (w *WebSocketAgent) appendNewPeer(
 	}
 
 	if endpoint, ok := provider["endpoint"].(string); ok {
-		result = append(result, fmt.Sprintf("Endpoint = %s", endpoint))
+		// Resolve DNS hostname to IP ONLY for VPN Exit Points
+		peerType, _ := provider["peer_type"].(string)
+		if peerType == "vpn_exit" {
+			resolvedEndpoint := w.resolveEndpointToIP(endpoint)
+			result = append(result, fmt.Sprintf("Endpoint = %s", resolvedEndpoint))
+		} else {
+			result = append(result, fmt.Sprintf("Endpoint = %s", endpoint))
+		}
 	}
 
 	if allowedIPs, ok := provider["allowed_ips"].(string); ok {

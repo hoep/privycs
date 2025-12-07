@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -276,10 +277,12 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 		return fmt.Errorf("failed to start WireGuard: %w", err)
 	}
 
-	// Update namespace in database
+	// Update namespace and set peer as active in database
 	nsName := fmt.Sprintf("ns-%s", peerNameStr)
 	_, _ = db.ExecContext(ctx, `
-		UPDATE wireguard_peers SET network_namespace = $1, health_status = 'healthy', last_health_check = NOW() WHERE id = $2
+		UPDATE wireguard_peers
+		SET network_namespace = $1, is_active = true, health_status = 'healthy', last_health_check = NOW()
+		WHERE id = $2
 	`, nsName, peerID)
 
 	logger.Info("Successfully activated peer %s in namespace %s via agent %s", peerNameStr, nsName, agentID)
@@ -310,9 +313,11 @@ func (m *OverlayNamespaceManager) generateWireGuardConfigContent(
 		sb.WriteString(fmt.Sprintf("Address = %s\n", address))
 	}
 
-	if dns.Valid && dns.String != "" {
-		sb.WriteString(fmt.Sprintf("DNS = %s\n", dns.String))
-	}
+	// SKIP DNS for VPN exit points - they need system DNS to resolve endpoints BEFORE WireGuard starts
+	// DNS servers in config would only be reachable AFTER WireGuard connects (catch-22 problem)
+	// if dns.Valid && dns.String != "" {
+	// 	sb.WriteString(fmt.Sprintf("DNS = %s\n", dns.String))
+	// }
 
 	if mtu.Valid && mtu.Int64 > 0 {
 		sb.WriteString(fmt.Sprintf("MTU = %d\n", mtu.Int64))
@@ -337,6 +342,9 @@ func (m *OverlayNamespaceManager) generateWireGuardConfigContent(
 	}
 
 	if peerEndpoint.Valid && peerEndpoint.String != "" {
+		// Write DNS endpoint as comment for agent to resolve and failover
+		// Agent will replace Endpoint line with resolved IP before wg-quick up
+		sb.WriteString(fmt.Sprintf("# DNS-Endpoint: %s\n", peerEndpoint.String))
 		sb.WriteString(fmt.Sprintf("Endpoint = %s\n", peerEndpoint.String))
 	}
 
@@ -428,9 +436,11 @@ func (m *OverlayNamespaceManager) DeactivatePeerNamespace(
 		// Don't return error - namespace might already be gone
 	}
 
-	// Clear namespace in database
+	// Clear namespace and set peer as inactive in database
 	_, _ = db.ExecContext(ctx, `
-		UPDATE wireguard_peers SET network_namespace = NULL, health_status = 'inactive' WHERE id = $1
+		UPDATE wireguard_peers
+		SET network_namespace = NULL, is_active = false, health_status = 'inactive'
+		WHERE id = $1
 	`, peerID)
 
 	logger.Info("Successfully deactivated peer %s", peerNameStr)
@@ -548,4 +558,55 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 	}
 
 	return nil
+}
+
+// resolveEndpointToIP resolves DNS hostname to IP address for VPN exit point endpoints
+// This is necessary because network namespaces don't have DNS resolution capabilities
+func resolveEndpointToIP(endpoint string) string {
+	// Split endpoint into host:port
+	colonIdx := strings.LastIndex(endpoint, ":")
+	if colonIdx == -1 {
+		logger.Info("[DNS] Endpoint has no port, returning as-is: %s", endpoint)
+		return endpoint
+	}
+
+	host := endpoint[:colonIdx]
+	port := endpoint[colonIdx+1:]
+
+	// Check if already an IP address
+	if net.ParseIP(host) != nil {
+		logger.Info("[DNS] Endpoint already contains IP address: %s", endpoint)
+		return endpoint
+	}
+
+	// Resolve DNS hostname to IP
+	logger.Info("[DNS] Resolving hostname: %s", host)
+	ips, err := net.LookupIP(host)
+	if err != nil {
+		logger.Warning("[DNS] Resolution failed for %s, using hostname: %v", host, err)
+		return endpoint
+	}
+
+	if len(ips) == 0 {
+		logger.Warning("[DNS] No IP addresses found for %s, using hostname", host)
+		return endpoint
+	}
+
+	// Prefer IPv4
+	var resolvedIP string
+	for _, ip := range ips {
+		if ip.To4() != nil {
+			resolvedIP = ip.String()
+			break
+		}
+	}
+
+	// Fallback to first IP if no IPv4 found
+	if resolvedIP == "" {
+		resolvedIP = ips[0].String()
+	}
+
+	resolvedEndpoint := fmt.Sprintf("%s:%s", resolvedIP, port)
+	logger.Info("[DNS] Resolved endpoint: %s -> %s", endpoint, resolvedEndpoint)
+	return resolvedEndpoint
 }

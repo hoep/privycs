@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"log"
 	"time"
 
@@ -40,6 +41,9 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 	// Send auth confirmation
 	g.sendAuthResponse(agent, true, "Authenticated successfully")
+
+	// Send overlay configuration from DB to agent (replaces overlay-state.json file)
+	go g.sendOverlayPeersToAgent(agent)
 
 	// Enhanced authentication logging
 	logger.Info("Agent authenticated successfully: %s from %s", agent.ID, agent.Location)
@@ -162,6 +166,103 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		logger.Error("Failed to send system config to agent %s: %v", agent.ID, err)
 	} else {
 		logger.Debug("System config sent successfully to agent %s", agent.ID)
+	}
+}
+
+// sendOverlayPeersToAgent sends overlay VPN exit point configuration from DB to agent
+// This replaces the need for /var/lib/privycs/overlay-state.json file
+func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
+	// Small delay to ensure agent is ready to receive commands after auth
+	time.Sleep(500 * time.Millisecond)
+
+	if g.dbManager == nil {
+		logger.Error("Cannot send overlay config to agent %s: database not available", agent.ID)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	if db == nil {
+		logger.Error("Cannot send overlay config to agent %s: database connection not available", agent.ID)
+		return
+	}
+
+	// Query all VPN exit points (overlay_providers) for this agent
+	rows, err := db.Query(`
+		SELECT p.id, p.peer_name, p.interface_id, p.overlay_autostart,
+		       p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
+		       p.preshared_key_encrypted, p.private_key_encrypted
+		FROM wireguard_peers p
+		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+		  AND p.peer_type = 'vpn_exit'
+		ORDER BY p.peer_name
+	`, agent.ID)
+
+	if err != nil {
+		logger.Error("Failed to query overlay config for agent %s: %v", agent.ID, err)
+		return
+	}
+	defer rows.Close()
+
+	var peers []map[string]interface{}
+	for rows.Next() {
+		var peerID, interfaceID int
+		var peerName string
+		var autostart bool
+		var publicKey, endpoint, allowedIPs string
+		var keepalive sql.NullInt64
+		var presharedKey, privateKey sql.NullString
+
+		err := rows.Scan(&peerID, &peerName, &interfaceID, &autostart,
+			&publicKey, &endpoint, &allowedIPs, &keepalive,
+			&presharedKey, &privateKey)
+
+		if err != nil {
+			logger.Error("Failed to scan overlay peer row: %v", err)
+			continue
+		}
+
+		peer := map[string]interface{}{
+			"peer_id":      peerID,
+			"peer_name":    peerName,
+			"interface_id": interfaceID,
+			"autostart":    autostart,
+			"public_key":   publicKey,
+			"endpoint":     endpoint,
+			"allowed_ips":  allowedIPs,
+		}
+
+		if keepalive.Valid {
+			peer["persistent_keepalive"] = keepalive.Int64
+		}
+		if presharedKey.Valid && presharedKey.String != "" {
+			peer["preshared_key"] = presharedKey.String
+		}
+		if privateKey.Valid && privateKey.String != "" {
+			peer["private_key"] = privateKey.String
+		}
+
+		peers = append(peers, peer)
+	}
+
+	logger.Info("Sending overlay config to agent %s: %d VPN exit points", agent.ID, len(peers))
+
+	// Send overlay_config_sync command to agent
+	message := GatewayMessage{
+		Type: "command",
+		Data: map[string]interface{}{
+			"command": "overlay_config_sync",
+			"args": map[string]interface{}{
+				"peers": peers,
+			},
+		},
+		RequestID: generateRequestID(),
+	}
+
+	if err := agent.SendMessage(message); err != nil {
+		logger.Error("Failed to send overlay config to agent %s: %v", agent.ID, err)
+	} else {
+		logger.Info("Overlay config sent successfully to agent %s (%d peers)", agent.ID, len(peers))
 	}
 }
 

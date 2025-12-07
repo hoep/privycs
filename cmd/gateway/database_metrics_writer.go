@@ -647,10 +647,12 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	if len(parts) != 2 || parts[1] == "" {
 		return
 	}
-	peerName := parts[1]
+	peerName := parts[0] // Extract the interface name before "@ns-"
+
+	// Get peer public key
+	peerPublicKey := getDBStringValue(peerData, "peer_public_key", "")
 
 	// Extract traffic data for peer_traffic_metrics
-	peerPublicKey := getDBStringValue(peerData, "peer_public_key", "")
 	rxBytes := getDBInt64Value(peerData, "bytes_received", 0)
 	txBytes := getDBInt64Value(peerData, "bytes_sent", 0)
 	connectedIP := getDBStringValue(peerData, "peer_endpoint", "")
@@ -710,9 +712,11 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 
 	// Update the overlay peer in wireguard_peers table by peer_name
 	// peer_name matches the namespace suffix (ns-{peer_name})
+	// If peer is connected, set is_active = true (namespace is running)
 	query := `
 		UPDATE wireguard_peers
 		SET is_connected = $1,
+		    is_active = $1,
 		    last_handshake = COALESCE($2, last_handshake),
 		    health_status = $3,
 		    last_health_check = $4,

@@ -1,0 +1,82 @@
+package main
+
+import (
+	"fmt"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// overlayConfigSyncCommand receives overlay configuration from Gateway DB
+// This replaces the need for /var/lib/privycs/overlay-state.json file
+// Gateway sends this command after agent authentication
+func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *CommandResult {
+	peers, ok := args["peers"].([]interface{})
+	if !ok {
+		return &CommandResult{Success: false, Error: "peers array required"}
+	}
+
+	logger.Info("Received overlay config sync from Gateway: %d VPN exit points", len(peers))
+
+	// Update overlay state with configuration from Gateway DB
+	updatedCount := 0
+	for _, peerData := range peers {
+		peerMap, ok := peerData.(map[string]interface{})
+		if !ok {
+			logger.Warning("Invalid peer data in overlay config sync, skipping")
+			continue
+		}
+
+		// Extract peer information
+		peerID, _ := peerMap["peer_id"].(float64)
+		peerName, _ := peerMap["peer_name"].(string)
+		interfaceID, _ := peerMap["interface_id"].(float64)
+		autostart, _ := peerMap["autostart"].(bool)
+
+		if peerName == "" || peerID == 0 {
+			logger.Warning("Invalid peer data: peer_name or peer_id missing, skipping")
+			continue
+		}
+
+		// Update or create entry in overlay state
+		entry := &OverlayNamespaceEntry{
+			PeerName:    peerName,
+			PeerID:      int(peerID),
+			InterfaceID: int(interfaceID),
+			Autostart:   autostart,
+			Status:      "inactive", // Will be updated by startup sequence
+		}
+
+		w.overlayState.SetNamespace(entry)
+		updatedCount++
+
+		logger.Debug("Updated overlay state for peer %s (ID: %d, autostart: %t)",
+			peerName, int(peerID), autostart)
+	}
+
+	// Save updated state to disk
+	if err := w.overlayState.Save(); err != nil {
+		logger.Error("Failed to save overlay state after config sync: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to save overlay state: %v", err),
+		}
+	}
+
+	logger.Info("Overlay config sync completed: updated %d peers, saved to state", updatedCount)
+
+	// Trigger startup sequence to start autostart namespaces
+	go func() {
+		logger.Info("Starting overlay namespaces based on Gateway config...")
+		if err := w.overlayStartup.RunStartupSequence(w.ctx); err != nil {
+			logger.Error("Overlay startup sequence failed after config sync: %v", err)
+		} else {
+			logger.Info("Overlay startup sequence completed successfully")
+		}
+	}()
+
+	return &CommandResult{
+		Success: true,
+		Result: fmt.Sprintf("Overlay config synced: %d peers updated, startup sequence triggered",
+			updatedCount),
+	}
+}

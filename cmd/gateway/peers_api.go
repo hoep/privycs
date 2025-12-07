@@ -412,13 +412,12 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
 		log.Printf("[INFO] Deleting overlay provider peer %d (%s)", peerID, peerName.String)
 
-		// If namespace exists, deactivate it first
-		if networkNamespace.Valid && networkNamespace.String != "" {
-			log.Printf("[INFO] Deactivating namespace %s for peer %d", networkNamespace.String, peerID)
-			nsManager := NewOverlayNamespaceManager(g.dbManager.GetDB, g)
-			if err := nsManager.DeactivatePeerNamespace(r.Context(), peerID, interfaceID); err != nil {
-				log.Printf("[WARN] Failed to deactivate namespace for peer %d: %v (continuing with deletion)", peerID, err)
-			}
+		// Always try to deactivate namespace and cleanup resources, even if network_namespace is NULL
+		// This ensures config files and namespaces are cleaned up
+		log.Printf("[INFO] Deactivating resources for peer %d (%s)", peerID, peerName.String)
+		nsManager := NewOverlayNamespaceManager(g.dbManager.GetDB, g)
+		if err := nsManager.DeactivatePeerNamespace(r.Context(), peerID, interfaceID); err != nil {
+			log.Printf("[WARN] Failed to deactivate namespace for peer %d: %v (continuing with deletion)", peerID, err)
 		}
 
 		// Delete peer from database
