@@ -413,7 +413,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		privateKeyEncrypted, // Encrypted before calling this function
 		wgInterfaceIP,       // Combined IPv4,IPv6
 		allowedIPsStr,
-		req.ServerNetworks,
+		nil, // server_networks DEPRECATED - migrated to peer_bypass_networks table
 		req.PeerNetworks,
 		req.Endpoint,
 		req.PersistentKeepalive,
@@ -430,6 +430,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 	}
 
 	// Insert bypass networks if provided (for overlay_clients interfaces)
+	// MIGRATION: BypassNetworks and ServerNetworks both go into peer_bypass_networks table
 	if req.BypassNetworks != "" {
 		networks := strings.Split(req.BypassNetworks, ",")
 		for _, network := range networks {
@@ -443,6 +444,24 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 				peerID, network)
 			if err != nil {
 				log.Printf("[ERROR] Failed to insert bypass network %s for peer %d: %v", network, peerID, err)
+			}
+		}
+	}
+
+	// Insert server networks into peer_bypass_networks table (MIGRATION from CSV field)
+	if req.ServerNetworks != "" {
+		networks := strings.Split(req.ServerNetworks, ",")
+		for _, network := range networks {
+			network = strings.TrimSpace(network)
+			if network == "" {
+				continue
+			}
+			_, err := g.dbManager.GetDB().ExecContext(ctx,
+				`INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority) VALUES ($1, $2, true, 100)
+				 ON CONFLICT (peer_id, network) DO NOTHING`,
+				peerID, network)
+			if err != nil {
+				log.Printf("[ERROR] Failed to insert server network %s for peer %d: %v", network, peerID, err)
 			}
 		}
 	}

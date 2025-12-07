@@ -176,9 +176,40 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	if peerNetworks != nil {
 		config.PeerNetworks = *peerNetworks
 	}
-	if serverNetworks != nil {
-		config.ServerNetworks = *serverNetworks
+
+	// MIGRATION: Read server_networks from peer_bypass_networks table instead of CSV field
+	var serverNetworksFromTable string
+	rows, err := db.QueryContext(ctx, `
+		SELECT network::text
+		FROM peer_bypass_networks
+		WHERE peer_id = $1 AND enabled = true
+		ORDER BY priority DESC, network ASC
+	`, peerIDStr)
+	if err != nil {
+		log.Printf("[ERROR] Failed to query bypass networks for peer %s: %v", peerIDStr, err)
+	} else {
+		defer rows.Close()
+		var networks []string
+		for rows.Next() {
+			var network string
+			if err := rows.Scan(&network); err != nil {
+				log.Printf("[ERROR] Failed to scan bypass network: %v", err)
+				continue
+			}
+			networks = append(networks, network)
+		}
+		if len(networks) > 0 {
+			serverNetworksFromTable = strings.Join(networks, ", ")
+		}
 	}
+
+	// Fallback to CSV field for backwards compatibility during migration period
+	if serverNetworksFromTable == "" && serverNetworks != nil && *serverNetworks != "" {
+		serverNetworksFromTable = *serverNetworks
+		log.Printf("[WARN] Peer %s still using deprecated server_networks CSV field - migration pending", peerIDStr)
+	}
+
+	config.ServerNetworks = serverNetworksFromTable
 
 	// CLIENT CONFIG AllowedIPs LOGIC:
 	// - For router peers: Use server_networks as AllowedIPs (networks behind server)
@@ -192,8 +223,8 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 
 	if config.PeerType == "router" {
 		// Router peer: AllowedIPs = server_networks (networks client can reach via this router)
-		if serverNetworks != nil && *serverNetworks != "" {
-			config.AllowedIPs = *serverNetworks
+		if serverNetworksFromTable != "" {
+			config.AllowedIPs = serverNetworksFromTable
 		} else if interfaceAddress != nil && *interfaceAddress != "" {
 			// Fallback: Use interface address network as server_networks
 			// Extract network from interface address (e.g., 10.100.111.254/24 → 10.100.111.0/24)
@@ -211,9 +242,9 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		config.AllowedIPs = "0.0.0.0/0, ::/0"
 	} else {
 		// Regular client peer: Check if server_networks is set (split tunnel vs full tunnel)
-		if serverNetworks != nil && *serverNetworks != "" {
+		if serverNetworksFromTable != "" {
 			// Split tunnel: AllowedIPs = server_networks (only specific networks through VPN)
-			config.AllowedIPs = *serverNetworks
+			config.AllowedIPs = serverNetworksFromTable
 		} else {
 			// Full tunnel: AllowedIPs = 0.0.0.0/0, ::/0 (all traffic through VPN)
 			config.AllowedIPs = "0.0.0.0/0, ::/0"
