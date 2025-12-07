@@ -567,7 +567,8 @@ const removeBypassNetwork = async (network) => {
 
   try {
     await deletePeerBypassNetwork(peerId.value, network)
-    bypassNetworks.value = bypassNetworks.value.filter(n => n !== network)
+    // Filter out the removed network (compare CIDR strings, not object references)
+    bypassNetworks.value = bypassNetworks.value.filter(n => getNetworkCidr(n) !== network)
   } catch (err) {
     error.value = err.message || 'Failed to remove bypass network'
   }

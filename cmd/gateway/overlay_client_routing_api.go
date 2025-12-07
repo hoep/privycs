@@ -595,23 +595,21 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 		return
 	}
 
-	// Get interface, peer details, and bypass networks for the routing command
+	// Get interface, peer details for the routing command
 	var interfaceName string
 	var exitNamespace string
-	var serverNetworks sql.NullString
 	var peerAllowedIP string
 
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `
 		SELECT
 			i.interface_name,
 			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name)),
-			cp.server_networks,
-			cp.wg_interface_ip
+			COALESCE(cp.wg_interface_ip, cp.allowed_ips)
 		FROM wireguard_interfaces i
 		JOIN wireguard_peers cp ON cp.interface_id = i.id
 		JOIN wireguard_peers ep ON ep.id = $1
 		WHERE cp.id = $2
-	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &serverNetworks, &peerAllowedIP)
+	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &peerAllowedIP)
 
 	if err != nil {
 		logger.Error("Failed to get routing details: %v", err)
@@ -639,32 +637,22 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
 
-	// Send bypass networks command immediately after routing setup
-	if serverNetworks.Valid && serverNetworks.String != "" {
-		// Parse comma-separated server_networks into array
-		networks := strings.Split(serverNetworks.String, ",")
-		var cleanNetworks []string
-		for _, network := range networks {
-			network = strings.TrimSpace(network)
-			if network != "" {
-				cleanNetworks = append(cleanNetworks, network)
-			}
+	// Get all bypass networks for this peer (from peer_bypass_networks table + interface level)
+	routingManager := NewOverlayClientRoutingManager(g)
+	cleanNetworks, err := routingManager.GetAllBypassNetworksForPeer(ctx, clientPeerID)
+	if err == nil && len(cleanNetworks) > 0 {
+		bypassCmd := map[string]interface{}{
+			"command": "update_peer_bypass_networks",
+			"args": map[string]interface{}{
+				"peer_id":         clientPeerID,
+				"interface_name":  interfaceName,
+				"peer_allowed_ip": peerAllowedIP,
+				"networks":        cleanNetworks,
+			},
 		}
 
-		if len(cleanNetworks) > 0 {
-			bypassCmd := map[string]interface{}{
-				"command": "update_peer_bypass_networks",
-				"args": map[string]interface{}{
-					"peer_id":         clientPeerID,
-					"interface_name":  interfaceName,
-					"peer_allowed_ip": peerAllowedIP,
-					"networks":        cleanNetworks,
-				},
-			}
-
-			g.sendOverlayRoutingCommand(agentID, bypassCmd)
-			logger.Info("Sent bypass networks for peer %d: %d networks", clientPeerID, len(cleanNetworks))
-		}
+		g.sendOverlayRoutingCommand(agentID, bypassCmd)
+		logger.Info("Sent bypass networks for peer %d: %d networks", clientPeerID, len(cleanNetworks))
 	}
 }
 

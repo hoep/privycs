@@ -807,7 +807,43 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 
 	db := m.getDB()
 
-	// Get current server_networks
+	// Insert into peer_bypass_networks table (new implementation for overlay clients)
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority)
+		VALUES ($1, $2, true, 100)
+		ON CONFLICT (peer_id, network) DO NOTHING
+	`, peerID, network)
+
+	if err != nil {
+		return fmt.Errorf("failed to add bypass network: %w", err)
+	}
+
+	return nil
+}
+
+// DeletePeerBypassNetwork removes a network from peer_bypass_networks table or server_networks field
+func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
+	ctx context.Context,
+	peerID int,
+	network string,
+) error {
+	db := m.getDB()
+
+	// First try to delete from peer_bypass_networks table (new implementation)
+	result, err := db.ExecContext(ctx, `
+		DELETE FROM peer_bypass_networks
+		WHERE peer_id = $1 AND network = $2
+	`, peerID, network)
+
+	if err == nil {
+		rowsAffected, _ := result.RowsAffected()
+		if rowsAffected > 0 {
+			// Successfully deleted from peer_bypass_networks table
+			return nil
+		}
+	}
+
+	// If not found in peer_bypass_networks table, try server_networks field (old implementation)
 	var serverNetworks sql.NullString
 	err = db.QueryRowContext(ctx, `
 		SELECT server_networks FROM wireguard_peers WHERE id = $1
@@ -817,52 +853,9 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 		return err
 	}
 
-	// Parse existing networks and check for duplicates
-	var existingNetworks []string
-	if serverNetworks.Valid && serverNetworks.String != "" {
-		for _, n := range strings.Split(serverNetworks.String, ",") {
-			n = strings.TrimSpace(n)
-			if n != "" {
-				if n == network {
-					return fmt.Errorf("network %s already exists", network)
-				}
-				existingNetworks = append(existingNetworks, n)
-			}
-		}
-	}
-
-	// Add new network
-	existingNetworks = append(existingNetworks, network)
-	newServerNetworks := strings.Join(existingNetworks, ",")
-
-	// Update database
-	_, err = db.ExecContext(ctx, `
-		UPDATE wireguard_peers SET server_networks = $1, updated_at = NOW() WHERE id = $2
-	`, newServerNetworks, peerID)
-
-	return err
-}
-
-// DeletePeerBypassNetwork removes a network from server_networks field
-func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
-	ctx context.Context,
-	peerID int,
-	network string,
-) error {
-	db := m.getDB()
-
-	// Get current server_networks
-	var serverNetworks sql.NullString
-	err := db.QueryRowContext(ctx, `
-		SELECT server_networks FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&serverNetworks)
-
-	if err != nil {
-		return err
-	}
-
+	// If server_networks is empty, the network is already not present (success)
 	if !serverNetworks.Valid || serverNetworks.String == "" {
-		return fmt.Errorf("network %s not found", network)
+		return nil // Network already deleted or never existed - success
 	}
 
 	// Parse and filter out the network to delete
@@ -880,7 +873,8 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	}
 
 	if !found {
-		return fmt.Errorf("network %s not found", network)
+		// Network not in server_networks field - already deleted or never existed
+		return nil // Success
 	}
 
 	// Update database
@@ -904,12 +898,11 @@ func (m *OverlayClientRoutingManager) GetAllBypassNetworksForPeer(
 ) ([]string, error) {
 	db := m.getDB()
 
-	// Get interface ID and server_networks for this peer
+	// Get interface ID for this peer
 	var interfaceID int
-	var serverNetworks sql.NullString
 	err := db.QueryRowContext(ctx, `
-		SELECT interface_id, server_networks FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&interfaceID, &serverNetworks)
+		SELECT interface_id FROM wireguard_peers WHERE id = $1
+	`, peerID).Scan(&interfaceID)
 
 	if err != nil {
 		return nil, err
@@ -927,12 +920,12 @@ func (m *OverlayClientRoutingManager) GetAllBypassNetworksForPeer(
 		}
 	}
 
-	// Get peer-level bypass networks from server_networks
-	if serverNetworks.Valid && serverNetworks.String != "" {
-		for _, n := range strings.Split(serverNetworks.String, ",") {
-			n = strings.TrimSpace(n)
-			if n != "" {
-				networks = append(networks, n)
+	// Get peer-level bypass networks from peer_bypass_networks table (new implementation)
+	peerNetworks, err := m.GetPeerBypassNetworks(ctx, peerID)
+	if err == nil {
+		for _, n := range peerNetworks {
+			if n.Enabled {
+				networks = append(networks, n.Network)
 			}
 		}
 	}
