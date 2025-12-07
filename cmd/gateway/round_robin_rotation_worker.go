@@ -135,17 +135,22 @@ func (w *RoundRobinRotationWorker) processRoundRobinRotations(ctx context.Contex
 	for rows.Next() {
 		var peer PeerRotationInfo
 		peer.RoutingPolicy = "round_robin"
+		var serverNetworksCSV string
 		err := rows.Scan(
 			&peer.RuleID, &peer.PeerID, &peer.PeerName, &peer.AgentID,
 			&peer.ClientInterfaceID, &peer.ClientInterfaceName, &peer.ClientAllowedIP,
 			&peer.ServerInterfaceID, &peer.ProviderInterfaceID,
 			&peer.Region, &peer.IntervalSeconds, &peer.CurrentIndex,
-			&peer.CurrentExitPeerID, &peer.CurrentExitName, &peer.ServerNetworks,
+			&peer.CurrentExitPeerID, &peer.CurrentExitName, &serverNetworksCSV,
 		)
 		if err != nil {
 			logger.Error("[ROUND-ROBIN] Failed to scan peer info: %v", err)
 			continue
 		}
+
+		// MIGRATION: Read bypass networks from table with CSV fallback
+		peer.ServerNetworks = GetPeerBypassNetworksCSVWithFallback(ctx, db, peer.PeerID, serverNetworksCSV)
+
 		peers = append(peers, peer)
 	}
 
@@ -643,9 +648,13 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 		} else {
 			peer.IntervalSeconds = 300 // Default 5 minutes
 		}
+
+		// MIGRATION: Read bypass networks from table with CSV fallback
+		var serverNetworksCSV string
 		if serverNetworksNull.Valid {
-			peer.ServerNetworks = serverNetworksNull.String
+			serverNetworksCSV = serverNetworksNull.String
 		}
+		peer.ServerNetworks = GetPeerBypassNetworksCSVWithFallback(ctx, db, peer.PeerID, serverNetworksCSV)
 
 		// Skip peers without region configured
 		if peer.Region == "" {
