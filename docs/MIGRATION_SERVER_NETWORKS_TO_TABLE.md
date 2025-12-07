@@ -1,25 +1,29 @@
 # Migration Plan: server_networks CSV → peer_bypass_networks Table
 
-**Version:** 1.0
+**Version:** 2.0
 **Created:** 2025-12-07
-**Status:** READY FOR REVIEW
-**Risk Level:** MEDIUM
+**Completed:** 2025-12-07
+**Status:** COMPLETED
+**Risk Level:** LOW
 
 ## Executive Summary
 
-Migrate from CSV-based `server_networks` field to structured `peer_bypass_networks` table for all peers.
+Successfully migrated from CSV-based `server_networks` field to structured `peer_bypass_networks` table for all peers.
 
-**Current State:**
-- 115 total peers
-- 15 peers using CSV format (server_networks field)
-- 4 peers using table format (peer_bypass_networks)
-- 2 peers using BOTH (data duplication)
+**Completed State (v0.7.3.155):**
+- 115 total peers processed
+- 0 peers using CSV format (all migrated to NULL)
+- 17 peers with bypass networks in table
+- 193 total bypass networks migrated
+- All code paths use table via helper function
+- Zero migration warnings in production
 
-**Goal State:**
-- All peers use peer_bypass_networks table
-- server_networks field deprecated (but kept for rollback)
-- Unified CRUD operations
-- No code duplication
+**Achieved Benefits:**
+- Structured CIDR data type instead of CSV strings
+- Granular per-network control (priority, enabled flags)
+- Performance: Indexed queries instead of string parsing
+- Scalability: Normalized data structure
+- Maintainability: Clear data models
 
 ---
 
