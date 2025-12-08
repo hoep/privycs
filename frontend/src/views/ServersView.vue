@@ -55,7 +55,10 @@
       <div v-if="activeTab === 'overview'">
       <!-- Enhanced Stats Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-1">
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+        <div
+          @click="activeTab = 'health'"
+          class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer"
+        >
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
               <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
@@ -93,6 +96,30 @@
                 <p class="text-xs font-medium text-amber-700 dark:text-amber-300">Degraded</p>
                 <p class="text-sm font-bold text-amber-900 dark:text-amber-100">{{ degradedServers }}</p>
               </div>
+            </div>
+          </div>
+          <!-- Key Metrics Row: Latency, CPU, Memory -->
+          <div v-if="healthRankingData.length > 0" class="flex items-center justify-between mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+            <!-- Latency -->
+            <div class="flex items-center space-x-1.5" :title="'Average gateway latency across all agents'">
+              <BoltIcon class="h-4 w-4 text-emerald-500" />
+              <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+                {{ healthMetricsAvg.latency !== null ? healthMetricsAvg.latency.toFixed(1) + 'ms' : '--' }}
+              </span>
+            </div>
+            <!-- CPU -->
+            <div class="flex items-center space-x-1.5" :title="'Average CPU usage across all agents'">
+              <CpuChipIcon class="h-4 w-4 text-blue-500" />
+              <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+                {{ healthMetricsAvg.cpu !== null ? healthMetricsAvg.cpu.toFixed(0) + '%' : '--' }}
+              </span>
+            </div>
+            <!-- Memory -->
+            <div class="flex items-center space-x-1.5" :title="'Average memory usage across all agents'">
+              <CircleStackIcon class="h-4 w-4 text-purple-500" />
+              <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+                {{ healthMetricsAvg.memory !== null ? healthMetricsAvg.memory.toFixed(0) + '%' : '--' }}
+              </span>
             </div>
           </div>
         </div>
@@ -538,7 +565,10 @@ import {
   SignalIcon,
   HeartIcon,
   UsersIcon,
-  QuestionMarkCircleIcon
+  QuestionMarkCircleIcon,
+  BoltIcon,
+  CpuChipIcon,
+  CircleStackIcon
 } from '@heroicons/vue/24/outline'
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
@@ -605,6 +635,10 @@ const {
 
 // Real server data from API
 const servers = ref([])
+
+// Health ranking data from API
+const healthRankingData = ref([])
+const healthRankingLoading = ref(false)
 
 // Load real server data from API
 const loadServersData = async () => {
@@ -693,6 +727,44 @@ const degradedServers = computed(() => {
     server.health && server.health.health_percentage < 100
   ).length
 })
+
+// Health metrics averages from health ranking data
+const healthMetricsAvg = computed(() => {
+  if (!healthRankingData.value || healthRankingData.value.length === 0) {
+    return { latency: null, cpu: null, memory: null }
+  }
+
+  const data = healthRankingData.value
+  const validLatency = data.filter(a => a.latency_ms !== null && a.latency_ms !== undefined)
+  const validCpu = data.filter(a => a.cpu_usage_percent !== null && a.cpu_usage_percent !== undefined)
+  const validMemory = data.filter(a => a.memory_usage_percent !== null && a.memory_usage_percent !== undefined)
+
+  return {
+    latency: validLatency.length > 0
+      ? validLatency.reduce((sum, a) => sum + a.latency_ms, 0) / validLatency.length
+      : null,
+    cpu: validCpu.length > 0
+      ? validCpu.reduce((sum, a) => sum + a.cpu_usage_percent, 0) / validCpu.length
+      : null,
+    memory: validMemory.length > 0
+      ? validMemory.reduce((sum, a) => sum + a.memory_usage_percent, 0) / validMemory.length
+      : null
+  }
+})
+
+// Load health ranking data
+const loadHealthRankingData = async () => {
+  try {
+    healthRankingLoading.value = true
+    const response = await apiRequest('/api/v1/sites/health/ranking/all')
+    healthRankingData.value = response?.agents || []
+  } catch (error) {
+    console.error('Failed to load health ranking data:', error)
+    healthRankingData.value = []
+  } finally {
+    healthRankingLoading.value = false
+  }
+}
 
 // Format bandwidth using same function as chart
 const formatBandwidth = (bytes) => {
@@ -798,6 +870,7 @@ const stopBandwidthRefresh = () => {
 
 onMounted(() => {
   loadServersData()
+  loadHealthRankingData() // Load health ranking for metrics summary
   startBandwidthRefresh() // Start fetching same API as chart
   // Note: useAgentMetrics automatically starts fetching data on mount
 })

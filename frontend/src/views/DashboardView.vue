@@ -81,8 +81,14 @@
               </div>
             </div>
 
-            <!-- Trend indicator moved to top right -->
-            <div v-if="stat.change" class="flex-shrink-0">
+            <!-- Sites count (index 0) - top right -->
+            <div v-if="index === 0" class="flex-shrink-0">
+              <span class="text-2xl font-bold text-gray-900 dark:text-white">
+                {{ healthyServers }}/{{ recentServers.length }}
+              </span>
+            </div>
+            <!-- Trend indicator moved to top right (other cards) -->
+            <div v-else-if="stat.change" class="flex-shrink-0">
               <div
                 :class="[
                   'flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium',
@@ -98,8 +104,59 @@
 
           <!-- Value display with more space -->
           <div class="mb-4">
+            <!-- Sites Card (index 0) - Custom Layout -->
+            <div v-if="index === 0" class="space-y-4">
+              <!-- Active Sites Row -->
+              <div class="flex items-center space-x-3">
+                <BuildingOffice2Icon class="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Active Sites</span>
+                <p class="text-2xl font-bold text-gray-900 dark:text-white ml-auto">
+                  {{ recentServers.length }}
+                </p>
+              </div>
+              <!-- Healthy/Degraded Breakdown -->
+              <div v-if="recentServers.length > 0" class="grid grid-cols-2 gap-3">
+                <!-- Healthy -->
+                <div class="flex items-center space-x-2 p-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                  <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-medium text-green-700 dark:text-green-300">Healthy</p>
+                    <p class="text-sm font-bold text-green-900 dark:text-green-100">{{ healthyServers }}</p>
+                  </div>
+                </div>
+                <!-- Degraded -->
+                <div class="flex items-center space-x-2 p-2 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+                  <div class="w-2 h-2 bg-amber-500 rounded-full"></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-medium text-amber-700 dark:text-amber-300">Degraded</p>
+                    <p class="text-sm font-bold text-amber-900 dark:text-amber-100">{{ degradedServers }}</p>
+                  </div>
+                </div>
+              </div>
+              <!-- Key Metrics Row -->
+              <div v-if="healthRankingData.length > 0" class="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+                <div class="flex items-center space-x-1" title="Avg Latency">
+                  <BoltIcon class="h-4 w-4 text-emerald-500" />
+                  <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+                    {{ healthMetricsAvg.latency !== null ? healthMetricsAvg.latency.toFixed(1) + 'ms' : '--' }}
+                  </span>
+                </div>
+                <div class="flex items-center space-x-1" title="Avg CPU">
+                  <CpuChipIcon class="h-4 w-4 text-blue-500" />
+                  <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+                    {{ healthMetricsAvg.cpu !== null ? healthMetricsAvg.cpu.toFixed(0) + '%' : '--' }}
+                  </span>
+                </div>
+                <div class="flex items-center space-x-1" title="Avg Memory">
+                  <CircleStackIcon class="h-4 w-4 text-purple-500" />
+                  <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+                    {{ healthMetricsAvg.memory !== null ? healthMetricsAvg.memory.toFixed(0) + '%' : '--' }}
+                  </span>
+                </div>
+              </div>
+            </div>
             <!-- System Health Detailed View -->
-            <div v-if="index === 2 && stat.healthDetails">
+            <div v-else-if="index === 2 && stat.healthDetails">
               <div class="space-y-1">
                 <div
                   v-for="detail in stat.healthDetails"
@@ -295,8 +352,8 @@
             </div>
           </div>
 
-          <!-- Progress bar at bottom spanning full width (skip VPN Status card) -->
-          <div v-if="stat.progress !== undefined && stat.name !== 'VPN Status'">
+          <!-- Progress bar at bottom spanning full width (skip VPN Status card and Sites card) -->
+          <div v-if="stat.progress !== undefined && stat.name !== 'VPN Status' && index !== 0">
             <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
               <div
                 :class="[
@@ -323,119 +380,6 @@
       <!-- Live Activity - Real-time System, Peer & Interface Events -->
       <div class="mb-8">
         <LiveActivityCard />
-      </div>
-
-      <!-- Enhanced Main Content Grid -->
-      <div class="grid grid-cols-1 gap-8 mb-8">
-        <!-- Active Sites - Full width -->
-        <div
-          @click="$router.push('/sites')"
-          class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition-all duration-300"
-        >
-          <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
-                <ServerIcon class="h-6 w-6 text-blue-600" />
-                <span>Active Sites</span>
-              </h3>
-              <div class="text-sm text-gray-500 dark:text-gray-400">
-                {{ recentServers.length }} of {{ stats[0].value }} total
-              </div>
-            </div>
-          </div>
-
-          <div class="p-6">
-            <div v-if="recentServers.length === 0" class="text-center py-12">
-              <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-4 text-sm font-medium text-gray-900 dark:text-white">No active sites</h3>
-              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                Get started by deploying your first VPN site.
-              </p>
-              <router-link
-                to="/sites/add"
-                class="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 transition-all duration-200"
-              >
-                <PlusIcon class="h-4 w-4 mr-2" />
-                Deploy Site
-              </router-link>
-            </div>
-
-            <div v-else class="space-y-4">
-              <div
-                v-for="server in recentServers"
-                :key="server.id"
-                class="group flex items-center justify-between p-4 rounded-xl bg-gray-50/80 dark:bg-gray-700/50 hover:bg-white dark:hover:bg-gray-700 transition-all duration-200 border border-transparent hover:border-gray-200 dark:hover:border-gray-600"
-              >
-                <div class="flex items-center space-x-4">
-                  <div class="relative">
-                    <div
-                      :class="[
-                        'h-3 w-3 rounded-full',
-                        server.status === 'online'
-                          ? 'bg-emerald-500 shadow-lg shadow-emerald-500/50'
-                          : 'bg-red-500 shadow-lg shadow-red-500/50'
-                      ]"
-                    ></div>
-                    <div
-                      v-if="server.status === 'online'"
-                      :class="[
-                        'absolute inset-0 h-3 w-3 rounded-full animate-ping',
-                        'bg-emerald-400 opacity-75'
-                      ]"
-                    ></div>
-                  </div>
-                  <div>
-                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
-                      {{ server.name }}
-                    </h4>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">
-                      {{ server.location }}
-                    </p>
-                  </div>
-                </div>
-
-                <div class="flex items-center space-x-6">
-                  <div class="text-center">
-                    <div class="text-lg font-bold text-gray-900 dark:text-white">
-                      {{ server.users }}
-                    </div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">connected users</div>
-                  </div>
-                  <div class="text-center">
-                    <div class="flex items-center space-x-2">
-                      <div class="text-lg font-bold text-gray-900 dark:text-white">
-                        {{ server.load }}%
-                      </div>
-                      <!-- CPU Load Bar -->
-                      <div class="w-16 bg-gray-200 dark:bg-gray-600 rounded-full h-2">
-                        <div
-                          :class="[
-                            'h-2 rounded-full transition-all duration-500',
-                            server.load > 80 ? 'bg-gradient-to-r from-red-500 to-red-600' :
-                            server.load > 60 ? 'bg-gradient-to-r from-amber-500 to-amber-600' :
-                            'bg-gradient-to-r from-emerald-500 to-emerald-600'
-                          ]"
-                          :style="{ width: `${Math.min(server.load, 100)}%` }"
-                        ></div>
-                      </div>
-                    </div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">load</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="recentServers.length > 0" class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/50">
-              <router-link
-                to="/sites"
-                class="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
-              >
-                View all sites
-                <ArrowUpIcon class="ml-1 h-4 w-4 rotate-45" />
-              </router-link>
-            </div>
-          </div>
-        </div>
       </div>
 
       <!-- Enhanced Quick Actions -->
@@ -521,6 +465,10 @@ import {
   ComputerDesktopIcon,
   UsersIcon,
   QuestionMarkCircleIcon,
+  BoltIcon,
+  CpuChipIcon,
+  CircleStackIcon,
+  BuildingOffice2Icon,
 } from '@heroicons/vue/24/outline'
 
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
@@ -575,18 +523,11 @@ const sslHealth = ref('valid') // valid, expires_warning, expires_soon, invalid,
 // Reactive stats - connected to real metrics
 const stats = ref([
   {
-    name: 'Active Sites',
+    name: 'Sites',
     value: computed(() => {
-      // Active Sites = 1 wenn das System läuft (WebSocket connected)
-      const systemRunning = currentMetrics.value?.system ? 1 : 0
-      return systemRunning.toString()
+      // Sites shows healthy/total servers
+      return `${healthyServers.value}/${recentServers.value.length}`
     }),
-    progress: computed(() => {
-      // 100% wenn System läuft, 0% wenn offline
-      const systemRunning = currentMetrics.value?.system ? 100 : 0
-      return systemRunning
-    }),
-    progressLabel: 'Sites Online',
     change: null,
     changeType: 'increase',
     icon: ServerIcon
@@ -1146,6 +1087,57 @@ const loadDashboardStats = async () => {
 // Load real agent data as servers from Gateway
 const recentServers = ref([])
 
+// Health ranking data for Site Health card
+const healthRankingData = ref([])
+const healthRankingLoading = ref(false)
+
+// Health metrics averages from health ranking data
+const healthMetricsAvg = computed(() => {
+  if (!healthRankingData.value || healthRankingData.value.length === 0) {
+    return { latency: null, cpu: null, memory: null }
+  }
+
+  const data = healthRankingData.value
+  const validLatency = data.filter(a => a.latency_ms !== null && a.latency_ms !== undefined)
+  const validCpu = data.filter(a => a.cpu_usage_percent !== null && a.cpu_usage_percent !== undefined)
+  const validMemory = data.filter(a => a.memory_usage_percent !== null && a.memory_usage_percent !== undefined)
+
+  return {
+    latency: validLatency.length > 0
+      ? validLatency.reduce((sum, a) => sum + a.latency_ms, 0) / validLatency.length
+      : null,
+    cpu: validCpu.length > 0
+      ? validCpu.reduce((sum, a) => sum + a.cpu_usage_percent, 0) / validCpu.length
+      : null,
+    memory: validMemory.length > 0
+      ? validMemory.reduce((sum, a) => sum + a.memory_usage_percent, 0) / validMemory.length
+      : null
+  }
+})
+
+// Healthy/Degraded server counts
+const healthyServers = computed(() => {
+  return recentServers.value.filter(server => server.status === 'online').length
+})
+
+const degradedServers = computed(() => {
+  return recentServers.value.filter(server => server.status !== 'online').length
+})
+
+// Load health ranking data
+const loadHealthRankingData = async () => {
+  try {
+    healthRankingLoading.value = true
+    const response = await apiRequest('/api/v1/sites/health/ranking/all')
+    healthRankingData.value = response?.agents || []
+  } catch (error) {
+    console.error('Failed to load health ranking data:', error)
+    healthRankingData.value = []
+  } finally {
+    healthRankingLoading.value = false
+  }
+}
+
 // Load SSL health status
 const loadSSLHealth = async () => {
   try {
@@ -1222,6 +1214,7 @@ onMounted(() => {
   // Load real data from API Gateway (WebSocket managed globally by App.vue)
   loadDashboardStats()
   loadServersData()
+  loadHealthRankingData() // Load health ranking for Site Health card
 
   // Load SSL health status
   loadSSLHealth()
