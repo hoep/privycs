@@ -346,15 +346,37 @@ echo ""
 # Phase 5: Connection Verification
 echo -e "${PURPLE}Phase 5: Connection Verification${NC}"
 
-echo "Waiting 5 seconds for WebSocket connection to establish..."
-sleep 5
+echo "Waiting for WebSocket connection to establish..."
 
-# Check Gateway logs for agent connection
-if grep -q "Agent registered" "$LOG_DIR/gateway.log" 2>/dev/null; then
+# Wait up to 30 seconds for agent to connect
+max_connection_wait=30
+connection_wait=0
+connection_established=false
+
+while [ $connection_wait -lt $max_connection_wait ]; do
+    # Check for agent_connected event in gateway logs (most reliable indicator)
+    if grep -q "agent_connected" "$LOG_DIR/gateway.log" 2>/dev/null; then
+        connection_established=true
+        break
+    fi
+    # Also check agent logs for successful initial connection
+    if grep -q "Initial gateway connection established successfully" "$LOG_DIR/agent.log" 2>/dev/null; then
+        connection_established=true
+        break
+    fi
+    echo -n "."
+    sleep 1
+    connection_wait=$((connection_wait + 1))
+done
+echo ""
+
+if [ "$connection_established" = true ]; then
     echo -e "${GREEN}SUCCESS: Agent connected to Gateway (WebSocket established)${NC}"
-    echo "Gateway shows: $(grep "Agent registered" "$LOG_DIR/gateway.log" | tail -1)"
+    # Show the connection confirmation from agent logs
+    agent_connection_msg=$(grep "Initial gateway connection established" "$LOG_DIR/agent.log" 2>/dev/null | tail -1)
+    [ -n "$agent_connection_msg" ] && echo "Agent: $agent_connection_msg"
 else
-    echo -e "${YELLOW}WebSocket connection not yet established. Checking status...${NC}"
+    echo -e "${YELLOW}WebSocket connection not yet established after ${max_connection_wait}s. Checking status...${NC}"
 
     # Show recent logs
     echo "Recent Gateway logs:"

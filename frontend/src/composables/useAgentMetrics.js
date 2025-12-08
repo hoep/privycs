@@ -232,6 +232,9 @@ export function useAgentMetrics(options = {}) {
       openvpn_endpoints: agentSummary.value.openvpn_endpoints || 0,
       vpn_provider_peers_connected: agentSummary.value.vpn_provider_peers_connected || 0,
       vpn_provider_peers_healthy: agentSummary.value.vpn_provider_peers_healthy || 0,
+      vpn_provider_peers_total: agentSummary.value.vpn_provider_peers_total || 0,
+      total_users: agentSummary.value.total_users || 0,
+      connected_users: agentSummary.value.connected_users || 0,
       last_updated: agentSummary.value.timestamp || null,
 
       // Health indicators

@@ -30,6 +30,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		return nil, fmt.Errorf("failed to initialize database manager: %w", err)
 	}
 
+	// NOTE: Exit health change callback is set later after gateway is fully constructed
+	// See: gateway.registerExitHealthChangeCallback() called at the end of NewGateway
+
 	// Configure TLS
 	tlsConfig := configureTLS(config)
 
@@ -101,9 +104,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		networkAccessRepo:      networkAccessRepo,
 		userGroupsRepo:         userGroupsRepo,
 		vpnPeersRepo:           vpnPeersRepo,
-		firewallService:        firewallService,
-		firewallCacheRepo:      firewallCacheRepo,
-		firewallGenerator:      firewallGenerator,
+		firewallService:            firewallService,
+		firewallCacheRepo:          firewallCacheRepo,
+		firewallGenerator:          firewallGenerator,
+		startupTime:                time.Now(),
+		startupGracePeriod:         StartupGracePeriodDuration,
+		pendingPeerStateChanges:    make(map[string]*PendingPeerStateChange),
 	}
 
 	// Initialize system agent manager for local/hybrid deployment support
@@ -150,5 +156,48 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Start authentication maintenance scheduler
 	gateway.StartAuthMaintenanceScheduler()
 
+	// Register exit health change callback for live activity broadcasts
+	gateway.registerExitHealthChangeCallback()
+
 	return gateway, nil
+}
+
+// registerExitHealthChangeCallback sets up the callback for VPN exit health status changes
+// This enables real-time broadcasting of health changes to frontend clients
+func (g *Gateway) registerExitHealthChangeCallback() {
+	if g.dbManager == nil {
+		log.Printf("[WARNING] Cannot register exit health callback - dbManager is nil")
+		return
+	}
+
+	g.dbManager.SetExitHealthChangeCallback(func(event ExitHealthChangeEvent) {
+		// Broadcast health change event to all frontend clients
+		g.broadcastExitHealthChange(event)
+	})
+
+	log.Printf("[INFO] Exit health change callback registered for live activity broadcasts")
+}
+
+// broadcastExitHealthChange broadcasts a VPN exit health status change to frontend clients
+func (g *Gateway) broadcastExitHealthChange(event ExitHealthChangeEvent) {
+	// Build activity message similar to peer_activity_update
+	updateMessage := map[string]interface{}{
+		"type": "peer_activity_update",
+		"data": map[string]interface{}{
+			"event_type":     "exit_health_change",
+			"peer_name":      event.PeerName,
+			"peer_type":      "vpn_provider", // VPN exit points are provider peers
+			"old_status":     event.OldStatus,
+			"new_status":     event.NewStatus,
+			"latency_ms":     event.LatencyMs,
+			"interface_role": "vpn_providers",
+			"timestamp":      event.Timestamp.Unix(),
+		},
+	}
+
+	// Use existing broadcast mechanism
+	g.BroadcastToFrontendClients(updateMessage)
+
+	log.Printf("[BROADCAST] Exit health change: %s %s -> %s (latency: %.1fms)",
+		event.PeerName, event.OldStatus, event.NewStatus, event.LatencyMs)
 }

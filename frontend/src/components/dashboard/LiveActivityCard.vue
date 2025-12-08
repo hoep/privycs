@@ -47,8 +47,20 @@
           :key="activity.id"
           class="flex items-start space-x-3 p-3 rounded-xl bg-gray-50/80 dark:bg-gray-700/50 hover:bg-white dark:hover:bg-gray-700 transition-all duration-200 border border-transparent hover:border-gray-200 dark:hover:border-gray-600"
         >
-          <!-- Icon - Use PeerAvatar for peer events, default icon for others -->
-          <div v-if="activity.type === 'peer'" class="flex-shrink-0">
+          <!-- Icon - Health change events get HeartIcon, peer events get PeerAvatar, others get default icon -->
+          <div v-if="activity.type === 'peer' && activity.event_type === 'exit_health_change'" class="flex-shrink-0">
+            <div
+              :class="[
+                'h-8 w-8 rounded-full flex items-center justify-center',
+                activity.new_status === 'healthy'
+                  ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900 dark:text-emerald-300'
+                  : 'bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300'
+              ]"
+            >
+              <component :is="HeartIcon" class="h-4 w-4" />
+            </div>
+          </div>
+          <div v-else-if="activity.type === 'peer'" class="flex-shrink-0">
             <PeerAvatar :peer-type="activity.peer_type || 'other'" size="md" />
           </div>
           <div
@@ -114,7 +126,8 @@ import {
   ComputerDesktopIcon,
   ShieldExclamationIcon,
   ShieldCheckIcon,
-  ExclamationCircleIcon
+  ExclamationCircleIcon,
+  HeartIcon
 } from '@heroicons/vue/24/outline'
 
 // State
@@ -308,7 +321,7 @@ const handlePeerActivityUpdate = (data) => {
   const newActivity = {
     id: `ws_peer_${Date.now()}_${Math.random()}`,
     type: 'peer',
-    event_type: data.event_type, // 'connected' or 'disconnected'
+    event_type: data.event_type, // 'connected', 'disconnected', or 'exit_health_change'
     interface_name: data.interface_name,
     interface_role: data.interface_role || 'standard', // 'overlay_clients', 'overlay_provider', 'standard'
     agent_id: data.agent_id,
@@ -317,6 +330,10 @@ const handlePeerActivityUpdate = (data) => {
     peer_type: data.peer_type || 'other',
     peer_endpoint: data.peer_endpoint,
     timestamp: new Date(data.timestamp * 1000),
+    // Health change specific fields
+    old_status: data.old_status || '',
+    new_status: data.new_status || '',
+    latency_ms: data.latency_ms || 0,
   }
 
   // Add to queue for sequential processing
@@ -490,6 +507,8 @@ const getActivityIcon = (type, eventType) => {
 
   // Peer events
   if (type === 'peer') {
+    // Health change events use HeartIcon
+    if (eventType === 'exit_health_change') return HeartIcon
     return eventType === 'connected' ? SignalIcon : SignalSlashIcon
   }
 
@@ -720,6 +739,19 @@ const getActivityMessage = (activity) => {
   if (activity.type === 'peer') {
     // Use peer_name if available, otherwise fall back to public key
     const peerIdentifier = activity.peer_name || (activity.peer_key ? activity.peer_key.substring(0, 8) + '...' : 'Unknown peer')
+
+    // Health change events for VPN exit points
+    if (activity.event_type === 'exit_health_change') {
+      const exitName = activity.peer_name || 'VPN Exit'
+      if (activity.new_status === 'healthy') {
+        return `${exitName} is now healthy`
+      } else if (activity.new_status === 'unhealthy') {
+        return `${exitName} became unhealthy (no internet)`
+      } else if (activity.new_status === 'degraded') {
+        return `${exitName} is degraded`
+      }
+      return `${exitName} health changed: ${activity.old_status} → ${activity.new_status}`
+    }
 
     if (activity.event_type === 'connected') {
       return `${activity.peer_name ? activity.peer_name : 'Peer'} connected${!activity.peer_name && activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}`

@@ -230,7 +230,7 @@ func (w *CleanupWorker) runCleanup() {
 
 	totalRowsDeleted := 0
 
-	// Cleanup functions to call (30 total)
+	// Cleanup functions to call (36 total)
 	cleanupFunctions := []string{
 		// Peer Traffic (4)
 		"cleanup_peer_traffic_raw",
@@ -257,6 +257,14 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_system_1min",
 		"cleanup_system_5min",
 		"cleanup_system_hourly",
+		// Site Gateway Latency (5) - NEW
+		"cleanup_site_gateway_latency_raw",
+		"cleanup_site_gateway_latency_1min",
+		"cleanup_site_gateway_latency_5min",
+		"cleanup_site_gateway_latency_hourly",
+		"cleanup_site_gateway_latency_daily",
+		// Server Metrics (1)
+		"cleanup_old_server_metrics",
 		// Security & Logs (6)
 		"cleanup_old_security_metrics",
 		"cleanup_agent_logs",
@@ -308,32 +316,37 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 
 	// Functions that return TABLE(rows_deleted integer, time_taken interval)
 	tableFunctions := map[string]bool{
-		"cleanup_peer_traffic_raw":       true,
-		"cleanup_peer_traffic_1min":      true,
-		"cleanup_peer_traffic_5min":      true,
-		"cleanup_peer_traffic_hourly":    true,
-		"cleanup_wireguard_raw":             true,
-		"cleanup_wireguard_1min":            true,
-		"cleanup_wireguard_5min":            true,
-		"cleanup_wireguard_hourly":          true,
-		"cleanup_openvpn_traffic_timeseries": true,
-		"cleanup_openvpn_traffic_1min":       true,
-		"cleanup_openvpn_traffic_5min":       true,
-		"cleanup_openvpn_traffic_hourly":     true,
-		"cleanup_network_raw":               true,
-		"cleanup_network_1min":           true,
-		"cleanup_network_5min":           true,
-		"cleanup_network_hourly":         true,
-		"cleanup_system_raw":             true,
-		"cleanup_system_1min":            true,
-		"cleanup_system_5min":            true,
-		"cleanup_system_hourly":          true,
-		"cleanup_old_security_metrics":   true,
-		"cleanup_agent_logs":             true,
-		"cleanup_suricata_alerts":        true,
-		"cleanup_suricata_auto_bans":     true,
-		"cleanup_crowdsec_decisions":     true,
-		"cleanup_agent_health_status":    true,
+		"cleanup_peer_traffic_raw":            true,
+		"cleanup_peer_traffic_1min":           true,
+		"cleanup_peer_traffic_5min":           true,
+		"cleanup_peer_traffic_hourly":         true,
+		"cleanup_wireguard_raw":               true,
+		"cleanup_wireguard_1min":              true,
+		"cleanup_wireguard_5min":              true,
+		"cleanup_wireguard_hourly":            true,
+		"cleanup_openvpn_traffic_timeseries":  true,
+		"cleanup_openvpn_traffic_1min":        true,
+		"cleanup_openvpn_traffic_5min":        true,
+		"cleanup_openvpn_traffic_hourly":      true,
+		"cleanup_network_raw":                 true,
+		"cleanup_network_1min":                true,
+		"cleanup_network_5min":                true,
+		"cleanup_network_hourly":              true,
+		"cleanup_system_raw":                  true,
+		"cleanup_system_1min":                 true,
+		"cleanup_system_5min":                 true,
+		"cleanup_system_hourly":               true,
+		"cleanup_site_gateway_latency_raw":    true,
+		"cleanup_site_gateway_latency_1min":   true,
+		"cleanup_site_gateway_latency_5min":   true,
+		"cleanup_site_gateway_latency_hourly": true,
+		"cleanup_site_gateway_latency_daily":  true,
+		"cleanup_old_security_metrics":        true,
+		"cleanup_agent_logs":                  true,
+		"cleanup_suricata_alerts":             true,
+		"cleanup_suricata_auto_bans":          true,
+		"cleanup_crowdsec_decisions":          true,
+		"cleanup_agent_health_status":         true,
 	}
 
 	var rowsDeleted int

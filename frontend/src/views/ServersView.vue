@@ -139,12 +139,61 @@
               </div>
             </div>
           </div>
+          <!-- Users | Exit Points Stats Row -->
+          <div class="flex items-center justify-between group/tooltip relative mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+            <!-- Users Section: connected/total -->
+            <div class="flex items-center space-x-2">
+              <UsersIcon class="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <span class="text-lg font-bold text-gray-900 dark:text-white">
+                {{ vpnProviderStats.users }}<span class="text-gray-400 dark:text-gray-500">/{{ vpnProviderStats.totalUsers }}</span>
+              </span>
+            </div>
+
+            <!-- Exit Points Section: connected/healthy/total -->
+            <div class="flex items-center space-x-2">
+              <GlobeAltIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+              <span class="text-lg font-bold text-gray-900 dark:text-white">
+                {{ vpnProviderStats.connected }}/<span class="text-green-600 dark:text-green-400">{{ vpnProviderStats.healthy }}</span><span class="text-gray-400 dark:text-gray-500">/{{ vpnProviderStats.total }}</span>
+              </span>
+              <QuestionMarkCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-help" />
+            </div>
+
+            <!-- Hover Tooltip with Absolute Positioning -->
+            <div class="absolute right-0 top-full mt-2 w-64 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-2xl opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all duration-200 pointer-events-none" style="z-index: 99999;">
+              <div class="space-y-1">
+                <div class="flex justify-between">
+                  <span class="text-gray-300">Users connected:</span>
+                  <span class="font-semibold">{{ vpnProviderStats.users }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-300">Users total:</span>
+                  <span class="font-semibold text-gray-400">{{ vpnProviderStats.totalUsers }}</span>
+                </div>
+                <div class="border-t border-gray-700 my-1"></div>
+                <div class="flex justify-between">
+                  <span class="text-gray-300">Exit Points connected:</span>
+                  <span class="font-semibold">{{ vpnProviderStats.connected }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-300">Exit Points healthy:</span>
+                  <span class="font-semibold text-green-400">{{ vpnProviderStats.healthy }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-300">Exit Points total:</span>
+                  <span class="font-semibold text-gray-400">{{ vpnProviderStats.total }}</span>
+                </div>
+              </div>
+              <!-- Tooltip Arrow -->
+              <div class="absolute -top-1 right-4 w-2 h-2 bg-gray-900 transform rotate-45"></div>
+            </div>
+          </div>
         </div>
+        <!-- Connected Clients Card with Chart -->
         <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
               <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-emerald-500 to-emerald-600 text-white">
-                <GlobeAltIcon class="h-5 w-5" />
+                <UsersIcon class="h-5 w-5" />
               </div>
               <div>
                 <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
@@ -157,15 +206,18 @@
             </div>
             <div class="text-right">
               <p class="text-2xl font-bold text-gray-900 dark:text-white">
-                <span v-if="agentLoading && !hasAgentData" class="text-gray-400">...</span>
-                <span v-else-if="agentError" class="text-red-500">!</span>
-                <span v-else>{{ connectedClients }}</span>
+                {{ connectedClients }}
               </p>
             </div>
           </div>
-          <!-- Chart -->
+          <!-- Connected Clients Chart -->
           <div class="mt-1">
-            <ConnectedClientsChart :current-value="connectedClients" />
+            <ConnectedClientsChart
+              :connected-clients="connectedClients"
+              :is-dark="isDarkMode"
+              :auto-refresh="true"
+              :refresh-interval="5000"
+            />
           </div>
         </div>
         <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
@@ -484,7 +536,9 @@ import {
   Cog6ToothIcon,
   DocumentIcon,
   SignalIcon,
-  HeartIcon
+  HeartIcon,
+  UsersIcon,
+  QuestionMarkCircleIcon
 } from '@heroicons/vue/24/outline'
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
@@ -604,6 +658,26 @@ const vpnBreakdown = computed(() => {
     total: wireguardCount + openvpnCount,
     wireguard: wireguardCount,
     openvpn: openvpnCount
+  }
+})
+
+// VPN Provider Peers Statistics (overlay exit points) - same as Dashboard
+const vpnProviderStats = computed(() => {
+  // VPN Provider Peers (from overlay provider interfaces)
+  const vpnProviderConnected = agentSummary.value?.vpn_provider_peers_connected || 0
+  const vpnProviderHealthy = agentSummary.value?.vpn_provider_peers_healthy || 0
+  const vpnProviderTotal = agentSummary.value?.vpn_provider_peers_total || 0
+
+  // User peers (from overlay client interfaces)
+  const connectedUsers = agentSummary.value?.connected_users || 0
+  const totalUsers = agentSummary.value?.total_users || 0
+
+  return {
+    users: connectedUsers,
+    totalUsers: totalUsers,
+    connected: vpnProviderConnected,
+    healthy: vpnProviderHealthy,
+    total: vpnProviderTotal
   }
 })
 

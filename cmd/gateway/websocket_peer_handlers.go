@@ -7,6 +7,8 @@ import (
 )
 
 // storePeerActivityEvent stores peer connection/disconnection events in database
+// Both DB storage and WebSocket broadcasting are now debounced to prevent flapping
+// Events are only stored/broadcast after the state has been stable for 30 seconds
 func (g *Gateway) storePeerActivityEvent(
 	eventType string,
 	peerPublicKey string,
@@ -21,23 +23,36 @@ func (g *Gateway) storePeerActivityEvent(
 		return fmt.Errorf("database manager not available")
 	}
 
-	// Check if we should broadcast to frontend (with time-based deduplication)
-	shouldBroadcast := g.shouldBroadcastPeerEvent(eventType, peerPublicKey, interfaceName)
-	if shouldBroadcast {
-		g.broadcastPeerActivityEvent(eventType, peerPublicKey, peerEndpoint, interfaceName, agentID)
-	} else {
-		log.Printf("[DEBUG] gateway: Suppressed duplicate broadcast for PEER_%s | interface=%s, peer=%s",
-			eventType, interfaceName, peerPublicKey[:8])
-	}
+	// Determine new connection state
+	newState := (eventType == "connected")
 
+	// Handle BOTH DB storage and broadcast with debouncing (startup grace + stabilization)
+	// Events are only persisted and broadcast after the state has been stable for 30 seconds
+	g.handlePeerStateChangeWithDebounce(peerPublicKey, peerEndpoint, allowedIPs, interfaceName, agentID, disconnectReason, lastHandshake, newState)
+
+	return nil
+}
+
+// writeStabilizedPeerEventToDB writes a peer event to the database after it has been stabilized
+// This is called from broadcastStabilizedPeerStateChange after the 30-second stabilization period
+func (g *Gateway) writeStabilizedPeerEventToDB(
+	eventType string,
+	peerPublicKey string,
+	peerEndpoint string,
+	allowedIPs string,
+	interfaceName string,
+	agentID string,
+	disconnectReason string,
+	lastHandshake *time.Time,
+) {
 	// Check if we should store to database (duplicate detection for DB only)
 	shouldStore := !g.checkPeerEventDuplicate(eventType, peerPublicKey, interfaceName)
 
 	// Skip database write if duplicate
 	if !shouldStore {
-		log.Printf("[DEBUG] gateway: Skipped DB write for duplicate PEER_%s event | interface=%s, peer=%s (frontend notified)",
+		log.Printf("[PEER-DEBOUNCE] Skipped DB write for duplicate PEER_%s event | interface=%s, peer=%s",
 			eventType, interfaceName, peerPublicKey[:8])
-		return nil
+		return
 	}
 
 	// Use batch writer for efficient database writes under high load
@@ -54,9 +69,9 @@ func (g *Gateway) storePeerActivityEvent(
 			Timestamp:        time.Now(),
 		}
 		g.peerEventBatcher.AddEvent(event)
-		log.Printf("[DEBUG] gateway: Enqueued PEER_%s event for batch write | interface=%s, peer=%s",
+		log.Printf("[PEER-DEBOUNCE] Enqueued stabilized PEER_%s event for batch write | interface=%s, peer=%s",
 			eventType, interfaceName, peerPublicKey[:8])
-		return nil
+		return
 	}
 
 	// Fallback to synchronous write if batcher not available
@@ -66,11 +81,11 @@ func (g *Gateway) storePeerActivityEvent(
 		agentID, interfaceName, eventType, lastHandshake, disconnectReason)
 
 	if err != nil {
-		return err
+		log.Printf("[PEER-DEBOUNCE] Failed to write stabilized PEER_%s event: %v", eventType, err)
+		return
 	}
 
-	log.Printf("[INFO] gateway: Stored PEER_%s event (sync fallback) | interface=%s, peer=%s", eventType, interfaceName, peerPublicKey[:8])
-	return nil
+	log.Printf("[PEER-DEBOUNCE] Stored stabilized PEER_%s event | interface=%s, peer=%s", eventType, interfaceName, peerPublicKey[:8])
 }
 
 // shouldBroadcastPeerEvent checks if we should broadcast this event to frontend (with time-based deduplication)
@@ -199,20 +214,22 @@ func (g *Gateway) broadcastPeerActivityEvent(
 	interfaceName string,
 	agentID string,
 ) {
-	// Get peer_name and interface_role from database if available
+	// Get peer_name, peer_type, and interface_role from database if available
 	var peerName string
+	var peerType string
 	var interfaceRole string
 	err := g.dbManager.GetDB().QueryRow(`
-		SELECT p.peer_name, i.interface_role
+		SELECT p.peer_name, COALESCE(p.peer_type, 'other'), i.interface_role
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.public_key = $1
 		LIMIT 1
-	`, peerPublicKey).Scan(&peerName, &interfaceRole)
+	`, peerPublicKey).Scan(&peerName, &peerType, &interfaceRole)
 
 	if err != nil {
-		// Peer not found or no name set, use empty strings
+		// Peer not found or no name set, use defaults
 		peerName = ""
+		peerType = "other"
 		interfaceRole = "standard"
 	}
 
@@ -222,6 +239,7 @@ func (g *Gateway) broadcastPeerActivityEvent(
 			"event_type":     eventType,
 			"peer_key":       peerPublicKey, // Public key is safe to transmit (WSS encrypted)
 			"peer_name":      peerName,
+			"peer_type":      peerType, // Device type for frontend icon selection
 			"peer_endpoint":  peerEndpoint,
 			"interface_name": interfaceName,
 			"interface_role": interfaceRole, // Add interface role for frontend display logic
@@ -232,5 +250,192 @@ func (g *Gateway) broadcastPeerActivityEvent(
 
 	// Use existing broadcast mechanism to send to frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
-	log.Printf("[DEBUG] gateway: Broadcast peer_%s event to frontend clients | interface=%s, role=%s", eventType, interfaceName, interfaceRole)
+	log.Printf("[DEBUG] gateway: Broadcast peer_%s event to frontend clients | interface=%s, role=%s, type=%s", eventType, interfaceName, interfaceRole, peerType)
+}
+
+// isInStartupGracePeriod checks if the gateway is still in the startup grace period
+// During this period, peer connect/disconnect events are not broadcast to prevent
+// flooding the frontend with events for peers that were already connected before restart
+func (g *Gateway) isInStartupGracePeriod() bool {
+	return time.Since(g.startupTime) < g.startupGracePeriod
+}
+
+// handlePeerStateChangeWithDebounce implements debounce logic for peer connect/disconnect events
+// Events are only stored to DB and broadcast after:
+// 1. The startup grace period (60s) has passed
+// 2. The new state has remained stable for 30 seconds
+// 3. The state is actually different from the DB-stored state
+func (g *Gateway) handlePeerStateChangeWithDebounce(
+	peerPublicKey string,
+	peerEndpoint string,
+	allowedIPs string,
+	interfaceName string,
+	agentID string,
+	disconnectReason string,
+	lastHandshake *time.Time,
+	newState bool,
+) {
+	// During startup grace period, suppress all peer state events (both DB and broadcast)
+	if g.isInStartupGracePeriod() {
+		log.Printf("[PEER-DEBOUNCE] Startup grace period active, suppressing peer event for %s", peerPublicKey[:8])
+		return
+	}
+
+	// Get the current DB state to check if this is actually a state change
+	var dbIsConnected bool
+	err := g.dbManager.GetDB().QueryRow(`
+		SELECT is_connected FROM peer_connection_state
+		WHERE peer_public_key = $1 AND interface_name = $2
+	`, peerPublicKey, interfaceName).Scan(&dbIsConnected)
+
+	if err != nil {
+		// No existing state in DB - this is the first time we're seeing this peer
+		// Still apply debounce to prevent rapid fire on new peers
+		dbIsConnected = !newState // Assume opposite state to trigger change
+	}
+
+	// If state hasn't changed from DB, no need to do anything
+	if dbIsConnected == newState {
+		return
+	}
+
+	// Create unique key for this peer
+	peerKey := fmt.Sprintf("%s_%s", peerPublicKey, interfaceName)
+
+	g.peerStateChangeMutex.Lock()
+	defer g.peerStateChangeMutex.Unlock()
+
+	// Check if there's already a pending change for this peer
+	if pending, exists := g.pendingPeerStateChanges[peerKey]; exists {
+		// Cancel the existing timer
+		if pending.StabilizeTimer != nil {
+			pending.StabilizeTimer.Stop()
+		}
+
+		// Check if the state reverted back to the original
+		if newState == pending.OldState {
+			// State reverted - this was a flap, cancel the pending notification
+			delete(g.pendingPeerStateChanges, peerKey)
+			log.Printf("[PEER-DEBOUNCE] Flap detected for %s: %v -> %v -> %v (suppressed)",
+				peerPublicKey[:8], pending.OldState, pending.NewState, newState)
+			return
+		}
+
+		// State changed again - update the pending change
+		log.Printf("[PEER-DEBOUNCE] State change updated for %s: %v -> %v",
+			peerPublicKey[:8], pending.OldState, newState)
+		pending.NewState = newState
+		pending.PeerEndpoint = peerEndpoint
+		pending.AllowedIPs = allowedIPs
+		pending.DisconnectReason = disconnectReason
+		pending.LastHandshake = lastHandshake
+		pending.DetectedAt = time.Now()
+	} else {
+		// Get peer metadata from database
+		var peerName, peerType, interfaceRole string
+		metaErr := g.dbManager.GetDB().QueryRow(`
+			SELECT COALESCE(p.peer_name, ''), COALESCE(p.peer_type, 'other'), COALESCE(i.interface_role, 'standard')
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE p.public_key = $1
+			LIMIT 1
+		`, peerPublicKey).Scan(&peerName, &peerType, &interfaceRole)
+
+		if metaErr != nil {
+			peerName = ""
+			peerType = "other"
+			interfaceRole = "standard"
+		}
+
+		// New pending change - store all data needed for DB write after stabilization
+		g.pendingPeerStateChanges[peerKey] = &PendingPeerStateChange{
+			PeerPublicKey:    peerPublicKey,
+			PeerName:         peerName,
+			PeerType:         peerType,
+			InterfaceName:    interfaceName,
+			InterfaceRole:    interfaceRole,
+			AgentID:          agentID,
+			PeerEndpoint:     peerEndpoint,
+			OldState:         dbIsConnected,
+			NewState:         newState,
+			DetectedAt:       time.Now(),
+			AllowedIPs:       allowedIPs,
+			DisconnectReason: disconnectReason,
+			LastHandshake:    lastHandshake,
+		}
+
+		stateStr := "disconnected"
+		if newState {
+			stateStr = "connected"
+		}
+		log.Printf("[PEER-DEBOUNCE] State change pending for %s: %s (will store+broadcast in %v if stable)",
+			peerPublicKey[:8], stateStr, PeerStateStabilizationDuration)
+	}
+
+	// Start/restart the stabilization timer
+	pending := g.pendingPeerStateChanges[peerKey]
+	pending.StabilizeTimer = time.AfterFunc(PeerStateStabilizationDuration, func() {
+		g.broadcastStabilizedPeerStateChange(peerKey)
+	})
+}
+
+// broadcastStabilizedPeerStateChange stores to DB and broadcasts a peer state change after stabilization period
+func (g *Gateway) broadcastStabilizedPeerStateChange(peerKey string) {
+	g.peerStateChangeMutex.Lock()
+	pending, exists := g.pendingPeerStateChanges[peerKey]
+	if !exists {
+		g.peerStateChangeMutex.Unlock()
+		return
+	}
+
+	// Copy ALL values before deleting from map (including DB write fields)
+	peerPublicKey := pending.PeerPublicKey
+	peerName := pending.PeerName
+	peerType := pending.PeerType
+	peerEndpoint := pending.PeerEndpoint
+	interfaceName := pending.InterfaceName
+	interfaceRole := pending.InterfaceRole
+	agentID := pending.AgentID
+	newState := pending.NewState
+	allowedIPs := pending.AllowedIPs
+	disconnectReason := pending.DisconnectReason
+	lastHandshake := pending.LastHandshake
+
+	// Remove from pending
+	delete(g.pendingPeerStateChanges, peerKey)
+	g.peerStateChangeMutex.Unlock()
+
+	// Determine event type
+	eventType := "disconnected"
+	if newState {
+		eventType = "connected"
+	}
+
+	// Log stabilization
+	log.Printf("[PEER-DEBOUNCE] State STABILIZED for %s: %s (storing+broadcasting after %v)",
+		peerPublicKey[:8], eventType, PeerStateStabilizationDuration)
+
+	// FIRST: Write the stabilized event to database
+	g.writeStabilizedPeerEventToDB(eventType, peerPublicKey, peerEndpoint, allowedIPs,
+		interfaceName, agentID, disconnectReason, lastHandshake)
+
+	// THEN: Broadcast to frontend via WebSocket
+	updateMessage := map[string]interface{}{
+		"type": "peer_activity_update",
+		"data": map[string]interface{}{
+			"event_type":     eventType,
+			"peer_key":       peerPublicKey,
+			"peer_name":      peerName,
+			"peer_type":      peerType,
+			"peer_endpoint":  peerEndpoint,
+			"interface_name": interfaceName,
+			"interface_role": interfaceRole,
+			"agent_id":       agentID,
+			"timestamp":      time.Now().Unix(),
+		},
+	}
+
+	g.BroadcastToFrontendClients(updateMessage)
+	log.Printf("[BROADCAST] Peer %s event: %s | interface=%s, role=%s",
+		eventType, peerPublicKey[:8], interfaceName, interfaceRole)
 }

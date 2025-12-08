@@ -67,10 +67,8 @@
                     </div>
                     <span
                       :class="[
-                        agent.status === 'online'
-                          ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                          : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
-                        'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium'
+                        getStatusBadgeColor(agent.status),
+                        'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium capitalize'
                       ]"
                     >
                       {{ agent.status }}
@@ -346,6 +344,17 @@ function formatPercent(value) {
   return `${value.toFixed(1)}%`
 }
 
+// Status badge colors matching SiteHealthRanking.vue footer legend
+function getStatusBadgeColor(status) {
+  const colors = {
+    optimal: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+    good: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+    degraded: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+    unavailable: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+  }
+  return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
+}
+
 // Load health ranking for ALL agents - this also populates the agents dropdown
 async function loadAllAgentsRanking() {
   try {
@@ -356,10 +365,11 @@ async function loadAllAgentsRanking() {
     console.log('SiteHealth - all agents ranking:', allAgentsRanking.value)
 
     // FIX: Use agents from health ranking for dropdown (agent_id matches)
+    // Keep original status (optimal, good, degraded, unavailable) for correct badge colors
     agents.value = allAgentsRanking.value.map(agent => ({
       agent_id: agent.agent_id,
       hostname: agent.hostname,
-      status: agent.status === 'optimal' ? 'online' : agent.status
+      status: agent.status || 'unknown'
     }))
     console.log('SiteHealth - mapped agents for dropdown:', agents.value)
 

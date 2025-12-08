@@ -339,9 +339,10 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(agentID string) ([
 
 // GetAllAgentsHealthRanking retrieves health ranking for ALL agents (not filtered by agent_id)
 // This shows a comparison of all VPN agents in the system
+// OPTIMIZED: Added time constraints to all CTEs to limit table scans
 func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHealthScore, error) {
-	// SIMPLIFIED QUERY: Use DISTINCT ON without time windows to get latest metrics
-	// This matches the view logic but queries tables directly for better control
+	// OPTIMIZED QUERY: Added time filters to prevent full table scans
+	// Latest data within 1 hour for latency, 24 hours for system/vpn metrics
 	query := `
 		WITH latest_latency AS (
 			SELECT DISTINCT ON (agent_id)
@@ -352,6 +353,7 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHea
 				timestamp
 			FROM site_gateway_latency
 			WHERE measurement_success = true
+			  AND timestamp >= NOW() - INTERVAL '1 hour'
 			ORDER BY agent_id, timestamp DESC
 		),
 		latest_system AS (
@@ -360,7 +362,7 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHea
 				cpu_usage_percent,
 				memory_used_percent as memory_usage_percent
 			FROM system_metrics_timeseries
-			WHERE time >= NOW() - INTERVAL '24 hours'
+			WHERE time >= NOW() - INTERVAL '1 hour'
 			ORDER BY agent_id, time DESC
 		),
 		latest_vpn AS (
@@ -375,7 +377,7 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHea
 					connected_peers,
 					total_peers
 				FROM wireguard_metrics_timeseries
-				WHERE time >= NOW() - INTERVAL '24 hours'
+				WHERE time >= NOW() - INTERVAL '1 hour'
 				ORDER BY agent_id, interface_name, time DESC, total_peers DESC NULLS LAST, connected_peers DESC NULLS LAST
 			) latest_per_interface
 			GROUP BY agent_id

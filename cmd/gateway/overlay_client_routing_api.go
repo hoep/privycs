@@ -129,6 +129,9 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 	logger.Info("Stored routing policy '%s' for peer %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
 
+	// Trigger routing update via agent to apply the new policy immediately
+	g.triggerRoutingUpdate(r.Context(), req.ClientPeerID, exit.ExitPeerID, serverInterfaceID)
+
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"exit":    exit,

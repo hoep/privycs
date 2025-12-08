@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 )
 
@@ -143,6 +144,47 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 
 	// Calculate total VPN endpoints
 	summary.VPNEndpoints = summary.WireguardEndpoints + summary.OpenVPNEndpoints
+
+	// Query for VPN Provider (exit point) statistics
+	// VPN Provider peers are on interfaces with role = 'overlay_providers' and have network_namespace set
+	vpnProviderQuery := `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN is_connected = true THEN 1 ELSE 0 END), 0) as connected,
+			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wi.interface_role = 'overlay_providers'
+		  AND wp.network_namespace IS NOT NULL
+	`
+	err = dmr.connectionPool.GetDB().QueryRow(vpnProviderQuery).Scan(
+		&summary.VPNProviderPeersTotal,
+		&summary.VPNProviderPeersConnected,
+		&summary.VPNProviderPeersHealthy,
+	)
+	if err != nil {
+		// Non-fatal: just log and continue with zero values
+		log.Printf("WARN: Failed to get VPN provider peer stats: %v", err)
+	}
+
+	// Query for User/Client peer statistics (ALL peers EXCEPT overlay_providers)
+	// This includes peers from overlay_clients, routing, server, and any other interface roles
+	userPeersQuery := `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN is_connected = true THEN 1 ELSE 0 END), 0) as connected
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wi.interface_role != 'overlay_providers'
+	`
+	err = dmr.connectionPool.GetDB().QueryRow(userPeersQuery).Scan(
+		&summary.TotalUsers,
+		&summary.ConnectedUsers,
+	)
+	if err != nil {
+		// Non-fatal: just log and continue with zero values
+		log.Printf("WARN: Failed to get user peer stats: %v", err)
+	}
 
 	return &summary, nil
 }

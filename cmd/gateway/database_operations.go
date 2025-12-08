@@ -26,6 +26,9 @@ type AgentSummary struct {
 	OpenVPNEndpoints          int
 	VPNProviderPeersConnected int
 	VPNProviderPeersHealthy   int
+	VPNProviderPeersTotal     int // Total number of VPN provider/exit point peers
+	TotalUsers                int // Total number of user/client peers (excluding VPN providers)
+	ConnectedUsers            int // Currently connected user/client peers
 	TotalInterfaces           int
 }
 
@@ -141,6 +144,13 @@ func (dm *DatabaseManager) Close() error {
 		return dm.connectionPool.Close()
 	}
 	return nil
+}
+
+// SetExitHealthChangeCallback sets the callback for VPN exit health status changes
+func (dm *DatabaseManager) SetExitHealthChangeCallback(callback ExitHealthChangeCallback) {
+	if dm.metricsWriter != nil {
+		dm.metricsWriter.SetExitHealthChangeCallback(callback)
+	}
 }
 
 // WriteServerMetrics writes server metrics using the new ServerMetric structure

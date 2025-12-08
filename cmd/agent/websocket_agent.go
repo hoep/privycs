@@ -146,8 +146,6 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval,
 
 // Start starts the WebSocket agent
 func (w *WebSocketAgent) Start() error {
-	// log.Printf("Starting WebSocket agent for gateway connection")
-
 	// Start connection manager
 	go w.connectionManager()
 
@@ -170,15 +168,65 @@ func (w *WebSocketAgent) Start() error {
 		}
 	}
 
-	// Try initial connection, but don't fail if it doesn't work - let reconnect handle it
-	if err := w.connect(); err != nil {
-		// log.Printf("Initial connection failed: %v - will retry via reconnect mechanism", err)
-		go func() {
-			w.reconnectCh <- true
-		}()
-	}
+	// Robust initial connection with retry mechanism for post-reboot scenarios
+	// Network stack and DNS may not be fully ready immediately after system boot
+	go w.establishInitialConnection()
 
 	return nil
+}
+
+// establishInitialConnection attempts to connect with exponential backoff
+// This is critical for post-reboot scenarios where network services may not be ready
+func (w *WebSocketAgent) establishInitialConnection() {
+	maxAttempts := 10
+	baseDelay := 2 * time.Second
+	maxDelay := 30 * time.Second
+
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		// Check if shutdown was requested
+		select {
+		case <-w.stopCh:
+			logger.Info("Initial connection aborted - shutdown requested")
+			return
+		default:
+		}
+
+		logger.Info("Establishing initial gateway connection (attempt %d/%d)...", attempt, maxAttempts)
+
+		err := w.connect()
+		if err == nil {
+			logger.Info("Initial gateway connection established successfully on attempt %d", attempt)
+			return
+		}
+
+		logger.Warning("Initial connection attempt %d failed: %v", attempt, err)
+
+		if attempt < maxAttempts {
+			// Exponential backoff with cap
+			delay := time.Duration(attempt) * baseDelay
+			if delay > maxDelay {
+				delay = maxDelay
+			}
+			logger.Info("Waiting %v before retry...", delay)
+
+			select {
+			case <-time.After(delay):
+				// Continue to next attempt
+			case <-w.stopCh:
+				logger.Info("Initial connection retry aborted - shutdown requested")
+				return
+			}
+		}
+	}
+
+	// All attempts failed - let connectionManager handle ongoing reconnection
+	logger.Warning("All %d initial connection attempts failed - connectionManager will continue retrying", maxAttempts)
+	go func() {
+		select {
+		case w.reconnectCh <- true:
+		case <-w.stopCh:
+		}
+	}()
 }
 
 // Stop stops the WebSocket agent with clean WebSocket close handshake

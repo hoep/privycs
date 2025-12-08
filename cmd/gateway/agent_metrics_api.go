@@ -22,19 +22,22 @@ func NewAgentMetricsAPIHandler(gateway *Gateway) *AgentMetricsAPIHandler {
 
 // AgentSummaryResponse represents the response structure for agent summary
 type AgentSummaryResponse struct {
-	Timestamp                time.Time `json:"timestamp"`
-	TotalAgents              int       `json:"total_agents"`
-	VPNEndpoints             int       `json:"vpn_endpoints"`
-	ConnectedClients         int       `json:"connected_clients"`
-	ConnectedPeers           int       `json:"connected_peers"`
-	TotalPeers               int       `json:"total_peers"`
-	WireguardEndpoints       int       `json:"wireguard_endpoints"`
-	OpenVPNEndpoints         int       `json:"openvpn_endpoints"`
-	VPNProviderPeersConnected int      `json:"vpn_provider_peers_connected"`
-	VPNProviderPeersHealthy  int       `json:"vpn_provider_peers_healthy"`
-	TotalInterfaces          int       `json:"total_interfaces"`
-	Source                   string    `json:"source"`
-	QueryWindow              string    `json:"query_window"`
+	Timestamp                 time.Time `json:"timestamp"`
+	TotalAgents               int       `json:"total_agents"`
+	VPNEndpoints              int       `json:"vpn_endpoints"`
+	ConnectedClients          int       `json:"connected_clients"`
+	ConnectedPeers            int       `json:"connected_peers"`
+	TotalPeers                int       `json:"total_peers"`
+	WireguardEndpoints        int       `json:"wireguard_endpoints"`
+	OpenVPNEndpoints          int       `json:"openvpn_endpoints"`
+	VPNProviderPeersConnected int       `json:"vpn_provider_peers_connected"`
+	VPNProviderPeersHealthy   int       `json:"vpn_provider_peers_healthy"`
+	VPNProviderPeersTotal     int       `json:"vpn_provider_peers_total"`
+	TotalUsers                int       `json:"total_users"`
+	ConnectedUsers            int       `json:"connected_users"`
+	TotalInterfaces           int       `json:"total_interfaces"`
+	Source                    string    `json:"source"`
+	QueryWindow               string    `json:"query_window"`
 }
 
 // VPNAggregatedResponse represents the response structure for VPN aggregated metrics
@@ -107,19 +110,22 @@ func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *ht
 	}
 
 	response := AgentSummaryResponse{
-		Timestamp:                time.Now(),
-		TotalAgents:              summary.TotalAgents,
-		VPNEndpoints:             summary.VPNEndpoints,
-		ConnectedClients:         summary.ConnectedClients,
-		ConnectedPeers:           summary.ConnectedPeers,
-		TotalPeers:               summary.TotalPeers,
-		WireguardEndpoints:       summary.WireguardEndpoints,
-		OpenVPNEndpoints:         summary.OpenVPNEndpoints,
+		Timestamp:                 time.Now(),
+		TotalAgents:               summary.TotalAgents,
+		VPNEndpoints:              summary.VPNEndpoints,
+		ConnectedClients:          summary.ConnectedClients,
+		ConnectedPeers:            summary.ConnectedPeers,
+		TotalPeers:                summary.TotalPeers,
+		WireguardEndpoints:        summary.WireguardEndpoints,
+		OpenVPNEndpoints:          summary.OpenVPNEndpoints,
 		VPNProviderPeersConnected: summary.VPNProviderPeersConnected,
-		VPNProviderPeersHealthy:  summary.VPNProviderPeersHealthy,
-		TotalInterfaces:          summary.TotalInterfaces,
-		Source:                   "database_aggregated",
-		QueryWindow:              "2_minutes_active",
+		VPNProviderPeersHealthy:   summary.VPNProviderPeersHealthy,
+		VPNProviderPeersTotal:     summary.VPNProviderPeersTotal,
+		TotalUsers:                summary.TotalUsers,
+		ConnectedUsers:            summary.ConnectedUsers,
+		TotalInterfaces:           summary.TotalInterfaces,
+		Source:                    "database_aggregated",
+		QueryWindow:               "2_minutes_active",
 	}
 	h.sendJSON(w, response)
 }

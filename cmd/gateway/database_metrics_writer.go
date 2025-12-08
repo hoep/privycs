@@ -17,6 +17,32 @@ type WireGuardMetricSnapshot struct {
 	TxBytes   int64
 }
 
+// ExitHealthChangeEvent represents a health status change for a VPN exit peer
+type ExitHealthChangeEvent struct {
+	PeerName   string
+	PeerID     int
+	OldStatus  string
+	NewStatus  string
+	LatencyMs  float64
+	Timestamp  time.Time
+}
+
+// ExitHealthChangeCallback is called when a VPN exit's health status changes
+type ExitHealthChangeCallback func(event ExitHealthChangeEvent)
+
+// PendingHealthChange tracks a health status change waiting for stabilization
+type PendingHealthChange struct {
+	OldStatus      string
+	NewStatus      string
+	LatencyMs      float64
+	DetectedAt     time.Time
+	PeerID         int
+	StabilizeTimer *time.Timer
+}
+
+// HealthChangeStabilizationDuration is the time a health status must remain stable before broadcasting
+const HealthChangeStabilizationDuration = 30 * time.Second
+
 // DatabaseMetricsWriter handles all write operations for metrics data
 type DatabaseMetricsWriter struct {
 	connectionPool *ConnectionPoolManager
@@ -24,14 +50,28 @@ type DatabaseMetricsWriter struct {
 	// Key format: "agent_id:interface_name:peer_public_key" (peer_public_key can be empty for interface-level)
 	previousMetrics map[string]*WireGuardMetricSnapshot
 	metricsMutex    sync.RWMutex
+
+	// Callback for health status changes (set by Gateway)
+	onExitHealthChange ExitHealthChangeCallback
+
+	// Debounce tracking for health status changes (prevents flapping notifications)
+	// Key: peer_name, Value: pending change waiting for stabilization
+	pendingHealthChanges map[string]*PendingHealthChange
+	healthChangeMutex    sync.Mutex
 }
 
 // NewDatabaseMetricsWriter creates a new database metrics writer
 func NewDatabaseMetricsWriter(connectionPool *ConnectionPoolManager) *DatabaseMetricsWriter {
 	return &DatabaseMetricsWriter{
-		connectionPool:  connectionPool,
-		previousMetrics: make(map[string]*WireGuardMetricSnapshot),
+		connectionPool:       connectionPool,
+		previousMetrics:      make(map[string]*WireGuardMetricSnapshot),
+		pendingHealthChanges: make(map[string]*PendingHealthChange),
 	}
+}
+
+// SetExitHealthChangeCallback sets the callback for VPN exit health status changes
+func (dmw *DatabaseMetricsWriter) SetExitHealthChangeCallback(callback ExitHealthChangeCallback) {
+	dmw.onExitHealthChange = callback
 }
 
 // calculateRates calculates rx and tx rates from current and previous byte values
@@ -697,8 +737,10 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	// Get latency if available - this is the REAL connectivity check
 	// latency > 0 means successful ping to 1.1.1.1 through the VPN tunnel
 	// latency = 0 means the ping failed - exit has no internet connectivity
+	var latencyValue float64
 	if lat := getDBFloat64Value(peerData, "latency_ms", 0.0); lat > 0 {
 		latencyMs = &lat
+		latencyValue = lat
 		// Successful ping confirms the exit has internet connectivity
 		if isConnected {
 			healthStatus = "healthy"
@@ -708,6 +750,20 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 		// This means the exit server has no internet connectivity
 		healthStatus = "unhealthy"
 		log.Printf("[OVERLAY] Exit %s has WireGuard handshake but NO internet connectivity (ping failed)", peerName)
+	}
+
+	// Query current health_status BEFORE update to detect changes
+	var previousHealthStatus string
+	var peerID int
+	checkQuery := `
+		SELECT id, COALESCE(health_status, 'unknown')
+		FROM wireguard_peers
+		WHERE peer_name = $1 AND network_namespace IS NOT NULL
+	`
+	err := dmw.connectionPool.GetDB().QueryRow(checkQuery, peerName).Scan(&peerID, &previousHealthStatus)
+	if err != nil {
+		// Peer not found - this is OK for new peers
+		previousHealthStatus = "unknown"
 	}
 
 	// Update the overlay peer in wireguard_peers table by peer_name
@@ -734,6 +790,11 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected > 0 {
 		log.Printf("[OVERLAY] Updated peer %s: connected=%v, health=%s", peerName, isConnected, healthStatus)
+
+		// Check for health status change and trigger debounced callback
+		if previousHealthStatus != healthStatus && dmw.onExitHealthChange != nil {
+			dmw.handleHealthChangeWithDebounce(peerName, peerID, previousHealthStatus, healthStatus, latencyValue, timestamp)
+		}
 	}
 
 	// Write to peer_traffic_metrics for historical analytics (Peer Comparison Statistics)
@@ -799,4 +860,92 @@ func (dmw *DatabaseMetricsWriter) getOverlayParentInterface(peerName string) str
 		return ""
 	}
 	return parentInterface
+}
+
+// handleHealthChangeWithDebounce implements debounce logic for health status changes
+// A health change is only broadcast after the new status remains stable for 30 seconds
+// This prevents "flapping" notifications when a peer rapidly switches between healthy/unhealthy
+func (dmw *DatabaseMetricsWriter) handleHealthChangeWithDebounce(
+	peerName string,
+	peerID int,
+	oldStatus string,
+	newStatus string,
+	latencyMs float64,
+	timestamp time.Time,
+) {
+	dmw.healthChangeMutex.Lock()
+	defer dmw.healthChangeMutex.Unlock()
+
+	// Check if there's already a pending change for this peer
+	if pending, exists := dmw.pendingHealthChanges[peerName]; exists {
+		// Cancel the existing timer
+		if pending.StabilizeTimer != nil {
+			pending.StabilizeTimer.Stop()
+		}
+
+		// Check if the status reverted back to the original
+		if newStatus == pending.OldStatus {
+			// Status reverted - this was a flap, cancel the pending notification
+			delete(dmw.pendingHealthChanges, peerName)
+			log.Printf("[OVERLAY] Health flap detected for %s: %s -> %s -> %s (suppressed)",
+				peerName, pending.OldStatus, pending.NewStatus, newStatus)
+			return
+		}
+
+		// Status changed to something different - update the pending change
+		log.Printf("[OVERLAY] Health change updated for %s: %s -> %s (was pending %s -> %s)",
+			peerName, pending.OldStatus, newStatus, pending.OldStatus, pending.NewStatus)
+		pending.NewStatus = newStatus
+		pending.LatencyMs = latencyMs
+		pending.DetectedAt = timestamp
+	} else {
+		// New pending change
+		dmw.pendingHealthChanges[peerName] = &PendingHealthChange{
+			OldStatus:  oldStatus,
+			NewStatus:  newStatus,
+			LatencyMs:  latencyMs,
+			DetectedAt: timestamp,
+			PeerID:     peerID,
+		}
+		log.Printf("[OVERLAY] Health change pending for %s: %s -> %s (will broadcast in %v if stable)",
+			peerName, oldStatus, newStatus, HealthChangeStabilizationDuration)
+	}
+
+	// Start/restart the stabilization timer
+	pending := dmw.pendingHealthChanges[peerName]
+	pending.StabilizeTimer = time.AfterFunc(HealthChangeStabilizationDuration, func() {
+		dmw.broadcastStabilizedHealthChange(peerName)
+	})
+}
+
+// broadcastStabilizedHealthChange broadcasts a health change after stabilization period
+func (dmw *DatabaseMetricsWriter) broadcastStabilizedHealthChange(peerName string) {
+	dmw.healthChangeMutex.Lock()
+	pending, exists := dmw.pendingHealthChanges[peerName]
+	if !exists {
+		dmw.healthChangeMutex.Unlock()
+		return
+	}
+
+	// Copy values before deleting from map
+	event := ExitHealthChangeEvent{
+		PeerName:  peerName,
+		PeerID:    pending.PeerID,
+		OldStatus: pending.OldStatus,
+		NewStatus: pending.NewStatus,
+		LatencyMs: pending.LatencyMs,
+		Timestamp: time.Now(), // Use current time for the broadcast
+	}
+
+	// Remove from pending
+	delete(dmw.pendingHealthChanges, peerName)
+	dmw.healthChangeMutex.Unlock()
+
+	// Broadcast the stabilized health change
+	log.Printf("[OVERLAY] Health status STABILIZED for %s: %s -> %s (broadcasting after %v)",
+		peerName, event.OldStatus, event.NewStatus, HealthChangeStabilizationDuration)
+
+	if dmw.onExitHealthChange != nil {
+		dmw.onExitHealthChange(event)
+	}
 }

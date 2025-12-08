@@ -170,11 +170,12 @@ func (a *Agent) startSecurityReporters(ctx context.Context) {
 	go a.security.securityMetricsCollector.Start(ctx)
 	logger.Info("Security metrics collector started (interval: 10s)")
 
-	// Start WireGuard kernel log monitor (monitors dmesg for WireGuard events)
-	kernelMonitorInterval := 30 * time.Second
+	// Start WireGuard kernel log monitor (monitors dmesg for real-time connection detection)
+	// 5s interval provides near-real-time peer connect/disconnect detection from kernel events
+	kernelMonitorInterval := 5 * time.Second
 	a.security.wireguardKernelMonitor = NewWireGuardKernelMonitor(a.wsAgent, kernelMonitorInterval)
 	go a.security.wireguardKernelMonitor.Start()
-	logger.Info("WireGuard kernel monitor started (interval: %v)", kernelMonitorInterval)
+	logger.Info("WireGuard kernel monitor started (interval: %v) - real-time connection detection enabled", kernelMonitorInterval)
 
 	// Start Shield Metrics Collector (overlay client connections visualization)
 	a.security.shieldMetricsCollector = NewShieldMetricsCollector(a.serverID, a.wsAgent)

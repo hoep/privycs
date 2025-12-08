@@ -97,11 +97,16 @@ func (c *BrowserClient) handleConnection() {
 		case <-ticker.C:
 			c.sendMetricsUpdate()
 		case <-pingTicker.C:
-			// Send WebSocket protocol-level ping
+			// Send WebSocket protocol-level ping (protected by mutex)
+			c.writeMutex.Lock()
 			if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
+				c.writeMutex.Unlock()
 				log.Printf("Warning: Failed to set write deadline for browser client: %v", err)
+				continue
 			}
-			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+			err := c.conn.WriteMessage(websocket.PingMessage, nil)
+			c.writeMutex.Unlock()
+			if err != nil {
 				return
 			}
 		case <-done:

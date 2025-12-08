@@ -94,7 +94,38 @@ type Gateway struct {
 	metricsBatcher   *MetricsBatcher   // All metrics (network, system, VPN, health)
 	// Round-Robin Rotation Worker
 	roundRobinWorker *RoundRobinRotationWorker
+	// Startup grace period - suppress peer connect events during initial sync
+	startupTime        time.Time
+	startupGracePeriod time.Duration // 60 seconds default
+	// Peer state change debouncing (prevents flapping notifications)
+	pendingPeerStateChanges map[string]*PendingPeerStateChange
+	peerStateChangeMutex    sync.Mutex
 }
+
+// PendingPeerStateChange tracks a peer connection state change waiting for stabilization
+type PendingPeerStateChange struct {
+	PeerPublicKey    string
+	PeerName         string
+	PeerType         string
+	InterfaceName    string
+	InterfaceRole    string
+	AgentID          string
+	PeerEndpoint     string
+	OldState         bool // previous connection state
+	NewState         bool // true = connected, false = disconnected
+	DetectedAt       time.Time
+	StabilizeTimer   *time.Timer
+	// Additional fields for DB write after stabilization
+	AllowedIPs       string
+	DisconnectReason string
+	LastHandshake    *time.Time
+}
+
+// PeerStateStabilizationDuration is the time a peer state must remain stable before broadcasting
+const PeerStateStabilizationDuration = 30 * time.Second
+
+// StartupGracePeriodDuration is the time after gateway start during which peer events are suppressed
+const StartupGracePeriodDuration = 60 * time.Second
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response
 type InterfaceCommandContext struct {
