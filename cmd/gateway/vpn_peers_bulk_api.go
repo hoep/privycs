@@ -466,7 +466,7 @@ func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, age
 
 	log.Printf("[BULK] Deleting overlay peer %d (%s) with namespace %s", info.PeerID, info.PeerName, namespaceName)
 
-	// Send delete_overlay_namespace command to agent
+	// Send delete_overlay_namespace command to agent with peer_name (single source of truth)
 	requestID := generateRequestID()
 	message := GatewayMessage{
 		Type: "command",
@@ -474,7 +474,8 @@ func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, age
 			"command": "delete_overlay_namespace",
 			"args": map[string]interface{}{
 				"peer_id":   info.PeerID,
-				"namespace": namespaceName,
+				"peer_name": info.PeerName, // Agent derives namespace, config path from peer_name
+				"namespace": namespaceName, // Legacy fallback for backwards compatibility
 			},
 		},
 		RequestID: requestID,

@@ -24,11 +24,13 @@ func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
 		logger.Warning("Authentication failed")
 	}
 
-	// Send authentication result to waiting goroutine (non-blocking)
+	// Send authentication result to waiting goroutine
+	// Use short timeout to avoid blocking if channel is not being read
 	select {
 	case w.authResponseCh <- authenticated:
-	default:
-		// Channel not ready or already closed, ignore
+		logger.Debug("Auth response sent to channel: authenticated=%v", authenticated)
+	case <-time.After(5 * time.Second):
+		logger.Warning("Auth response channel timeout - no receiver waiting (authenticated=%v)", authenticated)
 	}
 }
 

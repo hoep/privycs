@@ -277,6 +277,40 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 				g.LogPeerDeleted(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), "overlay-provider", cmd.InterfaceName)
 			}
 
+		case "rename_overlay":
+			// TWO-PHASE COMMIT PHASE 2: Agent successfully renamed namespace and config
+			// NOW update database with new peer_name and network_namespace
+			if cmd.ExtraData == nil {
+				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Missing ExtraData for rename_overlay peer %d", cmd.PeerID)
+				break
+			}
+
+			newPeerName, _ := cmd.ExtraData["new_peer_name"].(string)
+			oldPeerName, _ := cmd.ExtraData["old_peer_name"].(string)
+
+			if newPeerName == "" {
+				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Missing new_peer_name in ExtraData for peer %d", cmd.PeerID)
+				break
+			}
+
+			newNamespace := fmt.Sprintf("ns-%s", newPeerName)
+
+			_, err := g.dbManager.GetDB().Exec(`
+				UPDATE wireguard_peers
+				SET peer_name = $1, network_namespace = $2, pending_rename = false, is_active = true, updated_at = NOW()
+				WHERE id = $3 AND pending_rename = true
+			`, newPeerName, newNamespace, cmd.PeerID)
+
+			if err != nil {
+				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Cannot update peer_name for peer %d from '%s' to '%s': %v",
+					cmd.PeerID, oldPeerName, newPeerName, err)
+			} else {
+				log.Printf("[INFO] gateway: PHASE 2 COMPLETE - Overlay peer %d renamed from '%s' to '%s' after agent confirmation",
+					cmd.PeerID, oldPeerName, newPeerName)
+				log.Printf("[INFO] gateway: OVERLAY_PEER_RENAMED | peer_id=%d, old_name=%s, new_name=%s, agent=%s, user=%s",
+					cmd.PeerID, oldPeerName, newPeerName, cmd.AgentID, cmd.UserEmail)
+			}
+
 		case "add":
 			// Agent successfully added peer to config file
 			// Confirm in_config_file=true (was set optimistically, now confirmed)
@@ -338,6 +372,29 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			} else {
 				log.Printf("[INFO] gateway: Rollback successful - overlay provider peer %d pending_deletion reverted to false, namespace cleanup failed: %s",
 					cmd.PeerID, errorMsg)
+			}
+
+		case "rename_overlay":
+			// TWO-PHASE COMMIT ROLLBACK: Agent failed to rename namespace/config
+			// Revert pending_rename flag
+			_, err := g.dbManager.GetDB().Exec(`
+				UPDATE wireguard_peers
+				SET pending_rename = false, is_active = true
+				WHERE id = $1
+			`, cmd.PeerID)
+
+			if err != nil {
+				log.Printf("[CRITICAL] gateway: Failed to rollback pending_rename for overlay provider peer %d: %v - MANUAL INTERVENTION REQUIRED",
+					cmd.PeerID, err)
+			} else {
+				oldPeerName := ""
+				newPeerName := ""
+				if cmd.ExtraData != nil {
+					oldPeerName, _ = cmd.ExtraData["old_peer_name"].(string)
+					newPeerName, _ = cmd.ExtraData["new_peer_name"].(string)
+				}
+				log.Printf("[INFO] gateway: Rollback successful - overlay peer %d pending_rename reverted to false, rename from '%s' to '%s' failed: %s",
+					cmd.PeerID, oldPeerName, newPeerName, errorMsg)
 			}
 
 		case "add":

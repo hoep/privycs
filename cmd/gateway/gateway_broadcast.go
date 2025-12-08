@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -30,6 +29,8 @@ func (g *Gateway) unregisterBrowserClient(client *BrowserClient) {
 }
 
 // BroadcastToFrontendClients sends a message to all connected browser clients
+// NON-BLOCKING: Does not wait for all clients to receive the message
+// This prevents slow clients from blocking the metrics flow under high CPU load
 func (g *Gateway) BroadcastToFrontendClients(message map[string]interface{}) {
 	g.browserClientsMutex.RLock()
 	clients := make([]*BrowserClient, 0, len(g.browserClients))
@@ -38,17 +39,13 @@ func (g *Gateway) BroadcastToFrontendClients(message map[string]interface{}) {
 	}
 	g.browserClientsMutex.RUnlock()
 
-	// Send to all clients concurrently
-	var wg sync.WaitGroup
+	// NON-BLOCKING: Send to all clients concurrently without waiting
+	// Each client has its own writeMutex and write deadline for protection
 	for _, client := range clients {
-		wg.Add(1)
 		go func(c *BrowserClient) {
-			defer wg.Done()
 			c.SendMessage(message)
 		}(client)
 	}
-	wg.Wait()
-
 }
 
 // SendMessage sends a message to the browser client

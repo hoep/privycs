@@ -5,6 +5,7 @@ import (
 )
 
 // forwardConsolidatedMetricsToFrontend forwards consolidated metrics to browser clients
+// NON-BLOCKING: Uses goroutines to prevent slow clients from blocking metrics flow
 func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsData map[string]interface{}) {
 	hasVPN := metricsData["connected_peers"] != nil || metricsData["vpn_interfaces"] != nil
 	hasSystem := metricsData["system"] != nil
@@ -25,9 +26,12 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 		"data": metricsData,
 	}
 
+	// NON-BLOCKING: Send to each client in a separate goroutine
+	// Don't wait for completion - prevents slow clients from blocking metrics flow
 	for _, client := range clients {
-		// Use SendMessage which has proper mutex protection
-		client.SendMessage(message)
+		go func(c *BrowserClient) {
+			c.SendMessage(message)
+		}(client)
 	}
 }
 

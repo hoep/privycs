@@ -147,9 +147,10 @@ type PeerCommandContext struct {
 	InterfaceName string
 	PublicKey     string
 	AgentID       string
-	CommandType   string // "delete", "add", "update"
+	CommandType   string // "delete", "add", "update", "delete_overlay", "rename_overlay"
 	UserEmail     string
 	SentAt        time.Time
+	ExtraData     map[string]interface{} // Additional data for command-specific processing
 }
 
 // ConfigUpdateContext tracks config updates waiting for agent confirmation (Two-Phase Commit)

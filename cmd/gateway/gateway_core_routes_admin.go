@@ -235,6 +235,13 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.HandleDeletePeer))))).Methods("DELETE", "OPTIONS")
 
+	// Peer Rename API endpoint (authenticated - renames overlay/vpn-exit peer including namespace and config)
+	router.HandleFunc("/api/v1/peers/{id}/rename",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleRenamePeer))))).Methods("PUT", "OPTIONS")
+
 	// Peer Creation API endpoint (authenticated - creates peer on interface)
 	g.RegisterPeerCreationRoutes(router, authMiddleware)
 

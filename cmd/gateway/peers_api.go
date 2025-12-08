@@ -474,14 +474,15 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			namespaceName = networkNamespace.String
 		}
 
-		// Send command to agent
+		// Send command to agent with peer_name (agent derives all other names from it)
 		message := GatewayMessage{
 			Type: "command",
 			Data: map[string]interface{}{
 				"command": "delete_overlay_namespace",
 				"args": map[string]interface{}{
 					"peer_id":   peerID,
-					"namespace": namespaceName,
+					"peer_name": peerName.String, // Agent derives namespace, config path from peer_name
+					"namespace": namespaceName,   // Legacy fallback for backwards compatibility
 				},
 			},
 			RequestID: requestID,

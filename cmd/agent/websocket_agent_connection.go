@@ -69,6 +69,15 @@ func (w *WebSocketAgent) connect() error {
 	w.conn = conn
 	w.mutex.Unlock()
 
+	// CRITICAL: Drain any stale auth response from previous connection attempt
+	// This prevents reading an old auth result when reconnecting
+	select {
+	case <-w.authResponseCh:
+		logger.Debug("connect() - Drained stale auth response from channel")
+	default:
+		// Channel is empty, proceed
+	}
+
 	logger.Info("DEBUG: connect() - Starting messageHandler goroutine first...")
 	// Start message handler BEFORE sending auth (so it can receive the response)
 	go w.messageHandler()

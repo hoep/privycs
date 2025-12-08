@@ -488,6 +488,7 @@ const {
   performanceMetrics,
   vpnMetrics, // Gateway VPN data (for interface info)
   isConnected,
+  isConnecting, // Loading state for initial data fetch
   connect,
   dataSourceInfo, // Hybrid-specific: track data sources
   systemHealth,   // Combined health from both sources
@@ -753,21 +754,47 @@ const stats = ref([
       })
 
       // Metrics Flow Health
+      // FIX: Calculate seconds_since_update locally based on last_update_time
+      // This prevents stale values when API requests fail or are delayed
       const vpnAggregated = agentMetrics.value?.aggregatedVpn?.value
       let metricsFlowStatus = 'unknown'
       let metricsFlowValue = 'N/A'
 
       if (vpnAggregated?.metrics_flow) {
-        const secondsSince = vpnAggregated.metrics_flow.seconds_since_update
-        const isHealthy = vpnAggregated.metrics_flow.healthy
+        // Calculate real seconds since update based on last_update_time
+        // This is more accurate than using the pre-calculated server value
+        // which can become stale if API requests fail
+        let secondsSince = vpnAggregated.metrics_flow.seconds_since_update
+
+        // If we have last_update_time, calculate locally for accuracy
+        if (vpnAggregated.metrics_flow.last_update_time) {
+          const lastUpdateTime = new Date(vpnAggregated.metrics_flow.last_update_time)
+          const now = new Date()
+          secondsSince = Math.floor((now - lastUpdateTime) / 1000)
+        }
+
+        // Consider healthy if seconds_since is reasonable (under 30s)
+        const isHealthy = secondsSince <= 30
 
         if (isHealthy && secondsSince <= 30) {
           metricsFlowStatus = 'good'
+          metricsFlowValue = `${secondsSince}s ago`
+        } else if (secondsSince > 30 && secondsSince <= 120) {
+          // Recently disconnected but may be recovering
+          metricsFlowStatus = 'warning'
           metricsFlowValue = `${secondsSince}s ago`
         } else {
           metricsFlowStatus = 'error'
           metricsFlowValue = 'Disconnected'
         }
+      } else if (isConnecting.value) {
+        // Still loading initial data after restart
+        metricsFlowStatus = 'warning'
+        metricsFlowValue = 'Initializing...'
+      } else if (!vpnAggregated) {
+        // No data yet but not loading - waiting for first metrics
+        metricsFlowStatus = 'warning'
+        metricsFlowValue = 'Waiting for data...'
       }
 
       details.push({

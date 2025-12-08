@@ -325,6 +325,34 @@ fi
 # Give WebSocket handlers additional time to finish initialization
 echo "Waiting additional 2 seconds for WebSocket handlers to initialize..."
 sleep 2
+
+# CRITICAL: Test actual WebSocket handshake through nginx before starting Agent
+echo "Testing WebSocket handshake through nginx (gateway.privycs.com)..."
+ws_ready=false
+for i in $(seq 1 10); do
+    # Test WebSocket upgrade through nginx - use HEAD-like approach with timeout
+    # Note: We use --max-time to kill curl after getting headers
+    ws_response=$(curl -s -k --max-time 2 -I \
+        -H "Connection: Upgrade" \
+        -H "Upgrade: websocket" \
+        -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
+        -H "Sec-WebSocket-Version: 13" \
+        https://gateway.privycs.com/ws/agent 2>/dev/null | head -1 | grep -o "101" || true)
+
+    if [ "$ws_response" = "101" ]; then
+        echo -e "${GREEN}WebSocket handshake successful (HTTP 101) on attempt $i${NC}"
+        ws_ready=true
+        break
+    else
+        echo -n "."
+        sleep 1
+    fi
+done
+
+if [ "$ws_ready" = false ]; then
+    echo -e "\n${YELLOW}WebSocket handshake test inconclusive. Starting Agent anyway...${NC}"
+fi
+
 echo -e "${GREEN}Gateway WebSocket server is ready for Agent connections${NC}"
 
 echo ""
