@@ -90,3 +90,183 @@ export const triggerGapBackfill = async (tableName, startTime, endTime) => {
     throw error
   }
 }
+
+// ============================================================================
+// DATABASE MAINTENANCE API FUNCTIONS
+// ============================================================================
+
+/**
+ * Get database health overview including table statistics, bloat, and dead tuples
+ * @returns {Promise<Object>} Database health overview
+ */
+export const getDBHealth = async () => {
+  try {
+    const response = await apiRequest('/api/v1/maintenance/db/health', {
+      method: 'GET'
+    })
+    return response
+  } catch (error) {
+    console.error('Error fetching DB health:', error)
+    throw error
+  }
+}
+
+/**
+ * Get autovacuum configuration settings
+ * @returns {Promise<Object>} Autovacuum configuration
+ */
+export const getAutovacuumConfig = async () => {
+  try {
+    const response = await apiRequest('/api/v1/maintenance/db/autovacuum', {
+      method: 'GET'
+    })
+    return response
+  } catch (error) {
+    console.error('Error fetching autovacuum config:', error)
+    throw error
+  }
+}
+
+/**
+ * Run VACUUM operation on database
+ * @param {Object} options - Vacuum options
+ * @param {string} options.tableName - Optional table name (empty = all tables)
+ * @param {boolean} options.full - Run VACUUM FULL (requires exclusive lock)
+ * @param {boolean} options.analyze - Also run ANALYZE to update statistics
+ * @param {boolean} options.verbose - Enable verbose output
+ * @returns {Promise<Object>} Operation result
+ */
+export const runVacuum = async (options = {}) => {
+  try {
+    const payload = {
+      table_name: options.tableName || '',
+      full: options.full || false,
+      analyze: options.analyze || false,
+      verbose: options.verbose || false
+    }
+
+    const response = await apiRequest('/api/v1/maintenance/db/vacuum', {
+      method: 'POST',
+      data: payload
+    })
+    return response
+  } catch (error) {
+    console.error('Error running vacuum:', error)
+    throw error
+  }
+}
+
+/**
+ * Run pg_repack to reorganize tables without locks
+ * @param {Object} options - Repack options
+ * @param {string} options.tableName - Optional table name (empty = all tables)
+ * @param {boolean} options.indexOnly - Only reorganize indexes
+ * @returns {Promise<Object>} Operation result
+ */
+export const runRepack = async (options = {}) => {
+  try {
+    const payload = {
+      table_name: options.tableName || '',
+      index_only: options.indexOnly || false
+    }
+
+    const response = await apiRequest('/api/v1/maintenance/db/repack', {
+      method: 'POST',
+      data: payload
+    })
+    return response
+  } catch (error) {
+    console.error('Error running pg_repack:', error)
+    throw error
+  }
+}
+
+/**
+ * Run REINDEX CONCURRENTLY on database or table
+ * @param {string} tableName - Optional table name (empty = entire database)
+ * @returns {Promise<Object>} Operation result
+ */
+export const runReindex = async (tableName = '') => {
+  try {
+    const url = tableName
+      ? `/api/v1/maintenance/db/reindex?table=${encodeURIComponent(tableName)}`
+      : '/api/v1/maintenance/db/reindex'
+
+    const response = await apiRequest(url, {
+      method: 'POST'
+    })
+    return response
+  } catch (error) {
+    console.error('Error running reindex:', error)
+    throw error
+  }
+}
+
+/**
+ * Run ANALYZE to update table statistics
+ * @param {string} tableName - Optional table name (empty = all tables)
+ * @returns {Promise<Object>} Operation result
+ */
+export const runAnalyze = async (tableName = '') => {
+  try {
+    const url = tableName
+      ? `/api/v1/maintenance/db/analyze?table=${encodeURIComponent(tableName)}`
+      : '/api/v1/maintenance/db/analyze'
+
+    const response = await apiRequest(url, {
+      method: 'POST'
+    })
+    return response
+  } catch (error) {
+    console.error('Error running analyze:', error)
+    throw error
+  }
+}
+
+/**
+ * Get pg_repack installation status
+ * @returns {Promise<Object>} pg_repack status including installation command
+ */
+export const getPgRepackStatus = async () => {
+  try {
+    const response = await apiRequest('/api/v1/maintenance/db/pg-repack/status', {
+      method: 'GET'
+    })
+    return response
+  } catch (error) {
+    console.error('Error fetching pg_repack status:', error)
+    throw error
+  }
+}
+
+/**
+ * Install/create pg_repack extension in database
+ * @returns {Promise<Object>} Installation result
+ */
+export const installPgRepack = async () => {
+  try {
+    const response = await apiRequest('/api/v1/maintenance/db/pg-repack/install', {
+      method: 'POST'
+    })
+    return response
+  } catch (error) {
+    console.error('Error installing pg_repack:', error)
+    throw error
+  }
+}
+
+/**
+ * Get status of running maintenance operations (for long-running async operations like pg_repack)
+ * @returns {Promise<Object>} Operations status including running, completed, and failed operations
+ */
+export const getMaintenanceOperations = async () => {
+  try {
+    const response = await apiRequest('/api/v1/maintenance/db/operations', {
+      method: 'GET'
+    })
+    return response
+  } catch (error) {
+    console.error('Error fetching maintenance operations:', error)
+    throw error
+  }
+}

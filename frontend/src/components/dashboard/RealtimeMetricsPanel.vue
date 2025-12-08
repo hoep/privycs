@@ -122,11 +122,18 @@
                 v-if="currentDiskValue > 0"
                 :option="diskGaugeOption"
                 :autoresize="true"
-                style="height: 180px;"
-                class="bg-white/60 dark:bg-slate-700/80 rounded-lg"
+                style="height: 150px;"
+                class="bg-white/60 dark:bg-slate-700/80 rounded-t-lg"
               />
-              <div v-else class="flex items-center justify-center h-[180px] bg-white/60 dark:bg-slate-700/80 rounded-lg">
+              <div v-else class="flex items-center justify-center h-[150px] bg-white/60 dark:bg-slate-700/80 rounded-t-lg">
                 <div class="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+              </div>
+              <!-- Used/Total Display -->
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-b-lg px-3 py-2 text-center border-t border-gray-200/50 dark:border-slate-600/50">
+                <div class="flex items-center justify-center space-x-2">
+                  <ServerIcon class="w-4 h-4 text-emerald-500" />
+                  <span class="text-sm font-semibold text-gray-700 dark:text-slate-200">{{ diskUsedFormatted }} / {{ diskTotalFormatted }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -826,6 +833,19 @@ const currentDiskValue = computed(() => {
     (diskHistory.value.length > 0 ? diskHistory.value[diskHistory.value.length - 1] : 0)
 })
 
+// Disk used/total formatted values - calculate used from total * percentage
+const diskUsedFormatted = computed(() => {
+  const totalBytes = currentMetrics.value?.disk?.total_bytes || 0
+  const usagePercent = currentDiskValue.value || 0
+  const usedBytes = Math.round(totalBytes * usagePercent / 100)
+  return formatBytes(usedBytes)
+})
+
+const diskTotalFormatted = computed(() => {
+  const totalBytes = currentMetrics.value?.disk?.total_bytes || 0
+  return formatBytes(totalBytes)
+})
+
 // Disk Gauge Chart Option with Tailwind UI colors
 const diskGaugeOption = computed(() => {
   const value = currentDiskValue.value / 100 // Convert to 0-1 range
@@ -836,8 +856,8 @@ const diskGaugeOption = computed(() => {
         type: 'gauge',
         startAngle: 180,
         endAngle: 0,
-        center: ['50%', '60%'],
-        radius: '90%',
+        center: ['50%', '75%'],
+        radius: '100%',
         min: 0,
         max: 1,
         splitNumber: 4,
@@ -874,8 +894,8 @@ const diskGaugeOption = computed(() => {
           show: false
         },
         detail: {
-          fontSize: 36,
-          offsetCenter: [0, '20%'],
+          fontSize: 32,
+          offsetCenter: [0, '-15%'],
           valueAnimation: true,
           formatter: function (value) {
             return Math.round(value * 100) + '%'

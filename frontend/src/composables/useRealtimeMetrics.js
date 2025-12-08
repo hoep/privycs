@@ -202,6 +202,7 @@ export function useRealtimeMetrics(options = {}) {
       },
       disk: {
         current: gatewaySystemMetrics.value.disk_usage || 0,
+        total_bytes: gatewaySystemMetrics.value.disk_total || 0,
         status: getDiskStatus(gatewaySystemMetrics.value.disk_usage || 0),
         trend: 'stable'
       },
@@ -1035,6 +1036,10 @@ export function useRealtimeMetrics(options = {}) {
         // For calculateRxTxRates compatibility
         total_rx_bytes: gatewaySystemMetrics.value.network_bytes_received || 0,
         total_tx_bytes: gatewaySystemMetrics.value.network_bytes_sent || 0
+      },
+      disk: {
+        current: gatewaySystemMetrics.value.disk_usage || 0,
+        total_bytes: gatewaySystemMetrics.value.disk_total || 0
       }
     }
 

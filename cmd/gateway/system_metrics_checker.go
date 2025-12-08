@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/load"
 	"github.com/shirou/gopsutil/v3/net"
@@ -30,6 +29,24 @@ type SystemMetricsChecker struct {
 
 	// External connectivity test providers
 	latencyProviders []LatencyProvider
+
+	// CPU tracking for accurate measurements (like top/htop/Proxmox)
+	lastCPUStats cpuStats
+	cpuStatsMu   sync.Mutex
+}
+
+// cpuStats holds CPU time values from /proc/stat
+type cpuStats struct {
+	user    uint64
+	nice    uint64
+	system  uint64
+	idle    uint64
+	iowait  uint64
+	irq     uint64
+	softirq uint64
+	steal   uint64
+	total   uint64
+	busy    uint64
 }
 
 // LatencyProvider represents external connectivity test endpoints
@@ -163,18 +180,12 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 		Location:   "privycs-frontend-server",
 	}
 
-	// CPU Metrics - use gopsutil with proper averaging
-	// NOTE: cpu.Percent with interval > 0 blocks, so we use percpu=true and calculate average
-	if cpuPercents, err := cpu.PercentWithContext(ctx, 0, true); err == nil && len(cpuPercents) > 0 {
-		var total float64
-		for _, p := range cpuPercents {
-			total += p
-		}
-		avgCPU := total / float64(len(cpuPercents))
-		systemData.CPUUsage = avgCPU
-		serverMetric.CPUUsagePercent = avgCPU
-		serverMetric.CPUCores = runtime.NumCPU()
-	}
+	// CPU Metrics - read directly from /proc/stat for accuracy (like top/htop/Proxmox)
+	// This calculates the delta between samples, giving accurate CPU usage percentage
+	cpuUsage := smc.getCPUUsagePercent()
+	systemData.CPUUsage = cpuUsage
+	serverMetric.CPUUsagePercent = cpuUsage
+	serverMetric.CPUCores = runtime.NumCPU()
 
 	// Memory Metrics - read directly from /proc/meminfo for htop/free/Proxmox compatibility
 	memTotal, memUsed, memAvailable, memFree, memCached, memBuffers := getGatewayMemoryFromProc()
@@ -353,10 +364,8 @@ func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
 		metrics["hostname"] = "unknown"
 	}
 
-	// CPU Metrics
-	if cpuPercent, err := cpu.PercentWithContext(ctx, time.Second, false); err == nil && len(cpuPercent) > 0 {
-		metrics["cpu_usage"] = cpuPercent[0]
-	}
+	// CPU Metrics - use /proc/stat based calculation (non-blocking, accurate like top/htop/Proxmox)
+	metrics["cpu_usage"] = smc.getCPUUsagePercent()
 
 	// Memory Metrics - use htop/free/Proxmox compatible calculation
 	memTotal, memUsed, memAvailable, _, _, _ := getGatewayMemoryFromProc()
@@ -500,4 +509,93 @@ func getGatewayMemoryFromProc() (total int64, used int64, available int64, free 
 	}
 
 	return memTotal, memUsed, memAvailable, memFree, memCached, memBuffers
+}
+
+// getCPUStatsFromProc reads CPU stats directly from /proc/stat
+// Returns the current CPU time counters for calculating usage percentage
+func getCPUStatsFromProc() cpuStats {
+	data, err := os.ReadFile("/proc/stat") // #nosec G304 -- static system proc path
+	if err != nil {
+		return cpuStats{}
+	}
+
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		if strings.HasPrefix(line, "cpu ") {
+			fields := strings.Fields(line)
+			if len(fields) < 8 {
+				continue
+			}
+
+			// Parse CPU times: user, nice, system, idle, iowait, irq, softirq, steal
+			user, _ := strconv.ParseUint(fields[1], 10, 64)
+			nice, _ := strconv.ParseUint(fields[2], 10, 64)
+			system, _ := strconv.ParseUint(fields[3], 10, 64)
+			idle, _ := strconv.ParseUint(fields[4], 10, 64)
+			iowait, _ := strconv.ParseUint(fields[5], 10, 64)
+			irq, _ := strconv.ParseUint(fields[6], 10, 64)
+			softirq, _ := strconv.ParseUint(fields[7], 10, 64)
+			var steal uint64
+			if len(fields) > 8 {
+				steal, _ = strconv.ParseUint(fields[8], 10, 64)
+			}
+
+			total := user + nice + system + idle + iowait + irq + softirq + steal
+			busy := user + nice + system + irq + softirq + steal
+
+			return cpuStats{
+				user:    user,
+				nice:    nice,
+				system:  system,
+				idle:    idle,
+				iowait:  iowait,
+				irq:     irq,
+				softirq: softirq,
+				steal:   steal,
+				total:   total,
+				busy:    busy,
+			}
+		}
+	}
+
+	return cpuStats{}
+}
+
+// getCPUUsagePercent calculates CPU usage percentage from /proc/stat
+// This method matches how top, htop, and Proxmox calculate CPU usage
+func (c *SystemMetricsChecker) getCPUUsagePercent() float64 {
+	c.cpuStatsMu.Lock()
+	defer c.cpuStatsMu.Unlock()
+
+	current := getCPUStatsFromProc()
+
+	// If we don't have a previous sample, just store current and return 0
+	if c.lastCPUStats.total == 0 {
+		c.lastCPUStats = current
+		return 0
+	}
+
+	// Calculate deltas
+	totalDelta := current.total - c.lastCPUStats.total
+	busyDelta := current.busy - c.lastCPUStats.busy
+
+	// Store current for next calculation
+	c.lastCPUStats = current
+
+	// Avoid division by zero
+	if totalDelta == 0 {
+		return 0
+	}
+
+	// Calculate percentage (busy time / total time * 100)
+	cpuPercent := float64(busyDelta) / float64(totalDelta) * 100.0
+
+	// Clamp to 0-100 range
+	if cpuPercent < 0 {
+		cpuPercent = 0
+	} else if cpuPercent > 100 {
+		cpuPercent = 100
+	}
+
+	return cpuPercent
 }

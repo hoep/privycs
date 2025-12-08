@@ -312,4 +312,62 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.HandleGetAgentLogs))))).Methods("GET", "OPTIONS")
+
+	// Database Maintenance API endpoints (admin only)
+	dbMaintenanceHandler := NewDBMaintenanceAPIHandler(g.dbManager.GetDB)
+
+	router.HandleFunc("/api/v1/maintenance/db/health",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleGetDBHealth))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/autovacuum",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleGetAutovacuumConfig))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/vacuum",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleRunVacuum))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/repack",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleRunRepack))))).Methods("POST", "OPTIONS")
+
+	// Maintenance operations status endpoint (for async operations like pg_repack)
+	router.HandleFunc("/api/v1/maintenance/db/operations",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleGetMaintenanceOperations))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/reindex",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleRunReindex))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/analyze",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleRunAnalyze))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/pg-repack/status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleGetPgRepackStatus))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/pg-repack/install",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleInstallPgRepack))))).Methods("POST", "OPTIONS")
 }

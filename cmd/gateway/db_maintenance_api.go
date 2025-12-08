@@ -1,0 +1,936 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os/exec"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+)
+
+// ============================================================================
+// GLOBAL MAINTENANCE OPERATION TRACKER
+// ============================================================================
+// Tracks running maintenance operations so status persists across page reloads
+
+var (
+	runningOperations = make(map[string]*RunningOperation)
+	operationsMutex   sync.RWMutex
+)
+
+// RunningOperation tracks a long-running maintenance operation
+type RunningOperation struct {
+	ID          string    `json:"id"`
+	Operation   string    `json:"operation"`
+	TableName   string    `json:"table_name,omitempty"`
+	Status      string    `json:"status"` // "running", "completed", "failed"
+	StartedAt   time.Time `json:"started_at"`
+	CompletedAt time.Time `json:"completed_at,omitempty"`
+	Progress    string    `json:"progress,omitempty"`
+	Message     string    `json:"message,omitempty"`
+	Error       string    `json:"error,omitempty"`
+}
+
+// setOperationRunning marks an operation as running
+func setOperationRunning(opType, tableName string) string {
+	operationsMutex.Lock()
+	defer operationsMutex.Unlock()
+
+	id := fmt.Sprintf("%s-%d", opType, time.Now().UnixNano())
+	runningOperations[opType] = &RunningOperation{
+		ID:        id,
+		Operation: opType,
+		TableName: tableName,
+		Status:    "running",
+		StartedAt: time.Now(),
+		Progress:  "Starting...",
+	}
+	return id
+}
+
+// setOperationCompleted marks an operation as completed
+func setOperationCompleted(opType string, success bool, message, errMsg string) {
+	operationsMutex.Lock()
+	defer operationsMutex.Unlock()
+
+	if op, exists := runningOperations[opType]; exists {
+		if success {
+			op.Status = "completed"
+		} else {
+			op.Status = "failed"
+		}
+		op.CompletedAt = time.Now()
+		op.Message = message
+		op.Error = errMsg
+		op.Progress = ""
+
+		// Keep completed operations for 5 minutes for UI to poll
+		go func(opType string) {
+			time.Sleep(5 * time.Minute)
+			operationsMutex.Lock()
+			delete(runningOperations, opType)
+			operationsMutex.Unlock()
+		}(opType)
+	}
+}
+
+// getRunningOperations returns all current operations
+func getRunningOperations() map[string]*RunningOperation {
+	operationsMutex.RLock()
+	defer operationsMutex.RUnlock()
+
+	result := make(map[string]*RunningOperation)
+	for k, v := range runningOperations {
+		result[k] = v
+	}
+	return result
+}
+
+// ============================================================================
+// DATABASE MAINTENANCE API HANDLERS
+// ============================================================================
+//
+// This file implements HTTP handlers for database maintenance operations:
+// - DB health analysis (bloat, dead tuples, table sizes)
+// - VACUUM operations (standard, full, analyze)
+// - pg_repack operations (online table reorganization)
+// - Autovacuum configuration viewing
+// - pg_repack installation status and installer
+//
+// All operations require admin role for security.
+
+// DBMaintenanceAPIHandler handles database maintenance API requests
+type DBMaintenanceAPIHandler struct {
+	getDB func() *sql.DB
+}
+
+// NewDBMaintenanceAPIHandler creates a new handler
+func NewDBMaintenanceAPIHandler(getDB func() *sql.DB) *DBMaintenanceAPIHandler {
+	return &DBMaintenanceAPIHandler{getDB: getDB}
+}
+
+// TableHealthInfo contains health metrics for a single table
+type TableHealthInfo struct {
+	SchemaName      string  `json:"schema_name"`
+	TableName       string  `json:"table_name"`
+	FullTableName   string  `json:"full_table_name"`
+	TotalSizeBytes  int64   `json:"total_size_bytes"`
+	TotalSizeHuman  string  `json:"total_size_human"`
+	TableSizeBytes  int64   `json:"table_size_bytes"`
+	TableSizeHuman  string  `json:"table_size_human"`
+	IndexSizeBytes  int64   `json:"index_size_bytes"`
+	IndexSizeHuman  string  `json:"index_size_human"`
+	LiveTuples      int64   `json:"live_tuples"`
+	DeadTuples      int64   `json:"dead_tuples"`
+	DeadTupleRatio  float64 `json:"dead_tuple_ratio"`
+	LastVacuum      *string `json:"last_vacuum"`
+	LastAutoVacuum  *string `json:"last_autovacuum"`
+	LastAnalyze     *string `json:"last_analyze"`
+	LastAutoAnalyze *string `json:"last_autoanalyze"`
+	VacuumCount     int64   `json:"vacuum_count"`
+	AutoVacuumCount int64   `json:"autovacuum_count"`
+	BloatPercent    float64 `json:"bloat_percent,omitempty"`
+	BloatBytes      int64   `json:"bloat_bytes,omitempty"`
+}
+
+// DBHealthOverview contains overall database health metrics
+type DBHealthOverview struct {
+	DatabaseName       string            `json:"database_name"`
+	DatabaseSizeBytes  int64             `json:"database_size_bytes"`
+	DatabaseSizeHuman  string            `json:"database_size_human"`
+	TotalTables        int               `json:"total_tables"`
+	TotalDeadTuples    int64             `json:"total_dead_tuples"`
+	TablesNeedVacuum   int               `json:"tables_need_vacuum"`
+	TablesHighBloat    int               `json:"tables_high_bloat"`
+	AvgBloatPercent    float64           `json:"avg_bloat_percent"`
+	PgRepackInstalled  bool              `json:"pg_repack_installed"`
+	PgStatTupleEnabled bool              `json:"pgstattuple_enabled"`
+	PostgresVersion    string            `json:"postgres_version"`
+	Tables             []TableHealthInfo `json:"tables"`
+	AnalyzedAt         time.Time         `json:"analyzed_at"`
+}
+
+// AutovacuumConfig contains autovacuum configuration parameters
+type AutovacuumConfig struct {
+	Enabled                   bool    `json:"enabled"`
+	VacuumThreshold           int     `json:"vacuum_threshold"`
+	VacuumScaleFactor         float64 `json:"vacuum_scale_factor"`
+	VacuumCostDelay           int     `json:"vacuum_cost_delay_ms"`
+	VacuumCostLimit           int     `json:"vacuum_cost_limit"`
+	AnalyzeThreshold          int     `json:"analyze_threshold"`
+	AnalyzeScaleFactor        float64 `json:"analyze_scale_factor"`
+	FreezeMaxAge              int64   `json:"freeze_max_age"`
+	MultixactFreezeMaxAge     int64   `json:"multixact_freeze_max_age"`
+	NapTime                   int     `json:"naptime_seconds"`
+	MaxWorkers                int     `json:"max_workers"`
+	WorkMem                   int     `json:"work_mem_kb"`
+	MaintenanceWorkMem        string  `json:"maintenance_work_mem"`
+}
+
+// VacuumRequest contains parameters for vacuum operations
+type VacuumRequest struct {
+	TableName string `json:"table_name,omitempty"` // Empty = all tables
+	Full      bool   `json:"full"`
+	Analyze   bool   `json:"analyze"`
+	Verbose   bool   `json:"verbose"`
+}
+
+// RepackRequest contains parameters for pg_repack operations
+type RepackRequest struct {
+	TableName string `json:"table_name,omitempty"` // Empty = all tables
+	IndexOnly bool   `json:"index_only"`
+}
+
+// OperationResult contains result of a maintenance operation
+type OperationResult struct {
+	Success       bool      `json:"success"`
+	Operation     string    `json:"operation"`
+	TableName     string    `json:"table_name,omitempty"`
+	Message       string    `json:"message"`
+	DurationMs    int64     `json:"duration_ms"`
+	RowsProcessed int64     `json:"rows_processed,omitempty"`
+	SpaceReclaimed string   `json:"space_reclaimed,omitempty"`
+	StartedAt     time.Time `json:"started_at"`
+	CompletedAt   time.Time `json:"completed_at"`
+	Error         string    `json:"error,omitempty"`
+}
+
+// PgRepackStatus contains pg_repack installation status
+type PgRepackStatus struct {
+	Installed         bool   `json:"installed"`
+	ExtensionCreated  bool   `json:"extension_created"`
+	Version           string `json:"version,omitempty"`
+	CanInstall        bool   `json:"can_install"`
+	OSType            string `json:"os_type"`
+	PostgresVersion   string `json:"postgres_version"`
+	InstallCommand    string `json:"install_command,omitempty"`
+}
+
+// HandleGetDBHealth returns comprehensive database health analysis
+func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	overview := DBHealthOverview{
+		AnalyzedAt: time.Now(),
+		Tables:     []TableHealthInfo{},
+	}
+
+	// Get database name and size
+	err := db.QueryRow(`SELECT current_database(), pg_database_size(current_database())`).Scan(
+		&overview.DatabaseName, &overview.DatabaseSizeBytes)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get database info: %v", err)
+		http.Error(w, "Failed to get database info", http.StatusInternalServerError)
+		return
+	}
+	overview.DatabaseSizeHuman = formatBytes(overview.DatabaseSizeBytes)
+
+	// Get PostgreSQL version
+	err = db.QueryRow(`SELECT version()`).Scan(&overview.PostgresVersion)
+	if err != nil {
+		overview.PostgresVersion = "Unknown"
+	}
+
+	// Check if pg_repack extension is installed
+	var pgRepackCount int
+	err = db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&pgRepackCount)
+	overview.PgRepackInstalled = err == nil && pgRepackCount > 0
+
+	// Check if pgstattuple extension is available
+	var pgStatTupleCount int
+	err = db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pgstattuple'`).Scan(&pgStatTupleCount)
+	overview.PgStatTupleEnabled = err == nil && pgStatTupleCount > 0
+
+	// Get table statistics
+	rows, err := db.Query(`
+		SELECT
+			schemaname,
+			relname,
+			pg_total_relation_size(quote_ident(schemaname) || '.' || quote_ident(relname)) as total_size,
+			pg_table_size(quote_ident(schemaname) || '.' || quote_ident(relname)) as table_size,
+			pg_indexes_size(quote_ident(schemaname) || '.' || quote_ident(relname)) as index_size,
+			COALESCE(n_live_tup, 0) as live_tuples,
+			COALESCE(n_dead_tup, 0) as dead_tuples,
+			last_vacuum,
+			last_autovacuum,
+			last_analyze,
+			last_autoanalyze,
+			COALESCE(vacuum_count, 0) as vacuum_count,
+			COALESCE(autovacuum_count, 0) as autovacuum_count
+		FROM pg_stat_user_tables
+		WHERE schemaname = 'public'
+		ORDER BY pg_total_relation_size(quote_ident(schemaname) || '.' || quote_ident(relname)) DESC
+	`)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get table stats: %v", err)
+		http.Error(w, "Failed to get table statistics", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	var totalDeadTuples int64
+	var tablesNeedVacuum int
+	var totalBloatPercent float64
+	var tablesWithBloat int
+
+	for rows.Next() {
+		var table TableHealthInfo
+		var lastVacuum, lastAutoVacuum, lastAnalyze, lastAutoAnalyze sql.NullTime
+
+		err := rows.Scan(
+			&table.SchemaName,
+			&table.TableName,
+			&table.TotalSizeBytes,
+			&table.TableSizeBytes,
+			&table.IndexSizeBytes,
+			&table.LiveTuples,
+			&table.DeadTuples,
+			&lastVacuum,
+			&lastAutoVacuum,
+			&lastAnalyze,
+			&lastAutoAnalyze,
+			&table.VacuumCount,
+			&table.AutoVacuumCount,
+		)
+		if err != nil {
+			log.Printf("[ERROR] Failed to scan table row: %v", err)
+			continue
+		}
+
+		table.FullTableName = fmt.Sprintf("%s.%s", table.SchemaName, table.TableName)
+		table.TotalSizeHuman = formatBytes(table.TotalSizeBytes)
+		table.TableSizeHuman = formatBytes(table.TableSizeBytes)
+		table.IndexSizeHuman = formatBytes(table.IndexSizeBytes)
+
+		// Calculate dead tuple ratio
+		if table.LiveTuples > 0 {
+			table.DeadTupleRatio = float64(table.DeadTuples) / float64(table.LiveTuples+table.DeadTuples) * 100
+		}
+
+		// Format timestamps
+		if lastVacuum.Valid {
+			t := lastVacuum.Time.Format(time.RFC3339)
+			table.LastVacuum = &t
+		}
+		if lastAutoVacuum.Valid {
+			t := lastAutoVacuum.Time.Format(time.RFC3339)
+			table.LastAutoVacuum = &t
+		}
+		if lastAnalyze.Valid {
+			t := lastAnalyze.Time.Format(time.RFC3339)
+			table.LastAnalyze = &t
+		}
+		if lastAutoAnalyze.Valid {
+			t := lastAutoAnalyze.Time.Format(time.RFC3339)
+			table.LastAutoAnalyze = &t
+		}
+
+		// Estimate bloat using dead tuple ratio as proxy (actual bloat requires pgstattuple)
+		// Dead tuple ratio > 10% is often considered high
+		table.BloatPercent = table.DeadTupleRatio
+		if table.DeadTupleRatio > 0 {
+			table.BloatBytes = int64(float64(table.TableSizeBytes) * (table.DeadTupleRatio / 100))
+		}
+
+		totalDeadTuples += table.DeadTuples
+		if table.DeadTupleRatio > 10 {
+			tablesNeedVacuum++
+		}
+		if table.BloatPercent > 20 {
+			overview.TablesHighBloat++
+		}
+		if table.BloatPercent > 0 {
+			totalBloatPercent += table.BloatPercent
+			tablesWithBloat++
+		}
+
+		overview.Tables = append(overview.Tables, table)
+	}
+
+	overview.TotalTables = len(overview.Tables)
+	overview.TotalDeadTuples = totalDeadTuples
+	overview.TablesNeedVacuum = tablesNeedVacuum
+	if tablesWithBloat > 0 {
+		overview.AvgBloatPercent = totalBloatPercent / float64(tablesWithBloat)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(overview)
+}
+
+// HandleGetAutovacuumConfig returns current autovacuum configuration
+func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	config := AutovacuumConfig{}
+
+	// Query autovacuum settings
+	rows, err := db.Query(`
+		SELECT name, setting FROM pg_settings
+		WHERE name IN (
+			'autovacuum',
+			'autovacuum_vacuum_threshold',
+			'autovacuum_vacuum_scale_factor',
+			'autovacuum_vacuum_cost_delay',
+			'autovacuum_vacuum_cost_limit',
+			'autovacuum_analyze_threshold',
+			'autovacuum_analyze_scale_factor',
+			'autovacuum_freeze_max_age',
+			'autovacuum_multixact_freeze_max_age',
+			'autovacuum_naptime',
+			'autovacuum_max_workers',
+			'autovacuum_work_mem',
+			'maintenance_work_mem'
+		)
+	`)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get autovacuum config: %v", err)
+		http.Error(w, "Failed to get autovacuum configuration", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var name, setting string
+		if err := rows.Scan(&name, &setting); err != nil {
+			continue
+		}
+
+		switch name {
+		case "autovacuum":
+			config.Enabled = setting == "on"
+		case "autovacuum_vacuum_threshold":
+			fmt.Sscanf(setting, "%d", &config.VacuumThreshold)
+		case "autovacuum_vacuum_scale_factor":
+			fmt.Sscanf(setting, "%f", &config.VacuumScaleFactor)
+		case "autovacuum_vacuum_cost_delay":
+			fmt.Sscanf(setting, "%d", &config.VacuumCostDelay)
+		case "autovacuum_vacuum_cost_limit":
+			fmt.Sscanf(setting, "%d", &config.VacuumCostLimit)
+		case "autovacuum_analyze_threshold":
+			fmt.Sscanf(setting, "%d", &config.AnalyzeThreshold)
+		case "autovacuum_analyze_scale_factor":
+			fmt.Sscanf(setting, "%f", &config.AnalyzeScaleFactor)
+		case "autovacuum_freeze_max_age":
+			fmt.Sscanf(setting, "%d", &config.FreezeMaxAge)
+		case "autovacuum_multixact_freeze_max_age":
+			fmt.Sscanf(setting, "%d", &config.MultixactFreezeMaxAge)
+		case "autovacuum_naptime":
+			fmt.Sscanf(setting, "%d", &config.NapTime)
+		case "autovacuum_max_workers":
+			fmt.Sscanf(setting, "%d", &config.MaxWorkers)
+		case "autovacuum_work_mem":
+			fmt.Sscanf(setting, "%d", &config.WorkMem)
+		case "maintenance_work_mem":
+			config.MaintenanceWorkMem = setting
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(config)
+}
+
+// HandleRunVacuum executes a VACUUM operation
+func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	var req VacuumRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Build operation key for tracking
+	opKey := "vacuum"
+	if req.Full {
+		opKey = "vacuum_full"
+	}
+
+	// Check if vacuum is already running
+	ops := getRunningOperations()
+	if op, exists := ops[opKey]; exists && op.Status == "running" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":   false,
+			"message":   "VACUUM is already running",
+			"operation": op,
+		})
+		return
+	}
+
+	// Build VACUUM command
+	var cmd strings.Builder
+	var opName string
+	cmd.WriteString("VACUUM")
+	if req.Full {
+		cmd.WriteString(" FULL")
+		opName = "VACUUM FULL"
+	} else {
+		opName = "VACUUM"
+	}
+	if req.Analyze {
+		cmd.WriteString(" ANALYZE")
+		opName += " ANALYZE"
+	}
+	if req.Verbose {
+		cmd.WriteString(" VERBOSE")
+	}
+
+	tableName := ""
+	if req.TableName != "" {
+		// Validate table name to prevent SQL injection
+		if !isValidTableName(req.TableName) {
+			http.Error(w, "Invalid table name", http.StatusBadRequest)
+			return
+		}
+		cmd.WriteString(" ")
+		cmd.WriteString(req.TableName)
+		tableName = req.TableName
+	}
+
+	cmdStr := cmd.String()
+
+	// Mark operation as running
+	opID := setOperationRunning(opKey, tableName)
+
+	// Execute VACUUM ASYNCHRONOUSLY
+	go func() {
+		log.Printf("[INFO] Starting async %s: %s", opName, cmdStr)
+		startTime := time.Now()
+
+		_, err := db.Exec(cmdStr)
+		duration := time.Since(startTime)
+
+		if err != nil {
+			errMsg := fmt.Sprintf("%s failed: %v", opName, err)
+			log.Printf("[ERROR] %s", errMsg)
+			setOperationCompleted(opKey, false, "", errMsg)
+		} else {
+			msg := fmt.Sprintf("%s completed successfully in %s", opName, duration.Round(time.Millisecond))
+			log.Printf("[INFO] %s", msg)
+			setOperationCompleted(opKey, true, msg, "")
+		}
+	}()
+
+	// Return immediately with operation ID
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":      true,
+		"message":      fmt.Sprintf("%s started in background", opName),
+		"operation_id": opID,
+		"async":        true,
+	})
+}
+
+// HandleRunRepack executes a pg_repack operation ASYNCHRONOUSLY
+// Returns immediately with operation ID, client polls /maintenance/db/operations for status
+func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	// Check if pg_repack is already running
+	ops := getRunningOperations()
+	if op, exists := ops["repack"]; exists && op.Status == "running" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":   false,
+			"message":   "pg_repack is already running",
+			"operation": op,
+		})
+		return
+	}
+
+	// First check if pg_repack is installed
+	var count int
+	err := db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&count)
+	if err != nil || count == 0 {
+		http.Error(w, "pg_repack extension not installed. Please install it first.", http.StatusBadRequest)
+		return
+	}
+
+	var req RepackRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Get database name
+	var dbName string
+	db.QueryRow(`SELECT current_database()`).Scan(&dbName)
+
+	// Build pg_repack command
+	args := []string{"-d", dbName}
+	tableName := ""
+	if req.TableName != "" {
+		if !isValidTableName(req.TableName) {
+			http.Error(w, "Invalid table name", http.StatusBadRequest)
+			return
+		}
+		args = append(args, "-t", req.TableName)
+		tableName = req.TableName
+	}
+	if req.IndexOnly {
+		args = append(args, "--only-indexes")
+	}
+
+	// Mark operation as running
+	opID := setOperationRunning("repack", tableName)
+
+	// Execute pg_repack ASYNCHRONOUSLY in a goroutine
+	go func() {
+		log.Printf("[INFO] Starting async pg_repack: sudo -u postgres pg_repack %s", strings.Join(args, " "))
+
+		startTime := time.Now()
+
+		// Execute pg_repack with sudo -u postgres (required for superuser access)
+		sudoArgs := append([]string{"-u", "postgres", "pg_repack"}, args...)
+		cmd := exec.Command("sudo", sudoArgs...)
+		output, err := cmd.CombinedOutput()
+
+		duration := time.Since(startTime)
+
+		if err != nil {
+			errMsg := fmt.Sprintf("pg_repack failed: %v - %s", err, string(output))
+			log.Printf("[ERROR] %s", errMsg)
+			setOperationCompleted("repack", false, "", errMsg)
+		} else {
+			msg := fmt.Sprintf("pg_repack completed successfully in %s", duration.Round(time.Second))
+			log.Printf("[INFO] %s", msg)
+			setOperationCompleted("repack", true, msg, "")
+		}
+	}()
+
+	// Return immediately with operation ID
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":      true,
+		"message":      "pg_repack started in background",
+		"operation_id": opID,
+		"async":        true,
+	})
+}
+
+// HandleGetMaintenanceOperations returns status of all running/recent maintenance operations
+func (h *DBMaintenanceAPIHandler) HandleGetMaintenanceOperations(w http.ResponseWriter, r *http.Request) {
+	ops := getRunningOperations()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"operations": ops,
+	})
+}
+
+// HandleRunReindex executes a REINDEX operation ASYNCHRONOUSLY
+// Uses sudo -u postgres psql to run with database owner privileges
+func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	// Check if reindex is already running
+	ops := getRunningOperations()
+	if op, exists := ops["reindex"]; exists && op.Status == "running" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":   false,
+			"message":   "REINDEX is already running",
+			"operation": op,
+		})
+		return
+	}
+
+	tableName := r.URL.Query().Get("table")
+
+	// Get current database name
+	var dbName string
+	db.QueryRow(`SELECT current_database()`).Scan(&dbName)
+
+	var sqlCmd string
+	if tableName != "" {
+		if !isValidTableName(tableName) {
+			http.Error(w, "Invalid table name", http.StatusBadRequest)
+			return
+		}
+		sqlCmd = fmt.Sprintf("REINDEX TABLE CONCURRENTLY %s", tableName)
+	} else {
+		sqlCmd = fmt.Sprintf("REINDEX DATABASE CONCURRENTLY %s", dbName)
+	}
+
+	// Mark operation as running
+	opID := setOperationRunning("reindex", tableName)
+
+	// Execute REINDEX ASYNCHRONOUSLY via sudo -u postgres psql
+	// This is required because REINDEX DATABASE needs database owner privileges
+	go func() {
+		log.Printf("[INFO] Starting async REINDEX via psql: %s", sqlCmd)
+		startTime := time.Now()
+
+		// Execute via sudo -u postgres psql (required for owner privileges)
+		cmd := exec.Command("sudo", "-u", "postgres", "psql", "-d", dbName, "-c", sqlCmd)
+		output, err := cmd.CombinedOutput()
+
+		duration := time.Since(startTime)
+
+		if err != nil {
+			errMsg := fmt.Sprintf("REINDEX failed: %v - %s", err, string(output))
+			log.Printf("[ERROR] %s", errMsg)
+			setOperationCompleted("reindex", false, "", errMsg)
+		} else {
+			msg := fmt.Sprintf("REINDEX completed successfully in %s", duration.Round(time.Millisecond))
+			log.Printf("[INFO] %s - Output: %s", msg, string(output))
+			setOperationCompleted("reindex", true, msg, "")
+		}
+	}()
+
+	// Return immediately with operation ID
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":      true,
+		"message":      "REINDEX started in background",
+		"operation_id": opID,
+		"async":        true,
+	})
+}
+
+// HandleGetPgRepackStatus returns pg_repack installation status and install command
+func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	status := PgRepackStatus{
+		OSType: runtime.GOOS,
+	}
+
+	// Get PostgreSQL version
+	var fullVersion string
+	err := db.QueryRow(`SELECT version()`).Scan(&fullVersion)
+	if err == nil {
+		status.PostgresVersion = extractPgVersion(fullVersion)
+	}
+
+	// Check if pg_repack extension is created in database
+	var extCount int
+	err = db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&extCount)
+	status.ExtensionCreated = err == nil && extCount > 0
+
+	// Check if pg_repack binary is available
+	cmd := exec.Command("which", "pg_repack")
+	if err := cmd.Run(); err == nil {
+		status.Installed = true
+		// Get version
+		versionCmd := exec.Command("pg_repack", "--version")
+		if output, err := versionCmd.Output(); err == nil {
+			status.Version = strings.TrimSpace(string(output))
+		}
+	}
+
+	// Determine install command based on OS
+	status.CanInstall = true
+	pgMajorVersion := extractMajorVersion(status.PostgresVersion)
+
+	switch runtime.GOOS {
+	case "linux":
+		// Check if it's Debian/Ubuntu based
+		if _, err := exec.Command("which", "apt-get").Output(); err == nil {
+			status.InstallCommand = fmt.Sprintf("sudo apt-get update && sudo apt-get install -y postgresql-%s-repack", pgMajorVersion)
+		} else if _, err := exec.Command("which", "dnf").Output(); err == nil {
+			// Fedora/RHEL 8+
+			status.InstallCommand = fmt.Sprintf("sudo dnf install -y pg_repack_%s", pgMajorVersion)
+		} else if _, err := exec.Command("which", "yum").Output(); err == nil {
+			// CentOS/RHEL 7
+			status.InstallCommand = fmt.Sprintf("sudo yum install -y pg_repack_%s", pgMajorVersion)
+		} else {
+			status.InstallCommand = "# Manual installation required - check https://reorg.github.io/pg_repack/"
+			status.CanInstall = false
+		}
+	case "darwin":
+		status.InstallCommand = "brew install pg_repack"
+	default:
+		status.InstallCommand = "# Platform not supported for automatic installation"
+		status.CanInstall = false
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(status)
+}
+
+// HandleInstallPgRepack attempts to install pg_repack
+func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	result := OperationResult{
+		Operation: "Install pg_repack",
+		StartedAt: time.Now(),
+	}
+
+	// First check if extension is already created
+	var extCount int
+	db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&extCount)
+	if extCount > 0 {
+		result.Success = true
+		result.Message = "pg_repack extension already installed"
+		result.CompletedAt = time.Now()
+		result.DurationMs = result.CompletedAt.Sub(result.StartedAt).Milliseconds()
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(result)
+		return
+	}
+
+	// Check if pg_repack package is installed
+	cmd := exec.Command("which", "pg_repack")
+	if err := cmd.Run(); err != nil {
+		result.Success = false
+		result.Error = "pg_repack binary not found"
+		result.Message = "Please install the pg_repack package first using your system package manager"
+		result.CompletedAt = time.Now()
+		result.DurationMs = result.CompletedAt.Sub(result.StartedAt).Milliseconds()
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(result)
+		return
+	}
+
+	// Create extension in database
+	_, err := db.Exec(`CREATE EXTENSION IF NOT EXISTS pg_repack`)
+	result.CompletedAt = time.Now()
+	result.DurationMs = result.CompletedAt.Sub(result.StartedAt).Milliseconds()
+
+	if err != nil {
+		result.Success = false
+		result.Error = err.Error()
+		result.Message = fmt.Sprintf("Failed to create pg_repack extension: %v", err)
+		log.Printf("[ERROR] Failed to create pg_repack extension: %v", err)
+	} else {
+		result.Success = true
+		result.Message = "pg_repack extension created successfully"
+		log.Printf("[INFO] pg_repack extension created successfully")
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
+}
+
+// HandleRunAnalyze executes ANALYZE to update statistics
+func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	// Check if analyze is already running
+	ops := getRunningOperations()
+	if op, exists := ops["analyze"]; exists && op.Status == "running" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":   false,
+			"message":   "ANALYZE is already running",
+			"operation": op,
+		})
+		return
+	}
+
+	tableName := r.URL.Query().Get("table")
+
+	var cmd string
+	if tableName != "" {
+		if !isValidTableName(tableName) {
+			http.Error(w, "Invalid table name", http.StatusBadRequest)
+			return
+		}
+		cmd = fmt.Sprintf("ANALYZE %s", tableName)
+	} else {
+		cmd = "ANALYZE"
+	}
+
+	// Mark operation as running
+	opID := setOperationRunning("analyze", tableName)
+
+	// Execute ANALYZE ASYNCHRONOUSLY
+	go func() {
+		log.Printf("[INFO] Starting async ANALYZE: %s", cmd)
+		startTime := time.Now()
+
+		_, err := db.Exec(cmd)
+		duration := time.Since(startTime)
+
+		if err != nil {
+			errMsg := fmt.Sprintf("ANALYZE failed: %v", err)
+			log.Printf("[ERROR] %s", errMsg)
+			setOperationCompleted("analyze", false, "", errMsg)
+		} else {
+			msg := fmt.Sprintf("ANALYZE completed successfully in %s", duration.Round(time.Millisecond))
+			log.Printf("[INFO] %s", msg)
+			setOperationCompleted("analyze", true, msg, "")
+		}
+	}()
+
+	// Return immediately with operation ID
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":      true,
+		"message":      "ANALYZE started in background",
+		"operation_id": opID,
+		"async":        true,
+	})
+}
+
+// Helper functions
+// Note: formatBytes is defined in database_data_converters.go
+
+func isValidTableName(name string) bool {
+	// Allow schema.table format and prevent SQL injection
+	// Only allow alphanumeric, underscore, and dot
+	for _, c := range name {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.') {
+			return false
+		}
+	}
+	return len(name) > 0 && len(name) < 128
+}
+
+func extractPgVersion(fullVersion string) string {
+	// Extract version from "PostgreSQL 17.0 on x86_64-pc-linux-gnu..."
+	parts := strings.Fields(fullVersion)
+	if len(parts) >= 2 {
+		return parts[1]
+	}
+	return "unknown"
+}
+
+func extractMajorVersion(version string) string {
+	// Extract major version from "17.0" -> "17"
+	parts := strings.Split(version, ".")
+	if len(parts) >= 1 {
+		return parts[0]
+	}
+	return "17" // Default to 17 if unknown
+}
