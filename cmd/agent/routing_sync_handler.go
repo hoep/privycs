@@ -1,9 +1,9 @@
 package main
 
 import (
+	"os/exec"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -158,10 +158,10 @@ func (w *WebSocketAgent) getRoutesFromTable(tableID int) ([]RouteEntry, error) {
 	var cmd *exec.Cmd
 	if tableID == 254 {
 		// Main routing table (default)
-		cmd = exec.Command("ip", "route", "show") // #nosec G204 -- no variables, static arguments only
+		cmd = execCommand("ip", "route", "show") // #nosec G204 -- no variables, static arguments only
 	} else {
 		// Custom routing table - tableID is integer, safe
-		cmd = exec.Command("ip", "route", "show", "table", strconv.Itoa(tableID)) // #nosec G204 -- tableID is integer, safe from injection
+		cmd = execCommand("ip", "route", "show", "table", strconv.Itoa(tableID)) // #nosec G204 -- tableID is integer, safe from injection
 	}
 
 	output, err := cmd.CombinedOutput()
@@ -426,7 +426,7 @@ func (w *WebSocketAgent) addRoute(route AgentRouteExpanded) error {
 	}
 
 	// Execute ip route add command with sudo - arguments are validated
-	cmd := exec.Command("sudo", append([]string{"ip"}, args...)...) // #nosec G204 -- destination, gateway, and interface validated by security.Validate* functions above, metric and tableID are integers
+	cmd := execCommand("sudo", append([]string{"ip"}, args...)...) // #nosec G204 -- destination, gateway, and interface validated by security.Validate* functions above, metric and tableID are integers
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ip route add failed: %w, output: %s", err, string(output))
@@ -450,7 +450,7 @@ func (w *WebSocketAgent) removeRoute(route RouteEntry) error {
 	}
 
 	// Execute ip route del command with sudo - arguments are validated
-	cmd := exec.Command("sudo", append([]string{"ip"}, args...)...) // #nosec G204 -- destination validated by security.ValidateIPOrCIDR above, tableID is integer
+	cmd := execCommand("sudo", append([]string{"ip"}, args...)...) // #nosec G204 -- destination validated by security.ValidateIPOrCIDR above, tableID is integer
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Ignore "No such process" errors (route already removed)

@@ -43,7 +43,7 @@ func (w *WebSocketAgent) ensureCrowdSecInfrastructure() {
 
 // isCrowdSecInstalled checks if CrowdSec is installed
 func isCrowdSecInstalled() bool {
-	cmd := exec.Command("which", "cscli")
+	cmd := execCommand("which", "cscli")
 	err := cmd.Run()
 	return err == nil
 }
@@ -52,20 +52,20 @@ func isCrowdSecInstalled() bool {
 // First tries to read the config file, then falls back to checking if ipsets exist
 func isCrowdSecIPSetMode() bool {
 	// Method 1: Try to read config file (requires sudo)
-	cmd := exec.Command("sudo", "grep", "-q", "^mode: ipset", "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml")
+	cmd := execCommand("sudo", "grep", "-q", "^mode: ipset", "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml")
 	err := cmd.Run()
 	if err == nil {
 		return true // Config file confirms ipset mode
 	}
 
 	// Method 2: Fallback - Check if CrowdSec ipsets exist (requires sudo)
-	cmd = exec.Command("sudo", "ipset", "list", "crowdsec-blacklists")
+	cmd = execCommand("sudo", "ipset", "list", "crowdsec-blacklists")
 	err = cmd.Run()
 	if err == nil {
 		return true // IPv4 ipset exists
 	}
 
-	cmd = exec.Command("sudo", "ipset", "list", "crowdsec6-blacklists")
+	cmd = execCommand("sudo", "ipset", "list", "crowdsec6-blacklists")
 	err = cmd.Run()
 	return err == nil // IPv6 ipset exists
 }
@@ -73,7 +73,7 @@ func isCrowdSecIPSetMode() bool {
 // ensureIPSet ensures an ipset exists, creates it if missing
 func ensureIPSet(name string, family string) {
 	// Check if ipset exists
-	cmd := exec.Command("sudo", "ipset", "list", name)
+	cmd := execCommand("sudo", "ipset", "list", name)
 	err := cmd.Run()
 
 	if err == nil {
@@ -86,9 +86,9 @@ func ensureIPSet(name string, family string) {
 
 	var createCmd *exec.Cmd
 	if family == "inet6" {
-		createCmd = exec.Command("sudo", "ipset", "create", name, "hash:ip", "family", "inet6", "timeout", "0")
+		createCmd = execCommand("sudo", "ipset", "create", name, "hash:ip", "family", "inet6", "timeout", "0")
 	} else {
-		createCmd = exec.Command("sudo", "ipset", "create", name, "hash:ip", "timeout", "0")
+		createCmd = execCommand("sudo", "ipset", "create", name, "hash:ip", "timeout", "0")
 	}
 
 	output, err := createCmd.CombinedOutput()
@@ -103,7 +103,7 @@ func ensureIPSet(name string, family string) {
 // ensureIPTablesRule ensures an iptables rule referencing the ipset exists
 func ensureIPTablesRule(command string, ipsetName string) {
 	// Check if rule exists
-	checkCmd := exec.Command("sudo", command, "-C", "INPUT", "-m", "set", "--match-set", ipsetName, "src", "-j", "DROP")
+	checkCmd := execCommand("sudo", command, "-C", "INPUT", "-m", "set", "--match-set", ipsetName, "src", "-j", "DROP")
 	err := checkCmd.Run()
 
 	if err == nil {
@@ -114,7 +114,7 @@ func ensureIPTablesRule(command string, ipsetName string) {
 	// Create rule
 	logger.Info("Creating %s rule for ipset '%s'", command, ipsetName)
 
-	createCmd := exec.Command("sudo", command, "-I", "INPUT", "1", "-m", "set", "--match-set", ipsetName, "src", "-j", "DROP")
+	createCmd := execCommand("sudo", command, "-I", "INPUT", "1", "-m", "set", "--match-set", ipsetName, "src", "-j", "DROP")
 	output, err := createCmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Failed to create %s rule for ipset '%s': %v - %s", command, ipsetName, err, string(output))

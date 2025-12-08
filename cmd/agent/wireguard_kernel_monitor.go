@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -142,7 +141,7 @@ func (m *WireGuardKernelMonitor) scanKernelLogs() {
 
 	// Run dmesg with sudo to get kernel logs
 	// Use -T for human-readable timestamps, --level=info,warn,err for filtering
-	cmd := exec.Command("sudo", "dmesg", "-T", "--level=info,warn,err") // #nosec G204
+	cmd := execCommand("sudo", "dmesg", "-T", "--level=info,warn,err") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("[ERROR] Failed to read kernel logs: %v", err)

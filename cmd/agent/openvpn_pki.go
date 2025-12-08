@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math/big"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -103,13 +102,13 @@ func GeneratePKI(interfaceName string) (*PKIPaths, error) {
 
 // createPKIDirectory creates PKI directory with secure permissions
 func createPKIDirectory(dir string) error {
-	cmd := exec.Command("sudo", "mkdir", "-p", dir)
+	cmd := execCommand("sudo", "mkdir", "-p", dir)
 	if err := cmd.Run(); err != nil {
 		return err
 	}
 
 	// Set secure permissions (root only)
-	cmd = exec.Command("sudo", "chmod", "0700", dir)
+	cmd = execCommand("sudo", "chmod", "0700", dir)
 	return cmd.Run()
 }
 
@@ -231,19 +230,19 @@ func generateDHParams(paths PKIPaths) error {
 	// Use openssl for DH params (faster than Go implementation)
 	// Generate temporary file, then move with sudo
 	tmpFile := "/tmp/dh.pem"
-	cmd := exec.Command("openssl", "dhparam", "-out", tmpFile, "2048")
+	cmd := execCommand("openssl", "dhparam", "-out", tmpFile, "2048")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to generate DH params: %v", err)
 	}
 
 	// Move to final location with sudo
-	cmd = exec.Command("sudo", "mv", tmpFile, paths.DHParamsPath)
+	cmd = execCommand("sudo", "mv", tmpFile, paths.DHParamsPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to move DH params: %v", err)
 	}
 
 	// Set permissions
-	cmd = exec.Command("sudo", "chmod", "0644", paths.DHParamsPath)
+	cmd = execCommand("sudo", "chmod", "0644", paths.DHParamsPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to set DH params permissions: %v", err)
 	}
@@ -258,19 +257,19 @@ func generateTLSAuthKey(paths PKIPaths) error {
 
 	// Generate 256 bytes of random data for TLS-Auth key
 	tmpFile := "/tmp/ta.key"
-	cmd := exec.Command("openvpn", "--genkey", "secret", tmpFile)
+	cmd := execCommand("openvpn", "--genkey", "secret", tmpFile)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to generate TLS-Auth key: %v", err)
 	}
 
 	// Move to final location with sudo
-	cmd = exec.Command("sudo", "mv", tmpFile, paths.TLSAuthKeyPath)
+	cmd = execCommand("sudo", "mv", tmpFile, paths.TLSAuthKeyPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to move TLS-Auth key: %v", err)
 	}
 
 	// Set permissions
-	cmd = exec.Command("sudo", "chmod", "0600", paths.TLSAuthKeyPath)
+	cmd = execCommand("sudo", "chmod", "0600", paths.TLSAuthKeyPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to set TLS-Auth key permissions: %v", err)
 	}
@@ -325,18 +324,18 @@ func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
 	}
 
 	// Move with sudo
-	cmd := exec.Command("sudo", "mv", tmpFile, path)
+	cmd := execCommand("sudo", "mv", tmpFile, path)
 	if err := cmd.Run(); err != nil {
 		return err
 	}
 
 	// Set permissions
-	cmd = exec.Command("sudo", "chmod", fmt.Sprintf("%o", perm), path)
+	cmd = execCommand("sudo", "chmod", fmt.Sprintf("%o", perm), path)
 	return cmd.Run()
 }
 
 // readFileWithSudo reads file using sudo cat
 func readFileWithSudo(path string) ([]byte, error) {
-	cmd := exec.Command("sudo", "cat", path)
+	cmd := execCommand("sudo", "cat", path)
 	return cmd.Output()
 }

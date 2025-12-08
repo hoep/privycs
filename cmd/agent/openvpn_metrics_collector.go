@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -176,7 +175,7 @@ func (c *OpenVPNMetricsCollector) discoverInterfaces() {
 
 		// Check if service is running
 		serviceName := "openvpn-server@" + interfaceName
-		cmd := exec.Command("sudo", "systemctl", "is-active", serviceName)
+		cmd := execCommand("sudo", "systemctl", "is-active", serviceName)
 		output, _ := cmd.Output()
 
 		if strings.TrimSpace(string(output)) == "active" {

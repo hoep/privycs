@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -152,7 +151,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	// Step 2: Create namespace if not exists
 	if !IsNamespaceRunning(peerName) {
 		// #nosec G204 -- namespace name is derived from validated peer name with fixed prefix
-		cmd := exec.Command("sudo", "ip", "netns", "add", namespace)
+		cmd := execCommand("sudo", "ip", "netns", "add", namespace)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			if !strings.Contains(string(output), "exists") {
 				return fmt.Errorf("failed to create namespace: %s", string(output))
@@ -162,18 +161,18 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 
 	// Step 3: Create veth pair if not exists
 	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd := exec.Command("ip", "link", "show", vethHost)
+	cmd := execCommand("sudo", "ip", "link", "show", vethHost)
 	if cmd.Run() != nil {
 		// veth doesn't exist, create it
 		// #nosec G204 -- veth interface names are calculated from validated peer ID
-		cmd = exec.Command("sudo", "ip", "link", "add", vethHost, "type", "veth", "peer", "name", vethNs)
+		cmd = execCommand("sudo", "ip", "link", "add", vethHost, "type", "veth", "peer", "name", vethNs)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to create veth pair: %s", string(output))
 		}
 
 		// Move namespace end to namespace
 		// #nosec G204 -- veth interface name and namespace are derived from validated peer data
-		cmd = exec.Command("sudo", "ip", "link", "set", vethNs, "netns", namespace)
+		cmd = execCommand("sudo", "ip", "link", "set", vethNs, "netns", namespace)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to move veth to namespace: %s", string(output))
 		}
@@ -181,33 +180,33 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 
 	// Step 4: Configure host side veth
 	// #nosec G204 -- IP address and interface name are calculated from validated peer ID
-	cmd = exec.Command("sudo", "ip", "addr", "add", vethHostIP, "dev", vethHost)
+	cmd = execCommand("sudo", "ip", "addr", "add", vethHostIP, "dev", vethHost)
 	_ = cmd.Run() // Ignore error if already configured
 
 	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd = exec.Command("sudo", "ip", "link", "set", vethHost, "up")
+	cmd = execCommand("sudo", "ip", "link", "set", vethHost, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up host veth: %s", string(output))
 	}
 
 	// Step 5: Configure namespace side veth
 	// #nosec G204 -- namespace name is derived from validated peer name with fixed prefix
-	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
+	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
 	_ = cmd.Run()
 
 	// #nosec G204 -- namespace, IP address, and interface name are derived from validated peer data
-	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", vethNsIP, "dev", vethNs)
+	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", vethNsIP, "dev", vethNs)
 	_ = cmd.Run() // Ignore error if already configured
 
 	// #nosec G204 -- namespace and interface name are derived from validated peer data
-	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", vethNs, "up")
+	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", vethNs, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up namespace veth: %s", string(output))
 	}
 
 	// Step 6: Add default route in namespace via veth
 	// #nosec G204 -- namespace and IP address are derived from validated peer data
-	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask)
+	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask)
 	_ = cmd.Run() // Ignore error if already exists
 
 	// Step 6.5: Configure DNS in namespace (point to veth gateway where unbound listens)
@@ -216,30 +215,33 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	netnsDir := filepath.Join("/etc/netns", namespace)
 	resolvConfPath := filepath.Join(netnsDir, "resolv.conf")
 
-	// Create directory on HOST (not in namespace)
-	if err := os.MkdirAll(netnsDir, 0755); err != nil {
-		logger.Warning("Failed to create /etc/netns/%s: %v", namespace, err)
+	// Create directory on HOST (not in namespace) - requires sudo
+	mkdirCmd := execCommand("sudo", "mkdir", "-p", netnsDir)
+	if output, err := mkdirCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to create /etc/netns/%s: %v (output: %s)", namespace, err, string(output))
 	}
 
-	// Write resolv.conf on HOST pointing to veth gateway IP
+	// Write resolv.conf on HOST pointing to veth gateway IP - requires sudo
 	resolvConfContent := fmt.Sprintf("nameserver %s\n", vethHostIPNoMask)
-	if err := os.WriteFile(resolvConfPath, []byte(resolvConfContent), 0644); err != nil {
-		logger.Warning("Failed to write %s: %v", resolvConfPath, err)
+	writeCmd := execCommand("sudo", "tee", resolvConfPath)
+	writeCmd.Stdin = strings.NewReader(resolvConfContent)
+	if output, err := writeCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to write %s: %v (output: %s)", resolvConfPath, err, string(output))
 	} else {
 		logger.Info("Configured DNS for namespace %s: nameserver %s", namespace, vethHostIPNoMask)
 	}
 
 	// Step 7: Enable IP forwarding
-	cmd = exec.Command("sudo", "sysctl", "-w", "net.ipv4.ip_forward=1")
+	cmd = execCommand("sudo", "sysctl", "-w", "net.ipv4.ip_forward=1")
 	_ = cmd.Run()
 
 	// Step 8: Add NAT rule for namespace traffic
 	// #nosec G204 -- IP address is calculated from validated peer ID
-	cmd = exec.Command("sudo", "iptables", "-t", "nat", "-C", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+	cmd = execCommand("sudo", "iptables", "-t", "nat", "-C", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 	if cmd.Run() != nil {
 		// Rule doesn't exist, add it
 		// #nosec G204 -- IP address is calculated from validated peer ID
-		cmd = exec.Command("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+		cmd = execCommand("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 		_ = cmd.Run()
 	}
 
@@ -253,7 +255,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 
 	// Step 9: Start WireGuard in namespace (skip if already running)
 	// #nosec G204 -- namespace and peer name are derived from validated data
-	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
+	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Check if error is because interface already exists (after reboot/restart)
 		if !strings.Contains(string(output), "already exists") {
@@ -266,7 +268,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	// This enables internet connectivity for traffic routed through this overlay exit point
 	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
 	// #nosec G204 -- namespace and interface name are derived from validated peer name
-	cmd = exec.Command("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	_ = cmd.Run() // Ignore error if rule already exists
 
 	// Step 9.6: Verify handshake and implement failover if multiple IPs available
@@ -367,7 +369,7 @@ func (m *OverlayStartupManager) ActivateNamespace(ctx context.Context, peerName 
 	// Set ownership to root:root (UID=0, GID=0)
 	// WireGuard configs must be owned by root for security
 	// #nosec G204 -- config path is derived from validated peer name
-	chownCmd := exec.Command("sudo", "chown", "root:root", configPath)
+	chownCmd := execCommand("sudo", "chown", "root:root", configPath)
 	if output, err := chownCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to set config ownership to root: %s", string(output))
 	}
@@ -430,7 +432,7 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 
 	// Check if endpoint route already exists
 	// #nosec G204 -- namespace and peer name are derived from validated data
-	checkCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
+	checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
 	output, err := checkCmd.Output()
 	if err != nil {
 		return // WireGuard not running or error
@@ -447,7 +449,7 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 
 				// Check if route already exists
 				// #nosec G204 -- namespace and endpoint IP are derived from validated data
-				routeCheckCmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
+				routeCheckCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
 					"ip", "route", "get", endpointIP)
 				routeOutput, _ := routeCheckCmd.Output()
 
@@ -458,7 +460,7 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 
 				// Route is missing or incorrect - add it
 				// #nosec G204 -- namespace, endpoint IP, and gateway IP are derived from validated data
-				addRouteCmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
+				addRouteCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
 					"ip", "route", "add", endpointIP, "via", vethHostIPNoMask)
 				if addErr := addRouteCmd.Run(); addErr != nil {
 					logger.Debug("Endpoint route for %s might already exist: %v", endpointIP, addErr)
@@ -477,7 +479,7 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 func (m *OverlayStartupManager) addEndpointRouteAfterWGStart(namespace, peerName, vethGatewayIP string) error {
 	// Get endpoint from wg show
 	// #nosec G204 -- namespace and peer name are derived from validated data
-	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
+	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
 	output, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("failed to get endpoints: %w", err)
@@ -494,7 +496,7 @@ func (m *OverlayStartupManager) addEndpointRouteAfterWGStart(namespace, peerName
 
 				// Add route for endpoint via veth gateway
 				// #nosec G204 -- namespace, endpoint IP, and gateway IP are derived from validated data
-				routeCmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
+				routeCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
 					"ip", "route", "add", endpointIP, "via", vethGatewayIP)
 				if routeErr := routeCmd.Run(); routeErr != nil {
 					// Route might already exist, check if it's correct
@@ -530,7 +532,7 @@ func (m *OverlayStartupManager) GetStatus() []map[string]interface{} {
 func resolveAndUpdateEndpoint(configPath string) ([]string, string, error) {
 	// Read config file with sudo (WireGuard configs are owned by root)
 	// #nosec G204 -- config path is derived from validated peer name
-	cmd := exec.Command("sudo", "cat", configPath)
+	cmd := execCommand("sudo", "cat", configPath)
 	configData, err := cmd.Output()
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to read config: %w", err)
@@ -601,14 +603,14 @@ func resolveAndUpdateEndpoint(configPath string) ([]string, string, error) {
 
 		// Use sudo to move temp file to final location
 		// #nosec G204 -- config path is derived from validated peer name
-		cmd := exec.Command("sudo", "mv", tmpPath, configPath)
+		cmd := execCommand("sudo", "mv", tmpPath, configPath)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return nil, "", fmt.Errorf("failed to update config with sudo: %s", string(output))
 		}
 
 		// Ensure proper permissions
 		// #nosec G204 -- config path is derived from validated peer name
-		cmd = exec.Command("sudo", "chmod", "600", configPath)
+		cmd = execCommand("sudo", "chmod", "600", configPath)
 		_ = cmd.Run()
 
 		logger.Info("Updated %s: Endpoint = %s:%s (resolved from %s)", configPath, ipv4s[0], port, hostname)
@@ -630,7 +632,7 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 
 	// Get peer public key from wg show
 	// #nosec G204 -- namespace and peer name are validated
-	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "peers")
+	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "peers")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to get peer public key: %s", string(output))
@@ -648,7 +650,7 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 		// If not first IP, update endpoint with wg set
 		if i > 0 {
 			// #nosec G204 -- validated parameters
-			setCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "set", peerName,
+			setCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "set", peerName,
 				"peer", peerPublicKey, "endpoint", fmt.Sprintf("%s:%s", ip, port))
 			if output, err := setCmd.CombinedOutput(); err != nil {
 				logger.Warning("Failed to set endpoint %s:%s: %s", ip, port, string(output))
@@ -662,7 +664,7 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 
 		// Check for handshake and transfer
 		// #nosec G204 -- validated parameters
-		showCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName)
+		showCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName)
 		showOutput, err := showCmd.CombinedOutput()
 		if err != nil {
 			logger.Warning("Failed to check WireGuard status: %s", string(showOutput))

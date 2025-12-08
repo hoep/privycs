@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -95,7 +94,7 @@ func (w *WebSocketAgent) overlayNamespaceCreateCommand(args map[string]interface
 // createNetworkNamespace creates a network namespace
 func (w *WebSocketAgent) createNetworkNamespace(namespace string) error {
 	// Check if namespace already exists - requires sudo
-	checkCmd := exec.Command("sudo", "ip", "netns", "list") // #nosec G204
+	checkCmd := execCommand("sudo", "ip", "netns", "list") // #nosec G204
 	output, err := checkCmd.Output()
 	if err == nil && strings.Contains(string(output), namespace) {
 		logger.Info("Namespace already exists: %s", namespace)
@@ -116,7 +115,7 @@ func (w *WebSocketAgent) createNetworkNamespace(namespace string) error {
 		return fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := exec.Command("sudo", createArgs...) // #nosec G204 -- validated
+	cmd := execCommand("sudo", createArgs...) // #nosec G204 -- validated
 	cmdOutput, cmdErr := cmd.CombinedOutput()
 	if cmdErr != nil {
 		return fmt.Errorf("ip netns add failed: %w, output: %s", cmdErr, string(cmdOutput))
@@ -124,7 +123,7 @@ func (w *WebSocketAgent) createNetworkNamespace(namespace string) error {
 
 	// Enable loopback in namespace (requires sudo)
 	loArgs := []string{"ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up"}
-	loCmd := exec.Command("sudo", loArgs...) // #nosec G204 -- validated
+	loCmd := execCommand("sudo", loArgs...) // #nosec G204 -- validated
 	if err := loCmd.Run(); err != nil {
 		logger.Warning("Failed to enable loopback in %s: %v", namespace, err)
 	}
@@ -140,35 +139,35 @@ func (w *WebSocketAgent) createVethPairByID(namespace string, peerID int) error 
 	veth1 := fmt.Sprintf("v1-%d", peerID)
 
 	// Check if veth pair already exists
-	checkCmd := exec.Command("sudo", "ip", "link", "show", veth0) // #nosec G204
+	checkCmd := execCommand("sudo", "ip", "link", "show", veth0) // #nosec G204
 	if err := checkCmd.Run(); err == nil {
 		logger.Info("Veth pair %s already exists", veth0)
 		// Ensure interfaces are up
-		_ = exec.Command("sudo", "ip", "link", "set", veth0, "up").Run()                                   // #nosec G204
-		_ = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run() // #nosec G204
+		_ = execCommand("sudo", "ip", "link", "set", veth0, "up").Run()                                   // #nosec G204
+		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run() // #nosec G204
 		return nil
 	}
 
 	// Create veth pair (requires sudo)
-	createCmd := exec.Command("sudo", "ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1) // #nosec G204
+	createCmd := execCommand("sudo", "ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1) // #nosec G204
 	if output, err := createCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("create veth pair failed: %w, output: %s", err, string(output))
 	}
 
 	// Move veth1 into namespace (requires sudo)
-	moveCmd := exec.Command("sudo", "ip", "link", "set", veth1, "netns", namespace) // #nosec G204
+	moveCmd := execCommand("sudo", "ip", "link", "set", veth1, "netns", namespace) // #nosec G204
 	if output, err := moveCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("move veth to namespace failed: %w, output: %s", err, string(output))
 	}
 
 	// Bring up veth0 in host (requires sudo)
-	upCmd0 := exec.Command("sudo", "ip", "link", "set", veth0, "up") // #nosec G204
+	upCmd0 := execCommand("sudo", "ip", "link", "set", veth0, "up") // #nosec G204
 	if output, err := upCmd0.CombinedOutput(); err != nil {
 		return fmt.Errorf("bring up veth0 failed: %w, output: %s", err, string(output))
 	}
 
 	// Bring up veth1 in namespace (requires sudo)
-	upCmd1 := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up") // #nosec G204
+	upCmd1 := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up") // #nosec G204
 	if output, err := upCmd1.CombinedOutput(); err != nil {
 		return fmt.Errorf("bring up veth1 failed: %w, output: %s", err, string(output))
 	}
@@ -230,10 +229,10 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	nsIPNoMask := strings.Split(nsIPWithMask, "/")[0]
 
 	// Add IP to veth0 in host (ignore if already set) - requires sudo
-	_ = exec.Command("sudo", "ip", "addr", "add", hostIPWithMask, "dev", veth0).Run() // #nosec G204
+	_ = execCommand("sudo", "ip", "addr", "add", hostIPWithMask, "dev", veth0).Run() // #nosec G204
 
 	// Add IP to veth1 in namespace - requires sudo
-	_ = exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run() // #nosec G204
+	_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run() // #nosec G204
 
 	// Extract endpoint IP (remove port)
 	endpointIP := vpnEndpoint
@@ -243,14 +242,14 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 
 	// Add route to VPN endpoint via veth in namespace - requires sudo
 	if endpointIP != "" {
-		routeCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", hostIPNoMask) // #nosec G204
+		routeCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", hostIPNoMask) // #nosec G204
 		if err := routeCmd.Run(); err != nil {
 			logger.Info("Route to %s might already exist: %v", endpointIP, err)
 		}
 	}
 
 	// Add NAT for namespace traffic - requires sudo
-	natCmd := exec.Command("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
+	natCmd := execCommand("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
 	_ = natCmd.Run()                                                                                                             // Ignore if already exists
 
 	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
@@ -349,7 +348,7 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 // startWireGuardInNamespace starts WireGuard inside the namespace
 func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName string) error {
 	// wg-quick up inside namespace - requires sudo
-	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName) // #nosec G204
+	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName) // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Check if error is because interface already exists (after reboot/restart)
@@ -364,7 +363,7 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 	// Add NAT MASQUERADE for WireGuard traffic inside namespace
 	// This enables internet connectivity for traffic routed through this overlay exit point
 	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
-	natCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", interfaceName, "-j", "MASQUERADE") // #nosec G204
+	natCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", interfaceName, "-j", "MASQUERADE") // #nosec G204
 	_ = natCmd.Run()                                                                                                                                        // Ignore error if rule already exists
 
 	// Add endpoint route AFTER WireGuard starts (wg-quick sets default route via WG)
@@ -376,7 +375,7 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 // addEndpointRouteInNamespace adds a route for the VPN endpoint via veth gateway
 func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName string) error {
 	// Get endpoint IP from wg show
-	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", interfaceName, "endpoints") // #nosec G204
+	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", interfaceName, "endpoints") // #nosec G204
 	output, err := cmd.Output()
 	if err != nil {
 		logger.Warning("Failed to get endpoint for %s: %v", interfaceName, err)
@@ -393,7 +392,7 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 				endpointIP := endpoint[:colonIdx]
 
 				// Get veth gateway IP from namespace routing table
-				routeCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "show", "dev", "v1-*") // #nosec G204
+				routeCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "show", "dev", "v1-*") // #nosec G204
 				routeOutput, _ := routeCmd.Output()
 
 				// Find the gateway IP (x.x.x.1 from the /30 subnet)
@@ -417,7 +416,7 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 
 				if gatewayIP == "" {
 					// Fallback: try to find gateway from any veth route
-					fallbackCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route") // #nosec G204
+					fallbackCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route") // #nosec G204
 					fallbackOutput, _ := fallbackCmd.Output()
 					for _, rline := range strings.Split(string(fallbackOutput), "\n") {
 						if strings.Contains(rline, vethPrefix) && strings.Contains(rline, "src") {
@@ -436,7 +435,7 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 
 				if gatewayIP != "" {
 					// Add route for endpoint via veth gateway
-					addRouteCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", gatewayIP) // #nosec G204
+					addRouteCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", gatewayIP) // #nosec G204
 					if err := addRouteCmd.Run(); err != nil {
 						logger.Info("Endpoint route for %s might already exist", endpointIP)
 					} else {
@@ -462,7 +461,7 @@ func (w *WebSocketAgent) overlayNamespaceStopWireguardCommand(args map[string]in
 	interfaceName := peerName
 
 	// wg-quick down inside namespace - requires sudo
-	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName) // #nosec G204
+	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName) // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("wg-quick down failed: %v", err)}
 	}
@@ -496,10 +495,10 @@ func (w *WebSocketAgent) overlayNamespaceDeleteCommand(args map[string]interface
 	peerIDInt := int(peerID)
 
 	// Stop WireGuard if running - requires sudo
-	_ = exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName).Run() // #nosec G204
+	_ = execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName).Run() // #nosec G204
 
 	// Delete config file - try with sudo first, fallback to direct delete
-	if err := exec.Command("sudo", "rm", "-f", configPath).Run(); err != nil { // #nosec G204
+	if err := execCommand("sudo", "rm", "-f", configPath).Run(); err != nil { // #nosec G204
 		// Sudo rm failed, try direct delete (works if file owned by current user)
 		if err := os.Remove(configPath); err != nil {
 			logger.Warning("Failed to delete config file %s: %v (non-critical)", configPath, err)
@@ -512,7 +511,7 @@ func (w *WebSocketAgent) overlayNamespaceDeleteCommand(args map[string]interface
 
 	// Delete veth pair using peer_id (short names) - requires sudo
 	veth0 := fmt.Sprintf("v0-%d", peerIDInt)
-	_ = exec.Command("sudo", "ip", "link", "del", veth0).Run() // #nosec G204
+	_ = execCommand("sudo", "ip", "link", "del", veth0).Run() // #nosec G204
 
 	// Delete namespace
 	if err := w.deleteNetworkNamespace(namespace); err != nil {
@@ -529,7 +528,7 @@ func (w *WebSocketAgent) overlayNamespaceDeleteCommand(args map[string]interface
 // deleteNetworkNamespace deletes a network namespace
 func (w *WebSocketAgent) deleteNetworkNamespace(namespace string) error {
 	// requires sudo
-	cmd := exec.Command("sudo", "ip", "netns", "del", namespace) // #nosec G204
+	cmd := execCommand("sudo", "ip", "netns", "del", namespace) // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ip netns del failed: %w, output: %s", err, string(output))
@@ -558,13 +557,13 @@ func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface
 	status["namespace"] = namespace
 
 	// Check if namespace exists - requires sudo
-	checkCmd := exec.Command("sudo", "ip", "netns", "list") // #nosec G204
+	checkCmd := execCommand("sudo", "ip", "netns", "list") // #nosec G204
 	output, err := checkCmd.Output()
 	status["namespace_exists"] = err == nil && strings.Contains(string(output), namespace)
 
 	if status["namespace_exists"].(bool) {
 		// Check WireGuard interface status in namespace - requires sudo
-		wgCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", interfaceName) // #nosec G204
+		wgCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", interfaceName) // #nosec G204
 		wgOutput, err := wgCmd.CombinedOutput()
 		status["wireguard_up"] = err == nil
 		if err == nil {
@@ -572,7 +571,7 @@ func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface
 		}
 
 		// Check interfaces in namespace - requires sudo
-		ifCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr") // #nosec G204
+		ifCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr") // #nosec G204
 		ifOutput, _ := ifCmd.Output()
 		status["interfaces"] = string(ifOutput)
 	}

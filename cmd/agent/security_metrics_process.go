@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -22,7 +21,7 @@ import (
 
 // getProcessPID finds the PID of a running process by name
 func (c *SecurityMetricsCollector) getProcessPID(processName string) int {
-	cmd := exec.Command("pgrep", "-x", processName)
+	cmd := execCommand("pgrep", "-x", processName)
 	output, err := cmd.Output()
 	if err != nil {
 		return 0
@@ -115,7 +114,7 @@ func (c *SecurityMetricsCollector) getProcessMemory(pid int) int {
 // readLastLines reads the last N lines from a file (for stats.log parsing)
 func (c *SecurityMetricsCollector) readLastLines(filePath string, n int) (string, error) {
 	// #nosec G204 -- filePath is a fixed path for WireGuard stats.log, n is converted from integer
-	cmd := exec.Command("tail", "-n", strconv.Itoa(n), filePath)
+	cmd := execCommand("tail", "-n", strconv.Itoa(n), filePath)
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to read last lines: %w", err)

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"github.com/hoep/privycs/pkg/logger"
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -70,7 +69,7 @@ func updateSuricataHomeNet(homeNet string) error {
 	}
 
 	// Create backup of current configuration using sudo
-	backupCmd := exec.Command("sudo", "tee", suricataConfigBackupPath) // #nosec G204
+	backupCmd := execCommand("sudo", "tee", suricataConfigBackupPath) // #nosec G204
 	backupCmd.Stdin = strings.NewReader(string(content))
 	if _, err := backupCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to create config backup: %v", err)
@@ -87,7 +86,7 @@ func updateSuricataHomeNet(homeNet string) error {
 
 	// Write updated configuration using sudo (agent runs as non-root user)
 	// Use sudo tee to write with elevated privileges
-	cmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
+	cmd := execCommand("sudo", "tee", suricataConfigPath) // #nosec G204
 	cmd.Stdin = strings.NewReader(updatedContent)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -101,7 +100,7 @@ func updateSuricataHomeNet(homeNet string) error {
 		// Rollback to backup using sudo
 		logger.Error("New config validation failed, rolling back: %v", err)
 		if backupContent, readErr := os.ReadFile(suricataConfigBackupPath); readErr == nil {
-			rollbackCmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
+			rollbackCmd := execCommand("sudo", "tee", suricataConfigPath) // #nosec G204
 			rollbackCmd.Stdin = strings.NewReader(string(backupContent))
 			if rollbackErr := rollbackCmd.Run(); rollbackErr != nil {
 				return fmt.Errorf("config validation failed and rollback also failed: %w", rollbackErr)
@@ -356,7 +355,7 @@ func validateSuricataConfig() error {
 	logger.Info("Validating Suricata configuration with 'suricata -T'")
 
 	// Run: suricata -T -c /etc/suricata/suricata.yaml
-	cmd := exec.Command("sudo", "suricata", "-T", "-c", suricataConfigPath) // #nosec G204
+	cmd := execCommand("sudo", "suricata", "-T", "-c", suricataConfigPath) // #nosec G204
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
@@ -412,7 +411,7 @@ func updateSuricataConfig(config map[string]interface{}) error {
 	}
 
 	// Create backup of current configuration using sudo
-	backupCmd := exec.Command("sudo", "tee", suricataConfigBackupPath) // #nosec G204
+	backupCmd := execCommand("sudo", "tee", suricataConfigBackupPath) // #nosec G204
 	backupCmd.Stdin = strings.NewReader(string(content))
 	if _, err := backupCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to create config backup: %v", err)
@@ -530,7 +529,7 @@ func updateSuricataConfig(config map[string]interface{}) error {
 	}
 
 	// Write updated configuration using sudo
-	cmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
+	cmd := execCommand("sudo", "tee", suricataConfigPath) // #nosec G204
 	cmd.Stdin = strings.NewReader(updatedContent)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -544,7 +543,7 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		// Rollback to backup using sudo
 		logger.Error("New config validation failed, rolling back: %v", err)
 		if backupContent, readErr := os.ReadFile(suricataConfigBackupPath); readErr == nil {
-			rollbackCmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
+			rollbackCmd := execCommand("sudo", "tee", suricataConfigPath) // #nosec G204
 			rollbackCmd.Stdin = strings.NewReader(string(backupContent))
 			if rollbackErr := rollbackCmd.Run(); rollbackErr != nil {
 				return fmt.Errorf("config validation failed and rollback also failed: %w", rollbackErr)
@@ -579,14 +578,14 @@ func reloadSuricataService() error {
 	logger.Info("Reloading Suricata service")
 
 	// Try reload first (preserves state)
-	cmd := exec.Command("sudo", "systemctl", "reload", "suricata") // #nosec G204
+	cmd := execCommand("sudo", "systemctl", "reload", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
 		logger.Warning("Reload failed, trying restart: %v", err)
 
 		// Fallback to restart
-		cmd = exec.Command("sudo", "systemctl", "restart", "suricata") // #nosec G204
+		cmd = execCommand("sudo", "systemctl", "restart", "suricata") // #nosec G204
 		output, err = cmd.CombinedOutput()
 
 		if err != nil {
@@ -601,7 +600,7 @@ func reloadSuricataService() error {
 	logger.Debug("Systemctl output: %s", string(output))
 
 	// Verify service is running
-	cmd = exec.Command("sudo", "systemctl", "is-active", "suricata") // #nosec G204
+	cmd = execCommand("sudo", "systemctl", "is-active", "suricata") // #nosec G204
 	output, err = cmd.CombinedOutput()
 	status := strings.TrimSpace(string(output))
 

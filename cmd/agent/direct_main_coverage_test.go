@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"os"
-	"os/exec"
 	"strings"
 	"syscall"
 	"testing"
@@ -91,7 +90,7 @@ func TestActualMainExecution(t *testing.T) {
 
 	t.Run("subprocess main execution", func(t *testing.T) {
 		// Build the binary for testing
-		buildCmd := exec.Command("go", "build", "-o", "test_agent", ".")
+		buildCmd := execCommand("go", "build", "-o", "test_agent", ".")
 		buildCmd.Dir = "/home/privycs/projects/privycs/cmd/agent"
 		err := buildCmd.Run()
 		assert.NoError(t, err, "Should build test binary successfully")
@@ -102,7 +101,7 @@ func TestActualMainExecution(t *testing.T) {
 		}()
 
 		// Run the binary with a timeout and kill signal
-		cmd := exec.Command("./test_agent")
+		cmd := execCommand("./test_agent")
 		cmd.Dir = "/home/privycs/projects/privycs/cmd/agent"
 
 		// Start the process

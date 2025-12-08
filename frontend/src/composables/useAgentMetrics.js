@@ -225,17 +225,19 @@ export function useAgentMetrics(options = {}) {
     return {
       total_agents: agentSummary.value.total_agents || 0,
       active_agents: agentSummary.value.total_agents || 0, // Use total_agents as active agents
-      connected_peers: agentSummary.value.connected_clients || 0, // Map connected_clients to connected_peers
+      connected_peers: agentSummary.value.connected_peers || 0, // Total connected peers (users + VPN providers)
       total_peers: agentSummary.value.total_peers || 0, // Use the new total_peers field from API
       total_interfaces: agentSummary.value.vpn_endpoints || 0, // Map vpn_endpoints to total_interfaces
       wireguard_endpoints: agentSummary.value.wireguard_endpoints || 0,
       openvpn_endpoints: agentSummary.value.openvpn_endpoints || 0,
+      vpn_provider_peers_connected: agentSummary.value.vpn_provider_peers_connected || 0,
+      vpn_provider_peers_healthy: agentSummary.value.vpn_provider_peers_healthy || 0,
       last_updated: agentSummary.value.timestamp || null,
 
       // Health indicators
       health: {
         agent_connectivity: (agentSummary.value.total_agents || 0) / Math.max(agentSummary.value.total_agents || 1, 1),
-        peer_connectivity: (agentSummary.value.connected_clients || 0) / Math.max((agentSummary.value.total_peers || 1), 1)
+        peer_connectivity: (agentSummary.value.connected_peers || 0) / Math.max((agentSummary.value.total_peers || 1), 1)
       }
     }
   })

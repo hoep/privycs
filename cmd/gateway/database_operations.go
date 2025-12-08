@@ -17,12 +17,16 @@ type DatabaseManager struct {
 
 // AgentSummary represents aggregated summary data from database queries
 type AgentSummary struct {
-	TotalAgents        int
-	VPNEndpoints       int
-	ConnectedClients   int
-	TotalPeers         int
-	WireguardEndpoints int
-	OpenVPNEndpoints   int
+	TotalAgents               int
+	VPNEndpoints              int
+	ConnectedClients          int
+	ConnectedPeers            int
+	TotalPeers                int
+	WireguardEndpoints        int
+	OpenVPNEndpoints          int
+	VPNProviderPeersConnected int
+	VPNProviderPeersHealthy   int
+	TotalInterfaces           int
 }
 
 // VPNAggregatedMetrics represents aggregated VPN metrics from database queries
@@ -186,7 +190,63 @@ func (dm *DatabaseManager) GetServerMetricTimeSeries(serverID string, metricName
 // GetAgentSummary returns aggregated count of active agents, VPN endpoints, connected clients
 // with WireGuard/OpenVPN breakdown using the 2-minute active window
 func (dm *DatabaseManager) GetAgentSummary() (*AgentSummary, error) {
-	return dm.metricsReader.GetAgentSummary()
+	summary, err := dm.metricsReader.GetAgentSummary()
+	if err != nil {
+		return nil, err
+	}
+
+	// Get VPN Provider Peer statistics (overlay exit points)
+	vpnProviderStats, err := dm.GetVPNProviderPeerStats()
+	if err != nil {
+		// Log but don't fail - return summary with zero VPN provider stats
+		log.Printf("Warning: Failed to get VPN provider peer stats: %v", err)
+	} else {
+		summary.VPNProviderPeersConnected = vpnProviderStats.Connected
+		summary.VPNProviderPeersHealthy = vpnProviderStats.Healthy
+	}
+
+	// ConnectedPeers = ConnectedClients (existing field)
+	summary.ConnectedPeers = summary.ConnectedClients
+
+	// TotalInterfaces = WG + OpenVPN endpoints
+	summary.TotalInterfaces = summary.WireguardEndpoints + summary.OpenVPNEndpoints
+
+	return summary, nil
+}
+
+// VPNProviderPeerStats represents statistics for VPN provider peers (overlay exit points)
+type VPNProviderPeerStats struct {
+	Connected int
+	Healthy   int
+}
+
+// GetVPNProviderPeerStats returns statistics for VPN provider peers from overlay provider interfaces
+func (dm *DatabaseManager) GetVPNProviderPeerStats() (*VPNProviderPeerStats, error) {
+	query := `
+		WITH overlay_provider_interfaces AS (
+			-- Get all overlay provider interface IDs (interface_role = 'overlay_providers')
+			SELECT id
+			FROM wireguard_interfaces
+			WHERE interface_role = 'overlay_providers'
+		)
+		SELECT
+			COALESCE(COUNT(*) FILTER (WHERE is_connected = true), 0) as connected_peers,
+			COALESCE(COUNT(*) FILTER (WHERE is_connected = true AND health_status = 'healthy'), 0) as healthy_peers
+		FROM wireguard_peers
+		WHERE interface_id IN (SELECT id FROM overlay_provider_interfaces)
+	`
+
+	var stats VPNProviderPeerStats
+	err := dm.connectionPool.GetDB().QueryRow(query).Scan(
+		&stats.Connected,
+		&stats.Healthy,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get VPN provider peer stats: %w", err)
+	}
+
+	return &stats, nil
 }
 
 // GetVPNAggregatedMetrics returns aggregated VPN metrics across all active agents

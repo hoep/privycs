@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -137,7 +136,7 @@ func extractInterfaceFromNamespace(namespace string) string {
 
 // namespaceExists checks if a network namespace exists
 func namespaceExists(namespace string) bool {
-	cmd := exec.Command("ip", "netns", "list")
+	cmd := execCommand("ip", "netns", "list")
 	output, err := cmd.Output()
 	if err != nil {
 		return false
@@ -149,8 +148,8 @@ func namespaceExists(namespace string) bool {
 
 // stopWireGuardInNamespace stops a WireGuard interface running in a namespace
 func stopWireGuardInNamespace(namespace, interfaceName string) error {
-	// Run: ip netns exec ns-PEER wg-quick down wgPEER
-	cmd := exec.Command("ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName)
+	// Run: sudo ip netns exec ns-PEER wg-quick down wgPEER
+	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("wg-quick down failed: %v (output: %s)", err, string(output))
 	}
@@ -159,8 +158,8 @@ func stopWireGuardInNamespace(namespace, interfaceName string) error {
 
 // deleteNetworkNamespace deletes a network namespace
 func deleteNetworkNamespace(namespace string) error {
-	// Run: ip netns delete ns-PEER
-	cmd := exec.Command("ip", "netns", "delete", namespace)
+	// Run: sudo ip netns delete ns-PEER
+	cmd := execCommand("sudo", "ip", "netns", "delete", namespace)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip netns delete failed: %v (output: %s)", err, string(output))
 	}
@@ -170,8 +169,10 @@ func deleteNetworkNamespace(namespace string) error {
 // removeConfigFile removes a WireGuard configuration file
 func removeConfigFile(interfaceName string) error {
 	configPath := filepath.Join("/etc/wireguard", fmt.Sprintf("%s.conf", interfaceName))
-	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("failed to remove config file: %v", err)
+	// Use sudo rm for system file deletion
+	cmd := execCommand("sudo", "rm", "-f", configPath)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to remove config file: %v (output: %s)", err, string(output))
 	}
 	return nil
 }

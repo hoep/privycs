@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -110,13 +109,13 @@ func (w *WebSocketAgent) applyMultiHopRules(
 // enableIPForwarding enables IPv4 and IPv6 forwarding
 func (w *WebSocketAgent) enableIPForwarding() error {
 	// Enable IPv4 forwarding
-	cmd := exec.Command("sysctl", "-w", "net.ipv4.ip_forward=1")
+	cmd := execCommand("sysctl", "-w", "net.ipv4.ip_forward=1")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("IPv4 forwarding failed: %w", err)
 	}
 
 	// Enable IPv6 forwarding
-	cmd = exec.Command("sysctl", "-w", "net.ipv6.conf.all.forwarding=1")
+	cmd = execCommand("sysctl", "-w", "net.ipv6.conf.all.forwarding=1")
 	if err := cmd.Run(); err != nil {
 		logger.Warning("IPv6 forwarding failed: %v", err)
 	}
@@ -128,13 +127,13 @@ func (w *WebSocketAgent) enableIPForwarding() error {
 // setupNAT configures NAT masquerading
 func (w *WebSocketAgent) setupNAT(overlayInterface string) error {
 	// IPv4 NAT
-	cmd := exec.Command("iptables", "-t", "nat", "-A", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE")
+	cmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("iptables NAT failed: %w", err)
 	}
 
 	// IPv6 NAT
-	cmd = exec.Command("ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE")
+	cmd = execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE")
 	if err := cmd.Run(); err != nil {
 		logger.Warning("ip6tables NAT failed: %v", err)
 	}
@@ -146,13 +145,13 @@ func (w *WebSocketAgent) setupNAT(overlayInterface string) error {
 // setupForwarding configures packet forwarding rules
 func (w *WebSocketAgent) setupForwarding(serverInterface, overlayInterface string) error {
 	// Forward packets from server interface to overlay interface
-	cmd := exec.Command("iptables", "-A", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT")
+	cmd := execCommand("iptables", "-A", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("forward rule failed: %w", err)
 	}
 
 	// Allow established/related return traffic
-	cmd = exec.Command("iptables", "-A", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
+	cmd = execCommand("iptables", "-A", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
 		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("return rule failed: %w", err)
@@ -185,7 +184,7 @@ func (w *WebSocketAgent) setupPolicyRouting(config map[string]interface{}) error
 	// Add route to table
 	if gateway != "" {
 		// #nosec G204 -- gateway and tableName validated from configuration map
-		cmd := exec.Command("ip", "route", "add", "default", "via", gateway, "table", tableName)
+		cmd := execCommand("ip", "route", "add", "default", "via", gateway, "table", tableName)
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("add route failed: %w", err)
 		}
@@ -194,7 +193,7 @@ func (w *WebSocketAgent) setupPolicyRouting(config map[string]interface{}) error
 	// Add routing rule
 	if sourceNetwork != "" {
 		// #nosec G204 -- sourceNetwork and tableName validated from configuration map
-		cmd := exec.Command("ip", "rule", "add", "from", sourceNetwork, "table", tableName)
+		cmd := execCommand("ip", "rule", "add", "from", sourceNetwork, "table", tableName)
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("add rule failed: %w", err)
 		}
@@ -211,7 +210,7 @@ func (w *WebSocketAgent) addRoutingTable(tableID int, tableName string) error {
 
 	entry := fmt.Sprintf("%d\t%s\n", tableID, tableName)
 	// #nosec G204 -- tableID is integer from config, tableName validated from configuration map
-	cmd := exec.Command("sh", "-c",
+	cmd := execCommand("sh", "-c",
 		fmt.Sprintf("echo '%s' >> /etc/iproute2/rt_tables", entry))
 
 	if err := cmd.Run(); err != nil {
@@ -224,12 +223,12 @@ func (w *WebSocketAgent) addRoutingTable(tableID int, tableName string) error {
 // cleanupMultiHop removes multi-hop rules on error
 func (w *WebSocketAgent) cleanupMultiHop(serverInterface, overlayInterface string) {
 	// Remove NAT rule
-	_ = exec.Command("iptables", "-t", "nat", "-D", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE").Run()
+	_ = execCommand("iptables", "-t", "nat", "-D", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE").Run()
 
 	// Remove forward rules
-	_ = exec.Command("iptables", "-D", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT").Run()
+	_ = execCommand("iptables", "-D", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT").Run()
 
-	_ = exec.Command("iptables", "-D", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
+	_ = execCommand("iptables", "-D", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
 		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT").Run()
 
 	logger.Info("Cleaned up multi-hop rules")
@@ -319,7 +318,7 @@ func (w *WebSocketAgent) importAndApplyConfig(
 
 // validateWireGuardConfig validates configuration without applying
 func (w *WebSocketAgent) validateWireGuardConfig(interfaceName string) error {
-	cmd := exec.Command("wg-quick", "strip", interfaceName)
+	cmd := execCommand("wg-quick", "strip", interfaceName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("validation failed: %w (output: %s)", err, string(output))
@@ -334,7 +333,7 @@ func (w *WebSocketAgent) validateWireGuardConfig(interfaceName string) error {
 
 // parseAppliedConfig parses applied WireGuard configuration
 func (w *WebSocketAgent) parseAppliedConfig(interfaceName string) (int, []string, error) {
-	cmd := exec.Command("wg", "show", interfaceName)
+	cmd := execCommand("wg", "show", interfaceName)
 	output, err := cmd.Output()
 	if err != nil {
 		return 0, nil, fmt.Errorf("wg show failed: %w", err)

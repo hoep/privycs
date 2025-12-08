@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -46,7 +45,7 @@ var (
 // isSuricataInstalled checks if Suricata is installed on the system (checked once at startup)
 func isSuricataInstalled() bool {
 	suricataInstalledOnce.Do(func() {
-		cmd := exec.Command("which", "suricata")
+		cmd := execCommand("which", "suricata")
 		err := cmd.Run()
 		suricataInstalled = err == nil
 		logger.Info("Suricata installation check: installed=%v", suricataInstalled)
@@ -56,7 +55,7 @@ func isSuricataInstalled() bool {
 
 // isSuricataRunning checks if Suricata service is currently running
 func isSuricataRunning() bool {
-	cmd := exec.Command("systemctl", "is-active", "suricata") // #nosec G204
+	cmd := execCommand("systemctl", "is-active", "suricata") // #nosec G204
 	output, _ := cmd.CombinedOutput()
 	return strings.TrimSpace(string(output)) == "active"
 }
@@ -64,11 +63,11 @@ func isSuricataRunning() bool {
 // getSuricataVersion retrieves Suricata version
 func getSuricataVersion() string {
 	// Try -V flag first (newer versions)
-	cmd := exec.Command("suricata", "-V")
+	cmd := execCommand("suricata", "-V")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Fallback to --version for older versions
-		cmd = exec.Command("suricata", "--version")
+		cmd = execCommand("suricata", "--version")
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			return "unknown"
@@ -188,7 +187,7 @@ func getSuricataMetrics() map[string]interface{} {
 	}
 
 	// Get stats from suricatasc (Suricata socket command)
-	cmd := exec.Command("sudo", "suricatasc", "-c", "dump-counters") // #nosec G204
+	cmd := execCommand("sudo", "suricatasc", "-c", "dump-counters") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Warning("Failed to get Suricata metrics: %v", err)
@@ -239,7 +238,7 @@ func getSuricataMetrics() map[string]interface{} {
 	}
 
 	// Get CPU and memory usage via ps
-	cmd = exec.Command("ps", "aux") // #nosec G204
+	cmd = execCommand("ps", "aux") // #nosec G204
 	output, err = cmd.CombinedOutput()
 	if err == nil {
 		lines := strings.Split(string(output), "\n")

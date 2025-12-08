@@ -7,7 +7,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -96,7 +95,7 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 
 	// Generate client key
 	clientKeyPath := filepath.Join(tmpDir, "client.key")
-	cmd := exec.Command("openssl", "genrsa", "-out", clientKeyPath, "2048")
+	cmd := execCommand("openssl", "genrsa", "-out", clientKeyPath, "2048")
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -106,7 +105,7 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 
 	// Generate CSR
 	csrPath := filepath.Join(tmpDir, "client.csr")
-	cmd = exec.Command("openssl", "req", "-new", "-key", clientKeyPath,
+	cmd = execCommand("openssl", "req", "-new", "-key", clientKeyPath,
 		"-out", csrPath, "-subj", fmt.Sprintf("/CN=%s", clientName))
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
@@ -117,7 +116,7 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 
 	// Sign with CA
 	clientCertPath := filepath.Join(tmpDir, "client.crt")
-	cmd = exec.Command("openssl", "x509", "-req", "-in", csrPath,
+	cmd = execCommand("openssl", "x509", "-req", "-in", csrPath,
 		"-CA", caCertPath, "-CAkey", caKeyPath,
 		"-CAcreateserial", "-out", clientCertPath,
 		"-days", strconv.Itoa(daysValid))
@@ -253,7 +252,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	}
 
 	// Change ownership to privycs user
-	cmd := exec.Command("sudo", "chown", "privycs:privycs", ccdPath)
+	cmd := execCommand("sudo", "chown", "privycs:privycs", ccdPath)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to change ccd file ownership: %v", err)
 	}
@@ -349,7 +348,7 @@ default_md = sha256
 	os.WriteFile(serialPath, []byte("01\n"), 0600)
 
 	// Revoke certificate
-	cmd := exec.Command("openssl", "ca", "-config", opensslConfPath,
+	cmd := execCommand("openssl", "ca", "-config", opensslConfPath,
 		"-revoke", clientCertPath, "-keyfile", caKeyPath, "-cert", caCertPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -358,7 +357,7 @@ default_md = sha256
 	}
 
 	// Generate new CRL
-	cmd = exec.Command("openssl", "ca", "-config", opensslConfPath,
+	cmd = execCommand("openssl", "ca", "-config", opensslConfPath,
 		"-gencrl", "-keyfile", caKeyPath, "-cert", caCertPath,
 		"-out", crlPath)
 	if err := cmd.Run(); err != nil {
@@ -419,7 +418,7 @@ func (w *WebSocketAgent) disconnectOpenVPNClientCommand(args map[string]interfac
 
 	// Send kill command via management interface
 	killCmd := fmt.Sprintf("kill %s\n", commonName)
-	cmd := exec.Command("sudo", "bash", "-c",
+	cmd := execCommand("sudo", "bash", "-c",
 		fmt.Sprintf("echo '%s' | nc localhost %d", killCmd, managementPort))
 
 	output, err := cmd.CombinedOutput()

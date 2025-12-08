@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/hoep/privycs/pkg/logger"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -252,13 +251,13 @@ func (w *WebSocketAgent) verifyWhitelistParser(parserName string) (bool, error) 
 // isSuricataInstalled checks if Suricata is installed on the system
 func (w *WebSocketAgent) isSuricataInstalled() bool {
 	// Check if suricata binary exists
-	cmd := exec.Command("which", "suricata") // #nosec G204
+	cmd := execCommand("which", "suricata") // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return false
 	}
 
 	// Check if suricata service exists
-	cmd = exec.Command("systemctl", "list-unit-files", "suricata.service") // #nosec G204
+	cmd = execCommand("systemctl", "list-unit-files", "suricata.service") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return false

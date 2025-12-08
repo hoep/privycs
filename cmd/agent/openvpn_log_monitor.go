@@ -1,9 +1,9 @@
 package main
 
 import (
+	"os/exec"
 	"bufio"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -87,7 +87,7 @@ func (m *OpenVPNLogMonitor) Stop() {
 // monitorLogFile monitors log file using tail -f
 func (m *OpenVPNLogMonitor) monitorLogFile() {
 	// Use tail -f to follow log file
-	m.tailCmd = exec.Command("sudo", "tail", "-f", "-n", "0", m.logFile)
+	m.tailCmd = execCommand("sudo", "tail", "-f", "-n", "0", m.logFile)
 
 	stdout, err := m.tailCmd.StdoutPipe()
 	if err != nil {
@@ -119,7 +119,7 @@ func (m *OpenVPNLogMonitor) monitorLogFile() {
 // monitorJournal monitors OpenVPN logs via journalctl
 func (m *OpenVPNLogMonitor) monitorJournal() {
 	// Use journalctl -f to follow OpenVPN logs
-	m.tailCmd = exec.Command("sudo", "journalctl", "-u", "openvpn-server@*", "-f", "-n", "0", "--no-pager")
+	m.tailCmd = execCommand("sudo", "journalctl", "-u", "openvpn-server@*", "-f", "-n", "0", "--no-pager")
 
 	stdout, err := m.tailCmd.StdoutPipe()
 	if err != nil {

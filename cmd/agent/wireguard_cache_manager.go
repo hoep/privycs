@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,7 +72,7 @@ func (c *WSMetricsCollector) updateWireGuardCache() {
 	}
 
 	// Single wg show all dump call for all interfaces and peers in root namespace
-	cmd := exec.Command("sudo", "wg", "show", "all", "dump")
+	cmd := execCommand("sudo", "wg", "show", "all", "dump")
 	output, err := cmd.Output()
 	if err != nil {
 		output = []byte{}
@@ -100,7 +99,7 @@ func (c *WSMetricsCollector) updateWireGuardCache() {
 // Uses parallel execution for performance with many namespaces
 func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 	// Get list of network namespaces
-	cmd := exec.Command("sudo", "ip", "netns", "list")
+	cmd := execCommand("sudo", "ip", "netns", "list")
 	nsOutput, err := cmd.Output()
 	if err != nil || len(strings.TrimSpace(string(nsOutput))) == 0 {
 		return ""
@@ -151,7 +150,7 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 			defer func() { <-semaphore }() // Release
 
 			// Run wg show all dump inside namespace
-			nsCmd := exec.Command("sudo", "ip", "netns", "exec", ns, "wg", "show", "all", "dump")
+			nsCmd := execCommand("sudo", "ip", "netns", "exec", ns, "wg", "show", "all", "dump")
 			output, err := nsCmd.Output()
 			if err != nil || len(strings.TrimSpace(string(output))) == 0 {
 				return

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -271,7 +270,7 @@ func (w *WebSocketAgent) writeOverlayConfig(interfaceName, config string) error 
 
 // startOverlayInterface starts WireGuard interface
 func (w *WebSocketAgent) startOverlayInterface(interfaceName string) error {
-	cmd := exec.Command("wg-quick", "up", interfaceName)
+	cmd := execCommand("wg-quick", "up", interfaceName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("wg-quick up failed: %w (output: %s)", err, string(output))
@@ -286,7 +285,7 @@ func (w *WebSocketAgent) enableOverlayService(interfaceName string) error {
 	serviceName := fmt.Sprintf("wg-quick@%s", interfaceName)
 
 	// #nosec G204 -- interface name validated and sanitized in calling function
-	cmd := exec.Command("systemctl", "enable", serviceName)
+	cmd := execCommand("systemctl", "enable", serviceName)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("systemctl enable failed: %w", err)
 	}
@@ -477,14 +476,14 @@ func (w *WebSocketAgent) appendNewPeer(
 // syncWireGuardConfig performs zero-downtime configuration sync
 func (w *WebSocketAgent) syncWireGuardConfig(interfaceName string) error {
 	// wg syncconf requires stripped config (no [Interface] section)
-	stripCmd := exec.Command("wg-quick", "strip", interfaceName)
+	stripCmd := execCommand("wg-quick", "strip", interfaceName)
 	strippedConfig, err := stripCmd.Output()
 	if err != nil {
 		return fmt.Errorf("wg-quick strip failed: %w", err)
 	}
 
 	// Apply configuration
-	syncCmd := exec.Command("wg", "syncconf", interfaceName, "/dev/stdin")
+	syncCmd := execCommand("wg", "syncconf", interfaceName, "/dev/stdin")
 	syncCmd.Stdin = strings.NewReader(string(strippedConfig))
 	output, err := syncCmd.CombinedOutput()
 	if err != nil {

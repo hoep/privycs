@@ -1,11 +1,11 @@
 package main
 
 import (
+	"os/exec"
 	"context"
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -249,7 +249,7 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 
 // calculatePacketLossPerInterface calculates packet loss for each WireGuard interface
 func (v *VPNMetricsCollector) calculatePacketLossPerInterface() map[string]float64 {
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg'")
+	cmd := execCommand("sh", "-c", "cat /proc/net/dev | grep 'wg'")
 	output, err := cmd.Output()
 	if err != nil {
 		return make(map[string]float64)
@@ -673,7 +673,7 @@ func parseBytes(str string) int64 {
 
 // Helper functions for command execution
 func runCommand(name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
+	cmd := execCommand(name, args...)
 	output, err := cmd.Output()
 	return string(output), err
 }

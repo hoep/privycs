@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 
@@ -83,7 +82,7 @@ func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *Co
 	subject := fmt.Sprintf("/C=%s/ST=%s/L=%s/O=%s/CN=%s", country, state, locality, organization, caName)
 
 	// Generate CA key
-	cmd := exec.Command("openssl", "genrsa", "-out", caKeyPath, strconv.Itoa(keySize))
+	cmd := execCommand("openssl", "genrsa", "-out", caKeyPath, strconv.Itoa(keySize))
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -92,7 +91,7 @@ func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *Co
 	}
 
 	// Generate self-signed CA certificate
-	cmd = exec.Command("openssl", "req", "-x509", "-new", "-nodes",
+	cmd = execCommand("openssl", "req", "-x509", "-new", "-nodes",
 		"-key", caKeyPath, "-sha256", "-days", strconv.Itoa(daysValid),
 		"-out", caCertPath, "-subj", subject)
 	if err := cmd.Run(); err != nil {
@@ -186,7 +185,7 @@ func (w *WebSocketAgent) generateOpenVPNServerCertCommand(args map[string]interf
 
 	// Generate server key
 	serverKeyPath := filepath.Join(tmpDir, "server.key")
-	cmd := exec.Command("openssl", "genrsa", "-out", serverKeyPath, "2048")
+	cmd := execCommand("openssl", "genrsa", "-out", serverKeyPath, "2048")
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -196,7 +195,7 @@ func (w *WebSocketAgent) generateOpenVPNServerCertCommand(args map[string]interf
 
 	// Generate server CSR
 	csrPath := filepath.Join(tmpDir, "server.csr")
-	cmd = exec.Command("openssl", "req", "-new", "-key", serverKeyPath,
+	cmd = execCommand("openssl", "req", "-new", "-key", serverKeyPath,
 		"-out", csrPath, "-subj", fmt.Sprintf("/CN=%s", serverName))
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
@@ -207,7 +206,7 @@ func (w *WebSocketAgent) generateOpenVPNServerCertCommand(args map[string]interf
 
 	// Sign with CA
 	serverCertPath := filepath.Join(tmpDir, "server.crt")
-	cmd = exec.Command("openssl", "x509", "-req", "-in", csrPath,
+	cmd = execCommand("openssl", "x509", "-req", "-in", csrPath,
 		"-CA", caCertPath, "-CAkey", caKeyPath,
 		"-CAcreateserial", "-out", serverCertPath,
 		"-days", strconv.Itoa(daysValid), "-sha256")
@@ -282,7 +281,7 @@ func (w *WebSocketAgent) generateOpenVPNDHCommand(args map[string]interface{}) *
 	dhPath := filepath.Join(tmpDir, "dh.pem")
 
 	// Generate DH parameters (this is SLOW - 30s+ for 2048-bit, minutes for 4096-bit)
-	cmd := exec.Command("openssl", "dhparam", "-out", dhPath, strconv.Itoa(keySize))
+	cmd := execCommand("openssl", "dhparam", "-out", dhPath, strconv.Itoa(keySize))
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -332,7 +331,7 @@ func (w *WebSocketAgent) generateOpenVPNTLSAuthCommand(args map[string]interface
 	taKeyPath := filepath.Join(tmpDir, "ta.key")
 
 	// Generate TLS-Auth key using openvpn --genkey
-	cmd := exec.Command("sudo", "openvpn", "--genkey", "secret", taKeyPath)
+	cmd := execCommand("sudo", "openvpn", "--genkey", "secret", taKeyPath)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -44,13 +43,13 @@ func (w *WebSocketAgent) detectSSHPort() int {
 // detectSSHPortSystemd detects SSH port from systemd socket configuration
 func (w *WebSocketAgent) detectSSHPortSystemd() int {
 	// Check if ssh.socket exists and is active
-	cmd := exec.Command("systemctl", "is-active", "ssh.socket")
+	cmd := execCommand("systemctl", "is-active", "ssh.socket")
 	if err := cmd.Run(); err != nil {
 		return 0 // Not using systemd socket activation
 	}
 
 	// Get socket configuration
-	cmd = exec.Command("systemctl", "show", "-p", "Listen", "ssh.socket")
+	cmd = execCommand("systemctl", "show", "-p", "Listen", "ssh.socket")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return 0
@@ -70,11 +69,11 @@ func (w *WebSocketAgent) detectSSHPortSystemd() int {
 // detectSSHPortSocket detects SSH port from listening sockets
 func (w *WebSocketAgent) detectSSHPortSocket() int {
 	// Use ss to find sshd listening port
-	cmd := exec.Command("ss", "-tlnp")
+	cmd := execCommand("ss", "-tlnp")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Fallback to netstat if ss not available
-		cmd = exec.Command("netstat", "-tlnp")
+		cmd = execCommand("netstat", "-tlnp")
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			return 0
@@ -145,7 +144,7 @@ func (w *WebSocketAgent) detectSSHPortConfig() int {
 // isSystemdSocketSSH checks if SSH is using systemd socket activation
 func (w *WebSocketAgent) isSystemdSocketSSH() bool {
 	// Check if ssh.socket unit exists
-	cmd := exec.Command("systemctl", "cat", "ssh.socket")
+	cmd := execCommand("systemctl", "cat", "ssh.socket")
 	return cmd.Run() == nil
 }
 
@@ -194,13 +193,13 @@ ListenStream=%d
 	logger.Info("Created systemd socket override: %s", configPath)
 
 	// Reload systemd daemon
-	cmd := exec.Command("systemctl", "daemon-reload")
+	cmd := execCommand("systemctl", "daemon-reload")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("systemctl daemon-reload failed: %w (output: %s)", err, string(output))
 	}
 
 	// Restart ssh.socket
-	cmd = exec.Command("systemctl", "restart", "ssh.socket")
+	cmd = execCommand("systemctl", "restart", "ssh.socket")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("systemctl restart ssh.socket failed: %w (output: %s)", err, string(output))
 	}
@@ -257,7 +256,7 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 	logger.Info("Updated sshd_config with Port %d", port)
 
 	// Test configuration
-	cmd := exec.Command("sshd", "-t")
+	cmd := execCommand("sshd", "-t")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Rollback on error
 		if rollbackErr := os.WriteFile(configPath, data, 0600); rollbackErr != nil {
@@ -267,10 +266,10 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 	}
 
 	// Reload SSH service
-	cmd = exec.Command("systemctl", "reload", "sshd")
+	cmd = execCommand("systemctl", "reload", "sshd")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Try alternative service name
-		cmd = exec.Command("systemctl", "reload", "ssh")
+		cmd = execCommand("systemctl", "reload", "ssh")
 		if output2, err2 := cmd.CombinedOutput(); err2 != nil {
 			// Rollback on error
 			if rollbackErr := os.WriteFile(configPath, data, 0600); rollbackErr != nil {

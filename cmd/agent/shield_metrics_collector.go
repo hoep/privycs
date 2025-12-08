@@ -1,10 +1,10 @@
 package main
 
 import (
+	"os/exec"
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -12,7 +11,7 @@ import (
 
 // collectWgShowData collects raw wg show output for Gateway processing
 func (c *WSMetricsCollector) collectWgShowData() map[string]interface{} {
-	cmd := exec.Command("sudo", "wg", "show")
+	cmd := execCommand("sudo", "wg", "show")
 	output, err := cmd.Output()
 	if err != nil {
 		// log.Printf("ERROR: Failed to run sudo wg show: %v", err)

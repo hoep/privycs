@@ -54,8 +54,9 @@
           :key="stat.name"
           @click="handleStatCardClick(stat, index)"
           :class="[
-            'group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300',
-            (index === 0 || stat.name === 'VPN Status') ? 'cursor-pointer' : ''
+            'group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 relative',
+            (index === 0 || stat.name === 'VPN Status') ? 'cursor-pointer' : '',
+            stat.name === 'VPN Status' ? 'overflow-visible z-50' : ''
           ]"
         >
           <!-- Header with icon, title and trend badge -->
@@ -199,13 +200,34 @@
                 </div>
               </div>
 
-              <!-- Connected Users Row - now at the bottom -->
-              <div class="flex items-center space-x-3">
+              <!-- Connections Row with VPN Provider Stats -->
+              <div class="flex items-center space-x-3 group relative">
                 <UsersIcon class="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
-                <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Connected Users</span>
+                <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Connections</span>
+                <QuestionMarkCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-help" />
                 <p class="text-2xl font-bold text-gray-900 dark:text-white ml-auto">
-                  {{ stat.connectedUsers }}
+                  {{ stat.vpnProviderStats.users }}/{{ stat.vpnProviderStats.connected }}/<span class="text-green-600 dark:text-green-400">{{ stat.vpnProviderStats.healthy }}</span>
                 </p>
+
+                <!-- Hover Tooltip with Absolute Positioning -->
+                <div class="absolute left-0 top-full mt-2 w-64 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none" style="z-index: 99999;">
+                  <div class="space-y-1">
+                    <div class="flex justify-between">
+                      <span class="text-gray-300">Users:</span>
+                      <span class="font-semibold">{{ stat.vpnProviderStats.users }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-gray-300">Exit Points connected:</span>
+                      <span class="font-semibold">{{ stat.vpnProviderStats.connected }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-gray-300">Exit Points healthy:</span>
+                      <span class="font-semibold text-green-400">{{ stat.vpnProviderStats.healthy }}</span>
+                    </div>
+                  </div>
+                  <!-- Tooltip Arrow -->
+                  <div class="absolute -top-1 left-4 w-2 h-2 bg-gray-900 transform rotate-45"></div>
+                </div>
               </div>
             </div>
             <!-- Regular Value Display -->
@@ -479,6 +501,7 @@ import {
   SignalIcon,
   ComputerDesktopIcon,
   UsersIcon,
+  QuestionMarkCircleIcon,
 } from '@heroicons/vue/24/outline'
 
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
@@ -592,6 +615,26 @@ const stats = ref([
       }
 
       return { total: 0, wireguard: 0, openvpn: 0 }
+    }),
+    // VPN Provider Peers Statistics (overlay exit points)
+    vpnProviderStats: computed(() => {
+      const agentSummary = agentMetrics.value?.summary?.value
+
+      // Total connected peers
+      const totalConnected = agentSummary?.connected_peers || 0
+
+      // VPN Provider Peers (from overlay provider interfaces)
+      const vpnProviderConnected = agentSummary?.vpn_provider_peers_connected || 0
+      const vpnProviderHealthy = agentSummary?.vpn_provider_peers_healthy || 0
+
+      // Users = Total connected - VPN Provider Peers
+      const users = totalConnected - vpnProviderConnected
+
+      return {
+        users: users,
+        connected: vpnProviderConnected,
+        healthy: vpnProviderHealthy
+      }
     }),
     change: null,
     changeType: 'increase',

@@ -1,11 +1,11 @@
 package main
 
 import (
+	"os/exec"
 	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/url"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -177,11 +177,11 @@ func (lm *LatencyMonitor) measureICMPPing() *LatencyMeasurement {
 	if strings.Contains(strings.ToLower(os.Getenv("OS")), "windows") {
 		// Windows: ping -n 4 hostname
 		// #nosec G204 -- serverHostname extracted from validated gateway URL configuration
-		cmd = exec.Command("ping", "-n", "4", lm.serverHostname)
+		cmd = execCommand("ping", "-n", "4", lm.serverHostname)
 	} else {
 		// Linux/Unix: ping -c 4 -W 2 hostname
 		// #nosec G204 -- serverHostname extracted from validated gateway URL configuration
-		cmd = exec.Command("ping", "-c", "4", "-W", "2", lm.serverHostname)
+		cmd = execCommand("ping", "-c", "4", "-W", "2", lm.serverHostname)
 	}
 
 	output, err := cmd.CombinedOutput()
