@@ -461,15 +461,16 @@ func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {
 */
 
 // getGatewayMemoryFromProc reads memory stats directly from /proc/meminfo
-// Uses the same calculation as htop, free, and Proxmox:
-// Used = MemTotal - MemFree - Buffers - Cached - SReclaimable
+// Uses Proxmox LXC-compatible calculation: Used = Total - Free - Buffers - Cached + Shmem
+// This matches what Proxmox VE displays for LXC containers, counting shared memory
+// as used memory which is appropriate for containerized environments.
 func getGatewayMemoryFromProc() (total int64, used int64, available int64, free int64, cached int64, buffers int64) {
 	data, err := os.ReadFile("/proc/meminfo")
 	if err != nil {
 		return 0, 0, 0, 0, 0, 0
 	}
 
-	var memTotal, memFree, memBuffers, memCached, sreclaimable, memAvailable int64
+	var memTotal, memFree, memBuffers, memCached, memAvailable, memShmem int64
 
 	lines := strings.Split(string(data), "\n")
 	for _, line := range lines {
@@ -495,15 +496,16 @@ func getGatewayMemoryFromProc() (total int64, used int64, available int64, free 
 			memBuffers = valueBytes
 		case "Cached:":
 			memCached = valueBytes
-		case "SReclaimable:":
-			sreclaimable = valueBytes
 		case "MemAvailable:":
 			memAvailable = valueBytes
+		case "Shmem:":
+			memShmem = valueBytes
 		}
 	}
 
-	// Calculate used memory like htop/free/Proxmox
-	memUsed := memTotal - memFree - memBuffers - memCached - sreclaimable
+	// Proxmox LXC-compatible calculation: Used = Total - Free - Buffers - Cached + Shmem
+	// This counts shared memory as used, matching Proxmox VE's display for containers
+	memUsed := memTotal - memFree - memBuffers - memCached + memShmem
 	if memUsed < 0 {
 		memUsed = 0
 	}
