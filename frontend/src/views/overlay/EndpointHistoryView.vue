@@ -14,7 +14,7 @@
                   Endpoint History
                 </h1>
                 <p class="text-sm text-gray-600 dark:text-gray-400">
-                  Track all provider switches and routing changes
+                  Track exit point health changes and client routing assignments
                 </p>
               </div>
             </div>
@@ -35,17 +35,32 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Filters -->
       <div class="mb-6 flex flex-col sm:flex-row gap-4">
-        <!-- Interface Filter -->
+        <!-- Event Type Filter -->
         <div class="flex-1">
           <select
-            v-model="filters.interfaceId"
+            v-model="filters.eventType"
             @change="loadHistory"
             class="block w-full rounded-md border-0 py-2 px-3 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-white dark:bg-gray-700"
           >
-            <option value="">All Interfaces</option>
-            <option v-for="iface in overlayInterfaces" :key="iface.id" :value="iface.id">
-              {{ iface.interface_name }}
-            </option>
+            <option value="">All Events</option>
+            <option value="health_change">Health Changes</option>
+            <option value="client_assignment">Client Assignments</option>
+            <option value="client_reroute">Client Reroutes</option>
+          </select>
+        </div>
+
+        <!-- Time Range Filter -->
+        <div class="flex-1">
+          <select
+            v-model="filters.hours"
+            @change="loadHistory"
+            class="block w-full rounded-md border-0 py-2 px-3 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-white dark:bg-gray-700"
+          >
+            <option value="1">Last Hour</option>
+            <option value="6">Last 6 Hours</option>
+            <option value="24">Last 24 Hours</option>
+            <option value="72">Last 3 Days</option>
+            <option value="168">Last 7 Days</option>
           </select>
         </div>
 
@@ -58,6 +73,43 @@
           <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loading }" />
           Refresh
         </button>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+          <div class="flex items-center">
+            <div class="flex-shrink-0">
+              <HeartIcon class="h-8 w-8 text-green-500" />
+            </div>
+            <div class="ml-4">
+              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Health Changes</p>
+              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ stats.healthChanges }}</p>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+          <div class="flex items-center">
+            <div class="flex-shrink-0">
+              <ArrowPathRoundedSquareIcon class="h-8 w-8 text-blue-500" />
+            </div>
+            <div class="ml-4">
+              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Client Reroutes</p>
+              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ stats.reroutes }}</p>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+          <div class="flex items-center">
+            <div class="flex-shrink-0">
+              <UserGroupIcon class="h-8 w-8 text-purple-500" />
+            </div>
+            <div class="ml-4">
+              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Assignments</p>
+              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ stats.assignments }}</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Loading State -->
@@ -97,19 +149,16 @@
                   Timestamp
                 </th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                  Interface
+                  Event Type
                 </th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                  Provider
-                </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                  Event
+                  Summary
                 </th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                   Trigger
                 </th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                  Details
+                  Latency
                 </th>
               </tr>
             </thead>
@@ -125,34 +174,27 @@
                     <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatTime(entry.created_at) }}</span>
                   </div>
                 </td>
-                <td class="whitespace-nowrap px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
-                  {{ getInterfaceName(entry.interface_id) }}
-                </td>
-                <td class="whitespace-nowrap px-6 py-4 text-sm">
-                  <div v-if="entry.provider_id" class="flex items-center gap-2">
-                    <span class="text-lg">{{ getCountryFlag(entry.country_code) }}</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ entry.provider_name }}</span>
-                  </div>
-                  <span v-else class="text-gray-400">N/A</span>
-                </td>
                 <td class="whitespace-nowrap px-6 py-4 text-sm">
                   <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getEventBadgeClass(entry.event_type)">
-                    {{ entry.event_type }}
+                    {{ formatEventType(entry.event_type) }}
                   </span>
+                </td>
+                <td class="px-6 py-4 text-sm">
+                  <div class="flex items-center gap-2">
+                    <span v-if="entry.exit_country" class="text-lg">{{ getCountryFlag(entry.exit_country) }}</span>
+                    <span class="text-gray-900 dark:text-white">{{ entry.event_summary }}</span>
+                  </div>
+                  <div v-if="entry.exit_endpoint" class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    {{ entry.exit_endpoint }}
+                  </div>
                 </td>
                 <td class="whitespace-nowrap px-6 py-4 text-sm">
-                  <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getTriggerBadgeClass(entry.trigger_type)">
-                    {{ entry.trigger_type }}
+                  <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getTriggerBadgeClass(entry.trigger_reason)">
+                    {{ formatTrigger(entry.trigger_reason) }}
                   </span>
                 </td>
-                <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
-                  <button
-                    v-if="entry.metadata && Object.keys(entry.metadata).length > 0"
-                    @click="showMetadata(entry)"
-                    class="text-primary-600 dark:text-primary-400 hover:text-primary-500"
-                  >
-                    View Details
-                  </button>
+                <td class="whitespace-nowrap px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                  <span v-if="entry.latency_ms">{{ entry.latency_ms.toFixed(1) }} ms</span>
                   <span v-else class="text-gray-400">-</span>
                 </td>
               </tr>
@@ -191,41 +233,26 @@
         <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
         <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No history entries</h3>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Provider switch history will appear here once overlay routing is active.
+          Exit point health changes and client routing will appear here once overlay routing is active.
         </p>
-      </div>
-    </div>
-
-    <!-- Metadata Modal -->
-    <div v-if="selectedEntry" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-gray-900 dark:bg-opacity-80 transition-opacity" @click="selectedEntry = null"></div>
-        <div class="relative bg-white dark:bg-gray-800 rounded-lg p-6 max-w-lg w-full shadow-xl">
-          <div class="flex items-start justify-between mb-4">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Entry Details</h3>
-            <button @click="selectedEntry = null" class="text-gray-400 hover:text-gray-500">
-              <XMarkIcon class="h-6 w-6" />
-            </button>
-          </div>
-          <pre class="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 text-xs text-gray-900 dark:text-white overflow-x-auto">{{ JSON.stringify(selectedEntry.metadata, null, 2) }}</pre>
-        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   ClockIcon,
   ArrowDownTrayIcon,
   ArrowPathIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  XMarkIcon
+  HeartIcon,
+  ArrowPathRoundedSquareIcon,
+  UserGroupIcon
 } from '@heroicons/vue/24/outline'
 import overlayApi from '@/services/overlayApi'
-import interfacesApi from '@/services/interfacesApi'
 
 const loading = ref(false)
 const error = ref(null)
@@ -233,11 +260,18 @@ const history = ref([])
 const totalCount = ref(0)
 const currentPage = ref(1)
 const pageSize = ref(50)
-const overlayInterfaces = ref([])
-const selectedEntry = ref(null)
 
 const filters = ref({
-  interfaceId: ''
+  eventType: '',
+  hours: '24'
+})
+
+// Compute stats from loaded history
+const stats = computed(() => {
+  const healthChanges = history.value.filter(e => e.event_type === 'health_change').length
+  const reroutes = history.value.filter(e => e.event_type === 'client_reroute').length
+  const assignments = history.value.filter(e => e.event_type === 'client_assignment').length
+  return { healthChanges, reroutes, assignments }
 })
 
 const loadHistory = async () => {
@@ -247,11 +281,12 @@ const loadHistory = async () => {
   try {
     const params = {
       limit: pageSize.value,
-      offset: (currentPage.value - 1) * pageSize.value
+      offset: (currentPage.value - 1) * pageSize.value,
+      hours: parseInt(filters.value.hours)
     }
 
-    if (filters.value.interfaceId) {
-      params.interface_id = filters.value.interfaceId
+    if (filters.value.eventType) {
+      params.event_type = filters.value.eventType
     }
 
     const response = await overlayApi.getEndpointHistory(params)
@@ -261,15 +296,6 @@ const loadHistory = async () => {
     error.value = err.message || 'Failed to load history'
   } finally {
     loading.value = false
-  }
-}
-
-const loadInterfaces = async () => {
-  try {
-    const response = await interfacesApi.getInterfaces({ role: 'overlay' })
-    overlayInterfaces.value = response.interfaces || []
-  } catch (err) {
-    console.error('Failed to load interfaces:', err)
   }
 }
 
@@ -288,14 +314,16 @@ const nextPage = () => {
 }
 
 const exportToCSV = () => {
-  const headers = ['Timestamp', 'Interface', 'Provider', 'Event', 'Trigger', 'Metadata']
+  const headers = ['Timestamp', 'Event Type', 'Peer Name', 'Exit Point', 'Exit Country', 'Latency (ms)', 'Trigger', 'Summary']
   const rows = history.value.map(entry => [
     new Date(entry.created_at).toISOString(),
-    getInterfaceName(entry.interface_id),
-    entry.provider_name || 'N/A',
     entry.event_type,
-    entry.trigger_type,
-    JSON.stringify(entry.metadata || {})
+    entry.peer_name || '',
+    entry.exit_peer_name || '',
+    entry.exit_country || '',
+    entry.latency_ms ? entry.latency_ms.toFixed(1) : '',
+    entry.trigger_reason || '',
+    entry.event_summary || ''
   ])
 
   const csvContent = [
@@ -312,15 +340,6 @@ const exportToCSV = () => {
   window.URL.revokeObjectURL(url)
 }
 
-const showMetadata = (entry) => {
-  selectedEntry.value = entry
-}
-
-const getInterfaceName = (id) => {
-  const iface = overlayInterfaces.value.find(i => i.id === id)
-  return iface ? iface.interface_name : `Interface ${id}`
-}
-
 const formatDate = (timestamp) => {
   const date = new Date(timestamp)
   return date.toLocaleDateString()
@@ -332,7 +351,7 @@ const formatTime = (timestamp) => {
 }
 
 const getCountryFlag = (countryCode) => {
-  if (!countryCode || countryCode.length !== 2) return '🌐'
+  if (!countryCode || countryCode.length !== 2) return ''
   const codePoints = countryCode
     .toUpperCase()
     .split('')
@@ -340,27 +359,45 @@ const getCountryFlag = (countryCode) => {
   return String.fromCodePoint(...codePoints)
 }
 
-const getEventBadgeClass = (eventType) => {
-  const classes = {
-    activated: 'text-green-700 bg-green-50 ring-green-600/20 dark:text-green-400 dark:bg-green-400/10',
-    deactivated: 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10',
-    failed: 'text-red-700 bg-red-50 ring-red-600/20 dark:text-red-400 dark:bg-red-400/10'
+const formatEventType = (eventType) => {
+  const labels = {
+    'health_change': 'Health Change',
+    'client_assignment': 'Assignment',
+    'client_reroute': 'Reroute'
   }
-  return classes[eventType] || classes.deactivated
+  return labels[eventType] || eventType
 }
 
-const getTriggerBadgeClass = (triggerType) => {
-  const classes = {
-    manual: 'text-blue-700 bg-blue-50 ring-blue-600/20 dark:text-blue-400 dark:bg-blue-400/10',
-    automatic: 'text-purple-700 bg-purple-50 ring-purple-600/20 dark:text-purple-400 dark:bg-purple-400/10',
-    rotation: 'text-indigo-700 bg-indigo-50 ring-indigo-600/20 dark:text-indigo-400 dark:bg-indigo-400/10',
-    failover: 'text-amber-700 bg-amber-50 ring-amber-600/20 dark:text-amber-400 dark:bg-amber-400/10'
+const formatTrigger = (trigger) => {
+  const labels = {
+    'health_check': 'Health Check',
+    'unhealthy_exit': 'Unhealthy Exit',
+    'round_robin_rotation': 'Round Robin',
+    'manual': 'Manual'
   }
-  return classes[triggerType] || classes.manual
+  return labels[trigger] || trigger || '-'
+}
+
+const getEventBadgeClass = (eventType) => {
+  const classes = {
+    'health_change': 'text-amber-700 bg-amber-50 ring-amber-600/20 dark:text-amber-400 dark:bg-amber-400/10',
+    'client_assignment': 'text-blue-700 bg-blue-50 ring-blue-600/20 dark:text-blue-400 dark:bg-blue-400/10',
+    'client_reroute': 'text-purple-700 bg-purple-50 ring-purple-600/20 dark:text-purple-400 dark:bg-purple-400/10'
+  }
+  return classes[eventType] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
+}
+
+const getTriggerBadgeClass = (trigger) => {
+  const classes = {
+    'health_check': 'text-green-700 bg-green-50 ring-green-600/20 dark:text-green-400 dark:bg-green-400/10',
+    'unhealthy_exit': 'text-red-700 bg-red-50 ring-red-600/20 dark:text-red-400 dark:bg-red-400/10',
+    'round_robin_rotation': 'text-indigo-700 bg-indigo-50 ring-indigo-600/20 dark:text-indigo-400 dark:bg-indigo-400/10',
+    'manual': 'text-blue-700 bg-blue-50 ring-blue-600/20 dark:text-blue-400 dark:bg-blue-400/10'
+  }
+  return classes[trigger] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
 }
 
 onMounted(() => {
-  loadInterfaces()
   loadHistory()
 })
 </script>

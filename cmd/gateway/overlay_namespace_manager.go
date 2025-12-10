@@ -544,17 +544,37 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 			continue
 		}
 
-		// Update peer status based on namespace status
+		// Get current health status before update
+		var oldStatus string
+		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1`, peer.ID).Scan(&oldStatus)
+
+		// Determine new status
 		isConnected := status.InterfaceUp
+		newStatus := "unhealthy"
+		if isConnected {
+			newStatus = "healthy"
+		}
+
+		// Update peer status
 		_, _ = db.ExecContext(ctx, `
 			UPDATE wireguard_peers
 			SET is_connected = $1,
 			    last_handshake = CASE WHEN $1 = true THEN NOW() ELSE last_handshake END,
-			    health_status = CASE WHEN $1 = true THEN 'healthy' ELSE 'unhealthy' END
-			WHERE id = $2
-		`, isConnected, peer.ID)
+			    health_status = $2
+			WHERE id = $3
+		`, isConnected, newStatus, peer.ID)
 
-		logger.Debug("Updated overlay peer %s (ID: %d): connected=%v", peer.PeerName, peer.ID, isConnected)
+		// Log health status change to history if status changed
+		if oldStatus != newStatus {
+			_, _ = db.ExecContext(ctx, `
+				INSERT INTO overlay_endpoint_history
+				(event_type, peer_id, peer_name, old_status, new_status, trigger_reason, agent_id)
+				VALUES ('health_change', $1, $2, $3, $4, 'health_check', $5)
+			`, peer.ID, peer.PeerName, oldStatus, newStatus, agentID)
+			logger.Info("Exit point %s health changed: %s -> %s", peer.PeerName, oldStatus, newStatus)
+		}
+
+		logger.Debug("Updated overlay peer %s (ID: %d): connected=%v, status=%s", peer.PeerName, peer.ID, isConnected, newStatus)
 	}
 
 	return nil

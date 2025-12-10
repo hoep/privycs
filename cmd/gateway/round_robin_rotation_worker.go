@@ -486,6 +486,25 @@ func (w *RoundRobinRotationWorker) logRotationEvent(
 	if err != nil {
 		logger.Error("[ROUND-ROBIN] Failed to log rotation event: %v", err)
 	}
+
+	// Also log to overlay_endpoint_history for unified client exit tracking
+	var peerName, exitPeerName, exitEndpoint, exitCountry string
+	var exitLatency sql.NullFloat64
+	_ = db.QueryRowContext(ctx, `SELECT peer_name FROM wireguard_peers WHERE id = $1`, peerID).Scan(&peerName)
+	_ = db.QueryRowContext(ctx, `
+		SELECT peer_name, COALESCE(endpoint, ''), COALESCE(provider_country_code, country_code, ''), latency_ms
+		FROM wireguard_peers WHERE id = $1
+	`, exitPeerID).Scan(&exitPeerName, &exitEndpoint, &exitCountry, &exitLatency)
+
+	var latencyVal interface{} = nil
+	if exitLatency.Valid {
+		latencyVal = exitLatency.Float64
+	}
+	_, _ = db.ExecContext(ctx, `
+		INSERT INTO overlay_endpoint_history
+		(event_type, peer_id, peer_name, exit_peer_id, exit_peer_name, exit_endpoint, exit_country, routing_policy, latency_ms, trigger_reason, agent_id)
+		VALUES ('client_reroute', $1, $2, $3, $4, $5, $6, 'round_robin', $7, 'round_robin_rotation', $8)
+	`, peerID, peerName, exitPeerID, exitPeerName, exitEndpoint, exitCountry, latencyVal, agentID)
 }
 
 // getHealthyExitsInRegion returns ONLY healthy exits for round-robin rotation

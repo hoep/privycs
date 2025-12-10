@@ -945,6 +945,23 @@ func (dmw *DatabaseMetricsWriter) broadcastStabilizedHealthChange(peerName strin
 	log.Printf("[OVERLAY] Health status STABILIZED for %s: %s -> %s (broadcasting after %v)",
 		peerName, event.OldStatus, event.NewStatus, HealthChangeStabilizationDuration)
 
+	// Log health change to overlay_endpoint_history table
+	if dmw.connectionPool != nil {
+		db := dmw.connectionPool.GetDB()
+		if db != nil {
+			_, insertErr := db.Exec(`
+				INSERT INTO overlay_endpoint_history
+				(event_type, peer_id, peer_name, old_status, new_status, latency_ms, trigger_reason)
+				VALUES ('health_change', $1, $2, $3, $4, $5, 'health_check_stabilized')
+			`, event.PeerID, event.PeerName, event.OldStatus, event.NewStatus, event.LatencyMs)
+			if insertErr != nil {
+				log.Printf("[OVERLAY] Failed to log health change to history: %v", insertErr)
+			} else {
+				log.Printf("[OVERLAY] Logged health change to history: %s %s -> %s", event.PeerName, event.OldStatus, event.NewStatus)
+			}
+		}
+	}
+
 	if dmw.onExitHealthChange != nil {
 		dmw.onExitHealthChange(event)
 	}

@@ -40,11 +40,27 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent.overlayStartup = NewOverlayStartupManager(agent.overlayState, agent)
 	logger.Info("Overlay namespace manager initialized")
 
+	// Initialize health recovery service (checks every 5 minutes)
+	agent.overlayHealthRecovery = NewOverlayHealthRecovery(
+		agent.overlayState,
+		agent.overlayStartup,
+		5*time.Minute,
+	)
+
 	// Run overlay startup sequence (restore autostart namespaces)
 	go func() {
 		if err := agent.overlayStartup.RunStartupSequence(agent.ctx); err != nil {
 			logger.Error("Overlay startup sequence failed: %v", err)
 		}
+		logger.Info("Overlay startup sequence completed")
+	}()
+
+	// Start health recovery service after initial delay (allows startup to complete)
+	go func() {
+		// Wait 2 minutes before starting health recovery
+		// This gives the startup sequence time to activate namespaces
+		time.Sleep(2 * time.Minute)
+		agent.overlayHealthRecovery.Start()
 	}()
 
 	return agent

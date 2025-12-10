@@ -110,6 +110,13 @@ func (r *OverlayExitHealthRerouter) checkAndReroute() {
 			continue
 		}
 
+		// Log reroute to history
+		_, _ = r.db.ExecContext(ctx, `
+			INSERT INTO overlay_endpoint_history
+			(event_type, peer_id, peer_name, exit_peer_id, exit_peer_name, exit_endpoint, exit_country, routing_policy, latency_ms, trigger_reason)
+			VALUES ('client_reroute', $1, $2, $3, $4, $5, $6, $7, $8, 'unhealthy_exit')
+		`, client.ClientPeerID, client.ClientPeerName, newExit.PeerID, newExit.PeerName, newExit.Endpoint, newExit.CountryCode, client.RoutingPolicy, newExit.LatencyMs)
+
 		// Trigger actual routing change via WebSocket
 		if r.triggerReroute != nil {
 			r.triggerReroute(client.ClientPeerID, newExit.PeerID, client.ServerInterfaceID)
@@ -174,16 +181,71 @@ func (r *OverlayExitHealthRerouter) findClientsOnUnhealthyExits(ctx context.Cont
 
 // HealthyExit represents a healthy exit option
 type HealthyExit struct {
-	PeerID    int
-	PeerName  string
-	LatencyMs float64
+	PeerID      int
+	PeerName    string
+	LatencyMs   float64
+	Endpoint    string
+	CountryCode string
 }
 
 // findHealthyExit finds a healthy exit for the client based on their routing policy
 func (r *OverlayExitHealthRerouter) findHealthyExit(ctx context.Context, client AffectedClient) (*HealthyExit, error) {
-	// Find healthy exits from the same provider interface, ordered by latency
+	// For geo policy: prioritize exits in same country, then by latency
+	if client.RoutingPolicy == "geo" {
+		// Get client's country code
+		var clientCountry string
+		_ = r.db.QueryRowContext(ctx, `
+			SELECT COALESCE(client_country_code, '')
+			FROM wireguard_peers
+			WHERE id = $1
+		`, client.ClientPeerID).Scan(&clientCountry)
+
+		if clientCountry != "" {
+			// Find healthy exit: same country first, then by latency
+			// ORDER BY: 1) country match (0=match, 1=no match), 2) latency
+			query := `
+				SELECT p.id, p.peer_name, COALESCE(p.latency_ms, 999) as latency_ms,
+				       COALESCE(p.provider_country_code, p.country_code) as exit_country,
+				       COALESCE(p.endpoint, '') as endpoint
+				FROM wireguard_peers p
+				JOIN wireguard_interfaces i ON p.interface_id = i.id
+				WHERE i.id = $1
+				  AND p.is_connected = true
+				  AND p.health_status = 'healthy'
+				  AND p.latency_ms > 0
+				  AND p.id != $2
+				ORDER BY
+				  CASE WHEN COALESCE(p.provider_country_code, p.country_code) = $3 THEN 0 ELSE 1 END,
+				  p.latency_ms ASC
+				LIMIT 1
+			`
+
+			var exit HealthyExit
+			err := r.db.QueryRowContext(ctx, query, client.ProviderInterfaceID, client.CurrentExitID, clientCountry).Scan(
+				&exit.PeerID,
+				&exit.PeerName,
+				&exit.LatencyMs,
+				&exit.CountryCode,
+				&exit.Endpoint,
+			)
+			if err == nil {
+				if exit.CountryCode == clientCountry {
+					log.Printf("[EXIT-HEALTH-REROUTER] Found geo-matching exit %s in %s for client %s",
+						exit.PeerName, clientCountry, client.ClientPeerName)
+				} else {
+					log.Printf("[EXIT-HEALTH-REROUTER] No exit in %s, using %s (%s) for client %s",
+						clientCountry, exit.PeerName, exit.CountryCode, client.ClientPeerName)
+				}
+				return &exit, nil
+			}
+		}
+	}
+
+	// Default/fallback: find healthy exit from same provider interface, ordered by latency
 	query := `
-		SELECT p.id, p.peer_name, COALESCE(p.latency_ms, 999) as latency_ms
+		SELECT p.id, p.peer_name, COALESCE(p.latency_ms, 999) as latency_ms,
+		       COALESCE(p.provider_country_code, p.country_code, '') as exit_country,
+		       COALESCE(p.endpoint, '') as endpoint
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.id = (
@@ -205,6 +267,8 @@ func (r *OverlayExitHealthRerouter) findHealthyExit(ctx context.Context, client 
 		&exit.PeerID,
 		&exit.PeerName,
 		&exit.LatencyMs,
+		&exit.CountryCode,
+		&exit.Endpoint,
 	)
 	if err != nil {
 		return nil, err

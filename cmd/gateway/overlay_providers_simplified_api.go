@@ -19,6 +19,7 @@ type SimplifiedOverlayProviderAPI struct {
 	gateway          *Gateway
 	namespaceManager *OverlayNamespaceManager
 	policyRouter     *PolicyRoutingManager
+	historyHandler   *OverlayHistoryAPIHandler
 }
 
 // NewSimplifiedOverlayProviderAPI creates a new simplified provider API
@@ -29,6 +30,7 @@ func NewSimplifiedOverlayProviderAPI(gateway *Gateway) *SimplifiedOverlayProvide
 		gateway:          gateway,
 		namespaceManager: NewOverlayNamespaceManager(getDB, gateway),
 		policyRouter:     NewPolicyRoutingManager(getDB),
+		historyHandler:   NewOverlayHistoryAPIHandler(gateway.dbManager.GetDB()),
 	}
 }
 
@@ -515,6 +517,14 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 
 	db := api.getDB()
 
+	// Get exit peer details for history logging
+	var exitPeerName, exitEndpoint, exitCountry string
+	var exitLatency sql.NullFloat64
+	_ = db.QueryRow(`
+		SELECT peer_name, COALESCE(endpoint, ''), COALESCE(provider_country_code, country_code, ''), latency_ms
+		FROM wireguard_peers WHERE id = $1
+	`, req.RoutingProviderPeerID).Scan(&exitPeerName, &exitEndpoint, &exitCountry, &exitLatency)
+
 	// Upsert the routing rule
 	var ruleID int
 	if req.PeerID != nil {
@@ -530,6 +540,20 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 			http.Error(w, "Failed to set routing rule", http.StatusInternalServerError)
 			return
 		}
+
+		// Log client assignment to history
+		var clientPeerName string
+		_ = db.QueryRow(`SELECT peer_name FROM wireguard_peers WHERE id = $1`, *req.PeerID).Scan(&clientPeerName)
+
+		var latencyVal interface{} = nil
+		if exitLatency.Valid {
+			latencyVal = exitLatency.Float64
+		}
+		_, _ = db.Exec(`
+			INSERT INTO overlay_endpoint_history
+			(event_type, peer_id, peer_name, exit_peer_id, exit_peer_name, exit_endpoint, exit_country, routing_policy, latency_ms, trigger_reason)
+			VALUES ('client_assignment', $1, $2, $3, $4, $5, $6, $7, $8, 'manual')
+		`, *req.PeerID, clientPeerName, req.RoutingProviderPeerID, exitPeerName, exitEndpoint, exitCountry, req.RoutingPolicy, latencyVal)
 	} else {
 		err := db.QueryRow(`
 			INSERT INTO peer_routing_rules (server_interface_id, peer_country_code, routing_provider_peer_id, routing_policy, priority, enabled)
@@ -915,6 +939,9 @@ func (api *SimplifiedOverlayProviderAPI) RegisterRoutes(router *mux.Router, auth
 
 	// Status sync - updates connection status for all overlay peers
 	router.HandleFunc("/api/v1/overlay/sync-status", authChain(api.HandleSyncOverlayStatus)).Methods("POST", "OPTIONS")
+
+	// Endpoint history - health changes and client routing assignments
+	router.HandleFunc("/api/v1/overlay/endpoint-history/unified", authChain(api.historyHandler.HandleGetOverlayEndpointHistory)).Methods("GET", "OPTIONS")
 }
 
 // createSimplifiedOverlayAuthChain creates authentication middleware chain

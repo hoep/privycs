@@ -74,8 +74,13 @@ func registerHistoryRoutes(
 ) {
 	authChain := createAuthChain(authMiddleware)
 
+	// Legacy endpoint (old table structure)
 	router.HandleFunc("/api/v1/overlay/endpoint-history",
 		authChain(handler.HandleGetEndpointHistory)).Methods("GET", "OPTIONS")
+
+	// New unified endpoint history (health changes + client assignments)
+	router.HandleFunc("/api/v1/overlay/endpoint-history/unified",
+		authChain(handler.HandleGetOverlayEndpointHistory)).Methods("GET", "OPTIONS")
 }
 
 // registerInterfaceImportRoutes registers overlay interface import endpoints

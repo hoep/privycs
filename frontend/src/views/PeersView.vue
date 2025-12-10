@@ -250,6 +250,18 @@
             >
               <GlobeAltIcon class="h-5 w-5" />
             </button>
+            <button
+              @click="viewMode = 'history'; loadEndpointHistory()"
+              :class="[
+                viewMode === 'history'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="History View"
+            >
+              <ClockIcon class="h-5 w-5" />
+            </button>
           </nav>
 
           <!-- Interface Filter -->
@@ -643,6 +655,252 @@
           @peer-click="handleGeoMapPeerClick"
           @interface-click="handleGeoMapInterfaceClick"
         />
+      </div>
+
+      <!-- History View -->
+      <div v-else-if="viewMode === 'history'" class="mt-8 pb-12">
+        <!-- History Filters -->
+        <div class="mb-6 flex flex-col sm:flex-row sm:items-center gap-4">
+          <!-- Event Type Filter - Headless UI Dropdown -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+              {{ historyFilters.eventType ? historyEventTypeLabels[historyFilters.eventType] : 'All Events' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="historyFilters.eventType = ''; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      All Events
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="historyFilters.eventType = 'health_change'; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <HeartIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      Health Changes
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="historyFilters.eventType = 'client_assignment'; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <UserGroupIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      Client Assignments
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="historyFilters.eventType = 'client_reroute'; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ArrowPathRoundedSquareIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      Client Reroutes
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <!-- Time Range Filter - Button Group -->
+          <div class="flex rounded-lg bg-gray-100 dark:bg-gray-700 p-1">
+            <button
+              v-for="range in historyTimeRanges"
+              :key="range.value"
+              @click="historyFilters.hours = range.value; loadEndpointHistory()"
+              :class="[
+                'px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
+                historyFilters.hours === range.value
+                  ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
+                  : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+              ]"
+            >
+              {{ range.label }}
+            </button>
+          </div>
+
+          <!-- Spacer -->
+          <div class="flex-1"></div>
+
+          <!-- Refresh Button -->
+          <button
+            @click="loadEndpointHistory()"
+            :disabled="historyLoading"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': historyLoading }" />
+            Refresh
+          </button>
+
+          <!-- Export Button -->
+          <button
+            @click="exportHistoryToCSV"
+            :disabled="historyData.length === 0"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ArrowDownTrayIcon class="h-4 w-4" />
+            Export CSV
+          </button>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+            <div class="flex items-center">
+              <div class="flex-shrink-0">
+                <HeartIcon class="h-8 w-8 text-green-500" />
+              </div>
+              <div class="ml-4">
+                <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Health Changes</p>
+                <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.healthChanges }}</p>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+            <div class="flex items-center">
+              <div class="flex-shrink-0">
+                <ArrowPathRoundedSquareIcon class="h-8 w-8 text-blue-500" />
+              </div>
+              <div class="ml-4">
+                <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Client Reroutes</p>
+                <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.reroutes }}</p>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+            <div class="flex items-center">
+              <div class="flex-shrink-0">
+                <UserGroupIcon class="h-8 w-8 text-purple-500" />
+              </div>
+              <div class="ml-4">
+                <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Assignments</p>
+                <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.assignments }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loading State -->
+        <div v-if="historyLoading" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+          <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading history...</p>
+        </div>
+
+        <!-- Error State -->
+        <div v-else-if="historyError" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <p class="text-sm text-red-600 dark:text-red-400">{{ historyError }}</p>
+          <button
+            @click="loadEndpointHistory()"
+            class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500"
+          >
+            <ArrowPathIcon class="h-4 w-4" />
+            Retry
+          </button>
+        </div>
+
+        <!-- History Table -->
+        <div v-else-if="historyData.length > 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">History Entries</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ historyTotalCount }} total entries</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+              <thead class="bg-gray-50 dark:bg-gray-900/50">
+                <tr>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                    Timestamp
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                    Event Type
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                    Summary
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                    Trigger
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                    Latency
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tr
+                  v-for="entry in historyData"
+                  :key="entry.id"
+                  class="hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                >
+                  <td class="whitespace-nowrap px-6 py-4 text-sm text-gray-900 dark:text-white">
+                    <div class="flex flex-col">
+                      <span class="font-medium">{{ formatHistoryDate(entry.created_at) }}</span>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatHistoryTime(entry.created_at) }}</span>
+                    </div>
+                  </td>
+                  <td class="whitespace-nowrap px-6 py-4 text-sm">
+                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getHealthChangeBadgeClass(entry)">
+                      {{ formatHealthChangeLabel(entry) }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 text-sm">
+                    <div class="flex items-center gap-2">
+                      <FlagIcon v-if="entry.exit_country" :country-code="entry.exit_country" size="md" :show-tooltip="false" />
+                      <span class="text-gray-900 dark:text-white">{{ entry.event_summary }}</span>
+                    </div>
+                    <div v-if="entry.exit_endpoint" class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {{ entry.exit_endpoint }}
+                    </div>
+                  </td>
+                  <td class="whitespace-nowrap px-6 py-4 text-sm">
+                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getTriggerBadgeClass(entry.trigger_reason)">
+                      {{ formatTrigger(entry.trigger_reason) }}
+                    </span>
+                  </td>
+                  <td class="whitespace-nowrap px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                    <span v-if="entry.latency_ms">{{ entry.latency_ms.toFixed(1) }} ms</span>
+                    <span v-else class="text-gray-400">-</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination -->
+          <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <div class="text-sm text-gray-500 dark:text-gray-400">
+              Showing {{ ((historyCurrentPage - 1) * historyPageSize) + 1 }} to {{ Math.min(historyCurrentPage * historyPageSize, historyTotalCount) }} of {{ historyTotalCount }} entries
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                @click="historyPreviousPage"
+                :disabled="historyCurrentPage === 1"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ChevronLeftIcon class="h-4 w-4" />
+                Previous
+              </button>
+              <button
+                @click="historyNextPage"
+                :disabled="historyCurrentPage * historyPageSize >= historyTotalCount"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+                <ChevronRightIcon class="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No history entries</h3>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Exit point health changes and client routing will appear here once overlay routing is active.
+          </p>
+        </div>
       </div>
 
       <!-- Empty State -->
@@ -2070,7 +2328,11 @@ import {
   ClipboardDocumentIcon,
   CloudArrowUpIcon,
   ArrowUpTrayIcon,
-  DocumentDuplicateIcon
+  DocumentDuplicateIcon,
+  ClockIcon,
+  HeartIcon,
+  ArrowPathRoundedSquareIcon,
+  UserGroupIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -2085,6 +2347,7 @@ import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
+import overlayApi from '@/services/overlayApi'
 
 // Peer data interface
 interface Peer {
@@ -2127,7 +2390,7 @@ const loading = ref(false)
 const error = ref('')
 
 // View mode (table or cards)
-const viewMode = ref<'table' | 'cards' | 'geo'>('table')
+const viewMode = ref<'table' | 'cards' | 'geo' | 'history'>('table')
 
 // Active tab
 const activeTab = ref<'clients' | 'exitpoints' | 'geo' | 'templates'>('clients')
@@ -2185,6 +2448,54 @@ const deleting = ref(false)
 const routingConfigModalOpen = ref(false)
 const selectedPeerForRouting = ref<Peer | null>(null)
 const overlayProviderInterfaceId = ref<number | null>(null)
+
+// Endpoint History state
+interface EndpointHistoryEntry {
+  id: number
+  event_type: string
+  created_at: string
+  peer_id?: number
+  peer_name?: string
+  peer_country?: string
+  old_status?: string
+  new_status?: string
+  exit_peer_id?: number
+  exit_peer_name?: string
+  exit_endpoint?: string
+  exit_country?: string
+  latency_ms?: number
+  routing_policy?: string
+  trigger_reason?: string
+  agent_id?: string
+  event_summary?: string
+}
+
+const historyData = ref<EndpointHistoryEntry[]>([])
+const historyLoading = ref(false)
+const historyError = ref('')
+const historyTotalCount = ref(0)
+const historyCurrentPage = ref(1)
+const historyPageSize = ref(50)
+
+const historyFilters = ref({
+  eventType: '',
+  hours: '24'
+})
+
+// History time range options for button group
+const historyTimeRanges = [
+  { label: '1H', value: '1' },
+  { label: '1D', value: '24' },
+  { label: '1W', value: '168' },
+  { label: '1M', value: '720' }
+]
+
+// History event type labels for dropdown
+const historyEventTypeLabels: Record<string, string> = {
+  'health_change': 'Health Changes',
+  'client_assignment': 'Client Assignments',
+  'client_reroute': 'Client Reroutes'
+}
 
 // Form data
 const formData = ref({
@@ -2352,13 +2663,14 @@ const stats = computed(() => {
   const total = clientPeers.value.length
   const connected = clientPeers.value.filter(p => p.is_connected).length
   const disconnected = total - connected
-  const interfaces = new Set(clientPeers.value.map(p => p.interface_name))
+  // Count ALL interfaces (not just those with clients) for the Active Interfaces stat
+  const activeInterfaces = interfaces.value.filter((iface: any) => iface.is_running).length
 
   return {
     total,
     connected,
     disconnected,
-    activeInterfaces: interfaces.size
+    activeInterfaces
   }
 })
 
@@ -2709,6 +3021,187 @@ const generatePresharedKey = async () => {
     console.error('Failed to generate preshared key:', err)
     alert('Failed to generate preshared key: ' + (err.message || 'Unknown error'))
   }
+}
+
+// Endpoint History Functions
+const loadEndpointHistory = async () => {
+  historyLoading.value = true
+  historyError.value = ''
+
+  try {
+    const params: Record<string, any> = {
+      limit: historyPageSize.value,
+      offset: (historyCurrentPage.value - 1) * historyPageSize.value,
+      hours: parseInt(historyFilters.value.hours)
+    }
+
+    if (historyFilters.value.eventType) {
+      params.event_type = historyFilters.value.eventType
+    }
+
+    const response = await overlayApi.getEndpointHistory(params)
+    historyData.value = response.history || []
+    historyTotalCount.value = response.total_count || 0
+  } catch (err: any) {
+    historyError.value = err.message || 'Failed to load history'
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+const historyPreviousPage = () => {
+  if (historyCurrentPage.value > 1) {
+    historyCurrentPage.value--
+    loadEndpointHistory()
+  }
+}
+
+const historyNextPage = () => {
+  if (historyCurrentPage.value * historyPageSize.value < historyTotalCount.value) {
+    historyCurrentPage.value++
+    loadEndpointHistory()
+  }
+}
+
+const historyStats = computed(() => {
+  const healthChanges = historyData.value.filter(e => e.event_type === 'health_change').length
+  const reroutes = historyData.value.filter(e => e.event_type === 'client_reroute').length
+  const assignments = historyData.value.filter(e => e.event_type === 'client_assignment').length
+  return { healthChanges, reroutes, assignments }
+})
+
+const formatHistoryDate = (timestamp: string) => {
+  const date = new Date(timestamp)
+  return date.toLocaleDateString()
+}
+
+const formatHistoryTime = (timestamp: string) => {
+  const date = new Date(timestamp)
+  return date.toLocaleTimeString()
+}
+
+const getCountryFlag = (countryCode: string | undefined) => {
+  if (!countryCode || countryCode.length !== 2) return ''
+  const codePoints = countryCode
+    .toUpperCase()
+    .split('')
+    .map(char => 127397 + char.charCodeAt(0))
+  return String.fromCodePoint(...codePoints)
+}
+
+const formatEventType = (eventType: string) => {
+  const labels: Record<string, string> = {
+    'health_change': 'Health Change',
+    'client_assignment': 'Assignment',
+    'client_reroute': 'Reroute'
+  }
+  return labels[eventType] || eventType
+}
+
+// Determine if a health change is an upgrade, downgrade, or unknown
+// Status priority: healthy > degraded > unhealthy > unknown
+const getHealthChangeDirection = (oldStatus: string | undefined, newStatus: string | undefined): 'upgrade' | 'downgrade' | 'unknown' => {
+  const statusPriority: Record<string, number> = {
+    'healthy': 3,
+    'degraded': 2,
+    'unhealthy': 1,
+    'unknown': 0
+  }
+
+  const oldPriority = statusPriority[oldStatus || 'unknown'] ?? 0
+  const newPriority = statusPriority[newStatus || 'unknown'] ?? 0
+
+  if (newPriority > oldPriority) return 'upgrade'
+  if (newPriority < oldPriority) return 'downgrade'
+  return 'unknown'
+}
+
+// Get formatted label for health change direction
+const formatHealthChangeLabel = (entry: EndpointHistoryEntry): string => {
+  if (entry.event_type !== 'health_change') {
+    return formatEventType(entry.event_type)
+  }
+
+  const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
+  if (direction === 'upgrade') return 'Upgrade'
+  if (direction === 'downgrade') return 'Downgrade'
+  return 'Health Change'
+}
+
+// Get badge class for health change based on direction
+const getHealthChangeBadgeClass = (entry: EndpointHistoryEntry): string => {
+  if (entry.event_type !== 'health_change') {
+    return getEventBadgeClass(entry.event_type)
+  }
+
+  const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
+
+  if (direction === 'upgrade') {
+    return 'text-emerald-700 bg-emerald-50 ring-emerald-600/20 dark:text-emerald-400 dark:bg-emerald-400/10'
+  }
+  if (direction === 'downgrade') {
+    return 'text-red-700 bg-red-50 ring-red-600/20 dark:text-red-400 dark:bg-red-400/10'
+  }
+  // unknown
+  return 'text-yellow-700 bg-yellow-50 ring-yellow-600/20 dark:text-yellow-400 dark:bg-yellow-400/10'
+}
+
+const formatTrigger = (trigger: string | undefined) => {
+  const labels: Record<string, string> = {
+    'health_check': 'Health Check',
+    'health_check_stabilized': 'Health Check',
+    'unhealthy_exit': 'Unhealthy Exit',
+    'round_robin_rotation': 'Round Robin',
+    'manual': 'Manual'
+  }
+  return labels[trigger || ''] || trigger || '-'
+}
+
+const getEventBadgeClass = (eventType: string) => {
+  const classes: Record<string, string> = {
+    'health_change': 'text-amber-700 bg-amber-50 ring-amber-600/20 dark:text-amber-400 dark:bg-amber-400/10',
+    'client_assignment': 'text-blue-700 bg-blue-50 ring-blue-600/20 dark:text-blue-400 dark:bg-blue-400/10',
+    'client_reroute': 'text-purple-700 bg-purple-50 ring-purple-600/20 dark:text-purple-400 dark:bg-purple-400/10'
+  }
+  return classes[eventType] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
+}
+
+const getTriggerBadgeClass = (trigger: string | undefined) => {
+  const classes: Record<string, string> = {
+    'health_check': 'text-green-700 bg-green-50 ring-green-600/20 dark:text-green-400 dark:bg-green-400/10',
+    'health_check_stabilized': 'text-green-700 bg-green-50 ring-green-600/20 dark:text-green-400 dark:bg-green-400/10',
+    'unhealthy_exit': 'text-red-700 bg-red-50 ring-red-600/20 dark:text-red-400 dark:bg-red-400/10',
+    'round_robin_rotation': 'text-indigo-700 bg-indigo-50 ring-indigo-600/20 dark:text-indigo-400 dark:bg-indigo-400/10',
+    'manual': 'text-blue-700 bg-blue-50 ring-blue-600/20 dark:text-blue-400 dark:bg-blue-400/10'
+  }
+  return classes[trigger || ''] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
+}
+
+const exportHistoryToCSV = () => {
+  const headers = ['Timestamp', 'Event Type', 'Peer Name', 'Exit Point', 'Exit Country', 'Latency (ms)', 'Trigger', 'Summary']
+  const rows = historyData.value.map(entry => [
+    new Date(entry.created_at).toISOString(),
+    entry.event_type,
+    entry.peer_name || '',
+    entry.exit_peer_name || '',
+    entry.exit_country || '',
+    entry.latency_ms ? entry.latency_ms.toFixed(1) : '',
+    entry.trigger_reason || '',
+    entry.event_summary || ''
+  ])
+
+  const csvContent = [
+    headers.join(','),
+    ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+  ].join('\n')
+
+  const blob = new Blob([csvContent], { type: 'text/csv' })
+  const url = window.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `endpoint-history-${new Date().toISOString()}.csv`
+  a.click()
+  window.URL.revokeObjectURL(url)
 }
 
 // Load peers from dedicated API

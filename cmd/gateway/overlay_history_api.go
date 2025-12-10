@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/hoep/privycs/internal/overlay-service/domain/entities"
 	"github.com/hoep/privycs/internal/overlay-service/domain/repositories"
@@ -17,12 +18,14 @@ import (
 // OverlayHistoryAPIHandler handles endpoint history API
 type OverlayHistoryAPIHandler struct {
 	historyRepo repositories.EndpointHistoryRepository
+	db          *sql.DB
 }
 
 // NewOverlayHistoryAPIHandler creates history API handler
 func NewOverlayHistoryAPIHandler(db *sql.DB) *OverlayHistoryAPIHandler {
 	return &OverlayHistoryAPIHandler{
 		historyRepo: persistence.NewPostgresEndpointHistoryRepository(db),
+		db:          db,
 	}
 }
 
@@ -160,4 +163,165 @@ func (h *OverlayHistoryAPIHandler) respondJSON(
 	if err := json.NewEncoder(w).Encode(data); err != nil {
 		logger.Error("JSON encode failed: %v", err)
 	}
+}
+
+// OverlayEndpointHistoryEntry represents a unified history entry
+type OverlayEndpointHistoryEntry struct {
+	ID            int64      `json:"id"`
+	EventType     string     `json:"event_type"`
+	CreatedAt     time.Time  `json:"created_at"`
+	PeerID        *int       `json:"peer_id,omitempty"`
+	PeerName      string     `json:"peer_name,omitempty"`
+	PeerCountry   string     `json:"peer_country,omitempty"`
+	OldStatus     string     `json:"old_status,omitempty"`
+	NewStatus     string     `json:"new_status,omitempty"`
+	ExitPeerID    *int       `json:"exit_peer_id,omitempty"`
+	ExitPeerName  string     `json:"exit_peer_name,omitempty"`
+	ExitEndpoint  string     `json:"exit_endpoint,omitempty"`
+	ExitCountry   string     `json:"exit_country,omitempty"`
+	LatencyMs     *float64   `json:"latency_ms,omitempty"`
+	RoutingPolicy string     `json:"routing_policy,omitempty"`
+	TriggerReason string     `json:"trigger_reason,omitempty"`
+	AgentID       string     `json:"agent_id,omitempty"`
+	EventSummary  string     `json:"event_summary,omitempty"`
+}
+
+// OverlayEndpointHistoryResponse represents the API response
+type OverlayEndpointHistoryResponse struct {
+	History    []OverlayEndpointHistoryEntry `json:"history"`
+	TotalCount int                           `json:"total_count"`
+	Limit      int                           `json:"limit"`
+	Offset     int                           `json:"offset"`
+}
+
+// HandleGetOverlayEndpointHistory retrieves unified endpoint history from new table
+func (h *OverlayHistoryAPIHandler) HandleGetOverlayEndpointHistory(w http.ResponseWriter, r *http.Request) {
+	limit := h.parseIntParam(r, "limit", 50)
+	offset := h.parseIntParam(r, "offset", 0)
+	eventType := r.URL.Query().Get("event_type")
+	hoursStr := r.URL.Query().Get("hours")
+
+	hours := 24 // default 24 hours
+	if hoursStr != "" {
+		if parsed, err := strconv.Atoi(hoursStr); err == nil && parsed > 0 {
+			hours = parsed
+		}
+	}
+
+	ctx := r.Context()
+
+	// Build query with optional filters
+	whereClause := "WHERE h.created_at > NOW() - INTERVAL '" + strconv.Itoa(hours) + " hours'"
+	args := []interface{}{}
+	argNum := 1
+
+	if eventType != "" {
+		whereClause += fmt.Sprintf(" AND h.event_type = $%d", argNum)
+		args = append(args, eventType)
+		argNum++
+	}
+
+	// Count total
+	var totalCount int
+	countQuery := "SELECT COUNT(*) FROM overlay_endpoint_history h " + whereClause
+	if err := h.db.QueryRowContext(ctx, countQuery, args...).Scan(&totalCount); err != nil {
+		logger.Error("Count overlay endpoint history failed: %v", err)
+		totalCount = 0
+	}
+
+	// Get entries
+	query := fmt.Sprintf(`
+		SELECT
+			h.id,
+			h.event_type,
+			h.created_at,
+			h.peer_id,
+			COALESCE(h.peer_name, ''),
+			COALESCE(cp.client_country_code, ''),
+			COALESCE(h.old_status, ''),
+			COALESCE(h.new_status, ''),
+			h.exit_peer_id,
+			COALESCE(h.exit_peer_name, ''),
+			COALESCE(h.exit_endpoint, ''),
+			COALESCE(h.exit_country, ''),
+			h.latency_ms,
+			COALESCE(h.routing_policy, ''),
+			COALESCE(h.trigger_reason, ''),
+			COALESCE(h.agent_id, ''),
+			CASE h.event_type
+				WHEN 'health_change' THEN COALESCE(h.peer_name, '') || ': ' || COALESCE(h.old_status, '?') || ' -> ' || COALESCE(h.new_status, '?')
+				WHEN 'client_assignment' THEN COALESCE(h.peer_name, '') || ' -> ' || COALESCE(h.exit_peer_name, '') || ' (' || COALESCE(h.exit_country, '?') || ')'
+				WHEN 'client_reroute' THEN COALESCE(h.peer_name, '') || ' rerouted -> ' || COALESCE(h.exit_peer_name, '') || ' (' || COALESCE(h.exit_country, '?') || ')'
+				ELSE h.event_type
+			END as event_summary
+		FROM overlay_endpoint_history h
+		LEFT JOIN wireguard_peers cp ON h.peer_id = cp.id
+		%s
+		ORDER BY h.created_at DESC
+		LIMIT $%d OFFSET $%d
+	`, whereClause, argNum, argNum+1)
+
+	args = append(args, limit, offset)
+
+	rows, err := h.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		logger.Error("Query overlay endpoint history failed: %v", err)
+		http.Error(w, "Failed to query history", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	entries := []OverlayEndpointHistoryEntry{}
+	for rows.Next() {
+		var entry OverlayEndpointHistoryEntry
+		var peerID, exitPeerID sql.NullInt64
+		var latencyMs sql.NullFloat64
+
+		err := rows.Scan(
+			&entry.ID,
+			&entry.EventType,
+			&entry.CreatedAt,
+			&peerID,
+			&entry.PeerName,
+			&entry.PeerCountry,
+			&entry.OldStatus,
+			&entry.NewStatus,
+			&exitPeerID,
+			&entry.ExitPeerName,
+			&entry.ExitEndpoint,
+			&entry.ExitCountry,
+			&latencyMs,
+			&entry.RoutingPolicy,
+			&entry.TriggerReason,
+			&entry.AgentID,
+			&entry.EventSummary,
+		)
+		if err != nil {
+			logger.Error("Scan overlay endpoint history failed: %v", err)
+			continue
+		}
+
+		if peerID.Valid {
+			id := int(peerID.Int64)
+			entry.PeerID = &id
+		}
+		if exitPeerID.Valid {
+			id := int(exitPeerID.Int64)
+			entry.ExitPeerID = &id
+		}
+		if latencyMs.Valid {
+			entry.LatencyMs = &latencyMs.Float64
+		}
+
+		entries = append(entries, entry)
+	}
+
+	response := OverlayEndpointHistoryResponse{
+		History:    entries,
+		TotalCount: totalCount,
+		Limit:      limit,
+		Offset:     offset,
+	}
+
+	h.respondJSON(w, response, http.StatusOK)
 }

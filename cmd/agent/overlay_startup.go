@@ -346,16 +346,26 @@ func (m *OverlayStartupManager) ActivateNamespace(ctx context.Context, peerName 
 	// Calculate config hash
 	configHash := CalculateConfigHash(configContent)
 
-	// Check if already exists with same config
+	// Check if already running - if so, don't restart (preserve existing connections)
+	// Config hash changes are expected (DNS resolution changes Endpoint line)
+	// Only restart if namespace or WireGuard is actually down
 	if entry, ok := m.state.GetNamespace(peerName); ok {
-		if entry.ConfigHash == configHash && IsNamespaceRunning(peerName) && IsWireGuardRunningInNamespace(peerName) {
-			logger.Info("Namespace %s already running with same config", peerName)
+		namespaceRunning := IsNamespaceRunning(peerName)
+		wireguardUp := IsWireGuardRunningInNamespace(peerName)
+
+		if namespaceRunning && wireguardUp {
+			// Already running - just update state, don't restart
+			logger.Info("Namespace %s already running, preserving connection", peerName)
 			entry.Autostart = autostart
+			// Update config hash to current (even if different due to DNS resolution)
+			entry.ConfigHash = configHash
 			_ = m.state.Save()
 			return nil
 		}
-		// Config changed or not running - cleanup and restart
-		if IsNamespaceRunning(peerName) {
+
+		// Not fully running - cleanup before restart
+		if namespaceRunning {
+			logger.Info("Namespace %s partially running (WG down), cleaning up for restart", peerName)
 			_ = CleanupNamespace(peerName)
 		}
 	}

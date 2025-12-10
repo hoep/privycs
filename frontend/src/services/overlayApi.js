@@ -231,11 +231,23 @@ export const selectBestEndpoint = async (interfaceId, forceSelection = false) =>
 }
 
 /**
- * @deprecated Endpoint history not available in simplified API
+ * Get unified endpoint history (health changes + client assignments)
+ * @param {Object} params - Query parameters
+ * @param {number} params.limit - Max entries to return (default 50)
+ * @param {number} params.offset - Offset for pagination (default 0)
+ * @param {string} params.event_type - Filter by event type (health_change, client_assignment, client_reroute)
+ * @param {number} params.hours - Filter by time range in hours (default 24)
  */
-export const getEndpointHistory = async () => {
-  console.warn('getEndpointHistory is deprecated.')
-  return { history: [], total: 0 }
+export const getEndpointHistory = async (params = {}) => {
+  const queryParams = new URLSearchParams()
+  if (params.limit) queryParams.append('limit', params.limit)
+  if (params.offset) queryParams.append('offset', params.offset)
+  if (params.event_type) queryParams.append('event_type', params.event_type)
+  if (params.hours) queryParams.append('hours', params.hours)
+
+  const url = `/api/v1/overlay/endpoint-history/unified${queryParams.toString() ? '?' + queryParams.toString() : ''}`
+  const response = await apiRequest(url)
+  return response
 }
 
 /**
