@@ -949,11 +949,20 @@ func (dmw *DatabaseMetricsWriter) broadcastStabilizedHealthChange(peerName strin
 	if dmw.connectionPool != nil {
 		db := dmw.connectionPool.GetDB()
 		if db != nil {
+			// Extract country code from peer name (first 2 characters, e.g., "JP-OSA-MV-001" -> "JP")
+			var exitCountry *string
+			if len(event.PeerName) >= 2 {
+				countryCode := event.PeerName[:2]
+				// Validate it looks like a country code (2 uppercase letters)
+				if countryCode[0] >= 'A' && countryCode[0] <= 'Z' && countryCode[1] >= 'A' && countryCode[1] <= 'Z' {
+					exitCountry = &countryCode
+				}
+			}
 			_, insertErr := db.Exec(`
 				INSERT INTO overlay_endpoint_history
-				(event_type, peer_id, peer_name, old_status, new_status, latency_ms, trigger_reason)
-				VALUES ('health_change', $1, $2, $3, $4, $5, 'health_check_stabilized')
-			`, event.PeerID, event.PeerName, event.OldStatus, event.NewStatus, event.LatencyMs)
+				(event_type, peer_id, peer_name, old_status, new_status, latency_ms, trigger_reason, exit_country)
+				VALUES ('health_change', $1, $2, $3, $4, $5, 'health_check_stabilized', $6)
+			`, event.PeerID, event.PeerName, event.OldStatus, event.NewStatus, event.LatencyMs, exitCountry)
 			if insertErr != nil {
 				log.Printf("[OVERLAY] Failed to log health change to history: %v", insertErr)
 			} else {
