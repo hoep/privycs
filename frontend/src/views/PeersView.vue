@@ -2663,8 +2663,8 @@ const stats = computed(() => {
   const total = clientPeers.value.length
   const connected = clientPeers.value.filter(p => p.is_connected).length
   const disconnected = total - connected
-  // Count ALL interfaces (not just those with clients) for the Active Interfaces stat
-  const activeInterfaces = interfaces.value.filter((iface: any) => iface.is_running).length
+  // Count ALL interfaces with status 'active' (not just those with clients)
+  const activeInterfaces = interfaces.value.filter((iface: any) => iface.status === 'active').length
 
   return {
     total,
