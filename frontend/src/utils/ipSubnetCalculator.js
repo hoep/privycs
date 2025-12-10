@@ -1,0 +1,520 @@
+/**
+ * IP Subnet Calculator Utility
+ *
+ * Implements CIDR subnet arithmetic for calculating Allowed IPs
+ * by excluding specific networks from allowed networks.
+ *
+ * Based on the algorithm from WireGuard-Allowed-IPs-Excluder
+ * https://github.com/ZerGo0/WireGuard-Allowed-IPs-Excluder
+ */
+
+/**
+ * IPv4 Network class for subnet arithmetic
+ */
+class IPv4Network {
+  constructor(cidr) {
+    const [address, prefixLen] = cidr.split('/')
+    this.address = address
+    this.prefixLength = parseInt(prefixLen, 10)
+    this.version = 4
+
+    // Convert address to 32-bit integer
+    const octets = address.split('.').map(o => parseInt(o, 10))
+    this.addressInt = (octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]
+    this.addressInt = this.addressInt >>> 0 // Ensure unsigned
+
+    // Calculate network mask and network address
+    this.mask = this.prefixLength === 0 ? 0 : (0xFFFFFFFF << (32 - this.prefixLength)) >>> 0
+    this.networkInt = (this.addressInt & this.mask) >>> 0
+    this.broadcastInt = (this.networkInt | (~this.mask >>> 0)) >>> 0
+  }
+
+  /**
+   * Get CIDR string representation
+   */
+  toString() {
+    const o1 = (this.networkInt >>> 24) & 0xFF
+    const o2 = (this.networkInt >>> 16) & 0xFF
+    const o3 = (this.networkInt >>> 8) & 0xFF
+    const o4 = this.networkInt & 0xFF
+    return `${o1}.${o2}.${o3}.${o4}/${this.prefixLength}`
+  }
+
+  /**
+   * Check if this network is a subnet of another network
+   */
+  subnetOf(other) {
+    if (this.version !== other.version) return false
+    if (this.prefixLength <= other.prefixLength) return false
+
+    // Check if this network falls within the other network
+    return (this.networkInt & other.mask) === other.networkInt
+  }
+
+  /**
+   * Check if this network overlaps with another network
+   */
+  overlaps(other) {
+    if (this.version !== other.version) return false
+
+    // Two networks overlap if either contains the start of the other
+    const thisStart = this.networkInt
+    const thisEnd = this.broadcastInt
+    const otherStart = other.networkInt
+    const otherEnd = other.broadcastInt
+
+    return !(thisEnd < otherStart || otherEnd < thisStart)
+  }
+
+  /**
+   * Exclude a subnet from this network, returning the remaining subnets
+   * This is the key algorithm for subnet exclusion
+   */
+  addressExclude(other) {
+    if (this.version !== other.version) return [this]
+    if (!other.subnetOf(this) && !this.equals(other)) return [this]
+
+    const results = []
+    let currentPrefix = other.prefixLength - 1
+    let currentNetwork = other.networkInt
+
+    // Work backwards from the excluded network to this network
+    while (currentPrefix >= this.prefixLength) {
+      const mask = currentPrefix === 0 ? 0 : (0xFFFFFFFF << (32 - currentPrefix)) >>> 0
+      const siblingBit = 1 << (31 - currentPrefix)
+      const siblingNetwork = (currentNetwork ^ siblingBit) >>> 0
+
+      // Ensure sibling is within our network
+      if ((siblingNetwork & this.mask) === this.networkInt) {
+        results.push(IPv4Network.fromInt(siblingNetwork, currentPrefix))
+      }
+
+      currentNetwork = (currentNetwork & mask) >>> 0
+      currentPrefix--
+    }
+
+    return results
+  }
+
+  /**
+   * Check equality with another network
+   */
+  equals(other) {
+    return this.version === other.version &&
+           this.networkInt === other.networkInt &&
+           this.prefixLength === other.prefixLength
+  }
+
+  /**
+   * Create from integer address and prefix
+   */
+  static fromInt(addressInt, prefixLength) {
+    const o1 = (addressInt >>> 24) & 0xFF
+    const o2 = (addressInt >>> 16) & 0xFF
+    const o3 = (addressInt >>> 8) & 0xFF
+    const o4 = addressInt & 0xFF
+    return new IPv4Network(`${o1}.${o2}.${o3}.${o4}/${prefixLength}`)
+  }
+}
+
+/**
+ * IPv6 Network class for subnet arithmetic
+ * Uses BigInt for 128-bit address handling
+ */
+class IPv6Network {
+  constructor(cidr) {
+    const [address, prefixLen] = cidr.split('/')
+    this.address = address
+    this.prefixLength = parseInt(prefixLen, 10)
+    this.version = 6
+
+    // Expand and parse IPv6 address
+    this.addressBigInt = this.parseIPv6(address)
+
+    // Calculate network mask and network address
+    this.mask = this.prefixLength === 0 ? 0n : ((1n << 128n) - 1n) << BigInt(128 - this.prefixLength)
+    this.networkBigInt = this.addressBigInt & this.mask
+    this.broadcastBigInt = this.networkBigInt | ((1n << BigInt(128 - this.prefixLength)) - 1n)
+  }
+
+  /**
+   * Parse IPv6 address string to BigInt
+   */
+  parseIPv6(address) {
+    // Handle :: compression
+    let parts = address.split(':')
+
+    // Find :: and expand it
+    const emptyIndex = parts.indexOf('')
+    if (emptyIndex !== -1) {
+      const before = parts.slice(0, emptyIndex).filter(p => p !== '')
+      const after = parts.slice(emptyIndex + 1).filter(p => p !== '')
+      const missing = 8 - before.length - after.length
+      parts = [...before, ...Array(missing).fill('0'), ...after]
+    }
+
+    // Ensure we have 8 parts
+    while (parts.length < 8) parts.push('0')
+
+    // Convert to BigInt
+    let result = 0n
+    for (let i = 0; i < 8; i++) {
+      const value = BigInt(parseInt(parts[i] || '0', 16))
+      result = (result << 16n) | value
+    }
+
+    return result
+  }
+
+  /**
+   * Convert BigInt back to IPv6 string
+   */
+  bigIntToIPv6(value) {
+    const parts = []
+    for (let i = 0; i < 8; i++) {
+      const part = (value >> BigInt((7 - i) * 16)) & 0xFFFFn
+      parts.push(part.toString(16))
+    }
+
+    // Find longest run of zeros for compression
+    let longestStart = -1
+    let longestLen = 0
+    let currentStart = -1
+    let currentLen = 0
+
+    for (let i = 0; i < 8; i++) {
+      if (parts[i] === '0') {
+        if (currentStart === -1) {
+          currentStart = i
+          currentLen = 1
+        } else {
+          currentLen++
+        }
+      } else {
+        if (currentLen > longestLen && currentLen > 1) {
+          longestStart = currentStart
+          longestLen = currentLen
+        }
+        currentStart = -1
+        currentLen = 0
+      }
+    }
+    if (currentLen > longestLen && currentLen > 1) {
+      longestStart = currentStart
+      longestLen = currentLen
+    }
+
+    // Apply compression
+    if (longestStart !== -1) {
+      const before = parts.slice(0, longestStart)
+      const after = parts.slice(longestStart + longestLen)
+      if (before.length === 0 && after.length === 0) {
+        return '::'
+      } else if (before.length === 0) {
+        return '::' + after.join(':')
+      } else if (after.length === 0) {
+        return before.join(':') + '::'
+      } else {
+        return before.join(':') + '::' + after.join(':')
+      }
+    }
+
+    return parts.join(':')
+  }
+
+  /**
+   * Get CIDR string representation
+   */
+  toString() {
+    return `${this.bigIntToIPv6(this.networkBigInt)}/${this.prefixLength}`
+  }
+
+  /**
+   * Check if this network is a subnet of another network
+   */
+  subnetOf(other) {
+    if (this.version !== other.version) return false
+    if (this.prefixLength <= other.prefixLength) return false
+
+    return (this.networkBigInt & other.mask) === other.networkBigInt
+  }
+
+  /**
+   * Check if this network overlaps with another network
+   */
+  overlaps(other) {
+    if (this.version !== other.version) return false
+
+    const thisStart = this.networkBigInt
+    const thisEnd = this.broadcastBigInt
+    const otherStart = other.networkBigInt
+    const otherEnd = other.broadcastBigInt
+
+    return !(thisEnd < otherStart || otherEnd < thisStart)
+  }
+
+  /**
+   * Exclude a subnet from this network
+   */
+  addressExclude(other) {
+    if (this.version !== other.version) return [this]
+    if (!other.subnetOf(this) && !this.equals(other)) return [this]
+
+    const results = []
+    let currentPrefix = other.prefixLength - 1
+    let currentNetwork = other.networkBigInt
+
+    while (currentPrefix >= this.prefixLength) {
+      const mask = currentPrefix === 0 ? 0n : ((1n << 128n) - 1n) << BigInt(128 - currentPrefix)
+      const siblingBit = 1n << BigInt(127 - currentPrefix)
+      const siblingNetwork = currentNetwork ^ siblingBit
+
+      if ((siblingNetwork & this.mask) === this.networkBigInt) {
+        results.push(IPv6Network.fromBigInt(siblingNetwork, currentPrefix))
+      }
+
+      currentNetwork = currentNetwork & mask
+      currentPrefix--
+    }
+
+    return results
+  }
+
+  /**
+   * Check equality
+   */
+  equals(other) {
+    return this.version === other.version &&
+           this.networkBigInt === other.networkBigInt &&
+           this.prefixLength === other.prefixLength
+  }
+
+  /**
+   * Create from BigInt and prefix
+   */
+  static fromBigInt(addressBigInt, prefixLength) {
+    const temp = new IPv6Network('::/0')
+    temp.prefixLength = prefixLength
+    temp.networkBigInt = addressBigInt
+    temp.mask = prefixLength === 0 ? 0n : ((1n << 128n) - 1n) << BigInt(128 - prefixLength)
+    temp.broadcastBigInt = addressBigInt | ((1n << BigInt(128 - prefixLength)) - 1n)
+    return temp
+  }
+}
+
+/**
+ * Parse a CIDR string into the appropriate Network object
+ * @param {string} cidr - CIDR notation string (e.g., "10.0.0.0/8" or "2001:db8::/32")
+ * @returns {IPv4Network|IPv6Network|null}
+ */
+export function parseNetwork(cidr) {
+  if (!cidr || typeof cidr !== 'string') return null
+
+  const trimmed = cidr.trim()
+  if (!trimmed.includes('/')) return null
+
+  try {
+    if (trimmed.includes(':')) {
+      return new IPv6Network(trimmed)
+    } else {
+      return new IPv4Network(trimmed)
+    }
+  } catch (e) {
+    console.error('Failed to parse network:', cidr, e)
+    return null
+  }
+}
+
+/**
+ * Parse comma-separated list of CIDRs
+ * @param {string} cidrList - Comma-separated CIDR strings
+ * @returns {{networks: Array, invalidCIDRs: string[]}}
+ */
+export function parseNetworkList(cidrList) {
+  if (!cidrList || typeof cidrList !== 'string') {
+    return { networks: [], invalidCIDRs: [] }
+  }
+
+  const items = cidrList.split(/[,;\n]/).map(s => s.trim()).filter(s => s)
+  const networks = []
+  const invalidCIDRs = []
+
+  for (const item of items) {
+    const network = parseNetwork(item)
+    if (network) {
+      networks.push(network)
+    } else {
+      invalidCIDRs.push(item)
+    }
+  }
+
+  return { networks, invalidCIDRs }
+}
+
+/**
+ * Exclude networks from allowed networks
+ * Core algorithm: removes disallowed network ranges from allowed ranges
+ *
+ * @param {Array} allowedNetworks - Array of Network objects to start with
+ * @param {Array} disallowedNetworks - Array of Network objects to exclude
+ * @returns {Array} - Array of remaining Network objects
+ */
+export function excludeNetworks(allowedNetworks, disallowedNetworks) {
+  let remaining = new Set(allowedNetworks)
+
+  for (const disallowed of disallowedNetworks) {
+    const newRemaining = new Set()
+
+    for (const allowed of remaining) {
+      if (allowed.version === disallowed.version) {
+        if (disallowed.subnetOf(allowed) || disallowed.equals(allowed)) {
+          // Disallowed is within or equals allowed - split it
+          const excluded = allowed.addressExclude(disallowed)
+          for (const net of excluded) {
+            newRemaining.add(net)
+          }
+        } else if (allowed.subnetOf(disallowed)) {
+          // Allowed is completely within disallowed - remove it entirely
+          // Don't add to newRemaining
+        } else if (allowed.overlaps(disallowed)) {
+          // Partial overlap - more complex handling
+          // For simplicity, keep the allowed network (conservative approach)
+          // A full implementation would split the overlapping portion
+          newRemaining.add(allowed)
+        } else {
+          // No overlap - keep the allowed network
+          newRemaining.add(allowed)
+        }
+      } else {
+        // Different IP versions - no interaction
+        newRemaining.add(allowed)
+      }
+    }
+
+    remaining = newRemaining
+  }
+
+  return Array.from(remaining)
+}
+
+/**
+ * Sort networks by IP version (IPv4 first) then by address
+ * @param {Array} networks - Array of Network objects
+ * @returns {Array} - Sorted array
+ */
+export function sortNetworks(networks) {
+  const ipv4 = networks.filter(n => n.version === 4)
+  const ipv6 = networks.filter(n => n.version === 6)
+
+  ipv4.sort((a, b) => a.networkInt - b.networkInt)
+  ipv6.sort((a, b) => {
+    if (a.networkBigInt < b.networkBigInt) return -1
+    if (a.networkBigInt > b.networkBigInt) return 1
+    return 0
+  })
+
+  return [...ipv4, ...ipv6]
+}
+
+/**
+ * Main function: Calculate allowed IPs by excluding specific networks
+ *
+ * @param {string} allowedIPs - Comma-separated allowed CIDRs (e.g., "0.0.0.0/0, ::/0")
+ * @param {string} excludedIPs - Comma-separated excluded CIDRs (e.g., "192.168.0.0/16, 10.0.0.0/8")
+ * @returns {{result: string, networks: Array, error: string|null}}
+ */
+export function calculateAllowedIPs(allowedIPs, excludedIPs) {
+  // Parse allowed networks
+  const { networks: allowed, invalidCIDRs: invalidAllowed } = parseNetworkList(allowedIPs)
+
+  if (invalidAllowed.length > 0) {
+    return {
+      result: '',
+      networks: [],
+      error: `Invalid allowed IPs: ${invalidAllowed.join(', ')}`
+    }
+  }
+
+  if (allowed.length === 0) {
+    return {
+      result: '',
+      networks: [],
+      error: 'No valid allowed IPs provided'
+    }
+  }
+
+  // Parse excluded networks
+  const { networks: excluded, invalidCIDRs: invalidExcluded } = parseNetworkList(excludedIPs)
+
+  if (invalidExcluded.length > 0) {
+    return {
+      result: '',
+      networks: [],
+      error: `Invalid excluded IPs: ${invalidExcluded.join(', ')}`
+    }
+  }
+
+  // If no exclusions, return allowed as-is
+  if (excluded.length === 0) {
+    const sorted = sortNetworks(allowed)
+    return {
+      result: sorted.map(n => n.toString()).join(', '),
+      networks: sorted,
+      error: null
+    }
+  }
+
+  // Calculate exclusion
+  const remaining = excludeNetworks(allowed, excluded)
+
+  if (remaining.length === 0) {
+    return {
+      result: '',
+      networks: [],
+      error: 'No IPs remaining after exclusions'
+    }
+  }
+
+  // Sort and format result
+  const sorted = sortNetworks(remaining)
+
+  return {
+    result: sorted.map(n => n.toString()).join(', '),
+    networks: sorted,
+    error: null
+  }
+}
+
+/**
+ * Common preset exclusions for convenience
+ */
+export const COMMON_EXCLUSIONS = {
+  // RFC1918 private networks
+  privateNetworks: '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16',
+
+  // Loopback
+  loopback: '127.0.0.0/8, ::1/128',
+
+  // Link-local
+  linkLocal: '169.254.0.0/16, fe80::/10',
+
+  // Multicast
+  multicast: '224.0.0.0/4, ff00::/8',
+
+  // All local networks (common for split tunnel excluding local)
+  allLocal: '10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 169.254.0.0/16',
+
+  // All private + local (comprehensive exclusion)
+  comprehensive: '0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.88.99.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 240.0.0.0/4, 255.255.255.255/32'
+}
+
+/**
+ * Default allowed IPs for different tunnel types
+ */
+export const DEFAULT_ALLOWED = {
+  fullTunnel: '0.0.0.0/0, ::/0',
+  fullTunnelIPv4Only: '0.0.0.0/0',
+  fullTunnelIPv6Only: '::/0'
+}
+
+export { IPv4Network, IPv6Network }

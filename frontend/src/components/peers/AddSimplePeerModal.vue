@@ -1,0 +1,627 @@
+<template>
+  <TransitionRoot as="template" :show="open">
+    <Dialog as="div" class="relative z-50" @close="handleDialogClose">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+              <div>
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
+                  <BoltIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
+                </div>
+                <div class="mt-3 text-center sm:mt-5">
+                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                    Add Simple Peer
+                  </DialogTitle>
+                  <div class="mt-2">
+                    <p class="text-sm text-text-secondary">
+                      Quick peer creation with essential fields only
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <form @submit.prevent="savePeer" class="mt-5 sm:mt-6">
+                <div class="space-y-4">
+                  <!-- Peer Name & Device Type -->
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label class="block text-sm font-medium text-text">
+                        Peer Name <span class="text-xs text-text-tertiary">(Optional)</span>
+                      </label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.peer_name"
+                          type="text"
+                          class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                          placeholder="John's Laptop"
+                        />
+                      </div>
+                      <p class="mt-1 text-xs text-text-tertiary">Friendly name for this peer</p>
+                    </div>
+
+                    <div>
+                      <PeerTypeSelector
+                        v-model="formData.peer_type"
+                        label="Device Type"
+                        :show-preview="false"
+                      />
+                      <p class="mt-1 text-xs text-text-tertiary">Select device type for icon display</p>
+                    </div>
+                  </div>
+
+                  <!-- Interface Selection -->
+                  <div>
+                    <label class="block text-sm font-medium text-text">
+                      Interface <span class="text-red-500">*</span>
+                    </label>
+                    <div class="mt-1">
+                      <Menu as="div" class="relative">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedInterfaceName || 'Select Interface' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                          </span>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="selectInterface(iface)"
+                                :class="[
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                                ]"
+                              >
+                                {{ iface.interface_name }}
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                  </div>
+
+                  <!-- Assigned User -->
+                  <div>
+                    <label class="block text-sm font-medium text-text">
+                      Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
+                    </label>
+                    <div class="mt-1">
+                      <Menu as="div" class="relative">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedUserEmail || 'No user assigned' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                          </span>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="formData.user_id = ''"
+                                :class="[
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
+                                ]"
+                              >
+                                No user assigned
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="formData.user_id = user.id"
+                                :class="[
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                                ]"
+                              >
+                                <span class="block truncate">{{ user.email }}</span>
+                                <span class="block truncate text-xs text-text-secondary">{{ user.full_name }}</span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                    <p class="mt-1 text-xs text-text-tertiary">Assign this peer to a specific user</p>
+                  </div>
+
+                  <!-- WireGuard Keys Section -->
+                  <div class="space-y-4 rounded-lg bg-surface-secondary p-4 dark:bg-surface-secondary/50">
+                    <div class="flex items-center justify-between">
+                      <h4 class="text-sm font-semibold text-text">WireGuard Keys</h4>
+                      <button
+                        type="button"
+                        @click="generateKeyPair"
+                        class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+                      >
+                        <KeyIcon class="h-4 w-4" />
+                        Generate Key Pair
+                      </button>
+                    </div>
+
+                    <!-- Public Key -->
+                    <div>
+                      <label class="block text-sm font-medium text-text">
+                        Public Key <span class="text-red-500">*</span>
+                      </label>
+                      <div class="mt-1">
+                        <textarea
+                          v-model="formData.public_key"
+                          rows="2"
+                          required
+                          class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                          placeholder="7fW3dQXBwXQdL..."
+                        ></textarea>
+                      </div>
+                      <p class="mt-1 text-xs text-text-tertiary">Peer's WireGuard public key</p>
+                    </div>
+
+                    <!-- Private Key (shown only when generated) -->
+                    <div v-if="generatedPrivateKey" class="rounded-md bg-yellow-50 dark:bg-yellow-900/20 p-3 border border-yellow-200 dark:border-yellow-800">
+                      <div class="flex items-start justify-between">
+                        <div class="flex-1">
+                          <label class="block text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                            Private Key (Client-Side Only)
+                          </label>
+                          <div class="mt-1">
+                            <textarea
+                              :value="generatedPrivateKey"
+                              readonly
+                              rows="2"
+                              class="block w-full rounded-md px-3 py-2 text-yellow-900 dark:text-yellow-100 shadow-sm sm:text-sm font-mono bg-yellow-100 dark:bg-yellow-900/40 border-yellow-300 dark:border-yellow-700"
+                            ></textarea>
+                          </div>
+                          <p class="mt-1 text-xs text-text-tertiary">
+                            Stored encrypted for config download and QR code generation.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          @click="copyPrivateKey"
+                          class="ml-2 inline-flex items-center gap-1 rounded-md bg-yellow-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-yellow-500 transition-colors"
+                        >
+                          <ClipboardDocumentIcon class="h-4 w-4" />
+                          Copy
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Preshared Key -->
+                    <div>
+                      <div class="flex items-center justify-between">
+                        <label class="block text-sm font-medium text-text">
+                          Preshared Key <span class="text-xs text-text-tertiary">(Optional - Extra Security)</span>
+                        </label>
+                        <button
+                          type="button"
+                          @click="generatePresharedKey"
+                          class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+                        >
+                          <KeyIcon class="h-4 w-4" />
+                          Generate PSK
+                        </button>
+                      </div>
+                      <div class="mt-1">
+                        <textarea
+                          v-model="formData.preshared_key"
+                          rows="2"
+                          class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                          placeholder="Optional preshared key for post-quantum security"
+                        ></textarea>
+                      </div>
+                      <p class="mt-1 text-xs text-text-tertiary">
+                        Adds an additional layer of symmetric encryption
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Peer IP Addresses -->
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label class="block text-sm font-medium text-text">
+                        Peer IP Address (IPv4) <span class="text-red-500">*</span>
+                      </label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.wg_interface_ip"
+                          type="text"
+                          required
+                          class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                          placeholder="10.100.10.50/32"
+                        />
+                      </div>
+                      <p class="mt-1 text-xs text-text-tertiary">Peer's IPv4 address in the VPN tunnel</p>
+                    </div>
+
+                    <div>
+                      <label class="block text-sm font-medium text-text">
+                        Peer IP Address (IPv6) <span class="text-xs text-text-tertiary">(Optional)</span>
+                      </label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.wg_interface_ipv6"
+                          type="text"
+                          class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                          placeholder="fd00::2/128"
+                        />
+                      </div>
+                      <p class="mt-1 text-xs text-text-tertiary">Peer's IPv6 address in the VPN tunnel</p>
+                    </div>
+                  </div>
+
+                  <!-- Allowed IPs -->
+                  <div>
+                    <div class="flex items-center justify-between">
+                      <label class="block text-sm font-medium text-text">
+                        Allowed IPs <span class="text-xs text-text-tertiary">(Comma-separated)</span>
+                      </label>
+                      <button
+                        type="button"
+                        @click="generateAllowedIPs"
+                        class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+                      >
+                        <SparklesIcon class="h-4 w-4" />
+                        Generate
+                      </button>
+                    </div>
+                    <div class="mt-1">
+                      <input
+                        v-model="formData.allowed_ips"
+                        type="text"
+                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                        placeholder="10.100.10.50/32, fd00::2/128"
+                      />
+                    </div>
+                    <p class="mt-1 text-xs text-text-tertiary">IP ranges this peer can access through the tunnel</p>
+                  </div>
+
+                  <!-- Error Message -->
+                  <div v-if="formError" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                    <div class="flex">
+                      <ExclamationCircleIcon class="h-5 w-5 text-red-400" aria-hidden="true" />
+                      <div class="ml-3">
+                        <p class="text-sm text-red-700 dark:text-red-200">{{ formError }}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="mt-6 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    @click="$emit('close')"
+                    class="rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    :disabled="saving || !isFormValid"
+                    class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span v-if="saving" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
+                    {{ saving ? 'Creating...' : 'Create Peer' }}
+                  </button>
+                </div>
+              </form>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+
+  <!-- Allowed IPs Generator Modal -->
+  <AllowedIpsGeneratorModal
+    :open="showAllowedIpsGenerator"
+    :initial-allowed-ips="formData.allowed_ips"
+    tunnel-type="full"
+    @close="showAllowedIpsGenerator = false"
+    @apply="handleAllowedIpsGenerated"
+  />
+</template>
+
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon } from '@heroicons/vue/24/outline'
+import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
+import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
+import { apiRequest } from '@/config/api.js'
+
+interface WireguardInterface {
+  id: number
+  interface_name: string
+  address?: string
+  address_ipv6?: string
+}
+
+interface User {
+  id: string
+  email: string
+  full_name?: string
+}
+
+const props = defineProps<{
+  open: boolean
+  interfaces: WireguardInterface[]
+  users: User[]
+}>()
+
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'created'): void
+}>()
+
+// Form state
+const formData = ref({
+  peer_name: '',
+  peer_type: 'other',
+  interface_id: '',
+  user_id: '',
+  public_key: '',
+  preshared_key: '',
+  wg_interface_ip: '',
+  wg_interface_ipv6: '',
+  allowed_ips: ''
+})
+
+const saving = ref(false)
+const formError = ref('')
+const generatedPrivateKey = ref('')
+const showAllowedIpsGenerator = ref(false)
+
+// Computed
+const selectedInterfaceName = computed(() => {
+  if (!formData.value.interface_id) return ''
+  const iface = props.interfaces.find(i => i.id === parseInt(formData.value.interface_id))
+  return iface?.interface_name || ''
+})
+
+const selectedUserEmail = computed(() => {
+  if (!formData.value.user_id) return ''
+  const user = props.users.find(u => u.id === formData.value.user_id)
+  return user?.email || ''
+})
+
+const isFormValid = computed(() => {
+  return formData.value.interface_id &&
+         formData.value.public_key &&
+         formData.value.wg_interface_ip
+})
+
+// Watch for interface changes to suggest next available IP
+watch(() => formData.value.interface_id, async (newInterfaceId) => {
+  if (newInterfaceId) {
+    await suggestNextAvailableIP(parseInt(newInterfaceId))
+  }
+})
+
+// Reset form when modal opens
+watch(() => props.open, (isOpen) => {
+  if (isOpen) {
+    resetForm()
+  }
+})
+
+// Methods
+const resetForm = () => {
+  formData.value = {
+    peer_name: '',
+    peer_type: 'other',
+    interface_id: '',
+    user_id: '',
+    public_key: '',
+    preshared_key: '',
+    wg_interface_ip: '',
+    wg_interface_ipv6: '',
+    allowed_ips: ''
+  }
+  generatedPrivateKey.value = ''
+  formError.value = ''
+}
+
+const selectInterface = (iface: WireguardInterface) => {
+  formData.value.interface_id = iface.id.toString()
+}
+
+const suggestNextAvailableIP = async (interfaceId: number) => {
+  try {
+    // Get interface details and existing peers to calculate next IP
+    const iface = props.interfaces.find(i => i.id === interfaceId)
+    if (!iface?.address) return
+
+    // Parse the interface address to get the network
+    const addressMatch = iface.address.match(/^(\d+\.\d+\.\d+)\.(\d+)\/(\d+)$/)
+    if (!addressMatch) return
+
+    const networkPrefix = addressMatch[1]
+    const interfaceHost = parseInt(addressMatch[2])
+
+    // Fetch existing peers to find used IPs
+    const response = await apiRequest(`/api/v1/interfaces/${interfaceId}/peers`)
+    if (!response.ok) return
+
+    const peers = await response.json()
+    const usedIPs = new Set<number>()
+    usedIPs.add(interfaceHost) // Interface IP is used
+
+    peers.forEach((peer: any) => {
+      if (peer.wg_interface_ip) {
+        const peerMatch = peer.wg_interface_ip.match(/^(\d+\.\d+\.\d+)\.(\d+)/)
+        if (peerMatch && peerMatch[1] === networkPrefix) {
+          usedIPs.add(parseInt(peerMatch[2]))
+        }
+      }
+    })
+
+    // Find next available IP (start from 2, skip interface IP)
+    for (let i = 2; i <= 254; i++) {
+      if (!usedIPs.has(i)) {
+        formData.value.wg_interface_ip = `${networkPrefix}.${i}/32`
+        break
+      }
+    }
+
+    // Also suggest IPv6 if available
+    if (iface.address_ipv6) {
+      const ipv6Match = iface.address_ipv6.match(/^(.+)::(\d+)\/(\d+)$/)
+      if (ipv6Match) {
+        const ipv6Prefix = ipv6Match[1]
+        // Simple increment for IPv6
+        const nextHost = usedIPs.size + 1
+        formData.value.wg_interface_ipv6 = `${ipv6Prefix}::${nextHost}/128`
+      }
+    }
+  } catch (error) {
+    console.error('Failed to suggest IP:', error)
+  }
+}
+
+const generateKeyPair = async () => {
+  try {
+    const response = await apiRequest('/api/v1/wireguard/generate-keypair', {
+      method: 'POST'
+    })
+    if (response.private_key && response.public_key) {
+      formData.value.public_key = response.public_key
+      generatedPrivateKey.value = response.private_key
+    } else {
+      formError.value = 'Failed to generate key pair'
+    }
+  } catch (error) {
+    console.error('Key generation failed:', error)
+    formError.value = 'Failed to generate key pair'
+  }
+}
+
+const generatePresharedKey = async () => {
+  try {
+    const response = await apiRequest('/api/v1/wireguard/generate-psk', {
+      method: 'POST'
+    })
+    if (response.preshared_key) {
+      formData.value.preshared_key = response.preshared_key
+    } else {
+      formError.value = 'Failed to generate preshared key'
+    }
+  } catch (error) {
+    console.error('PSK generation failed:', error)
+    formError.value = 'Failed to generate preshared key'
+  }
+}
+
+const generateAllowedIPs = () => {
+  // Open the generator modal
+  showAllowedIpsGenerator.value = true
+}
+
+const handleAllowedIpsGenerated = (generatedIPs: string) => {
+  formData.value.allowed_ips = generatedIPs
+  showAllowedIpsGenerator.value = false
+}
+
+const handleDialogClose = () => {
+  // Only close the parent dialog if the generator modal is not open
+  if (!showAllowedIpsGenerator.value) {
+    emit('close')
+  }
+}
+
+const copyPrivateKey = async () => {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(generatedPrivateKey.value)
+    } else {
+      // Fallback for HTTP
+      const textArea = document.createElement('textarea')
+      textArea.value = generatedPrivateKey.value
+      textArea.style.position = 'fixed'
+      textArea.style.left = '-999999px'
+      document.body.appendChild(textArea)
+      textArea.focus()
+      textArea.select()
+      document.execCommand('copy')
+      textArea.remove()
+    }
+  } catch (error) {
+    console.error('Copy failed:', error)
+  }
+}
+
+const savePeer = async () => {
+  if (!isFormValid.value) return
+
+  saving.value = true
+  formError.value = ''
+
+  try {
+    // Parse allowed_ips string to array
+    const allowedIpsArray = formData.value.allowed_ips
+      ? formData.value.allowed_ips.split(',').map(ip => ip.trim()).filter(ip => ip)
+      : []
+
+    const peerData = {
+      peer_name: formData.value.peer_name || null,
+      peer_type: formData.value.peer_type,
+      public_key: formData.value.public_key,
+      preshared_key: formData.value.preshared_key || null,
+      wg_interface_ip: formData.value.wg_interface_ip,
+      wg_interface_ipv6: formData.value.wg_interface_ipv6 || null,
+      allowed_ips: allowedIpsArray,
+      user_id: formData.value.user_id || null,
+      tunnel_type: 'full', // Default for simple peer
+      persistent_keepalive: 25,
+      // Store private key encrypted if generated
+      private_key_encrypted: generatedPrivateKey.value || null
+    }
+
+    const response = await apiRequest(
+      `/api/v1/interfaces/${formData.value.interface_id}/peers`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(peerData)
+      }
+    )
+
+    if (response.ok) {
+      emit('created')
+    } else {
+      const errorData = await response.json()
+      formError.value = errorData.error || 'Failed to create peer'
+    }
+  } catch (error) {
+    console.error('Save peer failed:', error)
+    formError.value = 'Failed to create peer'
+  } finally {
+    saving.value = false
+  }
+}
+</script>

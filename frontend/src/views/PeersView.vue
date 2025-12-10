@@ -44,6 +44,18 @@
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
                       <button
+                        @click="openSimpleAddModal"
+                        :class="[
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          'group flex items-center px-4 py-2 text-sm w-full'
+                        ]"
+                      >
+                        <BoltIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" aria-hidden="true" />
+                        Add Simple
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
                         @click="openAddModal"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
@@ -2374,6 +2386,15 @@
     @clear-selection="clearExitPointSelection"
     @bulk-operation-complete="handleExitPointBulkOperationComplete"
   />
+
+  <!-- Simple Add Peer Modal -->
+  <AddSimplePeerModal
+    :open="simpleAddModalOpen"
+    :interfaces="availableInterfacesForSelect"
+    :users="users"
+    @close="simpleAddModalOpen = false"
+    @created="handleSimplePeerCreated"
+  />
 </template>
 
 <script setup lang="ts">
@@ -2411,7 +2432,8 @@ import {
   ClockIcon,
   HeartIcon,
   ArrowPathRoundedSquareIcon,
-  UserGroupIcon
+  UserGroupIcon,
+  BoltIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -2424,6 +2446,7 @@ import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
+import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 import overlayApi from '@/services/overlayApi'
@@ -2513,6 +2536,9 @@ const modalMode = ref<'add' | 'edit'>('add')
 const selectedPeer = ref<Peer | null>(null)
 const saving = ref(false)
 const formError = ref('')
+
+// Simple Add Peer Modal state
+const simpleAddModalOpen = ref(false)
 
 // Config download modal state
 const configDownloadModalOpen = ref(false)
@@ -3541,6 +3567,17 @@ const openAddModalWithTemplate = async () => {
   await loadAllTemplates()
 
   // User workflow: Select template → Interface auto-filled → Complete remaining fields
+}
+
+// Open Simple Add Peer modal
+const openSimpleAddModal = () => {
+  simpleAddModalOpen.value = true
+}
+
+// Handle peer created from Simple Add Modal
+const handleSimplePeerCreated = () => {
+  simpleAddModalOpen.value = false
+  loadPeers()
 }
 
 // Handle VPN Provider config file upload (.conf from Mullvad, NordVPN, etc.)

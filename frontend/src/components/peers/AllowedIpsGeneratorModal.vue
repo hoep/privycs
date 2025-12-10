@@ -1,0 +1,375 @@
+<template>
+  <TransitionRoot as="template" :show="open">
+    <Dialog as="div" class="relative z-[60]" @close="handleClose">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-black bg-opacity-60 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform rounded-lg bg-white dark:bg-gray-900 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+              <div>
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500/10">
+                  <CalculatorIcon class="h-6 w-6 text-indigo-600" aria-hidden="true" />
+                </div>
+                <div class="mt-3 text-center sm:mt-5">
+                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                    Generate Allowed IPs
+                  </DialogTitle>
+                  <div class="mt-2">
+                    <p class="text-sm text-text-secondary">
+                      Calculate Allowed IPs by excluding specific networks from base networks
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-5 sm:mt-6 space-y-5">
+                <!-- Quick Presets -->
+                <div>
+                  <label class="block text-sm font-medium text-text mb-2">Quick Presets</label>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      @click="applyPreset('fullTunnel')"
+                      class="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-600/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
+                    >
+                      Full Tunnel
+                    </button>
+                    <button
+                      type="button"
+                      @click="applyPreset('splitTunnelExcludeLocal')"
+                      class="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+                    >
+                      Split Tunnel (Exclude Local)
+                    </button>
+                    <button
+                      type="button"
+                      @click="applyPreset('splitTunnelComprehensive')"
+                      class="inline-flex items-center rounded-md bg-amber-50 dark:bg-amber-900/30 px-3 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-600/20 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+                    >
+                      Comprehensive Exclusion
+                    </button>
+                    <button
+                      type="button"
+                      @click="applyPreset('serverOnly')"
+                      class="inline-flex items-center rounded-md bg-purple-50 dark:bg-purple-900/30 px-3 py-1.5 text-xs font-medium text-purple-700 dark:text-purple-300 ring-1 ring-inset ring-purple-600/20 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors"
+                    >
+                      Server Network Only
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Allowed IPs (Base) -->
+                <div>
+                  <label for="allowedIPs" class="block text-sm font-medium text-text">
+                    Allowed IPs (Base Networks)
+                  </label>
+                  <div class="mt-1">
+                    <textarea
+                      id="allowedIPs"
+                      v-model="allowedIPs"
+                      rows="2"
+                      class="block w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono bg-white dark:bg-gray-800 focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="0.0.0.0/0, ::/0"
+                    ></textarea>
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">
+                    Networks to include (e.g., 0.0.0.0/0 for all IPv4, ::/0 for all IPv6)
+                  </p>
+                </div>
+
+                <!-- Excluded IPs -->
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label for="excludedIPs" class="block text-sm font-medium text-text">
+                      Excluded IPs (Networks to Exclude)
+                    </label>
+                    <div class="relative">
+                      <button
+                        type="button"
+                        @click="showExclusionMenu = !showExclusionMenu"
+                        class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500"
+                      >
+                        <PlusIcon class="h-4 w-4" />
+                        Add Common Exclusion
+                      </button>
+                      <div
+                        v-if="showExclusionMenu"
+                        class="absolute right-0 z-[9999] mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
+                      >
+                        <div class="py-1">
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('privateNetworks')"
+                            class="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                          >
+                            Private Networks (RFC1918)
+                          </button>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('loopback')"
+                            class="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                          >
+                            Loopback
+                          </button>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('linkLocal')"
+                            class="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                          >
+                            Link-Local
+                          </button>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('multicast')"
+                            class="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                          >
+                            Multicast
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-1">
+                    <textarea
+                      id="excludedIPs"
+                      v-model="excludedIPs"
+                      rows="3"
+                      class="block w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono bg-white dark:bg-gray-800 focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
+                    ></textarea>
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">
+                    Networks to exclude from allowed IPs (e.g., local networks for split tunneling)
+                  </p>
+                </div>
+
+                <!-- Calculate Button -->
+                <div class="flex justify-center">
+                  <button
+                    type="button"
+                    @click="calculate"
+                    class="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 transition-colors"
+                  >
+                    <CalculatorIcon class="h-5 w-5" />
+                    Calculate
+                  </button>
+                </div>
+
+                <!-- Error Message -->
+                <div v-if="error" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                  <div class="flex">
+                    <ExclamationCircleIcon class="h-5 w-5 text-red-400" aria-hidden="true" />
+                    <div class="ml-3">
+                      <p class="text-sm text-red-700 dark:text-red-200">{{ error }}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Result -->
+                <div v-if="result" class="rounded-lg bg-emerald-50 dark:bg-emerald-900/20 p-4 border border-emerald-200 dark:border-emerald-800">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1">
+                      <div class="flex items-center gap-2 mb-2">
+                        <CheckCircleIcon class="h-5 w-5 text-emerald-500" />
+                        <h4 class="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                          Calculated Allowed IPs
+                        </h4>
+                        <span class="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-800 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-200">
+                          {{ networkCount }} networks
+                        </span>
+                      </div>
+                      <div class="mt-2">
+                        <textarea
+                          :value="result"
+                          readonly
+                          rows="4"
+                          class="block w-full rounded-md px-3 py-2 text-emerald-900 dark:text-emerald-100 shadow-sm sm:text-sm font-mono bg-emerald-100 dark:bg-emerald-900/40 border-emerald-300 dark:border-emerald-700 resize-none"
+                        ></textarea>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="mt-6 flex justify-end gap-3">
+                <button
+                  type="button"
+                  @click="handleClose"
+                  class="rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  @click="applyResult"
+                  :disabled="!result"
+                  class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ArrowDownTrayIcon class="h-4 w-4" />
+                  Apply to Allowed IPs
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+</template>
+
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
+import { CalculatorIcon } from '@heroicons/vue/24/solid'
+import {
+  calculateAllowedIPs,
+  COMMON_EXCLUSIONS,
+  DEFAULT_ALLOWED
+} from '@/utils/ipSubnetCalculator'
+
+interface Props {
+  open: boolean
+  initialAllowedIPs?: string
+  tunnelType?: 'full' | 'split'
+  serverNetwork?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  initialAllowedIPs: '',
+  tunnelType: 'full',
+  serverNetwork: ''
+})
+
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'apply', value: string): void
+}>()
+
+// State
+const allowedIPs = ref('')
+const excludedIPs = ref('')
+const result = ref('')
+const error = ref('')
+const networkCount = ref(0)
+const showExclusionMenu = ref(false)
+
+// Watch for modal open to initialize values
+watch(() => props.open, (isOpen) => {
+  if (isOpen) {
+    // Initialize based on tunnel type
+    if (props.tunnelType === 'full') {
+      allowedIPs.value = props.initialAllowedIPs || DEFAULT_ALLOWED.fullTunnel
+      excludedIPs.value = ''
+    } else {
+      // Split tunnel - use server network if provided
+      allowedIPs.value = props.serverNetwork || props.initialAllowedIPs || ''
+      excludedIPs.value = ''
+    }
+    result.value = ''
+    error.value = ''
+    showExclusionMenu.value = false
+  }
+})
+
+// Apply preset configurations
+const applyPreset = (preset: string) => {
+  switch (preset) {
+    case 'fullTunnel':
+      allowedIPs.value = DEFAULT_ALLOWED.fullTunnel
+      excludedIPs.value = ''
+      break
+    case 'splitTunnelExcludeLocal':
+      allowedIPs.value = DEFAULT_ALLOWED.fullTunnel
+      excludedIPs.value = COMMON_EXCLUSIONS.allLocal
+      break
+    case 'splitTunnelComprehensive':
+      allowedIPs.value = DEFAULT_ALLOWED.fullTunnel
+      excludedIPs.value = COMMON_EXCLUSIONS.comprehensive
+      break
+    case 'serverOnly':
+      // For server-only, use the server network if provided, otherwise show placeholder
+      allowedIPs.value = props.serverNetwork || '10.0.0.0/24'
+      excludedIPs.value = ''
+      break
+  }
+  // Auto-calculate after preset
+  calculate()
+}
+
+// Add a common exclusion to the existing exclusions
+const addExclusion = (exclusionKey: keyof typeof COMMON_EXCLUSIONS) => {
+  const exclusion = COMMON_EXCLUSIONS[exclusionKey]
+  if (excludedIPs.value) {
+    // Check if already contains this exclusion
+    const existing = excludedIPs.value.split(',').map(s => s.trim())
+    const toAdd = exclusion.split(',').map(s => s.trim())
+    const unique = toAdd.filter(ip => !existing.includes(ip))
+    if (unique.length > 0) {
+      excludedIPs.value = [...existing, ...unique].join(', ')
+    }
+  } else {
+    excludedIPs.value = exclusion
+  }
+}
+
+// Add exclusion and close menu
+const addExclusionAndClose = (exclusionKey: keyof typeof COMMON_EXCLUSIONS) => {
+  addExclusion(exclusionKey)
+  showExclusionMenu.value = false
+}
+
+// Calculate the allowed IPs
+const calculate = () => {
+  error.value = ''
+  result.value = ''
+  networkCount.value = 0
+
+  if (!allowedIPs.value.trim()) {
+    error.value = 'Please enter allowed IPs'
+    return
+  }
+
+  const calcResult = calculateAllowedIPs(allowedIPs.value, excludedIPs.value)
+
+  if (calcResult.error) {
+    error.value = calcResult.error
+    return
+  }
+
+  result.value = calcResult.result
+  networkCount.value = calcResult.networks.length
+}
+
+// Apply the result to the parent modal
+const applyResult = () => {
+  if (result.value) {
+    emit('apply', result.value)
+  }
+}
+
+// Handle close - emit close event
+const handleClose = () => {
+  emit('close')
+}
+</script>

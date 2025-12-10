@@ -96,14 +96,51 @@
         </div>
       </div>
 
-      <!-- Create Button -->
-      <button
-        @click="openCreateModal"
-        class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
-      >
-        <PlusIcon class="h-5 w-5" />
-        Create Template
-      </button>
+      <!-- Create Button Dropdown -->
+      <Menu as="div" class="relative inline-block text-left">
+        <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
+          <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+          Create Template
+          <ChevronDownIcon class="-mr-1 h-5 w-5" aria-hidden="true" />
+        </MenuButton>
+        <transition
+          enter-active-class="transition ease-out duration-100"
+          enter-from-class="transform opacity-0 scale-95"
+          enter-to-class="transform opacity-100 scale-100"
+          leave-active-class="transition ease-in duration-75"
+          leave-from-class="transform opacity-100 scale-100"
+          leave-to-class="transform opacity-0 scale-95"
+        >
+          <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+            <div class="py-1">
+              <MenuItem v-slot="{ active }">
+                <button
+                  @click="openSimpleCreateModal"
+                  :class="[
+                    active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                    'group flex items-center px-4 py-2 text-sm w-full'
+                  ]"
+                >
+                  <BoltIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" aria-hidden="true" />
+                  Create Simple
+                </button>
+              </MenuItem>
+              <MenuItem v-slot="{ active }">
+                <button
+                  @click="openCreateModal"
+                  :class="[
+                    active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                    'group flex items-center px-4 py-2 text-sm w-full'
+                  ]"
+                >
+                  <PlusIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" aria-hidden="true" />
+                  Create Extended
+                </button>
+              </MenuItem>
+            </div>
+          </MenuItems>
+        </transition>
+      </Menu>
     </div>
 
     <!-- Loading State -->
@@ -345,18 +382,26 @@
       </ul>
     </div>
 
-    <!-- Template Modal -->
+    <!-- Template Modal (Extended) -->
     <PeerTemplateModal
       :is-open="showModal"
       :template="selectedTemplate"
       @close="closeModal"
       @saved="handleTemplateSaved"
     />
+
+    <!-- Simple Template Modal -->
+    <AddSimpleTemplateModal
+      :open="showSimpleModal"
+      @close="showSimpleModal = false"
+      @created="handleSimpleTemplateCreated"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   DocumentDuplicateIcon,
   ShieldCheckIcon,
@@ -366,9 +411,12 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
   PencilIcon,
-  TrashIcon
+  TrashIcon,
+  ChevronDownIcon,
+  BoltIcon
 } from '@heroicons/vue/24/outline'
 import PeerTemplateModal from './PeerTemplateModal.vue'
+import AddSimpleTemplateModal from './AddSimpleTemplateModal.vue'
 import { listPeerTemplates, deletePeerTemplate } from '../../services/peerTemplatesApi'
 import { useToast } from '../../composables/useToast'
 
@@ -380,6 +428,7 @@ const loading = ref(false)
 const viewMode = ref('table')
 const searchQuery = ref('')
 const showModal = ref(false)
+const showSimpleModal = ref(false)
 const selectedTemplate = ref(null)
 
 // Computed
@@ -416,6 +465,15 @@ const loadTemplates = async () => {
 const openCreateModal = () => {
   selectedTemplate.value = null
   showModal.value = true
+}
+
+const openSimpleCreateModal = () => {
+  showSimpleModal.value = true
+}
+
+const handleSimpleTemplateCreated = () => {
+  showSimpleModal.value = false
+  loadTemplates()
 }
 
 const openEditModal = (template) => {
