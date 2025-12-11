@@ -213,13 +213,24 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 
 	// CLIENT CONFIG AllowedIPs LOGIC:
 	// - For router peers: Use server_networks as AllowedIPs (networks behind server)
-	// - For overlay_clients peers: ALWAYS full tunnel (0.0.0.0/0, ::/0) regardless of server_networks
-	//   (server_networks for overlay_clients are VPN exit networks, used for iptables routing only)
+	// - For overlay_clients peers:
+	//   - If server_networks is set: Use as split-tunnel (only these networks through VPN-Exit)
+	//   - If server_networks is empty: Full tunnel (0.0.0.0/0, ::/0)
+	//   - Note: peer_bypass_networks are for SERVER-SIDE routing (IP rules), NOT client AllowedIPs
 	// - For other client peers with server_networks set: Use server_networks (split tunnel)
 	// - For other client peers without server_networks: Use 0.0.0.0/0, ::/0 (full tunnel)
 
 	// Check if this is an overlay_clients interface
 	isOverlayClient := interfaceRole != nil && *interfaceRole == "overlay_clients"
+
+	// For overlay_clients: Read split-tunnel networks from server_networks field (NOT bypass_networks)
+	// bypass_networks = server-side routing (what to route directly, not through VPN-Exit)
+	// server_networks = client-side AllowedIPs (what traffic goes through the tunnel)
+	var overlayClientSplitNetworks string
+	if isOverlayClient && serverNetworks != nil && *serverNetworks != "" {
+		overlayClientSplitNetworks = *serverNetworks
+		log.Printf("[ClientConfig] Overlay client %s using split-tunnel: %s", config.PeerName, overlayClientSplitNetworks)
+	}
 
 	if config.PeerType == "router" {
 		// Router peer: AllowedIPs = server_networks (networks client can reach via this router)
@@ -236,10 +247,17 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	} else if isOverlayClient {
-		// Overlay client peers: ALWAYS full tunnel
-		// server_networks (VPN exit networks) are only for server-side iptables routing
-		// and must NOT affect client AllowedIPs
-		config.AllowedIPs = "0.0.0.0/0, ::/0"
+		// Overlay client peers: Check for split-tunnel configuration
+		if overlayClientSplitNetworks != "" {
+			// Split tunnel: Only specified networks go through VPN-Exit
+			// This allows clients to route only specific traffic (e.g., geo-restricted services)
+			// through the VPN while keeping local/bypass traffic direct
+			config.AllowedIPs = overlayClientSplitNetworks
+			log.Printf("[ClientConfig] Overlay client %s configured for split-tunnel: %s", config.PeerName, overlayClientSplitNetworks)
+		} else {
+			// Full tunnel (default): All traffic through VPN-Exit for maximum anonymity
+			config.AllowedIPs = "0.0.0.0/0, ::/0"
+		}
 	} else {
 		// Regular client peer: Check if server_networks is set (split tunnel vs full tunnel)
 		if serverNetworksFromTable != "" {

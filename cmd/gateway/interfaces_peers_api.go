@@ -404,6 +404,15 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		routingPolicy = req.RoutingPolicy
 	}
 
+	// Handle server_networks for split-tunnel configuration
+	// For overlay_clients: server_networks = client-side AllowedIPs (which networks go through VPN exit)
+	// For other interfaces: server_networks = networks behind server (peer's AllowedIPs)
+	// Note: bypass_networks (separate field) = server-side IP rules for direct routing
+	var serverNetworksValue interface{}
+	if req.ServerNetworks != "" {
+		serverNetworksValue = req.ServerNetworks
+	}
+
 	var peerID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, query,
 		interfaceID,
@@ -413,7 +422,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		privateKeyEncrypted, // Encrypted before calling this function
 		wgInterfaceIP,       // Combined IPv4,IPv6
 		allowedIPsStr,
-		nil, // server_networks DEPRECATED - migrated to peer_bypass_networks table
+		serverNetworksValue, // server_networks for split-tunnel (client AllowedIPs)
 		req.PeerNetworks,
 		req.Endpoint,
 		req.PersistentKeepalive,

@@ -37,6 +37,11 @@ func (w *AggregationWorker) Start() {
 			intervals[0], intervals[1], intervals[2])
 	}
 
+	// Run catch-up aggregations on startup if enabled (async to not delay ticker start)
+	if enabled {
+		go w.runStartupCatchUp()
+	}
+
 	// Calculate time until next aligned tick for each interval
 	delay1min := calculateNextAlignedTick(intervals[0])
 	delay5min := calculateNextAlignedTick(intervals[1])
@@ -171,6 +176,37 @@ func calculateNextMidnight() time.Duration {
 	tomorrow := now.Add(24 * time.Hour)
 	nextMidnight := time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 0, 0, 0, now.Location())
 	return time.Until(nextMidnight)
+}
+
+// runStartupCatchUp runs all aggregation levels on startup to fill any gaps.
+// This prevents data gaps when the gateway was down for any period of time.
+// The aggregation functions are idempotent - they only aggregate data that hasn't been aggregated yet.
+func (w *AggregationWorker) runStartupCatchUp() {
+	log.Println("[AggregationWorker] STARTUP CATCH-UP: Running all aggregation levels to fill any gaps...")
+
+	startTime := time.Now()
+
+	// Run all aggregation levels in order (dependencies: timeseries→1min→5min→hourly→daily)
+	// Each level depends on the previous level having data, so run in sequence
+
+	// Level 1: timeseries → 1min (catches up any raw metrics not yet aggregated)
+	log.Println("[AggregationWorker] CATCH-UP [1/4]: timeseries → 1min")
+	w.runWithPanicRecovery("timeseries→1min (catch-up)", w.runTimeseries1MinAggregations)
+
+	// Level 2: 1min → 5min
+	log.Println("[AggregationWorker] CATCH-UP [2/4]: 1min → 5min")
+	w.runWithPanicRecovery("1min→5min (catch-up)", w.run1Min5MinAggregations)
+
+	// Level 3: 5min → hourly
+	log.Println("[AggregationWorker] CATCH-UP [3/4]: 5min → hourly")
+	w.runWithPanicRecovery("5min→hourly (catch-up)", w.run5MinHourlyAggregations)
+
+	// Level 4: hourly → daily (the most important one - only runs at midnight normally)
+	log.Println("[AggregationWorker] CATCH-UP [4/4]: hourly → daily")
+	w.runWithPanicRecovery("hourly→daily (catch-up)", w.runHourlyDailyAggregations)
+
+	duration := time.Since(startTime)
+	log.Printf("[AggregationWorker] STARTUP CATCH-UP: Completed all aggregation levels in %v", duration.Round(time.Millisecond))
 }
 
 // loadConfigFromDatabase loads the aggregation worker configuration from database.
