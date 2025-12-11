@@ -2155,24 +2155,51 @@
                 <p class="mt-1 text-xs text-text-tertiary">Peer's IPv6 address in the VPN tunnel</p>
               </div>
 
-              <!-- Network Selector - Only shown for Split Tunnel -->
-              <div v-if="formData.tunnel_type === 'split'">
+              <!-- Network Selector - Only shown for routing interfaces with Split Tunnel -->
+              <div v-if="formData.tunnel_type === 'split' && isRoutingInterface">
                 <NetworkSelector
                   v-model:serverNetworks="formData.server_networks"
                   v-model:peerNetworks="formData.peer_networks"
-                  :serverLabel="isOverlayClientInterfaceSelected ? 'Networks Through VPN Exit' : 'Networks Behind Server'"
-                  :peerLabel="isOverlayClientInterfaceSelected ? 'Networks Behind Peer (for routing)' : 'Networks Behind Peer'"
-                  :serverHelpText="isOverlayClientInterfaceSelected
-                    ? 'Only traffic to these networks goes through VPN exit (split-tunnel). Other traffic goes direct or via bypass rules.'
-                    : 'Networks this peer can reach through the server (goes into peer AllowedIPs)'"
-                  :peerHelpText="isOverlayClientInterfaceSelected
-                    ? 'Networks reachable through this peer (for server-side routing)'
-                    : 'Networks reachable through this peer (goes into server AllowedIPs)'"
+                  serverLabel="Networks Behind Server"
+                  peerLabel="Networks Behind Peer"
+                  serverHelpText="Networks this peer can reach through the server (goes into peer AllowedIPs)"
+                  peerHelpText="Networks reachable through this peer (goes into server AllowedIPs)"
                 />
               </div>
 
-              <!-- Full Tunnel Info -->
-              <div v-else class="rounded-md bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
+              <!-- Allowed IPs - For server/standard/overlay_clients with Split Tunnel (not overlay_providers, not routing) -->
+              <div v-if="formData.tunnel_type === 'split' && !isRoutingInterface && !isProviderInterface">
+                <div class="flex items-center justify-between">
+                  <label class="block text-sm font-medium text-text">
+                    {{ isOverlayClientInterfaceSelected ? 'Networks Through VPN' : 'Allowed IPs' }}
+                    <span class="text-xs text-text-tertiary">(Comma-separated)</span>
+                  </label>
+                  <button
+                    type="button"
+                    @click="showAllowedIpsGenerator = true"
+                    class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+                  >
+                    <SparklesIcon class="h-4 w-4" />
+                    Generate
+                  </button>
+                </div>
+                <div class="mt-1">
+                  <input
+                    v-model="formData.allowed_ips"
+                    type="text"
+                    class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    :placeholder="isOverlayClientInterfaceSelected ? '10.0.0.0/8, 192.168.0.0/16' : '10.100.10.50/32, fd00::2/128'"
+                  />
+                </div>
+                <p class="mt-1 text-xs text-text-tertiary">
+                  {{ isOverlayClientInterfaceSelected
+                    ? 'Only traffic to these networks goes through VPN exit (client-side AllowedIPs)'
+                    : 'IP ranges this peer can access through the tunnel' }}
+                </p>
+              </div>
+
+              <!-- Full Tunnel Info - shown for full tunnel mode (and not for overlay_providers) -->
+              <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="rounded-md bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
                 <div class="flex items-start gap-3">
                   <div class="flex-shrink-0">
                     <svg class="h-5 w-5 text-blue-600 dark:text-blue-400" fill="currentColor" viewBox="0 0 20 20">
@@ -2404,6 +2431,15 @@
     @close="simpleAddModalOpen = false"
     @created="handleSimplePeerCreated"
   />
+
+  <!-- Allowed IPs Generator Modal (for Add Manually dialog) -->
+  <AllowedIpsGeneratorModal
+    :open="showAllowedIpsGenerator"
+    :initial-allowed-ips="formData.allowed_ips"
+    :tunnel-type="formData.tunnel_type"
+    @close="showAllowedIpsGenerator = false"
+    @apply="handleAllowedIpsGenerated"
+  />
 </template>
 
 <script setup lang="ts">
@@ -2442,7 +2478,8 @@ import {
   HeartIcon,
   ArrowPathRoundedSquareIcon,
   UserGroupIcon,
-  BoltIcon
+  BoltIcon,
+  SparklesIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -2456,6 +2493,7 @@ import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
+import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 import overlayApi from '@/services/overlayApi'
@@ -2563,6 +2601,9 @@ const routingConfigModalOpen = ref(false)
 const selectedPeerForRouting = ref<Peer | null>(null)
 const overlayProviderInterfaceId = ref<number | null>(null)
 
+// Allowed IPs generator modal state (for Add Manually dialog)
+const showAllowedIpsGenerator = ref(false)
+
 // Endpoint History state
 interface EndpointHistoryEntry {
   id: number
@@ -2626,6 +2667,7 @@ const formData = ref({
   tunnel_type: 'full',
   peer_networks: '',
   server_networks: '',
+  allowed_ips: '',  // For server/standard/overlay_clients split tunnel
   endpoint: '',
   persistent_keepalive: 0,
   preshared_key: '',
@@ -2757,6 +2799,17 @@ const isProviderInterface = computed(() => {
 // Computed: Check if selected interface is overlay_clients (VPN Client Interface with exit routing)
 const isOverlayClientInterfaceSelected = computed(() => {
   return selectedInterfaceForPeer.value?.interface_role === 'overlay_clients'
+})
+
+// Computed: Check if selected interface is routing (site-to-site VPN)
+const isRoutingInterface = computed(() => {
+  return selectedInterfaceForPeer.value?.interface_role === 'routing'
+})
+
+// Computed: Check if selected interface is server/standard (needs Allowed IPs field for split tunnel)
+const isServerOrStandardInterface = computed(() => {
+  const role = selectedInterfaceForPeer.value?.interface_role
+  return role === 'server' || role === 'standard' || !role
 })
 
 // Computed: Map interface names to their roles
@@ -3545,6 +3598,7 @@ const openAddModal = () => {
     tunnel_type: 'full',
     peer_networks: '',
     server_networks: '',
+    allowed_ips: '',  // For server/standard/overlay_clients split tunnel
     endpoint: '',
     persistent_keepalive: 0,
     preshared_key: '',
@@ -3587,6 +3641,12 @@ const openSimpleAddModal = () => {
 const handleSimplePeerCreated = () => {
   simpleAddModalOpen.value = false
   loadPeers()
+}
+
+// Handle allowed IPs generated from the modal
+const handleAllowedIpsGenerated = (generatedIPs: string) => {
+  formData.value.allowed_ips = generatedIPs
+  showAllowedIpsGenerator.value = false
 }
 
 // Handle VPN Provider config file upload (.conf from Mullvad, NordVPN, etc.)
@@ -4129,19 +4189,42 @@ const savePeer = async () => {
 
     // Validate tunnel type specific requirements
     if (formData.value.tunnel_type === 'split') {
-      // For split tunnel, at least one network must be configured
-      if (!formData.value.peer_networks && !formData.value.server_networks) {
-        formError.value = 'For Split Tunnel, at least one network must be configured'
-        saving.value = false
-        return
+      // For routing interfaces: require peer_networks or server_networks
+      // For server/standard/overlay_clients: require allowed_ips
+      // For overlay_providers: no network fields needed
+      if (isRoutingInterface.value) {
+        if (!formData.value.peer_networks && !formData.value.server_networks) {
+          formError.value = 'For Split Tunnel on routing interfaces, at least one network must be configured'
+          saving.value = false
+          return
+        }
+      } else if (!isProviderInterface.value) {
+        // Server/standard/overlay_clients need allowed_ips
+        if (!formData.value.allowed_ips) {
+          formError.value = 'For Split Tunnel, Allowed IPs must be configured'
+          saving.value = false
+          return
+        }
       }
     }
 
-    // Parse allowed_ips from peer_networks for backward compatibility
-    // The backend will use server_networks/peer_networks based on tunnel_type
-    const allowedIps = formData.value.peer_networks
-      ? formData.value.peer_networks.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
-      : []
+    // Parse allowed_ips based on interface type
+    // For routing interfaces: use peer_networks
+    // For server/standard/overlay_clients: use the allowed_ips field
+    let allowedIps: string[] = []
+    if (isRoutingInterface.value) {
+      allowedIps = formData.value.peer_networks
+        ? formData.value.peer_networks.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
+        : []
+    } else if (!isProviderInterface.value && formData.value.tunnel_type === 'split') {
+      // For server/standard/overlay_clients with split tunnel
+      allowedIps = formData.value.allowed_ips
+        ? formData.value.allowed_ips.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
+        : []
+    } else if (formData.value.peer_networks) {
+      // Backward compatibility for other cases
+      allowedIps = formData.value.peer_networks.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
+    }
 
     // Prepare peer data - use optional chaining to handle null/undefined values
     const peerData: any = {

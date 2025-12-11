@@ -188,14 +188,24 @@
                 <div v-if="result" class="rounded-lg bg-emerald-50 dark:bg-emerald-900/20 p-4 border border-emerald-200 dark:border-emerald-800">
                   <div class="flex items-start justify-between">
                     <div class="flex-1">
-                      <div class="flex items-center gap-2 mb-2">
-                        <CheckCircleIcon class="h-5 w-5 text-emerald-500" />
-                        <h4 class="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-                          Calculated Allowed IPs
-                        </h4>
-                        <span class="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-800 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-200">
-                          {{ networkCount }} networks
-                        </span>
+                      <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                          <CheckCircleIcon class="h-5 w-5 text-emerald-500" />
+                          <h4 class="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                            Calculated Allowed IPs
+                          </h4>
+                          <span class="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-800 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-200">
+                            {{ networkCount }} networks
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          @click="copyResult"
+                          class="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 transition-colors"
+                        >
+                          <ClipboardDocumentIcon class="h-4 w-4" />
+                          {{ copySuccess ? 'Copied!' : 'Copy' }}
+                        </button>
                       </div>
                       <div class="mt-2">
                         <textarea
@@ -240,7 +250,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
-import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
+import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import {
   calculateAllowedIPs,
@@ -273,6 +283,7 @@ const result = ref('')
 const error = ref('')
 const networkCount = ref(0)
 const showExclusionMenu = ref(false)
+const copySuccess = ref(false)
 
 // Watch for modal open to initialize values
 watch(() => props.open, (isOpen) => {
@@ -290,7 +301,7 @@ watch(() => props.open, (isOpen) => {
     error.value = ''
     showExclusionMenu.value = false
   }
-})
+}, { immediate: true })
 
 // Apply preset configurations
 const applyPreset = (preset: string) => {
@@ -365,6 +376,34 @@ const calculate = () => {
 const applyResult = () => {
   if (result.value) {
     emit('apply', result.value)
+  }
+}
+
+// Copy result to clipboard
+const copyResult = async () => {
+  if (!result.value) return
+
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(result.value)
+    } else {
+      // Fallback for HTTP (non-secure context)
+      const textArea = document.createElement('textarea')
+      textArea.value = result.value
+      textArea.style.position = 'fixed'
+      textArea.style.left = '-999999px'
+      document.body.appendChild(textArea)
+      textArea.focus()
+      textArea.select()
+      document.execCommand('copy')
+      textArea.remove()
+    }
+    copySuccess.value = true
+    setTimeout(() => {
+      copySuccess.value = false
+    }, 2000)
+  } catch (err) {
+    console.error('Failed to copy:', err)
   }
 }
 

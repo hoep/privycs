@@ -274,11 +274,28 @@
                     </div>
                   </div>
 
-                  <!-- Allowed IPs -->
-                  <div>
+                  <!-- Tunnel Type Selector (only for overlay_clients) -->
+                  <div v-if="isOverlayClientInterface">
+                    <label class="block text-sm font-medium text-text">Tunnel Type</label>
+                    <div class="mt-1 flex gap-4">
+                      <label class="inline-flex items-center">
+                        <input type="radio" v-model="formData.tunnel_type" value="full" class="h-4 w-4 text-primary-600 border-gray-300 focus:ring-primary-500" />
+                        <span class="ml-2 text-sm text-text">Full Tunnel</span>
+                      </label>
+                      <label class="inline-flex items-center">
+                        <input type="radio" v-model="formData.tunnel_type" value="split" class="h-4 w-4 text-primary-600 border-gray-300 focus:ring-primary-500" />
+                        <span class="ml-2 text-sm text-text">Split Tunnel</span>
+                      </label>
+                    </div>
+                    <p class="mt-1 text-xs text-text-tertiary">Full: all traffic through VPN exit. Split: only specified networks.</p>
+                  </div>
+
+                  <!-- Allowed IPs - shown for standard and overlay_clients, NOT for overlay_providers -->
+                  <div v-if="!isOverlayProviderInterface">
                     <div class="flex items-center justify-between">
                       <label class="block text-sm font-medium text-text">
-                        Allowed IPs <span class="text-xs text-text-tertiary">(Comma-separated)</span>
+                        {{ isOverlayClientInterface && formData.tunnel_type === 'split' ? 'Networks Through VPN' : 'Allowed IPs' }}
+                        <span class="text-xs text-text-tertiary">(Comma-separated)</span>
                       </label>
                       <button
                         type="button"
@@ -294,10 +311,14 @@
                         v-model="formData.allowed_ips"
                         type="text"
                         class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                        placeholder="10.100.10.50/32, fd00::2/128"
+                        :placeholder="isOverlayClientInterface && formData.tunnel_type === 'split' ? '10.0.0.0/8, 192.168.0.0/16' : '10.100.10.50/32, fd00::2/128'"
                       />
                     </div>
-                    <p class="mt-1 text-xs text-text-tertiary">IP ranges this peer can access through the tunnel</p>
+                    <p class="mt-1 text-xs text-text-tertiary">
+                      {{ isOverlayClientInterface && formData.tunnel_type === 'split'
+                        ? 'Only traffic to these networks goes through VPN exit (client-side AllowedIPs)'
+                        : 'IP ranges this peer can access through the tunnel' }}
+                    </p>
                   </div>
 
                   <!-- Error Message -->
@@ -360,6 +381,7 @@ interface WireguardInterface {
   interface_name: string
   address?: string
   address_ipv6?: string
+  interface_role?: string
 }
 
 interface User {
@@ -389,7 +411,9 @@ const formData = ref({
   preshared_key: '',
   wg_interface_ip: '',
   wg_interface_ipv6: '',
-  allowed_ips: ''
+  allowed_ips: '',
+  tunnel_type: 'full',
+  server_networks: ''
 })
 
 const saving = ref(false)
@@ -408,6 +432,20 @@ const selectedUserEmail = computed(() => {
   if (!formData.value.user_id) return ''
   const user = props.users.find(u => u.id === formData.value.user_id)
   return user?.email || ''
+})
+
+// Check if selected interface is overlay_clients
+const isOverlayClientInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = props.interfaces.find(i => i.id === parseInt(formData.value.interface_id))
+  return iface?.interface_role === 'overlay_clients'
+})
+
+// Check if selected interface is overlay_providers
+const isOverlayProviderInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = props.interfaces.find(i => i.id === parseInt(formData.value.interface_id))
+  return iface?.interface_role === 'overlay_providers'
 })
 
 const isFormValid = computed(() => {
@@ -441,7 +479,9 @@ const resetForm = () => {
     preshared_key: '',
     wg_interface_ip: '',
     wg_interface_ipv6: '',
-    allowed_ips: ''
+    allowed_ips: '',
+    tunnel_type: 'full',
+    server_networks: ''
   }
   generatedPrivateKey.value = ''
   formError.value = ''
@@ -587,6 +627,10 @@ const savePeer = async () => {
       ? formData.value.allowed_ips.split(',').map(ip => ip.trim()).filter(ip => ip)
       : []
 
+    // For overlay_clients with split tunnel: allowed_ips becomes server_networks (client-side AllowedIPs)
+    // Server-side allowed_ips will be auto-generated from peer IP
+    const isSplitTunnelOverlayClient = isOverlayClientInterface.value && formData.value.tunnel_type === 'split'
+
     const peerData = {
       peer_name: formData.value.peer_name || null,
       peer_type: formData.value.peer_type,
@@ -594,12 +638,15 @@ const savePeer = async () => {
       preshared_key: formData.value.preshared_key || null,
       wg_interface_ip: formData.value.wg_interface_ip,
       wg_interface_ipv6: formData.value.wg_interface_ipv6 || null,
-      allowed_ips: allowedIpsArray,
+      // For split tunnel overlay clients: use peer IP as server-side allowed_ips
+      allowed_ips: isSplitTunnelOverlayClient ? [formData.value.wg_interface_ip] : allowedIpsArray,
       user_id: formData.value.user_id || null,
-      tunnel_type: 'full', // Default for simple peer
+      tunnel_type: formData.value.tunnel_type,
       persistent_keepalive: 25,
       // Store private key encrypted if generated
-      private_key_encrypted: generatedPrivateKey.value || null
+      private_key_encrypted: generatedPrivateKey.value || null,
+      // For overlay_clients split-tunnel: the "Allowed IPs" field value becomes server_networks
+      server_networks: isSplitTunnelOverlayClient ? formData.value.allowed_ips : null
     }
 
     const response = await apiRequest(
