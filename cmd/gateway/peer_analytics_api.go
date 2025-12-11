@@ -55,18 +55,20 @@ type TrafficDataPoint struct {
 
 // PeerStatistics represents individual peer statistics
 type PeerStatistics struct {
-	ID            int       `json:"id"`
-	PeerName      string    `json:"peer_name"`
-	InterfaceName string    `json:"interface_name"`
-	IsConnected   bool      `json:"is_connected"`
-	TransferRx    int64     `json:"transfer_rx"`
-	TransferTx    int64     `json:"transfer_tx"`
-	LastHandshake time.Time `json:"last_handshake"`
+	ID            int        `json:"id"`
+	PeerName      string     `json:"peer_name"`
+	InterfaceName string     `json:"interface_name"`
+	IsConnected   bool       `json:"is_connected"`
+	TransferRx    int64      `json:"transfer_rx"`
+	TransferTx    int64      `json:"transfer_tx"`
+	LastHandshake *time.Time `json:"last_handshake"`
 }
 
 // HandleGetPeerAnalytics retrieves peer analytics data with adaptive table selection
 // GET /api/v1/analytics/peer-metrics?time_range=1h&peer_id=123
 func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request) {
+	log.Printf("[PEER-ANALYTICS] Handler called: %s %s", r.Method, r.URL.String())
+
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
