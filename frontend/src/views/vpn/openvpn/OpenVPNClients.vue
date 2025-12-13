@@ -280,9 +280,30 @@
                 </td>
                 <!-- Actions -->
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                  <!-- Regenerate Certificate Button (only if no certificate) -->
+                  <button
+                    v-if="!client.can_download_config && !client.certificate_revoked"
+                    @click="regenerateCertificate(client)"
+                    :disabled="regeneratingCert"
+                    class="inline-flex items-center text-orange-600 hover:text-orange-900 dark:text-orange-400 dark:hover:text-orange-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title="Generate Certificate"
+                  >
+                    <KeyIcon class="h-4 w-4" />
+                  </button>
+                  <!-- View Config Button -->
+                  <button
+                    v-if="client.can_download_config"
+                    @click="viewConfig(client)"
+                    :disabled="client.certificate_revoked"
+                    class="inline-flex items-center text-teal-600 hover:text-teal-900 dark:text-teal-400 dark:hover:text-teal-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title="View config"
+                  >
+                    <EyeIcon class="h-4 w-4" />
+                  </button>
+                  <!-- Download Config Button -->
                   <button
                     @click="downloadConfig(client)"
-                    :disabled="client.certificate_revoked"
+                    :disabled="client.certificate_revoked || !client.can_download_config"
                     class="inline-flex items-center text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     title="Download config"
                   >
@@ -571,6 +592,35 @@
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Assign client to an existing user</p>
                   </div>
 
+                  <!-- Persistent Tunnel Toggle -->
+                  <div class="flex items-start justify-between p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <div class="flex-1 mr-4">
+                      <label for="persistent-tunnel" class="text-sm font-medium text-gray-900 dark:text-white">
+                        Persistent Tunnel
+                      </label>
+                      <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                        Keeps the VPN connection active when the device goes to sleep (recommended for mobile devices like iPhone/Android).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      @click="formData.persistent_tunnel = !formData.persistent_tunnel"
+                      :class="[
+                        formData.persistent_tunnel ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600',
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                      ]"
+                      role="switch"
+                      :aria-checked="formData.persistent_tunnel"
+                    >
+                      <span
+                        :class="[
+                          formData.persistent_tunnel ? 'translate-x-5' : 'translate-x-0',
+                          'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                        ]"
+                      />
+                    </button>
+                  </div>
+
                   <!-- Static IP Assignment -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -814,6 +864,35 @@
                     </Listbox>
                   </div>
 
+                  <!-- Persistent Tunnel Toggle -->
+                  <div class="flex items-start justify-between p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <div class="flex-1 mr-4">
+                      <label for="edit-persistent-tunnel" class="text-sm font-medium text-gray-900 dark:text-white">
+                        Persistent Tunnel
+                      </label>
+                      <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                        Keeps the VPN connection active when the device goes to sleep (recommended for mobile devices like iPhone/Android).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      @click="editFormData.persistent_tunnel = !editFormData.persistent_tunnel"
+                      :class="[
+                        editFormData.persistent_tunnel ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600',
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                      ]"
+                      role="switch"
+                      :aria-checked="editFormData.persistent_tunnel"
+                    >
+                      <span
+                        :class="[
+                          editFormData.persistent_tunnel ? 'translate-x-5' : 'translate-x-0',
+                          'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                        ]"
+                      />
+                    </button>
+                  </div>
+
                   <!-- Static IP Assignment -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -921,6 +1000,79 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- View Config Modal -->
+    <TransitionRoot appear :show="showConfigModal" as="template">
+      <Dialog as="div" class="relative z-50" @close="closeConfigModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-gray-900/80 backdrop-blur-sm" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 scale-95"
+              enter-to="opacity-100 scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 scale-100"
+              leave-to="opacity-0 scale-95"
+            >
+              <DialogPanel class="w-full max-w-4xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow-2xl transition-all">
+                <!-- Header -->
+                <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <div>
+                    <DialogTitle class="text-lg font-semibold text-gray-900 dark:text-white">
+                      OpenVPN Configuration
+                    </DialogTitle>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      {{ configViewClient?.client_name }}.ovpn
+                    </p>
+                  </div>
+                  <div class="flex items-center space-x-2">
+                    <button
+                      @click="copyConfigToClipboard"
+                      class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors"
+                      :class="configCopied ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'"
+                    >
+                      <ClipboardDocumentCheckIcon v-if="configCopied" class="h-4 w-4 mr-1.5" />
+                      <ClipboardIcon v-else class="h-4 w-4 mr-1.5" />
+                      {{ configCopied ? 'Copied!' : 'Copy' }}
+                    </button>
+                    <button
+                      @click="downloadConfig(configViewClient)"
+                      class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-500 transition-colors"
+                    >
+                      <ArrowDownTrayIcon class="h-4 w-4 mr-1.5" />
+                      Download
+                    </button>
+                    <button
+                      @click="closeConfigModal"
+                      class="p-2 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 transition-colors"
+                    >
+                      <XMarkIcon class="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
+                <!-- Content -->
+                <div class="p-6 max-h-[70vh] overflow-auto">
+                  <pre class="text-xs font-mono bg-gray-900 text-gray-100 p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all">{{ configViewContent }}</pre>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
@@ -955,9 +1107,13 @@ import {
   CheckCircleIcon,
   XCircleIcon,
   NoSymbolIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  KeyIcon,
+  EyeIcon,
+  ClipboardIcon,
+  ClipboardDocumentCheckIcon
 } from '@heroicons/vue/24/outline'
-import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpenVPNClient, deleteOpenVPNClient, downloadOpenVPNClientConfig } from '@/services/openvpnApi'
+import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpenVPNClient, deleteOpenVPNClient, downloadOpenVPNClientConfig, regenerateOpenVPNClientCert } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -977,11 +1133,16 @@ const loadingUsers = ref(false)
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
 const showDeleteModal = ref(false)
+const showConfigModal = ref(false)
 const creating = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
+const regeneratingCert = ref(false)
 const clientToDelete = ref(null)
 const clientToEdit = ref(null)
+const configViewClient = ref(null)
+const configViewContent = ref('')
+const configCopied = ref(false)
 
 // Validation errors
 const clientNameError = ref('')
@@ -1014,7 +1175,8 @@ const formData = ref({
   static_ip: '',
   static_ip_ipv6: '',
   server_networks: '',
-  peer_networks: ''
+  peer_networks: '',
+  persistent_tunnel: true // Default enabled for mobile devices
 })
 
 const editFormData = ref({
@@ -1022,7 +1184,8 @@ const editFormData = ref({
   user_id: '',
   static_ip: '',
   server_networks: '',
-  peer_networks: ''
+  peer_networks: '',
+  persistent_tunnel: true
 })
 
 const stats = ref({
@@ -1467,7 +1630,8 @@ const closeCreateModal = () => {
     static_ip: '',
     static_ip_ipv6: '',
     server_networks: '',
-    peer_networks: ''
+    peer_networks: '',
+    persistent_tunnel: true
   }
 }
 
@@ -1502,6 +1666,7 @@ const submitCreate = async () => {
       user_id: formData.value.user_id || undefined,
       static_ip: formData.value.static_ip || undefined,
       static_ip_ipv6: formData.value.static_ip_ipv6 || undefined,
+      persistent_tunnel: formData.value.persistent_tunnel,
       push_routes: formData.value.server_networks
         ? formData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
         : [],
@@ -1532,7 +1697,8 @@ const openEditModal = async (client) => {
     user_id: client.user_id || '',
     static_ip: client.static_ip || client.assigned_ip || '',
     server_networks: (client.push_routes || []).join(', '),
-    peer_networks: (client.iroutes || []).join(', ')
+    peer_networks: (client.iroutes || []).join(', '),
+    persistent_tunnel: client.persistent_tunnel !== false // Default to true if undefined
   }
   showEditModal.value = true
 }
@@ -1559,6 +1725,7 @@ const submitEdit = async () => {
       client_type: editFormData.value.client_type,
       user_id: editFormData.value.user_id || undefined,
       static_ip: editFormData.value.static_ip || undefined,
+      persistent_tunnel: editFormData.value.persistent_tunnel,
       push_routes: editFormData.value.server_networks
         ? editFormData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
         : [],
@@ -1629,6 +1796,76 @@ const downloadConfig = async (client) => {
   } catch (error) {
     console.error('Failed to download config:', error)
     toast.error('Failed to download config: ' + (error.message || 'Unknown error'))
+  }
+}
+
+// View Config Modal
+const viewConfig = async (client) => {
+  try {
+    configViewClient.value = client
+    configViewContent.value = 'Loading...'
+    configCopied.value = false
+    showConfigModal.value = true
+
+    const config = await downloadOpenVPNClientConfig(client.id)
+    configViewContent.value = config
+  } catch (error) {
+    console.error('Failed to load config:', error)
+    configViewContent.value = 'Error loading configuration: ' + (error.message || 'Unknown error')
+  }
+}
+
+const closeConfigModal = () => {
+  showConfigModal.value = false
+  configViewClient.value = null
+  configViewContent.value = ''
+  configCopied.value = false
+}
+
+const copyConfigToClipboard = async () => {
+  try {
+    // Try modern clipboard API first
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(configViewContent.value)
+    } else {
+      // Fallback for HTTP (development)
+      const textArea = document.createElement('textarea')
+      textArea.value = configViewContent.value
+      textArea.style.position = 'fixed'
+      textArea.style.left = '-999999px'
+      textArea.style.top = '-999999px'
+      document.body.appendChild(textArea)
+      textArea.focus()
+      textArea.select()
+      document.execCommand('copy')
+      textArea.remove()
+    }
+    configCopied.value = true
+    toast.success('Configuration copied to clipboard')
+    setTimeout(() => {
+      configCopied.value = false
+    }, 2000)
+  } catch (error) {
+    console.error('Failed to copy to clipboard:', error)
+    toast.error('Failed to copy to clipboard')
+  }
+}
+
+// Regenerate Certificate
+const regenerateCertificate = async (client) => {
+  try {
+    regeneratingCert.value = true
+    toast.info(`Generating certificate for ${client.client_name}...`)
+
+    await regenerateOpenVPNClientCert(client.id)
+    await loadClients()
+
+    toast.success(`Certificate generated for ${client.client_name}`)
+  } catch (error) {
+    console.error('Failed to regenerate certificate:', error)
+    toast.error('Failed to generate certificate: ' + (error.message || 'Unknown error'))
+  } finally {
+    regeneratingCert.value = false
   }
 }
 

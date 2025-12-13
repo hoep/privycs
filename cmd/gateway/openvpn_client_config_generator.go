@@ -224,6 +224,12 @@ func (g *OpenVPNConfigGenerator) buildConfig(data *ConfigGenerationData) string 
 		sb.WriteString(fmt.Sprintf("keepalive %d %d\n", data.Interface.KeepaliveInterval, data.Interface.KeepaliveTimeout))
 	}
 
+	// Persistent tunnel for mobile clients (prevents disconnect when device sleeps)
+	// ping-restart 0 tells OpenVPN to never restart due to ping timeout
+	if data.Client.PersistentTunnel {
+		sb.WriteString("ping-restart 0\n")
+	}
+
 	// Compression (if configured)
 	if data.Interface.Compress != nil && *data.Interface.Compress != "" {
 		compress := *data.Interface.Compress

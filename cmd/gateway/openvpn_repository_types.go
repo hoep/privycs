@@ -212,6 +212,7 @@ type OVPNClientCCD struct {
 	PushReset           bool     `json:"push_reset"`
 	IfconfigPushNetmask *string  `json:"ifconfig_push_netmask,omitempty"`
 	CCDConfig           *string  `json:"ccd_config,omitempty"`
+	PersistentTunnel    bool     `json:"persistent_tunnel"` // Prevents timeout when device sleeps (mobile clients)
 }
 
 // OVPNClientConnection contains connection state
@@ -268,6 +269,10 @@ type CreateOpenVPNClientRequest struct {
 	CertificateExpiresAt   *time.Time `json:"certificate_expires_at,omitempty"`
 	CertificatePEM         *string    `json:"certificate_pem,omitempty"`
 	PrivateKeyEncrypted    *string    `json:"private_key_encrypted,omitempty"`
+
+	// Persistent tunnel (prevents disconnect when mobile device sleeps)
+	// Default: true for better mobile experience
+	PersistentTunnel bool `json:"persistent_tunnel"`
 
 	// Embedded components
 	OVPNClientNetwork

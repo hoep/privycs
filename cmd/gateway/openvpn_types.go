@@ -217,6 +217,9 @@ type OpenVPNClientResponse struct {
 	PushRoutes     []string `json:"push_routes,omitempty"`
 	IRoutes        []string `json:"iroutes,omitempty"`
 
+	// Connection Options
+	PersistentTunnel bool `json:"persistent_tunnel"` // Prevents timeout when device sleeps (mobile)
+
 	// Connection State (runtime)
 	ConnectedSince   *time.Time `json:"connected_since,omitempty"`
 	RealAddress      string     `json:"real_address,omitempty"`
@@ -249,6 +252,9 @@ type OpenVPNClientCreateRequest struct {
 	AssignedIPIPv6 string   `json:"assigned_ip_ipv6,omitempty"` // Alias for static_ip_ipv6 (backwards compat)
 	PushRoutes     []string `json:"push_routes,omitempty"`
 	IRoutes        []string `json:"iroutes,omitempty"` // Client-side routes
+
+	// Connection Options
+	PersistentTunnel *bool `json:"persistent_tunnel,omitempty"` // Prevents timeout when device sleeps (mobile)
 
 	// Certificate Options
 	CertificateDaysValid int `json:"certificate_days_valid,omitempty"` // Default: use CA setting

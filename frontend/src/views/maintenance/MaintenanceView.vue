@@ -73,30 +73,130 @@
         <div v-show="activeTab === 'aggregation'">
           <!-- Stats Overview Cards -->
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            <!-- Worker Health -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
-              <div class="p-6 h-[150px] flex flex-col justify-between">
-                <div class="flex items-start justify-between">
-                  <div class="flex-1 min-w-0">
-                    <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Worker Health</p>
-                    <p class="mt-3 text-2xl font-bold text-gray-900 dark:text-white capitalize">
-                      {{ workerStatus?.overall_health || 'Unknown' }}
-                    </p>
-                  </div>
-                  <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 rounded-lg" :class="getHealthBadgeClass(workerStatus?.overall_health)">
-                      <CheckCircleIcon v-if="workerStatus?.overall_health === 'healthy'" class="h-7 w-7 text-green-600 dark:text-green-400" />
-                      <ExclamationTriangleIcon v-else-if="workerStatus?.overall_health === 'degraded'" class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
-                      <XCircleIcon v-else class="h-7 w-7 text-red-600 dark:text-red-400" />
+            <!-- Worker Health with Tier Status Popover -->
+            <Popover class="relative">
+              <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 rounded-xl">
+                <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow cursor-pointer">
+                  <div class="p-6 h-[150px] flex flex-col justify-between">
+                    <div class="flex items-start justify-between">
+                      <div class="flex-1 min-w-0">
+                        <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Worker Health</p>
+                        <p class="mt-3 text-2xl font-bold text-gray-900 dark:text-white capitalize">
+                          {{ workerStatus?.overall_health || 'Unknown' }}
+                        </p>
+                      </div>
+                      <div class="flex-shrink-0 ml-4">
+                        <div class="p-2.5 rounded-lg" :class="getHealthBadgeClass(workerStatus?.overall_health)">
+                          <CheckCircleIcon v-if="workerStatus?.overall_health === 'healthy'" class="h-7 w-7 text-green-600 dark:text-green-400" />
+                          <ExclamationTriangleIcon v-else-if="workerStatus?.overall_health === 'degraded'" class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
+                          <XCircleIcon v-else class="h-7 w-7 text-red-600 dark:text-red-400" />
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                        {{ workerStatus?.enabled ? 'Worker running' : 'Worker disabled' }}
+                      </p>
+                      <p v-if="tierWarningsCount > 0" class="text-xs text-yellow-600 dark:text-yellow-400 font-medium">
+                        {{ tierWarningsCount }} tier warning{{ tierWarningsCount > 1 ? 's' : '' }}
+                      </p>
                     </div>
                   </div>
+                  <div class="h-1" :class="getHealthGradientClass(workerStatus?.overall_health)"></div>
                 </div>
-                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {{ workerStatus?.enabled ? 'Worker running' : 'Worker disabled' }}
-                </p>
-              </div>
-              <div class="h-1" :class="getHealthGradientClass(workerStatus?.overall_health)"></div>
-            </div>
+              </PopoverButton>
+
+              <transition
+                enter-active-class="transition duration-200 ease-out"
+                enter-from-class="translate-y-1 opacity-0"
+                enter-to-class="translate-y-0 opacity-100"
+                leave-active-class="transition duration-150 ease-in"
+                leave-from-class="translate-y-0 opacity-100"
+                leave-to-class="translate-y-1 opacity-0"
+              >
+                <PopoverPanel class="absolute left-0 z-50 mt-3 w-96 origin-top-left">
+                  <div class="overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-black/5 dark:ring-white/10">
+                    <!-- Header -->
+                    <div class="bg-gray-50 dark:bg-gray-700/50 px-4 py-3 border-b border-gray-200 dark:border-gray-600">
+                      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Aggregation Tier Status</h3>
+                      <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Worker runs on configured intervals</p>
+                    </div>
+
+                    <!-- Tier List -->
+                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                      <div
+                        v-for="tier in workerStatus?.tier_statuses"
+                        :key="tier.tier_name"
+                        class="px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors"
+                      >
+                        <div class="flex items-start justify-between">
+                          <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                              {{ tier.tier_name }}
+                            </p>
+                            <div class="mt-1 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                              <span>Last: {{ tier.time_since_last_run }}</span>
+                              <span class="text-gray-300 dark:text-gray-600">|</span>
+                              <span>Expected: {{ tier.expected_interval }}</span>
+                            </div>
+                          </div>
+                          <div class="flex-shrink-0 ml-3">
+                            <span
+                              :class="[
+                                'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
+                                tier.status === 'healthy' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' :
+                                tier.status === 'warning' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400' :
+                                tier.status === 'critical' ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' :
+                                'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
+                              ]"
+                            >
+                              <span
+                                :class="[
+                                  'w-1.5 h-1.5 rounded-full mr-1.5',
+                                  tier.status === 'healthy' ? 'bg-green-500' :
+                                  tier.status === 'warning' ? 'bg-yellow-500' :
+                                  tier.status === 'critical' ? 'bg-red-500' :
+                                  'bg-gray-500'
+                                ]"
+                              ></span>
+                              {{ tier.status }}
+                            </span>
+                          </div>
+                        </div>
+                        <!-- Progress bar for data completeness -->
+                        <div v-if="tier.data_completeness_percent !== undefined" class="mt-2">
+                          <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
+                            <span>Data completeness (24h)</span>
+                            <span>{{ Math.min(tier.data_completeness_percent, 100).toFixed(1) }}%</span>
+                          </div>
+                          <div class="h-1.5 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
+                            <div
+                              class="h-full rounded-full transition-all duration-300"
+                              :class="[
+                                tier.data_completeness_percent >= 95 ? 'bg-green-500' :
+                                tier.data_completeness_percent >= 80 ? 'bg-yellow-500' :
+                                'bg-red-500'
+                              ]"
+                              :style="{ width: Math.min(tier.data_completeness_percent, 100) + '%' }"
+                            ></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Footer with recommended action -->
+                    <div v-if="workerStatus?.recommended_action" class="bg-yellow-50 dark:bg-yellow-900/20 px-4 py-3 border-t border-yellow-100 dark:border-yellow-800/30">
+                      <div class="flex items-start gap-2">
+                        <InformationCircleIcon class="h-4 w-4 text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
+                        <p class="text-xs text-yellow-800 dark:text-yellow-300">
+                          {{ workerStatus.recommended_action }}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </PopoverPanel>
+              </transition>
+            </Popover>
 
             <!-- Total Tables -->
             <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
@@ -1103,7 +1203,7 @@ import {
   ArrowDownTrayIcon,
   InformationCircleIcon,
 } from '@heroicons/vue/24/outline'
-import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import {
   getWorkerStatus,
   getAggregationCompleteness,
@@ -1197,6 +1297,11 @@ const totalGapsCount = computed(() => {
   return completeness.value.tables.reduce((sum, t) => {
     return sum + (t.gaps ? t.gaps.length : 0)
   }, 0)
+})
+
+const tierWarningsCount = computed(() => {
+  if (!workerStatus.value?.tier_statuses) return 0
+  return workerStatus.value.tier_statuses.filter(t => t.status === 'warning' || t.status === 'critical').length
 })
 
 const sortedTables = computed(() => {

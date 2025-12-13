@@ -195,11 +195,18 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		assignedIPv6 = req.AssignedIPIPv6
 	}
 
+	// Determine persistent tunnel setting (default: true for mobile-friendly behavior)
+	persistentTunnel := true
+	if req.PersistentTunnel != nil {
+		persistentTunnel = *req.PersistentTunnel
+	}
+
 	// Create initial client entry in DB (without cert)
 	dbReq := &CreateOpenVPNClientRequest{
-		InterfaceID: interfaceID,
-		ClientName:  req.ClientName,
-		ClientType:  clientType,
+		InterfaceID:      interfaceID,
+		ClientName:       req.ClientName,
+		ClientType:       clientType,
+		PersistentTunnel: persistentTunnel,
 		OVPNClientCCD: OVPNClientCCD{
 			PushRoutes: req.PushRoutes,
 			IRoute:     req.IRoutes,
@@ -374,10 +381,17 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		assignedIPv6 = req.AssignedIPIPv6
 	}
 
+	// Determine persistent tunnel setting (keep existing if not specified)
+	persistentTunnel := existing.PersistentTunnel
+	if req.PersistentTunnel != nil {
+		persistentTunnel = *req.PersistentTunnel
+	}
+
 	dbReq := &CreateOpenVPNClientRequest{
-		InterfaceID: existing.InterfaceID,
-		ClientName:  existing.ClientName,
-		ClientType:  clientType,
+		InterfaceID:      existing.InterfaceID,
+		ClientName:       existing.ClientName,
+		ClientType:       clientType,
+		PersistentTunnel: persistentTunnel,
 		OVPNClientCCD: OVPNClientCCD{
 			PushRoutes: req.PushRoutes,
 			IRoute:     req.IRoutes,
@@ -406,6 +420,21 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		log.Printf("ERROR: Failed to update client: %v", err)
 		http.Error(w, "Failed to update client", http.StatusInternalServerError)
+		return
+	}
+
+	// Regenerate .ovpn config file to include updated settings (e.g., persistent_tunnel)
+	configGenerator := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
+	if err := configGenerator.UpdateClientConfigFile(r.Context(), id); err != nil {
+		log.Printf("WARN: Failed to regenerate config file after update: %v", err)
+		// Don't fail the request, config can be regenerated later
+	}
+
+	// Fetch updated client with regenerated config
+	updated, err = repo.GetByID(r.Context(), id)
+	if err != nil {
+		log.Printf("ERROR: Failed to fetch updated client: %v", err)
+		http.Error(w, "Client updated but failed to fetch updated data", http.StatusInternalServerError)
 		return
 	}
 
@@ -603,6 +632,7 @@ func (g *Gateway) HandleDisconnectOpenVPNClient(w http.ResponseWriter, r *http.R
 
 // HandleRegenerateOpenVPNClientCert regenerates a client certificate.
 // POST /api/v1/openvpn/clients/{id}/regenerate-cert
+// This is also used to generate a certificate for clients that don't have one yet.
 func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
@@ -646,22 +676,128 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// Get CA data for certificate generation
+	if iface.CAID == nil {
+		http.Error(w, "Interface has no CA configured", http.StatusBadRequest)
+		return
+	}
+
+	caRepo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	ca, err := caRepo.GetByID(r.Context(), *iface.CAID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA %d: %v", *iface.CAID, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	// Get CA key - check if it's plain PEM or encrypted
+	caKey := ca.CAKeyEncrypted
+	if !strings.HasPrefix(caKey, "-----BEGIN") {
+		decrypted, err := g.agentKeyManager.decryptKey(caKey)
+		if err != nil {
+			log.Printf("ERROR: Failed to decrypt CA key: %v", err)
+			http.Error(w, "Failed to decrypt CA key", http.StatusInternalServerError)
+			return
+		}
+		caKey = decrypted
+	}
+
+	// Send certificate generation request to Agent (SYNCHRONOUS)
 	msg := GatewayMessage{
-		Type:      "openvpn_regenerate_cert",
+		Type:      "openvpn_create_client",
 		AgentID:   iface.AgentID,
 		Timestamp: time.Now(),
 		RequestID: uuid.New().String(),
 		Data: map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 			"client_name":    client.ClientName,
+			"client_type":    client.ClientType,
+			"ca_id":          *iface.CAID,
+			"ca_cert":        ca.CACert,
+			"ca_key":         caKey,
+			"days_valid":     365,
 		},
 	}
 
-	_, _ = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+	log.Printf("INFO: Sending certificate generation request to agent for client %s (regenerate)", client.ClientName)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		log.Printf("ERROR: Agent certificate generation failed: %v", err)
+		http.Error(w, "Certificate generation failed: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 
+	// Process agent response
+	if resp == nil || resp.Data == nil {
+		log.Printf("ERROR: Empty response from agent for certificate generation")
+		http.Error(w, "Empty response from agent", http.StatusInternalServerError)
+		return
+	}
+
+	success, _ := resp.Data["success"].(bool)
+	if !success {
+		errMsg, _ := resp.Data["error"].(string)
+		log.Printf("ERROR: Agent reported failure: %s", errMsg)
+		http.Error(w, "Certificate generation failed: "+errMsg, http.StatusInternalServerError)
+		return
+	}
+
+	// Extract certificate data from agent response
+	result, ok := resp.Data["result"].(map[string]interface{})
+	if !ok {
+		log.Printf("ERROR: Invalid result format from agent")
+		http.Error(w, "Invalid response format from agent", http.StatusInternalServerError)
+		return
+	}
+
+	certPEM, _ := result["certificate_pem"].(string)
+	keyPEM, _ := result["private_key_pem"].(string)
+	serialNumber, _ := result["serial_number"].(string)
+	fingerprint, _ := result["fingerprint"].(string)
+	issuedAtUnix, _ := result["issued_at"].(float64)
+	expiresAtUnix, _ := result["expires_at"].(float64)
+
+	if certPEM == "" || keyPEM == "" {
+		log.Printf("ERROR: Agent returned empty certificate or key")
+		http.Error(w, "Agent returned empty certificate data", http.StatusInternalServerError)
+		return
+	}
+
+	// Update client with certificate data
+	issuedAt := time.Unix(int64(issuedAtUnix), 0)
+	expiresAt := time.Unix(int64(expiresAtUnix), 0)
+
+	certUpdate := &UpdateCertificateRequest{
+		CertificateCN:       client.ClientName,
+		CertificateSerial:   serialNumber,
+		Fingerprint:         fingerprint,
+		IssuedAt:            issuedAt,
+		ExpiresAt:           expiresAt,
+		CertificatePEM:      certPEM,
+		PrivateKeyEncrypted: keyPEM,
+	}
+
+	if err := repo.UpdateCertificate(r.Context(), id, certUpdate); err != nil {
+		log.Printf("ERROR: Failed to update client certificate: %v", err)
+		http.Error(w, "Failed to save certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Regenerate .ovpn config file
+	configGenerator := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
+	if err := configGenerator.UpdateClientConfigFile(r.Context(), id); err != nil {
+		log.Printf("WARN: Failed to regenerate config file: %v", err)
+	}
+
+	// Fetch updated client
+	updated, err := repo.GetByID(r.Context(), id)
+	if err != nil {
+		log.Printf("ERROR: Failed to fetch updated client: %v", err)
+		http.Error(w, "Certificate saved but failed to fetch updated data", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("INFO: Certificate generated successfully for client %s", client.ClientName)
 	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Certificate regenerated successfully",
-	})
+	g.respondJSON(w, convertOpenVPNClientToResponse(*updated))
 }

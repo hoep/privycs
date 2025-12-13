@@ -23,6 +23,7 @@ const openvpnClientSelectQuery = `
 		oc.certificate_pem, oc.private_key_encrypted,
 		oc.assigned_ip, oc.assigned_ip_ipv6,
 		oc.push_routes, oc.iroute, oc.push_reset, oc.ifconfig_push_netmask, oc.ccd_config,
+		COALESCE(oc.persistent_tunnel, true) AS persistent_tunnel,
 		oc.connected_since, oc.real_address, oc.virtual_address, oc.virtual_address_ipv6,
 		oc.bytes_received, oc.bytes_sent, oc.is_connected, oc.last_ref,
 		oc.openvpn_client_id, oc.openvpn_peer_id,

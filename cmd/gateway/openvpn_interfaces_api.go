@@ -683,6 +683,10 @@ func convertOpenVPNInterfaceToResponse(iface OpenVPNInterface) OpenVPNInterfaceR
 }
 
 func convertOpenVPNClientToResponse(client OpenVPNClient) OpenVPNClientResponse {
+	// Check if certificate exists and is not empty
+	hasCertificate := client.CertificatePEM != nil && *client.CertificatePEM != ""
+	canDownload := hasCertificate && !client.CertificateRevoked
+
 	resp := OpenVPNClientResponse{
 		ID:                 client.ID,
 		InterfaceID:        client.InterfaceID,
@@ -692,7 +696,8 @@ func convertOpenVPNClientToResponse(client OpenVPNClient) OpenVPNClientResponse 
 		BytesReceived:      client.BytesReceived,
 		BytesSent:          client.BytesSent,
 		IsConnected:        client.IsConnected,
-		CanDownloadConfig:  !client.CertificateRevoked,
+		PersistentTunnel:   client.PersistentTunnel,
+		CanDownloadConfig:  canDownload,
 		CreatedAt:          client.CreatedAt,
 		UpdatedAt:          client.UpdatedAt,
 	}

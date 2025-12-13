@@ -40,9 +40,10 @@ func (r *OpenVPNClientsRepository) Create(ctx context.Context, req *CreateOpenVP
 			certificate_pem, private_key_encrypted,
 			assigned_ip, assigned_ip_ipv6,
 			push_routes, iroute, push_reset, ifconfig_push_netmask, ccd_config,
+			persistent_tunnel,
 			created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW()
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW(), NOW()
 		)
 		RETURNING id
 	`
@@ -55,6 +56,7 @@ func (r *OpenVPNClientsRepository) Create(ctx context.Context, req *CreateOpenVP
 		req.CertificatePEM, req.PrivateKeyEncrypted,
 		req.AssignedIP, req.AssignedIPIPv6,
 		pq.Array(req.PushRoutes), pq.Array(req.IRoute), req.PushReset, req.IfconfigPushNetmask, req.CCDConfig,
+		req.PersistentTunnel,
 	).Scan(&id)
 
 	if err != nil {
@@ -64,27 +66,24 @@ func (r *OpenVPNClientsRepository) Create(ctx context.Context, req *CreateOpenVP
 	return r.GetByID(ctx, id)
 }
 
-// Update updates an existing OpenVPN client
+// Update updates an existing OpenVPN client (non-certificate fields only)
+// Certificate fields are updated separately via UpdateCertificate
 func (r *OpenVPNClientsRepository) Update(ctx context.Context, id int, req *CreateOpenVPNClientRequest) (*OpenVPNClient, error) {
 	query := `
 		UPDATE openvpn_clients SET
 			client_name = $1, client_type = $2, user_id = $3,
-			certificate_cn = $4, certificate_serial = $5, certificate_fingerprint = $6,
-			certificate_issued_at = $7, certificate_expires_at = $8,
-			certificate_pem = $9, private_key_encrypted = $10,
-			assigned_ip = $11, assigned_ip_ipv6 = $12,
-			push_routes = $13, iroute = $14, push_reset = $15, ifconfig_push_netmask = $16, ccd_config = $17,
+			assigned_ip = $4, assigned_ip_ipv6 = $5,
+			push_routes = $6, iroute = $7, push_reset = $8, ifconfig_push_netmask = $9, ccd_config = $10,
+			persistent_tunnel = $11,
 			updated_at = NOW()
-		WHERE id = $18
+		WHERE id = $12
 	`
 
 	result, err := r.db.ExecContext(ctx, query,
 		req.ClientName, req.ClientType, req.UserID,
-		req.CertificateCN, req.CertificateSerial, req.CertificateFingerprint,
-		req.CertificateIssuedAt, req.CertificateExpiresAt,
-		req.CertificatePEM, req.PrivateKeyEncrypted,
 		req.AssignedIP, req.AssignedIPIPv6,
 		pq.Array(req.PushRoutes), pq.Array(req.IRoute), req.PushReset, req.IfconfigPushNetmask, req.CCDConfig,
+		req.PersistentTunnel,
 		id,
 	)
 
@@ -343,6 +342,7 @@ func (r *OpenVPNClientsRepository) scanClient(row *sql.Row) (*OpenVPNClient, err
 		&client.CertificatePEM, &client.PrivateKeyEncrypted,
 		&client.AssignedIP, &client.AssignedIPIPv6,
 		&pushRoutes, &iroute, &client.PushReset, &client.IfconfigPushNetmask, &client.CCDConfig,
+		&client.PersistentTunnel,
 		&client.ConnectedSince, &client.RealAddress, &client.VirtualAddress, &client.VirtualAddressIPv6,
 		&client.BytesReceived, &client.BytesSent, &client.IsConnected, &client.LastRef,
 		&client.OpenVPNClientID, &client.OpenVPNPeerID,
@@ -385,6 +385,7 @@ func (r *OpenVPNClientsRepository) scanClients(rows *sql.Rows) ([]OpenVPNClient,
 			&client.CertificatePEM, &client.PrivateKeyEncrypted,
 			&client.AssignedIP, &client.AssignedIPIPv6,
 			&pushRoutes, &iroute, &client.PushReset, &client.IfconfigPushNetmask, &client.CCDConfig,
+			&client.PersistentTunnel,
 			&client.ConnectedSince, &client.RealAddress, &client.VirtualAddress, &client.VirtualAddressIPv6,
 			&client.BytesReceived, &client.BytesSent, &client.IsConnected, &client.LastRef,
 			&client.OpenVPNClientID, &client.OpenVPNPeerID,
