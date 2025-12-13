@@ -308,6 +308,7 @@ const userCount = ref(0)
 const interfaceCount = ref(0)
 const peerCount = ref(0)
 const openVPNInterfaceCount = ref(0)
+const openVPNClientCount = ref(0)
 const pkiCount = ref(0)
 const securityAlertsCount = ref(0)
 const activeBansCount = ref(0)
@@ -525,6 +526,21 @@ const loadOpenVPNInterfaceCount = async () => {
   }
 }
 
+// Load OpenVPN client count from API
+const loadOpenVPNClientCount = async () => {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const response = await apiRequest('/api/v1/openvpn/clients')
+    const clients = Array.isArray(response) ? response : (response.clients || [])
+    openVPNClientCount.value = clients.length
+  } catch (error) {
+    console.error('Failed to load OpenVPN client count:', error)
+  }
+}
+
 // Load PKI count from API
 const loadPKICount = async () => {
   if (!authStore.isAuthenticated) {
@@ -621,6 +637,7 @@ const navigationItems = computed(() => [
         name: 'OpenVPN Clients',
         to: '/vpn/openvpn/clients',
         icon: UsersIcon,
+        badge: openVPNClientCount.value > 0 ? openVPNClientCount.value.toString() : null,
       },
       {
         name: 'OpenVPN PKI',
@@ -771,6 +788,7 @@ onMounted(() => {
   loadInterfaceCount()
   loadPeerCount()
   loadOpenVPNInterfaceCount()
+  loadOpenVPNClientCount()
   loadPKICount()
   loadSecurityAlertsCount()
   loadActiveBansCount()
@@ -832,6 +850,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadInterfaceCount()
     loadPeerCount()
     loadOpenVPNInterfaceCount()
+    loadOpenVPNClientCount()
     loadPKICount()
     loadSecurityAlertsCount()
     loadActiveBansCount()
@@ -844,6 +863,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     interfaceCount.value = 0
     peerCount.value = 0
     openVPNInterfaceCount.value = 0
+    openVPNClientCount.value = 0
     pkiCount.value = 0
     securityAlertsCount.value = 0
     activeBansCount.value = 0

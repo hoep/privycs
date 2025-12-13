@@ -1,8 +1,10 @@
 package main
 
 import (
-	"os/exec"
 	"fmt"
+	"net"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -55,6 +57,13 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 		}
 	}
 
+	// DEBUG: Log all received args for troubleshooting server_network issues
+	logger.Info("[DEBUG] Creating OpenVPN interface: %s with args:", interfaceName)
+	if sn, ok := args["server_network"]; ok {
+		logger.Info("[DEBUG] Received server_network = '%v' (type: %T)", sn, sn)
+	} else {
+		logger.Warning("[DEBUG] No server_network in args!")
+	}
 	logger.Info("Creating OpenVPN interface: %s", interfaceName)
 
 	// Validate interface name (alphanumeric + underscore/hyphen only)
@@ -142,20 +151,71 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 
 	// Generate NAT scripts if role is 'server'
 	if interfaceRole == "server" {
-		if err := generateNATScripts(interfaceName); err != nil {
+		serverNetwork, _ := args["server_network"].(string)
+		if serverNetwork == "" {
+			logger.Error("Cannot generate NAT scripts: server_network is required but not provided")
+		} else if err := generateNATScripts(interfaceName, serverNetwork); err != nil {
 			logger.Warning("Failed to generate NAT scripts: %v", err)
 		}
 	}
 
 	logger.Info("OpenVPN interface created: %s", interfaceName)
 
+	// Read PKI files to return to gateway for DB storage
+	result := map[string]interface{}{
+		"interface_name": interfaceName,
+		"config_path":    configPath,
+		"ccd_dir":        ccdDir,
+	}
+
+	// Read CA cert
+	if caCert, err := readFileWithSudo(pkiPaths.CACertPath); err == nil {
+		result["ca_cert"] = string(caCert)
+		logger.Info("CA cert read successfully for interface: %s", interfaceName)
+	} else {
+		logger.Warning("Failed to read CA cert: %v", err)
+	}
+
+	// Read CA key - CRITICAL for client certificate signing!
+	if caKey, err := readFileWithSudo(pkiPaths.CAKeyPath); err == nil {
+		result["ca_key"] = string(caKey)
+		logger.Info("CA key read successfully for interface: %s", interfaceName)
+	} else {
+		logger.Warning("Failed to read CA key: %v", err)
+	}
+
+	// Read TLS Auth key - critical for client configs!
+	if tlsAuthKey, err := readFileWithSudo(pkiPaths.TLSAuthKeyPath); err == nil {
+		result["tls_auth_key"] = string(tlsAuthKey)
+		logger.Info("TLS Auth key read successfully for interface: %s", interfaceName)
+	} else {
+		logger.Warning("Failed to read TLS Auth key: %v", err)
+	}
+
+	// Read DH params
+	if dhParams, err := readFileWithSudo(pkiPaths.DHParamsPath); err == nil {
+		result["dh_params"] = string(dhParams)
+	} else {
+		logger.Warning("Failed to read DH params: %v", err)
+	}
+
+	// Read server cert
+	if serverCert, err := readFileWithSudo(pkiPaths.ServerCertPath); err == nil {
+		result["server_cert"] = string(serverCert)
+	} else {
+		logger.Warning("Failed to read server cert: %v", err)
+	}
+
+	// Read server key (for gateway encryption/storage)
+	if serverKey, err := readFileWithSudo(pkiPaths.ServerKeyPath); err == nil {
+		result["server_key"] = string(serverKey)
+	} else {
+		logger.Warning("Failed to read server key: %v", err)
+	}
+
 	return &CommandResult{
 		Success: true,
-		Result: map[string]interface{}{
-			"interface_name": interfaceName,
-			"config_path":    configPath,
-			"ccd_dir":        ccdDir,
-		},
+		Result:  result,
 	}
 }
 
@@ -745,9 +805,31 @@ func (w *WebSocketAgent) sendOpenVPNActivityEvent(eventType, interfaceName strin
 // NAT SCRIPT GENERATION
 // ============================================================================
 
+// getNetworkFromCIDR extracts network address from gateway CIDR
+// Example: "10.100.120.254/24" -> "10.100.120.0/24"
+// Returns empty string on error - caller MUST handle this
+func getNetworkFromCIDR(cidr string) (string, error) {
+	if cidr == "" {
+		return "", fmt.Errorf("server_network is empty - MUST be provided")
+	}
+	_, ipNet, err := net.ParseCIDR(cidr)
+	if err != nil {
+		return "", fmt.Errorf("invalid CIDR %s: %v", cidr, err)
+	}
+	ones, _ := ipNet.Mask.Size()
+	return fmt.Sprintf("%s/%d", ipNet.IP.String(), ones), nil
+}
+
 // generateNATScripts creates NAT up/down scripts for server role
-func generateNATScripts(interfaceName string) error {
+func generateNATScripts(interfaceName string, serverNetwork string) error {
 	scriptsDir := "/etc/openvpn/scripts"
+
+	// Get the actual network CIDR from the gateway IP/CIDR
+	networkCIDR, err := getNetworkFromCIDR(serverNetwork)
+	if err != nil {
+		return fmt.Errorf("cannot generate NAT scripts: %v", err)
+	}
+	logger.Info("Generating NAT scripts for interface %s with network %s", interfaceName, networkCIDR)
 
 	// Create scripts directory with sudo
 	cmd := execCommand("sudo", "mkdir", "-p", scriptsDir)
@@ -764,49 +846,51 @@ func generateNATScripts(interfaceName string) error {
 		}
 	}
 
-	// NAT UP script
+	// NAT UP script - uses dynamic network CIDR
 	natUpScript := fmt.Sprintf(`#!/bin/bash
 # OpenVPN NAT UP script for %s
 # Generated by Privycs Agent
+# Network: %s
 
 # Enable IP forwarding
 echo 1 > /proc/sys/net/ipv4/ip_forward
 
 # Add NAT rule for Internet access
-iptables -t nat -A POSTROUTING -s 10.8.0.0/24 -o %s -j MASQUERADE
+iptables -t nat -A POSTROUTING -s %s -o %s -j MASQUERADE
 
-# Allow forwarding
-iptables -A FORWARD -i tun0 -o %s -j ACCEPT
-iptables -A FORWARD -i %s -o tun0 -m state --state RELATED,ESTABLISHED -j ACCEPT
+# Allow forwarding for tun interface
+iptables -A FORWARD -i tun+ -o %s -j ACCEPT
+iptables -A FORWARD -i %s -o tun+ -m state --state RELATED,ESTABLISHED -j ACCEPT
 
 exit 0
-`, interfaceName, defaultIface, defaultIface, defaultIface)
+`, interfaceName, networkCIDR, networkCIDR, defaultIface, defaultIface, defaultIface)
 
-	// NAT DOWN script
+	// NAT DOWN script - uses dynamic network CIDR
 	natDownScript := fmt.Sprintf(`#!/bin/bash
 # OpenVPN NAT DOWN script for %s
 # Generated by Privycs Agent
+# Network: %s
 
 # Remove NAT rule
-iptables -t nat -D POSTROUTING -s 10.8.0.0/24 -o %s -j MASQUERADE 2>/dev/null || true
+iptables -t nat -D POSTROUTING -s %s -o %s -j MASQUERADE 2>/dev/null || true
 
 # Remove forwarding rules
-iptables -D FORWARD -i tun0 -o %s -j ACCEPT 2>/dev/null || true
-iptables -D FORWARD -i %s -o tun0 -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
+iptables -D FORWARD -i tun+ -o %s -j ACCEPT 2>/dev/null || true
+iptables -D FORWARD -i %s -o tun+ -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
 
 exit 0
-`, interfaceName, defaultIface, defaultIface, defaultIface)
+`, interfaceName, networkCIDR, networkCIDR, defaultIface, defaultIface, defaultIface)
 
-	// Write NAT UP script
-	natUpPath := filepath.Join(scriptsDir, "nat-up.sh")
+	// Write NAT UP script (interface-specific filename)
+	natUpPath := filepath.Join(scriptsDir, fmt.Sprintf("%s-nat-up.sh", interfaceName))
 	cmd = execCommand("bash", "-c", fmt.Sprintf("sudo tee %s > /dev/null", natUpPath))
 	cmd.Stdin = strings.NewReader(natUpScript)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to write nat-up script: %v", err)
 	}
 
-	// Write NAT DOWN script
-	natDownPath := filepath.Join(scriptsDir, "nat-down.sh")
+	// Write NAT DOWN script (interface-specific filename)
+	natDownPath := filepath.Join(scriptsDir, fmt.Sprintf("%s-nat-down.sh", interfaceName))
 	cmd = execCommand("bash", "-c", fmt.Sprintf("sudo tee %s > /dev/null", natDownPath))
 	cmd.Stdin = strings.NewReader(natDownScript)
 	if err := cmd.Run(); err != nil {
@@ -899,4 +983,150 @@ func validateOpenVPNRoleMode(role, mode string, args map[string]interface{}) err
 	}
 
 	return nil
+}
+
+// ============================================================================
+// PKI DATA IMPORT - Read existing PKI files from filesystem
+// ============================================================================
+
+// getOpenVPNPKIDataCommand reads existing PKI data from filesystem for import
+// This allows importing interfaces that were created before database sync was working
+func (w *WebSocketAgent) getOpenVPNPKIDataCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("Reading PKI data for interface: %s", interfaceName)
+
+	// PKI directory path
+	pkiDir := filepath.Join("/etc/openvpn/pki", interfaceName)
+
+	// Check if PKI directory exists
+	if _, err := os.Stat(pkiDir); os.IsNotExist(err) {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("PKI directory not found: %s", pkiDir),
+		}
+	}
+
+	result := make(map[string]interface{})
+	result["interface_name"] = interfaceName
+
+	// Read CA certificate
+	caCertPath := filepath.Join(pkiDir, "ca.crt")
+	if caCert, err := os.ReadFile(caCertPath); err == nil {
+		result["ca_cert"] = string(caCert)
+		logger.Info("Read CA certificate from %s", caCertPath)
+	} else {
+		logger.Warning("Failed to read CA certificate: %v", err)
+	}
+
+	// Read CA key (requires sudo)
+	caKeyPath := filepath.Join(pkiDir, "ca.key")
+	if caKey, err := readFileWithSudo(caKeyPath); err == nil {
+		result["ca_key"] = caKey
+		logger.Info("Read CA key from %s", caKeyPath)
+	} else {
+		logger.Warning("Failed to read CA key: %v", err)
+	}
+
+	// Read server certificate
+	serverCertPath := filepath.Join(pkiDir, "server.crt")
+	if serverCert, err := os.ReadFile(serverCertPath); err == nil {
+		result["server_cert"] = string(serverCert)
+		logger.Info("Read server certificate from %s", serverCertPath)
+	} else {
+		logger.Warning("Failed to read server certificate: %v", err)
+	}
+
+	// Read server key (requires sudo)
+	serverKeyPath := filepath.Join(pkiDir, "server.key")
+	if serverKey, err := readFileWithSudo(serverKeyPath); err == nil {
+		result["server_key"] = serverKey
+		logger.Info("Read server key from %s", serverKeyPath)
+	} else {
+		logger.Warning("Failed to read server key: %v", err)
+	}
+
+	// Read DH parameters
+	dhPath := filepath.Join(pkiDir, "dh.pem")
+	if dh, err := os.ReadFile(dhPath); err == nil {
+		result["dh_params"] = string(dh)
+		logger.Info("Read DH parameters from %s", dhPath)
+	} else {
+		logger.Warning("Failed to read DH parameters: %v", err)
+	}
+
+	// Read TLS auth key
+	taKeyPath := filepath.Join(pkiDir, "ta.key")
+	if taKey, err := readFileWithSudo(taKeyPath); err == nil {
+		result["tls_auth_key"] = taKey
+		logger.Info("Read TLS auth key from %s", taKeyPath)
+	} else {
+		logger.Warning("Failed to read TLS auth key: %v", err)
+	}
+
+	// Read server config to extract settings
+	configPath := filepath.Join("/etc/openvpn/server", interfaceName+".conf")
+	if configData, err := os.ReadFile(configPath); err == nil {
+		config := string(configData)
+		result["config_file"] = config
+
+		// Parse config for network info
+		for _, line := range strings.Split(config, "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "server ") {
+				parts := strings.Fields(line)
+				if len(parts) >= 3 {
+					result["server_network"] = parts[1] + "/24" // Convert to CIDR
+				}
+			}
+			if strings.HasPrefix(line, "port ") {
+				parts := strings.Fields(line)
+				if len(parts) >= 2 {
+					if port, err := strconv.Atoi(parts[1]); err == nil {
+						result["listen_port"] = port
+					}
+				}
+			}
+			if strings.HasPrefix(line, "proto ") {
+				parts := strings.Fields(line)
+				if len(parts) >= 2 {
+					result["protocol"] = parts[1]
+				}
+			}
+			if strings.HasPrefix(line, "cipher ") {
+				parts := strings.Fields(line)
+				if len(parts) >= 2 {
+					result["cipher"] = parts[1]
+				}
+			}
+		}
+		logger.Info("Read and parsed config from %s", configPath)
+	} else {
+		logger.Warning("Failed to read config file: %v", err)
+	}
+
+	// Check systemd service status
+	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
+	cmd := execCommand("systemctl", "is-enabled", serviceName)
+	if output, err := cmd.Output(); err == nil {
+		result["systemd_enabled"] = strings.TrimSpace(string(output)) == "enabled"
+	}
+
+	cmd = execCommand("systemctl", "is-active", serviceName)
+	if output, err := cmd.Output(); err == nil {
+		result["is_running"] = strings.TrimSpace(string(output)) == "active"
+	}
+
+	logger.Info("Successfully read PKI data for interface %s", interfaceName)
+
+	return &CommandResult{
+		Success: true,
+		Result:  result,
+	}
 }

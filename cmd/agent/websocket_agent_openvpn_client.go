@@ -93,9 +93,9 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 		}
 	}
 
-	// Generate client key
+	// Generate client key (use WithoutSudo since we're working in temp dir owned by agent)
 	clientKeyPath := filepath.Join(tmpDir, "client.key")
-	cmd := execCommand("openssl", "genrsa", "-out", clientKeyPath, "2048")
+	cmd := execCommandWithoutSudo("openssl", "genrsa", "-out", clientKeyPath, "2048")
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -103,9 +103,9 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 		}
 	}
 
-	// Generate CSR
+	// Generate CSR (use WithoutSudo for temp dir operations)
 	csrPath := filepath.Join(tmpDir, "client.csr")
-	cmd = execCommand("openssl", "req", "-new", "-key", clientKeyPath,
+	cmd = execCommandWithoutSudo("openssl", "req", "-new", "-key", clientKeyPath,
 		"-out", csrPath, "-subj", fmt.Sprintf("/CN=%s", clientName))
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
@@ -114,9 +114,9 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 		}
 	}
 
-	// Sign with CA
+	// Sign with CA (use WithoutSudo for temp dir operations)
 	clientCertPath := filepath.Join(tmpDir, "client.crt")
-	cmd = execCommand("openssl", "x509", "-req", "-in", csrPath,
+	cmd = execCommandWithoutSudo("openssl", "x509", "-req", "-in", csrPath,
 		"-CA", caCertPath, "-CAkey", caKeyPath,
 		"-CAcreateserial", "-out", clientCertPath,
 		"-days", strconv.Itoa(daysValid))
@@ -434,9 +434,188 @@ func (w *WebSocketAgent) disconnectOpenVPNClientCommand(args map[string]interfac
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"interface_name": interfaceName,
-			"common_name":    commonName,
+			"interface_name":  interfaceName,
+			"common_name":     commonName,
 			"disconnected_at": time.Now().Unix(),
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.2.5: Delete OpenVPN Client (Complete Removal)
+// ============================================================================
+
+// deleteOpenVPNClientCommand deletes a client completely (revoke cert + remove CCD)
+// All file operations use sudo since /etc/openvpn requires root privileges
+func (w *WebSocketAgent) deleteOpenVPNClientCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	clientName, _ := args["client_name"].(string)
+
+	if interfaceName == "" || clientName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name and client_name are required",
+		}
+	}
+
+	logger.Info("Deleting client %s from interface %s", clientName, interfaceName)
+
+	// Helper to remove file with sudo
+	removeWithSudo := func(path string) error {
+		cmd := execCommand("sudo", "rm", "-f", path)
+		return cmd.Run()
+	}
+
+	// Remove CCD file if it exists
+	ccdPath := filepath.Join("/etc/openvpn/server", interfaceName, "ccd", clientName)
+	if err := removeWithSudo(ccdPath); err != nil {
+		logger.Warning("Failed to remove CCD file %s: %v", ccdPath, err)
+	} else {
+		logger.Info("Removed CCD file: %s", ccdPath)
+	}
+
+	// Remove client config file if it exists
+	clientConfPath := filepath.Join("/etc/openvpn/clients", interfaceName, clientName+".ovpn")
+	if err := removeWithSudo(clientConfPath); err != nil {
+		logger.Warning("Failed to remove client config %s: %v", clientConfPath, err)
+	} else {
+		logger.Info("Removed client config: %s", clientConfPath)
+	}
+
+	// Remove client certificate and key from PKI if they exist
+	pkiDir := filepath.Join("/etc/openvpn/pki", interfaceName)
+	clientCertPath := filepath.Join(pkiDir, "issued", clientName+".crt")
+	clientKeyPath := filepath.Join(pkiDir, "private", clientName+".key")
+	clientReqPath := filepath.Join(pkiDir, "reqs", clientName+".req")
+
+	for _, path := range []string{clientCertPath, clientKeyPath, clientReqPath} {
+		if err := removeWithSudo(path); err != nil {
+			logger.Warning("Failed to remove %s: %v", path, err)
+		} else {
+			logger.Info("Removed: %s", path)
+		}
+	}
+
+	logger.Info("Client %s deleted from interface %s", clientName, interfaceName)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"client_name":    clientName,
+			"deleted_at":     time.Now().Unix(),
+		},
+	}
+}
+
+// ============================================================================
+// TODO-4.2.6: Regenerate OpenVPN Client Certificate
+// ============================================================================
+
+// regenerateOpenVPNClientCertCommand regenerates a client certificate
+func (w *WebSocketAgent) regenerateOpenVPNClientCertCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	clientName, _ := args["client_name"].(string)
+	caCert, _ := args["ca_cert"].(string)
+	caKey, _ := args["ca_key"].(string)
+	validityDays := 3650 // 10 years default
+
+	if days, ok := args["validity_days"].(float64); ok {
+		validityDays = int(days)
+	}
+
+	if interfaceName == "" || clientName == "" || caCert == "" || caKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name, client_name, ca_cert, and ca_key are required",
+		}
+	}
+
+	logger.Info("Regenerating certificate for client %s on interface %s", clientName, interfaceName)
+
+	// Use the existing generateOpenVPNClientCertCommand logic
+	return w.generateOpenVPNClientCertCommand(map[string]interface{}{
+		"interface_name": interfaceName,
+		"client_name":    clientName,
+		"ca_cert":        caCert,
+		"ca_key":         caKey,
+		"validity_days":  float64(validityDays),
+	})
+}
+
+// ============================================================================
+// TODO-4.2.7: Update OpenVPN CRL
+// ============================================================================
+
+// updateOpenVPNCRLCommand updates the CRL file for an interface
+// All file operations use sudo since /etc/openvpn requires root privileges
+func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	crlPEM, _ := args["crl_pem"].(string)
+
+	if interfaceName == "" || crlPEM == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name and crl_pem are required",
+		}
+	}
+
+	logger.Info("Updating CRL for interface %s", interfaceName)
+
+	// Write CRL to interface directory
+	crlPath := filepath.Join("/etc/openvpn/server", interfaceName, "crl.pem")
+
+	// Ensure directory exists with sudo
+	crlDir := filepath.Dir(crlPath)
+	cmd := execCommand("sudo", "mkdir", "-p", crlDir)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create CRL directory: %v", err),
+		}
+	}
+
+	// Write CRL file with sudo (via temp file)
+	tmpFile, err := os.CreateTemp("", "crl-*.pem")
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to create temp file: %v", err),
+		}
+	}
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
+
+	if _, err := tmpFile.WriteString(crlPEM); err != nil {
+		tmpFile.Close()
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write CRL to temp: %v", err),
+		}
+	}
+	tmpFile.Close()
+
+	// Move with sudo
+	cmd = execCommand("sudo", "mv", tmpPath, crlPath)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to install CRL: %v, output: %s", err, string(output)),
+		}
+	}
+
+	// Set permissions with sudo
+	cmd = execCommand("sudo", "chmod", "644", crlPath)
+	cmd.Run()
+
+	logger.Info("CRL updated for interface %s at %s", interfaceName, crlPath)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"crl_path":       crlPath,
+			"updated_at":     time.Now().Unix(),
 		},
 	}
 }

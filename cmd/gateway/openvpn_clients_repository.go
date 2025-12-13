@@ -114,6 +114,22 @@ func (r *OpenVPNClientsRepository) Delete(ctx context.Context, id int) error {
 	return nil
 }
 
+// SetPendingDeletion marks a client as pending deletion
+func (r *OpenVPNClientsRepository) SetPendingDeletion(ctx context.Context, id int, pending bool) error {
+	result, err := r.db.ExecContext(ctx,
+		`UPDATE openvpn_clients SET pending_deletion = $1, updated_at = NOW() WHERE id = $2`,
+		pending, id)
+	if err != nil {
+		return fmt.Errorf("failed to update pending_deletion: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("OpenVPN client not found: %d", id)
+	}
+	return nil
+}
+
 // RevokeClient revokes a client's certificate
 func (r *OpenVPNClientsRepository) RevokeClient(ctx context.Context, id int, reason string) error {
 	query := `
@@ -191,7 +207,9 @@ func (r *OpenVPNClientsRepository) UpdateCertificate(ctx context.Context, id int
 func (r *OpenVPNClientsRepository) UpdateConnectionStatus(ctx context.Context, id int, status *ConnectionStatusUpdate) error {
 	query := `
 		UPDATE openvpn_clients SET
-			is_connected = $1, real_address = $2, virtual_address = $3,
+			is_connected = $1,
+			real_address = NULLIF($2, '')::inet,
+			virtual_address = NULLIF($3, '')::inet,
 			bytes_received = $4, bytes_sent = $5, connected_since = $6,
 			last_ref = NOW(), updated_at = NOW()
 		WHERE id = $7
@@ -215,7 +233,9 @@ func (r *OpenVPNClientsRepository) UpdateConnectionStatus(ctx context.Context, i
 func (r *OpenVPNClientsRepository) UpdateConnectionStatusByCommonName(ctx context.Context, interfaceID int, commonName string, status *ConnectionStatusUpdate) error {
 	query := `
 		UPDATE openvpn_clients SET
-			is_connected = $1, real_address = $2, virtual_address = $3,
+			is_connected = $1,
+			real_address = NULLIF($2, '')::inet,
+			virtual_address = NULLIF($3, '')::inet,
 			bytes_received = $4, bytes_sent = $5, connected_since = $6,
 			last_ref = NOW(), updated_at = NOW()
 		WHERE interface_id = $7 AND certificate_cn = $8
@@ -231,6 +251,36 @@ func (r *OpenVPNClientsRepository) UpdateConnectionStatusByCommonName(ctx contex
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
 		return fmt.Errorf("client with CN %s not found on interface %d", commonName, interfaceID)
+	}
+	return nil
+}
+
+// UpdateConnectionStatusByCommonNameAllInterfaces updates connection status for a client
+// across all interfaces belonging to a specific agent (used when interface_name is unknown)
+func (r *OpenVPNClientsRepository) UpdateConnectionStatusByCommonNameAllInterfaces(ctx context.Context, agentID string, commonName string, status *ConnectionStatusUpdate) error {
+	query := `
+		UPDATE openvpn_clients c SET
+			is_connected = $1,
+			real_address = NULLIF($2, '')::inet,
+			virtual_address = NULLIF($3, '')::inet,
+			bytes_received = $4, bytes_sent = $5, connected_since = $6,
+			last_ref = NOW(), updated_at = NOW()
+		FROM openvpn_interfaces i
+		WHERE c.interface_id = i.id
+			AND i.agent_id = $7
+			AND (c.certificate_cn = $8 OR c.client_name = $8)
+	`
+
+	result, err := r.db.ExecContext(ctx, query,
+		status.IsConnected, status.RealAddress, status.VirtualAddress,
+		status.BytesReceived, status.BytesSent, status.ConnectedSince, agentID, commonName)
+	if err != nil {
+		return fmt.Errorf("failed to update connection status by CN (all interfaces): %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("client with CN/name %s not found for agent %s", commonName, agentID)
 	}
 	return nil
 }
@@ -298,6 +348,7 @@ func (r *OpenVPNClientsRepository) scanClient(row *sql.Row) (*OpenVPNClient, err
 		&client.OpenVPNClientID, &client.OpenVPNPeerID,
 		&client.CreatedAt, &client.UpdatedAt,
 		&client.InterfaceName, &client.AgentID, &client.UserEmail,
+		&client.PendingDeletion,
 	)
 
 	if err == sql.ErrNoRows {
@@ -339,6 +390,7 @@ func (r *OpenVPNClientsRepository) scanClients(rows *sql.Rows) ([]OpenVPNClient,
 			&client.OpenVPNClientID, &client.OpenVPNPeerID,
 			&client.CreatedAt, &client.UpdatedAt,
 			&client.InterfaceName, &client.AgentID, &client.UserEmail,
+			&client.PendingDeletion,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan client row: %w", err)

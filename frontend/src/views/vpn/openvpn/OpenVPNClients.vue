@@ -9,9 +9,7 @@
               to="/vpn"
               class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
             >
-              <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-              </svg>
+              <ArrowLeftIcon class="h-5 w-5 text-gray-400" />
             </router-link>
             <div class="flex items-center space-x-3">
               <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
@@ -28,6 +26,10 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+              <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span>Live</span>
+            </div>
             <span class="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-900/30 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-700/10">
               OpenVPN
             </span>
@@ -46,65 +48,115 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Clients</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.total }}</p>
-            </div>
-            <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Clients</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Connected</p>
-              <p class="mt-2 text-3xl font-bold text-green-600 dark:text-green-400">{{ stats.connected }}</p>
-            </div>
-            <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected</p>
+                <p class="mt-3 text-4xl font-bold text-green-600 dark:text-green-400 tabular-nums leading-tight">{{ stats.connected }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Disconnected</p>
-              <p class="mt-2 text-3xl font-bold text-gray-600 dark:text-gray-400">{{ stats.disconnected }}</p>
-            </div>
-            <div class="p-2.5 bg-gray-100 dark:bg-gray-700 rounded-lg">
-              <svg class="h-7 w-7 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Disconnected</p>
+                <p class="mt-3 text-4xl font-bold text-gray-600 dark:text-gray-400 tabular-nums leading-tight">{{ stats.disconnected }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-gray-100 dark:bg-gray-700 rounded-lg">
+                  <XCircleIcon class="h-7 w-7 text-gray-600 dark:text-gray-400" />
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-gray-400 to-gray-500"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Revoked</p>
-              <p class="mt-2 text-3xl font-bold text-red-600 dark:text-red-400">{{ stats.revoked }}</p>
-            </div>
-            <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Revoked</p>
+                <p class="mt-3 text-4xl font-bold text-red-600 dark:text-red-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                  <NoSymbolIcon class="h-7 w-7 text-red-600 dark:text-red-400" />
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
         </div>
       </div>
 
-      <!-- Clients List -->
+      <!-- Clients Table -->
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Clients</h2>
+        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">OpenVPN Clients</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ sortedClients.length }} client(s) total</p>
+            </div>
+            <div class="flex items-center space-x-4">
+              <!-- Pagination -->
+              <div v-if="totalPages > 1" class="flex items-center space-x-2">
+                <button
+                  @click="currentPage = Math.max(1, currentPage - 1)"
+                  :disabled="currentPage === 1"
+                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronLeftIcon class="h-5 w-5" />
+                </button>
+                <span class="text-sm text-gray-600 dark:text-gray-400">
+                  Page {{ currentPage }} of {{ totalPages }}
+                </span>
+                <button
+                  @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                  :disabled="currentPage === totalPages"
+                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronRightIcon class="h-5 w-5" />
+                </button>
+              </div>
+              <!-- Refresh -->
+              <button
+                @click="loadClients"
+                :disabled="loading"
+                class="inline-flex items-center px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+              >
+                <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
+                Refresh
+              </button>
+            </div>
+          </div>
         </div>
 
         <div v-if="loading" class="p-12 text-center">
@@ -116,67 +168,153 @@
           <UsersIcon class="mx-auto h-12 w-12 text-gray-400" />
           <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No clients</h3>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">OpenVPN clients will appear here once created on an interface.</p>
+          <button
+            @click="openCreateModal"
+            class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
+          >
+            <PlusIcon class="-ml-0.5 h-5 w-5" />
+            Create Client
+          </button>
         </div>
 
         <div v-else class="overflow-x-auto">
           <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead class="bg-gray-50 dark:bg-gray-900/50">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Client Name</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Interface</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connection</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('client_name')" class="group inline-flex">
+                    Client Name
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'client_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'client_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('interface_id')" class="group inline-flex">
+                    Interface
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_id' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_id' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  IP Address
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Endpoint
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('is_connected')" class="group inline-flex">
+                    Status
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Certificate
+                </th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-              <tr v-for="client in clients" :key="client.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+              <tr v-for="client in paginatedClients" :key="client.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <!-- Client Name with Avatar -->
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <router-link :to="`/vpn/openvpn/clients/${client.id}`" class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-900">
-                    {{ client.client_name }}
-                  </router-link>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
-                  {{ getInterfaceName(client.interface_id) }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-500 dark:text-gray-400">
-                  {{ client.assigned_ip || client.virtual_address || '-' }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                  {{ getClientTypeLabel(client.client_type) }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="client.is_connected" class="inline-flex items-center gap-x-1.5">
-                    <div class="flex-none rounded-full bg-green-500/20 p-1">
-                      <div class="h-1.5 w-1.5 rounded-full bg-green-500"></div>
+                  <div class="flex items-center space-x-3">
+                    <PeerAvatar :peer-type="client.client_type || 'other'" size="md" />
+                    <div>
+                      <div class="text-sm font-medium text-gray-900 dark:text-white">{{ client.client_name }}</div>
+                      <div class="text-xs text-gray-500 dark:text-gray-400">{{ getClientTypeLabel(client.client_type) }}</div>
                     </div>
-                    <p class="text-xs leading-5 text-green-700 dark:text-green-400">Connected</p>
-                  </span>
-                  <span v-else class="inline-flex items-center gap-x-1.5">
-                    <div class="flex-none rounded-full bg-gray-500/20 p-1">
-                      <div class="h-1.5 w-1.5 rounded-full bg-gray-500"></div>
-                    </div>
-                    <p class="text-xs leading-5 text-gray-700 dark:text-gray-400">Disconnected</p>
+                  </div>
+                </td>
+                <!-- Interface -->
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="text-sm text-gray-900 dark:text-white">{{ getInterfaceName(client.interface_id) }}</div>
+                </td>
+                <!-- IP Address -->
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <code class="text-sm font-mono text-gray-900 dark:text-white">{{ client.assigned_ip || client.virtual_address || '-' }}</code>
+                </td>
+                <!-- Endpoint with Flag -->
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div
+                    v-if="client.real_address"
+                    class="flex items-center space-x-2"
+                  >
+                    <FlagIcon
+                      v-if="getGeoData(client.real_address)"
+                      :country-code="getGeoData(client.real_address)?.country_code"
+                      :country-name="getGeoData(client.real_address)?.country"
+                      :organization="getGeoData(client.real_address)?.org"
+                      :asn="getGeoData(client.real_address)?.asn"
+                      size="lg"
+                    />
+                    <code class="text-sm font-mono text-gray-900 dark:text-white">{{ client.real_address }}</code>
+                  </div>
+                  <div v-else class="text-sm text-gray-500 dark:text-gray-400">-</div>
+                </td>
+                <!-- Connection Status -->
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <span :class="getStatusBadge(client.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                    {{ client.is_connected ? 'Connected' : 'Disconnected' }}
                   </span>
                 </td>
+                <!-- Certificate Status -->
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-md bg-red-50 dark:bg-red-900/30 px-2 py-1 text-xs font-medium text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-600/20">
+                  <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-full bg-red-50 dark:bg-red-900/30 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-600/20">
                     Revoked
                   </span>
-                  <span v-else class="inline-flex items-center rounded-md bg-green-50 dark:bg-green-900/30 px-2 py-1 text-xs font-medium text-green-700 dark:text-green-300 ring-1 ring-inset ring-green-600/20">
+                  <span v-else class="inline-flex items-center rounded-full bg-green-50 dark:bg-green-900/30 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:text-green-300 ring-1 ring-inset ring-green-600/20">
                     Valid
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                  <router-link :to="`/vpn/openvpn/clients/${client.id}`" class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300">
-                    Manage
-                  </router-link>
+                <!-- Actions -->
+                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                  <button
+                    @click="downloadConfig(client)"
+                    :disabled="client.certificate_revoked"
+                    class="inline-flex items-center text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title="Download config"
+                  >
+                    <ArrowDownTrayIcon class="h-4 w-4" />
+                  </button>
+                  <button
+                    @click="openEditModal(client)"
+                    class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                    title="Edit client"
+                  >
+                    <PencilIcon class="h-4 w-4" />
+                  </button>
+                  <button
+                    @click="openDeleteModal(client)"
+                    class="inline-flex items-center text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                    title="Delete client"
+                  >
+                    <TrashIcon class="h-4 w-4" />
+                  </button>
                 </td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- Bottom Pagination Info -->
+        <div v-if="sortedClients.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <span class="text-sm text-gray-500 dark:text-gray-400">
+              Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedClients.length) }} of {{ sortedClients.length }} client(s)
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -258,7 +396,7 @@
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
                                   {{ iface.interface_name }}
                                   <span :class="[active ? 'text-blue-200' : 'text-gray-500 dark:text-gray-400']" class="ml-2 text-xs">
-                                    {{ iface.server_network }} - {{ iface.status }}
+                                    {{ iface.public_endpoint || iface.server_network || 'No endpoint' }}:{{ iface.listen_port }} - {{ iface.status }}
                                   </span>
                                 </span>
                                 <span v-if="selected" :class="[active ? 'text-white' : 'text-blue-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
@@ -273,7 +411,6 @@
                         </transition>
                       </div>
                     </Listbox>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Select the OpenVPN interface for this client</p>
                   </div>
 
                   <!-- Client Name -->
@@ -283,14 +420,20 @@
                     </label>
                     <input
                       v-model="formData.client_name"
+                      @input="validateClientName"
                       type="text"
                       required
                       placeholder="client-laptop"
-                      class="w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-500 sm:text-sm"
+                      :class="[
+                        'w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm',
+                        clientNameError ? 'ring-red-500 focus:ring-red-500' : 'ring-gray-300 dark:ring-gray-600 focus:ring-blue-500'
+                      ]"
                     />
+                    <p v-if="clientNameError" class="mt-1 text-xs text-red-500">{{ clientNameError }}</p>
+                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Letters, numbers, hyphens and underscores only. 3-64 characters.</p>
                   </div>
 
-                  <!-- Client Type -->
+                  <!-- Client Type using PEER_TYPES -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Client Type <span class="text-red-500">*</span>
@@ -299,7 +442,7 @@
                       <div class="relative">
                         <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm">
                           <span class="flex items-center">
-                            <component :is="getClientTypeIcon(formData.client_type)" class="h-5 w-5 text-gray-400 mr-2" />
+                            <PeerAvatar :peer-type="formData.client_type" size="sm" class="mr-2" />
                             <span class="text-gray-900 dark:text-white">{{ getClientTypeLabel(formData.client_type) }}</span>
                           </span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
@@ -316,7 +459,7 @@
                         >
                           <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
                             <ListboxOption
-                              v-for="type in clientTypes"
+                              v-for="type in peerTypes"
                               :key="type.value"
                               :value="type.value"
                               v-slot="{ active, selected }"
@@ -327,8 +470,9 @@
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span class="flex items-center">
-                                  <component :is="type.icon" :class="[active ? 'text-white' : 'text-gray-400', 'h-5 w-5 mr-2']" />
+                                  <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
                                   <span :class="[selected ? 'font-medium' : 'font-normal']">{{ type.label }}</span>
+                                  <span :class="[active ? 'text-blue-200' : 'text-gray-500 dark:text-gray-400']" class="ml-2 text-xs">{{ type.description }}</span>
                                 </span>
                                 <span v-if="selected" :class="[active ? 'text-white' : 'text-blue-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
                                   <CheckIcon class="h-5 w-5" aria-hidden="true" />
@@ -354,116 +498,125 @@
                   <!-- User Assignment -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      User ID
+                      Assign to User
                     </label>
-                    <input
-                      v-model="formData.user_id"
-                      type="text"
-                      placeholder="user@example.com"
-                      class="w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-500 sm:text-sm"
-                    />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Assign to specific user</p>
+                    <Listbox v-model="formData.user_id">
+                      <div class="relative">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm">
+                          <span :class="[formData.user_id ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400']">
+                            {{ selectedUserLabel }}
+                          </span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          </span>
+                        </ListboxButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                            <ListboxOption
+                              :value="''"
+                              v-slot="{ active, selected }"
+                              as="template"
+                            >
+                              <li :class="[
+                                active ? 'bg-blue-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
+                              ]">
+                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
+                                  No user assigned
+                                </span>
+                                <span v-if="selected" :class="[active ? 'text-white' : 'text-blue-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </li>
+                            </ListboxOption>
+                            <ListboxOption
+                              v-for="user in users"
+                              :key="user.id"
+                              :value="user.id"
+                              v-slot="{ active, selected }"
+                              as="template"
+                            >
+                              <li :class="[
+                                active ? 'bg-blue-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
+                              ]">
+                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
+                                  {{ user.display_name || user.email }}
+                                  <span :class="[active ? 'text-blue-200' : 'text-gray-500 dark:text-gray-400']" class="ml-2 text-xs">
+                                    {{ user.email }} - {{ user.role }}
+                                  </span>
+                                </span>
+                                <span v-if="selected" :class="[active ? 'text-white' : 'text-blue-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </li>
+                            </ListboxOption>
+                            <li v-if="users.length === 0 && !loadingUsers" class="relative cursor-default select-none py-2 px-4 text-gray-500 dark:text-gray-400">
+                              No users available
+                            </li>
+                            <li v-if="loadingUsers" class="relative cursor-default select-none py-2 px-4 text-gray-500 dark:text-gray-400">
+                              Loading users...
+                            </li>
+                          </ListboxOptions>
+                        </transition>
+                      </div>
+                    </Listbox>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Assign client to an existing user</p>
                   </div>
 
-                  <!-- IP Assignment -->
+                  <!-- Static IP Assignment -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Static IP Address
+                      Static IP Address <span class="text-red-500">*</span>
                     </label>
                     <input
-                      v-model="formData.assigned_ip"
+                      v-model="formData.static_ip"
+                      @input="validateStaticIP"
                       type="text"
-                      placeholder="10.8.0.10"
-                      class="w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-500 sm:text-sm"
+                      :placeholder="suggestedIP || 'e.g. 10.8.0.2'"
+                      :class="[
+                        'w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm font-mono',
+                        staticIPError ? 'ring-red-500 focus:ring-red-500' : 'ring-gray-300 dark:ring-gray-600 focus:ring-blue-500'
+                      ]"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Leave empty for dynamic IP assignment</p>
+                    <p v-if="staticIPError" class="mt-1 text-xs text-red-500">{{ staticIPError }}</p>
+                    <div v-else-if="selectedInterfaceNetwork" class="mt-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                      <div class="text-xs text-blue-700 dark:text-blue-300 space-y-1">
+                        <p><span class="font-medium">Network:</span> <code class="bg-blue-100 dark:bg-blue-800 px-1 rounded">{{ selectedInterfaceNetwork.network }}</code></p>
+                        <p><span class="font-medium">Available Range:</span> <code class="bg-blue-100 dark:bg-blue-800 px-1 rounded">{{ selectedInterfaceNetwork.clientRange }}</code></p>
+                        <p><span class="font-medium">Next Free IP:</span> <code class="bg-green-100 dark:bg-green-800 px-1 rounded text-green-700 dark:text-green-300">{{ suggestedIP }}</code></p>
+                      </div>
+                    </div>
+                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Select an interface to see available IP range</p>
                   </div>
 
-                  <!-- Certificate Settings -->
-                  <div class="grid grid-cols-2 gap-4">
-                    <!-- Certificate Validity with custom spinner -->
-                    <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Certificate Validity (days)
-                      </label>
-                      <div class="relative">
-                        <input
-                          v-model.number="formData.cert_validity_days"
-                          type="text"
-                          inputmode="numeric"
-                          :max="maxCertValidityDays"
-                          min="1"
-                          placeholder="365"
-                          class="w-full rounded-lg border-0 py-2.5 pl-3 pr-12 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-500 sm:text-sm"
-                          @input="validateCertDays"
-                        />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
-                          <button
-                            type="button"
-                            @click="incrementDays"
-                            class="flex-1 flex items-center justify-center px-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-lg transition-colors"
-                          >
-                            <ChevronUpIcon class="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            @click="decrementDays"
-                            class="flex-1 flex items-center justify-center px-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-lg transition-colors border-t border-gray-300 dark:border-gray-600"
-                          >
-                            <ChevronDownIcon class="h-4 w-4" />
-                          </button>
-                        </div>
+                  <!-- Static IPv6 Assignment -->
+                  <div v-if="selectedInterfaceNetworkIPv6">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Static IPv6 Address
+                    </label>
+                    <input
+                      v-model="formData.static_ip_ipv6"
+                      @input="validateStaticIPv6"
+                      type="text"
+                      :placeholder="suggestedIPv6 || 'e.g. fd00:vpn::2'"
+                      :class="[
+                        'w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm font-mono',
+                        staticIPv6Error ? 'ring-red-500 focus:ring-red-500' : 'ring-gray-300 dark:ring-gray-600 focus:ring-blue-500'
+                      ]"
+                    />
+                    <p v-if="staticIPv6Error" class="mt-1 text-xs text-red-500">{{ staticIPv6Error }}</p>
+                    <div v-else class="mt-2 p-2 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                      <div class="text-xs text-purple-700 dark:text-purple-300">
+                        <p><span class="font-medium">IPv6 Network:</span> <code class="bg-purple-100 dark:bg-purple-800 px-1 rounded">{{ selectedInterfaceNetworkIPv6 }}</code></p>
                       </div>
-                      <p v-if="maxCertValidityDays && maxCertValidityDays < 3650" class="mt-1 text-xs text-amber-600 dark:text-amber-400">
-                        Max {{ maxCertValidityDays }} days (CA limit)
-                      </p>
-                    </div>
-
-                    <!-- Key Size -->
-                    <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Key Size
-                      </label>
-                      <Listbox v-model="formData.key_size">
-                        <div class="relative">
-                          <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm">
-                            <span class="text-gray-900 dark:text-white">{{ formData.key_size }} bit</span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                              <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
-                            </span>
-                          </ListboxButton>
-                          <transition
-                            enter-active-class="transition ease-out duration-100"
-                            enter-from-class="transform opacity-0 scale-95"
-                            enter-to-class="transform opacity-100 scale-100"
-                            leave-active-class="transition ease-in duration-75"
-                            leave-from-class="transform opacity-100 scale-100"
-                            leave-to-class="transform opacity-0 scale-95"
-                          >
-                            <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
-                              <ListboxOption
-                                v-for="size in keySizes"
-                                :key="size.value"
-                                :value="size.value"
-                                v-slot="{ active, selected }"
-                                as="template"
-                              >
-                                <li :class="[
-                                  active ? 'bg-blue-600 text-white' : 'text-gray-900 dark:text-gray-100',
-                                  'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                                ]">
-                                  <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
-                                    {{ size.label }}
-                                  </span>
-                                  <span v-if="selected" :class="[active ? 'text-white' : 'text-blue-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                    <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                  </span>
-                                </li>
-                              </ListboxOption>
-                            </ListboxOptions>
-                          </transition>
-                        </div>
-                      </Listbox>
                     </div>
                   </div>
 
@@ -485,6 +638,283 @@
                     </button>
                   </div>
                 </form>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- Edit Client Modal -->
+    <TransitionRoot appear :show="showEditModal" as="template">
+      <Dialog as="div" class="relative z-50" @close="closeEditModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 scale-95"
+              enter-to="opacity-100 scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 scale-100"
+              leave-to="opacity-0 scale-95"
+            >
+              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-2xl transition-all">
+                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <div class="flex items-center justify-between">
+                    <DialogTitle class="text-lg font-medium text-gray-900 dark:text-white">
+                      Edit Client: {{ editFormData.client_name }}
+                    </DialogTitle>
+                    <button @click="closeEditModal" class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300">
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
+                  </div>
+                </div>
+
+                <form @submit.prevent="submitEdit" class="p-6 space-y-6">
+                  <!-- Client Type -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Client Type
+                    </label>
+                    <Listbox v-model="editFormData.client_type">
+                      <div class="relative">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm">
+                          <span class="flex items-center">
+                            <PeerAvatar :peer-type="editFormData.client_type" size="sm" class="mr-2" />
+                            <span class="text-gray-900 dark:text-white">{{ getClientTypeLabel(editFormData.client_type) }}</span>
+                          </span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          </span>
+                        </ListboxButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                            <ListboxOption
+                              v-for="type in peerTypes"
+                              :key="type.value"
+                              :value="type.value"
+                              v-slot="{ active, selected }"
+                              as="template"
+                            >
+                              <li :class="[
+                                active ? 'bg-blue-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
+                              ]">
+                                <span class="flex items-center">
+                                  <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
+                                  <span :class="[selected ? 'font-medium' : 'font-normal']">{{ type.label }}</span>
+                                </span>
+                                <span v-if="selected" :class="[active ? 'text-white' : 'text-blue-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </li>
+                            </ListboxOption>
+                          </ListboxOptions>
+                        </transition>
+                      </div>
+                    </Listbox>
+                  </div>
+
+                  <!-- Network Configuration -->
+                  <NetworkSelector
+                    v-model:serverNetworks="editFormData.server_networks"
+                    v-model:peerNetworks="editFormData.peer_networks"
+                    serverLabel="Networks Behind Server"
+                    peerLabel="Networks Behind Client"
+                    serverHelpText="Networks this client can reach through the VPN server"
+                    peerHelpText="Networks behind this client that the server can route to"
+                  />
+
+                  <!-- User Assignment -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Assign to User
+                    </label>
+                    <Listbox v-model="editFormData.user_id">
+                      <div class="relative">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm">
+                          <span :class="[editFormData.user_id ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400']">
+                            {{ editSelectedUserLabel }}
+                          </span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          </span>
+                        </ListboxButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                            <ListboxOption
+                              :value="''"
+                              v-slot="{ active, selected }"
+                              as="template"
+                            >
+                              <li :class="[
+                                active ? 'bg-blue-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
+                              ]">
+                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
+                                  No user assigned
+                                </span>
+                                <span v-if="selected" :class="[active ? 'text-white' : 'text-blue-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </li>
+                            </ListboxOption>
+                            <ListboxOption
+                              v-for="user in users"
+                              :key="user.id"
+                              :value="user.id"
+                              v-slot="{ active, selected }"
+                              as="template"
+                            >
+                              <li :class="[
+                                active ? 'bg-blue-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
+                              ]">
+                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
+                                  {{ user.display_name || user.email }}
+                                  <span :class="[active ? 'text-blue-200' : 'text-gray-500 dark:text-gray-400']" class="ml-2 text-xs">
+                                    {{ user.email }} - {{ user.role }}
+                                  </span>
+                                </span>
+                                <span v-if="selected" :class="[active ? 'text-white' : 'text-blue-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </li>
+                            </ListboxOption>
+                          </ListboxOptions>
+                        </transition>
+                      </div>
+                    </Listbox>
+                  </div>
+
+                  <!-- Static IP Assignment -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Static IP Address
+                    </label>
+                    <input
+                      v-model="editFormData.static_ip"
+                      @input="validateEditStaticIP"
+                      type="text"
+                      placeholder="e.g. 10.8.0.10"
+                      :class="[
+                        'w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm font-mono',
+                        editStaticIPError ? 'ring-red-500 focus:ring-red-500' : 'ring-gray-300 dark:ring-gray-600 focus:ring-blue-500'
+                      ]"
+                    />
+                    <p v-if="editStaticIPError" class="mt-1 text-xs text-red-500">{{ editStaticIPError }}</p>
+                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Leave empty for automatic IP assignment</p>
+                  </div>
+
+                  <!-- Actions -->
+                  <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+                    <button
+                      type="button"
+                      @click="closeEditModal"
+                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="saving"
+                      class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      {{ saving ? 'Saving...' : 'Save Changes' }}
+                    </button>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- Delete Confirmation Modal -->
+    <TransitionRoot appear :show="showDeleteModal" as="template">
+      <Dialog as="div" class="relative z-50" @close="closeDeleteModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 scale-95"
+              enter-to="opacity-100 scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 scale-100"
+              leave-to="opacity-0 scale-95"
+            >
+              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-2xl transition-all">
+                <div class="p-6">
+                  <div class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 dark:bg-red-900/30 rounded-full">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" />
+                  </div>
+                  <div class="mt-4 text-center">
+                    <DialogTitle class="text-lg font-medium text-gray-900 dark:text-white">
+                      Delete Client
+                    </DialogTitle>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      Are you sure you want to delete <span class="font-semibold">{{ clientToDelete?.client_name }}</span>? This action cannot be undone. The certificate will be revoked and the client will lose VPN access.
+                    </p>
+                  </div>
+                  <div class="mt-6 flex justify-center space-x-3">
+                    <button
+                      type="button"
+                      @click="closeDeleteModal"
+                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      @click="confirmDelete"
+                      :disabled="deleting"
+                      class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      {{ deleting ? 'Deleting...' : 'Delete Client' }}
+                    </button>
+                  </div>
+                </div>
               </DialogPanel>
             </TransitionChild>
           </div>
@@ -515,29 +945,84 @@ import {
   ChevronUpDownIcon,
   ChevronUpIcon,
   ChevronDownIcon,
-  ComputerDesktopIcon,
-  ServerIcon,
-  DevicePhoneMobileIcon
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ArrowLeftIcon,
+  ArrowPathIcon,
+  ArrowDownTrayIcon,
+  PencilIcon,
+  TrashIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  NoSymbolIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
-import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
+import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpenVPNClient, deleteOpenVPNClient, downloadOpenVPNClientConfig } from '@/services/openvpnApi'
+import { apiRequest } from '@/config/api'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import PeerAvatar from '@/components/peers/PeerAvatar.vue'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
+import { getAllPeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
+import { useToast } from '@/composables/useToast'
 
+// Toast notifications
+const toast = useToast()
+
+// State
 const loading = ref(true)
 const clients = ref([])
 const interfaces = ref([])
+const users = ref([])
+const loadingUsers = ref(false)
 const showCreateModal = ref(false)
+const showEditModal = ref(false)
+const showDeleteModal = ref(false)
 const creating = ref(false)
+const saving = ref(false)
+const deleting = ref(false)
+const clientToDelete = ref(null)
+const clientToEdit = ref(null)
 
+// Validation errors
+const clientNameError = ref('')
+const staticIPError = ref('')
+const staticIPv6Error = ref('')
+const editClientNameError = ref('')
+const editStaticIPError = ref('')
+
+// IP calculation state
+const selectedInterfaceNetwork = ref(null)
+const selectedInterfaceNetworkIPv6 = ref(null)
+const suggestedIP = ref('')
+const suggestedIPv6 = ref('')
+
+// Pagination & Sorting
+const currentPage = ref(1)
+const itemsPerPage = 10
+const sortColumn = ref('client_name')
+const sortOrder = ref('asc')
+
+// Geolocation cache
+const geoDataCache = ref({})
+
+// Form Data
 const formData = ref({
   interface_id: null,
   client_name: '',
-  client_type: 'client',
+  client_type: 'laptop',
   user_id: '',
-  assigned_ip: '',
+  static_ip: '',
+  static_ip_ipv6: '',
   server_networks: '',
-  peer_networks: '',
-  cert_validity_days: 365,
-  key_size: 4096
+  peer_networks: ''
+})
+
+const editFormData = ref({
+  client_type: 'laptop',
+  user_id: '',
+  static_ip: '',
+  server_networks: '',
+  peer_networks: ''
 })
 
 const stats = ref({
@@ -547,49 +1032,80 @@ const stats = ref({
   revoked: 0
 })
 
-// Client type options
-const clientTypes = [
-  { value: 'client', label: 'Standard Client', icon: ComputerDesktopIcon },
-  { value: 'server', label: 'Server-to-Server', icon: ServerIcon },
-  { value: 'mobile', label: 'Mobile Device', icon: DevicePhoneMobileIcon }
-]
+// Peer types from WireGuard system
+const peerTypes = getAllPeerTypes()
 
-// Key size options
-const keySizes = [
-  { value: 2048, label: '2048 bit' },
-  { value: 3072, label: '3072 bit' },
-  { value: 4096, label: '4096 bit (Recommended)' }
-]
-
-// Computed: Selected interface label
+// Computed
 const selectedInterfaceLabel = computed(() => {
   if (!formData.value.interface_id) return 'Select interface...'
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface ? iface.interface_name : 'Select interface...'
 })
 
-// Computed: Selected interface object
-const selectedInterface = computed(() => {
-  return interfaces.value.find(i => i.id === formData.value.interface_id)
+const selectedUserLabel = computed(() => {
+  if (!formData.value.user_id) return 'No user assigned'
+  const user = users.value.find(u => u.id === formData.value.user_id)
+  return user ? (user.display_name || user.email) : 'No user assigned'
 })
 
-// Computed: Max certificate validity days based on CA
-const maxCertValidityDays = computed(() => {
-  if (!selectedInterface.value) return 3650 // Default 10 years
-  // The CA's days_valid is typically stored with the interface or can be fetched
-  // For now we'll use a reasonable default, but this should be fetched from the CA
-  return selectedInterface.value.ca_days_valid || 3650
+const editSelectedUserLabel = computed(() => {
+  if (!editFormData.value.user_id) return 'No user assigned'
+  const user = users.value.find(u => u.id === editFormData.value.user_id)
+  return user ? (user.display_name || user.email) : 'No user assigned'
 })
 
-// Helper functions
-const getClientTypeLabel = (type) => {
-  const found = clientTypes.find(t => t.value === type)
-  return found ? found.label : type
+const sortedClients = computed(() => {
+  return [...clients.value].sort((a, b) => {
+    let valA = a[sortColumn.value]
+    let valB = b[sortColumn.value]
+
+    // Handle interface_id sorting by interface name
+    if (sortColumn.value === 'interface_id') {
+      valA = getInterfaceName(a.interface_id)
+      valB = getInterfaceName(b.interface_id)
+    }
+
+    // Handle boolean sorting
+    if (typeof valA === 'boolean') {
+      valA = valA ? 1 : 0
+      valB = valB ? 1 : 0
+    }
+
+    // Handle string sorting
+    if (typeof valA === 'string') {
+      valA = valA.toLowerCase()
+      valB = valB.toLowerCase()
+    }
+
+    if (sortOrder.value === 'asc') {
+      return valA > valB ? 1 : valA < valB ? -1 : 0
+    } else {
+      return valA < valB ? 1 : valA > valB ? -1 : 0
+    }
+  })
+})
+
+const totalPages = computed(() => Math.ceil(sortedClients.value.length / itemsPerPage))
+
+const paginatedClients = computed(() => {
+  const start = (currentPage.value - 1) * itemsPerPage
+  const end = start + itemsPerPage
+  return sortedClients.value.slice(start, end)
+})
+
+// Methods
+const sortBy = (column) => {
+  if (sortColumn.value === column) {
+    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
 }
 
-const getClientTypeIcon = (type) => {
-  const found = clientTypes.find(t => t.value === type)
-  return found ? found.icon : ComputerDesktopIcon
+const getClientTypeLabel = (type) => {
+  const peerType = getPeerType(type)
+  return peerType.label
 }
 
 const getInterfaceName = (interfaceId) => {
@@ -597,32 +1113,291 @@ const getInterfaceName = (interfaceId) => {
   return iface ? iface.interface_name : `Interface #${interfaceId}`
 }
 
-// Certificate days controls
-const incrementDays = () => {
-  const current = formData.value.cert_validity_days || 0
-  const newValue = current + 30
-  formData.value.cert_validity_days = Math.min(newValue, maxCertValidityDays.value)
-}
-
-const decrementDays = () => {
-  const current = formData.value.cert_validity_days || 0
-  formData.value.cert_validity_days = Math.max(current - 30, 1)
-}
-
-const validateCertDays = () => {
-  if (formData.value.cert_validity_days > maxCertValidityDays.value) {
-    formData.value.cert_validity_days = maxCertValidityDays.value
+const getStatusBadge = (isConnected) => {
+  if (isConnected) {
+    return 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-400/10 dark:text-green-400 dark:ring-green-400/30'
   }
-  if (formData.value.cert_validity_days < 1) {
-    formData.value.cert_validity_days = 1
-  }
+  return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/30'
 }
 
-// When interface changes, validate cert days
+const getGeoData = (endpoint) => {
+  if (!endpoint) return null
+  // Extract IP from endpoint (remove port if present)
+  const ip = endpoint.split(':')[0]
+  return geoDataCache.value[ip] || null
+}
+
 const onInterfaceChange = () => {
-  validateCertDays()
+  // Calculate network info and suggested IP when interface changes
+  calculateNetworkInfo()
 }
 
+// Calculate network info from selected interface
+const calculateNetworkInfo = () => {
+  selectedInterfaceNetwork.value = null
+  selectedInterfaceNetworkIPv6.value = null
+  suggestedIP.value = ''
+  suggestedIPv6.value = ''
+
+  if (!formData.value.interface_id) return
+
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  if (!iface || !iface.server_network) return
+
+  // Parse IPv4 server_network (format: 10.8.0.254/24)
+  const networkInfo = parseNetworkCIDR(iface.server_network)
+  if (networkInfo) {
+    selectedInterfaceNetwork.value = networkInfo
+
+    // Calculate next free IP
+    const usedIPs = getUsedIPsForInterface(formData.value.interface_id)
+    const nextFree = findNextFreeIP(networkInfo, usedIPs)
+    if (nextFree) {
+      suggestedIP.value = nextFree
+      formData.value.static_ip = nextFree
+    }
+  }
+
+  // Parse IPv6 if available
+  if (iface.server_network_ipv6) {
+    selectedInterfaceNetworkIPv6.value = iface.server_network_ipv6
+    // Extract prefix and suggest next IPv6
+    const ipv6Parts = iface.server_network_ipv6.split('/')
+    if (ipv6Parts.length === 2) {
+      const baseIPv6 = ipv6Parts[0]
+      // Simple suggestion: increment last segment
+      const usedIPv6s = getUsedIPv6sForInterface(formData.value.interface_id)
+      const nextFreeIPv6 = findNextFreeIPv6(baseIPv6, usedIPv6s)
+      if (nextFreeIPv6) {
+        suggestedIPv6.value = nextFreeIPv6
+        formData.value.static_ip_ipv6 = nextFreeIPv6
+      }
+    }
+  }
+}
+
+// Parse CIDR notation and return network info
+const parseNetworkCIDR = (cidr) => {
+  if (!cidr) return null
+
+  const match = cidr.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/)
+  if (!match) return null
+
+  const octets = [parseInt(match[1]), parseInt(match[2]), parseInt(match[3]), parseInt(match[4])]
+  const prefix = parseInt(match[5])
+
+  if (octets.some(o => o < 0 || o > 255) || prefix < 8 || prefix > 30) return null
+
+  const interfaceIP = octets.join('.')
+  const mask = ~((1 << (32 - prefix)) - 1) >>> 0
+  const ipInt = (octets[0] << 24) + (octets[1] << 16) + (octets[2] << 8) + octets[3]
+  const networkInt = (ipInt & mask) >>> 0
+  const broadcastInt = (networkInt | ~mask) >>> 0
+
+  const networkIP = formatIPInt(networkInt)
+  const firstHost = networkInt + 1
+  const lastHost = broadcastInt - 1
+  const interfaceIPInt = ipInt >>> 0
+
+  // Calculate client range excluding interface IP
+  let clientRange = ''
+  if (interfaceIPInt === firstHost) {
+    clientRange = `${formatIPInt(firstHost + 1)} - ${formatIPInt(lastHost)}`
+  } else if (interfaceIPInt === lastHost) {
+    clientRange = `${formatIPInt(firstHost)} - ${formatIPInt(lastHost - 1)}`
+  } else {
+    clientRange = `${formatIPInt(firstHost)} - ${formatIPInt(lastHost)}`
+  }
+
+  return {
+    network: `${networkIP}/${prefix}`,
+    interfaceIP,
+    interfaceIPInt,
+    firstHost,
+    lastHost,
+    clientRange,
+    prefix
+  }
+}
+
+// Format IP integer to string
+const formatIPInt = (int) => [
+  (int >>> 24) & 255,
+  (int >>> 16) & 255,
+  (int >>> 8) & 255,
+  int & 255
+].join('.')
+
+// Parse IP string to integer
+const parseIPToInt = (ip) => {
+  const parts = ip.split('.').map(Number)
+  if (parts.length !== 4 || parts.some(isNaN)) return null
+  return (parts[0] << 24) + (parts[1] << 16) + (parts[2] << 8) + parts[3]
+}
+
+// Get list of used IPs for an interface
+const getUsedIPsForInterface = (interfaceId) => {
+  const used = new Set()
+  clients.value
+    .filter(c => c.interface_id === interfaceId)
+    .forEach(c => {
+      if (c.assigned_ip) used.add(c.assigned_ip)
+      if (c.static_ip) used.add(c.static_ip)
+    })
+  return used
+}
+
+// Get list of used IPv6s for an interface
+const getUsedIPv6sForInterface = (interfaceId) => {
+  const used = new Set()
+  clients.value
+    .filter(c => c.interface_id === interfaceId)
+    .forEach(c => {
+      if (c.assigned_ip_ipv6) used.add(c.assigned_ip_ipv6)
+      if (c.static_ip_ipv6) used.add(c.static_ip_ipv6)
+    })
+  return used
+}
+
+// Find next free IP in range
+const findNextFreeIP = (networkInfo, usedIPs) => {
+  if (!networkInfo) return null
+
+  const { interfaceIPInt, firstHost, lastHost } = networkInfo
+
+  // Start from firstHost, skip interface IP
+  for (let ip = firstHost; ip <= lastHost; ip++) {
+    if (ip === interfaceIPInt) continue
+    const ipStr = formatIPInt(ip)
+    if (!usedIPs.has(ipStr)) {
+      return ipStr
+    }
+  }
+  return null
+}
+
+// Find next free IPv6 (simplified - just increment last segment)
+const findNextFreeIPv6 = (baseIPv6, usedIPv6s) => {
+  // Parse base IPv6 and find next available
+  // Simplified: assume format like fd00:vpn::X
+  const parts = baseIPv6.split('::')
+  if (parts.length !== 2) return null
+
+  const prefix = parts[0]
+  const lastPart = parts[1] || '0'
+
+  // Try incrementing from 2 (1 is usually the server)
+  for (let i = 2; i < 65535; i++) {
+    const candidate = `${prefix}::${i.toString(16)}`
+    if (!usedIPv6s.has(candidate)) {
+      return candidate
+    }
+  }
+  return null
+}
+
+// Validate IPv6 input
+const validateStaticIPv6 = () => {
+  const ip = formData.value.static_ip_ipv6
+  staticIPv6Error.value = ''
+
+  if (!ip) return true
+
+  // Basic IPv6 validation
+  if (!ip.includes(':')) {
+    staticIPv6Error.value = 'Invalid IPv6 format'
+    return false
+  }
+
+  return true
+}
+
+// Validation Functions
+const validateClientName = () => {
+  const name = formData.value.client_name
+  clientNameError.value = ''
+
+  if (!name) {
+    return true // Empty is handled by required attribute
+  }
+
+  if (name.length < 3) {
+    clientNameError.value = 'Client name must be at least 3 characters'
+    return false
+  }
+
+  if (name.length > 64) {
+    clientNameError.value = 'Client name must be at most 64 characters'
+    return false
+  }
+
+  // Only allow alphanumeric, hyphens, and underscores
+  const validPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/
+  if (!validPattern.test(name)) {
+    clientNameError.value = 'Client name can only contain letters, numbers, hyphens, and underscores. Must start with a letter or number.'
+    return false
+  }
+
+  return true
+}
+
+const validateStaticIP = () => {
+  const ip = formData.value.static_ip
+  staticIPError.value = ''
+
+  if (!ip) {
+    return true // Empty is allowed (auto-assign)
+  }
+
+  // Basic IPv4 validation
+  const ipv4Pattern = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
+  const match = ip.match(ipv4Pattern)
+
+  if (!match) {
+    staticIPError.value = 'Invalid IPv4 address format (e.g., 10.8.0.10)'
+    return false
+  }
+
+  // Check each octet is valid
+  for (let i = 1; i <= 4; i++) {
+    const octet = parseInt(match[i], 10)
+    if (octet < 0 || octet > 255) {
+      staticIPError.value = 'Each IP octet must be between 0 and 255'
+      return false
+    }
+  }
+
+  return true
+}
+
+const validateEditStaticIP = () => {
+  const ip = editFormData.value.static_ip
+  editStaticIPError.value = ''
+
+  if (!ip) {
+    return true
+  }
+
+  const ipv4Pattern = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
+  const match = ip.match(ipv4Pattern)
+
+  if (!match) {
+    editStaticIPError.value = 'Invalid IPv4 address format (e.g., 10.8.0.10)'
+    return false
+  }
+
+  for (let i = 1; i <= 4; i++) {
+    const octet = parseInt(match[i], 10)
+    if (octet < 0 || octet > 255) {
+      editStaticIPError.value = 'Each IP octet must be between 0 and 255'
+      return false
+    }
+  }
+
+  return true
+}
+
+// Data Loading
 const loadClients = async () => {
   try {
     loading.value = true
@@ -630,7 +1405,7 @@ const loadClients = async () => {
 
     if (response && response.clients) {
       clients.value = response.clients || []
-      stats.value.total = response.total || 0
+      stats.value.total = response.total || clients.value.length
 
       // Calculate stats
       stats.value.connected = clients.value.filter(c => c.is_connected).length
@@ -648,7 +1423,6 @@ const loadInterfaces = async () => {
   try {
     const response = await getOpenVPNInterfaces()
     if (response && response.interfaces) {
-      // Only show server interfaces (clients can only be created on server interfaces)
       interfaces.value = response.interfaces.filter(i => i.interface_type === 'server')
     }
   } catch (error) {
@@ -656,45 +1430,78 @@ const loadInterfaces = async () => {
   }
 }
 
+const loadUsers = async () => {
+  try {
+    loadingUsers.value = true
+    const response = await apiRequest('/api/v1/users')
+    if (response && response.users) {
+      users.value = response.users.filter(u => u.is_active !== false)
+    }
+  } catch (error) {
+    console.error('Failed to load users:', error)
+  } finally {
+    loadingUsers.value = false
+  }
+}
+
+// Create Modal
 const openCreateModal = async () => {
-  // Load interfaces when opening modal
-  await loadInterfaces()
+  await Promise.all([loadInterfaces(), loadUsers()])
   showCreateModal.value = true
 }
 
 const closeCreateModal = () => {
   showCreateModal.value = false
-  // Reset form
+  clientNameError.value = ''
+  staticIPError.value = ''
+  staticIPv6Error.value = ''
+  selectedInterfaceNetwork.value = null
+  selectedInterfaceNetworkIPv6.value = null
+  suggestedIP.value = ''
+  suggestedIPv6.value = ''
   formData.value = {
     interface_id: null,
     client_name: '',
-    client_type: 'client',
+    client_type: 'laptop',
     user_id: '',
-    assigned_ip: '',
+    static_ip: '',
+    static_ip_ipv6: '',
     server_networks: '',
-    peer_networks: '',
-    cert_validity_days: 365,
-    key_size: 4096
+    peer_networks: ''
   }
 }
 
 const submitCreate = async () => {
   if (!formData.value.interface_id) {
-    alert('Please select an interface')
+    toast.error('Please select an interface')
+    return
+  }
+
+  // Validate inputs
+  if (!validateClientName()) {
+    toast.error(clientNameError.value)
+    return
+  }
+
+  if (!validateStaticIP()) {
+    toast.error(staticIPError.value)
+    return
+  }
+
+  if (!formData.value.client_name || formData.value.client_name.length < 3) {
+    toast.error('Client name is required (minimum 3 characters)')
     return
   }
 
   try {
     creating.value = true
 
-    // Map server_networks and peer_networks to OpenVPN API format
     const payload = {
       client_name: formData.value.client_name,
       client_type: formData.value.client_type,
       user_id: formData.value.user_id || undefined,
-      assigned_ip: formData.value.assigned_ip || undefined,
-      cert_validity_days: formData.value.cert_validity_days,
-      key_size: formData.value.key_size,
+      static_ip: formData.value.static_ip || undefined,
+      static_ip_ipv6: formData.value.static_ip_ipv6 || undefined,
       push_routes: formData.value.server_networks
         ? formData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
         : [],
@@ -703,20 +1510,130 @@ const submitCreate = async () => {
         : []
     }
 
+    const clientName = formData.value.client_name
     await createOpenVPNClient(formData.value.interface_id, payload)
-
-    // Success - reload clients and close modal
     await loadClients()
     closeCreateModal()
+    toast.success(`Client "${clientName}" created successfully`)
   } catch (error) {
     console.error('Failed to create OpenVPN client:', error)
-    alert('Failed to create client: ' + (error.message || 'Unknown error'))
+    toast.error('Failed to create client: ' + (error.message || 'Unknown error'))
   } finally {
     creating.value = false
   }
 }
 
-onMounted(() => {
-  loadClients()
+// Edit Modal
+const openEditModal = async (client) => {
+  await loadUsers()
+  clientToEdit.value = client
+  editFormData.value = {
+    client_type: client.client_type || 'laptop',
+    user_id: client.user_id || '',
+    static_ip: client.static_ip || client.assigned_ip || '',
+    server_networks: (client.push_routes || []).join(', '),
+    peer_networks: (client.iroutes || []).join(', ')
+  }
+  showEditModal.value = true
+}
+
+const closeEditModal = () => {
+  showEditModal.value = false
+  clientToEdit.value = null
+  editStaticIPError.value = ''
+}
+
+const submitEdit = async () => {
+  if (!clientToEdit.value) return
+
+  // Validate static IP
+  if (!validateEditStaticIP()) {
+    toast.error(editStaticIPError.value)
+    return
+  }
+
+  try {
+    saving.value = true
+
+    const payload = {
+      client_type: editFormData.value.client_type,
+      user_id: editFormData.value.user_id || undefined,
+      static_ip: editFormData.value.static_ip || undefined,
+      push_routes: editFormData.value.server_networks
+        ? editFormData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
+        : [],
+      iroutes: editFormData.value.peer_networks
+        ? editFormData.value.peer_networks.split(',').map(n => n.trim()).filter(n => n)
+        : []
+    }
+
+    const clientName = clientToEdit.value.client_name
+    await updateOpenVPNClient(clientToEdit.value.id, payload)
+    await loadClients()
+    closeEditModal()
+    toast.success(`Client "${clientName}" updated successfully`)
+  } catch (error) {
+    console.error('Failed to update OpenVPN client:', error)
+    toast.error('Failed to update client: ' + (error.message || 'Unknown error'))
+  } finally {
+    saving.value = false
+  }
+}
+
+// Delete Modal
+const openDeleteModal = (client) => {
+  clientToDelete.value = client
+  showDeleteModal.value = true
+}
+
+const closeDeleteModal = () => {
+  showDeleteModal.value = false
+  clientToDelete.value = null
+}
+
+const confirmDelete = async () => {
+  if (!clientToDelete.value) return
+
+  const clientName = clientToDelete.value.client_name
+  try {
+    deleting.value = true
+    await deleteOpenVPNClient(clientToDelete.value.id)
+    await loadClients()
+    closeDeleteModal()
+    toast.success(`Client "${clientName}" deleted successfully`)
+  } catch (error) {
+    console.error('Failed to delete OpenVPN client:', error)
+    closeDeleteModal()
+    toast.error('Failed to delete client: ' + (error.message || 'Unknown error'))
+  } finally {
+    deleting.value = false
+  }
+}
+
+// Download Config
+const downloadConfig = async (client) => {
+  try {
+    const config = await downloadOpenVPNClientConfig(client.id)
+
+    // Create blob and download
+    const blob = new Blob([config], { type: 'application/x-openvpn-profile' })
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${client.client_name}.ovpn`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    window.URL.revokeObjectURL(url)
+    toast.success(`Configuration downloaded: ${client.client_name}.ovpn`)
+  } catch (error) {
+    console.error('Failed to download config:', error)
+    toast.error('Failed to download config: ' + (error.message || 'Unknown error'))
+  }
+}
+
+onMounted(async () => {
+  await loadInterfaces()
+  await loadClients()
 })
 </script>

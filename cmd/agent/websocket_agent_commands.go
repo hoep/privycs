@@ -178,12 +178,22 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	// OpenVPN Client Management Commands (Phase 4.2)
 	case "openvpn_generate_client_cert":
 		return w.generateOpenVPNClientCertCommand(args)
+	case "openvpn_create_client": // Gateway sends this - alias for generate_client_cert
+		return w.generateOpenVPNClientCertCommand(args)
 	case "openvpn_update_client_ccd":
 		return w.updateOpenVPNClientCCDCommand(args)
 	case "openvpn_revoke_client":
 		return w.revokeOpenVPNClientCommand(args)
+	case "openvpn_revoke_cert": // Gateway sends this - alias for revoke_client
+		return w.revokeOpenVPNClientCommand(args)
+	case "openvpn_delete_client": // Gateway sends this - revoke cert + cleanup
+		return w.deleteOpenVPNClientCommand(args)
 	case "openvpn_disconnect_client":
 		return w.disconnectOpenVPNClientCommand(args)
+	case "openvpn_regenerate_cert": // Gateway sends this - regenerate client cert
+		return w.regenerateOpenVPNClientCertCommand(args)
+	case "openvpn_update_crl": // Gateway sends this - update CRL
+		return w.updateOpenVPNCRLCommand(args)
 	// OpenVPN PKI Management Commands (Phase 4.3)
 	case "openvpn_create_ca":
 		return w.createOpenVPNCACommand(args)
@@ -193,6 +203,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.generateOpenVPNDHCommand(args)
 	case "openvpn_generate_tls_auth":
 		return w.generateOpenVPNTLSAuthCommand(args)
+	case "openvpn_get_pki_data": // Read existing PKI data from filesystem for import
+		return w.getOpenVPNPKIDataCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

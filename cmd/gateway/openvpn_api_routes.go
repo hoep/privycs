@@ -20,6 +20,7 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 	// ========================================================================
 	ovpn.HandleFunc("/interfaces", g.HandleGetOpenVPNInterfaces).Methods("GET")
 	ovpn.HandleFunc("/interfaces", g.HandleCreateOpenVPNInterface).Methods("POST")
+	ovpn.HandleFunc("/interfaces/import", g.HandleImportOpenVPNInterface).Methods("POST") // Import existing interface from agent
 	ovpn.HandleFunc("/interfaces/{id}", g.HandleGetOpenVPNInterface).Methods("GET")
 	ovpn.HandleFunc("/interfaces/{id}", g.HandleUpdateOpenVPNInterface).Methods("PUT")
 	ovpn.HandleFunc("/interfaces/{id}", g.HandleDeleteOpenVPNInterface).Methods("DELETE")
@@ -50,8 +51,11 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 	// Client Configuration Routes
 	// ========================================================================
 	ovpn.HandleFunc("/clients/{id}/config", g.HandleDownloadOpenVPNClientConfig).Methods("GET")
+	ovpn.HandleFunc("/clients/{id}/config/preview", g.HandlePreviewOpenVPNClientConfig).Methods("GET")
+	ovpn.HandleFunc("/clients/{id}/config/metadata", g.HandleGetOpenVPNClientConfigMetadata).Methods("GET")
 	ovpn.HandleFunc("/clients/{id}/qrcode", g.HandleGetOpenVPNClientQRCode).Methods("GET")
 	ovpn.HandleFunc("/users/{user_id}/configs", g.HandleGetUserOpenVPNConfig).Methods("GET")
+	ovpn.HandleFunc("/interfaces/{id}/regenerate-configs", g.HandleRegenerateOpenVPNInterfaceConfigs).Methods("POST")
 
 	// ========================================================================
 	// PKI Management Routes
@@ -101,7 +105,7 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 //   GET    /api/v1/openvpn/interfaces/{id}/status            - Get interface status
 //   PUT    /api/v1/openvpn/interfaces/{id}/autostart         - Set autostart
 //
-// CLIENT MANAGEMENT (11 routes):
+// CLIENT MANAGEMENT (14 routes):
 //   GET    /api/v1/openvpn/clients                           - List clients
 //   GET    /api/v1/openvpn/clients/{id}                      - Get client details
 //   POST   /api/v1/openvpn/interfaces/{id}/clients           - Create client
@@ -110,9 +114,12 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 //   POST   /api/v1/openvpn/clients/{id}/disconnect           - Disconnect client
 //   POST   /api/v1/openvpn/clients/{id}/regenerate-cert      - Regenerate certificate
 //   POST   /api/v1/openvpn/clients/{id}/revoke               - Revoke certificate
-//   GET    /api/v1/openvpn/clients/{id}/config               - Download config
-//   GET    /api/v1/openvpn/clients/{id}/qrcode               - Get QR code
+//   GET    /api/v1/openvpn/clients/{id}/config               - Download .ovpn config file
+//   GET    /api/v1/openvpn/clients/{id}/config/preview       - Preview config as JSON
+//   GET    /api/v1/openvpn/clients/{id}/config/metadata      - Get config metadata
+//   GET    /api/v1/openvpn/clients/{id}/qrcode               - Get QR code (format=png|base64)
 //   GET    /api/v1/openvpn/users/{user_id}/configs           - Get user configs
+//   POST   /api/v1/openvpn/interfaces/{id}/regenerate-configs - Regenerate all client configs
 //
 // PKI MANAGEMENT (7 routes):
 //   GET    /api/v1/openvpn/cas                               - List CAs
@@ -135,4 +142,4 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 //   GET    /api/v1/openvpn/interfaces/{id}/top-clients       - Get top clients by usage
 //   GET    /api/v1/openvpn/interfaces/{id}/connection-history - Get connection history
 //
-// TOTAL: 37 OpenVPN API routes
+// TOTAL: 40 OpenVPN API routes

@@ -40,16 +40,28 @@ type OpenVPNLogMonitor struct {
 
 // NewOpenVPNLogMonitor creates a new log monitor
 func NewOpenVPNLogMonitor(agent *WebSocketAgent, logFile string) *OpenVPNLogMonitor {
-	// Check if we should use journalctl instead of log file
-	useJournal := false
-	if logFile == "" || !fileExists(logFile) {
-		useJournal = true
-		logFile = "" // Will use journalctl
+	// Check common log file locations
+	logFiles := []string{
+		logFile,
+		"/var/log/openvpn/openvpn.log",
+		"/var/log/openvpn.log",
+		"/var/log/openvpn/server.log",
+	}
+
+	// Find first existing log file
+	useJournal := true
+	actualLogFile := ""
+	for _, lf := range logFiles {
+		if lf != "" && fileExists(lf) {
+			actualLogFile = lf
+			useJournal = false
+			break
+		}
 	}
 
 	return &OpenVPNLogMonitor{
 		agent:      agent,
-		logFile:    logFile,
+		logFile:    actualLogFile,
 		stopCh:     make(chan struct{}),
 		useJournal: useJournal,
 	}
@@ -61,6 +73,13 @@ func NewOpenVPNLogMonitor(agent *WebSocketAgent, logFile string) *OpenVPNLogMoni
 
 // Start begins log monitoring
 func (m *OpenVPNLogMonitor) Start() {
+	// First, sync existing connections from status files
+	// This ensures connected clients are marked as connected in the database
+	go m.syncExistingConnections()
+
+	// Start periodic status sync to catch missed disconnects
+	go m.periodicStatusSync()
+
 	if m.useJournal {
 		logger.Info("Starting OpenVPN log monitor (source: journalctl)")
 		go m.monitorJournal()
@@ -68,6 +87,252 @@ func (m *OpenVPNLogMonitor) Start() {
 		logger.Info("Starting OpenVPN log monitor (source: %s)", m.logFile)
 		go m.monitorLogFile()
 	}
+}
+
+// periodicStatusSync periodically reads OpenVPN status files and sends a full
+// status update to the gateway. This catches any missed connect/disconnect events.
+func (m *OpenVPNLogMonitor) periodicStatusSync() {
+	// Wait for initial sync to complete
+	time.Sleep(15 * time.Second)
+
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-m.stopCh:
+			return
+		case <-ticker.C:
+			m.sendFullStatusUpdate()
+		}
+	}
+}
+
+// sendFullStatusUpdate reads all status files and sends current connected clients to gateway
+func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
+	statusFiles := []string{
+		"/var/log/openvpn/status.log",
+		"/var/log/openvpn/openvpn-status.log",
+		"/run/openvpn/status.log",
+	}
+
+	// Also check for interface-specific status files
+	interfaceStatusGlob := "/var/log/openvpn/*/status.log"
+	if matches, err := glob(interfaceStatusGlob); err == nil {
+		statusFiles = append(statusFiles, matches...)
+	}
+
+	// Collect all currently connected clients
+	connectedClients := make(map[string]bool)
+	for _, statusFile := range statusFiles {
+		if fileExists(statusFile) {
+			clients := m.getConnectedClientsFromStatus(statusFile)
+			for _, client := range clients {
+				connectedClients[client] = true
+			}
+		}
+	}
+
+	// Send full status update to gateway
+	clientList := make([]string, 0, len(connectedClients))
+	for client := range connectedClients {
+		clientList = append(clientList, client)
+	}
+
+	logger.Debug("OpenVPN periodic sync: %d clients currently connected", len(clientList))
+
+	err := m.agent.SendMessage(GatewayMessage{
+		Type: "openvpn_status_sync",
+		Data: map[string]interface{}{
+			"connected_clients": clientList,
+			"timestamp":         time.Now().Unix(),
+		},
+	})
+	if err != nil {
+		logger.Error("Failed to send openvpn_status_sync: %v", err)
+	}
+}
+
+// getConnectedClientsFromStatus reads a status file and returns list of connected client names
+func (m *OpenVPNLogMonitor) getConnectedClientsFromStatus(statusFile string) []string {
+	cmd := execCommand("sudo", "cat", statusFile)
+	output, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+
+	var clients []string
+	lines := strings.Split(string(output), "\n")
+	inClientList := false
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+
+		if strings.HasPrefix(line, "HEADER,CLIENT_LIST") {
+			inClientList = true
+			continue
+		}
+
+		if strings.HasPrefix(line, "HEADER,") && !strings.HasPrefix(line, "HEADER,CLIENT_LIST") {
+			inClientList = false
+			continue
+		}
+
+		if inClientList && strings.HasPrefix(line, "CLIENT_LIST,") {
+			fields := strings.Split(line, ",")
+			if len(fields) >= 2 {
+				commonName := fields[1]
+				if commonName != "" && commonName != "UNDEF" {
+					clients = append(clients, commonName)
+				}
+			}
+		}
+	}
+
+	return clients
+}
+
+// syncExistingConnections reads OpenVPN status files and sends connect events
+// for all currently connected clients. This synchronizes the database on startup.
+func (m *OpenVPNLogMonitor) syncExistingConnections() {
+	// Wait a moment for WebSocket connection to be established
+	time.Sleep(5 * time.Second)
+
+	// Check common status file locations
+	statusFiles := []string{
+		"/var/log/openvpn/status.log",
+		"/var/log/openvpn/openvpn-status.log",
+		"/run/openvpn/status.log",
+	}
+
+	// Also check for interface-specific status files
+	interfaceStatusGlob := "/var/log/openvpn/*/status.log"
+	if matches, err := glob(interfaceStatusGlob); err == nil {
+		statusFiles = append(statusFiles, matches...)
+	}
+
+	for _, statusFile := range statusFiles {
+		if fileExists(statusFile) {
+			m.parseStatusFile(statusFile)
+		}
+	}
+}
+
+// glob is a simple wrapper around filepath.Glob
+func glob(pattern string) ([]string, error) {
+	cmd := execCommand("sh", "-c", "ls "+pattern+" 2>/dev/null")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	var matches []string
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			matches = append(matches, line)
+		}
+	}
+	return matches, nil
+}
+
+// parseStatusFile reads an OpenVPN status file and sends connect events for connected clients
+func (m *OpenVPNLogMonitor) parseStatusFile(statusFile string) {
+	// Use sudo cat to read status file (OpenVPN runs as root)
+	cmd := execCommand("sudo", "cat", statusFile)
+	output, err := cmd.Output()
+	if err != nil {
+		logger.Debug("Failed to read OpenVPN status file %s: %v", statusFile, err)
+		return
+	}
+
+	logger.Info("Syncing existing OpenVPN connections from %s", statusFile)
+
+	// Extract interface name from status file path if possible
+	interfaceName := m.extractInterfaceFromPath(statusFile)
+
+	lines := strings.Split(string(output), "\n")
+	inClientList := false
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+
+		// Detect CLIENT_LIST header
+		if strings.HasPrefix(line, "HEADER,CLIENT_LIST") {
+			inClientList = true
+			continue
+		}
+
+		// Detect next header (end of client list)
+		if strings.HasPrefix(line, "HEADER,") && !strings.HasPrefix(line, "HEADER,CLIENT_LIST") {
+			inClientList = false
+			continue
+		}
+
+		// Parse CLIENT_LIST entries
+		// Format: CLIENT_LIST,Common Name,Real Address,Virtual Address,Virtual IPv6,Bytes Recv,Bytes Sent,...
+		if inClientList && strings.HasPrefix(line, "CLIENT_LIST,") {
+			m.parseClientListEntry(line, interfaceName)
+		}
+	}
+}
+
+// parseClientListEntry parses a CLIENT_LIST line and sends a connect event
+func (m *OpenVPNLogMonitor) parseClientListEntry(line, interfaceName string) {
+	// CLIENT_LIST,Common Name,Real Address,Virtual Address,Virtual IPv6,Bytes Recv,Bytes Sent,Connected Since,...
+	fields := strings.Split(line, ",")
+	if len(fields) < 4 {
+		return
+	}
+
+	commonName := fields[1]
+	realAddress := fields[2]
+	virtualAddress := fields[3]
+
+	// Skip empty or placeholder entries
+	if commonName == "" || commonName == "UNDEF" {
+		return
+	}
+
+	// Clean up real address (remove udp4:/udp6: prefix if present)
+	realAddress = strings.TrimPrefix(realAddress, "udp4:")
+	realAddress = strings.TrimPrefix(realAddress, "udp6:")
+	realAddress = strings.TrimPrefix(realAddress, "tcp4:")
+	realAddress = strings.TrimPrefix(realAddress, "tcp6:")
+
+	logger.Info("OpenVPN startup sync: client %s connected from %s (VPN IP: %s)", commonName, realAddress, virtualAddress)
+
+	// Send connect event to Gateway
+	err := m.agent.SendMessage(GatewayMessage{
+		Type: "openvpn_client_connect",
+		Data: map[string]interface{}{
+			"interface_name":  interfaceName,
+			"client_name":     commonName,
+			"common_name":     commonName,
+			"real_address":    realAddress,
+			"virtual_address": virtualAddress,
+			"timestamp":       time.Now().Unix(),
+			"startup_sync":    true, // Flag to indicate this is from startup sync
+		},
+	})
+	if err != nil {
+		logger.Error("Failed to send openvpn_client_connect for %s: %v", commonName, err)
+	} else {
+		logger.Info("Sent openvpn_client_connect event for client %s", commonName)
+	}
+}
+
+// extractInterfaceFromPath tries to extract interface name from status file path
+func (m *OpenVPNLogMonitor) extractInterfaceFromPath(path string) string {
+	// Example paths:
+	// /var/log/openvpn/status.log -> "unknown"
+	// /var/log/openvpn/ovnMobile1/status.log -> "ovnMobile1"
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		if part == "openvpn" && i+2 < len(parts) && parts[i+2] == "status.log" {
+			return parts[i+1]
+		}
+	}
+	return "unknown"
 }
 
 // ============================================================================
@@ -185,11 +450,19 @@ func (m *OpenVPNLogMonitor) parseLine(line string) {
 // ============================================================================
 
 var (
-	// Pattern: "peer_id=1, real_address=192.168.1.100:12345, common_name=client1"
-	connectPattern = regexp.MustCompile(`peer_id=(\d+).*real_address=([\d\.:]+).*common_name=(\S+)`)
+	// Pattern 1: "[Alice-iPhone] Peer Connection Initiated with [AF_INET]192.168.1.100:12345"
+	// This is the OpenVPN 2.6+ format for client connections
+	connectPattern = regexp.MustCompile(`\[([^\]]+)\] Peer Connection Initiated with \[AF_INET[46]?\]([^:]+):(\d+)`)
 
-	// Pattern: "SIGTERM[soft,remote-exit] received, client-instance exiting"
-	disconnectPattern = regexp.MustCompile(`SIGTERM\[soft,.*\].*client-instance exiting`)
+	// Pattern 2: Legacy format "peer_id=1, real_address=192.168.1.100:12345, common_name=client1"
+	connectPatternLegacy = regexp.MustCompile(`peer_id=(\d+).*real_address=([\d\.:]+).*common_name=(\S+)`)
+
+	// Pattern: "Alice-iPhone/udp4:IP:PORT SIGTERM[soft,delayed-exit] received, client-instance exiting"
+	// Captures client name at the beginning of the line
+	disconnectPattern = regexp.MustCompile(`^([^/]+)/(?:udp[46]?|tcp[46]?):[^:]+:\d+\s+SIGTERM\[soft,.*\].*client-instance exiting`)
+
+	// Pattern: "Alice-iPhone/udp4:IP:PORT CC-EEN exit message received by peer"
+	disconnectPatternCCEEN = regexp.MustCompile(`^([^/]+)/(?:udp[46]?|tcp[46]?):[^:]+:\d+\s+CC-EEN exit message received`)
 
 	// Pattern: "TLS: Initial packet from [AF_INET]192.168.1.100:12345"
 	tlsInitPattern = regexp.MustCompile(`TLS: Initial packet from.*\[([\d\.:]+)\]`)
@@ -203,28 +476,68 @@ var (
 
 // detectClientConnect detects client connection events
 func (m *OpenVPNLogMonitor) detectClientConnect(line string) bool {
+	// Try new pattern first: "[Alice-iPhone] Peer Connection Initiated with [AF_INET]192.168.1.100:12345"
 	matches := connectPattern.FindStringSubmatch(line)
 	if len(matches) >= 4 {
-		peerID := matches[1]
-		realAddress := matches[2]
-		commonName := matches[3]
+		commonName := matches[1]
+		ipAddress := matches[2]
+		port := matches[3]
+		realAddress := ipAddress + ":" + port
 
-		logger.Info("OpenVPN client connected: %s from %s (peer_id: %s)", commonName, realAddress, peerID)
+		logger.Info("OpenVPN client connected: %s from %s", commonName, realAddress)
 
 		// Extract interface name from line context (if available)
 		interfaceName := m.extractInterfaceName(line)
 
 		// Send event to Gateway
-		m.agent.SendMessage(GatewayMessage{
+		err := m.agent.SendMessage(GatewayMessage{
 			Type: "openvpn_client_connect",
 			Data: map[string]interface{}{
 				"interface_name": interfaceName,
+				"client_name":    commonName,
+				"common_name":    commonName,
+				"real_address":   realAddress,
+				"timestamp":      time.Now().Unix(),
+			},
+		})
+		if err != nil {
+			logger.Error("Failed to send openvpn_client_connect for %s: %v", commonName, err)
+		} else {
+			logger.Info("Sent openvpn_client_connect event for client %s", commonName)
+		}
+
+		return true
+	}
+
+	// Try legacy pattern: "peer_id=1, real_address=192.168.1.100:12345, common_name=client1"
+	matchesLegacy := connectPatternLegacy.FindStringSubmatch(line)
+	if len(matchesLegacy) >= 4 {
+		peerID := matchesLegacy[1]
+		realAddress := matchesLegacy[2]
+		commonName := matchesLegacy[3]
+
+		logger.Info("OpenVPN client connected (legacy format): %s from %s (peer_id: %s)", commonName, realAddress, peerID)
+
+		// Extract interface name from line context (if available)
+		interfaceName := m.extractInterfaceName(line)
+
+		// Send event to Gateway
+		err := m.agent.SendMessage(GatewayMessage{
+			Type: "openvpn_client_connect",
+			Data: map[string]interface{}{
+				"interface_name": interfaceName,
+				"client_name":    commonName,
 				"common_name":    commonName,
 				"real_address":   realAddress,
 				"peer_id":        peerID,
 				"timestamp":      time.Now().Unix(),
 			},
 		})
+		if err != nil {
+			logger.Error("Failed to send openvpn_client_connect (legacy) for %s: %v", commonName, err)
+		} else {
+			logger.Info("Sent openvpn_client_connect event (legacy) for client %s", commonName)
+		}
 
 		return true
 	}
@@ -234,22 +547,42 @@ func (m *OpenVPNLogMonitor) detectClientConnect(line string) bool {
 
 // detectClientDisconnect detects client disconnection events
 func (m *OpenVPNLogMonitor) detectClientDisconnect(line string) bool {
-	if disconnectPattern.MatchString(line) {
-		logger.Debug("OpenVPN client disconnected (detected from log)")
+	var commonName string
 
-		// Extract more details if available (CN, stats)
-		commonName := m.extractCommonName(line)
+	// Try SIGTERM pattern: "Alice-iPhone/udp4:IP:PORT SIGTERM[soft,...]"
+	matches := disconnectPattern.FindStringSubmatch(line)
+	if len(matches) >= 2 {
+		commonName = matches[1]
+	}
+
+	// Try CC-EEN pattern: "Alice-iPhone/udp4:IP:PORT CC-EEN exit message received"
+	if commonName == "" {
+		matches = disconnectPatternCCEEN.FindStringSubmatch(line)
+		if len(matches) >= 2 {
+			commonName = matches[1]
+		}
+	}
+
+	if commonName != "" {
 		interfaceName := m.extractInterfaceName(line)
 
+		logger.Info("OpenVPN client disconnected: %s", commonName)
+
 		// Send event to Gateway
-		m.agent.SendMessage(GatewayMessage{
+		err := m.agent.SendMessage(GatewayMessage{
 			Type: "openvpn_client_disconnect",
 			Data: map[string]interface{}{
 				"interface_name": interfaceName,
 				"common_name":    commonName,
+				"client_name":    commonName,
 				"timestamp":      time.Now().Unix(),
 			},
 		})
+		if err != nil {
+			logger.Error("Failed to send openvpn_client_disconnect for %s: %v", commonName, err)
+		} else {
+			logger.Info("Sent openvpn_client_disconnect event for client %s", commonName)
+		}
 
 		return true
 	}

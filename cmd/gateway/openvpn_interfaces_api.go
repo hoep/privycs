@@ -3,9 +3,11 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -60,9 +62,27 @@ func (g *Gateway) HandleGetOpenVPNInterfaces(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Collect unique agent IDs for batch endpoint resolution
+	agentIDSet := make(map[string]bool)
+	for _, iface := range interfaces {
+		agentIDSet[iface.AgentID] = true
+	}
+	agentIDs := make([]string, 0, len(agentIDSet))
+	for id := range agentIDSet {
+		agentIDs = append(agentIDs, id)
+	}
+
+	// Batch resolve public endpoints for all agents
+	agentEndpoints := resolveAgentPublicEndpoints(g.dbManager.GetDB(), agentIDs)
+
 	response := make([]OpenVPNInterfaceResponse, 0, len(interfaces))
 	for _, iface := range interfaces {
-		response = append(response, convertOpenVPNInterfaceToResponse(iface))
+		resp := convertOpenVPNInterfaceToResponse(iface)
+		// Enrich with public endpoint from agent configuration
+		if endpoint, ok := agentEndpoints[iface.AgentID]; ok {
+			resp.PublicEndpoint = endpoint
+		}
+		response = append(response, resp)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -100,6 +120,10 @@ func (g *Gateway) HandleGetOpenVPNInterface(w http.ResponseWriter, r *http.Reque
 	clients, _ := clientRepo.GetByInterfaceID(r.Context(), id)
 
 	response := convertOpenVPNInterfaceToResponse(*iface)
+
+	// Resolve and add public endpoint from agent configuration
+	response.PublicEndpoint = resolveAgentPublicEndpoint(g.dbManager.GetDB(), iface.AgentID)
+
 	if clients != nil {
 		response.Clients = make([]OpenVPNClientResponse, 0, len(clients))
 		for _, client := range clients {
@@ -174,7 +198,10 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		req.InterfaceMode = "server"
 	}
 
-	// Send command to agent to create interface configuration (async - don't wait for response)
+	// DEBUG: Log the server_network value being sent to agent
+	log.Printf("[DEBUG] Gateway sending server_network='%s' for interface %s", req.ServerNetwork, req.InterfaceName)
+
+	// Send command to agent to create interface configuration (SYNC - wait for PKI data)
 	msg := GatewayMessage{
 		Type:      "openvpn_create_interface",
 		AgentID:   req.AgentID,
@@ -193,16 +220,95 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		},
 	}
 
-	// Send command async (don't block HTTP response)
-	log.Printf("DEBUG: Sending async openvpn_create_interface command for interface %s", req.InterfaceName)
-	go func() {
-		log.Printf("DEBUG: Executing SendMessage for interface %s", req.InterfaceName)
-		if err := agent.SendMessage(msg); err != nil {
-			log.Printf("ERROR: Failed to send create interface command to agent: %v", err)
-		} else {
-			log.Printf("DEBUG: Successfully sent openvpn_create_interface command for interface %s", req.InterfaceName)
+	// Send command SYNCHRONOUSLY to get PKI data back
+	log.Printf("INFO: Sending openvpn_create_interface command for interface %s with server_network=%s (waiting for PKI data)", req.InterfaceName, req.ServerNetwork)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 120*time.Second) // PKI generation takes time
+	if err != nil {
+		log.Printf("ERROR: Failed to create interface on agent: %v", err)
+		http.Error(w, "Failed to create interface on agent: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Process agent response
+	if resp == nil || resp.Data == nil {
+		log.Printf("ERROR: Empty response from agent for interface creation")
+		http.Error(w, "Empty response from agent", http.StatusInternalServerError)
+		return
+	}
+
+	success, _ := resp.Data["success"].(bool)
+	if !success {
+		errMsg, _ := resp.Data["error"].(string)
+		log.Printf("ERROR: Agent reported failure: %s", errMsg)
+		http.Error(w, "Interface creation failed: "+errMsg, http.StatusInternalServerError)
+		return
+	}
+
+	// Extract PKI data from agent response
+	result, _ := resp.Data["result"].(map[string]interface{})
+	var tlsAuthKey, caCert, caKey, dhParams, serverCert, serverKey string
+	if result != nil {
+		if v, ok := result["tls_auth_key"].(string); ok && v != "" {
+			tlsAuthKey = v
+			log.Printf("INFO: Received TLS Auth key from agent for interface %s", req.InterfaceName)
 		}
-	}()
+		if v, ok := result["ca_cert"].(string); ok && v != "" {
+			caCert = v
+			log.Printf("INFO: Received CA cert from agent for interface %s", req.InterfaceName)
+		}
+		if v, ok := result["ca_key"].(string); ok && v != "" {
+			caKey = v
+			log.Printf("INFO: Received CA key from agent for interface %s", req.InterfaceName)
+		}
+		if v, ok := result["dh_params"].(string); ok && v != "" {
+			dhParams = v
+		}
+		if v, ok := result["server_cert"].(string); ok && v != "" {
+			serverCert = v
+		}
+		if v, ok := result["server_key"].(string); ok && v != "" {
+			serverKey = v
+		}
+	}
+
+	// Create CA entry in database if we received CA data from agent
+	var caID *int
+	if caCert != "" && caKey != "" {
+		caRepo := NewOpenVPNCARepository(g.dbManager.GetDB())
+
+		// Encrypt CA key before storage (for production security)
+		encryptedCAKey := caKey // TODO: Implement proper encryption with g.agentKeyManager.encryptKey()
+
+		caName := fmt.Sprintf("Privycs OpenVPN CA - %s", req.InterfaceName)
+		caReq := &CreateOpenVPNCARequest{
+			Name:           caName,
+			AgentID:        req.AgentID,
+			CACert:         caCert,
+			CAKeyEncrypted: encryptedCAKey,
+			OVPNCAConfig: OVPNCAConfig{
+				KeySize:   4096,
+				Digest:    "sha256",
+				DaysValid: 3650, // 10 years
+			},
+			OVPNCASubject: OVPNCASubject{
+				Country:      stringPtr("DE"),
+				Organization: stringPtr("Privycs OpenVPN"),
+				CommonName:   caName,
+			},
+		}
+
+		createdCA, err := caRepo.Create(r.Context(), caReq)
+		if err != nil {
+			log.Printf("ERROR: Failed to create CA for interface %s: %v", req.InterfaceName, err)
+			// Continue without CA - interface can still be created, CA can be linked later
+		} else {
+			caID = &createdCA.ID
+			log.Printf("INFO: Created CA %d for interface %s", createdCA.ID, req.InterfaceName)
+		}
+	} else if req.CAID > 0 {
+		// Use existing CA if provided
+		caID = &req.CAID
+	}
 
 	// Convert string to *string for ServerNetwork
 	var serverNetwork *string
@@ -210,10 +316,19 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		serverNetwork = &req.ServerNetwork
 	}
 
-	// Convert int to *int for CAID
-	var caID *int
-	if req.CAID > 0 {
-		caID = &req.CAID
+	// Convert PKI data to pointers for DB storage
+	var tlsAuthKeyPtr, dhParamsPtr, serverCertPtr, serverKeyPtr *string
+	if tlsAuthKey != "" {
+		tlsAuthKeyPtr = &tlsAuthKey
+	}
+	if dhParams != "" {
+		dhParamsPtr = &dhParams
+	}
+	if serverCert != "" {
+		serverCertPtr = &serverCert
+	}
+	if serverKey != "" {
+		serverKeyPtr = &serverKey
 	}
 
 	dbReq := &CreateOpenVPNInterfaceRequest{
@@ -228,7 +343,11 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			PushDNS:       req.PushDNS,
 		},
 		OVPNInterfacePKI: OVPNInterfacePKI{
-			CAID: caID,
+			CAID:               caID,
+			TLSAuthKey:         tlsAuthKeyPtr,
+			DHParams:           dhParamsPtr,
+			ServerCert:         serverCertPtr,
+			ServerKeyEncrypted: serverKeyPtr, // Plain PEM for now, should encrypt in production
 		},
 	}
 
@@ -394,6 +513,129 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 // Helper Functions
 // ============================================================================
 
+// resolveAgentPublicEndpoint resolves the public endpoint for an agent from agent_configurations
+// Returns the endpoint in order of preference: FQDN > IPv4 > IPv6, or empty string if not found
+func resolveAgentPublicEndpoint(db *sql.DB, agentID string) string {
+	var publicIPv4, publicIPv6, publicFQDN, endpointPreference sql.NullString
+
+	query := `
+		SELECT public_ipv4, public_ipv6, public_fqdn, endpoint_preference
+		FROM agent_configurations
+		WHERE agent_id = $1`
+
+	err := db.QueryRow(query, agentID).Scan(&publicIPv4, &publicIPv6, &publicFQDN, &endpointPreference)
+	if err != nil {
+		return ""
+	}
+
+	// Determine which endpoint to use based on preference
+	preference := "auto"
+	if endpointPreference.Valid && endpointPreference.String != "" {
+		preference = endpointPreference.String
+	}
+
+	switch preference {
+	case "fqdn":
+		if publicFQDN.Valid && publicFQDN.String != "" {
+			return publicFQDN.String
+		}
+	case "ipv4":
+		if publicIPv4.Valid && publicIPv4.String != "" {
+			return publicIPv4.String
+		}
+	case "ipv6":
+		if publicIPv6.Valid && publicIPv6.String != "" {
+			return publicIPv6.String
+		}
+	default: // "auto" - FQDN > IPv4 > IPv6
+		if publicFQDN.Valid && publicFQDN.String != "" {
+			return publicFQDN.String
+		}
+		if publicIPv4.Valid && publicIPv4.String != "" {
+			return publicIPv4.String
+		}
+		if publicIPv6.Valid && publicIPv6.String != "" {
+			return publicIPv6.String
+		}
+	}
+
+	return ""
+}
+
+// resolveAgentPublicEndpoints batch resolves public endpoints for multiple agents
+// Returns a map of agentID -> public endpoint
+func resolveAgentPublicEndpoints(db *sql.DB, agentIDs []string) map[string]string {
+	result := make(map[string]string)
+	if len(agentIDs) == 0 {
+		return result
+	}
+
+	// Build placeholders for IN clause
+	placeholders := make([]string, len(agentIDs))
+	args := make([]interface{}, len(agentIDs))
+	for i, id := range agentIDs {
+		placeholders[i] = fmt.Sprintf("$%d", i+1)
+		args[i] = id
+	}
+
+	query := fmt.Sprintf(`
+		SELECT agent_id, public_ipv4, public_ipv6, public_fqdn, endpoint_preference
+		FROM agent_configurations
+		WHERE agent_id IN (%s)`, strings.Join(placeholders, ","))
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		log.Printf("WARN: Failed to batch resolve agent endpoints: %v", err)
+		return result
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var agentID string
+		var publicIPv4, publicIPv6, publicFQDN, endpointPreference sql.NullString
+
+		if err := rows.Scan(&agentID, &publicIPv4, &publicIPv6, &publicFQDN, &endpointPreference); err != nil {
+			continue
+		}
+
+		// Determine which endpoint to use based on preference
+		preference := "auto"
+		if endpointPreference.Valid && endpointPreference.String != "" {
+			preference = endpointPreference.String
+		}
+
+		var endpoint string
+		switch preference {
+		case "fqdn":
+			if publicFQDN.Valid && publicFQDN.String != "" {
+				endpoint = publicFQDN.String
+			}
+		case "ipv4":
+			if publicIPv4.Valid && publicIPv4.String != "" {
+				endpoint = publicIPv4.String
+			}
+		case "ipv6":
+			if publicIPv6.Valid && publicIPv6.String != "" {
+				endpoint = publicIPv6.String
+			}
+		default: // "auto" - FQDN > IPv4 > IPv6
+			if publicFQDN.Valid && publicFQDN.String != "" {
+				endpoint = publicFQDN.String
+			} else if publicIPv4.Valid && publicIPv4.String != "" {
+				endpoint = publicIPv4.String
+			} else if publicIPv6.Valid && publicIPv6.String != "" {
+				endpoint = publicIPv6.String
+			}
+		}
+
+		if endpoint != "" {
+			result[agentID] = endpoint
+		}
+	}
+
+	return result
+}
+
 func convertOpenVPNInterfaceToResponse(iface OpenVPNInterface) OpenVPNInterfaceResponse {
 	resp := OpenVPNInterfaceResponse{
 		ID:                   iface.ID,
@@ -553,4 +795,226 @@ func validateOpenVPNRoleModeCombination(req OpenVPNInterfaceCreateRequest) (int,
 	}
 
 	return 0, ""
+}
+
+// ============================================================================
+// Import Interface Handler
+// ============================================================================
+
+// HandleImportOpenVPNInterface imports an existing OpenVPN interface from the agent filesystem.
+// POST /api/v1/openvpn/interfaces/import
+// This is useful for importing interfaces that were created before database sync was working.
+func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		AgentID       string `json:"agent_id"`
+		InterfaceName string `json:"interface_name"`
+		InterfaceRole string `json:"interface_role,omitempty"`
+		InterfaceMode string `json:"interface_mode,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.AgentID == "" || req.InterfaceName == "" {
+		http.Error(w, "agent_id and interface_name are required", http.StatusBadRequest)
+		return
+	}
+
+	agent := g.GetAgentByID(req.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		return
+	}
+
+	// Check if interface already exists in database
+	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	existing, _ := repo.GetByName(r.Context(), req.AgentID, req.InterfaceName)
+	if existing != nil {
+		http.Error(w, "Interface already exists in database", http.StatusConflict)
+		return
+	}
+
+	// Request PKI data from agent
+	msg := GatewayMessage{
+		Type:      "openvpn_get_pki_data",
+		AgentID:   req.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"interface_name": req.InterfaceName,
+		},
+	}
+
+	log.Printf("INFO: Requesting PKI data from agent for interface %s", req.InterfaceName)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		log.Printf("ERROR: Failed to get PKI data from agent: %v", err)
+		http.Error(w, "Failed to get PKI data from agent: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if resp == nil || resp.Data == nil {
+		log.Printf("ERROR: Empty response from agent")
+		http.Error(w, "Empty response from agent", http.StatusInternalServerError)
+		return
+	}
+
+	success, _ := resp.Data["success"].(bool)
+	if !success {
+		errMsg, _ := resp.Data["error"].(string)
+		log.Printf("ERROR: Agent reported failure: %s", errMsg)
+		http.Error(w, "Failed to read PKI data: "+errMsg, http.StatusInternalServerError)
+		return
+	}
+
+	result, ok := resp.Data["result"].(map[string]interface{})
+	if !ok {
+		log.Printf("ERROR: Invalid result format from agent")
+		http.Error(w, "Invalid response format from agent", http.StatusInternalServerError)
+		return
+	}
+
+	// Extract PKI data from agent response
+	caCert, _ := result["ca_cert"].(string)
+	caKey, _ := result["ca_key"].(string)
+	serverCert, _ := result["server_cert"].(string)
+	serverKey, _ := result["server_key"].(string)
+	dhParams, _ := result["dh_params"].(string)
+	tlsAuthKey, _ := result["tls_auth_key"].(string)
+	serverNetwork, _ := result["server_network"].(string)
+	listenPort, _ := result["listen_port"].(float64)
+	protocol, _ := result["protocol"].(string)
+	cipher, _ := result["cipher"].(string)
+	systemdEnabled, _ := result["systemd_enabled"].(bool)
+	isRunning, _ := result["is_running"].(bool)
+
+	if caCert == "" || caKey == "" {
+		http.Error(w, "CA certificate or key not found on agent", http.StatusNotFound)
+		return
+	}
+
+	// Create CA entry in database
+	caRepo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	caName := fmt.Sprintf("%s-CA", req.InterfaceName)
+
+	caReq := &CreateOpenVPNCARequest{
+		Name:           caName,
+		AgentID:        req.AgentID,
+		CACert:         caCert,
+		CAKeyEncrypted: caKey, // Store plain for now - production should encrypt
+		OVPNCAConfig: OVPNCAConfig{
+			KeySize:   4096,
+			Digest:    "sha256",
+			DaysValid: 3650, // 10 years
+		},
+		OVPNCASubject: OVPNCASubject{
+			Country:      stringPtr("DE"),
+			Organization: stringPtr("Privycs OpenVPN"),
+			CommonName:   caName,
+		},
+	}
+
+	createdCA, err := caRepo.Create(r.Context(), caReq)
+	if err != nil {
+		log.Printf("ERROR: Failed to create CA: %v", err)
+		http.Error(w, "Failed to create CA: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	log.Printf("INFO: Created CA %d (%s) for interface %s", createdCA.ID, caName, req.InterfaceName)
+
+	// Set defaults for role/mode
+	interfaceRole := req.InterfaceRole
+	interfaceMode := req.InterfaceMode
+	if interfaceRole == "" {
+		interfaceRole = "server"
+	}
+	if interfaceMode == "" {
+		interfaceMode = "server"
+	}
+
+	// Default protocol
+	if protocol == "" {
+		protocol = "udp"
+	}
+
+	// Convert PKI data to pointers
+	var serverNetworkPtr, serverCertPtr, serverKeyPtr, dhParamsPtr, tlsAuthKeyPtr *string
+	if serverNetwork != "" {
+		serverNetworkPtr = &serverNetwork
+	}
+	if serverCert != "" {
+		serverCertPtr = &serverCert
+	}
+	if serverKey != "" {
+		serverKeyPtr = &serverKey
+	}
+	if dhParams != "" {
+		dhParamsPtr = &dhParams
+	}
+	if tlsAuthKey != "" {
+		tlsAuthKeyPtr = &tlsAuthKey
+	}
+
+	// Determine status
+	status := "inactive"
+	if isRunning {
+		status = "active"
+	}
+
+	// Create interface entry in database
+	dbReq := &CreateOpenVPNInterfaceRequest{
+		AgentID:       req.AgentID,
+		InterfaceName: req.InterfaceName,
+		InterfaceType: "server",
+		InterfaceRole: interfaceRole,
+		InterfaceMode: interfaceMode,
+		OVPNInterfaceNetwork: OVPNInterfaceNetwork{
+			ListenPort:    int(listenPort),
+			Protocol:      protocol,
+			ServerNetwork: serverNetworkPtr,
+		},
+		OVPNInterfacePKI: OVPNInterfacePKI{
+			CAID:               &createdCA.ID,
+			ServerCert:         serverCertPtr,
+			ServerKeyEncrypted: serverKeyPtr,
+			DHParams:           dhParamsPtr,
+			TLSAuthKey:         tlsAuthKeyPtr,
+		},
+		OVPNInterfaceSecurity: OVPNInterfaceSecurity{
+			Cipher: cipher,
+		},
+		Autostart: systemdEnabled,
+	}
+
+	created, err := repo.Create(r.Context(), dbReq)
+	if err != nil {
+		log.Printf("ERROR: Failed to create interface: %v", err)
+		// Rollback CA creation
+		_ = caRepo.Delete(r.Context(), createdCA.ID)
+		http.Error(w, "Failed to create interface: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Update status
+	_, _ = g.dbManager.GetDB().ExecContext(r.Context(),
+		"UPDATE openvpn_interfaces SET status = $1, systemd_enabled = $2 WHERE id = $3",
+		status, systemdEnabled, created.ID)
+
+	log.Printf("INFO: Successfully imported interface %s (ID: %d) with CA %s (ID: %d)",
+		req.InterfaceName, created.ID, caName, createdCA.ID)
+
+	g.logOpenVPNControlEvent(req.AgentID, req.InterfaceName, "import", r, true, "")
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	g.respondJSON(w, map[string]interface{}{
+		"success":   true,
+		"message":   "Interface imported successfully",
+		"interface": convertOpenVPNInterfaceToResponse(*created),
+		"ca": map[string]interface{}{
+			"id":   createdCA.ID,
+			"name": createdCA.Name,
+		},
+	})
 }

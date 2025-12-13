@@ -184,6 +184,12 @@ func (w *WebSocketAgent) Start() error {
 		}
 	}
 
+	// Start OpenVPN log monitor for client connection events
+	// This monitors OpenVPN logs for connect/disconnect events and sends them to Gateway
+	// Empty logFile path means it will use journalctl -u openvpn-server@*
+	w.openvpnLogMonitor = NewOpenVPNLogMonitor(w, "")
+	w.openvpnLogMonitor.Start()
+
 	// Robust initial connection with retry mechanism for post-reboot scenarios
 	// Network stack and DNS may not be fully ready immediately after system boot
 	go w.establishInitialConnection()
@@ -251,6 +257,11 @@ func (w *WebSocketAgent) Stop() error {
 
 	// Signal all goroutines to stop
 	close(w.stopCh)
+
+	// Stop OpenVPN log monitor
+	if w.openvpnLogMonitor != nil {
+		w.openvpnLogMonitor.Stop()
+	}
 
 	// Stop whitelist file watcher
 	if w.whitelistFileWatcher != nil {

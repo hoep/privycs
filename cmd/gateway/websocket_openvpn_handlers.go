@@ -46,6 +46,7 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 	var connectEvent struct {
 		InterfaceName  string `json:"interface_name"`
 		ClientName     string `json:"client_name"`
+		CommonName     string `json:"common_name"`
 		RealAddress    string `json:"real_address"`
 		VirtualAddress string `json:"virtual_address"`
 	}
@@ -56,15 +57,14 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 		return
 	}
 
+	// Use common_name if client_name is empty
+	clientName := connectEvent.ClientName
+	if clientName == "" {
+		clientName = connectEvent.CommonName
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-
-	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
-	iface, err := interfaceRepo.GetByName(ctx, agent.ID, connectEvent.InterfaceName)
-	if err != nil {
-		log.Printf("WARN: OpenVPN interface not found: %s", connectEvent.InterfaceName)
-		return
-	}
 
 	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	statusUpdate := &ConnectionStatusUpdate{
@@ -73,11 +73,36 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 		VirtualAddress: connectEvent.VirtualAddress,
 	}
 
-	if err := clientRepo.UpdateConnectionStatusByCommonName(ctx, iface.ID, connectEvent.ClientName, statusUpdate); err != nil {
-		log.Printf("ERROR: Failed to update client connection status: %v", err)
+	// If interface_name is unknown, try to find the client across all interfaces for this agent
+	if connectEvent.InterfaceName == "" || connectEvent.InterfaceName == "unknown" {
+		// Update by common_name across all interfaces for this agent
+		if err := clientRepo.UpdateConnectionStatusByCommonNameAllInterfaces(ctx, agent.ID, clientName, statusUpdate); err != nil {
+			log.Printf("ERROR: Failed to update client connection status (all interfaces): %v", err)
+		} else {
+			log.Printf("INFO: OpenVPN client connected: %s (found via common_name search)", clientName)
+		}
+		return
 	}
 
-	log.Printf("INFO: OpenVPN client connected: %s on %s", connectEvent.ClientName, connectEvent.InterfaceName)
+	// If interface_name is known, use the original logic
+	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	iface, err := interfaceRepo.GetByName(ctx, agent.ID, connectEvent.InterfaceName)
+	if err != nil {
+		log.Printf("WARN: OpenVPN interface not found: %s, trying common_name search", connectEvent.InterfaceName)
+		// Fallback: try to find by common_name across all interfaces
+		if err := clientRepo.UpdateConnectionStatusByCommonNameAllInterfaces(ctx, agent.ID, clientName, statusUpdate); err != nil {
+			log.Printf("ERROR: Failed to update client connection status (fallback): %v", err)
+		} else {
+			log.Printf("INFO: OpenVPN client connected: %s (found via fallback search)", clientName)
+		}
+		return
+	}
+
+	if err := clientRepo.UpdateConnectionStatusByCommonName(ctx, iface.ID, clientName, statusUpdate); err != nil {
+		log.Printf("ERROR: Failed to update client connection status: %v", err)
+	} else {
+		log.Printf("INFO: OpenVPN client connected: %s on %s", clientName, connectEvent.InterfaceName)
+	}
 }
 
 // handleOpenVPNClientDisconnect processes client disconnection events
@@ -161,6 +186,93 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 			log.Printf("ERROR: Failed to update client stats for %s: %v", clientStat.ClientName, err)
 		}
 	}
+}
+
+// handleOpenVPNStatusSync processes periodic status sync from agents
+// This reconciles the database with the actual OpenVPN status, marking
+// clients as disconnected if they're no longer in the status file.
+func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMessage) {
+	var syncData struct {
+		ConnectedClients []string `json:"connected_clients"`
+		Timestamp        int64    `json:"timestamp"`
+	}
+
+	data, _ := json.Marshal(msg.Data)
+	if err := json.Unmarshal(data, &syncData); err != nil {
+		log.Printf("ERROR: Failed to unmarshal OpenVPN status sync: %v", err)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
+
+	// Create a set of connected client names for fast lookup
+	connectedSet := make(map[string]bool)
+	for _, clientName := range syncData.ConnectedClients {
+		connectedSet[clientName] = true
+	}
+
+	// Get all clients currently marked as connected in the database for this agent
+	filters := &OpenVPNClientListFilters{
+		IsConnected: boolPtr(true),
+		Limit:       1000,
+	}
+
+	// Get all OpenVPN interfaces for this agent
+	ifaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	interfaces, _, err := ifaceRepo.GetAll(ctx, &OpenVPNInterfaceListFilters{
+		AgentID: &agent.ID,
+		Limit:   100,
+	})
+	if err != nil {
+		log.Printf("ERROR: Failed to get interfaces for agent %s: %v", agent.ID, err)
+		return
+	}
+
+	// For each interface, check connected clients
+	disconnectedCount := 0
+	for _, iface := range interfaces {
+		filters.InterfaceID = &iface.ID
+		clients, _, err := clientRepo.GetAll(ctx, filters)
+		if err != nil {
+			log.Printf("ERROR: Failed to get connected clients for interface %d: %v", iface.ID, err)
+			continue
+		}
+
+		// Check each client - if not in connectedSet, mark as disconnected
+		for _, client := range clients {
+			clientName := client.ClientName
+			if client.CertificateCN != nil && *client.CertificateCN != "" {
+				clientName = *client.CertificateCN
+			}
+
+			if !connectedSet[clientName] {
+				// Client is no longer connected - update database
+				statusUpdate := &ConnectionStatusUpdate{
+					IsConnected:    false,
+					ConnectedSince: nil,
+				}
+
+				if err := clientRepo.UpdateConnectionStatus(ctx, client.ID, statusUpdate); err != nil {
+					log.Printf("ERROR: Failed to mark client %s as disconnected: %v", clientName, err)
+				} else {
+					log.Printf("INFO: OpenVPN status sync - marked client %s as disconnected", clientName)
+					disconnectedCount++
+				}
+			}
+		}
+	}
+
+	if disconnectedCount > 0 {
+		log.Printf("INFO: OpenVPN status sync for agent %s: marked %d clients as disconnected", agent.ID, disconnectedCount)
+	}
+}
+
+// boolPtr returns a pointer to a bool value
+func boolPtr(b bool) *bool {
+	return &b
 }
 
 // registerOpenVPNWebSocketHandlers registers all OpenVPN WebSocket message handlers

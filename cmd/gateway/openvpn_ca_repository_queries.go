@@ -22,7 +22,9 @@ const openvpnCASelectQuery = `
 		ca.crl, ca.crl_updated_at, ca.crl_next_update,
 		ca.created_at, ca.updated_at,
 		COALESCE(iface_count.count, 0) AS interface_count,
-		COALESCE(client_count.count, 0) AS client_count
+		COALESCE(client_count.total, 0) AS client_count,
+		COALESCE(client_count.total, 0) AS certificates_issued,
+		COALESCE(client_count.revoked, 0) AS certificates_revoked
 	FROM openvpn_certificate_authorities ca
 	LEFT JOIN (
 		SELECT ca_id, COUNT(*) as count
@@ -31,7 +33,9 @@ const openvpnCASelectQuery = `
 		GROUP BY ca_id
 	) iface_count ON ca.id = iface_count.ca_id
 	LEFT JOIN (
-		SELECT oi.ca_id, COUNT(*) as count
+		SELECT oi.ca_id,
+			COUNT(*) as total,
+			COUNT(*) FILTER (WHERE oc.certificate_revoked = TRUE) as revoked
 		FROM openvpn_clients oc
 		INNER JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
 		WHERE oi.ca_id IS NOT NULL
@@ -183,7 +187,9 @@ func (r *OpenVPNCARepository) GetCAsWithExpiredCRL(ctx context.Context) ([]OpenV
 			ca.crl, ca.crl_updated_at, ca.crl_next_update,
 			ca.created_at, ca.updated_at,
 			0 AS interface_count,
-			0 AS client_count
+			0 AS client_count,
+			0 AS certificates_issued,
+			0 AS certificates_revoked
 		FROM openvpn_certificate_authorities ca
 		WHERE ca.crl_next_update IS NOT NULL AND ca.crl_next_update <= NOW()
 		ORDER BY ca.crl_next_update ASC
@@ -221,6 +227,7 @@ func (r *OpenVPNCARepository) scanCAsWithoutCounts(rows interface {
 			&ca.CRL, &ca.CRLUpdatedAt, &ca.CRLNextUpdate,
 			&ca.CreatedAt, &ca.UpdatedAt,
 			&ca.InterfaceCount, &ca.ClientCount,
+			&ca.CertificatesIssued, &ca.CertificatesRevoked,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan CA row: %w", err)

@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -101,10 +102,16 @@ func (g *Gateway) HandleGetOpenVPNClient(w http.ResponseWriter, r *http.Request)
 }
 
 // HandleCreateOpenVPNClient creates a new OpenVPN client.
-// POST /api/v1/openvpn/interfaces/{interface_id}/clients
+// POST /api/v1/openvpn/interfaces/{id}/clients
+// This handler:
+// 1. Creates client entry in DB
+// 2. Fetches CA data from DB
+// 3. Sends certificate generation request to Agent (SYNC)
+// 4. Stores generated certificate in DB
+// 5. Generates .ovpn config file
 func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
-	interfaceID, err := strconv.Atoi(vars["interface_id"])
+	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
 		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
 		return
@@ -146,11 +153,49 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Get CA data for certificate generation
+	if iface.CAID == nil {
+		http.Error(w, "Interface has no CA configured", http.StatusBadRequest)
+		return
+	}
+
+	caRepo := NewOpenVPNCARepository(g.dbManager.GetDB())
+	ca, err := caRepo.GetByID(r.Context(), *iface.CAID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA %d: %v", *iface.CAID, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	// Get CA key - check if it's plain PEM or encrypted
+	// If it starts with "-----BEGIN", it's plain PEM, otherwise try to decrypt
+	caKey := ca.CAKeyEncrypted
+	if !strings.HasPrefix(caKey, "-----BEGIN") {
+		decrypted, err := g.agentKeyManager.decryptKey(caKey)
+		if err != nil {
+			log.Printf("ERROR: Failed to decrypt CA key: %v", err)
+			http.Error(w, "Failed to decrypt CA key", http.StatusInternalServerError)
+			return
+		}
+		caKey = decrypted
+	}
+
 	clientType := req.ClientType
 	if clientType == "" {
 		clientType = "user"
 	}
 
+	// Determine assigned IP (prefer static_ip over assigned_ip for frontend compatibility)
+	assignedIP := req.StaticIP
+	if assignedIP == "" {
+		assignedIP = req.AssignedIP
+	}
+	assignedIPv6 := req.StaticIPIPv6
+	if assignedIPv6 == "" {
+		assignedIPv6 = req.AssignedIPIPv6
+	}
+
+	// Create initial client entry in DB (without cert)
 	dbReq := &CreateOpenVPNClientRequest{
 		InterfaceID: interfaceID,
 		ClientName:  req.ClientName,
@@ -161,6 +206,12 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		},
 	}
 
+	if assignedIP != "" {
+		dbReq.AssignedIP = &assignedIP
+	}
+	if assignedIPv6 != "" {
+		dbReq.AssignedIPIPv6 = &assignedIPv6
+	}
 	if req.UserID != "" {
 		dbReq.UserID = &req.UserID
 	}
@@ -172,6 +223,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Send certificate generation request to Agent (SYNCHRONOUS)
 	msg := GatewayMessage{
 		Type:      "openvpn_create_client",
 		AgentID:   iface.AgentID,
@@ -181,14 +233,102 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			"interface_name": iface.InterfaceName,
 			"client_name":    req.ClientName,
 			"client_type":    clientType,
+			"ca_id":          *iface.CAID,
+			"ca_cert":        ca.CACert,
+			"ca_key":         caKey,
+			"days_valid":     365,
 		},
 	}
 
-	_, _ = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+	log.Printf("INFO: Sending certificate generation request to agent for client %s", req.ClientName)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		log.Printf("ERROR: Agent certificate generation failed: %v", err)
+		// Delete the client entry since cert generation failed
+		_ = clientRepo.Delete(r.Context(), created.ID)
+		http.Error(w, "Certificate generation failed: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Process agent response
+	if resp == nil || resp.Data == nil {
+		log.Printf("ERROR: Empty response from agent for certificate generation")
+		_ = clientRepo.Delete(r.Context(), created.ID)
+		http.Error(w, "Empty response from agent", http.StatusInternalServerError)
+		return
+	}
+
+	success, _ := resp.Data["success"].(bool)
+	if !success {
+		errMsg, _ := resp.Data["error"].(string)
+		log.Printf("ERROR: Agent reported failure: %s", errMsg)
+		_ = clientRepo.Delete(r.Context(), created.ID)
+		http.Error(w, "Certificate generation failed: "+errMsg, http.StatusInternalServerError)
+		return
+	}
+
+	// Extract certificate data from agent response
+	result, ok := resp.Data["result"].(map[string]interface{})
+	if !ok {
+		log.Printf("ERROR: Invalid result format from agent")
+		_ = clientRepo.Delete(r.Context(), created.ID)
+		http.Error(w, "Invalid response format from agent", http.StatusInternalServerError)
+		return
+	}
+
+	certPEM, _ := result["certificate_pem"].(string)
+	keyPEM, _ := result["private_key_pem"].(string)
+	serialNumber, _ := result["serial_number"].(string)
+	fingerprint, _ := result["fingerprint"].(string)
+	issuedAtUnix, _ := result["issued_at"].(float64)
+	expiresAtUnix, _ := result["expires_at"].(float64)
+
+	if certPEM == "" || keyPEM == "" {
+		log.Printf("ERROR: Agent returned empty certificate or key")
+		_ = clientRepo.Delete(r.Context(), created.ID)
+		http.Error(w, "Agent returned empty certificate data", http.StatusInternalServerError)
+		return
+	}
+
+	// Update client with certificate data
+	issuedAt := time.Unix(int64(issuedAtUnix), 0)
+	expiresAt := time.Unix(int64(expiresAtUnix), 0)
+
+	err = clientRepo.UpdateCertificate(r.Context(), created.ID, &UpdateCertificateRequest{
+		CertificatePEM:      certPEM,
+		PrivateKeyEncrypted: keyPEM, // Store plain for now, should encrypt in production
+		CertificateCN:       req.ClientName,
+		CertificateSerial:   serialNumber,
+		Fingerprint:         fingerprint,
+		IssuedAt:            issuedAt,
+		ExpiresAt:           expiresAt,
+	})
+	if err != nil {
+		log.Printf("ERROR: Failed to update client certificate in DB: %v", err)
+		http.Error(w, "Failed to store certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Generate .ovpn config file
+	configGenerator := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
+	if err := configGenerator.UpdateClientConfigFile(r.Context(), created.ID); err != nil {
+		log.Printf("WARN: Failed to generate config file: %v", err)
+		// Don't fail the request, config can be regenerated later
+	}
+
+	// Fetch updated client
+	updatedClient, err := clientRepo.GetByID(r.Context(), created.ID)
+	if err != nil {
+		log.Printf("ERROR: Failed to fetch updated client: %v", err)
+		http.Error(w, "Client created but failed to fetch updated data", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("INFO: Successfully created client %s with certificate (serial: %s)", req.ClientName, serialNumber)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	g.respondJSON(w, convertOpenVPNClientToResponse(*created))
+	g.respondJSON(w, convertOpenVPNClientToResponse(*updatedClient))
 }
 
 // HandleUpdateOpenVPNClient updates an OpenVPN client.
@@ -224,6 +364,16 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		clientType = existing.ClientType
 	}
 
+	// Determine assigned IP (prefer static_ip over assigned_ip for frontend compatibility)
+	assignedIP := req.StaticIP
+	if assignedIP == "" {
+		assignedIP = req.AssignedIP
+	}
+	assignedIPv6 := req.StaticIPIPv6
+	if assignedIPv6 == "" {
+		assignedIPv6 = req.AssignedIPIPv6
+	}
+
 	dbReq := &CreateOpenVPNClientRequest{
 		InterfaceID: existing.InterfaceID,
 		ClientName:  existing.ClientName,
@@ -232,6 +382,18 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			PushRoutes: req.PushRoutes,
 			IRoute:     req.IRoutes,
 		},
+	}
+
+	// Set assigned IPs (use new value or keep existing)
+	if assignedIP != "" {
+		dbReq.AssignedIP = &assignedIP
+	} else if existing.AssignedIP != nil {
+		dbReq.AssignedIP = existing.AssignedIP
+	}
+	if assignedIPv6 != "" {
+		dbReq.AssignedIPIPv6 = &assignedIPv6
+	} else if existing.AssignedIPIPv6 != nil {
+		dbReq.AssignedIPIPv6 = existing.AssignedIPIPv6
 	}
 
 	if req.UserID != "" {
@@ -253,6 +415,8 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 // HandleDeleteOpenVPNClient deletes an OpenVPN client.
 // DELETE /api/v1/openvpn/clients/{id}
+// Uses mark-then-delete pattern: marks as pending_deletion, sends agent command,
+// then deletes from DB only on agent success.
 func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
@@ -272,28 +436,86 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Check if already pending deletion
+	if client.PendingDeletion {
+		http.Error(w, "Client deletion already in progress", http.StatusConflict)
+		return
+	}
+
+	// Get interface info for agent communication
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
-	if err == nil {
-		agent := g.GetAgentByID(iface.AgentID)
-		if agent != nil {
-			msg := GatewayMessage{
-				Type:      "openvpn_delete_client",
-				AgentID:   iface.AgentID,
-				Timestamp: time.Now(),
-				RequestID: uuid.New().String(),
-				Data: map[string]interface{}{
-					"interface_name": iface.InterfaceName,
-					"client_name":    client.ClientName,
-				},
+	if err != nil {
+		log.Printf("ERROR: Failed to get interface %d: %v", client.InterfaceID, err)
+		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		return
+	}
+
+	agent := g.GetAgentByID(iface.AgentID)
+	if agent == nil {
+		// No agent connected - delete directly from DB
+		log.Printf("WARNING: Agent %s not connected, deleting client %d directly from DB", iface.AgentID, id)
+		if err := repo.Delete(r.Context(), id); err != nil {
+			log.Printf("ERROR: Failed to delete client: %v", err)
+			http.Error(w, "Failed to delete client", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success": true,
+			"message": "Client deleted successfully (agent offline)",
+		})
+		return
+	}
+
+	// Mark as pending deletion
+	if err := repo.SetPendingDeletion(r.Context(), id, true); err != nil {
+		log.Printf("ERROR: Failed to mark client as pending deletion: %v", err)
+		http.Error(w, "Failed to initiate deletion", http.StatusInternalServerError)
+		return
+	}
+
+	// Send delete command to agent and wait for response
+	msg := GatewayMessage{
+		Type:      "openvpn_delete_client",
+		AgentID:   iface.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"interface_name": iface.InterfaceName,
+			"client_name":    client.ClientName,
+			"client_id":      id,
+		},
+	}
+
+	resp, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+	if err != nil {
+		// Agent command failed - rollback pending_deletion
+		log.Printf("ERROR: Agent command failed for client %d deletion: %v", id, err)
+		_ = repo.SetPendingDeletion(r.Context(), id, false)
+		http.Error(w, "Failed to delete client on agent: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Check agent response
+	if resp != nil && resp.Data != nil {
+		if success, ok := resp.Data["success"].(bool); ok && !success {
+			// Agent reported failure - rollback
+			errMsg := "unknown error"
+			if errStr, ok := resp.Data["error"].(string); ok {
+				errMsg = errStr
 			}
-			_, _ = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+			log.Printf("ERROR: Agent reported failure for client %d deletion: %s", id, errMsg)
+			_ = repo.SetPendingDeletion(r.Context(), id, false)
+			http.Error(w, "Agent failed to delete client: "+errMsg, http.StatusInternalServerError)
+			return
 		}
 	}
 
+	// Agent success - delete from database
 	if err := repo.Delete(r.Context(), id); err != nil {
-		log.Printf("ERROR: Failed to delete client: %v", err)
-		http.Error(w, "Failed to delete client", http.StatusInternalServerError)
+		log.Printf("ERROR: Failed to delete client from DB after agent success: %v", err)
+		http.Error(w, "Failed to complete deletion", http.StatusInternalServerError)
 		return
 	}
 

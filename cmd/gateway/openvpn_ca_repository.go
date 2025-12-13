@@ -272,6 +272,7 @@ func (r *OpenVPNCARepository) scanCA(row *sql.Row) (*OpenVPNCA, error) {
 		&ca.CRL, &ca.CRLUpdatedAt, &ca.CRLNextUpdate,
 		&ca.CreatedAt, &ca.UpdatedAt,
 		&ca.InterfaceCount, &ca.ClientCount,
+		&ca.CertificatesIssued, &ca.CertificatesRevoked,
 	)
 
 	if err == sql.ErrNoRows {
@@ -306,6 +307,7 @@ func (r *OpenVPNCARepository) scanCAs(rows *sql.Rows) ([]OpenVPNCA, error) {
 			&ca.CRL, &ca.CRLUpdatedAt, &ca.CRLNextUpdate,
 			&ca.CreatedAt, &ca.UpdatedAt,
 			&ca.InterfaceCount, &ca.ClientCount,
+			&ca.CertificatesIssued, &ca.CertificatesRevoked,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan CA row: %w", err)

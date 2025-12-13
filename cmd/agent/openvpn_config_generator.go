@@ -6,6 +6,8 @@ import (
 	"net"
 	"strings"
 	"text/template"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -129,7 +131,8 @@ tls-server{{end}}
 port {{.Port}}
 proto {{.Protocol}}
 dev {{.DeviceType}}
-{{if ne .InterfaceMode "client"}}topology {{.Topology}}{{end}}
+{{if ne .InterfaceMode "client"}}topology {{.Topology}}
+push "topology {{.Topology}}"{{end}}
 
 # Server network and routing
 {{if ne .InterfaceMode "client"}}{{if .GatewayIP}}ifconfig {{.GatewayIP}} {{.Netmask}}
@@ -146,7 +149,8 @@ ifconfig-pool {{.PoolStart}} {{.PoolEnd}}{{else if .ServerNetwork}}server {{.Ser
 # Role-specific configuration
 {{if eq .InterfaceRole "routing"}}# ROUTING MODE: No NAT, client-to-client routing enabled
 client-to-client
-{{else if eq .InterfaceRole "server"}}# SERVER MODE: NAT enabled for Internet access
+{{else if eq .InterfaceRole "server"}}# SERVER MODE: Full tunnel with NAT for Internet access
+push "redirect-gateway def1 bypass-dhcp"
 {{else if eq .InterfaceRole "overlay"}}# OVERLAY MODE: Chaining configuration
 {{end}}
 
@@ -175,6 +179,10 @@ group nogroup
 persist-key
 persist-tun
 
+# OpenVPN 2.7+ DCO Compatibility
+# Disable Data Channel Offload due to kernel module compatibility issues
+disable-dco
+
 # Logging
 {{if .LogFile}}log-append {{.LogFile}}{{end}}
 {{if .StatusFile}}status {{.StatusFile}} {{.StatusInterval}}{{end}}
@@ -189,8 +197,8 @@ verb {{.LogVerbosity}}
 
 # Scripts (NAT for server role)
 {{if eq .InterfaceRole "server"}}script-security 2
-up /etc/openvpn/scripts/nat-up.sh
-down /etc/openvpn/scripts/nat-down.sh
+up /etc/openvpn/scripts/{{.InterfaceName}}-nat-up.sh
+down /etc/openvpn/scripts/{{.InterfaceName}}-nat-down.sh
 {{end}}
 {{if .ClientConnectScript}}client-connect {{.ClientConnectScript}}{{end}}
 {{if .ClientDisconnectScript}}client-disconnect {{.ClientDisconnectScript}}{{end}}
@@ -454,12 +462,18 @@ func parseBasicServerConfig(args map[string]interface{}, data *ServerConfigData)
 // parseNetworkConfig extracts network configuration from args
 func parseNetworkConfig(args map[string]interface{}, data *ServerConfigData) {
 	if sn, ok := args["server_network"].(string); ok {
+		logger.Info("[CONFIG] Parsing server_network: '%s'", sn)
 		gatewayIP, netmask, poolStart, poolEnd := parseGatewayIPConfig(sn)
+		logger.Info("[CONFIG] Parsed values: gatewayIP=%s, netmask=%s, poolStart=%s, poolEnd=%s", gatewayIP, netmask, poolStart, poolEnd)
 		if gatewayIP != "" {
 			data.GatewayIP, data.Netmask, data.PoolStart, data.PoolEnd = gatewayIP, netmask, poolStart, poolEnd
+			logger.Info("[CONFIG] Using ifconfig mode with gateway IP: %s", gatewayIP)
 		} else {
 			data.ServerNetwork = cidrToNetmask(sn)
+			logger.Info("[CONFIG] Using server directive with network: %s", data.ServerNetwork)
 		}
+	} else {
+		logger.Warning("[CONFIG] No server_network found in args")
 	}
 	if sn6, ok := args["server_network_ipv6"].(string); ok {
 		data.ServerNetworkIPv6 = sn6

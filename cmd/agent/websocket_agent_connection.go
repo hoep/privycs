@@ -245,6 +245,26 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleOpenvpnStatus(msg)
 		case "openvpn_set_autostart":
 			w.handleOpenvpnSetAutostart(msg)
+		// OpenVPN Client Management Commands
+		case "openvpn_create_client":
+			w.handleOpenvpnClientCommand(msg, "openvpn_create_client")
+		case "openvpn_delete_client":
+			w.handleOpenvpnClientCommand(msg, "openvpn_delete_client")
+		case "openvpn_disconnect_client":
+			w.handleOpenvpnClientCommand(msg, "openvpn_disconnect_client")
+		case "openvpn_revoke_cert", "openvpn_revoke_client":
+			w.handleOpenvpnClientCommand(msg, "openvpn_revoke_client")
+		case "openvpn_regenerate_cert":
+			w.handleOpenvpnClientCommand(msg, "openvpn_regenerate_cert")
+		case "openvpn_update_crl":
+			w.handleOpenvpnClientCommand(msg, "openvpn_update_crl")
+		// OpenVPN PKI Commands
+		case "openvpn_create_ca":
+			w.handleOpenvpnClientCommand(msg, "openvpn_create_ca")
+		case "openvpn_generate_dh":
+			w.handleOpenvpnClientCommand(msg, "openvpn_generate_dh")
+		case "openvpn_generate_tls_auth":
+			w.handleOpenvpnClientCommand(msg, "openvpn_generate_tls_auth")
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}
@@ -599,5 +619,37 @@ func (w *WebSocketAgent) handleOpenvpnSetAutostart(msg GatewayMessage) {
 		logger.Error("Failed to send autostart response to gateway: %v", err)
 	} else {
 		logger.Info("Autostart response sent to gateway: success=%v", result.Success)
+	}
+}
+
+// handleOpenvpnClientCommand handles all OpenVPN client/PKI commands
+func (w *WebSocketAgent) handleOpenvpnClientCommand(msg GatewayMessage, commandType string) {
+	logger.Info("Received OpenVPN %s request from gateway", commandType)
+
+	// Extract request_id
+	requestID, _ := msg.Data["request_id"].(string)
+	if requestID == "" {
+		// Try the message-level RequestID
+		requestID = msg.RequestID
+	}
+
+	// Execute the appropriate command via the command handler
+	result := w.executeCommand(commandType, msg.Data)
+
+	// Send response back to gateway
+	response := GatewayMessage{
+		Type:      "response",
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"success": result.Success,
+			"error":   result.Error,
+			"result":  result.Result,
+		},
+	}
+
+	if err := w.sendMessage(response); err != nil {
+		logger.Error("Failed to send %s response to gateway: %v", commandType, err)
+	} else {
+		logger.Info("OpenVPN %s response sent to gateway: success=%v", commandType, result.Success)
 	}
 }

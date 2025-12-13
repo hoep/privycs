@@ -39,6 +39,7 @@ type WebSocketAgent struct {
 	overlayHealthRecovery *OverlayHealthRecovery   // Periodic health recovery for failed namespaces
 	ctx                   context.Context          // Agent context for cancellation
 	ctxCancel             context.CancelFunc       // Context cancel function
+	openvpnLogMonitor     *OpenVPNLogMonitor       // OpenVPN log monitor for client connection events
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime

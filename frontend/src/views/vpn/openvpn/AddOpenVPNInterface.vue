@@ -234,19 +234,68 @@
               </select>
             </div>
 
-            <!-- Server Network -->
+            <!-- Server Network with Interface IP -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Server Network <span class="text-red-500">*</span>
+                Interface IP / Server Network <span class="text-red-500">*</span>
               </label>
               <input
                 v-model="formData.server_network"
+                @input="parseServerNetwork"
                 type="text"
                 required
-                placeholder="10.8.0.0/24"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                placeholder="10.8.0.254/24"
+                :class="[
+                  'w-full rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 font-mono',
+                  serverNetworkError ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-600'
+                ]"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">VPN network in CIDR notation (e.g., 10.8.0.0/24)</p>
+              <p v-if="serverNetworkError" class="mt-1 text-xs text-red-500">{{ serverNetworkError }}</p>
+              <div v-else-if="networkInfo" class="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                <div class="flex items-start space-x-2">
+                  <InformationCircleIcon class="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                  <div class="text-xs text-blue-700 dark:text-blue-300 space-y-1">
+                    <p><span class="font-medium">Interface IP:</span> <code class="bg-blue-100 dark:bg-blue-800 px-1 rounded">{{ networkInfo.interfaceIP }}</code></p>
+                    <p><span class="font-medium">Network:</span> <code class="bg-blue-100 dark:bg-blue-800 px-1 rounded">{{ networkInfo.network }}</code></p>
+                    <p><span class="font-medium">Client IP Range:</span> <code class="bg-blue-100 dark:bg-blue-800 px-1 rounded">{{ networkInfo.clientRange }}</code></p>
+                    <p><span class="font-medium">Available IPs:</span> {{ networkInfo.availableCount }}</p>
+                  </div>
+                </div>
+              </div>
+              <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Enter the interface IP with CIDR notation (e.g., <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">10.8.0.254/24</code>).
+                The interface will use this IP, clients get IPs from the remaining pool.
+              </p>
+            </div>
+
+            <!-- IPv6 Server Network -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                IPv6 Interface IP / Server Network
+              </label>
+              <input
+                v-model="formData.server_network_ipv6"
+                @input="parseServerNetworkIPv6"
+                type="text"
+                placeholder="fd00:vpn::1/64"
+                :class="[
+                  'w-full rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 font-mono',
+                  serverNetworkIPv6Error ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-600'
+                ]"
+              />
+              <p v-if="serverNetworkIPv6Error" class="mt-1 text-xs text-red-500">{{ serverNetworkIPv6Error }}</p>
+              <div v-else-if="networkInfoIPv6" class="mt-2 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                <div class="flex items-start space-x-2">
+                  <InformationCircleIcon class="h-4 w-4 text-purple-600 dark:text-purple-400 mt-0.5 flex-shrink-0" />
+                  <div class="text-xs text-purple-700 dark:text-purple-300 space-y-1">
+                    <p><span class="font-medium">Interface IPv6:</span> <code class="bg-purple-100 dark:bg-purple-800 px-1 rounded">{{ networkInfoIPv6.interfaceIP }}</code></p>
+                    <p><span class="font-medium">Network:</span> <code class="bg-purple-100 dark:bg-purple-800 px-1 rounded">{{ networkInfoIPv6.network }}</code></p>
+                  </div>
+                </div>
+              </div>
+              <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Optional: IPv6 interface address with prefix (e.g., <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">fd00:vpn::1/64</code>)
+              </p>
             </div>
 
             <!-- DNS Servers -->
@@ -300,8 +349,18 @@
               <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ formData.protocol.toUpperCase() }}:{{ formData.port }}</dd>
             </div>
             <div class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Server Network</dt>
-              <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-white">{{ formData.server_network || '-' }}</dd>
+              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Server Network (IPv4)</dt>
+              <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-white">
+                {{ formData.server_network || '-' }}
+                <span v-if="networkInfo" class="text-gray-500 dark:text-gray-400 ml-2">(Interface: {{ networkInfo.interfaceIP }})</span>
+              </dd>
+            </div>
+            <div v-if="formData.server_network_ipv6" class="py-4">
+              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Server Network (IPv6)</dt>
+              <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-white">
+                {{ formData.server_network_ipv6 }}
+                <span v-if="networkInfoIPv6" class="text-gray-500 dark:text-gray-400 ml-2">(Interface: {{ networkInfoIPv6.interfaceIP }})</span>
+              </dd>
             </div>
             <div v-if="formData.dns_servers" class="py-4">
               <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">DNS Servers</dt>
@@ -396,10 +455,156 @@ const formData = ref({
   interface_mode: '',
   port: 1194,
   protocol: 'udp',
-  server_network: '10.8.0.0/24',
+  server_network: '10.8.0.254/24',
+  server_network_ipv6: '',
   dns_servers: '',
   push_routes: ''
 })
+
+// Network validation state
+const serverNetworkError = ref('')
+const serverNetworkIPv6Error = ref('')
+const networkInfo = ref(null)
+const networkInfoIPv6 = ref(null)
+
+// Parse IPv4 CIDR and calculate network info
+const parseServerNetwork = () => {
+  const input = formData.value.server_network
+  serverNetworkError.value = ''
+  networkInfo.value = null
+
+  if (!input) return
+
+  // Parse IP/CIDR format
+  const match = input.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/)
+  if (!match) {
+    serverNetworkError.value = 'Invalid format. Use IP/CIDR notation (e.g., 10.8.0.254/24)'
+    return
+  }
+
+  const octets = [parseInt(match[1]), parseInt(match[2]), parseInt(match[3]), parseInt(match[4])]
+  const prefix = parseInt(match[5])
+
+  // Validate octets
+  if (octets.some(o => o < 0 || o > 255)) {
+    serverNetworkError.value = 'Invalid IP address. Each octet must be 0-255'
+    return
+  }
+
+  // Validate prefix
+  if (prefix < 8 || prefix > 30) {
+    serverNetworkError.value = 'Prefix must be between /8 and /30'
+    return
+  }
+
+  // Calculate network details
+  const interfaceIP = octets.join('.')
+  const mask = ~((1 << (32 - prefix)) - 1) >>> 0
+  const ipInt = (octets[0] << 24) + (octets[1] << 16) + (octets[2] << 8) + octets[3]
+  const networkInt = (ipInt & mask) >>> 0
+  const broadcastInt = (networkInt | ~mask) >>> 0
+
+  const networkIP = [
+    (networkInt >>> 24) & 255,
+    (networkInt >>> 16) & 255,
+    (networkInt >>> 8) & 255,
+    networkInt & 255
+  ].join('.')
+
+  const firstHost = networkInt + 1
+  const lastHost = broadcastInt - 1
+  const interfaceIPInt = ipInt >>> 0
+
+  // Calculate client range (excluding interface IP, network, and broadcast)
+  let rangeStart = firstHost
+  let rangeEnd = lastHost
+
+  // Format range IPs
+  const formatIP = (int) => [
+    (int >>> 24) & 255,
+    (int >>> 16) & 255,
+    (int >>> 8) & 255,
+    int & 255
+  ].join('.')
+
+  // Adjust range description based on interface IP position
+  let clientRange = ''
+  const totalHosts = lastHost - firstHost + 1
+  let availableCount = totalHosts - 1 // Minus interface IP
+
+  if (interfaceIPInt === firstHost) {
+    clientRange = `${formatIP(firstHost + 1)} - ${formatIP(lastHost)}`
+  } else if (interfaceIPInt === lastHost) {
+    clientRange = `${formatIP(firstHost)} - ${formatIP(lastHost - 1)}`
+  } else if (interfaceIPInt > firstHost && interfaceIPInt < lastHost) {
+    clientRange = `${formatIP(firstHost)} - ${formatIP(interfaceIPInt - 1)}, ${formatIP(interfaceIPInt + 1)} - ${formatIP(lastHost)}`
+  } else {
+    serverNetworkError.value = 'Interface IP must be within the network range'
+    return
+  }
+
+  networkInfo.value = {
+    interfaceIP,
+    network: `${networkIP}/${prefix}`,
+    clientRange,
+    availableCount,
+    firstHost: formatIP(firstHost),
+    lastHost: formatIP(lastHost),
+    prefix
+  }
+}
+
+// Parse IPv6 CIDR
+const parseServerNetworkIPv6 = () => {
+  const input = formData.value.server_network_ipv6
+  serverNetworkIPv6Error.value = ''
+  networkInfoIPv6.value = null
+
+  if (!input) return
+
+  // Basic IPv6/prefix validation
+  const match = input.match(/^([a-fA-F0-9:]+)\/(\d{1,3})$/)
+  if (!match) {
+    serverNetworkIPv6Error.value = 'Invalid format. Use IPv6/prefix notation (e.g., fd00:vpn::1/64)'
+    return
+  }
+
+  const ipv6 = match[1]
+  const prefix = parseInt(match[2])
+
+  // Validate prefix
+  if (prefix < 48 || prefix > 126) {
+    serverNetworkIPv6Error.value = 'Prefix must be between /48 and /126 for VPN use'
+    return
+  }
+
+  // Basic IPv6 format check (simplified)
+  if (!ipv6.includes(':')) {
+    serverNetworkIPv6Error.value = 'Invalid IPv6 address format'
+    return
+  }
+
+  // Calculate network (simplified - just show the prefix)
+  const parts = ipv6.split('::')
+  let networkPrefix = ipv6
+  if (parts.length === 2) {
+    // Has :: compression
+    networkPrefix = parts[0] || '0'
+  }
+
+  networkInfoIPv6.value = {
+    interfaceIP: ipv6,
+    network: `${networkPrefix}::/${prefix}`,
+    prefix
+  }
+}
+
+// Initialize network info on mount
+const initNetworkInfo = () => {
+  if (formData.value.server_network) {
+    parseServerNetwork()
+  }
+}
 
 // Roles - matching WireGuard UX
 const roles = [
@@ -508,6 +713,12 @@ const selectAgent = (agent) => {
 }
 
 const createInterface = async () => {
+  // Validate network config
+  if (serverNetworkError.value) {
+    alert('Please fix the server network configuration')
+    return
+  }
+
   try {
     creating.value = true
 
@@ -529,6 +740,7 @@ const createInterface = async () => {
       listen_port: formData.value.port,
       protocol: formData.value.protocol,
       server_network: formData.value.server_network,
+      server_network_ipv6: formData.value.server_network_ipv6 || undefined,
       push_dns: push_dns.length > 0 ? push_dns : undefined,
       push_routes: push_routes.length > 0 ? push_routes : undefined,
       device_type: 'tun',
@@ -549,6 +761,9 @@ const createInterface = async () => {
 
 // Lifecycle
 onMounted(async () => {
+  // Initialize network info for default value
+  initNetworkInfo()
+
   try {
     const response = await apiRequest('/api/v1/agents')
     if (response && Array.isArray(response)) {

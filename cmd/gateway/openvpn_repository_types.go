@@ -230,11 +230,12 @@ type OVPNClientConnection struct {
 
 // OVPNClientMetadata contains timestamps and joined fields
 type OVPNClientMetadata struct {
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
-	InterfaceName string    `json:"interface_name,omitempty"`
-	AgentID       string    `json:"agent_id,omitempty"`
-	UserEmail     *string   `json:"user_email,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	InterfaceName   string    `json:"interface_name,omitempty"`
+	AgentID         string    `json:"agent_id,omitempty"`
+	UserEmail       *string   `json:"user_email,omitempty"`
+	PendingDeletion bool      `json:"pending_deletion"`
 }
 
 // ============================================================================
@@ -330,10 +331,12 @@ type OVPNCACRL struct {
 
 // OVPNCAMetadata contains timestamps and joined fields
 type OVPNCAMetadata struct {
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
-	InterfaceCount int       `json:"interface_count,omitempty"`
-	ClientCount    int       `json:"client_count,omitempty"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+	InterfaceCount      int       `json:"interface_count,omitempty"`
+	ClientCount         int       `json:"client_count,omitempty"`
+	CertificatesIssued  int       `json:"certificates_issued,omitempty"`
+	CertificatesRevoked int       `json:"certificates_revoked,omitempty"`
 }
 
 // ============================================================================

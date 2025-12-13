@@ -104,11 +104,44 @@ func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Build complete response with all fields
 	response := OpenVPNCAResponse{
-		ID:         ca.ID,
-		Name:       ca.Name,
-		CommonName: ca.CommonName,
-		CreatedAt:  ca.CreatedAt,
+		ID:                  ca.ID,
+		Name:                ca.Name,
+		AgentID:             ca.AgentID,
+		CASerial:            ca.CASerial,
+		KeySize:             ca.KeySize,
+		Digest:              ca.Digest,
+		DaysValid:           ca.DaysValid,
+		CommonName:          ca.CommonName,
+		CRLUpdatedAt:        ca.CRLUpdatedAt,
+		CRLNextUpdate:       ca.CRLNextUpdate,
+		InterfaceCount:      ca.InterfaceCount,
+		ClientCount:         ca.ClientCount,
+		CertificatesIssued:  ca.CertificatesIssued,
+		CertificatesRevoked: ca.CertificatesRevoked,
+		CreatedAt:           ca.CreatedAt,
+		UpdatedAt:           ca.UpdatedAt,
+	}
+
+	// Dereference pointer fields from CA subject
+	if ca.Country != nil {
+		response.Country = *ca.Country
+	}
+	if ca.State != nil {
+		response.State = *ca.State
+	}
+	if ca.Locality != nil {
+		response.Locality = *ca.Locality
+	}
+	if ca.Organization != nil {
+		response.Organization = *ca.Organization
+	}
+	if ca.OrganizationalUnit != nil {
+		response.OrganizationalUnit = *ca.OrganizationalUnit
+	}
+	if ca.Email != nil {
+		response.Email = *ca.Email
 	}
 
 	w.Header().Set("Content-Type", "application/json")

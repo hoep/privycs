@@ -19,11 +19,12 @@ type OpenVPNInterfaceResponse struct {
 	InterfaceMode string    `json:"interface_mode"` // server, client, hybrid
 
 	// Network Configuration
-	ListenAddress string `json:"listen_address"`
-	ListenPort    int    `json:"listen_port"`
-	Protocol      string `json:"protocol"`    // udp, tcp, udp6, tcp6
-	DeviceType    string `json:"device_type"` // tun, tap
-	Topology      string `json:"topology"`    // net30, p2p, subnet
+	ListenAddress  string `json:"listen_address"`
+	ListenPort     int    `json:"listen_port"`
+	Protocol       string `json:"protocol"`    // udp, tcp, udp6, tcp6
+	DeviceType     string `json:"device_type"` // tun, tap
+	Topology       string `json:"topology"`    // net30, p2p, subnet
+	PublicEndpoint string `json:"public_endpoint,omitempty"` // Resolved from agent_configurations (FQDN > IPv4 > IPv6)
 
 	// Server Network
 	ServerNetwork     string   `json:"server_network,omitempty"`
@@ -241,8 +242,11 @@ type OpenVPNClientCreateRequest struct {
 	UserID     string `json:"user_id,omitempty"` // Assign to existing Privycs user
 
 	// Network Assignment (optional - auto-assigned if not provided)
-	AssignedIP     string   `json:"assigned_ip,omitempty"`
-	AssignedIPIPv6 string   `json:"assigned_ip_ipv6,omitempty"`
+	// Frontend sends as static_ip/static_ip_ipv6, backend stores as assigned_ip/assigned_ip_ipv6
+	StaticIP       string   `json:"static_ip,omitempty"`        // Static IPv4 for this client
+	StaticIPIPv6   string   `json:"static_ip_ipv6,omitempty"`   // Static IPv6 for this client
+	AssignedIP     string   `json:"assigned_ip,omitempty"`      // Alias for static_ip (backwards compat)
+	AssignedIPIPv6 string   `json:"assigned_ip_ipv6,omitempty"` // Alias for static_ip_ipv6 (backwards compat)
 	PushRoutes     []string `json:"push_routes,omitempty"`
 	IRoutes        []string `json:"iroutes,omitempty"` // Client-side routes
 
@@ -252,10 +256,14 @@ type OpenVPNClientCreateRequest struct {
 
 // OpenVPNClientUpdateRequest represents a request to update an OpenVPN client.
 type OpenVPNClientUpdateRequest struct {
-	UserID     *string  `json:"user_id,omitempty"`
-	AssignedIP *string  `json:"assigned_ip,omitempty"`
-	PushRoutes []string `json:"push_routes,omitempty"`
-	IRoutes    []string `json:"iroutes,omitempty"`
+	ClientType     *string  `json:"client_type,omitempty"`
+	UserID         *string  `json:"user_id,omitempty"`
+	StaticIP       *string  `json:"static_ip,omitempty"`        // Static IPv4 for this client
+	StaticIPIPv6   *string  `json:"static_ip_ipv6,omitempty"`   // Static IPv6 for this client
+	AssignedIP     *string  `json:"assigned_ip,omitempty"`      // Alias for static_ip (backwards compat)
+	AssignedIPIPv6 *string  `json:"assigned_ip_ipv6,omitempty"` // Alias for static_ip_ipv6 (backwards compat)
+	PushRoutes     []string `json:"push_routes,omitempty"`
+	IRoutes        []string `json:"iroutes,omitempty"`
 }
 
 // ============================================================================
@@ -288,8 +296,10 @@ type OpenVPNCAResponse struct {
 	CRLNextUpdate  *time.Time `json:"crl_next_update,omitempty"`
 
 	// Computed Fields
-	InterfaceCount int `json:"interface_count"`
-	ClientCount    int `json:"client_count"`
+	InterfaceCount      int `json:"interface_count"`
+	ClientCount         int `json:"client_count"`
+	CertificatesIssued  int `json:"certificates_issued"`
+	CertificatesRevoked int `json:"certificates_revoked"`
 
 	// Timestamps
 	CreatedAt time.Time `json:"created_at"`

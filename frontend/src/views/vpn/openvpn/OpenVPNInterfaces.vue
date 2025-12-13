@@ -866,7 +866,7 @@
                   v-model="formData.subnet"
                   type="text"
                   required
-                  placeholder="10.100.150.254/24"
+                  placeholder="z.B. 10.8.0.254/24"
                   @blur="checkSubnetConflict"
                   :class="[
                     'w-full rounded-md border shadow-sm focus:ring-indigo-500',
@@ -880,10 +880,10 @@
                   Subnet {{ formData.subnet }} kollidiert mit {{ subnetConflict }}
                 </p>
                 <p v-else-if="!isCIDRValid(formData.subnet) && formData.subnet" class="mt-1 text-xs text-red-600 dark:text-red-400">
-                  Ungültige CIDR Notation. Bitte Gateway-IP mit Prefix angeben (z.B. 10.100.150.254/24)
+                  Ungueltige CIDR Notation. Bitte Gateway-IP mit Prefix angeben (z.B. 10.8.0.254/24)
                 </p>
                 <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Gateway-IP mit CIDR (z.B. 10.100.150.254/24). Client-Pool: 10.100.150.1-253
+                  Gateway-IP mit CIDR Prefix (z.B. 10.8.0.254/24 fuer Client-Pool 10.8.0.1-253)
                 </p>
               </div>
 
@@ -1250,7 +1250,7 @@ const formData = ref({
   interface_role: '',
   protocol: 'udp',
   listen_port: '1194',
-  subnet: '10.100.150.254/24', // Gateway IP/CIDR (will be parsed by agent)
+  subnet: '', // Gateway IP/CIDR - user MUST provide this value
   subnet_ipv6: '',
   dns: '',
   ca_id: ''
@@ -1787,7 +1787,7 @@ const closeCreateModal = () => {
     interface_role: '',
     protocol: 'udp',
     listen_port: '1194',
-    subnet: '10.100.150.254/24',  // Gateway IP/CIDR
+    subnet: '',  // Gateway IP/CIDR - user MUST provide this value
     subnet_ipv6: '',
     dns: '',
     ca_id: ''

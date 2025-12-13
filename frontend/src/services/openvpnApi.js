@@ -401,7 +401,7 @@ export async function revokeOpenVPNClientCert(id) {
 /**
  * Download OpenVPN client configuration file (.ovpn)
  * @param {string} id - Client ID
- * @returns {Promise<Blob>} Configuration file blob
+ * @returns {Promise<string>} Configuration file content as text
  */
 export async function downloadOpenVPNClientConfig(id) {
   if (!id) {
@@ -410,7 +410,8 @@ export async function downloadOpenVPNClientConfig(id) {
 
   // Use fetch directly for file download
   const token = localStorage.getItem('auth-token')
-  const response = await fetch(`${API_BASE}/clients/${id}/config`, {
+  const baseUrl = import.meta.env.VITE_API_URL || ''
+  const response = await fetch(`${baseUrl}${API_BASE}/clients/${id}/config`, {
     method: 'GET',
     headers: {
       'Authorization': `Bearer ${token}`
@@ -423,7 +424,8 @@ export async function downloadOpenVPNClientConfig(id) {
     throw error
   }
 
-  return await response.blob()
+  // Return as text for .ovpn file download
+  return await response.text()
 }
 
 /**
