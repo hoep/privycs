@@ -36,6 +36,8 @@ func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
 
 // handleCommand handles command from gateway
 func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
+	logger.Info("handleCommand called with type=%s", msg.Type)
+
 	// Check if this is an Enterprise C&C command (has command_id)
 	if commandID, ok := msg.Data["command_id"].(string); ok && commandID != "" {
 		// Enterprise C&C command - use new CommandHandler
@@ -371,3 +373,4 @@ func (w *WebSocketAgent) rebuildAllOverlayNamespaces(newBaseSubnet string, newPr
 
 	logger.Info("Overlay namespace rebuild completed")
 }
+

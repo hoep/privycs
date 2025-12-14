@@ -28,7 +28,7 @@ import (
 
 // executeCommand executes a command received from gateway
 func (w *WebSocketAgent) executeCommand(command string, args map[string]interface{}) *CommandResult {
-	// log.Printf("Executing command: %s with args: %v", command, args)
+	logger.Info("Executing command: %s", command)
 
 	switch command {
 	case "restart_service":

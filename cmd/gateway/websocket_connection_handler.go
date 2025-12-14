@@ -115,6 +115,10 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 // sendCommandsToAgent sends queued commands to agent
 func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 	for cmd := range agent.commandChannel {
+		// Debug: log the command being sent
+		if cmdName, ok := cmd.Data["command"].(string); ok {
+			log.Printf("[DEBUG] Sending command to agent %s: type=%s command=%s", agent.ID, cmd.Type, cmdName)
+		}
 		// Use thread-safe SendMessage instead of direct WriteJSON
 		if err := agent.SendMessage(cmd); err != nil {
 			log.Printf("Failed to send command to agent %s: %v", agent.ID, err)

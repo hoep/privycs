@@ -323,6 +323,36 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// Don't fail the request, config can be regenerated later
 	}
 
+	// Create CCD file on agent (for server-side push options like persistent_tunnel)
+	// Send asynchronously to not block the response
+	go func() {
+		ccdData := map[string]interface{}{
+			"command":           "openvpn_update_client_ccd",
+			"interface_name":    iface.InterfaceName,
+			"client_name":       req.ClientName,
+			"persistent_tunnel": persistentTunnel,
+		}
+		// Add assigned IP if present
+		if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
+			ccdData["assigned_ip"] = *dbReq.AssignedIP
+		}
+		// Add push routes if present
+		if len(dbReq.PushRoutes) > 0 {
+			ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
+		}
+		// Add iroutes if present
+		if len(dbReq.IRoute) > 0 {
+			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
+		}
+
+		if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {
+			log.Printf("WARN: Failed to send CCD create to agent: %v", err)
+		} else {
+			log.Printf("INFO: CCD file created on agent for client %s (persistent_tunnel=%v)",
+				req.ClientName, persistentTunnel)
+		}
+	}()
+
 	// Fetch updated client
 	updatedClient, err := clientRepo.GetByID(r.Context(), created.ID)
 	if err != nil {
@@ -387,14 +417,24 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		persistentTunnel = *req.PersistentTunnel
 	}
 
+	// Determine push routes (keep existing if not provided in request)
+	pushRoutes := req.PushRoutes
+	if len(pushRoutes) == 0 {
+		pushRoutes = existing.PushRoutes
+	}
+	iroutes := req.IRoutes
+	if len(iroutes) == 0 {
+		iroutes = existing.IRoute
+	}
+
 	dbReq := &CreateOpenVPNClientRequest{
 		InterfaceID:      existing.InterfaceID,
 		ClientName:       existing.ClientName,
 		ClientType:       clientType,
 		PersistentTunnel: persistentTunnel,
 		OVPNClientCCD: OVPNClientCCD{
-			PushRoutes: req.PushRoutes,
-			IRoute:     req.IRoutes,
+			PushRoutes: pushRoutes,
+			IRoute:     iroutes,
 		},
 	}
 
@@ -428,6 +468,42 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if err := configGenerator.UpdateClientConfigFile(r.Context(), id); err != nil {
 		log.Printf("WARN: Failed to regenerate config file after update: %v", err)
 		// Don't fail the request, config can be regenerated later
+	}
+
+	// Update CCD file on agent (for server-side push options like persistent_tunnel)
+	// Get interface to determine agent_id
+	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	if iface, err := interfaceRepo.GetByID(r.Context(), existing.InterfaceID); err == nil {
+		// Send CCD update asynchronously (non-blocking)
+		go func() {
+			ccdData := map[string]interface{}{
+				"command":           "openvpn_update_client_ccd",
+				"interface_name":    iface.InterfaceName,
+				"client_name":       existing.ClientName,
+				"persistent_tunnel": persistentTunnel,
+			}
+			// Add assigned IP if present
+			if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
+				ccdData["assigned_ip"] = *dbReq.AssignedIP
+			}
+			// Add push routes if present
+			if len(dbReq.PushRoutes) > 0 {
+				ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
+			}
+			// Add iroutes if present
+			if len(dbReq.IRoute) > 0 {
+				ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
+			}
+
+			if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {
+				log.Printf("WARN: Failed to send CCD update to agent: %v", err)
+			} else {
+				log.Printf("INFO: CCD update sent to agent for client %s (persistent_tunnel=%v)",
+					existing.ClientName, persistentTunnel)
+			}
+		}()
+	} else {
+		log.Printf("WARN: Failed to get interface for CCD update: %v", err)
 	}
 
 	// Fetch updated client with regenerated config

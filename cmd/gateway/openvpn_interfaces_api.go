@@ -709,6 +709,10 @@ func convertOpenVPNClientToResponse(client OpenVPNClient) OpenVPNClientResponse 
 		resp.AssignedIP = *client.AssignedIP
 	}
 
+	// Copy CCD options (networks behind server / client networks)
+	resp.PushRoutes = client.PushRoutes
+	resp.IRoutes = client.IRoute
+
 	return resp
 }
 

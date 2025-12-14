@@ -220,13 +220,18 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		ccdConfig.WriteString(fmt.Sprintf("ifconfig-push %s 255.255.255.0\n", assignedIP))
 	}
 
-	// Client routes to push (push "route ...")
+	// Client routes to push (push "route ..." for IPv4, push "route-ipv6 ..." for IPv6)
 	if pushRoutes, ok := args["push_routes"].(string); ok && pushRoutes != "" {
 		routes := strings.Split(pushRoutes, ",")
 		for _, route := range routes {
 			route = strings.TrimSpace(route)
 			if route != "" {
-				ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", route))
+				// Detect IPv6 by presence of colon
+				if strings.Contains(route, ":") {
+					ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s\"\n", route))
+				} else {
+					ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", route))
+				}
 			}
 		}
 	}
@@ -242,19 +247,34 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		}
 	}
 
-	// Write CCD file
+	// Persistent tunnel for mobile clients - push ping-restart 0 to prevent timeout disconnects
+	// This must be pushed from server via CCD, cannot be set in client config
+	if persistentTunnel, ok := args["persistent_tunnel"].(bool); ok && persistentTunnel {
+		ccdConfig.WriteString("push \"ping-restart 0\"\n")
+		logger.Debug("Persistent tunnel enabled for client %s - pushing ping-restart 0", clientName)
+	}
+
+	// Write CCD file using sudo tee (directory is owned by root)
 	ccdPath := filepath.Join(ccdDir, clientName)
-	if err := os.WriteFile(ccdPath, []byte(ccdConfig.String()), 0644); err != nil {
+	ccdContent := ccdConfig.String()
+
+	logger.Debug("Writing CCD file: %s with content length: %d", ccdPath, len(ccdContent))
+
+	// Use sudo tee to write as root since /etc/openvpn is owned by root
+	cmd := execCommand("sudo", "tee", ccdPath)
+	cmd.Stdin = strings.NewReader(ccdContent)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		logger.Error("Failed to write CCD file: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to write ccd file: %v", err),
 		}
 	}
 
-	// Change ownership to privycs user
-	cmd := execCommand("sudo", "chown", "privycs:privycs", ccdPath)
-	if err := cmd.Run(); err != nil {
-		logger.Warning("Failed to change ccd file ownership: %v", err)
+	// Set proper permissions
+	chmodCmd := execCommand("sudo", "chmod", "644", ccdPath)
+	if err := chmodCmd.Run(); err != nil {
+		logger.Warning("Failed to set ccd file permissions: %v", err)
 	}
 
 	logger.Info("CCD file updated: %s", ccdPath)

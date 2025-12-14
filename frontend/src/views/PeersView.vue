@@ -918,16 +918,6 @@
                       </button>
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('provider_country_code')" class="group inline-flex">
-                        Summary
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'provider_country_code' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'provider_country_code' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                        </span>
-                      </button>
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                       <button @click="sortExitPointsBy('interface_name')" class="group inline-flex">
                         Interface
                         <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -953,8 +943,8 @@
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('health_status')" class="group inline-flex">
+                    <th class="px-2 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('health_status')" class="group inline-flex justify-center w-full">
                         Health
                         <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                           <ChevronDownIcon v-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
@@ -996,30 +986,18 @@
                       </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="flex items-center space-x-2">
-                        <FlagIcon
-                          v-if="peer.provider_country_code"
-                          :country-code="peer.provider_country_code"
-                          :show-tooltip="true"
-                          size="lg"
-                        />
-                        <span v-if="peer.provider_country_code" class="text-sm text-gray-600 dark:text-gray-400">{{ peer.provider_country_code }}</span>
-                        <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
-                      </div>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
                       <div class="text-sm text-gray-900 dark:text-white">{{ peer.interface_name }}</div>
                     </td>
-                    <td class="px-6 py-4">
+                    <td class="px-4 py-4">
                       <div v-if="peer.allowed_ips && peer.allowed_ips.length > 0" class="flex flex-col gap-0.5">
-                        <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-sm text-gray-900 dark:text-white font-mono">{{ ip }}</div>
+                        <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-xs text-gray-900 dark:text-white font-mono">{{ ip }}</div>
                       </div>
-                      <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
+                      <div v-else class="text-xs text-gray-500 dark:text-gray-400">N/A</div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-4 py-4 whitespace-nowrap">
                       <div
                         v-if="peer.endpoint"
-                        class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                        class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
                         @mouseenter="showTooltip($event, peer.endpoint)"
                         @mouseleave="hideTooltip"
                       >
@@ -1027,11 +1005,11 @@
                           v-if="geolocationAvailable && getGeoData(peer.endpoint)"
                           :country-code="getGeoData(peer.endpoint)?.country_code"
                           :show-tooltip="false"
-                          size="lg"
+                          size="md"
                         />
-                        <code class="text-sm font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
+                        <code class="text-xs font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
                       </div>
-                      <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
+                      <div v-else class="text-xs text-gray-500 dark:text-gray-400">N/A</div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center gap-2">
@@ -1040,28 +1018,19 @@
                         </span>
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="flex items-center" :title="getHealthStatusTooltip(peer.health_status)">
+                    <td class="px-2 py-4 whitespace-nowrap">
+                      <div class="flex items-center justify-center" :title="getHealthStatusTooltip(peer.health_status)">
                         <component
                           :is="getHealthStatusIcon(peer.health_status)"
                           :class="getHealthStatusClass(peer.health_status)"
-                          class="h-5 w-5"
+                          class="h-4 w-4"
                         />
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div v-if="peer.latency_ms && peer.latency_ms > 0" class="flex items-center gap-1.5">
-                        <span :class="getLatencyClass(peer.latency_ms)" class="text-sm font-mono">
-                          {{ peer.latency_ms.toFixed(1) }} ms
-                        </span>
-                        <div class="w-16 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                          <div
-                            :class="getLatencyBarClass(peer.latency_ms)"
-                            class="h-full rounded-full transition-all"
-                            :style="{ width: Math.min(100, (peer.latency_ms / 300) * 100) + '%' }"
-                          ></div>
-                        </div>
-                      </div>
+                    <td class="px-2 py-4 whitespace-nowrap">
+                      <span v-if="peer.is_connected && peer.health_status === 'healthy' && peer.latency_ms && peer.latency_ms > 0" :class="getLatencyClass(peer.latency_ms)" class="text-sm">
+                        {{ peer.latency_ms.toFixed(0) }} ms
+                      </span>
                       <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
@@ -2916,8 +2885,16 @@ const sortedExitPoints = computed(() => {
 
   if (exitPointSortColumn.value && exitPointSortOrder.value) {
     sorted.sort((a: any, b: any) => {
-      const aVal = a[exitPointSortColumn.value!]
-      const bVal = b[exitPointSortColumn.value!]
+      let aVal = a[exitPointSortColumn.value!]
+      let bVal = b[exitPointSortColumn.value!]
+
+      // Special handling for latency_ms: treat disconnected/unhealthy peers as 0
+      if (exitPointSortColumn.value === 'latency_ms') {
+        const aIsValid = a.is_connected && a.health_status === 'healthy'
+        const bIsValid = b.is_connected && b.health_status === 'healthy'
+        if (!aIsValid) aVal = 0
+        if (!bIsValid) bVal = 0
+      }
 
       if (aVal === null || aVal === undefined) return 1
       if (bVal === null || bVal === undefined) return -1
