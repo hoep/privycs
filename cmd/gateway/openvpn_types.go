@@ -283,6 +283,7 @@ type OpenVPNCAResponse struct {
 	AgentID string `json:"agent_id"`
 
 	// CA Certificate Info (public info only - no private key)
+	CACert     string `json:"ca_cert,omitempty"`
 	CASerial   int    `json:"ca_serial"`
 	KeySize    int    `json:"key_size"`
 	Digest     string `json:"digest"`

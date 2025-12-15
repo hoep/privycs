@@ -320,6 +320,14 @@ const routes: RouteRecordRaw[] = [
       title: 'Certificate Authority Detail'
     }
   },
+  {
+    path: '/vpn/openvpn/pki/cas',
+    redirect: '/vpn/openvpn/pki'
+  },
+  {
+    path: '/vpn/openvpn/pki/cas/',
+    redirect: '/vpn/openvpn/pki'
+  },
 
   // Backwards compatibility redirects
   {

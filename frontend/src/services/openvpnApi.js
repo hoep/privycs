@@ -545,15 +545,17 @@ export async function deleteOpenVPNCA(id) {
  * @param {string} [format='pem'] - Format: pem or json
  * @returns {Promise<Object>} CRL data
  */
-export async function getOpenVPNCRL(id, format = 'pem') {
+export async function getOpenVPNCRL(id, format = null) {
   if (!id) {
     throw new Error('CA ID is required')
   }
 
-  return await apiRequest(`${API_BASE}/cas/${id}/crl`, {
-    method: 'GET',
-    params: { format }
-  })
+  const options = { method: 'GET' }
+  if (format) {
+    options.params = { format }
+  }
+
+  return await apiRequest(`${API_BASE}/cas/${id}/crl`, options)
 }
 
 /**

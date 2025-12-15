@@ -48,46 +48,61 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificate Authorities</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.total }}</p>
-            </div>
-            <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Certificate Authorities</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificates Issued</p>
-              <p class="mt-2 text-3xl font-bold text-green-600 dark:text-green-400">{{ stats.issued }}</p>
-            </div>
-            <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Certificates Issued</p>
+                <p class="mt-3 text-4xl font-bold text-green-600 dark:text-green-400 tabular-nums leading-tight">{{ stats.issued }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Revoked</p>
-              <p class="mt-2 text-3xl font-bold text-red-600 dark:text-red-400">{{ stats.revoked }}</p>
-            </div>
-            <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Revoked</p>
+                <p class="mt-3 text-4xl font-bold text-red-600 dark:text-red-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
         </div>
       </div>
 
@@ -179,9 +194,12 @@
             <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
               <tr v-for="ca in sortedCAs" :key="ca.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <button @click="openCADetail(ca)" class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-900">
+                  <router-link
+                    :to="`/vpn/openvpn/pki/cas/${ca.id}`"
+                    class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 hover:underline"
+                  >
                     {{ ca.name }}
-                  </button>
+                  </router-link>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
                   {{ ca.agent_id }}
@@ -198,9 +216,10 @@
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
                   <button
                     @click="openCADetail(ca)"
-                    class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                    class="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
+                    title="Quick View"
                   >
-                    View Details
+                    <EyeIcon class="h-5 w-5" />
                   </button>
                 </td>
               </tr>
@@ -407,163 +426,195 @@
     </div>
 
     <!-- CA Detail Modal -->
-    <div v-if="showDetailModal && selectedCA" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
-      <div class="bg-white dark:bg-gray-800 rounded-lg max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div class="sticky top-0 bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="text-lg font-medium text-gray-900 dark:text-white">{{ selectedCA.name }}</h3>
-              <p class="text-sm text-gray-500 dark:text-gray-400">Certificate Authority Details</p>
-            </div>
-            <button @click="closeCADetail" class="text-gray-400 hover:text-gray-500">
-              <XMarkIcon class="h-6 w-6" />
-            </button>
-          </div>
-        </div>
+    <TransitionRoot as="template" :show="showDetailModal && !!selectedCA">
+      <Dialog class="relative z-50" @close="closeCADetail">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        </TransitionChild>
 
-        <div class="p-6 space-y-6">
-          <!-- Basic Information -->
-          <div>
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Basic Information</h4>
-            <dl class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
-              <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">CA Name</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.name }}</dd>
-              </div>
-              <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Agent ID</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.agent_id }}</dd>
-              </div>
-              <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Serial Number</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono">#{{ selectedCA.ca_serial }}</dd>
-              </div>
-              <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Key Size</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.key_size }} bit</dd>
-              </div>
-              <div v-if="selectedCA.key_algorithm">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Algorithm</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.key_algorithm }}</dd>
-              </div>
-              <div v-if="selectedCA.digest_algorithm">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Digest</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.digest_algorithm }}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- Organization Details -->
-          <div v-if="selectedCA.organization || selectedCA.country">
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Organization</h4>
-            <dl class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
-              <div v-if="selectedCA.organization">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Organization</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.organization }}</dd>
-              </div>
-              <div v-if="selectedCA.organizational_unit">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Organizational Unit</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.organizational_unit }}</dd>
-              </div>
-              <div v-if="selectedCA.country">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Country</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.country }}</dd>
-              </div>
-              <div v-if="selectedCA.state">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">State/Province</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.state }}</dd>
-              </div>
-              <div v-if="selectedCA.locality">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">City/Locality</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.locality }}</dd>
-              </div>
-              <div v-if="selectedCA.email">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Email</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.email }}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- Certificate Statistics -->
-          <div>
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Statistics</h4>
-            <dl class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-3">
-              <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificates Issued</dt>
-                <dd class="mt-1 text-2xl font-semibold text-green-600 dark:text-green-400">{{ selectedCA.certificates_issued || 0 }}</dd>
-              </div>
-              <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificates Revoked</dt>
-                <dd class="mt-1 text-2xl font-semibold text-red-600 dark:text-red-400">{{ selectedCA.certificates_revoked || 0 }}</dd>
-              </div>
-              <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Active Certificates</dt>
-                <dd class="mt-1 text-2xl font-semibold text-blue-600 dark:text-blue-400">{{ (selectedCA.certificates_issued || 0) - (selectedCA.certificates_revoked || 0) }}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- Validity Period -->
-          <div>
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Validity Period</h4>
-            <dl class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
-              <div v-if="selectedCA.not_before">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Valid From</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.not_before).toLocaleString() }}</dd>
-              </div>
-              <div v-if="selectedCA.not_after">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Valid Until</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.not_after).toLocaleString() }}</dd>
-              </div>
-              <div v-if="selectedCA.created_at">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Created At</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.created_at).toLocaleString() }}</dd>
-              </div>
-              <div v-if="selectedCA.updated_at">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Last Updated</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.updated_at).toLocaleString() }}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- File Paths -->
-          <div v-if="selectedCA.ca_cert_path || selectedCA.ca_key_path">
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">File Locations</h4>
-            <dl class="grid grid-cols-1 gap-x-4 gap-y-4">
-              <div v-if="selectedCA.ca_cert_path">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificate Path</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono bg-gray-100 dark:bg-gray-700 p-2 rounded">{{ selectedCA.ca_cert_path }}</dd>
-              </div>
-              <div v-if="selectedCA.ca_key_path">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Private Key Path</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono bg-gray-100 dark:bg-gray-700 p-2 rounded">{{ selectedCA.ca_key_path }}</dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-
-        <div class="sticky bottom-0 bg-gray-50 dark:bg-gray-900 px-6 py-4 border-t border-gray-200 dark:border-gray-700">
-          <div class="flex justify-end">
-            <button
-              @click="closeCADetail"
-              class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              Close
-            </button>
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl border border-gray-200 dark:border-gray-700">
+                <!-- Header -->
+                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <DialogTitle as="h3" class="text-lg font-semibold text-gray-900 dark:text-white">
+                    {{ selectedCA?.name }}
+                  </DialogTitle>
+                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Certificate Authority Details</p>
+                </div>
+
+                <!-- Content -->
+                <div class="px-6 py-5 space-y-6 max-h-[60vh] overflow-y-auto">
+                  <!-- Basic Information -->
+                  <div>
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Basic Information</h4>
+                    <dl class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                      <div>
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">CA Name</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA?.name }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Agent ID</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA?.agent_id }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Serial Number</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono">#{{ selectedCA?.ca_serial }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Key Size</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA?.key_size }} bit</dd>
+                      </div>
+                      <div v-if="selectedCA?.key_algorithm">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Algorithm</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.key_algorithm }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.digest_algorithm">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Digest</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.digest_algorithm }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <!-- Certificate Statistics -->
+                  <div>
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Certificate Statistics</h4>
+                    <div v-if="loadingStats" class="flex items-center justify-center py-4">
+                      <div class="h-5 w-5 animate-spin rounded-full border-2 border-purple-600 border-r-transparent"></div>
+                      <span class="ml-2 text-sm text-gray-500 dark:text-gray-400">Loading statistics...</span>
+                    </div>
+                    <dl v-else class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                      <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-blue-600 dark:text-blue-400">Interfaces</dt>
+                        <dd class="mt-1 text-xl font-semibold text-blue-700 dark:text-blue-300">{{ caStats.interfaces }}</dd>
+                      </div>
+                      <div class="bg-green-50 dark:bg-green-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-green-600 dark:text-green-400">Clients Issued</dt>
+                        <dd class="mt-1 text-xl font-semibold text-green-700 dark:text-green-300">{{ caStats.clientsIssued }}</dd>
+                      </div>
+                      <div class="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-emerald-600 dark:text-emerald-400">Active</dt>
+                        <dd class="mt-1 text-xl font-semibold text-emerald-700 dark:text-emerald-300">{{ caStats.clientsActive }}</dd>
+                      </div>
+                      <div class="bg-red-50 dark:bg-red-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-red-600 dark:text-red-400">Revoked</dt>
+                        <dd class="mt-1 text-xl font-semibold text-red-700 dark:text-red-300">{{ caStats.clientsRevoked }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <!-- Organization Details -->
+                  <div v-if="selectedCA?.organization || selectedCA?.country">
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Organization</h4>
+                    <dl class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                      <div v-if="selectedCA?.organization">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Organization</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.organization }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.organizational_unit">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Organizational Unit</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.organizational_unit }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.country">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Country</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.country }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.state">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">State/Province</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.state }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.locality">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">City/Locality</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.locality }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.email">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Email</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ selectedCA.email }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <!-- Validity Period -->
+                  <div>
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Validity Period</h4>
+                    <dl class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+                      <div v-if="selectedCA?.not_before">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Valid From</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.not_before).toLocaleString() }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.not_after">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Valid Until</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.not_after).toLocaleString() }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.created_at">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Created At</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.created_at).toLocaleString() }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.updated_at">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Last Updated</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ new Date(selectedCA.updated_at).toLocaleString() }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <!-- File Paths -->
+                  <div v-if="selectedCA?.ca_cert_path || selectedCA?.ca_key_path">
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">File Locations</h4>
+                    <dl class="grid grid-cols-1 gap-y-3">
+                      <div v-if="selectedCA?.ca_cert_path">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificate Path</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono bg-gray-100 dark:bg-gray-700 p-2 rounded">{{ selectedCA.ca_cert_path }}</dd>
+                      </div>
+                      <div v-if="selectedCA?.ca_key_path">
+                        <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Private Key Path</dt>
+                        <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300 font-mono bg-gray-100 dark:bg-gray-700 p-2 rounded">{{ selectedCA.ca_key_path }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="px-6 pb-6 pt-2 sm:flex sm:flex-row-reverse sm:gap-3">
+                  <button
+                    type="button"
+                    @click="closeCADetail"
+                    class="inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:w-auto transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
           </div>
         </div>
-      </div>
-    </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, XMarkIcon, EyeIcon } from '@heroicons/vue/24/outline'
 import { ChevronUpDownIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/20/solid'
-import { Listbox, ListboxButton, ListboxOptions, ListboxOption, ListboxLabel } from '@headlessui/vue'
-import { getOpenVPNCAs, createOpenVPNCA } from '@/services/openvpnApi'
-import { getOpenVPNInterfaces } from '@/services/openvpnApi'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption, ListboxLabel } from '@headlessui/vue'
+import { getOpenVPNCAs, createOpenVPNCA, getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'
 import { useToast } from '@/composables/useToast'
 
 const { showToast } = useToast()
@@ -577,6 +628,15 @@ const creating = ref(false)
 const availableAgents = ref([])
 const sortColumn = ref(null)
 const sortOrder = ref(null)
+
+// CA Detail Statistics
+const loadingStats = ref(false)
+const caStats = ref({
+  interfaces: 0,
+  clientsIssued: 0,
+  clientsRevoked: 0,
+  clientsActive: 0
+})
 
 const formData = ref({
   agent_id: '',
@@ -731,14 +791,58 @@ const openCreateModal = () => {
   loadAvailableAgents()
 }
 
-const openCADetail = (ca) => {
+const openCADetail = async (ca) => {
   selectedCA.value = ca
   showDetailModal.value = true
+  // Reset and load statistics
+  caStats.value = { interfaces: 0, clientsIssued: 0, clientsRevoked: 0, clientsActive: 0 }
+  await loadCAStatistics(ca.id)
 }
 
 const closeCADetail = () => {
   showDetailModal.value = false
   selectedCA.value = null
+  caStats.value = { interfaces: 0, clientsIssued: 0, clientsRevoked: 0, clientsActive: 0 }
+}
+
+// Load statistics for a specific CA (interfaces and client certificates)
+const loadCAStatistics = async (caId) => {
+  try {
+    loadingStats.value = true
+
+    // Get all interfaces
+    const interfacesResponse = await getOpenVPNInterfaces()
+    const allInterfaces = interfacesResponse.data?.interfaces || interfacesResponse.interfaces || interfacesResponse.data || []
+
+    // Filter interfaces using this CA
+    const caInterfaces = allInterfaces.filter(iface => iface.ca_id === parseInt(caId))
+    caStats.value.interfaces = caInterfaces.length
+
+    // Get all clients for interfaces using this CA
+    let totalIssued = 0
+    let totalRevoked = 0
+
+    for (const iface of caInterfaces) {
+      try {
+        const clientsResponse = await getOpenVPNClients({ interface_id: iface.id })
+        const clients = clientsResponse.data?.clients || clientsResponse.clients || []
+
+        totalIssued += clients.length
+        totalRevoked += clients.filter(c => c.certificate_revoked).length
+      } catch (err) {
+        console.warn(`Failed to load clients for interface ${iface.id}:`, err)
+      }
+    }
+
+    caStats.value.clientsIssued = totalIssued
+    caStats.value.clientsRevoked = totalRevoked
+    caStats.value.clientsActive = totalIssued - totalRevoked
+
+  } catch (error) {
+    console.error('Failed to load CA statistics:', error)
+  } finally {
+    loadingStats.value = false
+  }
 }
 
 const submitCreate = async () => {

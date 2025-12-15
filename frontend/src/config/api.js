@@ -312,7 +312,10 @@ export const apiRequest = async (url, options = {}) => {
     const data = await response.json()
     return data
   } catch (error) {
-    console.error('API Request Error:', error)
+    // Don't log 404 errors - they are often expected (resource not found)
+    if (error.status !== 404) {
+      console.error('API Request Error:', error)
+    }
     throw error
   }
 }

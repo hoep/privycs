@@ -48,60 +48,80 @@
     <div v-else-if="ca" class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Issued</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.totalIssued }}</p>
-            </div>
-            <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Issued</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.totalIssued }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Active</p>
-              <p class="mt-2 text-3xl font-bold text-green-600 dark:text-green-400">{{ stats.active }}</p>
-            </div>
-            <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active</p>
+                <p class="mt-3 text-4xl font-bold text-green-600 dark:text-green-400 tabular-nums leading-tight">{{ stats.active }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Revoked</p>
-              <p class="mt-2 text-3xl font-bold text-red-600 dark:text-red-400">{{ stats.revoked }}</p>
-            </div>
-            <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Revoked</p>
+                <p class="mt-3 text-4xl font-bold text-red-600 dark:text-red-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">CRL Updated</p>
-              <p class="mt-2 text-sm font-medium text-gray-900 dark:text-white">{{ formatDate(ca.crl_updated_at) }}</p>
-            </div>
-            <div class="p-2.5 bg-gray-100 dark:bg-gray-700 rounded-lg">
-              <svg class="h-7 w-7 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[130px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">CRL Updated</p>
+                <p class="mt-3 text-lg font-bold text-gray-600 dark:text-gray-400 leading-tight">{{ formatDate(ca.crl_updated_at) }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-gray-100 dark:bg-gray-700 rounded-lg">
+                  <svg class="h-7 w-7 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
+          <div class="h-1 bg-gradient-to-r from-gray-400 to-gray-500"></div>
         </div>
       </div>
 
@@ -250,7 +270,7 @@
                       <pre class="text-xs text-gray-700 dark:text-gray-300 overflow-x-auto max-h-96">{{ crl }}</pre>
                     </div>
                     <div v-else class="text-center py-8 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
-                      <p class="text-sm text-gray-500 dark:text-gray-400">No CRL data available. Click "Update CRL" to generate.</p>
+                      <p class="text-sm text-gray-500 dark:text-gray-400">No CRL data available. CRL is automatically generated when certificates are revoked.</p>
                     </div>
                   </div>
 
@@ -320,16 +340,6 @@
                 Generate TLS-Auth Key
               </button>
 
-              <button
-                @click="updateCRL"
-                class="w-full flex items-center justify-center gap-x-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-white shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
-              >
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-                </svg>
-                Update CRL
-              </button>
-
               <div class="pt-3 border-t border-gray-200 dark:border-gray-700">
                 <button
                   @click="deleteCA"
@@ -365,12 +375,157 @@
         </div>
       </div>
     </div>
+
+    <!-- Confirm Dialog -->
+    <TransitionRoot as="template" :show="showConfirmDialog">
+      <Dialog class="relative z-50" @close="showConfirmDialog = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 border border-gray-200 dark:border-gray-700">
+                <div class="sm:flex sm:items-start">
+                  <div :class="[
+                    'mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10',
+                    dialogConfig.variant === 'danger' ? 'bg-red-100 dark:bg-red-900/20' : 'bg-yellow-100 dark:bg-yellow-900/20'
+                  ]">
+                    <ExclamationTriangleIcon :class="[
+                      'h-6 w-6',
+                      dialogConfig.variant === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-yellow-600 dark:text-yellow-400'
+                    ]" />
+                  </div>
+                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                      {{ dialogConfig.title }}
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                        {{ dialogConfig.message }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse sm:gap-3">
+                  <button
+                    type="button"
+                    @click="handleConfirm"
+                    :class="[
+                      'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:w-auto transition-colors',
+                      dialogConfig.variant === 'danger'
+                        ? 'bg-red-600 hover:bg-red-500'
+                        : 'bg-yellow-600 hover:bg-yellow-500'
+                    ]"
+                  >
+                    {{ dialogConfig.confirmText }}
+                  </button>
+                  <button
+                    type="button"
+                    @click="showConfirmDialog = false"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto transition-colors"
+                  >
+                    {{ dialogConfig.cancelText }}
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- Alert Dialog -->
+    <TransitionRoot as="template" :show="showAlertDialog">
+      <Dialog class="relative z-50" @close="showAlertDialog = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-sm sm:p-6 border border-gray-200 dark:border-gray-700">
+                <div>
+                  <div :class="[
+                    'mx-auto flex h-12 w-12 items-center justify-center rounded-full',
+                    alertConfig.variant === 'success' ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20'
+                  ]">
+                    <CheckCircleIcon v-if="alertConfig.variant === 'success'" class="h-6 w-6 text-green-600 dark:text-green-400" />
+                    <XCircleIcon v-else class="h-6 w-6 text-red-600 dark:text-red-400" />
+                  </div>
+                  <div class="mt-3 text-center sm:mt-5">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                      {{ alertConfig.title }}
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                        {{ alertConfig.message }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-5 sm:mt-6">
+                  <button
+                    type="button"
+                    @click="showAlertDialog = false"
+                    :class="[
+                      'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors',
+                      alertConfig.variant === 'success'
+                        ? 'bg-green-600 hover:bg-green-500'
+                        : 'bg-red-600 hover:bg-red-500'
+                    ]"
+                  >
+                    OK
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { ExclamationTriangleIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/vue/24/outline'
 import {
   getOpenVPNCA,
   getOpenVPNInterfaces,
@@ -378,7 +533,6 @@ import {
   getOpenVPNCRL,
   generateOpenVPNDH,
   generateOpenVPNTLSAuth,
-  updateOpenVPNCRL as updateCRLApi,
   deleteOpenVPNCA as deleteCAApi
 } from '@/services/openvpnApi'
 
@@ -392,6 +546,48 @@ const crl = ref(null)
 const activeTab = ref('overview')
 const issuedCerts = ref([])
 
+// Dialog state
+const showConfirmDialog = ref(false)
+const showAlertDialog = ref(false)
+const dialogConfig = ref({
+  title: '',
+  message: '',
+  confirmText: 'Confirm',
+  cancelText: 'Cancel',
+  variant: 'warning', // 'warning', 'danger', 'success', 'error'
+  onConfirm: null
+})
+const alertConfig = ref({
+  title: '',
+  message: '',
+  variant: 'success' // 'success', 'error'
+})
+
+// Dialog helper functions
+const showConfirm = (title, message, onConfirm, options = {}) => {
+  dialogConfig.value = {
+    title,
+    message,
+    confirmText: options.confirmText || 'Confirm',
+    cancelText: options.cancelText || 'Cancel',
+    variant: options.variant || 'warning',
+    onConfirm
+  }
+  showConfirmDialog.value = true
+}
+
+const showAlert = (title, message, variant = 'success') => {
+  alertConfig.value = { title, message, variant }
+  showAlertDialog.value = true
+}
+
+const handleConfirm = () => {
+  showConfirmDialog.value = false
+  if (dialogConfig.value.onConfirm) {
+    dialogConfig.value.onConfirm()
+  }
+}
+
 const stats = ref({
   totalIssued: 0,
   active: 0,
@@ -403,8 +599,9 @@ const loadCA = async () => {
     loading.value = true
     const response = await getOpenVPNCA(caId)
 
-    if (response.status === 'success' && response.data) {
-      ca.value = response.data
+    // API returns CA object directly, or wrapped in { status, data }
+    if (response) {
+      ca.value = response.data || response
 
       // Load real statistics by aggregating client certificates
       await loadCAStatistics()
@@ -459,20 +656,28 @@ const loadCAStatistics = async () => {
 const viewCRL = async () => {
   try {
     activeTab.value = 'security'
-    const response = await getOpenVPNCRL(caId, 'pem')
+    // Don't use format=pem, get JSON response instead
+    const response = await getOpenVPNCRL(caId)
 
-    if (response.status === 'success' && response.data) {
-      crl.value = response.data.crl || response.data
+    if (response) {
+      crl.value = response.crl_pem || response.data?.crl_pem || response
     }
   } catch (error) {
+    // 404 means CRL not generated yet - this is expected, not an error
+    if (error.message?.includes('404') || error.status === 404) {
+      crl.value = null
+      // No error logging or alert for expected 404
+      return
+    }
+    // Only log and alert for unexpected errors
     console.error('Failed to load CRL:', error)
-    alert('Failed to load CRL')
+    showAlert('CRL Load Failed', 'Failed to load Certificate Revocation List', 'error')
   }
 }
 
 const downloadCACert = async () => {
   if (!ca.value || !ca.value.ca_cert) {
-    alert('No CA certificate available')
+    showAlert('Download Failed', 'No CA certificate available', 'error')
     return
   }
 
@@ -488,76 +693,72 @@ const downloadCACert = async () => {
   document.body.removeChild(a)
 }
 
-const generateDHParams = async () => {
-  if (!confirm(`Generate DH parameters for ${ca.value.key_size} bit key size? This may take several minutes.`)) {
-    return
-  }
-
-  try {
-    const response = await generateOpenVPNDH(caId, ca.value.key_size)
-
-    if (response.status === 'success') {
-      alert('DH parameters generated successfully')
-      await loadCA()
-    }
-  } catch (error) {
-    console.error('Failed to generate DH params:', error)
-    alert('Failed to generate DH parameters')
-  }
+const generateDHParams = () => {
+  showConfirm(
+    'Generate DH Parameters',
+    `Generate Diffie-Hellman parameters for ${ca.value.key_size} bit key size? This may take several minutes.`,
+    async () => {
+      try {
+        const response = await generateOpenVPNDH(caId, ca.value.key_size)
+        if (response) {
+          showAlert('Success', 'DH parameters generated successfully', 'success')
+          await loadCA()
+        }
+      } catch (error) {
+        console.error('Failed to generate DH params:', error)
+        showAlert('Generation Failed', 'Failed to generate DH parameters: ' + (error.message || 'Unknown error'), 'error')
+      }
+    },
+    { confirmText: 'Generate', variant: 'warning' }
+  )
 }
 
-const generateTLSAuth = async () => {
-  if (!confirm('Generate new TLS-Auth key? This will invalidate existing configurations using the old key.')) {
-    return
-  }
-
-  try {
-    const response = await generateOpenVPNTLSAuth(caId)
-
-    if (response.status === 'success') {
-      alert('TLS-Auth key generated successfully')
-      await loadCA()
-    }
-  } catch (error) {
-    console.error('Failed to generate TLS-Auth key:', error)
-    alert('Failed to generate TLS-Auth key')
-  }
+const generateTLSAuth = () => {
+  showConfirm(
+    'Generate TLS-Auth Key',
+    'Generate new TLS-Auth key? This will invalidate existing configurations using the old key.',
+    async () => {
+      try {
+        const response = await generateOpenVPNTLSAuth(caId)
+        if (response) {
+          showAlert('Success', 'TLS-Auth key generated successfully', 'success')
+          await loadCA()
+        }
+      } catch (error) {
+        console.error('Failed to generate TLS-Auth key:', error)
+        showAlert('Generation Failed', 'Failed to generate TLS-Auth key: ' + (error.message || 'Unknown error'), 'error')
+      }
+    },
+    { confirmText: 'Generate', variant: 'warning' }
+  )
 }
 
-const updateCRL = async () => {
-  try {
-    const response = await updateCRLApi(caId)
-
-    if (response.status === 'success') {
-      alert('CRL updated successfully')
-      await loadCA()
-    }
-  } catch (error) {
-    console.error('Failed to update CRL:', error)
-    alert('Failed to update CRL')
-  }
-}
-
-const deleteCA = async () => {
-  if (!confirm(`Are you sure you want to delete CA "${ca.value.name}"? This action cannot be undone and will invalidate all certificates issued by this CA.`)) {
-    return
-  }
-
-  if (!confirm('This is your final warning. All data will be permanently deleted. Continue?')) {
-    return
-  }
-
-  try {
-    const response = await deleteCAApi(caId)
-
-    if (response.status === 'success') {
-      alert('CA deleted successfully')
-      router.push('/vpn/openvpn/pki')
-    }
-  } catch (error) {
-    console.error('Failed to delete CA:', error)
-    alert('Failed to delete CA')
-  }
+const deleteCA = () => {
+  showConfirm(
+    'Delete Certificate Authority',
+    `Are you sure you want to delete CA "${ca.value.name}"? This action cannot be undone and will invalidate all certificates issued by this CA.`,
+    () => {
+      // Second confirmation
+      showConfirm(
+        'Final Warning',
+        'This is your final warning. All data will be permanently deleted. Continue?',
+        async () => {
+          try {
+            const response = await deleteCAApi(caId)
+            if (response) {
+              showAlert('Success', 'CA deleted successfully', 'success')
+              setTimeout(() => router.push('/vpn/openvpn/pki'), 1500)
+            }
+          } catch (error) {
+            console.error('Failed to delete CA:', error)
+            showAlert('Deletion Failed', 'Failed to delete CA: ' + (error.message || 'Unknown error'), 'error')
+          }
+        },
+        { confirmText: 'Delete Permanently', variant: 'danger' }
+      )
+    },
+    { confirmText: 'Continue', variant: 'danger' }
+  )
 }
 
 const formatDate = (date) => {

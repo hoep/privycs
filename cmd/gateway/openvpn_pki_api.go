@@ -109,6 +109,7 @@ func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
 		ID:                  ca.ID,
 		Name:                ca.Name,
 		AgentID:             ca.AgentID,
+		CACert:              ca.CACert,
 		CASerial:            ca.CASerial,
 		KeySize:             ca.KeySize,
 		Digest:              ca.Digest,
