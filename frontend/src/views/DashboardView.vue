@@ -423,7 +423,7 @@
           </router-link>
 
           <router-link
-            to="/security"
+            :to="{ path: '/security', query: { tab: 'audit' } }"
             class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
           >
             <div class="absolute inset-0 bg-gradient-to-br from-amber-600/10 to-amber-700/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>

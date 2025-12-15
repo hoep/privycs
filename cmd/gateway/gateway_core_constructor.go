@@ -147,6 +147,10 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize AlertsGenerator for system alerts
 	gateway.alertsGenerator = NewSystemAlertsGenerator(gateway)
 
+	// Initialize Threat Intelligence Service for external IP reputation lookups
+	gateway.threatIntelService = NewThreatIntelService(func() *sql.DB { return connectionPool.GetDB() })
+	log.Printf("[INFO] Threat Intelligence service initialized (AbuseIPDB, GreyNoise, OTX)")
+
 	// Initialize authentication system
 	if err := gateway.InitializeGatewayAuth(); err != nil {
 		log.Printf("Warning: Failed to initialize authentication system: %v", err)

@@ -326,8 +326,9 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 	}
 
 	// Generate JWT token
+	// CRITICAL FIX: Use current config secret, consistent with ValidateToken
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString(as.jwtSecret)
+	tokenString, err := token.SignedString([]byte(as.config.JWTSecret))
 	if err != nil {
 		log.Printf("ERROR: JWT token signing failed: %v", err)
 		return "", "", "", err

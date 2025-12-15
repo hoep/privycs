@@ -79,6 +79,7 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	g.registerWhitelistRoutes(router, authMiddleware)
 	registerGeolocationRoutes(router, g, authMiddleware)
 	g.registerSuricataRoutes(router, authMiddleware)
+	g.registerThreatIntelRoutes(router, authMiddleware)
 	RegisterTaxonomyRoutes(router, g.dbManager.GetDB, authMiddleware)
 	g.registerRoutingAPIRoutes(router, authMiddleware)
 	g.registerNetworkAccessRoutes(router, authMiddleware)

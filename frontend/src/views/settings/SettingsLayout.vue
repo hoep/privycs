@@ -35,6 +35,7 @@ import {
   LockClosedIcon,
   Cog6ToothIcon,
   ShieldCheckIcon,
+  ShieldExclamationIcon,
   EnvelopeIcon,
   WrenchScrewdriverIcon,
   CircleStackIcon
@@ -70,6 +71,12 @@ const sections = [
     name: 'Data Retention',
     icon: CircleStackIcon,
     to: '/settings/data-retention'
+  },
+  {
+    id: 'threat-intel',
+    name: 'Threat Intelligence',
+    icon: ShieldExclamationIcon,
+    to: '/settings/threat-intel'
   },
   {
     id: 'tools',

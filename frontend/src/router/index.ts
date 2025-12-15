@@ -536,6 +536,12 @@ const routes: RouteRecordRaw[] = [
             component: () => import('@/views/settings/DataRetention.vue'),
             meta: { requiresAuth: true, title: 'Data Retention' }
           },
+          {
+            path: 'threat-intel',
+            name: 'settings-threat-intel',
+            component: () => import('@/views/settings/ThreatIntelSettings.vue'),
+            meta: { requiresAuth: true, title: 'Threat Intelligence' }
+          },
         ]
       }
     ]

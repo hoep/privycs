@@ -100,6 +100,8 @@ type Gateway struct {
 	// Peer state change debouncing (prevents flapping notifications)
 	pendingPeerStateChanges map[string]*PendingPeerStateChange
 	peerStateChangeMutex    sync.Mutex
+	// External Threat Intelligence Service
+	threatIntelService *ThreatIntelService
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

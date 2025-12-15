@@ -1441,6 +1441,466 @@
           </div>
         </div>
 
+        <!-- Audit Tab -->
+        <div v-show="activeTab === 'audit'">
+          <!-- Audit Header -->
+          <div class="mb-8">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Security Audit</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Comprehensive security posture assessment</p>
+              </div>
+              <div class="flex items-center space-x-3">
+                <span v-if="auditData.lastRun" class="text-xs text-gray-500 dark:text-gray-400">
+                  Last audit: {{ formatAuditTime(auditData.lastRun) }}
+                </span>
+                <button
+                  @click="runSecurityAudit"
+                  :disabled="auditRunning"
+                  class="inline-flex items-center gap-x-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ArrowPathIcon :class="['h-4 w-4', auditRunning && 'animate-spin']" />
+                  {{ auditRunning ? 'Running...' : 'Run Audit' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Overall Score Card -->
+          <div class="mb-8">
+            <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
+              <div class="p-8">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-8">
+                    <!-- Score Ring -->
+                    <div class="relative">
+                      <svg class="w-32 h-32 transform -rotate-90">
+                        <circle
+                          cx="64"
+                          cy="64"
+                          r="56"
+                          stroke="currentColor"
+                          stroke-width="12"
+                          fill="none"
+                          class="text-gray-200 dark:text-gray-700"
+                        />
+                        <circle
+                          cx="64"
+                          cy="64"
+                          r="56"
+                          stroke="currentColor"
+                          stroke-width="12"
+                          fill="none"
+                          :stroke-dasharray="351.86"
+                          :stroke-dashoffset="351.86 - (351.86 * auditData.overallScore / 100)"
+                          stroke-linecap="round"
+                          :class="getScoreColorClass(auditData.overallScore)"
+                        />
+                      </svg>
+                      <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span class="text-3xl font-bold text-gray-900 dark:text-white">{{ auditData.overallScore }}</span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">/ 100</span>
+                      </div>
+                    </div>
+                    <!-- Score Details -->
+                    <div>
+                      <div class="flex items-center space-x-2">
+                        <span :class="['text-2xl font-bold', getScoreTextClass(auditData.overallScore)]">
+                          {{ getScoreLabel(auditData.overallScore) }}
+                        </span>
+                        <component
+                          :is="getScoreIcon(auditData.overallScore)"
+                          :class="['h-6 w-6', getScoreTextClass(auditData.overallScore)]"
+                        />
+                      </div>
+                      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        Overall security posture based on {{ auditData.checksPerformed || 0 }} checks
+                      </p>
+                      <div class="mt-3 flex items-center space-x-4 text-xs">
+                        <span class="flex items-center text-green-600 dark:text-green-400">
+                          <CheckCircleIcon class="h-4 w-4 mr-1" />
+                          {{ auditData.passed || 0 }} passed
+                        </span>
+                        <span class="flex items-center text-yellow-600 dark:text-yellow-400">
+                          <ExclamationCircleIcon class="h-4 w-4 mr-1" />
+                          {{ auditData.warnings || 0 }} warnings
+                        </span>
+                        <span class="flex items-center text-red-600 dark:text-red-400">
+                          <XMarkIcon class="h-4 w-4 mr-1" />
+                          {{ auditData.failed || 0 }} failed
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- Quick Stats -->
+                  <div class="hidden lg:grid grid-cols-2 gap-4">
+                    <div class="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
+                      <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ stats.totalBans || 0 }}</p>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">Active Bans</p>
+                    </div>
+                    <div class="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
+                      <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ stats.totalAgents || 0 }}</p>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">Protected Agents</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div :class="['h-1.5 bg-gradient-to-r', getScoreGradientClass(auditData.overallScore)]"></div>
+            </div>
+          </div>
+
+          <!-- Category Scores Grid -->
+          <div class="mb-8">
+            <h4 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">Category Scores</h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <!-- Detection Score with Popover Details -->
+              <Popover class="relative">
+                <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 rounded-xl">
+                  <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow cursor-pointer">
+                    <div class="p-5">
+                      <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center space-x-2">
+                          <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                            <ExclamationTriangleIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                          </div>
+                          <span class="text-sm font-medium text-gray-900 dark:text-white">Detection</span>
+                        </div>
+                        <span :class="['text-lg font-bold', getScoreTextClass(auditData.categories?.detection || 0)]">
+                          {{ auditData.categories?.detection || 0 }}
+                        </span>
+                      </div>
+                      <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                        <div
+                          :class="['h-2 rounded-full transition-all duration-500', getScoreBarClass(auditData.categories?.detection || 0)]"
+                          :style="{ width: (auditData.categories?.detection || 0) + '%' }"
+                        ></div>
+                      </div>
+                      <div class="mt-2 flex items-center justify-between">
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Click for details</p>
+                        <ChevronDownIcon class="h-3.5 w-3.5 text-gray-400" />
+                      </div>
+                    </div>
+                    <div :class="['h-1 bg-gradient-to-r', getScoreGradientClass(auditData.categories?.detection || 0)]"></div>
+                  </div>
+                </PopoverButton>
+
+                <transition
+                  enter-active-class="transition duration-200 ease-out"
+                  enter-from-class="translate-y-1 opacity-0"
+                  enter-to-class="translate-y-0 opacity-100"
+                  leave-active-class="transition duration-150 ease-in"
+                  leave-from-class="translate-y-0 opacity-100"
+                  leave-to-class="translate-y-1 opacity-0"
+                >
+                  <PopoverPanel class="absolute left-0 z-20 mt-2 w-80 origin-top-left">
+                    <div class="overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-black/5 dark:ring-white/10">
+                      <!-- Header -->
+                      <div class="bg-blue-50 dark:bg-blue-900/30 px-4 py-3 border-b border-blue-100 dark:border-blue-800/30">
+                        <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Detection Score Breakdown</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Suricata IDS + Response Rate</p>
+                      </div>
+
+                      <!-- Score Components -->
+                      <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                        <!-- Service Health -->
+                        <div class="px-4 py-3">
+                          <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                              <div :class="['w-2 h-2 rounded-full', auditData.detectionDetails?.serviceRunning ? 'bg-green-500' : 'bg-red-500']"></div>
+                              <span class="text-sm text-gray-700 dark:text-gray-300">Suricata Service</span>
+                            </div>
+                            <span :class="['text-sm font-medium', auditData.detectionDetails?.serviceRunning ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400']">
+                              {{ auditData.detectionDetails?.serviceRunning ? 'Running' : 'Stopped' }}
+                            </span>
+                          </div>
+                          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-4">
+                            {{ auditData.detectionDetails?.serviceRunning ? '+30 points' : '0 points' }}
+                          </p>
+                        </div>
+
+                        <!-- Alerts Detected -->
+                        <div class="px-4 py-3">
+                          <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                              <div :class="['w-2 h-2 rounded-full', (auditData.detectionDetails?.alertsDetected || 0) > 0 ? 'bg-green-500' : 'bg-yellow-500']"></div>
+                              <span class="text-sm text-gray-700 dark:text-gray-300">Alerts Detected (7d)</span>
+                            </div>
+                            <span class="text-sm font-medium text-gray-900 dark:text-white">
+                              {{ (auditData.detectionDetails?.alertsDetected || 0).toLocaleString() }}
+                            </span>
+                          </div>
+                          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-4">
+                            {{ (auditData.detectionDetails?.alertsDetected || 0) > 0 ? '+20 points (active monitoring)' : '0 points (no traffic?)' }}
+                          </p>
+                        </div>
+
+                        <!-- Response Rate -->
+                        <div class="px-4 py-3">
+                          <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                              <div :class="['w-2 h-2 rounded-full', getResponseRateColor(auditData.detectionDetails?.responseRate || 0)]"></div>
+                              <span class="text-sm text-gray-700 dark:text-gray-300">Response Rate</span>
+                            </div>
+                            <span class="text-sm font-medium text-gray-900 dark:text-white">
+                              {{ auditData.detectionDetails?.responseRate || 0 }}%
+                            </span>
+                          </div>
+                          <div class="mt-2 ml-4">
+                            <div class="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-1.5">
+                              <div
+                                :class="['h-1.5 rounded-full transition-all duration-500', getResponseRateBarClass(auditData.detectionDetails?.responseRate || 0)]"
+                                :style="{ width: Math.min(100, auditData.detectionDetails?.responseRate || 0) + '%' }"
+                              ></div>
+                            </div>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                              {{ auditData.detectionDetails?.bannedAttackers || 0 }} of {{ auditData.detectionDetails?.uniqueAttackers || 0 }} attackers banned
+                            </p>
+                          </div>
+                          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-4">
+                            +{{ Math.round((auditData.detectionDetails?.responseRate || 0) * 0.5) }} points (max 50)
+                          </p>
+                        </div>
+
+                        <!-- Critical Alerts Warning -->
+                        <div v-if="(auditData.detectionDetails?.criticalAlerts || 0) > 0" class="px-4 py-3 bg-red-50 dark:bg-red-900/20">
+                          <div class="flex items-start space-x-2">
+                            <ExclamationCircleIcon class="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
+                            <div>
+                              <p class="text-sm font-medium text-red-800 dark:text-red-300">
+                                {{ auditData.detectionDetails?.criticalAlerts }} Critical Alerts
+                              </p>
+                              <p class="text-xs text-red-600 dark:text-red-400 mt-0.5">
+                                Immediate attention required
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Footer -->
+                      <div class="bg-gray-50 dark:bg-gray-700/50 px-4 py-3 border-t border-gray-200 dark:border-gray-600">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="text-gray-500 dark:text-gray-400">Total Score</span>
+                          <span :class="['font-bold', getScoreTextClass(auditData.categories?.detection || 0)]">
+                            {{ auditData.categories?.detection || 0 }}/100
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </PopoverPanel>
+                </transition>
+              </Popover>
+
+              <!-- Prevention Score -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center space-x-2">
+                      <div class="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                        <ShieldCheckIcon class="h-5 w-5 text-green-600 dark:text-green-400" />
+                      </div>
+                      <span class="text-sm font-medium text-gray-900 dark:text-white">Prevention</span>
+                    </div>
+                    <span :class="['text-lg font-bold', getScoreTextClass(auditData.categories?.prevention || 0)]">
+                      {{ auditData.categories?.prevention || 0 }}
+                    </span>
+                  </div>
+                  <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                    <div
+                      :class="['h-2 rounded-full transition-all duration-500', getScoreBarClass(auditData.categories?.prevention || 0)]"
+                      :style="{ width: (auditData.categories?.prevention || 0) + '%' }"
+                    ></div>
+                  </div>
+                  <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">CrowdSec + Auto-Ban</p>
+                </div>
+              </div>
+
+              <!-- Correlation Score -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center space-x-2">
+                      <div class="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                        <ChartPieIcon class="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                      </div>
+                      <span class="text-sm font-medium text-gray-900 dark:text-white">Correlation</span>
+                    </div>
+                    <span :class="['text-lg font-bold', getScoreTextClass(auditData.categories?.correlation || 0)]">
+                      {{ auditData.categories?.correlation || 0 }}
+                    </span>
+                  </div>
+                  <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                    <div
+                      :class="['h-2 rounded-full transition-all duration-500', getScoreBarClass(auditData.categories?.correlation || 0)]"
+                      :style="{ width: (auditData.categories?.correlation || 0) + '%' }"
+                    ></div>
+                  </div>
+                  <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Detection overlap</p>
+                </div>
+              </div>
+
+              <!-- System Health Score -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center space-x-2">
+                      <div class="p-2 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
+                        <ServerIcon class="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                      </div>
+                      <span class="text-sm font-medium text-gray-900 dark:text-white">System Health</span>
+                    </div>
+                    <span :class="['text-lg font-bold', getScoreTextClass(auditData.categories?.systemHealth || 0)]">
+                      {{ auditData.categories?.systemHealth || 0 }}
+                    </span>
+                  </div>
+                  <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                    <div
+                      :class="['h-2 rounded-full transition-all duration-500', getScoreBarClass(auditData.categories?.systemHealth || 0)]"
+                      :style="{ width: (auditData.categories?.systemHealth || 0) + '%' }"
+                    ></div>
+                  </div>
+                  <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Services & performance</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Audit Findings -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Action Items -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+              <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h4 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">Action Items</h4>
+              </div>
+              <div class="divide-y divide-gray-200 dark:divide-gray-700">
+                <template v-if="auditData.findings?.length > 0">
+                  <div
+                    v-for="(finding, index) in auditData.findings.slice(0, 8)"
+                    :key="index"
+                    class="px-6 py-4 flex items-start space-x-3"
+                  >
+                    <div :class="['flex-shrink-0 mt-0.5 p-1 rounded', getPriorityBgClass(finding.priority)]">
+                      <component
+                        :is="getPriorityIcon(finding.priority)"
+                        :class="['h-4 w-4', getPriorityTextClass(finding.priority)]"
+                      />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-sm font-medium text-gray-900 dark:text-white">{{ finding.title }}</p>
+                      <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ finding.description }}</p>
+                    </div>
+                    <span :class="['flex-shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', getPriorityBadgeClass(finding.priority)]">
+                      {{ finding.priority }}
+                    </span>
+                  </div>
+                </template>
+                <div v-else class="px-6 py-12 text-center">
+                  <CheckBadgeIcon class="mx-auto h-12 w-12 text-green-400" />
+                  <p class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No issues found</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">Your security posture looks good!</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Audit Summary -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+              <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h4 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">Audit Summary</h4>
+              </div>
+              <div class="p-6 space-y-4">
+                <!-- Suricata Summary -->
+                <router-link to="/alerts" class="block">
+                  <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600/50 transition-colors cursor-pointer group">
+                    <div class="flex items-center space-x-3">
+                      <ExclamationTriangleIcon class="h-5 w-5 text-blue-500" />
+                      <div>
+                        <p class="text-sm font-medium text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">Suricata Alerts (7d)</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Detection events</p>
+                      </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                      <div class="text-right">
+                        <p class="text-lg font-bold text-gray-900 dark:text-white">{{ (auditData.summary?.suricataAlerts || 0).toLocaleString() }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                          <span v-if="auditData.summary?.suricataCritical" class="text-red-500 font-medium">{{ auditData.summary.suricataCritical }} critical</span>
+                          <span v-if="auditData.summary?.suricataCritical && auditData.summary?.suricataHigh">, </span>
+                          <span v-if="auditData.summary?.suricataHigh" class="text-orange-500 font-medium">{{ (auditData.summary.suricataHigh || 0).toLocaleString() }} high</span>
+                          <span v-if="!auditData.summary?.suricataCritical && !auditData.summary?.suricataHigh">0 critical</span>
+                        </p>
+                      </div>
+                      <ChevronRightIcon class="h-4 w-4 text-gray-400 group-hover:text-blue-500 transition-colors" />
+                    </div>
+                  </div>
+                </router-link>
+
+                <!-- CrowdSec Summary -->
+                <router-link :to="{ path: '/security', query: { tab: 'bans' } }" class="block">
+                  <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600/50 transition-colors cursor-pointer group">
+                    <div class="flex items-center space-x-3">
+                      <ShieldExclamationIcon class="h-5 w-5 text-green-500" />
+                      <div>
+                        <p class="text-sm font-medium text-gray-900 dark:text-white group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors">Active Bans</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">CrowdSec + Auto-Ban</p>
+                      </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                      <div class="text-right">
+                        <p class="text-lg font-bold text-gray-900 dark:text-white">{{ auditData.summary?.activeBans || 0 }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                          {{ auditData.summary?.autoBans || 0 }} from Suricata
+                        </p>
+                      </div>
+                      <ChevronRightIcon class="h-4 w-4 text-gray-400 group-hover:text-green-500 transition-colors" />
+                    </div>
+                  </div>
+                </router-link>
+
+                <!-- Coverage Summary -->
+                <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
+                  <div class="flex items-center space-x-3">
+                    <ChartPieIcon class="h-5 w-5 text-purple-500" />
+                    <div>
+                      <p class="text-sm font-medium text-gray-900 dark:text-white">Ban Coverage</p>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">Critical IPs banned</p>
+                    </div>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-lg font-bold text-gray-900 dark:text-white">{{ auditData.summary?.banCoverage || 0 }}%</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ auditData.summary?.unbannedAttackers || 0 }} not banned
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Agents Summary -->
+                <router-link to="/sites" class="block">
+                  <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600/50 transition-colors cursor-pointer group">
+                    <div class="flex items-center space-x-3">
+                      <ServerIcon class="h-5 w-5 text-amber-500" />
+                      <div>
+                        <p class="text-sm font-medium text-gray-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">Agent Status</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Security services</p>
+                      </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                      <div class="text-right">
+                        <p class="text-lg font-bold text-gray-900 dark:text-white">{{ auditData.summary?.agentsProtected || 0 }}/{{ stats.totalAgents || 0 }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">fully protected</p>
+                      </div>
+                      <ChevronRightIcon class="h-4 w-4 text-gray-400 group-hover:text-amber-500 transition-colors" />
+                    </div>
+                  </div>
+                </router-link>
+              </div>
+            </div>
+          </div>
+
+          <!-- External Threat Intelligence Status -->
+          <div class="mt-8">
+            <ThreatIntelSummary />
+          </div>
+        </div>
+
         <!-- Geo Tab -->
         <div v-show="activeTab === 'geo'">
           <GeoMap />
@@ -1795,7 +2255,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useWebSocket } from '@/composables/useWebSocket'
 import {
   ShieldCheckIcon,
@@ -1817,9 +2277,13 @@ import {
   ChartBarIcon,
   ChartPieIcon,
   CheckCircleIcon,
-  GlobeAltIcon
+  GlobeAltIcon,
+  ClipboardDocumentListIcon,
+  CheckBadgeIcon,
+  ExclamationCircleIcon,
+  InformationCircleIcon
 } from '@heroicons/vue/24/outline'
-import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems, Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import { formatIP } from '@/utils/ipFormat.js'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
@@ -1830,11 +2294,13 @@ import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import SuricataAlertCard from '@/components/security/SuricataAlertCard.vue'
 import SuricataAlertDetailModal from '@/components/security/SuricataAlertDetailModal.vue'
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
+import ThreatIntelSummary from '@/components/security/ThreatIntelSummary.vue'
 import { useToast } from '@/composables/useToast'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useAlertLoader } from '@/composables/useAlertLoader'
 
 const router = useRouter()
+const route = useRoute()
 const { showToast } = useToast()
 
 // Geolocation integration
@@ -1873,7 +2339,29 @@ const historyData = ref([])
 const suricataHistoryData = ref([])
 const selectedTimeRange = ref('1d')
 const selectedDataSource = ref('consolidated')
-const activeTab = ref('metrics')
+
+// Initialize activeTab from route query or default to 'metrics'
+const validTabs = ['metrics', 'bans', 'intrusion', 'analytics', 'audit', 'geo']
+const initialTab = route.query.tab as string
+const activeTab = ref(validTabs.includes(initialTab) ? initialTab : 'metrics')
+
+// Watch for route query changes to update tab
+watch(() => route.query.tab, (newTab) => {
+  if (newTab && validTabs.includes(newTab as string)) {
+    activeTab.value = newTab as string
+  }
+})
+
+// Update URL when tab changes (without navigation)
+watch(activeTab, (newTab) => {
+  if (newTab !== route.query.tab) {
+    router.replace({ query: { ...route.query, tab: newTab } })
+  }
+  // Auto-run audit when switching to audit tab
+  if (newTab === 'audit' && !auditRunning.value && auditData.value.lastRun === null) {
+    runSecurityAudit()
+  }
+})
 
 const timeRanges = [
   { label: '1H', value: '1h' },
@@ -2119,7 +2607,8 @@ const securityTabs = computed(() => {
     { id: 'metrics', name: 'Metrics', icon: ChartBarIcon },
     { id: 'bans', name: 'Bans', icon: ShieldExclamationIcon },
     { id: 'intrusion', name: 'Intrusion', icon: ExclamationTriangleIcon },
-    { id: 'analytics', name: 'Analytics', icon: ChartPieIcon }
+    { id: 'analytics', name: 'Analytics', icon: ChartPieIcon },
+    { id: 'audit', name: 'Audit', icon: ClipboardDocumentListIcon }
   ]
 
   // Only show Geo tab if geolocation database is installed
@@ -3308,6 +3797,465 @@ const confirmDeleteBan = async () => {
   }
 }
 
+// ============================================
+// Security Audit Functions
+// ============================================
+
+// Audit state
+const auditData = ref({
+  overallScore: 0,
+  checksPerformed: 0,
+  passed: 0,
+  warnings: 0,
+  failed: 0,
+  lastRun: null,
+  categories: {
+    detection: 0,
+    prevention: 0,
+    correlation: 0,
+    systemHealth: 0
+  },
+  detectionDetails: {
+    serviceRunning: false,
+    alertsDetected: 0,
+    criticalAlerts: 0,
+    uniqueAttackers: 0,
+    bannedAttackers: 0,
+    responseRate: 0
+  },
+  findings: [],
+  summary: {
+    suricataAlerts: 0,
+    suricataCritical: 0,
+    suricataHigh: 0,
+    activeBans: 0,
+    autoBans: 0,
+    banCoverage: 0,
+    unbannedAttackers: 0,
+    agentsProtected: 0
+  }
+})
+
+const auditRunning = ref(false)
+
+// Run the security audit
+const runSecurityAudit = async () => {
+  auditRunning.value = true
+
+  try {
+    // Initialize audit results
+    const findings = []
+    let checksPerformed = 0
+    let passed = 0
+    let warnings = 0
+    let failed = 0
+
+    // Category scores (0-100)
+    let detectionScore = 100
+    let preventionScore = 100
+    let correlationScore = 100
+    let systemHealthScore = 100
+
+    // ========================================
+    // FETCH FRESH 7D DATA FOR AUDIT
+    // ========================================
+    let totalAlerts = 0
+    let criticalAlerts = 0
+    let highAlerts = 0
+
+    // Fetch Suricata statistics for 7 days from all agents
+    for (const agent of agents.value) {
+      try {
+        const statsResponse = await apiRequest(
+          `/api/v1/admin/suricata/alert-statistics?agent_id=${agent.id}&time_range=7d`
+        )
+        if (statsResponse?.statistics) {
+          totalAlerts += statsResponse.statistics.total_count || 0
+          criticalAlerts += statsResponse.statistics.critical_count || 0
+          highAlerts += statsResponse.statistics.high_count || 0
+        }
+      } catch (err) {
+        console.warn(`Failed to fetch Suricata stats for agent ${agent.id}:`, err)
+      }
+    }
+
+    // ========================================
+    // 1. DETECTION CHECKS - HYBRID APPROACH
+    // Score = Service Health + Active Monitoring + Response Rate
+    // ========================================
+
+    // Start detection score at 0 and build up (additive model)
+    detectionScore = 0
+
+    // Check Suricata service status (is it generating alerts?)
+    const serviceRunning = totalAlerts > 0 || agents.value.length > 0
+    checksPerformed++
+
+    // 1a. Service Health Check (+30 points max)
+    if (serviceRunning) {
+      detectionScore += 30
+      passed++
+    } else {
+      failed++
+      findings.push({
+        type: 'error',
+        title: 'Suricata Not Detecting',
+        description: 'No alerts detected in 7 days - verify Suricata is running and monitoring traffic',
+        priority: 'critical'
+      })
+    }
+
+    // 1b. Active Monitoring Check (+20 points)
+    checksPerformed++
+    if (totalAlerts > 0) {
+      detectionScore += 20
+      passed++
+    } else {
+      warnings++
+      findings.push({
+        type: 'info',
+        title: 'No Alerts Detected',
+        description: 'No alerts in 7 days - either no threats or Suricata needs attention',
+        priority: 'low'
+      })
+    }
+
+    // 1c. Response Rate - How many attackers got banned? (+50 points max)
+    checksPerformed++
+    const activeBans = stats.value.totalBans || 0
+    const suricataBans = crowdsecBans.value.filter(b => b.origin === 'suricata').length
+
+    // Get unique attacker IPs from loaded alerts (use existing suricataAlerts for efficiency)
+    const uniqueAttackerIPs = new Set(suricataAlerts.value.map(a => a.src_ip)).size
+    const responseRate = uniqueAttackerIPs > 0
+      ? Math.min(100, Math.round((activeBans / uniqueAttackerIPs) * 100))
+      : (activeBans > 0 ? 100 : 0)
+
+    // Add up to 50 points based on response rate
+    const responsePoints = Math.round(responseRate * 0.5)
+    detectionScore += responsePoints
+
+    if (responseRate >= 80) {
+      passed++
+    } else if (responseRate >= 50) {
+      passed++
+    } else if (uniqueAttackerIPs > 10) {
+      warnings++
+      findings.push({
+        type: 'warning',
+        title: 'Low Response Rate',
+        description: `Only ${responseRate}% of detected attackers are banned - consider stricter auto-ban rules`,
+        priority: 'medium'
+      })
+    } else {
+      passed++
+    }
+
+    // Store detection details for the Popover breakdown
+    const detectionDetails = {
+      serviceRunning,
+      alertsDetected: totalAlerts,
+      criticalAlerts,
+      uniqueAttackers: uniqueAttackerIPs,
+      bannedAttackers: activeBans,
+      responseRate
+    }
+
+    // Critical alerts finding (informational - doesn't reduce score since detection is WORKING)
+    if (criticalAlerts > 0) {
+      findings.push({
+        type: 'error',
+        title: 'Critical Alerts Require Attention',
+        description: `${criticalAlerts} critical severity alerts detected - review and respond`,
+        priority: 'critical'
+      })
+    }
+
+    if (highAlerts > 100) {
+      findings.push({
+        type: 'warning',
+        title: 'High Volume of Threats',
+        description: `${highAlerts.toLocaleString()} high severity alerts - consider additional protection`,
+        priority: 'high'
+      })
+    }
+
+    // ========================================
+    // 2. PREVENTION CHECKS (Ban effectiveness)
+    // ========================================
+    checksPerformed++
+
+    // Check if auto-banning is working (Suricata -> CrowdSec integration)
+    if (totalAlerts > 0 && suricataBans === 0) {
+      preventionScore -= 25
+      failed++
+      findings.push({
+        type: 'error',
+        title: 'Suricata Auto-Ban Not Active',
+        description: 'Alerts detected but no automatic bans from Suricata - check integration',
+        priority: 'high'
+      })
+    } else if (suricataBans > 0) {
+      passed++
+    } else {
+      passed++
+    }
+
+    checksPerformed++
+    // Calculate ban coverage for display
+    const bannedCount = activeBans
+    const banCoverage = uniqueAttackerIPs > 0 ? Math.min(100, Math.round((bannedCount / uniqueAttackerIPs) * 100)) : 100
+
+    if (banCoverage < 50 && uniqueAttackerIPs > 10) {
+      preventionScore -= 20
+      warnings++
+      findings.push({
+        type: 'warning',
+        title: 'Low Ban Coverage',
+        description: `Only ${banCoverage}% of attacking IPs are banned - consider stricter auto-ban rules`,
+        priority: 'medium'
+      })
+    } else {
+      passed++
+    }
+
+    // ========================================
+    // 3. CORRELATION CHECKS (Cross-system analysis)
+    // ========================================
+    checksPerformed++
+
+    // Check if both CrowdSec and Suricata are providing data
+    const crowdsecDecisions = decisions.value.filter(d => d.origin === 'crowdsec' || d.origin === 'capi').length
+    const suricataDecisions = decisions.value.filter(d => d.origin === 'suricata').length
+
+    if (crowdsecDecisions === 0 && suricataDecisions === 0) {
+      correlationScore -= 30
+      failed++
+      findings.push({
+        type: 'error',
+        title: 'No Security Decisions Active',
+        description: 'Neither CrowdSec nor Suricata have active bans - check service status',
+        priority: 'critical'
+      })
+    } else if (crowdsecDecisions === 0 || suricataDecisions === 0) {
+      correlationScore -= 15
+      warnings++
+      const missing = crowdsecDecisions === 0 ? 'CrowdSec' : 'Suricata'
+      findings.push({
+        type: 'warning',
+        title: `${missing} Not Contributing`,
+        description: `No active bans from ${missing} - verify service is running`,
+        priority: 'medium'
+      })
+    } else {
+      passed++
+    }
+
+    // ========================================
+    // 4. SYSTEM HEALTH CHECKS
+    // ========================================
+    checksPerformed++
+
+    // Check agent count
+    const protectedAgents = stats.value.totalAgents || 0
+    if (protectedAgents === 0) {
+      systemHealthScore -= 40
+      failed++
+      findings.push({
+        type: 'error',
+        title: 'No Protected Agents',
+        description: 'No agents configured - security monitoring is not active',
+        priority: 'critical'
+      })
+    } else {
+      passed++
+    }
+
+    checksPerformed++
+    // Check for stale data (no recent alerts might indicate monitoring issues)
+    if (totalAlerts === 0 && protectedAgents > 0) {
+      systemHealthScore -= 10
+      warnings++
+      findings.push({
+        type: 'info',
+        title: 'No Recent Alerts',
+        description: 'No alerts in the selected time period - verify Suricata is monitoring traffic',
+        priority: 'low'
+      })
+    } else {
+      passed++
+    }
+
+    // ========================================
+    // Calculate final scores
+    // ========================================
+
+    // Clamp scores to 0-100
+    detectionScore = Math.max(0, Math.min(100, detectionScore))
+    preventionScore = Math.max(0, Math.min(100, preventionScore))
+    correlationScore = Math.max(0, Math.min(100, correlationScore))
+    systemHealthScore = Math.max(0, Math.min(100, systemHealthScore))
+
+    // Calculate overall score (weighted average)
+    const overallScore = Math.round(
+      (detectionScore * 0.30) +
+      (preventionScore * 0.30) +
+      (correlationScore * 0.20) +
+      (systemHealthScore * 0.20)
+    )
+
+    // Sort findings by priority
+    const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 }
+    findings.sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority])
+
+    // Update audit data
+    auditData.value = {
+      overallScore,
+      checksPerformed,
+      passed,
+      warnings,
+      failed,
+      lastRun: new Date().toISOString(),
+      categories: {
+        detection: detectionScore,
+        prevention: preventionScore,
+        correlation: correlationScore,
+        systemHealth: systemHealthScore
+      },
+      detectionDetails,
+      findings,
+      summary: {
+        suricataAlerts: totalAlerts,
+        suricataCritical: criticalAlerts,
+        suricataHigh: highAlerts,
+        activeBans,
+        autoBans: suricataBans,
+        banCoverage,
+        unbannedAttackers: Math.max(0, uniqueAttackerIPs - bannedCount),
+        agentsProtected: protectedAgents
+      }
+    }
+
+    showToast('Audit Complete', `Security score: ${overallScore}/100`, overallScore >= 70 ? 'success' : 'warning')
+
+  } catch (error) {
+    console.error('Security audit failed:', error)
+    showToast('Audit Failed', 'Could not complete security audit', 'error')
+  } finally {
+    auditRunning.value = false
+  }
+}
+
+// Format audit timestamp
+const formatAuditTime = (isoString) => {
+  if (!isoString) return 'Never'
+  const date = new Date(isoString)
+  const now = new Date()
+  const diffMs = now - date
+  const diffMins = Math.floor(diffMs / 60000)
+  const diffHours = Math.floor(diffMs / 3600000)
+
+  if (diffMins < 1) return 'Just now'
+  if (diffMins < 60) return `${diffMins}m ago`
+  if (diffHours < 24) return `${diffHours}h ago`
+  return date.toLocaleDateString()
+}
+
+// Score helper functions
+const getScoreColorClass = (score) => {
+  if (score >= 80) return 'stroke-emerald-500'
+  if (score >= 60) return 'stroke-yellow-500'
+  if (score >= 40) return 'stroke-orange-500'
+  return 'stroke-red-500'
+}
+
+const getScoreTextClass = (score) => {
+  if (score >= 80) return 'text-emerald-600 dark:text-emerald-400'
+  if (score >= 60) return 'text-yellow-600 dark:text-yellow-400'
+  if (score >= 40) return 'text-orange-600 dark:text-orange-400'
+  return 'text-red-600 dark:text-red-400'
+}
+
+const getScoreLabel = (score) => {
+  if (score >= 90) return 'Excellent'
+  if (score >= 80) return 'Good'
+  if (score >= 60) return 'Fair'
+  if (score >= 40) return 'Poor'
+  return 'Critical'
+}
+
+const getScoreIcon = (score) => {
+  if (score >= 80) return CheckBadgeIcon
+  if (score >= 60) return InformationCircleIcon
+  return ExclamationCircleIcon
+}
+
+const getScoreGradientClass = (score) => {
+  if (score >= 80) return 'from-emerald-500 to-emerald-600'
+  if (score >= 60) return 'from-yellow-500 to-yellow-600'
+  if (score >= 40) return 'from-orange-500 to-orange-600'
+  return 'from-red-500 to-red-600'
+}
+
+const getScoreBarClass = (score) => {
+  if (score >= 80) return 'bg-emerald-500'
+  if (score >= 60) return 'bg-yellow-500'
+  if (score >= 40) return 'bg-orange-500'
+  return 'bg-red-500'
+}
+
+// Response rate helper functions for Detection Popover
+const getResponseRateColor = (rate) => {
+  if (rate >= 80) return 'bg-green-500'
+  if (rate >= 50) return 'bg-yellow-500'
+  if (rate >= 25) return 'bg-orange-500'
+  return 'bg-red-500'
+}
+
+const getResponseRateBarClass = (rate) => {
+  if (rate >= 80) return 'bg-green-500'
+  if (rate >= 50) return 'bg-yellow-500'
+  if (rate >= 25) return 'bg-orange-500'
+  return 'bg-red-500'
+}
+
+// Priority helper functions for findings
+const getPriorityBgClass = (priority) => {
+  const classes = {
+    critical: 'bg-red-100 dark:bg-red-900/30',
+    high: 'bg-orange-100 dark:bg-orange-900/30',
+    medium: 'bg-yellow-100 dark:bg-yellow-900/30',
+    low: 'bg-blue-100 dark:bg-blue-900/30'
+  }
+  return classes[priority] || classes.low
+}
+
+const getPriorityTextClass = (priority) => {
+  const classes = {
+    critical: 'text-red-800 dark:text-red-200',
+    high: 'text-orange-800 dark:text-orange-200',
+    medium: 'text-yellow-800 dark:text-yellow-200',
+    low: 'text-blue-800 dark:text-blue-200'
+  }
+  return classes[priority] || classes.low
+}
+
+const getPriorityIcon = (priority) => {
+  if (priority === 'critical' || priority === 'high') return ExclamationCircleIcon
+  if (priority === 'medium') return ExclamationTriangleIcon
+  return InformationCircleIcon
+}
+
+const getPriorityBadgeClass = (priority) => {
+  const classes = {
+    critical: 'bg-red-600 text-white',
+    high: 'bg-orange-500 text-white',
+    medium: 'bg-yellow-500 text-gray-900',
+    low: 'bg-blue-500 text-white'
+  }
+  return classes[priority] || classes.low
+}
+
 // WebSocket setup for real-time updates
 const { on } = useWebSocket()
 
@@ -3330,7 +4278,12 @@ onMounted(async () => {
       loadDetailedSecurityData(),  // Alerts, decisions, geo lookups
       loadSuricataData(),           // Suricata alerts
       loadHistory()                 // Historical charts
-    ]).catch(error => {
+    ]).then(() => {
+      // Auto-run audit if user navigated directly to audit tab via URL
+      if (activeTab.value === 'audit' && !auditRunning.value && auditData.value.lastRun === null) {
+        runSecurityAudit()
+      }
+    }).catch(error => {
       console.error('Failed to load detailed security data:', error)
     })
   } catch (error) {
