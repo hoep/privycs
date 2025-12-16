@@ -1296,56 +1296,545 @@ TODO-5.4.2: Add navigation guards
 
 ---
 
-### 5.5 WebSocket Integration
+### 5.5 WebSocket Integration [COMPLETED]
 
-**File:** `frontend/src/composables/useOpenVPNWebSocket.ts`
+**File:** `frontend/src/composables/useOpenVPNWebSocket.js`
 
 ```
-TODO-5.5.1: Create useOpenVPNWebSocket composable
-- Subscribe to OpenVPN events
-- Handle: openvpn_state_change
+[x] TODO-5.5.1: Create useOpenVPNWebSocket composable
+- Subscribe to OpenVPN events via existing WebSocket singleton
+- Handle: openvpn_interface_status
 - Handle: openvpn_client_connected
 - Handle: openvpn_client_disconnected
+- Handle: openvpn_client_stats
+- Handle: openvpn_status_sync
 - Handle: openvpn_metrics
+- Provide reactive state: interfaces, clients, interfaceMetrics
+- Provide computed: interfaceList, clientList, connectedClients, totalConnectedClients, activeInterfacesCount
+- Implement callbacks: onInterfaceStatusChange, onClientConnected, onClientDisconnected, onMetricsUpdate
+- Auto-subscribe on component mount, auto-cleanup on unmount
 
-TODO-5.5.2: Implement event handlers
-- Update local state on events
-- Show toast notifications
-- Trigger re-fetches if needed
+[x] TODO-5.5.2: Implement event handlers in backend
+- broadcastOpenVPNInterfaceStatus()
+- broadcastOpenVPNClientConnected()
+- broadcastOpenVPNClientDisconnected()
+- broadcastOpenVPNClientStats()
+- broadcastOpenVPNStatusSync()
+- broadcastOpenVPNMetrics()
+
+[x] TODO-5.5.3: Integrate with OpenVPN views
+- OpenVPNInterfaces.vue: Real-time interface status updates, connected client counts
+- OpenVPNInterfaceDetail.vue: Real-time status and client count for single interface
+- OpenVPNClients.vue: Real-time client connection/disconnection status
 ```
 
-**Compliance:** Vue 3 composables, reactive state
+**Implementation Files:**
+- `frontend/src/composables/useOpenVPNWebSocket.js` (500+ lines)
+- `cmd/gateway/websocket_openvpn_handlers.go` (broadcast functions)
+
+**Compliance:** Vue 3 composables, reactive state, WebSocket singleton pattern
 
 ---
 
-## Phase 6: Testing
+## Phase 6: OpenVPN Overlay System
 
-### 6.1 Gateway Unit Tests
+### Overview
+
+The Overlay System enables routing OpenVPN client traffic through external VPN providers
+(NordVPN, Mullvad, ProtonVPN, etc.) using network namespace isolation - providing the same
+functionality that exists for WireGuard.
+
+```
+Architecture:
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          OpenVPN Overlay Flow                                │
+│                                                                              │
+│  VPN Client ──► Privycs OpenVPN Server ──► Namespace ──► Provider OpenVPN   │
+│                                                                              │
+│  Example:                                                                    │
+│  User connects to privycs:1194 (OpenVPN)                                    │
+│  Traffic routed through ns-nordvpn namespace                                │
+│  Exits via NordVPN's OpenVPN tunnel to internet                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+### 6.1 Database Schema Extensions
+
+**File:** `migrations/XXX_openvpn_overlay_tables.sql`
+
+```
+TODO-6.1.1: Add overlay columns to openvpn_interfaces
+- overlay_provider_interface_id INTEGER REFERENCES openvpn_interfaces(id)
+- overlay_routing_policy VARCHAR(50) -- round_robin, failover, manual, latency_based
+- network_namespace VARCHAR(255) -- ns-{provider_name}
+
+TODO-6.1.2: Create openvpn_overlay_providers view/helper
+- Track which interfaces are overlay providers (interface_role = 'overlay_providers')
+- Provider health status
+- Last health check timestamp
+- Latency metrics
+
+TODO-6.1.3: Create openvpn_overlay_client_routing table
+- client_id INTEGER REFERENCES openvpn_clients(id)
+- provider_interface_id INTEGER REFERENCES openvpn_interfaces(id)
+- routing_policy VARCHAR(50)
+- is_active BOOLEAN
+- assigned_at TIMESTAMP
+```
+
+**Compliance:** Parameterized queries, proper indexes, FK constraints
+
+---
+
+### 6.2 Gateway Overlay API
+
+**File:** `cmd/gateway/openvpn_overlay_provider_api.go`
+
+```
+TODO-6.2.1: Implement HandleImportOpenVPNProvider
+- POST /api/v1/openvpn/overlay/providers/import
+- Accept .ovpn file upload
+- Parse config (remote, port, proto, ca, cert, key, tls-auth)
+- Store encrypted credentials
+- Create interface with interface_role = 'overlay_providers'
+
+TODO-6.2.2: Implement HandleGetOpenVPNProviders
+- GET /api/v1/openvpn/overlay/providers
+- List all provider interfaces
+- Include health status, latency, connected clients
+
+TODO-6.2.3: Implement HandleGetOpenVPNProvider
+- GET /api/v1/openvpn/overlay/providers/{id}
+- Provider details with connection stats
+
+TODO-6.2.4: Implement HandleDeleteOpenVPNProvider
+- DELETE /api/v1/openvpn/overlay/providers/{id}
+- Stop provider if running
+- Delete namespace
+- Remove from DB
+
+TODO-6.2.5: Implement HandleTestOpenVPNProvider
+- POST /api/v1/openvpn/overlay/providers/{id}/test
+- Test connection to provider
+- Return latency, success status
+```
+
+**File:** `cmd/gateway/openvpn_overlay_namespace_api.go`
+
+```
+TODO-6.2.6: Implement HandleCreateOpenVPNNamespace
+- POST /api/v1/openvpn/overlay/namespaces
+- Create network namespace for provider
+- Setup veth pair
+- Configure routing
+
+TODO-6.2.7: Implement HandleGetOpenVPNNamespaceStatus
+- GET /api/v1/openvpn/overlay/namespaces/{id}/status
+- Namespace exists, veth status, routing tables
+
+TODO-6.2.8: Implement HandleDeleteOpenVPNNamespace
+- DELETE /api/v1/openvpn/overlay/namespaces/{id}
+- Stop OpenVPN in namespace
+- Delete veth pair
+- Delete namespace
+```
+
+**File:** `cmd/gateway/openvpn_overlay_client_routing_api.go`
+
+```
+TODO-6.2.9: Implement HandleSetClientOverlayProvider
+- POST /api/v1/openvpn/overlay/clients/{client_id}/provider
+- Assign client to specific provider
+- Update routing policy
+
+TODO-6.2.10: Implement HandleGetClientOverlayStatus
+- GET /api/v1/openvpn/overlay/clients/{client_id}/overlay
+- Current provider assignment
+- Routing status
+
+TODO-6.2.11: Implement HandleSwitchClientProvider
+- POST /api/v1/openvpn/overlay/clients/{client_id}/switch
+- Switch client to different provider
+- Apply new routing rules
+```
+
+**File:** `cmd/gateway/openvpn_overlay_routing_api.go`
+
+```
+TODO-6.2.12: Implement HandleGetOverlayRoutingPolicies
+- GET /api/v1/openvpn/overlay/routing/policies
+- List available routing policies
+
+TODO-6.2.13: Implement HandleSetOverlayRoutingPolicy
+- PUT /api/v1/openvpn/overlay/routing/policy
+- Set global or per-interface routing policy
+
+TODO-6.2.14: Implement HandleGetOverlayRoutingStatus
+- GET /api/v1/openvpn/overlay/routing/status
+- Current routing configuration
+- Active provider assignments
+```
+
+**Compliance:** Auth middleware, validation, audit logging
+
+---
+
+### 6.3 Gateway Overlay Workers
+
+**File:** `cmd/gateway/workers/openvpn_overlay_health_worker.go`
+
+```
+TODO-6.3.1: Implement OpenVPNOverlayHealthWorker
+- Periodic health checks for all overlay providers
+- Check OpenVPN process status in namespace
+- Measure latency through provider
+- Update health status in DB
+
+TODO-6.3.2: Implement health check logic
+- Ping through namespace (ip netns exec ns-x ping 8.8.8.8)
+- Check OpenVPN management interface
+- Verify tunnel is up (tun device exists)
+
+TODO-6.3.3: Implement automatic failover
+- Detect provider failure
+- Reroute clients to healthy provider
+- Send WebSocket notification
+```
+
+**File:** `cmd/gateway/workers/openvpn_provider_rotation_worker.go`
+
+```
+TODO-6.3.4: Implement round-robin rotation
+- Periodic provider rotation based on policy
+- Respect sticky sessions if configured
+- Load balancing across providers
+
+TODO-6.3.5: Implement latency-based routing
+- Route clients to lowest latency provider
+- Periodic latency measurement
+- Automatic rebalancing
+```
+
+**Compliance:** Background workers, graceful shutdown, logging
+
+---
+
+### 6.4 Gateway Config Generator
+
+**File:** `cmd/gateway/openvpn_overlay_config_generator.go`
+
+```
+TODO-6.4.1: Implement ParseOVPNProviderConfig
+- Parse uploaded .ovpn file
+- Extract: remote, port, proto, cipher, auth
+- Extract embedded certs (<ca>, <cert>, <key>, <tls-auth>)
+- Handle external cert file references
+
+TODO-6.4.2: Implement GenerateNamespaceOVPNConfig
+- Generate OpenVPN client config for namespace
+- Add management interface for monitoring
+- Configure proper routing (redirect-gateway)
+- Set persist-tun, persist-key
+
+TODO-6.4.3: Implement GenerateClientRoutingConfig
+- iptables rules for client-to-provider routing
+- Policy routing rules (ip rule, ip route)
+- NAT/Masquerade configuration
+```
+
+**Compliance:** Template-based, no hardcoded values
+
+---
+
+### 6.5 Agent Overlay Commands
+
+**File:** `cmd/agent/websocket_agent_openvpn_overlay.go`
+
+```
+TODO-6.5.1: Implement openvpn_overlay_create_namespace
+- ip netns add ns-{provider_name}
+- Create veth pair: ip link add v0-{id} type veth peer name v1-{id}
+- Move v1 to namespace: ip link set v1-{id} netns ns-{name}
+- Configure IPs on veth endpoints
+- Enable loopback in namespace
+
+TODO-6.5.2: Implement openvpn_overlay_start_provider
+- Write config to /etc/openvpn/client/ns-{name}.conf
+- Start OpenVPN in namespace: ip netns exec ns-{name} openvpn --config ...
+- Or use systemd: ip netns exec ns-{name} systemctl start openvpn-client@{name}
+- Wait for tun device
+- Return success with PID
+
+TODO-6.5.3: Implement openvpn_overlay_stop_provider
+- Stop OpenVPN process in namespace
+- Wait for clean shutdown
+- Return success
+
+TODO-6.5.4: Implement openvpn_overlay_delete_namespace
+- Stop OpenVPN if running
+- Delete veth pair
+- Delete namespace: ip netns delete ns-{name}
+- Cleanup config files
+
+TODO-6.5.5: Implement openvpn_overlay_get_status
+- Check namespace exists: ip netns list
+- Check OpenVPN process: ip netns exec ns-{name} pgrep openvpn
+- Check tun device: ip netns exec ns-{name} ip link show
+- Return comprehensive status
+```
+
+**File:** `cmd/agent/websocket_agent_openvpn_overlay_routing.go`
+
+```
+TODO-6.5.6: Implement openvpn_overlay_setup_client_routing
+- Configure iptables for client routing through namespace
+- iptables -t nat -A POSTROUTING -s {client_ip} -o v0-{id} -j MASQUERADE
+- ip route add {client_ip} via {veth_ip} table overlay_{id}
+- ip rule add from {client_ip} lookup overlay_{id}
+
+TODO-6.5.7: Implement openvpn_overlay_remove_client_routing
+- Remove iptables rules for client
+- Remove ip rules and routes
+- Cleanup routing table entries
+
+TODO-6.5.8: Implement openvpn_overlay_switch_provider
+- Remove old routing rules
+- Apply new routing rules for different provider
+- Verify connectivity
+```
+
+**File:** `cmd/agent/websocket_agent_openvpn_overlay_health.go`
+
+```
+TODO-6.5.9: Implement openvpn_overlay_health_check
+- Ping through namespace
+- Check OpenVPN management interface
+- Measure latency
+- Return health status
+
+TODO-6.5.10: Implement openvpn_overlay_get_metrics
+- Get OpenVPN stats from management interface
+- Parse bytes in/out
+- Get connected time
+- Return metrics for Gateway
+```
+
+**Compliance:** All commands use sudo, proper error handling, WebSocket-only
+
+---
+
+### 6.6 Agent Overlay Monitoring
+
+**File:** `cmd/agent/openvpn_overlay_metrics_collector.go`
+
+```
+TODO-6.6.1: Implement OpenVPNOverlayMetricsCollector
+- Periodic metrics collection for all overlay providers
+- Connect to management interface in each namespace
+- Collect bytes in/out, connection time
+- Send to Gateway via WebSocket
+
+TODO-6.6.2: Implement provider discovery
+- Scan for active overlay namespaces
+- Detect new/removed providers
+- Auto-register for monitoring
+```
+
+**File:** `cmd/agent/openvpn_overlay_health_recovery.go`
+
+```
+TODO-6.6.3: Implement automatic recovery
+- Detect provider failures
+- Attempt automatic restart
+- Notify Gateway of status changes
+- Escalate if recovery fails
+```
+
+**Compliance:** Background goroutines, graceful shutdown, logging
+
+---
+
+### 6.7 WebSocket Handlers (Gateway)
+
+**File:** `cmd/gateway/websocket_openvpn_overlay_handlers.go`
+
+```
+TODO-6.7.1: Implement handleOpenVPNOverlayStatusUpdate
+- Process: openvpn_overlay_status_update from agent
+- Update provider status in DB
+- Broadcast to frontend
+
+TODO-6.7.2: Implement handleOpenVPNOverlayHealthUpdate
+- Process: openvpn_overlay_health_update
+- Update health metrics
+- Trigger failover if unhealthy
+
+TODO-6.7.3: Implement handleOpenVPNOverlayMetrics
+- Process: openvpn_overlay_metrics
+- Store metrics
+- Update latency measurements
+```
+
+**Compliance:** Event-driven, batch updates
+
+---
+
+### 6.8 Frontend Overlay Views
+
+**File:** `frontend/src/views/vpn/openvpn/OpenVPNOverlayProviders.vue`
+
+```
+TODO-6.8.1: Create provider list view
+- List all overlay providers
+- Show status, latency, connected clients
+- Actions: start, stop, delete, test
+
+TODO-6.8.2: Create provider import wizard
+- Upload .ovpn file
+- Preview parsed config
+- Set provider name, country
+- Import and start
+```
+
+**File:** `frontend/src/views/vpn/openvpn/OpenVPNOverlayRouting.vue`
+
+```
+TODO-6.8.3: Create routing configuration view
+- Select routing policy (round-robin, failover, latency)
+- Assign clients to providers
+- View current routing status
+
+TODO-6.8.4: Create client routing management
+- Per-client provider assignment
+- Manual provider switching
+- Routing history
+```
+
+**File:** `frontend/src/services/openvpnOverlayApi.js`
+
+```
+TODO-6.8.5: Create overlay API service
+- importProvider(file)
+- getProviders()
+- startProvider(id)
+- stopProvider(id)
+- deleteProvider(id)
+- testProvider(id)
+- setClientProvider(clientId, providerId)
+- switchClientProvider(clientId, providerId)
+- getRoutingStatus()
+- setRoutingPolicy(policy)
+```
+
+**Compliance:** Vue 3 Composition API, TypeScript types
+
+---
+
+### 6.9 API Routes Registration
+
+**File:** `cmd/gateway/openvpn_overlay_api_routes.go`
+
+```
+TODO-6.9.1: Register overlay provider routes
+- POST   /api/v1/openvpn/overlay/providers/import
+- GET    /api/v1/openvpn/overlay/providers
+- GET    /api/v1/openvpn/overlay/providers/{id}
+- DELETE /api/v1/openvpn/overlay/providers/{id}
+- POST   /api/v1/openvpn/overlay/providers/{id}/start
+- POST   /api/v1/openvpn/overlay/providers/{id}/stop
+- POST   /api/v1/openvpn/overlay/providers/{id}/test
+
+TODO-6.9.2: Register namespace routes
+- POST   /api/v1/openvpn/overlay/namespaces
+- GET    /api/v1/openvpn/overlay/namespaces/{id}/status
+- DELETE /api/v1/openvpn/overlay/namespaces/{id}
+
+TODO-6.9.3: Register client routing routes
+- POST   /api/v1/openvpn/overlay/clients/{id}/provider
+- GET    /api/v1/openvpn/overlay/clients/{id}/overlay
+- POST   /api/v1/openvpn/overlay/clients/{id}/switch
+
+TODO-6.9.4: Register routing policy routes
+- GET    /api/v1/openvpn/overlay/routing/policies
+- PUT    /api/v1/openvpn/overlay/routing/policy
+- GET    /api/v1/openvpn/overlay/routing/status
+```
+
+**Compliance:** Consistent routing pattern, auth middleware
+
+---
+
+### 6.10 WebSocket Commands Summary
+
+| Command | Payload | Response |
+|---------|---------|----------|
+| openvpn_overlay_create_namespace | provider_name, provider_id | success, namespace |
+| openvpn_overlay_start_provider | namespace, config | success, pid |
+| openvpn_overlay_stop_provider | namespace | success |
+| openvpn_overlay_delete_namespace | namespace | success |
+| openvpn_overlay_get_status | namespace | status, pid, tun_device |
+| openvpn_overlay_setup_client_routing | client_ip, provider_id | success |
+| openvpn_overlay_remove_client_routing | client_ip | success |
+| openvpn_overlay_switch_provider | client_ip, new_provider_id | success |
+| openvpn_overlay_health_check | namespace | healthy, latency_ms |
+| openvpn_overlay_get_metrics | namespace | bytes_in, bytes_out, uptime |
+
+### 6.11 WebSocket Events Summary
+
+| Event | Payload | Action |
+|-------|---------|--------|
+| openvpn_overlay_status_update | provider_id, status, pid | Update DB, broadcast |
+| openvpn_overlay_health_update | provider_id, healthy, latency | Update DB, trigger failover |
+| openvpn_overlay_metrics | provider_id, metrics | Store metrics |
+| openvpn_overlay_provider_failed | provider_id, error | Log, alert, failover |
+
+---
+
+**PHASE 6 ESTIMATED EFFORT:**
+- Database Schema: 2-3 days
+- Gateway Overlay API: 1 week
+- Gateway Workers: 3-5 days
+- Gateway Config Generator: 2-3 days
+- Agent Overlay Commands: 1 week
+- Agent Monitoring: 3-5 days
+- WebSocket Handlers: 2-3 days
+- Frontend Views: 1 week
+- Route Registration: 1 day
+- Integration Testing: 3-5 days
+- **Total: 6-8 weeks**
+
+---
+
+## Phase 7: Testing
+
+### 7.1 Gateway Unit Tests
 
 **File:** `cmd/gateway/openvpn_*_test.go`
 
 ```
-TODO-6.1.1: Test OpenVPN interfaces repository
+TODO-7.1.1: Test OpenVPN interfaces repository
 - TestCreateOpenVPNInterface
 - TestGetOpenVPNInterface
 - TestUpdateOpenVPNInterface
 - TestDeleteOpenVPNInterface
 - TestListOpenVPNInterfaces
 
-TODO-6.1.2: Test OpenVPN clients repository
+TODO-7.1.2: Test OpenVPN clients repository
 - TestCreateOpenVPNClient
 - TestGetOpenVPNClient
 - TestUpdateOpenVPNClient
 - TestDeleteOpenVPNClient
 - TestBulkUpdateConnectionState
 
-TODO-6.1.3: Test OpenVPN API handlers
+TODO-7.1.3: Test OpenVPN API handlers
 - TestHandleGetOpenVPNInterfaces_RequiresAuth
 - TestHandleCreateOpenVPNInterface_Validation
 - TestHandleStartOpenVPNInterface_Success
 - TestHandleStartOpenVPNInterface_NotFound
 
-TODO-6.1.4: Test config generation
+TODO-7.1.4: Test config generation
 - TestGenerateServerConfig
 - TestGenerateClientConfig
 - TestGenerateCCDConfig
@@ -1355,26 +1844,26 @@ TODO-6.1.4: Test config generation
 
 ---
 
-### 6.2 Agent Unit Tests
+### 7.2 Agent Unit Tests
 
 **File:** `cmd/agent/websocket_agent_openvpn_test.go`
 
 ```
-TODO-6.2.1: Test command handlers
+TODO-7.2.1: Test command handlers
 - TestCreateOpenVPNInterfaceCommand
 - TestStartOpenVPNInterfaceCommand
 - TestGenerateClientCertCommand
 
-TODO-6.2.2: Test management client
+TODO-7.2.2: Test management client
 - TestManagementClientConnect
 - TestManagementClientGetStatus
 - TestManagementClientKillClient
 
-TODO-6.2.3: Test config generator
+TODO-7.2.3: Test config generator
 - TestGenerateServerConfig
 - TestGenerateCCDConfig
 
-TODO-6.2.4: Test metrics collector
+TODO-7.2.4: Test metrics collector
 - TestCollectMetrics
 - TestParseStatusOutput
 ```
@@ -1383,12 +1872,12 @@ TODO-6.2.4: Test metrics collector
 
 ---
 
-### 6.3 Integration Tests
+### 7.3 Integration Tests
 
 **File:** `tests/integration/openvpn_test.go`
 
 ```
-TODO-6.3.1: Test full workflow
+TODO-7.3.1: Test full workflow
 - Create interface via API
 - Verify agent received command
 - Verify config file created
@@ -1401,7 +1890,7 @@ TODO-6.3.1: Test full workflow
 - Delete interface
 - Verify cleanup
 
-TODO-6.3.2: Test error scenarios
+TODO-7.3.2: Test error scenarios
 - Create with invalid config
 - Start non-existent interface
 - Add client with duplicate name
@@ -1412,37 +1901,37 @@ TODO-6.3.2: Test error scenarios
 
 ---
 
-## Phase 7: Documentation
+## Phase 8: Documentation
 
-### 7.1 API Documentation
+### 8.1 API Documentation
 
 **File:** `docs/api/openvpn.md`
 
 ```
-TODO-7.1.1: Document all endpoints
+TODO-8.1.1: Document all endpoints
 - Request/response examples
 - Error codes
 - Authentication requirements
 
-TODO-7.1.2: Generate OpenAPI spec
+TODO-8.1.2: Generate OpenAPI spec
 - Add to existing openapi.yaml
 - Include all OpenVPN endpoints
 ```
 
 ---
 
-### 7.2 User Guide
+### 8.2 User Guide
 
 **File:** `docs/user-guide/openvpn.md`
 
 ```
-TODO-7.2.1: Write setup guide
+TODO-8.2.1: Write setup guide
 - Prerequisites
 - Creating first interface
 - Adding clients
 - Distributing configs
 
-TODO-7.2.2: Write troubleshooting guide
+TODO-8.2.2: Write troubleshooting guide
 - Common errors
 - Log locations
 - Debugging tips
@@ -1489,12 +1978,25 @@ TODO-7.2.2: Write troubleshooting guide
 26. TODO-5.4.* (Router)
 27. TODO-5.5.* (WebSocket)
 
-### Week 6: Testing & Documentation
-28. TODO-6.1.* (Gateway tests)
-29. TODO-6.2.* (Agent tests)
-30. TODO-6.3.* (Integration tests)
-31. TODO-7.1.* (API docs)
-32. TODO-7.2.* (User guide)
+### Week 6-11: OpenVPN Overlay System
+28. TODO-6.1.* (Database schema extensions)
+29. TODO-6.2.* (Gateway overlay API)
+30. TODO-6.3.* (Gateway overlay workers)
+31. TODO-6.4.* (Config generator)
+32. TODO-6.5.* (Agent overlay commands)
+33. TODO-6.6.* (Agent overlay monitoring)
+34. TODO-6.7.* (WebSocket handlers)
+35. TODO-6.8.* (Frontend overlay views)
+36. TODO-6.9.* (API routes registration)
+
+### Week 12-13: Testing
+37. TODO-7.1.* (Gateway tests)
+38. TODO-7.2.* (Agent tests)
+39. TODO-7.3.* (Integration tests)
+
+### Week 14: Documentation
+40. TODO-8.1.* (API docs)
+41. TODO-8.2.* (User guide)
 
 ---
 

@@ -54,8 +54,58 @@ func (g *Gateway) handlePeerConnected(agent *AgentConnection, msg GatewayMessage
 		}
 	}()
 
+	// Check if this is a routing interface - if so, sync bypass routing table
+	// This ensures overlay clients can reach site-to-site peer networks via bypass rules
+	go g.syncBypassTableIfRoutingInterface(agent, interfaceName)
+
 	// Process auto-routing in background
 	go g.processAutoRouting(agent.ID, interfaceName, peerPublicKey, endpointIP)
+}
+
+// syncBypassTableIfRoutingInterface checks if the interface is a routing interface
+// and triggers bypass table sync on the agent if so.
+// This is necessary because when a peer connects on a routing interface (like wgRouter1),
+// the kernel adds routes to the main table, but these routes need to be synced to
+// bypass table 50 for overlay clients to reach site-to-site peer networks.
+func (g *Gateway) syncBypassTableIfRoutingInterface(agent *AgentConnection, interfaceName string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+
+	// Check interface role
+	var interfaceRole string
+	err := db.QueryRowContext(ctx, `
+		SELECT interface_role
+		FROM wireguard_interfaces
+		WHERE interface_name = $1 AND agent_id = $2
+	`, interfaceName, agent.ID).Scan(&interfaceRole)
+
+	if err != nil {
+		if err != sql.ErrNoRows {
+			logger.Error("Failed to query interface role: %v", err)
+		}
+		return
+	}
+
+	// Only sync for routing interfaces
+	if interfaceRole != "routing" {
+		return
+	}
+
+	logger.Info("Peer connected on routing interface %s, triggering bypass table sync", interfaceName)
+
+	// Send sync command to agent using SendCommandAndWait
+	_, err = g.SendCommandAndWait(agent.ID, "sync_bypass_routing_table", map[string]interface{}{
+		"trigger":        "peer_connected",
+		"interface_name": interfaceName,
+	}, 10*time.Second)
+
+	if err != nil {
+		logger.Error("Failed to sync bypass routing table: %v", err)
+	} else {
+		logger.Info("Bypass routing table synced after peer connected on %s", interfaceName)
+	}
 }
 
 // processAutoRouting handles automatic routing setup for newly connected peers

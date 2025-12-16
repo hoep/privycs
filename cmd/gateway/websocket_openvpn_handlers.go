@@ -39,6 +39,9 @@ func (g *Gateway) handleOpenVPNStatusUpdate(agent *AgentConnection, msg GatewayM
 	if err := repo.UpdateStatus(ctx, iface.ID, statusUpdate.Status, statusUpdate.ProcessID); err != nil {
 		log.Printf("ERROR: Failed to update OpenVPN interface status: %v", err)
 	}
+
+	// Broadcast status update to frontend clients
+	g.broadcastOpenVPNInterfaceStatus(iface.ID, statusUpdate.InterfaceName, agent.ID, statusUpdate.Status, statusUpdate.ProcessID, statusUpdate.ConnectedClientCount)
 }
 
 // handleOpenVPNClientConnect processes client connection events
@@ -103,6 +106,9 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 	} else {
 		log.Printf("INFO: OpenVPN client connected: %s on %s", clientName, connectEvent.InterfaceName)
 	}
+
+	// Broadcast client connected event to frontend
+	g.broadcastOpenVPNClientConnected(iface.ID, connectEvent.InterfaceName, clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
 }
 
 // handleOpenVPNClientDisconnect processes client disconnection events
@@ -146,6 +152,9 @@ func (g *Gateway) handleOpenVPNClientDisconnect(agent *AgentConnection, msg Gate
 	log.Printf("INFO: OpenVPN client disconnected: %s on %s (RX: %d, TX: %d)",
 		disconnectEvent.ClientName, disconnectEvent.InterfaceName,
 		disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
+
+	// Broadcast client disconnected event to frontend
+	g.broadcastOpenVPNClientDisconnected(iface.ID, disconnectEvent.InterfaceName, disconnectEvent.ClientName, disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
 }
 
 // handleOpenVPNClientStats processes client statistics updates
@@ -273,6 +282,110 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 // boolPtr returns a pointer to a bool value
 func boolPtr(b bool) *bool {
 	return &b
+}
+
+// ============================================================================
+// FRONTEND BROADCAST FUNCTIONS
+// ============================================================================
+
+// broadcastOpenVPNInterfaceStatus broadcasts interface status change to frontend clients
+func (g *Gateway) broadcastOpenVPNInterfaceStatus(interfaceID int, interfaceName, agentID, status string, processID *int, connectedClients int) {
+	message := map[string]interface{}{
+		"type": "openvpn_interface_status",
+		"data": map[string]interface{}{
+			"interface_id":           interfaceID,
+			"interface_name":         interfaceName,
+			"agent_id":               agentID,
+			"status":                 status,
+			"process_id":             processID,
+			"connected_client_count": connectedClients,
+			"timestamp":              time.Now().UTC().Format(time.RFC3339),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+	log.Printf("[OpenVPN] Broadcast interface status: %s -> %s", interfaceName, status)
+}
+
+// broadcastOpenVPNClientConnected broadcasts client connection event to frontend clients
+func (g *Gateway) broadcastOpenVPNClientConnected(interfaceID int, interfaceName, clientName, commonName, realAddress, virtualAddress string) {
+	message := map[string]interface{}{
+		"type": "openvpn_client_connected",
+		"data": map[string]interface{}{
+			"interface_id":    interfaceID,
+			"interface_name":  interfaceName,
+			"client_name":     clientName,
+			"common_name":     commonName,
+			"real_address":    realAddress,
+			"virtual_address": virtualAddress,
+			"timestamp":       time.Now().UTC().Format(time.RFC3339),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+	log.Printf("[OpenVPN] Broadcast client connected: %s on %s", clientName, interfaceName)
+}
+
+// broadcastOpenVPNClientDisconnected broadcasts client disconnection event to frontend clients
+func (g *Gateway) broadcastOpenVPNClientDisconnected(interfaceID int, interfaceName, clientName string, bytesReceived, bytesSent int64) {
+	message := map[string]interface{}{
+		"type": "openvpn_client_disconnected",
+		"data": map[string]interface{}{
+			"interface_id":   interfaceID,
+			"interface_name": interfaceName,
+			"client_name":    clientName,
+			"bytes_received": bytesReceived,
+			"bytes_sent":     bytesSent,
+			"timestamp":      time.Now().UTC().Format(time.RFC3339),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+	log.Printf("[OpenVPN] Broadcast client disconnected: %s from %s", clientName, interfaceName)
+}
+
+// broadcastOpenVPNClientStats broadcasts client statistics to frontend clients
+func (g *Gateway) broadcastOpenVPNClientStats(interfaceID int, interfaceName string, clients []map[string]interface{}) {
+	message := map[string]interface{}{
+		"type": "openvpn_client_stats",
+		"data": map[string]interface{}{
+			"interface_id":   interfaceID,
+			"interface_name": interfaceName,
+			"clients":        clients,
+			"timestamp":      time.Now().UTC().Format(time.RFC3339),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+}
+
+// broadcastOpenVPNStatusSync broadcasts full status sync to frontend clients
+func (g *Gateway) broadcastOpenVPNStatusSync(agentID string, connectedClients []string) {
+	message := map[string]interface{}{
+		"type": "openvpn_status_sync",
+		"data": map[string]interface{}{
+			"agent_id":          agentID,
+			"connected_clients": connectedClients,
+			"timestamp":         time.Now().UTC().Format(time.RFC3339),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+}
+
+// broadcastOpenVPNMetrics broadcasts interface metrics to frontend clients
+func (g *Gateway) broadcastOpenVPNMetrics(interfaceID int, interfaceName string, metrics map[string]interface{}) {
+	message := map[string]interface{}{
+		"type": "openvpn_metrics",
+		"data": map[string]interface{}{
+			"interface_id":   interfaceID,
+			"interface_name": interfaceName,
+			"metrics":        metrics,
+			"timestamp":      time.Now().UTC().Format(time.RFC3339),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
 }
 
 // registerOpenVPNWebSocketHandlers registers all OpenVPN WebSocket message handlers

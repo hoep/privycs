@@ -501,9 +501,36 @@ import {
 } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 
 const route = useRoute()
 const interfaceId = route.params.id
+
+// WebSocket real-time updates for this interface
+useOpenVPNWebSocket({
+  showToasts: true, // Show connection/disconnection notifications
+  onInterfaceStatusChange: (data) => {
+    // Update this interface if the event is for us
+    if (data.interface_id === parseInt(interfaceId) && interface_data.value) {
+      interface_data.value = {
+        ...interface_data.value,
+        status: data.status,
+        process_id: data.process_id,
+        connected_clients: data.connected_client_count || 0
+      }
+    }
+  },
+  onClientConnected: (data) => {
+    if (data.interface_id === parseInt(interfaceId) && interface_data.value) {
+      interface_data.value.connected_clients = (interface_data.value.connected_clients || 0) + 1
+    }
+  },
+  onClientDisconnected: (data) => {
+    if (data.interface_id === parseInt(interfaceId) && interface_data.value && interface_data.value.connected_clients > 0) {
+      interface_data.value.connected_clients = interface_data.value.connected_clients - 1
+    }
+  }
+})
 
 const loadingInterface = ref(true)
 const loading = ref(false)

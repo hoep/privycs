@@ -1111,9 +1111,46 @@ import { formatStatus } from '@/types/openvpn'
 import { apiRequest } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
+import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()
+
+// WebSocket real-time updates for OpenVPN interfaces
+const { connected: wsConnected, totalConnectedClients: wsConnectedClients } = useOpenVPNWebSocket({
+  showToasts: false, // We show our own toasts
+  onInterfaceStatusChange: (data) => {
+    // Update local interface when status changes via WebSocket
+    const idx = interfaces.value.findIndex(i => i.id === data.interface_id)
+    if (idx !== -1) {
+      interfaces.value[idx] = {
+        ...interfaces.value[idx],
+        status: data.status,
+        process_id: data.process_id,
+        connected_clients: data.connected_client_count || 0
+      }
+      // Recalculate stats
+      stats.value.active = interfaces.value.filter(i => i.status === 'active').length
+      stats.value.connectedClients = interfaces.value.reduce((sum, i) => sum + (i.connected_clients || 0), 0)
+    }
+  },
+  onClientConnected: (data) => {
+    // Update connected client count for the interface
+    const idx = interfaces.value.findIndex(i => i.id === data.interface_id)
+    if (idx !== -1) {
+      interfaces.value[idx].connected_clients = (interfaces.value[idx].connected_clients || 0) + 1
+      stats.value.connectedClients = interfaces.value.reduce((sum, i) => sum + (i.connected_clients || 0), 0)
+    }
+  },
+  onClientDisconnected: (data) => {
+    // Update connected client count for the interface
+    const idx = interfaces.value.findIndex(i => i.id === data.interface_id)
+    if (idx !== -1 && interfaces.value[idx].connected_clients > 0) {
+      interfaces.value[idx].connected_clients = interfaces.value[idx].connected_clients - 1
+      stats.value.connectedClients = interfaces.value.reduce((sum, i) => sum + (i.connected_clients || 0), 0)
+    }
+  }
+})
 
 const loading = ref(true)
 const interfaces = ref([])

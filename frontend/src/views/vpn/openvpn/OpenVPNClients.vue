@@ -1120,9 +1120,56 @@ import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { getAllPeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
 import { useToast } from '@/composables/useToast'
+import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 
 // Toast notifications
 const toast = useToast()
+
+// WebSocket real-time updates for client connection status
+useOpenVPNWebSocket({
+  showToasts: true, // Show connection/disconnection notifications
+  onClientConnected: (data) => {
+    // Find and update the client in the list
+    const clientName = data.client_name || data.common_name
+    const idx = clients.value.findIndex(c =>
+      c.client_name === clientName ||
+      c.certificate_cn === clientName ||
+      c.certificate_cn === data.common_name
+    )
+    if (idx !== -1) {
+      clients.value[idx] = {
+        ...clients.value[idx],
+        is_connected: true,
+        real_address: data.real_address,
+        virtual_address: data.virtual_address,
+        connected_since: new Date().toISOString()
+      }
+      // Recalculate stats
+      stats.value.connected = clients.value.filter(c => c.is_connected).length
+      stats.value.disconnected = clients.value.filter(c => !c.is_connected && c.certificate_status === 'active').length
+    }
+  },
+  onClientDisconnected: (data) => {
+    // Find and update the client in the list
+    const idx = clients.value.findIndex(c =>
+      c.client_name === data.client_name ||
+      c.certificate_cn === data.client_name
+    )
+    if (idx !== -1) {
+      clients.value[idx] = {
+        ...clients.value[idx],
+        is_connected: false,
+        real_address: null,
+        virtual_address: null,
+        bytes_received: data.bytes_received || clients.value[idx].bytes_received,
+        bytes_sent: data.bytes_sent || clients.value[idx].bytes_sent
+      }
+      // Recalculate stats
+      stats.value.connected = clients.value.filter(c => c.is_connected).length
+      stats.value.disconnected = clients.value.filter(c => !c.is_connected && c.certificate_status === 'active').length
+    }
+  }
+})
 
 // State
 const loading = ref(true)

@@ -858,7 +858,9 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 	checkCmd := execCommand("sudo", "ip", "route", "show", "table", bypassTable)
 	output, _ := checkCmd.Output()
 	if len(output) > 10 {
-		// Table already initialized
+		// Table already initialized - but still sync routing interface routes
+		// This ensures new wgRouter peer routes are added
+		w.syncRoutingInterfaceRoutesToBypassTable()
 		return nil
 	}
 
@@ -905,6 +907,117 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 
 	logger.Info("Bypass routing table %s initialized with local network routes (no default route)", bypassTable)
 	return nil
+}
+
+// syncRoutingInterfaceRoutesToBypassTable syncs routes from routing interfaces (wgRouter*)
+// to the bypass routing table (table 50). This ensures that site-to-site peer routes
+// are available for overlay clients using bypass networks.
+//
+// Problem: When a wgRouter peer connects, the kernel adds a route like:
+//   10.10.10.0/24 dev wgRouter1 scope link
+// This route is added to the main table, but NOT to table 50.
+// Overlay clients with bypass rules use table 50, so they can't reach these networks.
+//
+// Solution: Periodically sync routes from routing interfaces to table 50.
+func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
+	bypassTable := strconv.Itoa(bypassRoutingTable)
+
+	// Get all routes from main table that go through wgRouter interfaces
+	mainRoutesCmd := execCommand("sudo", "ip", "route", "show", "table", "main")
+	mainOutput, err := mainRoutesCmd.Output()
+	if err != nil {
+		logger.Warning("Failed to get main routing table for sync: %v", err)
+		return
+	}
+
+	// Get existing routes in bypass table to avoid duplicates
+	bypassRoutesCmd := execCommand("sudo", "ip", "route", "show", "table", bypassTable)
+	bypassOutput, _ := bypassRoutesCmd.Output()
+	existingRoutes := make(map[string]bool)
+	for _, line := range strings.Split(string(bypassOutput), "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			// Extract just the destination network
+			parts := strings.Fields(line)
+			if len(parts) > 0 {
+				existingRoutes[parts[0]] = true
+			}
+		}
+	}
+
+	// Parse main table and sync wgRouter routes
+	syncedCount := 0
+	for _, line := range strings.Split(string(mainOutput), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		// Only sync routes that go through routing interfaces (wgRouter*)
+		if !strings.Contains(line, "wgRouter") {
+			continue
+		}
+
+		// Skip default routes
+		if strings.HasPrefix(line, "default") {
+			continue
+		}
+
+		// Extract destination network
+		parts := strings.Fields(line)
+		if len(parts) < 1 {
+			continue
+		}
+		destNetwork := parts[0]
+
+		// Skip if already exists in bypass table
+		if existingRoutes[destNetwork] {
+			continue
+		}
+
+		// Add this route to bypass table
+		addRouteCmd := execCommand("sudo", "ip", "route", "add", "table", bypassTable) // #nosec G204
+		addRouteCmd.Args = append(addRouteCmd.Args, parts...)
+		if output, err := addRouteCmd.CombinedOutput(); err != nil {
+			// Ignore "File exists" errors
+			if !strings.Contains(string(output), "File exists") {
+				logger.Debug("Failed to sync route '%s' to bypass table: %v", line, err)
+			}
+		} else {
+			syncedCount++
+			logger.Debug("Synced route to bypass table 50: %s", line)
+		}
+	}
+
+	if syncedCount > 0 {
+		logger.Info("Synced %d routing interface routes to bypass table %s", syncedCount, bypassTable)
+	}
+}
+
+// syncBypassRoutingTableCommand handles the sync_bypass_routing_table command from Gateway
+// This is called when peers connect/disconnect on routing interfaces to ensure
+// bypass table 50 has all necessary routes for overlay client bypass networks.
+func (w *WebSocketAgent) syncBypassRoutingTableCommand(args map[string]interface{}) *CommandResult {
+	startTime := time.Now()
+
+	logger.Info("Syncing bypass routing table on Gateway request")
+
+	// First ensure table is initialized
+	if err := w.ensureBypassRoutingTable(); err != nil {
+		logger.Warning("Failed to ensure bypass routing table: %v", err)
+	}
+
+	// Then sync routing interface routes
+	w.syncRoutingInterfaceRoutesToBypassTable()
+
+	executionTime := time.Since(startTime).Milliseconds()
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"message":           "Bypass routing table synced",
+			"execution_time_ms": executionTime,
+		},
+	}
 }
 
 // addBypassNetworkRule adds a rule to bypass VPN for a specific destination network
