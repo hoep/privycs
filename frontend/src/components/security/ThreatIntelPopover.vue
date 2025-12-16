@@ -1,8 +1,9 @@
 <template>
   <Popover v-slot="{ open }" class="relative inline-block">
     <PopoverButton
+      ref="buttonRef"
       class="inline-flex items-center space-x-1 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 dark:focus:ring-offset-gray-900 rounded"
-      @click="handleClick"
+      @click="handleClickWithPosition"
     >
       <!-- IP Address Display -->
       <span class="font-mono text-sm text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer">
@@ -46,7 +47,11 @@
       leave-from-class="translate-y-0 opacity-100"
       leave-to-class="translate-y-1 opacity-0"
     >
-      <PopoverPanel class="absolute left-0 z-50 mt-2 w-96 origin-top-left">
+      <PopoverPanel
+        v-slot="{ close }"
+        class="fixed z-[9999] w-96 max-h-[80vh] overflow-y-auto"
+        :style="popoverStyle"
+      >
         <div class="overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-black/5 dark:ring-white/10">
           <!-- Header with Risk Score -->
           <div :class="[
@@ -106,7 +111,52 @@
 
           <!-- Threat Data Content -->
           <div v-else-if="threatData" class="p-4 space-y-4">
-            <!-- Threat Summary -->
+            <!-- Quick Facts Summary -->
+            <div class="grid grid-cols-3 gap-2">
+              <!-- AbuseIPDB Quick Stat -->
+              <div v-if="threatData.abuseipdb" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+                <div :class="[
+                  'text-lg font-bold',
+                  getAbuseConfidenceTextClass(threatData.abuseipdb.abuse_confidence_score)
+                ]">
+                  {{ threatData.abuseipdb.abuse_confidence_score ?? 0 }}%
+                </div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Abuse Score</div>
+              </div>
+              <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+                <div class="text-lg font-bold text-gray-400">-</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Abuse Score</div>
+              </div>
+
+              <!-- Reports Quick Stat -->
+              <div v-if="threatData.abuseipdb" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+                <div class="text-lg font-bold text-gray-900 dark:text-white">
+                  {{ threatData.abuseipdb.total_reports ?? 0 }}
+                </div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Reports</div>
+              </div>
+              <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+                <div class="text-lg font-bold text-gray-400">-</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Reports</div>
+              </div>
+
+              <!-- OTX Pulses Quick Stat -->
+              <div v-if="threatData.otx" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+                <div :class="[
+                  'text-lg font-bold',
+                  (threatData.otx.pulse_count ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'
+                ]">
+                  {{ threatData.otx.pulse_count ?? 0 }}
+                </div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Threat Feeds</div>
+              </div>
+              <div v-else-if="threatData.otx_queried" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+                <div class="text-lg font-bold text-gray-400">-</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Threat Feeds</div>
+              </div>
+            </div>
+
+            <!-- Threat Summary Text -->
             <div v-if="threatData.threat_summary" class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
               <p class="text-sm text-gray-700 dark:text-gray-300">{{ threatData.threat_summary }}</p>
             </div>
@@ -122,27 +172,27 @@
                   </div>
                   <span v-if="threatData.abuseipdb" :class="[
                     'text-xs font-bold px-1.5 py-0.5 rounded',
-                    getAbuseConfidenceClass(threatData.abuseipdb.abuse_confidence_score)
+                    getAbuseConfidenceClass(threatData.abuseipdb.abuse_confidence_score ?? 0)
                   ]">
-                    {{ threatData.abuseipdb.abuse_confidence_score }}% abuse
+                    {{ threatData.abuseipdb.abuse_confidence_score ?? 0 }}% abuse
                   </span>
                 </div>
                 <div v-if="threatData.abuseipdb" class="px-3 py-2 text-xs space-y-1">
                   <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">Reports</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.total_reports }}</span>
+                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.total_reports ?? 0 }}</span>
                   </div>
                   <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">Reporters</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.num_distinct_users }}</span>
+                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.num_distinct_users ?? 0 }}</span>
                   </div>
-                  <div v-if="threatData.abuseipdb.isp" class="flex justify-between">
+                  <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">ISP</span>
-                    <span class="font-medium text-gray-900 dark:text-white truncate max-w-[180px]">{{ threatData.abuseipdb.isp }}</span>
+                    <span class="font-medium text-gray-900 dark:text-white truncate max-w-[180px]">{{ threatData.abuseipdb.isp || 'Unknown' }}</span>
                   </div>
-                  <div v-if="threatData.abuseipdb.country_name" class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Country</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.country_name }}</span>
+                  <div class="flex justify-between">
+                    <span class="text-gray-500 dark:text-gray-400">Location</span>
+                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.country_name || 'Unknown' }}</span>
                   </div>
                 </div>
                 <div v-else class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400 italic">
@@ -198,24 +248,29 @@
                     <div class="w-2 h-2 rounded-full" :class="threatData.otx ? 'bg-green-500' : 'bg-gray-400'"></div>
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">OTX AlienVault</span>
                   </div>
-                  <span v-if="threatData.otx && threatData.otx.pulse_count > 0" class="text-xs font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                    {{ threatData.otx.pulse_count }} pulses
+                  <span v-if="threatData.otx" :class="[
+                    'text-xs font-bold px-1.5 py-0.5 rounded',
+                    (threatData.otx.pulse_count ?? 0) > 0
+                      ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+                      : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                  ]">
+                    {{ threatData.otx.pulse_count ?? 0 }} pulses
                   </span>
                 </div>
                 <div v-if="threatData.otx" class="px-3 py-2 text-xs space-y-1">
                   <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">Threat Pulses</span>
-                    <span class="font-medium" :class="threatData.otx.pulse_count > 0 ? 'text-red-600' : 'text-green-600'">
-                      {{ threatData.otx.pulse_count }}
+                    <span class="font-medium" :class="(threatData.otx.pulse_count ?? 0) > 0 ? 'text-red-600' : 'text-green-600'">
+                      {{ threatData.otx.pulse_count ?? 0 }}
                     </span>
                   </div>
-                  <div v-if="threatData.otx.reputation !== undefined" class="flex justify-between">
+                  <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">Reputation</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.otx.reputation }}</span>
+                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.otx.reputation ?? 0 }}</span>
                   </div>
-                  <div v-if="threatData.otx.asn" class="flex justify-between">
+                  <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">ASN</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.otx.asn }}</span>
+                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.otx.asn || 'Unknown' }}</span>
                   </div>
                   <div v-if="threatData.otx.malware_families?.length" class="mt-2">
                     <span class="text-gray-500 dark:text-gray-400 block mb-1">Malware Families</span>
@@ -256,7 +311,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import {
   ChevronDownIcon,
@@ -289,6 +344,43 @@ const error = ref<string | null>(null)
 const isConfigured = computed(() => threatIntelConfigured.value)
 const hasLoaded = ref(false)
 
+// Popover positioning for fixed placement (escapes overflow:hidden)
+const buttonRef = ref<HTMLElement | null>(null)
+const popoverPosition = reactive({ top: 0, left: 0 })
+
+const popoverStyle = computed(() => ({
+  top: `${popoverPosition.top}px`,
+  left: `${popoverPosition.left}px`,
+}))
+
+const updatePopoverPosition = () => {
+  if (!buttonRef.value) return
+  const rect = buttonRef.value.getBoundingClientRect()
+  const popoverWidth = 384 // w-96 = 24rem = 384px
+  const popoverMaxHeight = window.innerHeight * 0.8 // max-h-[80vh]
+
+  // Calculate left position (keep within viewport)
+  let left = rect.left
+  if (left + popoverWidth > window.innerWidth - 16) {
+    left = window.innerWidth - popoverWidth - 16
+  }
+  if (left < 16) left = 16
+
+  // Calculate top position (below button, or above if not enough space)
+  let top = rect.bottom + 8
+  if (top + popoverMaxHeight > window.innerHeight - 16) {
+    // Try above the button
+    top = rect.top - popoverMaxHeight - 8
+    if (top < 16) {
+      // Not enough space above either, just position at top
+      top = 16
+    }
+  }
+
+  popoverPosition.top = top
+  popoverPosition.left = left
+}
+
 // Load threat data for the IP
 const loadThreatData = async () => {
   if (isLoading.value || hasLoaded.value) return
@@ -316,8 +408,16 @@ const loadThreatData = async () => {
   }
 }
 
-// Handle click on popover button
-const handleClick = () => {
+// Handle click on popover button - updates position and loads data
+const handleClickWithPosition = (event: MouseEvent) => {
+  // Get the button element from the event target
+  const button = (event.currentTarget as HTMLElement)
+  if (button) {
+    buttonRef.value = button
+  }
+  // Update position for fixed popover
+  updatePopoverPosition()
+  // Load data if not already loaded
   if (!hasLoaded.value) {
     loadThreatData()
   }
@@ -365,6 +465,14 @@ const getAbuseConfidenceClass = (score: number) => {
   if (score >= 50) return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400'
   if (score >= 25) return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
   return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+}
+
+const getAbuseConfidenceTextClass = (score: number | undefined) => {
+  const s = score ?? 0
+  if (s >= 80) return 'text-red-600 dark:text-red-400'
+  if (s >= 50) return 'text-orange-600 dark:text-orange-400'
+  if (s >= 25) return 'text-yellow-600 dark:text-yellow-400'
+  return 'text-green-600 dark:text-green-400'
 }
 
 const getGreyNoiseClassificationClass = (classification: string) => {

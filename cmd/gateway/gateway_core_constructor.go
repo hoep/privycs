@@ -149,7 +149,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 	// Initialize Threat Intelligence Service for external IP reputation lookups
 	gateway.threatIntelService = NewThreatIntelService(func() *sql.DB { return connectionPool.GetDB() })
-	log.Printf("[INFO] Threat Intelligence service initialized (AbuseIPDB, GreyNoise, OTX)")
+	// Pre-load cached threat intel data from database for instant lookups
+	cachedCount := gateway.threatIntelService.LoadCacheFromDatabase()
+	log.Printf("[INFO] Threat Intelligence service initialized (AbuseIPDB, GreyNoise, OTX) - %d cached entries loaded", cachedCount)
 
 	// Initialize authentication system
 	if err := gateway.InitializeGatewayAuth(); err != nil {

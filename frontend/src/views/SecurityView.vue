@@ -432,18 +432,14 @@
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
-                        <div
-                          class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
-                          @mouseenter="showTooltip($event, decision.cidr_range || decision.ip_address)"
-                          @mouseleave="hideTooltip"
-                        >
+                        <div class="flex items-center space-x-2">
                           <FlagIcon
                             v-if="geolocationAvailable && getGeoData(decision.ip_address)"
                             :country-code="getGeoData(decision.ip_address)?.country_code"
                             :show-tooltip="false"
                             size="lg"
                           />
-                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ formatIP(decision.cidr_range || decision.ip_address) }}</code>
+                          <ThreatIntelPopover :ip="decision.ip_address" />
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
@@ -616,18 +612,14 @@
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
-                        <div
-                          class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
-                          @mouseenter="showTooltip($event, decision.cidr_range || decision.ip_address)"
-                          @mouseleave="hideTooltip"
-                        >
+                        <div class="flex items-center space-x-2">
                           <FlagIcon
                             v-if="geolocationAvailable && getGeoData(decision.ip_address)"
                             :country-code="getGeoData(decision.ip_address)?.country_code"
                             :show-tooltip="false"
                             size="lg"
                           />
-                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ formatIP(decision.cidr_range || decision.ip_address) }}</code>
+                          <ThreatIntelPopover :ip="decision.ip_address" />
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
@@ -2295,13 +2287,18 @@ import SuricataAlertCard from '@/components/security/SuricataAlertCard.vue'
 import SuricataAlertDetailModal from '@/components/security/SuricataAlertDetailModal.vue'
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
 import ThreatIntelSummary from '@/components/security/ThreatIntelSummary.vue'
+import ThreatIntelPopover from '@/components/security/ThreatIntelPopover.vue'
 import { useToast } from '@/composables/useToast'
+import { useThreatIntel } from '@/composables/useThreatIntel'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useAlertLoader } from '@/composables/useAlertLoader'
 
 const router = useRouter()
 const route = useRoute()
 const { showToast } = useToast()
+
+// Threat Intelligence integration for bulk preloading
+const { preloadBanListIPs, threatIntelConfigured } = useThreatIntel()
 
 // Geolocation integration
 const {
@@ -2992,6 +2989,9 @@ const loadDetailedSecurityData = async () => {
 
     // Perform geolocation lookups for all IPs
     await performGeoLookups()
+
+    // Note: Threat intel data is loaded on-demand when clicking on an IP
+    // Bulk preloading removed due to external API latency issues
 
     // Load top categories
     await loadTopCategories()

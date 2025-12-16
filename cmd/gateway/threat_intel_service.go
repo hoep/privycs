@@ -681,12 +681,24 @@ func (s *ThreatIntelService) GetStatus() *ThreatIntelStatus {
 	defer s.rateMu.RUnlock()
 
 	status := &ThreatIntelStatus{
-		CacheTTLHours: DefaultCacheTTLHours,
+		CacheTTLHours:   DefaultCacheTTLHours,
+		EnabledServices: []string{},
 	}
 
 	if settings != nil {
 		status.CacheTTLHours = settings.CacheTTLHours
 		status.IsConfigured = settings.AbuseIPDBEnabled || settings.GreyNoiseEnabled || settings.OTXEnabled
+
+		// Build enabled_services array for frontend compatibility
+		if settings.AbuseIPDBEnabled && settings.AbuseIPDBApiKey != "" {
+			status.EnabledServices = append(status.EnabledServices, "abuseipdb")
+		}
+		if settings.GreyNoiseEnabled && settings.GreyNoiseApiKey != "" {
+			status.EnabledServices = append(status.EnabledServices, "greynoise")
+		}
+		if settings.OTXEnabled && settings.OTXApiKey != "" {
+			status.EnabledServices = append(status.EnabledServices, "otx")
+		}
 	}
 
 	// AbuseIPDB status
@@ -767,4 +779,202 @@ func maskAPIKey(key string) string {
 		return "********"
 	}
 	return key[:4] + strings.Repeat("*", len(key)-8) + key[len(key)-4:]
+}
+
+// BulkLookup performs threat intelligence lookup for multiple IPs
+// Returns cached results immediately and fetches uncached IPs in parallel
+func (s *ThreatIntelService) BulkLookup(ips []string) *BulkLookupResult {
+	result := &BulkLookupResult{
+		Results:     make(map[string]*ThreatIntelResult),
+		FromCache:   0,
+		FromAPI:     0,
+		Skipped:     0,
+		SkippedIPs:  []string{},
+		RateLimited: false,
+	}
+
+	if len(ips) == 0 {
+		return result
+	}
+
+	// Deduplicate and validate IPs
+	uniqueIPs := make(map[string]bool)
+	validIPs := []string{}
+	uncachedIPs := []string{}
+
+	s.cacheMutex.RLock()
+	now := time.Now()
+	for _, ipStr := range ips {
+		// Skip duplicates
+		if uniqueIPs[ipStr] {
+			continue
+		}
+		uniqueIPs[ipStr] = true
+
+		// Validate IP
+		ip := net.ParseIP(ipStr)
+		if ip == nil {
+			result.Skipped++
+			result.SkippedIPs = append(result.SkippedIPs, ipStr)
+			continue
+		}
+
+		// Skip private IPs
+		if isPrivateIP(ip) {
+			result.Skipped++
+			result.SkippedIPs = append(result.SkippedIPs, ipStr)
+			continue
+		}
+
+		validIPs = append(validIPs, ipStr)
+
+		// Check if cached and not expired
+		if cached, ok := s.cache[ipStr]; ok && now.Before(cached.ExpiresAt) {
+			result.Results[ipStr] = cached
+			result.FromCache++
+		} else {
+			uncachedIPs = append(uncachedIPs, ipStr)
+		}
+	}
+	s.cacheMutex.RUnlock()
+
+	// Check if any service is configured
+	s.settingsMu.RLock()
+	settings := s.settings
+	s.settingsMu.RUnlock()
+
+	if settings == nil || (!settings.AbuseIPDBEnabled && !settings.GreyNoiseEnabled && !settings.OTXEnabled) {
+		// No services configured, return cached results only
+		return result
+	}
+
+	// Limit concurrent API requests to avoid rate limiting
+	// Process in batches of 10 IPs at a time (increased for faster processing)
+	const batchSize = 10
+	for i := 0; i < len(uncachedIPs); i += batchSize {
+		end := i + batchSize
+		if end > len(uncachedIPs) {
+			end = len(uncachedIPs)
+		}
+		batch := uncachedIPs[i:end]
+
+		// Check rate limits before processing batch
+		if !s.canQuery("abuseipdb") && !s.canQuery("greynoise") && !s.canQuery("otx") {
+			result.RateLimited = true
+			// Skip remaining IPs
+			for _, ip := range uncachedIPs[i:] {
+				result.Skipped++
+				result.SkippedIPs = append(result.SkippedIPs, ip)
+			}
+			break
+		}
+
+		// Process batch in parallel
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+
+		for _, ip := range batch {
+			wg.Add(1)
+			go func(ipStr string) {
+				defer wg.Done()
+
+				lookupResult := s.lookupFromServices(ipStr)
+				lookupResult.RiskScore, lookupResult.RiskLevel = s.calculateRiskScore(lookupResult)
+				lookupResult.ThreatSummary = s.generateThreatSummary(lookupResult)
+
+				// Cache result
+				s.cacheMutex.Lock()
+				s.cache[ipStr] = lookupResult
+				s.cacheMutex.Unlock()
+
+				// Persist to database
+				go s.persistCacheEntry(lookupResult)
+
+				mu.Lock()
+				result.Results[ipStr] = lookupResult
+				result.FromAPI++
+				mu.Unlock()
+			}(ip)
+		}
+
+		wg.Wait()
+
+		// Small delay between batches to be nice to APIs
+		if end < len(uncachedIPs) {
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+
+	logger.Info("[ThreatIntel] Bulk lookup completed: %d total, %d from cache, %d from API, %d skipped",
+		len(result.Results), result.FromCache, result.FromAPI, result.Skipped)
+
+	return result
+}
+
+// LoadCacheFromDatabase loads cached entries from database into memory
+// Call this on startup for faster initial lookups
+func (s *ThreatIntelService) LoadCacheFromDatabase() int {
+	db := s.getDB()
+	if db == nil {
+		return 0
+	}
+
+	rows, err := db.Query(`
+		SELECT ip_address, abuseipdb_data, greynoise_data, otx_data,
+		       risk_score, risk_level, threat_summary, cached_at, expires_at,
+		       abuseipdb_queried, greynoise_queried, otx_queried
+		FROM threat_intel_cache
+		WHERE expires_at > $1
+	`, time.Now())
+	if err != nil {
+		logger.Error("[ThreatIntel] Failed to load cache from database: %v", err)
+		return 0
+	}
+	defer rows.Close()
+
+	count := 0
+	s.cacheMutex.Lock()
+	defer s.cacheMutex.Unlock()
+
+	for rows.Next() {
+		var result ThreatIntelResult
+		var abuseData, gnData, otxData []byte
+
+		err := rows.Scan(
+			&result.IP, &abuseData, &gnData, &otxData,
+			&result.RiskScore, &result.RiskLevel, &result.ThreatSummary,
+			&result.CachedAt, &result.ExpiresAt,
+			&result.AbuseIPDBQueried, &result.GreyNoiseQueried, &result.OTXQueried,
+		)
+		if err != nil {
+			continue
+		}
+
+		// Unmarshal JSON data
+		if len(abuseData) > 0 && string(abuseData) != "null" {
+			var abuse AbuseIPDBData
+			if json.Unmarshal(abuseData, &abuse) == nil {
+				result.AbuseIPDB = &abuse
+			}
+		}
+		if len(gnData) > 0 && string(gnData) != "null" {
+			var gn GreyNoiseResponse
+			if json.Unmarshal(gnData, &gn) == nil {
+				result.GreyNoise = &gn
+			}
+		}
+		if len(otxData) > 0 && string(otxData) != "null" {
+			var otx OTXResponse
+			if json.Unmarshal(otxData, &otx) == nil {
+				result.OTX = &otx
+			}
+		}
+
+		result.Cached = true
+		s.cache[result.IP] = &result
+		count++
+	}
+
+	logger.Info("[ThreatIntel] Loaded %d cached entries from database", count)
+	return count
 }

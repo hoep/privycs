@@ -251,6 +251,7 @@ export function useThreatIntel() {
 
   /**
    * Batch lookup threat intelligence for multiple IPs
+   * Uses efficient bulk API with parallelized backend lookups
    */
   const batchLookupIPs = async (ips: string[]): Promise<Map<string, ThreatIntelResult>> => {
     const results = new Map<string, ThreatIntelResult>()
@@ -279,8 +280,9 @@ export function useThreatIntel() {
       return results
     }
 
-    // Batch lookup (max 10 per request as per backend limit)
-    const batchSize = 10
+    // Batch lookup (30 IPs per request for reasonable response times)
+    // Backend supports 100, but external API calls take time
+    const batchSize = 30
     for (let i = 0; i < uncachedIPs.length; i += batchSize) {
       const batch = uncachedIPs.slice(i, i + batchSize)
 
@@ -297,12 +299,80 @@ export function useThreatIntel() {
             results.set(ip, tiResult)
           })
         }
+
+        // Log statistics
+        if (response.from_cache !== undefined || response.from_api !== undefined) {
+          console.log(`[ThreatIntel] Bulk lookup: ${response.from_cache || 0} from cache, ${response.from_api || 0} from API, ${response.skipped || 0} skipped`)
+        }
       } catch (error) {
         console.error('[ThreatIntel] Batch lookup failed:', error)
       }
     }
 
     return results
+  }
+
+  /**
+   * Preload threat intel for a list of ban decisions
+   * Extracts IPs and fetches all in one bulk request
+   */
+  const preloadBanListIPs = async (decisions: Array<{ ip_address?: string; cidr_range?: string }>): Promise<{
+    loaded: number
+    fromCache: number
+    fromApi: number
+  }> => {
+    // Extract unique public IPs from decisions
+    const ips = decisions
+      .map(d => d.ip_address || d.cidr_range?.split('/')[0])
+      .filter((ip): ip is string => {
+        if (!ip) return false
+        // Skip private IPs
+        if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('172.')) return false
+        // Skip localhost
+        if (ip === '127.0.0.1' || ip === '::1') return false
+        return true
+      })
+
+    if (ips.length === 0) {
+      return { loaded: 0, fromCache: 0, fromApi: 0 }
+    }
+
+    console.log(`[ThreatIntel] Preloading ${ips.length} ban list IPs...`)
+
+    const results = await batchLookupIPs(ips)
+
+    // Count cached vs fresh
+    let fromCache = 0
+    let fromApi = 0
+    results.forEach(result => {
+      if (result.cached) {
+        fromCache++
+      } else {
+        fromApi++
+      }
+    })
+
+    console.log(`[ThreatIntel] Preload complete: ${results.size} loaded (${fromCache} cached, ${fromApi} fresh)`)
+
+    return {
+      loaded: results.size,
+      fromCache,
+      fromApi
+    }
+  }
+
+  /**
+   * Get cached result for an IP (for instant display after preload)
+   */
+  const getCachedResult = (ip: string): ThreatIntelResult | null => {
+    if (lookupCache.has(ip)) {
+      const cached = lookupCache.get(ip)!
+      const cacheAge = Date.now() - new Date(cached.queried_at).getTime()
+      if (cacheAge < 5 * 60 * 1000) {
+        return cached
+      }
+    }
+    return null
   }
 
   /**
@@ -472,6 +542,8 @@ export function useThreatIntel() {
     updateSettings,
     lookupIP,
     batchLookupIPs,
+    preloadBanListIPs,
+    getCachedResult,
     testConnection,
     clearServerCache,
     clearClientCache,

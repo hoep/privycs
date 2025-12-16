@@ -41,14 +41,16 @@ func (g *Gateway) handleThreatIntelLookup(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, ThreatIntelLookupResponse{
-		Success: true,
-		Data:    result,
+	// Convert to frontend-compatible format with snake_case JSON
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"data":    result.ToFrontend(),
 	})
 }
 
 // handleThreatIntelBatchLookup handles batch IP threat intelligence lookup
 // POST /api/v1/admin/threat-intel/batch-lookup
+// Uses efficient parallel processing with caching
 func (g *Gateway) handleThreatIntelBatchLookup(w http.ResponseWriter, r *http.Request) {
 	var req ThreatIntelBatchLookupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -61,38 +63,33 @@ func (g *Gateway) handleThreatIntelBatchLookup(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	if len(req.IPs) > 10 {
-		http.Error(w, "Maximum 10 IPs per batch request", http.StatusBadRequest)
+	// Increased limit for bulk preloading (e.g., ban lists)
+	if len(req.IPs) > 100 {
+		http.Error(w, "Maximum 100 IPs per batch request", http.StatusBadRequest)
 		return
 	}
 
-	results := make(map[string]*ThreatIntelResult)
-	errors := make(map[string]string)
+	// Use the efficient BulkLookup function
+	bulkResult := g.threatIntelService.BulkLookup(req.IPs)
 
-	for _, ip := range req.IPs {
-		ip = strings.TrimSpace(ip)
-		if ip == "" {
-			continue
-		}
-
-		result, err := g.threatIntelService.Lookup(ip)
-		if err != nil {
-			errors[ip] = err.Error()
-		} else {
-			results[ip] = result
-		}
+	// Convert results to frontend-compatible format
+	frontendResults := make(map[string]*FrontendThreatIntelResult)
+	for ip, result := range bulkResult.Results {
+		frontendResults[ip] = result.ToFrontend()
 	}
 
-	response := ThreatIntelBatchLookupResponse{
-		Success: len(results) > 0,
-		Results: results,
-	}
-	if len(errors) > 0 {
-		response.Errors = errors
-	}
-
+	// Build response with statistics
 	w.Header().Set("Content-Type", "application/json")
-	g.respondJSON(w, response)
+	g.respondJSON(w, map[string]interface{}{
+		"success":      len(frontendResults) > 0 || bulkResult.FromCache > 0,
+		"results":      frontendResults,
+		"from_cache":   bulkResult.FromCache,
+		"from_api":     bulkResult.FromAPI,
+		"skipped":      bulkResult.Skipped,
+		"skipped_ips":  bulkResult.SkippedIPs,
+		"rate_limited": bulkResult.RateLimited,
+		"total":        len(frontendResults),
+	})
 }
 
 // handleGetThreatIntelSettings returns current threat intel settings
@@ -182,27 +179,30 @@ func (g *Gateway) handleTestThreatIntelConnection(w http.ResponseWriter, r *http
 		return
 	}
 
-	// Build service results
+	// Convert to frontend format
+	frontendResult := result.ToFrontend()
+
+	// Build service results with frontend-compatible data
 	serviceResults := map[string]interface{}{}
 
 	if result.AbuseIPDBQueried {
 		serviceResults["abuseipdb"] = map[string]interface{}{
 			"success": result.AbuseIPDB != nil,
-			"data":    result.AbuseIPDB,
+			"data":    frontendResult.AbuseIPDB,
 		}
 	}
 
 	if result.GreyNoiseQueried {
 		serviceResults["greynoise"] = map[string]interface{}{
 			"success": result.GreyNoise != nil,
-			"data":    result.GreyNoise,
+			"data":    frontendResult.GreyNoise,
 		}
 	}
 
 	if result.OTXQueried {
 		serviceResults["otx"] = map[string]interface{}{
 			"success": result.OTX != nil,
-			"data":    result.OTX,
+			"data":    frontendResult.OTX,
 		}
 	}
 
@@ -210,9 +210,9 @@ func (g *Gateway) handleTestThreatIntelConnection(w http.ResponseWriter, r *http
 	g.respondJSON(w, map[string]interface{}{
 		"success":         true,
 		"test_ip":         testIP,
-		"risk_score":      result.RiskScore,
-		"risk_level":      result.RiskLevel,
-		"threat_summary":  result.ThreatSummary,
+		"risk_score":      frontendResult.RiskScore,
+		"risk_level":      frontendResult.RiskLevel,
+		"threat_summary":  frontendResult.ThreatSummary,
 		"service_results": serviceResults,
 	})
 }

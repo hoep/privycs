@@ -14,6 +14,7 @@ type AbuseIPDBResponse struct {
 }
 
 // AbuseIPDBData contains the actual data from AbuseIPDB
+// Uses camelCase JSON tags to match external API response format
 type AbuseIPDBData struct {
 	IPAddress            string   `json:"ipAddress"`
 	IsPublic             bool     `json:"isPublic"`
@@ -28,6 +29,43 @@ type AbuseIPDBData struct {
 	TotalReports         int      `json:"totalReports"`
 	NumDistinctUsers     int      `json:"numDistinctUsers"`
 	LastReportedAt       *string  `json:"lastReportedAt"`
+}
+
+// FrontendAbuseIPDBData is the snake_case version for frontend API responses
+type FrontendAbuseIPDBData struct {
+	IPAddress            string  `json:"ip_address"`
+	IsPublic             bool    `json:"is_public"`
+	IPVersion            int     `json:"ip_version"`
+	IsWhitelisted        bool    `json:"is_whitelisted"`
+	AbuseConfidenceScore int     `json:"abuse_confidence_score"`
+	CountryCode          string  `json:"country_code"`
+	CountryName          string  `json:"country_name"`
+	ISP                  string  `json:"isp"`
+	Domain               string  `json:"domain"`
+	TotalReports         int     `json:"total_reports"`
+	NumDistinctUsers     int     `json:"num_distinct_users"`
+	LastReportedAt       *string `json:"last_reported_at"`
+}
+
+// ToFrontend converts AbuseIPDBData to frontend-compatible format
+func (a *AbuseIPDBData) ToFrontend() *FrontendAbuseIPDBData {
+	if a == nil {
+		return nil
+	}
+	return &FrontendAbuseIPDBData{
+		IPAddress:            a.IPAddress,
+		IsPublic:             a.IsPublic,
+		IPVersion:            a.IPVersion,
+		IsWhitelisted:        a.IsWhitelisted,
+		AbuseConfidenceScore: a.AbuseConfidenceScore,
+		CountryCode:          a.CountryCode,
+		CountryName:          "", // AbuseIPDB doesn't provide country name, will be set from lookup
+		ISP:                  a.ISP,
+		Domain:               a.Domain,
+		TotalReports:         a.TotalReports,
+		NumDistinctUsers:     a.NumDistinctUsers,
+		LastReportedAt:       a.LastReportedAt,
+	}
 }
 
 // GreyNoiseResponse represents the response from GreyNoise Community API
@@ -110,24 +148,180 @@ type OTXValidation struct {
 	Name    string `json:"name"`
 }
 
+// FrontendOTXData is the flattened snake_case version for frontend API responses
+type FrontendOTXData struct {
+	PulseCount      int      `json:"pulse_count"`
+	Reputation      int      `json:"reputation"`
+	Indicator       string   `json:"indicator"`
+	Type            string   `json:"type"`
+	TypeTitle       string   `json:"type_title"`
+	ASN             string   `json:"asn"`
+	City            string   `json:"city"`
+	CountryCode     string   `json:"country_code"`
+	CountryName     string   `json:"country_name"`
+	Latitude        float64  `json:"latitude"`
+	Longitude       float64  `json:"longitude"`
+	MalwareFamilies []string `json:"malware_families"`
+	ThreatTypes     []string `json:"threat_types"`
+}
+
+// ToFrontend converts OTXResponse to frontend-compatible format
+func (o *OTXResponse) ToFrontend() *FrontendOTXData {
+	if o == nil {
+		return nil
+	}
+
+	// Collect malware families from pulses
+	malwareFamilies := []string{}
+	threatTypes := []string{}
+	if o.PulseInfo.Related.Alienvault.MalwareFams != nil {
+		malwareFamilies = o.PulseInfo.Related.Alienvault.MalwareFams
+	}
+	// Collect unique tags as threat types
+	tagSet := make(map[string]bool)
+	for _, pulse := range o.PulseInfo.Pulses {
+		for _, tag := range pulse.Tags {
+			tagSet[tag] = true
+		}
+	}
+	for tag := range tagSet {
+		threatTypes = append(threatTypes, tag)
+	}
+
+	return &FrontendOTXData{
+		PulseCount:      o.PulseInfo.Count,
+		Reputation:      o.Reputation,
+		Indicator:       o.Indicator,
+		Type:            o.Type,
+		TypeTitle:       o.TypeTitle,
+		ASN:             o.ASN,
+		City:            o.City,
+		CountryCode:     o.CountryCode,
+		CountryName:     o.CountryName,
+		MalwareFamilies: malwareFamilies,
+		ThreatTypes:     threatTypes,
+	}
+}
+
+// FrontendGreyNoiseData is the snake_case version for frontend API responses
+// Note: GreyNoise API already uses mostly snake_case, but we ensure consistency
+type FrontendGreyNoiseData struct {
+	IP             string `json:"ip"`
+	Noise          bool   `json:"noise"`
+	Riot           bool   `json:"riot"`
+	Classification string `json:"classification"`
+	Name           string `json:"name"`
+	Link           string `json:"link"`
+	LastSeen       string `json:"last_seen"`
+	Message        string `json:"message"`
+}
+
+// ToFrontend converts GreyNoiseResponse to frontend-compatible format
+func (g *GreyNoiseResponse) ToFrontend() *FrontendGreyNoiseData {
+	if g == nil {
+		return nil
+	}
+	return &FrontendGreyNoiseData{
+		IP:             g.IP,
+		Noise:          g.Noise,
+		Riot:           g.Riot,
+		Classification: g.Classification,
+		Name:           g.Name,
+		Link:           g.Link,
+		LastSeen:       g.LastSeen,
+		Message:        g.Message,
+	}
+}
+
 // ==================== Internal Types ====================
 
 // ThreatIntelResult combines results from all three services
 type ThreatIntelResult struct {
-	IP            string           `json:"ip"`
-	AbuseIPDB     *AbuseIPDBData   `json:"abuseipdb,omitempty"`
+	IP            string             `json:"ip"`
+	AbuseIPDB     *AbuseIPDBData     `json:"abuseipdb,omitempty"`
 	GreyNoise     *GreyNoiseResponse `json:"greynoise,omitempty"`
-	OTX           *OTXResponse     `json:"otx,omitempty"`
-	RiskScore     int              `json:"risk_score"`       // Calculated 0-100
-	RiskLevel     string           `json:"risk_level"`       // low, medium, high, critical
-	ThreatSummary string           `json:"threat_summary"`   // Human-readable summary
-	CachedAt      time.Time        `json:"cached_at"`
-	ExpiresAt     time.Time        `json:"expires_at"`
+	OTX           *OTXResponse       `json:"otx,omitempty"`
+	RiskScore     int                `json:"risk_score"`       // Calculated 0-100
+	RiskLevel     string             `json:"risk_level"`       // low, medium, high, critical
+	ThreatSummary string             `json:"threat_summary"`   // Human-readable summary
+	CachedAt      time.Time          `json:"cached_at"`
+	ExpiresAt     time.Time          `json:"expires_at"`
+	Cached        bool               `json:"cached"`           // True if loaded from cache
 
 	// Track which services were queried
 	AbuseIPDBQueried bool `json:"abuseipdb_queried"`
 	GreyNoiseQueried bool `json:"greynoise_queried"`
 	OTXQueried       bool `json:"otx_queried"`
+}
+
+// FrontendThreatIntelResult is the API response format for the frontend
+// Uses snake_case and flattened structures for frontend compatibility
+type FrontendThreatIntelResult struct {
+	IP               string                 `json:"ip"`
+	RiskScore        int                    `json:"risk_score"`
+	RiskLevel        string                 `json:"risk_level"`
+	ThreatSummary    string                 `json:"threat_summary"`
+	QueriedAt        string                 `json:"queried_at"`
+	Cached           bool                   `json:"cached"`
+	CacheExpiresAt   string                 `json:"cache_expires_at,omitempty"`
+	AbuseIPDBQueried bool                   `json:"abuseipdb_queried"`
+	AbuseIPDB        *FrontendAbuseIPDBData `json:"abuseipdb,omitempty"`
+	GreyNoiseQueried bool                   `json:"greynoise_queried"`
+	GreyNoise        *FrontendGreyNoiseData `json:"greynoise,omitempty"`
+	OTXQueried       bool                   `json:"otx_queried"`
+	OTX              *FrontendOTXData       `json:"otx,omitempty"`
+}
+
+// ToFrontend converts ThreatIntelResult to frontend-compatible format
+func (t *ThreatIntelResult) ToFrontend() *FrontendThreatIntelResult {
+	if t == nil {
+		return nil
+	}
+
+	result := &FrontendThreatIntelResult{
+		IP:               t.IP,
+		RiskScore:        t.RiskScore,
+		RiskLevel:        t.RiskLevel,
+		ThreatSummary:    t.ThreatSummary,
+		QueriedAt:        t.CachedAt.Format(time.RFC3339),
+		Cached:           t.Cached,
+		AbuseIPDBQueried: t.AbuseIPDBQueried,
+		GreyNoiseQueried: t.GreyNoiseQueried,
+		OTXQueried:       t.OTXQueried,
+	}
+
+	if !t.ExpiresAt.IsZero() {
+		result.CacheExpiresAt = t.ExpiresAt.Format(time.RFC3339)
+	}
+
+	// Convert service-specific data
+	if t.AbuseIPDB != nil {
+		result.AbuseIPDB = t.AbuseIPDB.ToFrontend()
+		// Add country name from OTX if available (AbuseIPDB doesn't provide it)
+		if result.AbuseIPDB != nil && result.AbuseIPDB.CountryName == "" && t.OTX != nil {
+			result.AbuseIPDB.CountryName = t.OTX.CountryName
+		}
+	}
+
+	if t.GreyNoise != nil {
+		result.GreyNoise = t.GreyNoise.ToFrontend()
+	}
+
+	if t.OTX != nil {
+		result.OTX = t.OTX.ToFrontend()
+	}
+
+	return result
+}
+
+// BulkLookupResult represents the result of a bulk IP lookup operation
+type BulkLookupResult struct {
+	Results     map[string]*ThreatIntelResult `json:"results"`
+	FromCache   int                           `json:"from_cache"`
+	FromAPI     int                           `json:"from_api"`
+	Skipped     int                           `json:"skipped"`
+	SkippedIPs  []string                      `json:"skipped_ips,omitempty"`
+	RateLimited bool                          `json:"rate_limited"`
 }
 
 // ThreatIntelSettings represents API configuration stored in database
@@ -146,12 +340,13 @@ type ThreatIntelSettings struct {
 
 // ThreatIntelStatus represents the current status of threat intel services
 type ThreatIntelStatus struct {
-	AbuseIPDB     ThreatIntelServiceStatus `json:"abuseipdb"`
-	GreyNoise     ThreatIntelServiceStatus `json:"greynoise"`
-	OTX           ThreatIntelServiceStatus `json:"otx"`
-	CacheSize     int                      `json:"cache_size"`
-	CacheTTLHours int                      `json:"cache_ttl_hours"`
-	IsConfigured  bool                     `json:"is_configured"`
+	AbuseIPDB       ThreatIntelServiceStatus `json:"abuseipdb"`
+	GreyNoise       ThreatIntelServiceStatus `json:"greynoise"`
+	OTX             ThreatIntelServiceStatus `json:"otx"`
+	CacheSize       int                      `json:"cache_size"`
+	CacheTTLHours   int                      `json:"cache_ttl_hours"`
+	IsConfigured    bool                     `json:"configured"`
+	EnabledServices []string                 `json:"enabled_services"`
 }
 
 // ThreatIntelServiceStatus represents status for a single service
