@@ -133,8 +133,8 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 		close(responseChan)
 	}()
 
-	// Send command
-	if err := agent.Conn.WriteJSON(msg); err != nil {
+	// Send command using SendMessage for thread-safe write (uses writeMutex)
+	if err := agent.SendMessage(msg); err != nil {
 		return nil, fmt.Errorf("failed to send command: %w", err)
 	}
 

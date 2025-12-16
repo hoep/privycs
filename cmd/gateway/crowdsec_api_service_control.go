@@ -196,7 +196,7 @@ func (g *Gateway) sendCrowdSecDeployCommand(agent *AgentConnection, agentID stri
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(message); err != nil {
+	if err := agent.SendMessage(message); err != nil {
 		return fmt.Errorf("WebSocket write failed: %w", err)
 	}
 
@@ -224,7 +224,7 @@ func (g *Gateway) sendCrowdSecServiceCommand(agentID string, action string) (boo
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(message); err != nil {
+	if err := agent.SendMessage(message); err != nil {
 		log.Printf("ERROR: Failed to send CrowdSec service command to agent %s: %v", agentID, err)
 		return false, fmt.Sprintf("Failed to send command: %v", err)
 	}

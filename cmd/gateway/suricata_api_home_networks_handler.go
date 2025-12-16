@@ -149,8 +149,8 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 		RequestID: requestID,
 	}
 
-	// Send message to agent via WebSocket
-	if err := agent.Conn.WriteJSON(wsMessage); err != nil {
+	// Send message to agent via WebSocket (thread-safe)
+	if err := agent.SendMessage(wsMessage); err != nil {
 		log.Printf("ERROR: [Suricata API] Failed to send home_net update to agent %s: %v", agentID, err)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send update to agent", err.Error())

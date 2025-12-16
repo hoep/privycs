@@ -147,7 +147,7 @@ func (g *Gateway) HandleServiceControl(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(wsMessage); err != nil {
+	if err := agent.SendMessage(wsMessage); err != nil {
 		log.Printf("ERROR: [Suricata API] Failed to send service control command - AgentID: %s, Error: %v",
 			req.AgentID, err)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
@@ -378,7 +378,7 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 			},
 		}
 
-		if err := agent.Conn.WriteJSON(wsMessage); err != nil {
+		if err := agent.SendMessage(wsMessage); err != nil {
 			log.Printf("WARN: [Suricata API] Failed to send config update to agent (will apply on reconnect) - AgentID: %s, Error: %v",
 				req.AgentID, err)
 			// Non-fatal: config is persisted in DB, will sync on reconnect

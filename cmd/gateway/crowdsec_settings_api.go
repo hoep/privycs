@@ -216,11 +216,8 @@ func (g *Gateway) sendCrowdSecSettingsUpdate(agentID string, settings CrowdSecSe
 		},
 	}
 
-	// Send to agent
-	agent.mutex.Lock()
-	defer agent.mutex.Unlock()
-
-	if err := agent.Conn.WriteJSON(message); err != nil {
+	// Send to agent using thread-safe SendMessage
+	if err := agent.SendMessage(message); err != nil {
 		log.Printf("[ERROR] Failed to send crowdsec_settings_update to agent %s: %v", agentID, err)
 		return false
 	}
@@ -377,10 +374,7 @@ func (g *Gateway) handleCrowdSecCheckUpdate(w http.ResponseWriter, r *http.Reque
 		},
 	}
 
-	agent.mutex.Lock()
-	err := agent.Conn.WriteJSON(message)
-	agent.mutex.Unlock()
-
+	err := agent.SendMessage(message)
 	if err != nil {
 		log.Printf("[ERROR] Failed to send check update command to agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
@@ -437,10 +431,7 @@ func (g *Gateway) handleCrowdSecPerformUpdate(w http.ResponseWriter, r *http.Req
 		},
 	}
 
-	agent.mutex.Lock()
-	err := agent.Conn.WriteJSON(message)
-	agent.mutex.Unlock()
-
+	err := agent.SendMessage(message)
 	if err != nil {
 		log.Printf("[ERROR] Failed to send perform update command to agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")

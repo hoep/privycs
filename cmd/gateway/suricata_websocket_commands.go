@@ -215,8 +215,8 @@ func (g *Gateway) sendCommandToAgent(agent *AgentConnection, command string, arg
 		},
 	}
 
-	// Send message to agent
-	if err := agent.Conn.WriteJSON(msg); err != nil {
+	// Send message to agent using SendMessage for thread-safe write
+	if err := agent.SendMessage(msg); err != nil {
 		log.Printf("Warning: Failed to send WebSocket message: %v", err)
 	}
 
@@ -237,7 +237,7 @@ func (g *Gateway) sendWebSocketErrorResponse(agent *AgentConnection, requestID s
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(msg); err != nil {
+	if err := agent.SendMessage(msg); err != nil {
 		log.Printf("Warning: Failed to send WebSocket message: %v", err)
 	}
 }
@@ -252,7 +252,7 @@ func (g *Gateway) sendSuccessResponse(agent *AgentConnection, requestID string, 
 		Data:      data,
 	}
 
-	if err := agent.Conn.WriteJSON(msg); err != nil {
+	if err := agent.SendMessage(msg); err != nil {
 		log.Printf("Warning: Failed to send WebSocket message: %v", err)
 	}
 }

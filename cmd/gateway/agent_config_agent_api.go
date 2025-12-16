@@ -169,7 +169,7 @@ func (g *Gateway) sendAgentCommand(agent *AgentConnection, messageType string, d
 		Data: data,
 	}
 
-	if err := agent.Conn.WriteJSON(msg); err != nil {
+	if err := agent.SendMessage(msg); err != nil {
 		g.pendingCommandsMutex.Lock()
 		delete(g.pendingCommands, requestID)
 		g.pendingCommandsMutex.Unlock()

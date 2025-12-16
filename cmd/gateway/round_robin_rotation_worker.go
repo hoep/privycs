@@ -136,16 +136,21 @@ func (w *RoundRobinRotationWorker) processRoundRobinRotations(ctx context.Contex
 		var peer PeerRotationInfo
 		peer.RoutingPolicy = "round_robin"
 		var serverNetworksCSV string
+		var providerInterfaceIDNull sql.NullInt64
 		err := rows.Scan(
 			&peer.RuleID, &peer.PeerID, &peer.PeerName, &peer.AgentID,
 			&peer.ClientInterfaceID, &peer.ClientInterfaceName, &peer.ClientAllowedIP,
-			&peer.ServerInterfaceID, &peer.ProviderInterfaceID,
+			&peer.ServerInterfaceID, &providerInterfaceIDNull,
 			&peer.Region, &peer.IntervalSeconds, &peer.CurrentIndex,
 			&peer.CurrentExitPeerID, &peer.CurrentExitName, &serverNetworksCSV,
 		)
 		if err != nil {
 			logger.Error("[ROUND-ROBIN] Failed to scan peer info: %v", err)
 			continue
+		}
+		// Handle NULL provider interface ID
+		if providerInterfaceIDNull.Valid {
+			peer.ProviderInterfaceID = int(providerInterfaceIDNull.Int64)
 		}
 
 		// MIGRATION: Read bypass networks from table with CSV fallback
@@ -211,15 +216,20 @@ func (w *RoundRobinRotationWorker) processLowestLatencyOptimizations(ctx context
 	for rows.Next() {
 		var peer PeerRotationInfo
 		peer.RoutingPolicy = "lowest_latency"
+		var providerInterfaceIDNull sql.NullInt64
 		err := rows.Scan(
 			&peer.RuleID, &peer.PeerID, &peer.PeerName, &peer.AgentID,
 			&peer.ClientInterfaceID, &peer.ClientInterfaceName, &peer.ClientAllowedIP,
-			&peer.ServerInterfaceID, &peer.ProviderInterfaceID,
+			&peer.ServerInterfaceID, &providerInterfaceIDNull,
 			&peer.CurrentExitPeerID, &peer.CurrentExitName, &peer.CurrentExitLatency,
 		)
 		if err != nil {
 			logger.Error("[LOWEST-LATENCY] Failed to scan peer info: %v", err)
 			continue
+		}
+		// Handle NULL provider interface ID
+		if providerInterfaceIDNull.Valid {
+			peer.ProviderInterfaceID = int(providerInterfaceIDNull.Int64)
 		}
 		peers = append(peers, peer)
 	}
@@ -646,10 +656,11 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 		peer.RoutingPolicy = "geo"
 		var regionNull, serverNetworksNull sql.NullString
 		var intervalNull sql.NullInt32
+		var providerInterfaceIDNull sql.NullInt64
 		err := rows.Scan(
 			&peer.RuleID, &peer.PeerID, &peer.PeerName, &peer.AgentID,
 			&peer.ClientInterfaceID, &peer.ClientInterfaceName, &peer.ClientAllowedIP,
-			&peer.ServerInterfaceID, &peer.ProviderInterfaceID,
+			&peer.ServerInterfaceID, &providerInterfaceIDNull,
 			&regionNull, &intervalNull,
 			&peer.CurrentExitPeerID, &peer.CurrentExitName, &peer.CurrentExitLatency,
 			&serverNetworksNull,
@@ -659,6 +670,9 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 			continue
 		}
 		// Handle NULLs
+		if providerInterfaceIDNull.Valid {
+			peer.ProviderInterfaceID = int(providerInterfaceIDNull.Int64)
+		}
 		if regionNull.Valid {
 			peer.Region = regionNull.String
 		}

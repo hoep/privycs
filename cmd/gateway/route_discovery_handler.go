@@ -156,7 +156,7 @@ func (g *Gateway) sendRouteDiscoveryAck(agent *AgentConnection, successCount int
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(ackMsg); err != nil {
+	if err := agent.SendMessage(ackMsg); err != nil {
 		logger.Error("Failed to send route discovery ack to agent %s: %v", agent.ID, err)
 	}
 }
@@ -173,7 +173,7 @@ func (g *Gateway) sendRouteDiscoveryError(agent *AgentConnection, errorMsg strin
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(errorResponse); err != nil {
+	if err := agent.SendMessage(errorResponse); err != nil {
 		logger.Error("Failed to send route discovery error to agent %s: %v", agent.ID, err)
 	}
 }
@@ -353,7 +353,7 @@ func (g *Gateway) sendRawRouteDiscoveryAck(agent *AgentConnection, successCount 
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(ackMsg); err != nil {
+	if err := agent.SendMessage(ackMsg); err != nil {
 		logger.Error("Failed to send route discovery ack to agent %s: %v", agent.ID, err)
 	}
 }

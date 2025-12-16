@@ -145,7 +145,7 @@ func (g *Gateway) sendOverlayConfigToAgent(agentID string, config AgentOverlayCo
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(msg); err != nil {
+	if err := agent.SendMessage(msg); err != nil {
 		logger.Error("Failed to send overlay config to agent %s: %v", agentID, err)
 	} else {
 		logger.Info("Sent overlay config update to agent %s", agentID)
