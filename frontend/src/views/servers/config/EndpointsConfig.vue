@@ -1,9 +1,9 @@
 <template>
   <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Endpoints & DNS Configuration</h2>
+      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Public Endpoints Configuration</h2>
       <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-        Configure public endpoints and DNS servers for WireGuard peer configuration generation
+        Configure public endpoints for WireGuard peer configuration generation
       </p>
     </div>
 
@@ -119,88 +119,6 @@
               </MenuItems>
             </transition>
           </Menu>
-        </div>
-      </div>
-
-      <!-- DNS Servers Section -->
-      <div class="pt-6 border-t border-gray-200 dark:border-gray-700">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">DNS Servers for WireGuard Peers</h3>
-        <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
-          Configure DNS servers that will be used in WireGuard peer configurations
-        </p>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <!-- Primary IPv4 DNS -->
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Primary IPv4 DNS <span class="text-red-500">*</span>
-            </label>
-            <input
-              v-model="dnsServers.ipv4_primary"
-              type="text"
-              placeholder="1.1.1.1"
-              @blur="validateDNSIPv4Primary"
-              :class="[
-                'w-full rounded-lg border px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20',
-                dnsIPv4PrimaryError ? 'border-red-500 dark:border-red-500 focus:border-red-500 bg-red-50 dark:bg-red-900/20' : 'border-gray-300 dark:border-gray-600 focus:border-blue-500'
-              ]"
-            />
-            <p v-if="dnsIPv4PrimaryError" class="mt-1 text-sm text-red-600 dark:text-red-400">{{ dnsIPv4PrimaryError }}</p>
-          </div>
-
-          <!-- Secondary IPv4 DNS -->
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Secondary IPv4 DNS <span class="text-red-500">*</span>
-            </label>
-            <input
-              v-model="dnsServers.ipv4_secondary"
-              type="text"
-              placeholder="8.8.8.8"
-              @blur="validateDNSIPv4Secondary"
-              :class="[
-                'w-full rounded-lg border px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20',
-                dnsIPv4SecondaryError ? 'border-red-500 dark:border-red-500 focus:border-red-500 bg-red-50 dark:bg-red-900/20' : 'border-gray-300 dark:border-gray-600 focus:border-blue-500'
-              ]"
-            />
-            <p v-if="dnsIPv4SecondaryError" class="mt-1 text-sm text-red-600 dark:text-red-400">{{ dnsIPv4SecondaryError }}</p>
-          </div>
-
-          <!-- Primary IPv6 DNS (Optional) -->
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Primary IPv6 DNS <span class="text-gray-400">(Optional)</span>
-            </label>
-            <input
-              v-model="dnsServers.ipv6_primary"
-              type="text"
-              placeholder="2606:4700:4700::1111"
-              @blur="validateDNSIPv6Primary"
-              :class="[
-                'w-full rounded-lg border px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20',
-                dnsIPv6PrimaryError ? 'border-red-500 dark:border-red-500 focus:border-red-500 bg-red-50 dark:bg-red-900/20' : 'border-gray-300 dark:border-gray-600 focus:border-blue-500'
-              ]"
-            />
-            <p v-if="dnsIPv6PrimaryError" class="mt-1 text-sm text-red-600 dark:text-red-400">{{ dnsIPv6PrimaryError }}</p>
-          </div>
-
-          <!-- Secondary IPv6 DNS (Optional) -->
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Secondary IPv6 DNS <span class="text-gray-400">(Optional)</span>
-            </label>
-            <input
-              v-model="dnsServers.ipv6_secondary"
-              type="text"
-              placeholder="2001:4860:4860::8888"
-              @blur="validateDNSIPv6Secondary"
-              :class="[
-                'w-full rounded-lg border px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20',
-                dnsIPv6SecondaryError ? 'border-red-500 dark:border-red-500 focus:border-red-500 bg-red-50 dark:bg-red-900/20' : 'border-gray-300 dark:border-gray-600 focus:border-blue-500'
-              ]"
-            />
-            <p v-if="dnsIPv6SecondaryError" class="mt-1 text-sm text-red-600 dark:text-red-400">{{ dnsIPv6SecondaryError }}</p>
-          </div>
         </div>
       </div>
 
@@ -342,13 +260,6 @@ const endpoints = ref({
   preference: 'auto'
 })
 
-const dnsServers = ref({
-  ipv4_primary: '',
-  ipv4_secondary: '',
-  ipv6_primary: '',
-  ipv6_secondary: ''
-})
-
 const originalFQDN = ref('')
 const originalEndpoints = ref({
   ipv4: '',
@@ -359,10 +270,6 @@ const originalEndpoints = ref({
 const ipv4Error = ref('')
 const ipv6Error = ref('')
 const fqdnError = ref('')
-const dnsIPv4PrimaryError = ref('')
-const dnsIPv4SecondaryError = ref('')
-const dnsIPv6PrimaryError = ref('')
-const dnsIPv6SecondaryError = ref('')
 const isSaving = ref(false)
 const isCheckingDNS = ref(false)
 const dnsLookupResult = ref<{ ipv4?: string; ipv6?: string } | null>(null)
@@ -370,9 +277,7 @@ const showDNSMismatchModal = ref(false)
 const dnsLookupFailed = ref(false)
 
 const hasValidationErrors = computed(() => {
-  return !!(ipv4Error.value || ipv6Error.value || fqdnError.value ||
-           dnsIPv4PrimaryError.value || dnsIPv4SecondaryError.value ||
-           dnsIPv6PrimaryError.value || dnsIPv6SecondaryError.value)
+  return !!(ipv4Error.value || ipv6Error.value || fqdnError.value)
 })
 
 // IP validation functions
@@ -422,71 +327,6 @@ const validateFQDN = () => {
   }
 
   fqdnError.value = ''
-  return true
-}
-
-// DNS Server validation functions
-const validateDNSIPv4Primary = () => {
-  if (!dnsServers.value.ipv4_primary) {
-    dnsIPv4PrimaryError.value = 'Primary IPv4 DNS server is required'
-    return false
-  }
-
-  const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/
-  if (!ipv4Regex.test(dnsServers.value.ipv4_primary)) {
-    dnsIPv4PrimaryError.value = 'Invalid IPv4 address format'
-    return false
-  }
-
-  dnsIPv4PrimaryError.value = ''
-  return true
-}
-
-const validateDNSIPv4Secondary = () => {
-  if (!dnsServers.value.ipv4_secondary) {
-    dnsIPv4SecondaryError.value = 'Secondary IPv4 DNS server is required'
-    return false
-  }
-
-  const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/
-  if (!ipv4Regex.test(dnsServers.value.ipv4_secondary)) {
-    dnsIPv4SecondaryError.value = 'Invalid IPv4 address format'
-    return false
-  }
-
-  dnsIPv4SecondaryError.value = ''
-  return true
-}
-
-const validateDNSIPv6Primary = () => {
-  if (!dnsServers.value.ipv6_primary) {
-    dnsIPv6PrimaryError.value = ''
-    return true
-  }
-
-  const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|::)$/
-  if (!ipv6Regex.test(dnsServers.value.ipv6_primary)) {
-    dnsIPv6PrimaryError.value = 'Invalid IPv6 address format'
-    return false
-  }
-
-  dnsIPv6PrimaryError.value = ''
-  return true
-}
-
-const validateDNSIPv6Secondary = () => {
-  if (!dnsServers.value.ipv6_secondary) {
-    dnsIPv6SecondaryError.value = ''
-    return true
-  }
-
-  const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|::)$/
-  if (!ipv6Regex.test(dnsServers.value.ipv6_secondary)) {
-    dnsIPv6SecondaryError.value = 'Invalid IPv6 address format'
-    return false
-  }
-
-  dnsIPv6SecondaryError.value = ''
   return true
 }
 
@@ -586,11 +426,7 @@ const proceedWithSave = async () => {
         public_ipv4: endpoints.value.ipv4 || null,
         public_ipv6: endpoints.value.ipv6 || null,
         public_fqdn: endpoints.value.fqdn || null,
-        endpoint_preference: endpoints.value.preference || 'auto',
-        dns_ipv4_primary: dnsServers.value.ipv4_primary || null,
-        dns_ipv4_secondary: dnsServers.value.ipv4_secondary || null,
-        dns_ipv6_primary: dnsServers.value.ipv6_primary || null,
-        dns_ipv6_secondary: dnsServers.value.ipv6_secondary || null
+        endpoint_preference: endpoints.value.preference || 'auto'
       }
     })
 
@@ -628,14 +464,8 @@ const saveConfiguration = async () => {
   const ipv4Valid = validateIPv4()
   const ipv6Valid = validateIPv6()
   const fqdnValid = validateFQDN()
-  const dnsIPv4PrimaryValid = validateDNSIPv4Primary()
-  const dnsIPv4SecondaryValid = validateDNSIPv4Secondary()
-  const dnsIPv6PrimaryValid = validateDNSIPv6Primary()
-  const dnsIPv6SecondaryValid = validateDNSIPv6Secondary()
 
-  if (!ipv4Valid || !ipv6Valid || !fqdnValid ||
-      !dnsIPv4PrimaryValid || !dnsIPv4SecondaryValid ||
-      !dnsIPv6PrimaryValid || !dnsIPv6SecondaryValid) {
+  if (!ipv4Valid || !ipv6Valid || !fqdnValid) {
     toast.error('Please fix validation errors before saving')
     return
   }
@@ -731,14 +561,6 @@ const loadConfiguration = async () => {
       endpoints.value = { ...loadedEndpoints }
       originalEndpoints.value = { ...loadedEndpoints }
       originalFQDN.value = loadedEndpoints.fqdn
-
-      // Load DNS servers
-      dnsServers.value = {
-        ipv4_primary: response.agent.dns_ipv4_primary || '',
-        ipv4_secondary: response.agent.dns_ipv4_secondary || '',
-        ipv6_primary: response.agent.dns_ipv6_primary || '',
-        ipv6_secondary: response.agent.dns_ipv6_secondary || ''
-      }
     }
   } catch (error) {
     console.error('Failed to load configuration:', error)

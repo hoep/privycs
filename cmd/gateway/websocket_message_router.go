@@ -150,7 +150,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleOpenVPNStatusSync(agent, msg)
 	case "agent_request":
 		// Agent sends various requests (overlay sync, etc.)
-		logger.Debug("Received agent_request from agent %s", agent.ID)
+		logger.Info("Received agent_request from agent %s: %v", agent.ID, msg.Data["request_type"])
 		g.handleAgentRequest(agent, msg)
 	case "system_activity_event":
 		// Agent sends system activity events (OpenVPN start/stop/restart, etc.)
@@ -161,6 +161,14 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		log.Printf("[CASE-MATCH] Matched overlay_shield_metrics case for agent %s", agent.ID)
 		logger.Debug("Received overlay_shield_metrics from agent %s", agent.ID)
 		g.handleOverlayShieldMetrics(agent, msg)
+	case MessageTypeDNSConfigAck:
+		// Agent acknowledges DNS configuration sync
+		logger.Debug("Received dns_config_ack from agent %s", agent.ID)
+		g.handleDNSConfigAck(agent, msg)
+	case MessageTypeDNSMetrics:
+		// Agent reports DNS metrics (CoreDNS statistics)
+		logger.Debug("Received dns_metrics from agent %s", agent.ID)
+		g.handleDNSMetricsReport(agent, msg)
 	default:
 		if msg.Type == "overlay_shield_metrics" {
 			log.Printf("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)

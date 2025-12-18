@@ -3,7 +3,6 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -55,61 +54,26 @@ func NewOverlayState(agentID string) *OverlayState {
 	}
 }
 
-// Load reads state from disk
+// Load initializes empty state - data comes exclusively from Gateway via WebSocket
+// IMPORTANT: Local state file is NO LONGER used. All data comes from Gateway.
 func (s *OverlayState) Load() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// Ensure directory exists
-	dir := filepath.Dir(s.filePath)
-	if err := os.MkdirAll(dir, 0750); err != nil {
-		return fmt.Errorf("failed to create state directory: %w", err)
-	}
-
-	data, err := os.ReadFile(s.filePath)
-	if os.IsNotExist(err) {
-		// No state file yet - start fresh
-		logger.Info("No overlay state file found, starting fresh")
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("failed to read state file: %w", err)
-	}
-
-	if err := json.Unmarshal(data, s); err != nil {
-		logger.Warning("Failed to parse state file, starting fresh: %v", err)
-		s.Namespaces = make(map[string]*OverlayNamespaceEntry)
-		return nil
-	}
-
-	logger.Info("Loaded overlay state with %d namespaces", len(s.Namespaces))
+	// Initialize empty state - Gateway will populate via WebSocket
+	s.Namespaces = make(map[string]*OverlayNamespaceEntry)
+	logger.Info("Overlay state initialized (empty) - waiting for Gateway data via WebSocket")
 	return nil
 }
 
-// Save writes state to disk
+// Save updates in-memory state timestamp only - NO disk persistence
+// IMPORTANT: Local state file is NO LONGER used. All data comes from Gateway.
 func (s *OverlayState) Save() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.UpdatedAt = time.Now()
-
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return fmt.Errorf("failed to marshal state: %w", err)
-	}
-
-	// Write atomically via temp file
-	tmpPath := s.filePath + ".tmp"
-	// #nosec G306 -- overlay state file needs 0640 for agent service and admin access
-	if err := os.WriteFile(tmpPath, data, 0640); err != nil {
-		return fmt.Errorf("failed to write temp state file: %w", err)
-	}
-
-	if err := os.Rename(tmpPath, s.filePath); err != nil {
-		_ = os.Remove(tmpPath)
-		return fmt.Errorf("failed to rename state file: %w", err)
-	}
-
+	// No disk write - state is memory-only, refreshed from Gateway on each startup
 	return nil
 }
 
@@ -434,21 +398,29 @@ func (s *OverlayState) SyncWithSystem() (*SyncResult, error) {
 }
 
 // ToSyncMessage creates a message for sending to gateway
+// Uses entry.Status from health recovery (ping-based) when available
 func (s *OverlayState) ToSyncMessage() map[string]interface{} {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	namespaces := make([]map[string]interface{}, 0, len(s.Namespaces))
 	for _, entry := range s.Namespaces {
-		// Get live status
+		// Get live namespace/WG status for additional info
 		isRunning := IsNamespaceRunning(entry.PeerName)
 		wgUp := IsWireGuardRunningInNamespace(entry.PeerName)
 
-		actualStatus := "inactive"
-		if isRunning && wgUp {
-			actualStatus = "active"
-		} else if isRunning {
-			actualStatus = "partial"
+		// Use entry.Status from health recovery (ping-based) if set
+		// This reflects actual connectivity, not just namespace existence
+		actualStatus := entry.Status
+		if actualStatus == "" {
+			// Fallback: determine status from namespace/WG state
+			if isRunning && wgUp {
+				actualStatus = "active"
+			} else if isRunning {
+				actualStatus = "partial"
+			} else {
+				actualStatus = "inactive"
+			}
 		}
 
 		namespaces = append(namespaces, map[string]interface{}{

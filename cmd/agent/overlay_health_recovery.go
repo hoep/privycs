@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"os/exec"
 	"sync"
 	"time"
 
@@ -74,6 +76,12 @@ func (r *OverlayHealthRecovery) recoveryLoop() {
 	}
 }
 
+// unhealthyEntry holds an unhealthy namespace and the reason for recovery
+type unhealthyEntry struct {
+	entry  *OverlayNamespaceEntry
+	reason string
+}
+
 // checkAndRecoverNamespaces checks all namespaces and restarts unhealthy ones in parallel
 func (r *OverlayHealthRecovery) checkAndRecoverNamespaces() {
 	namespaces := r.state.GetAllNamespaces()
@@ -81,41 +89,122 @@ func (r *OverlayHealthRecovery) checkAndRecoverNamespaces() {
 		return
 	}
 
-	// First pass: identify unhealthy namespaces
-	type unhealthyEntry struct {
-		entry  *OverlayNamespaceEntry
-		reason string
-	}
-	var unhealthyList []unhealthyEntry
+	// Update status for healthy namespaces based on ping connectivity
+	r.updateHealthyNamespaceStatus(namespaces)
 
-	for _, entry := range namespaces {
-		// Skip namespaces that are not supposed to be running
-		if !entry.Autostart {
-			continue
-		}
-
-		// Check current health status
-		namespaceExists := IsNamespaceRunning(entry.PeerName)
-		wireguardUp := IsWireGuardRunningInNamespace(entry.PeerName)
-		hasHandshake := r.checkHandshake(entry.PeerName)
-
-		// Determine if recovery is needed
-		if !namespaceExists {
-			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "namespace not running"})
-		} else if !wireguardUp {
-			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "wireguard not running"})
-		} else if !hasHandshake {
-			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "no recent handshake"})
-		}
-	}
-
+	unhealthyList := r.identifyUnhealthyNamespaces(namespaces)
 	if len(unhealthyList) == 0 {
+		// Even if no unhealthy namespaces, sync status to Gateway
+		r.syncHealthStatusToGateway()
 		return
 	}
 
 	logger.Info("Overlay health check: found %d unhealthy interfaces, starting parallel recovery", len(unhealthyList))
+	recoveredCount := r.recoverUnhealthyNamespaces(unhealthyList)
+	logger.Info("Overlay health recovery completed: %d/%d recovered", recoveredCount, len(unhealthyList))
 
-	// Second pass: recover in parallel with limited concurrency
+	if err := r.state.Save(); err != nil {
+		logger.Warning("Failed to save overlay state after recovery: %v", err)
+	}
+
+	// Sync health status to Gateway after recovery
+	r.syncHealthStatusToGateway()
+}
+
+// updateHealthyNamespaceStatus marks namespaces as active if ping succeeds
+// This ensures healthy namespaces have their status properly set for Gateway sync
+func (r *OverlayHealthRecovery) updateHealthyNamespaceStatus(namespaces []*OverlayNamespaceEntry) {
+	for _, entry := range namespaces {
+		if !entry.Autostart {
+			continue
+		}
+
+		// Check if namespace and WireGuard are running
+		if IsNamespaceRunning(entry.PeerName) && IsWireGuardRunningInNamespace(entry.PeerName) {
+			// Verify actual connectivity with ping
+			if r.checkConnectivity(entry.PeerName) {
+				entry.Status = "active"
+			} else {
+				// Will be picked up by identifyUnhealthyNamespaces
+				entry.Status = "disconnected"
+			}
+		}
+	}
+}
+
+// syncHealthStatusToGateway sends current health status to Gateway for DB update
+func (r *OverlayHealthRecovery) syncHealthStatusToGateway() {
+	if r.startup == nil || r.startup.agent == nil {
+		logger.Debug("Cannot sync health status - agent not available")
+		return
+	}
+
+	// Build health status data from state
+	syncMsg := r.state.ToSyncMessage()
+
+	// Send as agent_request with request_type for Gateway to update DB
+	msg := GatewayMessage{
+		Type: "agent_request",
+		Data: map[string]interface{}{
+			"request_type":      "sync_overlay_health_status",
+			"overlay_status":    syncMsg,
+			"timestamp":         time.Now().Unix(),
+		},
+	}
+
+	if err := r.startup.agent.SendMessage(msg); err != nil {
+		logger.Warning("Failed to sync health status to Gateway: %v", err)
+	} else {
+		logger.Debug("Synced overlay health status to Gateway")
+	}
+}
+
+// identifyUnhealthyNamespaces scans all namespaces and returns those that need recovery
+// Implements exponential backoff: after 3 failed attempts, skip for increasing intervals
+func (r *OverlayHealthRecovery) identifyUnhealthyNamespaces(namespaces []*OverlayNamespaceEntry) []unhealthyEntry {
+	var unhealthyList []unhealthyEntry
+	var skippedBackoff int
+
+	for _, entry := range namespaces {
+		if !entry.Autostart {
+			continue
+		}
+
+		// Backoff check: skip peers that have failed multiple times recently
+		if entry.RetryCount >= 3 && !entry.LastStart.IsZero() {
+			// Exponential backoff: 3 retries = 15min, 6 retries = 30min, 9 retries = 1h
+			backoffMinutes := (entry.RetryCount / 3) * 15
+			if backoffMinutes > 60 {
+				backoffMinutes = 60 // Cap at 1 hour
+			}
+			timeSinceLastAttempt := time.Since(entry.LastStart)
+			if timeSinceLastAttempt < time.Duration(backoffMinutes)*time.Minute {
+				skippedBackoff++
+				continue // Skip this peer due to backoff
+			}
+		}
+
+		namespaceExists := IsNamespaceRunning(entry.PeerName)
+		wireguardUp := IsWireGuardRunningInNamespace(entry.PeerName)
+
+		if !namespaceExists {
+			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "namespace not running"})
+		} else if !wireguardUp {
+			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "wireguard not running"})
+		} else if !r.checkConnectivity(entry.PeerName) {
+			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "ping failed - no connectivity"})
+		}
+	}
+
+	if skippedBackoff > 0 {
+		logger.Debug("Skipped %d peers due to backoff (multiple failed recovery attempts)", skippedBackoff)
+	}
+
+	return unhealthyList
+}
+
+// recoverUnhealthyNamespaces attempts to recover all unhealthy namespaces in parallel
+func (r *OverlayHealthRecovery) recoverUnhealthyNamespaces(unhealthyList []unhealthyEntry) int32 {
 	var wg sync.WaitGroup
 	semaphore := make(chan struct{}, 10) // Max 10 concurrent recoveries
 	var recoveredCount int32
@@ -125,8 +214,8 @@ func (r *OverlayHealthRecovery) checkAndRecoverNamespaces() {
 		wg.Add(1)
 		go func(entry *OverlayNamespaceEntry, reason string) {
 			defer wg.Done()
-			semaphore <- struct{}{}        // Acquire
-			defer func() { <-semaphore }() // Release
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
 
 			logger.Info("Recovering overlay %s (%s)", entry.PeerName, reason)
 
@@ -146,68 +235,53 @@ func (r *OverlayHealthRecovery) checkAndRecoverNamespaces() {
 	}
 
 	wg.Wait()
-
-	logger.Info("Overlay health recovery completed: %d/%d recovered", recoveredCount, len(unhealthyList))
-
-	// Save state after recovery attempts
-	if err := r.state.Save(); err != nil {
-		logger.Warning("Failed to save overlay state after recovery: %v", err)
-	}
+	return recoveredCount
 }
 
-// checkHandshake checks if the WireGuard interface has a recent handshake
-// A missing or stale handshake indicates the connection is not working
-func (r *OverlayHealthRecovery) checkHandshake(peerName string) bool {
+// checkConnectivity tests actual end-to-end connectivity by pinging 1.1.1.1 through the VPN tunnel
+// This is more reliable than handshake check because it verifies real data can flow through the tunnel
+func (r *OverlayHealthRecovery) checkConnectivity(peerName string) bool {
 	namespace := namespacePrefix + peerName
 
-	// Get WireGuard status
-	// #nosec G204 -- namespace and peerName are validated internal identifiers
-	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName)
-	output, err := cmd.Output()
+	// Use 1.5 second timeout - allows for high-latency servers while keeping health checks responsive
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+
+	// Ping 1.1.1.1 (Cloudflare DNS) through the VPN tunnel inside the namespace
+	// This tests actual end-to-end connectivity, not just WireGuard handshake status
+	// #nosec G204 -- namespace is validated internal identifier derived from peerName
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
+	err := cmd.Run()
+
 	if err != nil {
+		logger.Debug("Health check ping failed for %s: %v", peerName, err)
 		return false
 	}
 
-	wgOutput := string(output)
-
-	// Check for "latest handshake:" line
-	// If it exists and contains "second" or "minute", handshake is recent
-	// If it contains "hour" or "day", connection is stale
-	for _, line := range splitLines(wgOutput) {
-		if containsString(line, "latest handshake:") {
-			// Recent handshake (within ~3 minutes is considered healthy)
-			if containsString(line, "second") || containsString(line, "minute") {
-				return true
-			}
-			// Stale handshake (hours or days old)
-			return false
-		}
-	}
-
-	// No handshake line means no connection established yet
-	return false
+	logger.Debug("Health check ping succeeded for %s", peerName)
+	return true
 }
 
 // recoverNamespace attempts to restart WireGuard inside an existing namespace
 // This is a lightweight recovery - just wg-quick down/up, not full namespace rebuild
+// Returns nil only if connectivity is verified after restart
 func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) error {
 	namespace := namespacePrefix + entry.PeerName
 	peerName := entry.PeerName
 
 	// Step 1: Stop WireGuard in namespace (ignore errors - might not be running)
-	logger.Info("Stopping WireGuard %s in namespace for recovery", peerName)
 	// #nosec G204 -- namespace and peerName are validated internal identifiers
 	stopCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", peerName)
 	_ = stopCmd.Run() // Ignore error
 
-	// Step 2: Wait briefly
+	// Step 2: Wait briefly for clean shutdown
 	time.Sleep(1 * time.Second)
 
 	// Step 3: Start WireGuard in namespace
-	logger.Info("Starting WireGuard %s in namespace", peerName)
 	// #nosec G204 -- namespace and peerName are validated internal identifiers
 	startCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
 	if output, err := startCmd.CombinedOutput(); err != nil {
+		entry.RetryCount++
 		return fmt.Errorf("wg-quick up failed: %s", string(output))
 	}
 
@@ -216,38 +290,20 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	natCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	_ = natCmd.Run() // Ignore error if rule already exists
 
+	// Step 5: Wait for connection to establish (handshake needs time)
+	time.Sleep(3 * time.Second)
+
+	// Step 6: VERIFY connectivity with ping - this is the real success check
+	if !r.checkConnectivity(peerName) {
+		entry.RetryCount++
+		entry.Status = "disconnected"
+		entry.LastStart = time.Now() // Track attempt time for backoff
+		return fmt.Errorf("recovery failed: no connectivity after restart (attempt %d)", entry.RetryCount)
+	}
+
+	// Success - connection verified!
 	entry.Status = "active"
 	entry.LastStart = time.Now()
+	entry.RetryCount = 0 // Reset on success
 	return nil
-}
-
-// splitLines splits a string into lines
-func splitLines(s string) []string {
-	var lines []string
-	start := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\n' {
-			lines = append(lines, s[start:i])
-			start = i + 1
-		}
-	}
-	if start < len(s) {
-		lines = append(lines, s[start:])
-	}
-	return lines
-}
-
-// containsString checks if a string contains a substring
-func containsString(s, substr string) bool {
-	return len(s) >= len(substr) && findSubstring(s, substr) >= 0
-}
-
-// findSubstring finds the index of a substring
-func findSubstring(s, substr string) int {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return i
-		}
-	}
-	return -1
 }

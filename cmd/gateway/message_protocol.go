@@ -19,6 +19,11 @@ const (
 	MessageTypePeerTraffic        = "peer_traffic"
 	MessageTypeRoutingSync        = "routing_sync"
 	MessageTypeSiteGatewayLatency = "site_latency"
+
+	// DNS Configuration Messages (CoreDNS Management)
+	MessageTypeDNSConfigSync = "dns_config_sync" // Gateway -> Agent: Push DNS configuration
+	MessageTypeDNSConfigAck  = "dns_config_ack"  // Agent -> Gateway: Acknowledge config sync
+	MessageTypeDNSMetrics    = "dns_metrics"     // Agent -> Gateway: Report DNS metrics
 )
 
 // GatewayMessage represents all WebSocket messages

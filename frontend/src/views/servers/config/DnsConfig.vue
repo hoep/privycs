@@ -1,0 +1,420 @@
+<template>
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <!-- Header -->
+    <div class="mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">DNS Configuration</h2>
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            Configure CoreDNS resolver settings for this site. Changes are automatically synced to the agent.
+          </p>
+        </div>
+        <div class="flex items-center space-x-3">
+          <!-- Sync Status Badge -->
+          <div class="flex items-center space-x-2">
+            <span
+              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+              :class="{
+                'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300': config.sync_status === 'synced',
+                'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300': config.sync_status === 'pending',
+                'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300': config.sync_status === 'failed'
+              }"
+            >
+              <span class="w-1.5 h-1.5 rounded-full mr-1.5" :class="{
+                'bg-green-500': config.sync_status === 'synced',
+                'bg-yellow-500': config.sync_status === 'pending',
+                'bg-red-500': config.sync_status === 'failed'
+              }"></span>
+              {{ config.sync_status === 'synced' ? 'Synced' : config.sync_status === 'pending' ? 'Pending Sync' : 'Sync Failed' }}
+            </span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">v{{ config.config_version }}</span>
+          </div>
+          <!-- Sync Button -->
+          <button
+            @click="forceSync"
+            :disabled="isSyncing"
+            class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <ArrowPathIcon :class="['h-4 w-4 mr-1.5', isSyncing ? 'animate-spin' : '']" />
+            {{ isSyncing ? 'Syncing...' : 'Force Sync' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div v-if="isLoading" class="flex items-center justify-center py-12">
+      <div class="animate-spin rounded-full h-8 w-8 border-2 border-blue-500 border-t-transparent"></div>
+    </div>
+
+    <!-- Content -->
+    <div v-else class="space-y-8">
+      <!-- IPv4 Upstream DNS Servers -->
+      <div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-blue-200 dark:border-blue-800 bg-white/50 dark:bg-gray-900/50">
+          <div class="flex items-center space-x-3">
+            <div class="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
+              <ServerStackIcon class="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h4 class="text-base font-semibold text-gray-900 dark:text-white">IPv4 Upstream DNS Servers</h4>
+              <p class="text-xs text-gray-600 dark:text-gray-400">IPv4 DNS servers to forward queries to (site-specific)</p>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-5 space-y-4">
+          <div v-for="(server, index) in config.upstream_servers" :key="index" class="flex items-center space-x-3">
+            <input
+              v-model="config.upstream_servers[index]"
+              type="text"
+              placeholder="10.100.10.8"
+              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+            />
+            <button
+              @click="removeUpstreamServer(index)"
+              class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+            >
+              <TrashIcon class="h-5 w-5" />
+            </button>
+          </div>
+          <button
+            @click="addUpstreamServer"
+            class="inline-flex items-center px-4 py-2 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
+          >
+            <PlusIcon class="h-4 w-4 mr-1.5" />
+            Add IPv4 Server
+          </button>
+        </div>
+      </div>
+
+      <!-- IPv6 Upstream DNS Servers -->
+      <div class="bg-gradient-to-br from-violet-50 to-purple-50 dark:from-violet-900/30 dark:to-purple-900/30 border border-violet-200 dark:border-violet-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-violet-200 dark:border-violet-800 bg-white/50 dark:bg-gray-900/50">
+          <div class="flex items-center space-x-3">
+            <div class="p-2 bg-gradient-to-br from-violet-500 to-purple-600 rounded-lg">
+              <ServerStackIcon class="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h4 class="text-base font-semibold text-gray-900 dark:text-white">IPv6 Upstream DNS Servers</h4>
+              <p class="text-xs text-gray-600 dark:text-gray-400">IPv6 DNS servers for dual-stack DNS resolution</p>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-5 space-y-4">
+          <div v-if="config.upstream_servers_ipv6.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic">
+            No IPv6 upstream servers configured. Add servers for dual-stack DNS support.
+          </div>
+          <div v-for="(server, index) in config.upstream_servers_ipv6" :key="'ipv6-' + index" class="flex items-center space-x-3">
+            <input
+              v-model="config.upstream_servers_ipv6[index]"
+              type="text"
+              placeholder="2001:4860:4860::8888"
+              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+            />
+            <button
+              @click="removeUpstreamServerIPv6(index)"
+              class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+            >
+              <TrashIcon class="h-5 w-5" />
+            </button>
+          </div>
+          <button
+            @click="addUpstreamServerIPv6"
+            class="inline-flex items-center px-4 py-2 text-sm font-medium text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20 rounded-lg transition-colors"
+          >
+            <PlusIcon class="h-4 w-4 mr-1.5" />
+            Add IPv6 Server
+          </button>
+        </div>
+      </div>
+
+      <!-- Cache Settings -->
+      <div class="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-emerald-200 dark:border-emerald-800 bg-white/50 dark:bg-gray-900/50">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+              <div class="p-2 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg">
+                <CircleStackIcon class="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h4 class="text-base font-semibold text-gray-900 dark:text-white">DNS Cache</h4>
+                <p class="text-xs text-gray-600 dark:text-gray-400">Cache DNS responses for faster lookups</p>
+              </div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input v-model="config.cache_enabled" type="checkbox" class="sr-only peer" />
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 dark:peer-focus:ring-emerald-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-emerald-600"></div>
+            </label>
+          </div>
+        </div>
+        <div v-if="config.cache_enabled" class="px-6 py-5 space-y-4">
+          <div class="grid grid-cols-2 gap-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cache TTL (seconds)</label>
+              <input
+                v-model.number="config.cache_ttl_seconds"
+                type="number"
+                min="60"
+                max="86400"
+                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Max Cache Size</label>
+              <input
+                v-model.number="config.cache_max_size"
+                type="number"
+                min="1000"
+                max="100000"
+                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Security Settings -->
+      <div class="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/30 dark:to-pink-900/30 border border-purple-200 dark:border-purple-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-purple-200 dark:border-purple-800 bg-white/50 dark:bg-gray-900/50">
+          <div class="flex items-center space-x-3">
+            <div class="p-2 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg">
+              <ShieldCheckIcon class="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h4 class="text-base font-semibold text-gray-900 dark:text-white">Security & Validation</h4>
+              <p class="text-xs text-gray-600 dark:text-gray-400">DNSSEC validation and query logging</p>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-5 space-y-4">
+          <div class="flex items-center justify-between p-4 bg-white dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
+            <div>
+              <div class="text-sm font-medium text-gray-900 dark:text-white">DNSSEC Validation</div>
+              <div class="text-xs text-gray-500 dark:text-gray-400">Validate DNS responses using DNSSEC</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input v-model="config.dnssec_enabled" type="checkbox" class="sr-only peer" />
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-purple-600"></div>
+            </label>
+          </div>
+          <div class="flex items-center justify-between p-4 bg-white dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
+            <div>
+              <div class="text-sm font-medium text-gray-900 dark:text-white">Query Logging</div>
+              <div class="text-xs text-gray-500 dark:text-gray-400">Log DNS queries (denial and errors)</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input v-model="config.logging_enabled" type="checkbox" class="sr-only peer" />
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-purple-600"></div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced Settings -->
+      <div class="bg-gradient-to-br from-gray-50 to-slate-50 dark:from-gray-900/30 dark:to-slate-900/30 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-gray-900/50">
+          <div class="flex items-center space-x-3">
+            <div class="p-2 bg-gradient-to-br from-gray-500 to-slate-600 rounded-lg">
+              <CogIcon class="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h4 class="text-base font-semibold text-gray-900 dark:text-white">Advanced Settings</h4>
+              <p class="text-xs text-gray-600 dark:text-gray-400">Port configuration and bind mode</p>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-5">
+          <div class="grid grid-cols-3 gap-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">CoreDNS Port</label>
+              <input
+                v-model.number="config.coredns_port"
+                type="number"
+                min="1"
+                max="65535"
+                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Prometheus Port</label>
+              <input
+                v-model.number="config.prometheus_port"
+                type="number"
+                min="1"
+                max="65535"
+                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Health Port</label>
+              <input
+                v-model.number="config.health_port"
+                type="number"
+                min="1"
+                max="65535"
+                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500"
+              />
+            </div>
+          </div>
+          <div class="mt-4">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bind Mode</label>
+            <select
+              v-model="config.bind_mode"
+              class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500"
+            >
+              <option value="all">All Interfaces (Required for namespace DNS)</option>
+              <option value="localhost">Localhost Only (127.0.0.1)</option>
+              <option value="veth">VPN Interfaces Only</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Save Button -->
+      <div class="flex justify-end pt-4 border-t border-gray-200 dark:border-gray-700">
+        <button
+          @click="saveConfig"
+          :disabled="isSaving"
+          class="inline-flex items-center px-6 py-2.5 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          <CheckIcon v-if="!isSaving" class="h-4 w-4 mr-2" />
+          <div v-else class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+          {{ isSaving ? 'Saving...' : 'Save Configuration' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { apiRequest } from '@/config/api'
+import {
+  ServerStackIcon,
+  CircleStackIcon,
+  ShieldCheckIcon,
+  CogIcon,
+  ArrowPathIcon,
+  PlusIcon,
+  TrashIcon,
+  CheckIcon
+} from '@heroicons/vue/24/outline'
+
+const route = useRoute()
+
+// Reactive state
+const isLoading = ref(true)
+const isSaving = ref(false)
+const isSyncing = ref(false)
+
+interface DnsConfig {
+  upstream_servers: string[]
+  upstream_servers_ipv6: string[]
+  bind_mode: string
+  coredns_port: number
+  prometheus_port: number
+  health_port: number
+  cache_enabled: boolean
+  cache_ttl_seconds: number
+  cache_max_size: number
+  dnssec_enabled: boolean
+  logging_enabled: boolean
+  log_queries: boolean
+  config_version: number
+  sync_status: string
+}
+
+const config = ref<DnsConfig>({
+  upstream_servers: ['10.100.10.8', '10.100.11.8'],
+  upstream_servers_ipv6: [],
+  bind_mode: 'all',
+  coredns_port: 5353,
+  prometheus_port: 9153,
+  health_port: 8180,
+  cache_enabled: true,
+  cache_ttl_seconds: 600,
+  cache_max_size: 10000,
+  dnssec_enabled: true,
+  logging_enabled: true,
+  log_queries: false,
+  config_version: 0,
+  sync_status: 'pending'
+})
+
+// Load configuration
+async function loadConfig() {
+  isLoading.value = true
+  try {
+    const serverId = route.params.serverId
+    const response = await apiRequest(`/sites/${serverId}/dns`)
+    if (response && response.config) {
+      config.value = {
+        ...config.value,
+        ...response.config
+      }
+    }
+  } catch (error) {
+    console.error('Failed to load DNS config:', error)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Save configuration
+async function saveConfig() {
+  isSaving.value = true
+  try {
+    const serverId = route.params.serverId
+    await apiRequest(`/sites/${serverId}/dns`, {
+      method: 'PUT',
+      body: JSON.stringify(config.value)
+    })
+    // Reload to get updated version
+    await loadConfig()
+  } catch (error) {
+    console.error('Failed to save DNS config:', error)
+  } finally {
+    isSaving.value = false
+  }
+}
+
+// Force sync to agent
+async function forceSync() {
+  isSyncing.value = true
+  try {
+    const serverId = route.params.serverId
+    await apiRequest(`/sites/${serverId}/dns/sync`, {
+      method: 'POST'
+    })
+    // Reload to get updated status
+    await loadConfig()
+  } catch (error) {
+    console.error('Failed to sync DNS config:', error)
+  } finally {
+    isSyncing.value = false
+  }
+}
+
+// IPv4 Upstream server management
+function addUpstreamServer() {
+  config.value.upstream_servers.push('')
+}
+
+function removeUpstreamServer(index: number) {
+  config.value.upstream_servers.splice(index, 1)
+}
+
+// IPv6 Upstream server management
+function addUpstreamServerIPv6() {
+  config.value.upstream_servers_ipv6.push('')
+}
+
+function removeUpstreamServerIPv6(index: number) {
+  config.value.upstream_servers_ipv6.splice(index, 1)
+}
+
+onMounted(() => {
+  loadConfig()
+})
+</script>

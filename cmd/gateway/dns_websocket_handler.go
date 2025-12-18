@@ -1,0 +1,269 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// =============================================================================
+// DNS WEBSOCKET HANDLER
+// =============================================================================
+//
+// WebSocket handlers for DNS configuration management between Gateway and Agent.
+// Gateway pushes DNS configuration to Agents, Agents acknowledge and report metrics.
+//
+// MESSAGE FLOW:
+// 1. Gateway -> Agent: dns_config_sync (push configuration)
+// 2. Agent -> Gateway: dns_config_ack (acknowledge sync result)
+// 3. Agent -> Gateway: dns_metrics (periodic metrics report)
+//
+// TRIGGERS FOR CONFIG PUSH:
+// - Agent connects/authenticates (initial sync)
+// - Admin updates DNS config via API
+// - Manual sync triggered via API
+// - Config version mismatch detected
+
+// =============================================================================
+// DNS CONFIG PUSH (Gateway -> Agent)
+// =============================================================================
+
+// PushDNSConfigToAgent sends DNS configuration to a specific agent via WebSocket
+func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Get DNS configuration for this agent
+	dnsRepo := NewDNSRepository(g.dbManager.GetDB())
+	config, err := dnsRepo.GetDNSConfigByAgentID(ctx, agentID)
+	if err != nil {
+		return err
+	}
+
+	if config == nil {
+		logger.Debug("No DNS configuration found for agent %s, skipping push", agentID)
+		return nil
+	}
+
+	if !config.IsActive {
+		logger.Debug("DNS configuration for agent %s is inactive, skipping push", agentID)
+		return nil
+	}
+
+	// Find the agent connection
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists || agent == nil {
+		logger.Warning("Agent %s not connected, cannot push DNS config", agentID)
+		return nil
+	}
+
+	// Build the sync message as GatewayMessage
+	syncMsg := GatewayMessage{
+		Type:      MessageTypeDNSConfigSync,
+		AgentID:   agentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"config_id":              config.ID,
+			"config_version":         config.ConfigVersion,
+			"upstream_servers":       config.UpstreamServers,
+			"cache_enabled":          config.CacheEnabled,
+			"cache_ttl_seconds":      config.CacheTTLSeconds,
+			"cache_max_size":         config.CacheMaxSize,
+			"dnssec_enabled":         config.DNSSECEnabled,
+			"logging_enabled":        config.LoggingEnabled,
+			"log_queries":            config.LogQueries,
+			"custom_zones":           config.CustomZones,
+			"search_domains":         config.SearchDomains,
+			"coredns_port":           config.CoreDNSPort,
+			"coredns_prometheus_port": config.CoreDNSPrometheusPort,
+			"coredns_health_port":    config.CoreDNSHealthPort,
+			"bind_mode":              config.BindMode,
+		},
+	}
+
+	// Send via WebSocket
+	if err := agent.SendMessage(syncMsg); err != nil {
+		logger.Error("Failed to push DNS config to agent %s: %v", agentID, err)
+		// Mark sync as failed in database
+		if dbErr := dnsRepo.MarkSyncFailed(ctx, agentID, err.Error()); dbErr != nil {
+			logger.Error("Failed to mark DNS sync failed for agent %s: %v", agentID, dbErr)
+		}
+		return err
+	}
+
+	// Mark sync as started
+	if err := dnsRepo.MarkSyncStarted(ctx, agentID); err != nil {
+		logger.Error("Failed to mark DNS sync started for agent %s: %v", agentID, err)
+	}
+
+	logger.Info("DNS config pushed to agent %s (version %d)", agentID, config.ConfigVersion)
+	return nil
+}
+
+// PushDNSConfigToAllAgents pushes DNS configuration to all connected agents
+func (g *Gateway) PushDNSConfigToAllAgents() {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	dnsRepo := NewDNSRepository(g.dbManager.GetDB())
+	configs, err := dnsRepo.ListPendingSyncDNSConfigs(ctx)
+	if err != nil {
+		logger.Error("Failed to get pending DNS configs: %v", err)
+		return
+	}
+
+	for _, config := range configs {
+		if err := g.PushDNSConfigToAgent(config.AgentID); err != nil {
+			logger.Error("Failed to push DNS config to agent %s: %v", config.AgentID, err)
+		}
+	}
+}
+
+// SyncDNSConfigOnAgentConnect is called when an agent connects to sync DNS config
+func (g *Gateway) SyncDNSConfigOnAgentConnect(agentID string) {
+	// Small delay to ensure agent is fully initialized
+	time.Sleep(500 * time.Millisecond)
+
+	if err := g.PushDNSConfigToAgent(agentID); err != nil {
+		logger.Error("Failed to sync DNS config on agent connect %s: %v", agentID, err)
+	}
+}
+
+// =============================================================================
+// DNS CONFIG ACK HANDLER (Agent -> Gateway)
+// =============================================================================
+
+// handleDNSConfigAck processes DNS configuration acknowledgment from agent
+func (g *Gateway) handleDNSConfigAck(agent *AgentConnection, msg GatewayMessage) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	logger.Debug("Received dns_config_ack from agent %s", agent.ID)
+
+	// Parse the acknowledgment
+	data := msg.Data
+	success, _ := data["success"].(bool)
+	configVersion, _ := data["config_version"].(float64)
+	errorMsg, _ := data["error"].(string)
+
+	dnsRepo := NewDNSRepository(g.dbManager.GetDB())
+
+	if success {
+		// Mark sync as completed
+		if err := dnsRepo.MarkSyncCompleted(ctx, agent.ID); err != nil {
+			logger.Error("Failed to mark DNS sync completed for agent %s: %v", agent.ID, err)
+		} else {
+			logger.Info("DNS config sync completed for agent %s (version %d)", agent.ID, int(configVersion))
+		}
+
+		// Record audit
+		configID := getConfigIDForAgent(ctx, dnsRepo, agent.ID)
+		if err := dnsRepo.RecordDNSSyncAudit(ctx, agent.ID, configID, true, 0, nil, nil); err != nil {
+			logger.Error("Failed to record DNS sync audit for agent %s: %v", agent.ID, err)
+		}
+	} else {
+		// Mark sync as failed
+		if err := dnsRepo.MarkSyncFailed(ctx, agent.ID, errorMsg); err != nil {
+			logger.Error("Failed to mark DNS sync failed for agent %s: %v", agent.ID, err)
+		}
+		logger.Error("DNS config sync failed for agent %s: %s", agent.ID, errorMsg)
+
+		// Record audit
+		configID := getConfigIDForAgent(ctx, dnsRepo, agent.ID)
+		if err := dnsRepo.RecordDNSSyncAudit(ctx, agent.ID, configID, false, 0, &errorMsg, nil); err != nil {
+			logger.Error("Failed to record DNS sync audit for agent %s: %v", agent.ID, err)
+		}
+	}
+}
+
+// =============================================================================
+// DNS METRICS HANDLER (Agent -> Gateway)
+// =============================================================================
+
+// handleDNSMetricsReport processes DNS metrics report from agent
+func (g *Gateway) handleDNSMetricsReport(agent *AgentConnection, msg GatewayMessage) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	logger.Debug("Received dns_metrics from agent %s", agent.ID)
+
+	// Parse the metrics from message data
+	metricsData, err := json.Marshal(msg.Data)
+	if err != nil {
+		logger.Error("Failed to marshal DNS metrics data from agent %s: %v", agent.ID, err)
+		return
+	}
+
+	var metrics DNSMetrics
+	if err := json.Unmarshal(metricsData, &metrics); err != nil {
+		logger.Error("Failed to unmarshal DNS metrics from agent %s: %v", agent.ID, err)
+		return
+	}
+
+	// Ensure agent ID is set
+	metrics.AgentID = agent.ID
+	if metrics.RecordedAt.IsZero() {
+		metrics.RecordedAt = time.Now()
+	}
+
+	// Save metrics to database
+	dnsRepo := NewDNSRepository(g.dbManager.GetDB())
+	if err := dnsRepo.SaveDNSMetrics(ctx, &metrics); err != nil {
+		logger.Error("Failed to save DNS metrics for agent %s: %v", agent.ID, err)
+		return
+	}
+
+	logger.Debug("DNS metrics saved for agent %s: queries=%d, cache_hit_ratio=%.2f%%",
+		agent.ID, metrics.QueriesTotal, metrics.CacheHitRatio*100)
+
+	// Broadcast to frontend for real-time dashboard updates
+	g.broadcastDNSMetricsUpdate(agent.ID, &metrics)
+}
+
+// =============================================================================
+// FRONTEND BROADCAST
+// =============================================================================
+
+// broadcastDNSMetricsUpdate broadcasts DNS metrics to frontend clients
+func (g *Gateway) broadcastDNSMetricsUpdate(agentID string, metrics *DNSMetrics) {
+	broadcastMsg := map[string]interface{}{
+		"type":      "dns_metrics_update",
+		"agent_id":  agentID,
+		"metrics":   metrics,
+		"timestamp": time.Now().Unix(),
+	}
+
+	// Use existing broadcast mechanism
+	g.BroadcastToFrontendClients(broadcastMsg)
+}
+
+// =============================================================================
+// HELPER FUNCTIONS
+// =============================================================================
+
+// getConfigIDForAgent retrieves the config ID for an agent (for audit logging)
+func getConfigIDForAgent(ctx context.Context, repo *DNSRepository, agentID string) *int {
+	config, err := repo.GetDNSConfigByAgentID(ctx, agentID)
+	if err != nil || config == nil {
+		return nil
+	}
+	return &config.ID
+}
+
+// DNSConfigSyncWorker periodically checks for pending DNS config syncs
+func (g *Gateway) StartDNSConfigSyncWorker() {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	log.Println("[DNS] DNS config sync worker started (30s interval)")
+
+	for range ticker.C {
+		g.PushDNSConfigToAllAgents()
+	}
+}

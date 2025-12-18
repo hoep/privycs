@@ -224,6 +224,9 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleRoutingSync(msg)
 		case "log_config_update":
 			w.handleLogConfigUpdate(msg)
+		// DNS Configuration Management (CoreDNS)
+		case "dns_config_sync":
+			w.handleDNSConfigSyncMessage(msg)
 		case "autostart_overlay_peers_response":
 			w.handleAutostartOverlayPeersResponse(msg)
 		// OpenVPN Interface Management Commands

@@ -40,6 +40,12 @@ type WebSocketAgent struct {
 	ctx                   context.Context          // Agent context for cancellation
 	ctxCancel             context.CancelFunc       // Context cancel function
 	openvpnLogMonitor     *OpenVPNLogMonitor       // OpenVPN log monitor for client connection events
+	// CoreDNS management
+	coreDNSManager    *CoreDNSManager // CoreDNS service lifecycle manager
+	dnsMetricsRunning bool            // Flag for DNS metrics collection
+	dnsMetricsMutex   sync.Mutex      // Protects dnsMetricsRunning
+	agentID           string          // Agent ID for metrics reporting
+	stopChan          chan struct{}   // Stop channel for goroutines
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime

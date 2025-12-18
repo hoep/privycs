@@ -36,6 +36,7 @@ import { useRoute } from 'vue-router'
 import {
   GlobeAltIcon,
   ServerIcon,
+  ServerStackIcon,
   ShieldCheckIcon,
   ShieldExclamationIcon,
   ExclamationTriangleIcon,
@@ -59,6 +60,12 @@ const sections = computed(() => [
     name: 'System Settings',
     icon: ServerIcon,
     to: `/sites/${serverId.value}/config/system`
+  },
+  {
+    id: 'dns',
+    name: 'DNS Configuration',
+    icon: ServerStackIcon,
+    to: `/sites/${serverId.value}/config/dns`
   },
   {
     id: 'monitoring',

@@ -18,6 +18,8 @@ func (g *Gateway) handleAgentRequest(agent *AgentConnection, msg GatewayMessage)
 	switch requestType {
 	case "sync_overlay_client_routing":
 		g.handleSyncOverlayClientRouting(agent)
+	case "sync_overlay_health_status":
+		g.handleSyncOverlayHealthStatus(agent, msg)
 	default:
 		logger.Warning("Unknown agent request type: %s from agent %s", requestType, agent.ID)
 	}
@@ -77,4 +79,111 @@ func (g *Gateway) handleSyncOverlayClientRouting(agent *AgentConnection) {
 	}
 
 	logger.Info("Overlay client routing sync completed for agent %s: %d peers synced", agent.ID, syncCount)
+}
+
+// handleSyncOverlayHealthStatus receives health status from agent and updates database
+// This is the push-based mechanism for real-time health updates from agent's ping-based checks
+func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg GatewayMessage) {
+	logger.Info("Received overlay health status sync from agent %s", agent.ID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// Extract overlay_status from message
+	overlayStatus, ok := msg.Data["overlay_status"].(map[string]interface{})
+	if !ok {
+		logger.Error("Invalid overlay_status data from agent %s", agent.ID)
+		return
+	}
+
+	// Extract namespaces array
+	namespacesRaw, ok := overlayStatus["namespaces"].([]interface{})
+	if !ok {
+		logger.Debug("No namespaces in health status sync from agent %s", agent.ID)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	updateCount := 0
+
+	for _, nsRaw := range namespacesRaw {
+		ns, ok := nsRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		// Extract peer_name and status
+		peerName, _ := ns["peer_name"].(string)
+		status, _ := ns["status"].(string)
+		peerID, _ := ns["peer_id"].(float64) // JSON numbers are float64
+
+		if peerName == "" || status == "" {
+			continue
+		}
+
+		// Map agent status to health_status
+		// Agent sends: active, inactive, partial, error, disconnected, stopping, starting
+		// DB stores: healthy, unhealthy, unknown
+		healthStatus := "unhealthy"
+		isConnected := false
+		if status == "active" {
+			healthStatus = "healthy"
+			isConnected = true
+		}
+
+		// Update wireguard_peers table
+		// Find peer by peer_name (which is the network namespace name) in overlay_providers interface
+		var dbPeerID int
+		err := db.QueryRowContext(ctx, `
+			SELECT p.id FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE p.peer_name = $1
+			  AND i.agent_id = $2
+			  AND i.interface_role = 'overlay_providers'
+		`, peerName, agent.ID).Scan(&dbPeerID)
+
+		if err != nil {
+			// Try using peer_id if name lookup failed
+			if int(peerID) > 0 {
+				dbPeerID = int(peerID)
+			} else {
+				logger.Debug("Peer %s not found in DB for agent %s", peerName, agent.ID)
+				continue
+			}
+		}
+
+		// Get current health status for comparison
+		var oldHealthStatus string
+		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1`, dbPeerID).Scan(&oldHealthStatus)
+
+		// Update peer health status
+		_, err = db.ExecContext(ctx, `
+			UPDATE wireguard_peers
+			SET is_connected = $1,
+			    last_handshake = CASE WHEN $1 = true THEN NOW() ELSE last_handshake END,
+			    health_status = $2
+			WHERE id = $3
+		`, isConnected, healthStatus, dbPeerID)
+
+		if err != nil {
+			logger.Error("Failed to update health status for peer %s (ID: %d): %v", peerName, dbPeerID, err)
+			continue
+		}
+
+		// Log status change to history if changed
+		if oldHealthStatus != healthStatus {
+			_, _ = db.ExecContext(ctx, `
+				INSERT INTO overlay_endpoint_history
+				(event_type, peer_id, peer_name, old_status, new_status, trigger_reason, agent_id)
+				VALUES ('health_change', $1, $2, $3, $4, 'ping_check', $5)
+			`, dbPeerID, peerName, oldHealthStatus, healthStatus, agent.ID)
+			logger.Info("Exit point %s health changed: %s -> %s (ping-based)", peerName, oldHealthStatus, healthStatus)
+		}
+
+		updateCount++
+	}
+
+	if updateCount > 0 {
+		logger.Debug("Overlay health status sync from agent %s: %d peers updated", agent.ID, updateCount)
+	}
 }

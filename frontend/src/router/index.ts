@@ -165,6 +165,12 @@ const routes: RouteRecordRaw[] = [
             name: 'server-config-overlay',
             component: () => import('@/views/servers/config/OverlayConfig.vue'),
             meta: { requiresAuth: true, title: 'Overlay Configuration' }
+          },
+          {
+            path: 'dns',
+            name: 'server-config-dns',
+            component: () => import('@/views/servers/config/DnsConfig.vue'),
+            meta: { requiresAuth: true, title: 'DNS Configuration' }
           }
         ]
       },

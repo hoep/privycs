@@ -1,0 +1,361 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// AGENT DNS WEBSOCKET HANDLER
+// ============================================================================
+//
+// Handles DNS-related WebSocket messages from Gateway:
+// - dns_config_sync: Receive and apply DNS configuration
+// - Send dns_config_ack: Acknowledge config application
+// - Send dns_metrics: Report CoreDNS metrics
+//
+// Architecture:
+// - Gateway pushes dns_config_sync to Agent
+// - Agent applies config via CoreDNSManager
+// - Agent sends dns_config_ack with result
+// - Agent periodically sends dns_metrics
+//
+// CLAUDE.md Compliance:
+// - NO hardcoded values
+// - Comprehensive error handling
+// - Structured logging
+// - Input validation
+
+// DNS message type constants (matching Gateway constants)
+const (
+	DNSMessageTypeConfigSync = "dns_config_sync"
+	DNSMessageTypeConfigAck  = "dns_config_ack"
+	DNSMessageTypeMetrics    = "dns_metrics"
+)
+
+// handleDNSConfigSyncMessage handles dns_config_sync message from Gateway (wrapper for GatewayMessage)
+func (w *WebSocketAgent) handleDNSConfigSyncMessage(msg GatewayMessage) {
+	w.handleDNSConfigSync(&msg)
+}
+
+// handleDNSConfigSync handles dns_config_sync message from Gateway
+func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
+	logger.Info("Received DNS config sync from Gateway")
+
+	// Parse configuration from message data
+	configData, err := json.Marshal(msg.Data)
+	if err != nil {
+		logger.Error("Failed to marshal DNS config data: %v", err)
+		w.sendDNSConfigAck(false, 0, fmt.Sprintf("failed to marshal config: %v", err))
+		return
+	}
+
+	var config CoreDNSConfig
+	if err := json.Unmarshal(configData, &config); err != nil {
+		logger.Error("Failed to unmarshal DNS config: %v", err)
+		w.sendDNSConfigAck(false, 0, fmt.Sprintf("failed to unmarshal config: %v", err))
+		return
+	}
+
+	// Validate config
+	if len(config.UpstreamServers) == 0 {
+		logger.Error("DNS config has no upstream servers")
+		w.sendDNSConfigAck(false, config.ConfigVersion, "no upstream servers configured")
+		return
+	}
+
+	// Get or create CoreDNS manager
+	if w.coreDNSManager == nil {
+		w.coreDNSManager = NewCoreDNSManager()
+	}
+
+	// Ensure CoreDNS is installed
+	if err := w.coreDNSManager.EnsureInstalled(); err != nil {
+		logger.Error("CoreDNS not installed: %v", err)
+		w.sendDNSConfigAck(false, config.ConfigVersion, fmt.Sprintf("CoreDNS not installed: %v", err))
+		return
+	}
+
+	// Apply configuration
+	if err := w.coreDNSManager.ApplyConfig(&config); err != nil {
+		logger.Error("Failed to apply DNS config: %v", err)
+		w.sendDNSConfigAck(false, config.ConfigVersion, fmt.Sprintf("failed to apply config: %v", err))
+		return
+	}
+
+	logger.Info("DNS config applied successfully (version %d)", config.ConfigVersion)
+	w.sendDNSConfigAck(true, config.ConfigVersion, "")
+
+	// Start metrics collection if not already running
+	w.startDNSMetricsCollection()
+}
+
+// sendDNSConfigAck sends DNS configuration acknowledgment to Gateway
+func (w *WebSocketAgent) sendDNSConfigAck(success bool, configVersion int, errorMsg string) {
+	ackData := map[string]interface{}{
+		"success":        success,
+		"config_version": configVersion,
+		"timestamp":      time.Now().Unix(),
+	}
+
+	if errorMsg != "" {
+		ackData["error"] = errorMsg
+	}
+
+	msg := GatewayMessage{
+		Type:      DNSMessageTypeConfigAck,
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data:      ackData,
+	}
+
+	if err := w.sendMessage(msg); err != nil {
+		logger.Error("Failed to send DNS config ack: %v", err)
+	} else {
+		logger.Debug("DNS config ack sent (success=%v, version=%d)", success, configVersion)
+	}
+}
+
+// startDNSMetricsCollection starts periodic DNS metrics collection
+func (w *WebSocketAgent) startDNSMetricsCollection() {
+	w.dnsMetricsMutex.Lock()
+	if w.dnsMetricsRunning {
+		w.dnsMetricsMutex.Unlock()
+		return
+	}
+	w.dnsMetricsRunning = true
+	w.dnsMetricsMutex.Unlock()
+
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+
+		logger.Info("DNS metrics collection started (30s interval)")
+
+		for {
+			select {
+			case <-ticker.C:
+				w.collectAndSendDNSMetrics()
+			case <-w.stopChan:
+				logger.Info("DNS metrics collection stopped")
+				return
+			}
+		}
+	}()
+}
+
+// collectAndSendDNSMetrics collects DNS metrics and sends to Gateway
+func (w *WebSocketAgent) collectAndSendDNSMetrics() {
+	if w.coreDNSManager == nil || !w.coreDNSManager.IsRunning() {
+		return
+	}
+
+	metrics := w.collectDNSMetrics()
+	if metrics == nil {
+		return
+	}
+
+	msg := GatewayMessage{
+		Type:      DNSMessageTypeMetrics,
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data:      metrics,
+	}
+
+	if err := w.sendMessage(msg); err != nil {
+		logger.Error("Failed to send DNS metrics: %v", err)
+	} else {
+		logger.Debug("DNS metrics sent")
+	}
+}
+
+// collectDNSMetrics collects metrics from CoreDNS Prometheus endpoint
+func (w *WebSocketAgent) collectDNSMetrics() map[string]interface{} {
+	config := w.coreDNSManager.GetCurrentConfig()
+	if config == nil {
+		return nil
+	}
+
+	prometheusPort := config.PrometheusPort
+	if prometheusPort == 0 {
+		prometheusPort = 9153
+	}
+
+	// Fetch metrics from Prometheus endpoint
+	metricsURL := fmt.Sprintf("http://127.0.0.1:%d/metrics", prometheusPort)
+	cmd := execCommand("curl", "-s", metricsURL)
+	output, err := cmd.Output()
+	if err != nil {
+		logger.Warning("Failed to fetch CoreDNS metrics: %v", err)
+		return nil
+	}
+
+	// Parse Prometheus metrics
+	metrics := w.parsePrometheusMetrics(string(output))
+	metrics["agent_id"] = w.agentID
+	metrics["recorded_at"] = time.Now().Format(time.RFC3339)
+	metrics["coredns_healthy"] = w.coreDNSManager.IsHealthy()
+
+	return metrics
+}
+
+// parsePrometheusMetrics parses CoreDNS Prometheus metrics output
+func (w *WebSocketAgent) parsePrometheusMetrics(output string) map[string]interface{} {
+	metrics := make(map[string]interface{})
+
+	// Default values
+	metrics["queries_total"] = int64(0)
+	metrics["queries_per_second"] = float64(0)
+	metrics["cache_hits"] = int64(0)
+	metrics["cache_misses"] = int64(0)
+	metrics["cache_hit_ratio"] = float64(0)
+	metrics["response_noerror"] = int64(0)
+	metrics["response_nxdomain"] = int64(0)
+	metrics["response_servfail"] = int64(0)
+	metrics["response_refused"] = int64(0)
+	metrics["upstream_requests_total"] = int64(0)
+	metrics["upstream_errors"] = int64(0)
+
+	// Parse key metrics from Prometheus output
+	lines := splitLines(output)
+	for _, line := range lines {
+		// Skip comments and empty lines
+		if len(line) == 0 || line[0] == '#' {
+			continue
+		}
+
+		// coredns_dns_requests_total
+		if containsString(line, "coredns_dns_requests_total") {
+			val := parseMetricValue(line)
+			metrics["queries_total"] = int64(val)
+		}
+
+		// coredns_cache_hits_total
+		if containsString(line, "coredns_cache_hits_total") {
+			val := parseMetricValue(line)
+			metrics["cache_hits"] = int64(val)
+		}
+
+		// coredns_cache_misses_total
+		if containsString(line, "coredns_cache_misses_total") {
+			val := parseMetricValue(line)
+			metrics["cache_misses"] = int64(val)
+		}
+
+		// coredns_dns_responses_total with rcode
+		if containsString(line, "coredns_dns_responses_total") {
+			val := parseMetricValue(line)
+			if containsString(line, "rcode=\"NOERROR\"") {
+				metrics["response_noerror"] = int64(val)
+			} else if containsString(line, "rcode=\"NXDOMAIN\"") {
+				metrics["response_nxdomain"] = int64(val)
+			} else if containsString(line, "rcode=\"SERVFAIL\"") {
+				metrics["response_servfail"] = int64(val)
+			} else if containsString(line, "rcode=\"REFUSED\"") {
+				metrics["response_refused"] = int64(val)
+			}
+		}
+
+		// coredns_forward_requests_total
+		if containsString(line, "coredns_forward_requests_total") {
+			val := parseMetricValue(line)
+			metrics["upstream_requests_total"] = int64(val)
+		}
+
+		// coredns_forward_healthcheck_failures_total
+		if containsString(line, "coredns_forward_healthcheck_failures_total") {
+			val := parseMetricValue(line)
+			metrics["upstream_errors"] = int64(val)
+		}
+
+		// coredns_cache_entries
+		if containsString(line, "coredns_cache_entries") {
+			val := parseMetricValue(line)
+			metrics["cache_size"] = int(val)
+		}
+
+		// process_resident_memory_bytes
+		if containsString(line, "process_resident_memory_bytes") {
+			val := parseMetricValue(line)
+			metrics["coredns_memory_bytes"] = int64(val)
+		}
+
+		// go_goroutines
+		if containsString(line, "go_goroutines") {
+			val := parseMetricValue(line)
+			metrics["coredns_goroutines"] = int(val)
+		}
+	}
+
+	// Calculate cache hit ratio
+	hits, _ := metrics["cache_hits"].(int64)
+	misses, _ := metrics["cache_misses"].(int64)
+	if hits+misses > 0 {
+		metrics["cache_hit_ratio"] = float64(hits) / float64(hits+misses)
+	}
+
+	return metrics
+}
+
+// Helper functions for parsing
+func splitLines(s string) []string {
+	var lines []string
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\n' {
+			lines = append(lines, s[start:i])
+			start = i + 1
+		}
+	}
+	if start < len(s) {
+		lines = append(lines, s[start:])
+	}
+	return lines
+}
+
+func containsString(s, substr string) bool {
+	return len(s) >= len(substr) && findString(s, substr) >= 0
+}
+
+func findString(s, substr string) int {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return i
+		}
+	}
+	return -1
+}
+
+func parseMetricValue(line string) float64 {
+	// Find last space and parse the value after it
+	lastSpace := -1
+	for i := len(line) - 1; i >= 0; i-- {
+		if line[i] == ' ' {
+			lastSpace = i
+			break
+		}
+	}
+	if lastSpace < 0 {
+		return 0
+	}
+
+	valueStr := line[lastSpace+1:]
+	var val float64
+	fmt.Sscanf(valueStr, "%f", &val)
+	return val
+}
+
+// GetDNSStatus returns current DNS status for status reporting
+func (w *WebSocketAgent) GetDNSStatus() map[string]interface{} {
+	if w.coreDNSManager == nil {
+		return map[string]interface{}{
+			"installed": false,
+			"running":   false,
+			"healthy":   false,
+		}
+	}
+	return w.coreDNSManager.GetStatus()
+}

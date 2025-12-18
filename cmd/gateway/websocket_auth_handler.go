@@ -84,6 +84,10 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			} else {
 				logger.Info("Successfully synced WireGuard AllowedIPs for agent %s", agent.ID)
 			}
+
+			// DNS Configuration Sync: Push CoreDNS config to agent on connect
+			time.Sleep(50 * time.Millisecond)
+			g.SyncDNSConfigOnAgentConnect(agent.ID)
 		}()
 	}
 }
@@ -187,8 +191,9 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 	}
 
 	// Query all VPN exit points (overlay_providers) for this agent
+	// COALESCE on overlay_autostart: NULL or false in legacy data defaults to true for VPN exits
 	rows, err := db.Query(`
-		SELECT p.id, p.peer_name, p.interface_id, p.overlay_autostart,
+		SELECT p.id, p.peer_name, p.interface_id, COALESCE(p.overlay_autostart, true),
 		       p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
 		       p.preshared_key_encrypted, p.private_key_encrypted
 		FROM wireguard_peers p

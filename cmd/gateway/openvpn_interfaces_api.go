@@ -198,6 +198,17 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		req.InterfaceMode = "server"
 	}
 
+	// If no DNS servers specified, use agent's DNS config upstream servers
+	// This ensures OpenVPN uses the same DNS servers as CoreDNS/WireGuard
+	if len(req.PushDNS) == 0 {
+		dnsRepo := NewDNSRepository(g.dbManager.GetDB())
+		dnsConfig, err := dnsRepo.GetDNSConfigByAgentID(r.Context(), req.AgentID)
+		if err == nil && dnsConfig != nil && len(dnsConfig.UpstreamServers) > 0 {
+			req.PushDNS = dnsConfig.UpstreamServers
+			log.Printf("INFO: Using agent DNS config upstream servers for OpenVPN interface %s: %v", req.InterfaceName, req.PushDNS)
+		}
+	}
+
 	// DEBUG: Log the server_network value being sent to agent
 	log.Printf("[DEBUG] Gateway sending server_network='%s' for interface %s", req.ServerNetwork, req.InterfaceName)
 
