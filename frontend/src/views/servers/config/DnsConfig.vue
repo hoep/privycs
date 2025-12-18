@@ -149,25 +149,63 @@
         </div>
         <div v-if="config.cache_enabled" class="px-6 py-5 space-y-4">
           <div class="grid grid-cols-2 gap-6">
+            <!-- Cache TTL -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cache TTL (seconds)</label>
-              <input
-                v-model.number="config.cache_ttl_seconds"
-                type="number"
-                min="60"
-                max="86400"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-              />
+              <div class="relative flex items-center">
+                <input
+                  v-model.number="config.cache_ttl_seconds"
+                  type="number"
+                  min="60"
+                  max="86400"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                  <button
+                    type="button"
+                    @click="incrementCacheTTL"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                  >
+                    <ChevronUpIcon class="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    @click="decrementCacheTTL"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                  >
+                    <ChevronDownIcon class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
             </div>
+            <!-- Max Cache Size -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Max Cache Size</label>
-              <input
-                v-model.number="config.cache_max_size"
-                type="number"
-                min="1000"
-                max="100000"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-              />
+              <div class="relative flex items-center">
+                <input
+                  v-model.number="config.cache_max_size"
+                  type="number"
+                  min="1000"
+                  max="100000"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                  <button
+                    type="button"
+                    @click="incrementCacheSize"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                  >
+                    <ChevronUpIcon class="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    @click="decrementCacheSize"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                  >
+                    <ChevronDownIcon class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -211,7 +249,7 @@
       </div>
 
       <!-- Advanced Settings -->
-      <div class="bg-gradient-to-br from-gray-50 to-slate-50 dark:from-gray-900/30 dark:to-slate-900/30 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+      <div class="bg-gradient-to-br from-gray-50 to-slate-50 dark:from-gray-900/30 dark:to-slate-900/30 border border-gray-200 dark:border-gray-700 rounded-xl overflow-visible">
         <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-gray-900/50">
           <div class="flex items-center space-x-3">
             <div class="p-2 bg-gradient-to-br from-gray-500 to-slate-600 rounded-lg">
@@ -223,49 +261,140 @@
             </div>
           </div>
         </div>
-        <div class="px-6 py-5">
+        <div class="px-6 pt-5 pb-24">
           <div class="grid grid-cols-3 gap-6">
+            <!-- CoreDNS Port -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">CoreDNS Port</label>
-              <input
-                v-model.number="config.coredns_port"
-                type="number"
-                min="1"
-                max="65535"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500"
-              />
+              <div class="relative flex items-center">
+                <input
+                  v-model.number="config.coredns_port"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                  <button
+                    type="button"
+                    @click="incrementPort('coredns_port')"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                  >
+                    <ChevronUpIcon class="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    @click="decrementPort('coredns_port')"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                  >
+                    <ChevronDownIcon class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
             </div>
+            <!-- Prometheus Port -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Prometheus Port</label>
-              <input
-                v-model.number="config.prometheus_port"
-                type="number"
-                min="1"
-                max="65535"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500"
-              />
+              <div class="relative flex items-center">
+                <input
+                  v-model.number="config.prometheus_port"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                  <button
+                    type="button"
+                    @click="incrementPort('prometheus_port')"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                  >
+                    <ChevronUpIcon class="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    @click="decrementPort('prometheus_port')"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                  >
+                    <ChevronDownIcon class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
             </div>
+            <!-- Health Port -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Health Port</label>
-              <input
-                v-model.number="config.health_port"
-                type="number"
-                min="1"
-                max="65535"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500"
-              />
+              <div class="relative flex items-center">
+                <input
+                  v-model.number="config.health_port"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                  <button
+                    type="button"
+                    @click="incrementPort('health_port')"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                  >
+                    <ChevronUpIcon class="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    @click="decrementPort('health_port')"
+                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                  >
+                    <ChevronDownIcon class="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
+          <!-- Bind Mode Dropdown -->
           <div class="mt-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bind Mode</label>
-            <select
-              v-model="config.bind_mode"
-              class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500"
-            >
-              <option value="all">All Interfaces (Required for namespace DNS)</option>
-              <option value="localhost">Localhost Only (127.0.0.1)</option>
-              <option value="veth">VPN Interfaces Only</option>
-            </select>
+            <Menu as="div" class="relative">
+              <MenuButton class="relative w-full cursor-default rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 py-2.5 pl-4 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500">
+                <span class="flex items-center">
+                  <span class="block truncate text-gray-900 dark:text-white">{{ selectedBindModeLabel }}</span>
+                  <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">({{ selectedBindModeDescription }})</span>
+                </span>
+                <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                  <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                </span>
+              </MenuButton>
+              <transition
+                enter-active-class="transition duration-100 ease-out"
+                enter-from-class="transform scale-95 opacity-0"
+                enter-to-class="transform scale-100 opacity-100"
+                leave-active-class="transition duration-75 ease-in"
+                leave-from-class="transform scale-100 opacity-100"
+                leave-to-class="transform scale-95 opacity-0"
+              >
+                <MenuItems class="absolute z-50 mt-1 w-full overflow-auto rounded-lg bg-white dark:bg-gray-800 py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-gray-200 dark:border-gray-700">
+                  <MenuItem v-for="option in bindModeOptions" :key="option.value" v-slot="{ active }">
+                    <button
+                      type="button"
+                      @click="config.bind_mode = option.value"
+                      :class="[
+                        active ? 'bg-gray-100 dark:bg-gray-700' : '',
+                        config.bind_mode === option.value ? 'bg-gray-50 dark:bg-gray-700/50' : '',
+                        'w-full text-left px-4 py-2.5 text-sm cursor-pointer'
+                      ]"
+                    >
+                      <div class="flex items-center justify-between">
+                        <div>
+                          <span class="font-medium text-gray-900 dark:text-white">{{ option.label }}</span>
+                          <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">({{ option.description }})</span>
+                        </div>
+                        <CheckIcon v-if="config.bind_mode === option.value" class="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                      </div>
+                    </button>
+                  </MenuItem>
+                </MenuItems>
+              </transition>
+            </Menu>
           </div>
         </div>
       </div>
@@ -287,9 +416,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   ServerStackIcon,
   CircleStackIcon,
@@ -298,7 +428,10 @@ import {
   ArrowPathIcon,
   PlusIcon,
   TrashIcon,
-  CheckIcon
+  CheckIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  ChevronUpDownIcon
 } from '@heroicons/vue/24/outline'
 
 const route = useRoute()
@@ -412,6 +545,61 @@ function addUpstreamServerIPv6() {
 
 function removeUpstreamServerIPv6(index: number) {
   config.value.upstream_servers_ipv6.splice(index, 1)
+}
+
+// Bind mode options
+const bindModeOptions = [
+  { value: 'all', label: 'All Interfaces', description: 'Required for namespace DNS' },
+  { value: 'localhost', label: 'Localhost Only', description: '127.0.0.1' },
+  { value: 'veth', label: 'VPN Interfaces Only', description: 'WireGuard/OpenVPN interfaces' }
+]
+
+const selectedBindModeLabel = computed(() => {
+  const option = bindModeOptions.find(o => o.value === config.value.bind_mode)
+  return option ? option.label : 'Select bind mode'
+})
+
+const selectedBindModeDescription = computed(() => {
+  const option = bindModeOptions.find(o => o.value === config.value.bind_mode)
+  return option ? option.description : ''
+})
+
+// Port increment/decrement helpers
+function incrementPort(field: 'coredns_port' | 'prometheus_port' | 'health_port') {
+  if (config.value[field] < 65535) {
+    config.value[field]++
+  }
+}
+
+function decrementPort(field: 'coredns_port' | 'prometheus_port' | 'health_port') {
+  if (config.value[field] > 1) {
+    config.value[field]--
+  }
+}
+
+// Cache increment/decrement helpers
+function incrementCacheTTL() {
+  if (config.value.cache_ttl_seconds < 86400) {
+    config.value.cache_ttl_seconds += 60
+  }
+}
+
+function decrementCacheTTL() {
+  if (config.value.cache_ttl_seconds > 60) {
+    config.value.cache_ttl_seconds -= 60
+  }
+}
+
+function incrementCacheSize() {
+  if (config.value.cache_max_size < 100000) {
+    config.value.cache_max_size += 1000
+  }
+}
+
+function decrementCacheSize() {
+  if (config.value.cache_max_size > 1000) {
+    config.value.cache_max_size -= 1000
+  }
 }
 
 onMounted(() => {

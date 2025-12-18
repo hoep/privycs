@@ -158,7 +158,7 @@
 
             <!-- Threat Summary Text -->
             <div v-if="threatData.threat_summary" class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
-              <p class="text-sm text-gray-700 dark:text-gray-300">{{ threatData.threat_summary }}</p>
+              <p class="text-sm text-gray-700 dark:text-gray-300 break-words whitespace-normal">{{ threatData.threat_summary }}</p>
             </div>
 
             <!-- Service Results -->

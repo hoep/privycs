@@ -51,7 +51,7 @@ const serverId = computed(() => route.params.serverId as string)
 const sections = computed(() => [
   {
     id: 'endpoints',
-    name: 'Endpoints & DNS',
+    name: 'Endpoints',
     icon: GlobeAltIcon,
     to: `/sites/${serverId.value}/config/endpoints`
   },
