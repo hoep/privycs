@@ -1,0 +1,91 @@
+package main
+
+import (
+	"net/http"
+
+	"github.com/gorilla/mux"
+)
+
+// RegisterOpenVPNOverlayRoutes registers all OpenVPN overlay API routes
+func RegisterOpenVPNOverlayRoutes(
+	router *mux.Router,
+	gateway *Gateway,
+	authMiddleware *AuthMiddleware,
+) {
+	registerOpenVPNOverlayProviderRoutes(router, gateway, authMiddleware)
+	registerOpenVPNOverlayExitRoutes(router, gateway, authMiddleware)
+}
+
+// registerOpenVPNOverlayProviderRoutes registers provider management endpoints
+func registerOpenVPNOverlayProviderRoutes(
+	router *mux.Router,
+	gateway *Gateway,
+	authMiddleware *AuthMiddleware,
+) {
+	authChain := createAuthChain(authMiddleware)
+
+	// List all providers (optionally filter by agent_id query param)
+	router.HandleFunc("/api/v1/openvpn-overlay/providers",
+		authChain(gateway.HandleListOpenVPNOverlayProviders)).Methods(http.MethodGet, http.MethodOptions)
+
+	// Get single provider
+	router.HandleFunc("/api/v1/openvpn-overlay/providers/{id}",
+		authChain(gateway.HandleGetOpenVPNOverlayProvider)).Methods(http.MethodGet, http.MethodOptions)
+
+	// Create provider
+	router.HandleFunc("/api/v1/openvpn-overlay/providers",
+		authChain(gateway.HandleCreateOpenVPNOverlayProvider)).Methods(http.MethodPost, http.MethodOptions)
+
+	// Update provider
+	router.HandleFunc("/api/v1/openvpn-overlay/providers/{id}",
+		authChain(gateway.HandleUpdateOpenVPNOverlayProvider)).Methods(http.MethodPut, http.MethodOptions)
+
+	// Delete provider
+	router.HandleFunc("/api/v1/openvpn-overlay/providers/{id}",
+		authChain(gateway.HandleDeleteOpenVPNOverlayProvider)).Methods(http.MethodDelete, http.MethodOptions)
+
+	// Toggle provider enabled/disabled
+	router.HandleFunc("/api/v1/openvpn-overlay/providers/{id}/toggle",
+		authChain(gateway.HandleToggleOpenVPNOverlayProvider)).Methods(http.MethodPost, http.MethodOptions)
+}
+
+// registerOpenVPNOverlayExitRoutes registers exit management endpoints
+func registerOpenVPNOverlayExitRoutes(
+	router *mux.Router,
+	gateway *Gateway,
+	authMiddleware *AuthMiddleware,
+) {
+	authChain := createAuthChain(authMiddleware)
+
+	// List exits for a provider
+	router.HandleFunc("/api/v1/openvpn-overlay/providers/{provider_id}/exits",
+		authChain(gateway.HandleListOpenVPNOverlayExits)).Methods(http.MethodGet, http.MethodOptions)
+
+	// Get single exit
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}",
+		authChain(gateway.HandleGetOpenVPNOverlayExit)).Methods(http.MethodGet, http.MethodOptions)
+
+	// Create exit
+	router.HandleFunc("/api/v1/openvpn-overlay/exits",
+		authChain(gateway.HandleCreateOpenVPNOverlayExit)).Methods(http.MethodPost, http.MethodOptions)
+
+	// Update exit
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}",
+		authChain(gateway.HandleUpdateOpenVPNOverlayExit)).Methods(http.MethodPut, http.MethodOptions)
+
+	// Delete exit
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}",
+		authChain(gateway.HandleDeleteOpenVPNOverlayExit)).Methods(http.MethodDelete, http.MethodOptions)
+
+	// Activate exit (start OpenVPN connection via agent)
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}/activate",
+		authChain(gateway.HandleActivateOpenVPNOverlayExit)).Methods(http.MethodPost, http.MethodOptions)
+
+	// Deactivate exit (stop OpenVPN connection via agent)
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}/deactivate",
+		authChain(gateway.HandleDeactivateOpenVPNOverlayExit)).Methods(http.MethodPost, http.MethodOptions)
+
+	// Get real-time exit status from agent
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}/status",
+		authChain(gateway.HandleGetOpenVPNOverlayExitStatus)).Methods(http.MethodGet, http.MethodOptions)
+}

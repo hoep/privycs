@@ -38,7 +38,12 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent.ctx, agent.ctxCancel = context.WithCancel(context.Background())
 	agent.overlayState = NewOverlayState(config.AgentID)
 	agent.overlayStartup = NewOverlayStartupManager(agent.overlayState, agent)
-	logger.Info("Overlay namespace manager initialized")
+	logger.Info("WireGuard overlay namespace manager initialized")
+
+	// Initialize OpenVPN overlay namespace management
+	agent.ovpnOverlayState = NewOvpnOverlayState(config.AgentID)
+	agent.ovpnOverlayStartup = NewOvpnOverlayStartupManager(agent.ovpnOverlayState, agent)
+	logger.Info("OpenVPN overlay namespace manager initialized")
 
 	// Initialize health recovery service (checks every 5 minutes)
 	agent.overlayHealthRecovery = NewOverlayHealthRecovery(
@@ -47,12 +52,19 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		5*time.Minute,
 	)
 
-	// Run overlay startup sequence (restore autostart namespaces)
+	// Run overlay startup sequences (restore autostart namespaces)
 	go func() {
+		// WireGuard overlay startup
 		if err := agent.overlayStartup.RunStartupSequence(agent.ctx); err != nil {
-			logger.Error("Overlay startup sequence failed: %v", err)
+			logger.Error("WireGuard overlay startup sequence failed: %v", err)
 		}
-		logger.Info("Overlay startup sequence completed")
+		logger.Info("WireGuard overlay startup sequence completed")
+
+		// OpenVPN overlay startup
+		if err := agent.ovpnOverlayStartup.RunStartupSequence(agent.ctx); err != nil {
+			logger.Error("OpenVPN overlay startup sequence failed: %v", err)
+		}
+		logger.Info("OpenVPN overlay startup sequence completed")
 	}()
 
 	// Start health recovery service after initial delay (allows startup to complete)

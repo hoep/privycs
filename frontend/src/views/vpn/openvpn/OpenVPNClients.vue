@@ -46,8 +46,54 @@
     </div>
 
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+      <!-- Tab Navigation -->
+      <div class="border-b border-gray-200 dark:border-gray-700 mb-6">
+        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+          <button
+            @click="activeTab = 'clients'"
+            :class="[
+              activeTab === 'clients'
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Standard Clients
+            <span :class="[
+              activeTab === 'clients'
+                ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-400'
+                : 'bg-gray-100 text-gray-900 dark:bg-gray-700 dark:text-gray-300',
+              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
+            ]">
+              {{ stats.total }}
+            </span>
+          </button>
+          <button
+            @click="activeTab = 'exit-points'"
+            :class="[
+              activeTab === 'exit-points'
+                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Overlay Exit Points
+            <span :class="[
+              activeTab === 'exit-points'
+                ? 'bg-orange-100 text-orange-600 dark:bg-orange-900/50 dark:text-orange-400'
+                : 'bg-gray-100 text-gray-900 dark:bg-gray-700 dark:text-gray-300',
+              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
+            ]">
+              {{ exitPointStats.total }}
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Standard Clients Tab Content -->
+      <div v-if="activeTab === 'clients'">
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
         <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
@@ -117,8 +163,84 @@
         </div>
       </div>
 
-      <!-- Clients Table -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <!-- View Toggle Bar -->
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center space-x-2">
+          <!-- View Toggle -->
+          <nav class="flex space-x-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-1" aria-label="View toggle">
+            <button
+              @click="clientsView = 'table'"
+              :class="[
+                clientsView === 'table'
+                  ? 'bg-white dark:bg-gray-600 shadow-sm'
+                  : 'hover:bg-gray-200 dark:hover:bg-gray-600',
+                'p-2 rounded-md transition-colors'
+              ]"
+              title="Table View"
+            >
+              <TableCellsIcon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            </button>
+            <button
+              @click="clientsView = 'cards'"
+              :class="[
+                clientsView === 'cards'
+                  ? 'bg-white dark:bg-gray-600 shadow-sm'
+                  : 'hover:bg-gray-200 dark:hover:bg-gray-600',
+                'p-2 rounded-md transition-colors'
+              ]"
+              title="Card View"
+            >
+              <Squares2X2Icon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            </button>
+            <button
+              @click="clientsView = 'geo'"
+              :class="[
+                clientsView === 'geo'
+                  ? 'bg-white dark:bg-gray-600 shadow-sm'
+                  : 'hover:bg-gray-200 dark:hover:bg-gray-600',
+                'p-2 rounded-md transition-colors'
+              ]"
+              title="Geo View"
+            >
+              <GlobeAltIcon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            </button>
+          </nav>
+        </div>
+        <div class="flex items-center space-x-3">
+          <!-- Refresh -->
+          <button
+            @click="loadClients"
+            :disabled="loading"
+            class="inline-flex items-center px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+          >
+            <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div v-if="loading" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-blue-600 border-r-transparent"></div>
+        <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading clients...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div v-else-if="clients.length === 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+        <UsersIcon class="mx-auto h-12 w-12 text-gray-400" />
+        <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No clients</h3>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">OpenVPN clients will appear here once created on an interface.</p>
+        <button
+          @click="openCreateModal"
+          class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
+        >
+          <PlusIcon class="-ml-0.5 h-5 w-5" />
+          Create Client
+        </button>
+      </div>
+
+      <!-- Table View -->
+      <div v-else-if="clientsView === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
         <div class="p-6 border-b border-gray-200 dark:border-gray-700">
           <div class="flex items-center justify-between">
             <div>
@@ -338,6 +460,434 @@
           </div>
         </div>
       </div>
+
+      <!-- Card View -->
+      <div v-else-if="clientsView === 'cards' && clients.length > 0" class="pb-12">
+        <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <li
+            v-for="client in sortedClients"
+            :key="client.id"
+            class="col-span-1 flex flex-col divide-y divide-gray-200/20 dark:divide-gray-700/20 rounded-lg bg-white dark:bg-gray-800 text-center shadow-lg border border-gray-200 dark:border-gray-700 hover:shadow-xl hover:scale-[1.02] transition-all duration-300"
+          >
+            <div class="flex flex-1 flex-col p-6">
+              <!-- Avatar -->
+              <div class="mx-auto flex-shrink-0">
+                <PeerAvatar :peer-type="client.client_type || 'other'" size="xl" />
+              </div>
+
+              <!-- Client Name -->
+              <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ client.client_name }}</h3>
+
+              <dl class="mt-1 flex grow flex-col justify-between">
+                <!-- Client Type -->
+                <dt class="sr-only">Client Type</dt>
+                <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                  <span>{{ getClientTypeLabel(client.client_type) }}</span>
+                </dd>
+
+                <!-- Interface -->
+                <dt class="sr-only">Interface</dt>
+                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                  <GlobeAltIcon class="h-3 w-3" />
+                  <span>{{ getInterfaceName(client.interface_id) }}</span>
+                </dd>
+
+                <!-- IP Address -->
+                <dt class="sr-only">IP Address</dt>
+                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 font-mono">
+                  {{ client.assigned_ip || client.virtual_address || 'No IP' }}
+                </dd>
+
+                <!-- Status -->
+                <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+                  <span :class="getStatusBadge(client.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                    {{ client.is_connected ? 'Connected' : 'Disconnected' }}
+                  </span>
+                  <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/30">
+                    Revoked
+                  </span>
+                </dd>
+
+                <!-- Endpoint with Flag -->
+                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                  <div
+                    v-if="client.real_address && getGeoData(client.real_address)"
+                    class="flex items-center justify-center space-x-2"
+                  >
+                    <FlagIcon
+                      :country-code="getGeoData(client.real_address)?.country_code"
+                      :show-tooltip="false"
+                      size="md"
+                    />
+                    <code class="font-mono">{{ client.real_address }}</code>
+                  </div>
+                  <div v-else-if="client.real_address" class="font-mono">{{ client.real_address }}</div>
+                  <div v-else class="text-gray-500 dark:text-gray-400">No endpoint</div>
+                </dd>
+              </dl>
+            </div>
+
+            <!-- Card Actions -->
+            <div>
+              <div class="-mt-px flex divide-x divide-gray-200/20 dark:divide-gray-700/20">
+                <!-- Download Config -->
+                <div class="flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="downloadConfig(client)"
+                    :disabled="client.certificate_revoked || !client.can_download_config"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title="Download Config"
+                  >
+                    <ArrowDownTrayIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Edit Client -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="openEditModal(client)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors"
+                    title="Edit Client"
+                  >
+                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Delete Client -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="openDeleteModal(client)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    title="Delete Client"
+                  >
+                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Geo View -->
+      <div v-else-if="clientsView === 'geo'" class="pb-12">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">OpenVPN Clients</h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Geographic distribution of connected OpenVPN clients</p>
+          </div>
+          <div class="p-6">
+            <!-- Client Map -->
+            <div v-if="connectedClientsWithGeo.length > 0" class="relative">
+              <div ref="geoMapContainer" class="h-[500px] w-full rounded-lg overflow-hidden"></div>
+            </div>
+            <!-- Empty State for Geo View -->
+            <div v-else class="text-center py-12">
+              <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No location data available</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Connect clients to see their geographic distribution
+              </p>
+            </div>
+          </div>
+          <!-- Connected Clients List -->
+          <div v-if="connectedClientsWithGeo.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+            <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">Connected Clients by Location</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div
+                v-for="client in connectedClientsWithGeo"
+                :key="client.id"
+                class="flex items-center space-x-3 p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700"
+              >
+                <FlagIcon
+                  v-if="getGeoData(client.real_address)"
+                  :country-code="getGeoData(client.real_address)?.country_code"
+                  size="lg"
+                />
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ client.client_name }}</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                    {{ getGeoData(client.real_address)?.city || 'Unknown' }}, {{ getGeoData(client.real_address)?.country || 'Unknown' }}
+                  </p>
+                </div>
+                <span class="inline-flex items-center rounded-full bg-green-50 dark:bg-green-900/30 px-2 py-0.5 text-xs font-medium text-green-700 dark:text-green-300 ring-1 ring-inset ring-green-600/20">
+                  Online
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <!-- End Standard Clients Tab Content -->
+
+      <!-- Exit Points Tab Content -->
+      <div v-if="activeTab === 'exit-points'">
+        <!-- Exit Points Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[130px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Exit Points</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ exitPointStats.total }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                    <GlobeAltIcon class="h-7 w-7 text-orange-600 dark:text-orange-400" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
+          </div>
+
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[130px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active</p>
+                  <p class="mt-3 text-4xl font-bold text-green-600 dark:text-green-400 tabular-nums leading-tight">{{ exitPointStats.active }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                    <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+          </div>
+
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[130px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Countries</p>
+                  <p class="mt-3 text-4xl font-bold text-purple-600 dark:text-purple-400 tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                    <MapPinIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+          </div>
+        </div>
+
+        <!-- View Toggle for Exit Points -->
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Exit Points</h3>
+          <div class="flex items-center space-x-4">
+            <!-- View Toggle -->
+            <div class="flex items-center bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+              <button
+                @click="exitPointsView = 'table'"
+                :class="[
+                  exitPointsView === 'table'
+                    ? 'bg-white dark:bg-gray-600 shadow-sm'
+                    : 'hover:bg-gray-200 dark:hover:bg-gray-600',
+                  'p-2 rounded-md transition-colors'
+                ]"
+                title="Table view"
+              >
+                <TableCellsIcon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+              </button>
+              <button
+                @click="exitPointsView = 'cards'"
+                :class="[
+                  exitPointsView === 'cards'
+                    ? 'bg-white dark:bg-gray-600 shadow-sm'
+                    : 'hover:bg-gray-200 dark:hover:bg-gray-600',
+                  'p-2 rounded-md transition-colors'
+                ]"
+                title="Card view"
+              >
+                <Squares2X2Icon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+              </button>
+              <button
+                @click="exitPointsView = 'geo'"
+                :class="[
+                  exitPointsView === 'geo'
+                    ? 'bg-white dark:bg-gray-600 shadow-sm'
+                    : 'hover:bg-gray-200 dark:hover:bg-gray-600',
+                  'p-2 rounded-md transition-colors'
+                ]"
+                title="Geo view"
+              >
+                <GlobeAltIcon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+              </button>
+            </div>
+            <!-- Refresh -->
+            <button
+              @click="loadExitPoints"
+              :disabled="loadingExitPoints"
+              class="inline-flex items-center px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+            >
+              <ArrowPathIcon :class="['h-4 w-4 mr-2', loadingExitPoints && 'animate-spin']" />
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <!-- Exit Points Loading -->
+        <div v-if="loadingExitPoints" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-orange-600 border-r-transparent"></div>
+          <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading exit points...</p>
+        </div>
+
+        <!-- Exit Points Empty State -->
+        <div v-else-if="exitPoints.length === 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No exit points configured</h3>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Configure overlay exit points in the Overlay Configuration settings.</p>
+        </div>
+
+        <!-- Exit Points Table View -->
+        <div v-else-if="exitPointsView === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <thead class="bg-gray-50 dark:bg-gray-900/50">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Exit Point</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Country</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Provider</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protocol</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tr v-for="exit in exitPoints" :key="exit.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="flex items-center">
+                    <div class="w-10 h-10 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
+                      <GlobeAltIcon class="h-5 w-5 text-orange-600 dark:text-orange-400" />
+                    </div>
+                    <div class="ml-4">
+                      <div class="text-sm font-medium text-gray-900 dark:text-white">{{ exit.exit_name }}</div>
+                      <div class="text-xs text-gray-500 dark:text-gray-400">{{ exit.server_address }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="flex items-center">
+                    <FlagIcon :country-code="exit.country_code" size="sm" class="mr-2" />
+                    <span class="text-sm text-gray-900 dark:text-white">{{ exit.country_code }}</span>
+                  </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                  {{ exit.provider_name || 'N/A' }}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <span class="inline-flex items-center rounded-md bg-blue-50 dark:bg-blue-900/30 px-2 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 ring-1 ring-inset ring-blue-600/20">
+                    {{ exit.protocol || 'OpenVPN' }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <span :class="[
+                    exit.is_active
+                      ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300 ring-green-600/20'
+                      : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-500/20',
+                    'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
+                  ]">
+                    {{ exit.is_active ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                  <button
+                    @click="editExitPoint(exit)"
+                    class="text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                    title="Edit exit point"
+                  >
+                    <PencilIcon class="h-4 w-4" />
+                  </button>
+                  <button
+                    @click="deleteExitPoint(exit)"
+                    class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                    title="Delete exit point"
+                  >
+                    <TrashIcon class="h-4 w-4" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Exit Points Card View -->
+        <div v-else-if="exitPointsView === 'cards'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div
+            v-for="exit in exitPoints"
+            :key="exit.id"
+            class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow overflow-hidden"
+          >
+            <div class="p-6">
+              <div class="flex items-start justify-between">
+                <div class="flex items-center">
+                  <div class="w-12 h-12 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
+                    <FlagIcon :country-code="exit.country_code" size="lg" />
+                  </div>
+                  <div class="ml-4">
+                    <h4 class="text-lg font-semibold text-gray-900 dark:text-white">{{ exit.exit_name }}</h4>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ exit.provider_name }}</p>
+                  </div>
+                </div>
+                <span :class="[
+                  exit.is_active
+                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
+                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
+                ]">
+                  {{ exit.is_active ? 'Active' : 'Inactive' }}
+                </span>
+              </div>
+              <div class="mt-4 space-y-2">
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-gray-500 dark:text-gray-400">Server</span>
+                  <span class="font-mono text-gray-900 dark:text-white">{{ exit.server_address }}</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-gray-500 dark:text-gray-400">Protocol</span>
+                  <span class="text-gray-900 dark:text-white">{{ exit.protocol || 'OpenVPN' }}</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-gray-500 dark:text-gray-400">Country</span>
+                  <span class="text-gray-900 dark:text-white">{{ exit.country_code }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="px-6 py-3 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3">
+              <button
+                @click="editExitPoint(exit)"
+                class="text-sm text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 font-medium"
+              >
+                Edit
+              </button>
+              <button
+                @click="deleteExitPoint(exit)"
+                class="text-sm text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 font-medium"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exit Points Geo View -->
+        <div v-else-if="exitPointsView === 'geo'">
+          <OverlayExitPointsGeoGraph
+            title="Exit Points Geographic Distribution"
+            subtitle="Global distribution of overlay exit points"
+            @exit-click="editExitPoint"
+          />
+        </div>
+      </div>
+      <!-- End Exit Points Tab Content -->
     </div>
 
     <!-- Create Client Modal -->
@@ -1111,13 +1661,19 @@ import {
   KeyIcon,
   EyeIcon,
   ClipboardIcon,
-  ClipboardDocumentCheckIcon
+  ClipboardDocumentCheckIcon,
+  GlobeAltIcon,
+  MapPinIcon,
+  TableCellsIcon,
+  Squares2X2Icon
 } from '@heroicons/vue/24/outline'
 import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpenVPNClient, deleteOpenVPNClient, downloadOpenVPNClientConfig, regenerateOpenVPNClientCert } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
+import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
+import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
 import { getAllPeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
 import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
@@ -1169,6 +1725,22 @@ useOpenVPNWebSocket({
       stats.value.disconnected = clients.value.filter(c => !c.is_connected && c.certificate_status === 'active').length
     }
   }
+})
+
+// Tab State
+const activeTab = ref('clients')
+
+// View Mode State
+const clientsView = ref('table') // 'table' | 'cards' | 'geo'
+
+// Exit Points State
+const exitPoints = ref([])
+const loadingExitPoints = ref(false)
+const exitPointsView = ref('table')
+const exitPointStats = ref({
+  total: 0,
+  active: 0,
+  countries: 0
 })
 
 // State
@@ -1301,6 +1873,15 @@ const paginatedClients = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage
   const end = start + itemsPerPage
   return sortedClients.value.slice(start, end)
+})
+
+// Connected clients with geolocation data for geo view
+const connectedClientsWithGeo = computed(() => {
+  return clients.value.filter(client =>
+    client.is_connected &&
+    client.real_address &&
+    getGeoData(client.real_address)
+  )
 })
 
 // Methods
@@ -1916,8 +2497,70 @@ const regenerateCertificate = async (client) => {
   }
 }
 
+// Exit Points Functions
+const loadExitPoints = async () => {
+  loadingExitPoints.value = true
+  try {
+    // Load all providers first
+    const providersResponse = await openvpnOverlayApi.getProviders()
+    const providers = providersResponse.providers || []
+
+    // Load all exits from all providers
+    const allExits = []
+    for (const provider of providers) {
+      try {
+        const exitsResponse = await openvpnOverlayApi.getExits(provider.id)
+        const exits = (exitsResponse.exits || []).map(exit => ({
+          ...exit,
+          provider_name: provider.name
+        }))
+        allExits.push(...exits)
+      } catch (err) {
+        console.error(`Failed to load exits for provider ${provider.id}:`, err)
+      }
+    }
+
+    exitPoints.value = allExits
+
+    // Calculate stats
+    const activeCount = allExits.filter(e => e.is_active).length
+    const uniqueCountries = new Set(allExits.map(e => e.country_code).filter(Boolean))
+
+    exitPointStats.value = {
+      total: allExits.length,
+      active: activeCount,
+      countries: uniqueCountries.size
+    }
+  } catch (error) {
+    console.error('Failed to load exit points:', error)
+    toast.error('Failed to load exit points')
+  } finally {
+    loadingExitPoints.value = false
+  }
+}
+
+const editExitPoint = (exit) => {
+  // Navigate to overlay config or open modal
+  toast.info(`Editing exit point: ${exit.exit_name}`)
+  // TODO: Implement edit modal or navigation
+}
+
+const deleteExitPoint = async (exit) => {
+  if (!confirm(`Delete exit point "${exit.exit_name}"?`)) return
+
+  try {
+    await openvpnOverlayApi.deleteExit(exit.provider_id, exit.id)
+    toast.success(`Exit point "${exit.exit_name}" deleted`)
+    await loadExitPoints()
+  } catch (error) {
+    console.error('Failed to delete exit point:', error)
+    toast.error('Failed to delete exit point: ' + (error.message || 'Unknown error'))
+  }
+}
+
 onMounted(async () => {
   await loadInterfaces()
   await loadClients()
+  await loadExitPoints()
 })
 </script>

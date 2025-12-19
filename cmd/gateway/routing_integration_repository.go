@@ -47,7 +47,7 @@ func (r *RoutingIntegrationRepository) GetActiveRouteAssignmentsForAgent(ctx con
 		      (ra.target_type = 'agent_group' AND ra.agent_group_id IN (
 		          SELECT agent_group_id
 		          FROM agent_group_members
-		          WHERE agent_id = $1 AND is_active = true
+		          WHERE agent_id = $1
 		      ))
 		  )
 		ORDER BY ra.created_at ASC

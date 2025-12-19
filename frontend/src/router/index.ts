@@ -335,6 +335,16 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/openvpn/pki'
   },
 
+  // Legacy redirect - overlay exits are now in OpenVPN Clients tab
+  {
+    path: '/vpn/overlay/exits',
+    redirect: '/vpn/openvpn/clients'
+  },
+  {
+    path: '/vpn/openvpn-overlay',
+    redirect: '/vpn/openvpn/clients'
+  },
+
   // Backwards compatibility redirects
   {
     path: '/interfaces',

@@ -21,7 +21,8 @@ import (
 // - Network Detection: detect_public_ip
 // - WireGuard Management: (see websocket_agent_wireguard.go)
 // - Overlay Multi-Hop VPN: (see websocket_agent_overlay.go, websocket_agent_overlay_routing.go)
-// - Overlay Namespace: (see websocket_agent_overlay_namespace.go) - VPN provider peers in isolated namespaces
+// - Overlay Namespace (WireGuard): (see websocket_agent_overlay_namespace.go) - WireGuard provider peers in isolated namespaces
+// - Overlay Namespace (OpenVPN): (see websocket_agent_ovpn_overlay_namespace.go) - OpenVPN provider exits in isolated namespaces
 // - Overlay Client Routing: (see websocket_agent_overlay_client_routing.go) - Policy-based routing through VPN exits
 // - CrowdSec Integration: (see crowdsec_commands.go)
 // - Suricata IDS/IPS: (see suricata_commands.go)
@@ -139,6 +140,25 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.overlayNamespaceListCommand(args)
 	case "overlay_config_sync":
 		return w.overlayConfigSyncCommand(args)
+	// OpenVPN Overlay Namespace Commands (for OpenVPN overlay exits in isolated namespaces)
+	case "ovpn_overlay_namespace_create":
+		return w.ovpnOverlayNamespaceCreateCommand(args)
+	case "ovpn_overlay_setup_routing":
+		return w.ovpnOverlaySetupRoutingCommand(args)
+	case "ovpn_overlay_start":
+		return w.ovpnOverlayStartCommand(args)
+	case "ovpn_overlay_stop":
+		return w.ovpnOverlayStopCommand(args)
+	case "ovpn_overlay_namespace_delete":
+		return w.ovpnOverlayNamespaceDeleteCommand(args)
+	case "ovpn_overlay_status":
+		return w.ovpnOverlayStatusCommand(args)
+	case "ovpn_overlay_activate":
+		return w.ovpnOverlayActivateCommand(args)
+	case "ovpn_overlay_deactivate":
+		return w.ovpnOverlayDeactivateCommand(args)
+	case "ovpn_overlay_list":
+		return w.ovpnOverlayListCommand(args)
 	// Interface Autostart Commands
 	case "set_interface_autostart":
 		return w.setInterfaceAutostartCommand(args)

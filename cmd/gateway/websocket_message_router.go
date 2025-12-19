@@ -169,6 +169,29 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent reports DNS metrics (CoreDNS statistics)
 		logger.Debug("Received dns_metrics from agent %s", agent.ID)
 		g.handleDNSMetricsReport(agent, msg)
+
+	// OpenVPN Overlay Namespace Messages (v0.7.4)
+	case "ovpn_overlay_status_update":
+		// Agent sends OpenVPN overlay exit status update
+		logger.Debug("Received ovpn_overlay_status_update from agent %s", agent.ID)
+		g.handleOvpnOverlayStatusUpdate(agent, msg)
+	case "ovpn_overlay_sync":
+		// Agent sends full state sync of all OpenVPN overlay exits
+		logger.Debug("Received ovpn_overlay_sync from agent %s", agent.ID)
+		g.handleOvpnOverlaySync(agent, msg)
+	case "ovpn_overlay_activated":
+		// Agent confirms exit activation
+		logger.Debug("Received ovpn_overlay_activated from agent %s", agent.ID)
+		g.handleOvpnOverlayActivated(agent, msg)
+	case "ovpn_overlay_deactivated":
+		// Agent confirms exit deactivation
+		logger.Debug("Received ovpn_overlay_deactivated from agent %s", agent.ID)
+		g.handleOvpnOverlayDeactivated(agent, msg)
+	case "ovpn_overlay_health_check":
+		// Agent reports health check results
+		logger.Debug("Received ovpn_overlay_health_check from agent %s", agent.ID)
+		g.handleOvpnOverlayHealthCheck(agent, msg)
+
 	default:
 		if msg.Type == "overlay_shield_metrics" {
 			log.Printf("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)

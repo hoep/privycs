@@ -33,13 +33,16 @@ type WebSocketAgent struct {
 	commandHandler           *CommandHandler           // Enterprise Command & Control handler (Task 6.1)
 	latencyMonitor           *LatencyMonitor           // Server latency monitor (Task 5.1)
 	startTime                time.Time                 // Agent start time for uptime tracking
-	// Overlay namespace management
+	// Overlay namespace management (WireGuard)
 	overlayState          *OverlayState            // Local overlay namespace state
 	overlayStartup        *OverlayStartupManager   // Overlay startup/lifecycle manager
 	overlayHealthRecovery *OverlayHealthRecovery   // Periodic health recovery for failed namespaces
-	ctx                   context.Context          // Agent context for cancellation
-	ctxCancel             context.CancelFunc       // Context cancel function
-	openvpnLogMonitor     *OpenVPNLogMonitor       // OpenVPN log monitor for client connection events
+	// OpenVPN overlay management
+	ovpnOverlayState   *OvpnOverlayState          // OpenVPN overlay exit state
+	ovpnOverlayStartup *OvpnOverlayStartupManager // OpenVPN overlay startup/lifecycle manager
+	ctx                context.Context            // Agent context for cancellation
+	ctxCancel          context.CancelFunc         // Context cancel function
+	openvpnLogMonitor  *OpenVPNLogMonitor         // OpenVPN log monitor for client connection events
 	// CoreDNS management
 	coreDNSManager    *CoreDNSManager // CoreDNS service lifecycle manager
 	dnsMetricsRunning bool            // Flag for DNS metrics collection
