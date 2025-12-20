@@ -61,10 +61,12 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	// These interfaces run inside network namespaces and should not be synced as separate interfaces
 	// The config files exist in /etc/wireguard/ but the interface runs in ns-{peer_name}
 	//
-	// Check 1: Pattern-based detection for VPN provider peers (XX-XXX-... format like AT-VIE-MV-001)
+	// Check 1: Pattern-based detection for VPN provider peers (XX-XX-... or XX-XXX-... format)
+	// Examples: AT-VIE-MV-001, BE-WS-BRU-GUILD, UA-WS-DUB-KHAL
+	// Provider codes can be 2-4 letters (WS=Windscribe, MV=Mullvad, etc.)
 	// This catches overlay peer configs even if they were deleted from DB
 	var matchesOverlayPattern bool
-	err := db.QueryRow(`SELECT $1 ~ '^[A-Z]{2}-[A-Z]{3,4}-'`, payload.InterfaceName).Scan(&matchesOverlayPattern)
+	err := db.QueryRow(`SELECT $1 ~ '^[A-Z]{2}-[A-Z]{2,4}-'`, payload.InterfaceName).Scan(&matchesOverlayPattern)
 	if err == nil && matchesOverlayPattern {
 		log.Printf("[DEBUG] Skipping interface sync for %s - matches overlay peer naming pattern (XX-XXX-...)", payload.InterfaceName)
 		return nil

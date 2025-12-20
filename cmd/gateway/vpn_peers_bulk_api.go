@@ -438,8 +438,10 @@ func (g *Gateway) executeBulkPeerDeletion(ctx context.Context, db interface{}, i
 		var deleteSuccess bool
 
 		// Determine command type based on peer_type
-		if peerInfo.PeerType == "vpn_exit" && peerInfo.NetworkNamespace != "" {
-			// Overlay provider peer - delete namespace
+		// vpn_exit peers ALWAYS use overlay delete path (namespace derived from peer_name)
+		// regardless of whether network_namespace is already set in DB
+		if peerInfo.PeerType == "vpn_exit" {
+			// Overlay provider peer - delete namespace and config
 			deleteSuccess = g.deleteOverlayPeerViaAgent(ctx, sqlDB, agentID, agent, peerInfo)
 		} else {
 			// Regular peer - remove from config file
