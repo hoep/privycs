@@ -153,6 +153,18 @@ func (w *WebSocketAgent) executeOverlayRename(
 		}
 	}
 
+	// Step 2b: Update interface references inside config file
+	// PostUp/PreDown commands reference the interface name which must be updated
+	logger.Info("Updating interface references in config from %s to %s", oldInterfaceName, newInterfaceName)
+	if err := updateConfigInterfaceRefs(newConfigPath, oldInterfaceName, newInterfaceName); err != nil {
+		// Rollback: rename config back
+		_ = renameConfigFile(newConfigPath, oldConfigPath)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to update config interface refs: %v", err),
+		}
+	}
+
 	// Step 3: Rename namespace
 	logger.Info("Renaming namespace from %s to %s", oldNamespace, newNamespace)
 	if err := renameNamespace(oldNamespace, newNamespace); err != nil {
@@ -162,6 +174,18 @@ func (w *WebSocketAgent) executeOverlayRename(
 			Success: false,
 			Error:   fmt.Sprintf("failed to rename namespace: %v", err),
 		}
+	}
+
+	// Step 3b: Recreate veth pair for new namespace (old veth was deleted with old namespace)
+	// Get endpoint from config file for routing
+	vpnEndpoint := extractEndpointFromConfig(newConfigPath)
+	// Calculate subnet index from peer ID
+	subnetIndex := calculateSubnetIndexFromPeerID(peerID)
+	logger.Info("Recreating veth pair for namespace %s (peerID=%d, subnetIndex=%d, endpoint=%s)",
+		newNamespace, peerID, subnetIndex, vpnEndpoint)
+	if err := w.setupVethRoutingByID(newNamespace, peerID, subnetIndex, vpnEndpoint); err != nil {
+		logger.Error("Failed to setup veth routing: %v", err)
+		// Non-fatal - continue but log warning
 	}
 
 	// Step 4: Start WireGuard in new namespace with new interface name
@@ -174,6 +198,9 @@ func (w *WebSocketAgent) executeOverlayRename(
 			Error:   fmt.Sprintf("failed to start WireGuard in new namespace: %v", err),
 		}
 	}
+
+	// Step 4b: Add endpoint route AFTER WireGuard starts (wg-quick sets default route via WG)
+	_ = w.addEndpointRouteInNamespace(newNamespace, newInterfaceName)
 
 	// Step 5: Update overlay state
 	if w.overlayState != nil {
@@ -305,4 +332,74 @@ func fileContains(filePath, pattern string) bool {
 		return false
 	}
 	return strings.Contains(string(data), pattern)
+}
+
+// extractEndpointFromConfig reads the VPN endpoint from a WireGuard config file
+func extractEndpointFromConfig(configPath string) string {
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return ""
+	}
+
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "Endpoint") {
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) == 2 {
+				endpoint := strings.TrimSpace(parts[1])
+				// Extract just the IP (remove port)
+				if colonIdx := strings.LastIndex(endpoint, ":"); colonIdx != -1 {
+					return endpoint[:colonIdx]
+				}
+				return endpoint
+			}
+		}
+	}
+	return ""
+}
+
+// calculateSubnetIndexFromPeerID calculates the encoded subnet index from peer ID
+// This matches the gateway's calculation in overlay_namespace_manager.go
+func calculateSubnetIndexFromPeerID(peerID int) int {
+	uniqueIndex := peerID % 9984
+	thirdOctet := 100 + (uniqueIndex / 64)
+	fourthOctet := (uniqueIndex % 64) * 4
+	return thirdOctet*256 + fourthOctet
+}
+
+// updateConfigInterfaceRefs updates interface name references inside a WireGuard config file
+// This is needed because PostUp/PreDown commands reference the interface name
+func updateConfigInterfaceRefs(configPath, oldName, newName string) error {
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return fmt.Errorf("failed to read config: %w", err)
+	}
+
+	// Replace all occurrences of old interface name with new name
+	content := string(data)
+	updatedContent := strings.ReplaceAll(content, oldName, newName)
+
+	// Only write if content changed
+	if content == updatedContent {
+		logger.Info("No interface references to update in config")
+		return nil
+	}
+
+	// Write updated content back using sudo
+	tmpFile := configPath + ".tmp"
+	if err := os.WriteFile(tmpFile, []byte(updatedContent), 0600); err != nil {
+		return fmt.Errorf("failed to write temp file: %w", err)
+	}
+
+	// Move temp file to config path using sudo
+	cmd := execCommand("sudo", "mv", tmpFile, configPath)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		os.Remove(tmpFile)
+		return fmt.Errorf("failed to move config: %v (output: %s)", err, string(output))
+	}
+
+	logger.Info("Updated %d interface references in config", strings.Count(content, oldName))
+	return nil
 }

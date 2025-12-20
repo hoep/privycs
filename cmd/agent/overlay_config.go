@@ -90,25 +90,28 @@ func CalculateVethSubnetFromIndex(encodedIndex int) (string, string, string, str
 	return hostIP, nsIP, hostIPNoMask, subnetCIDR
 }
 
-// GetVethBasePrefix returns the base prefix for overlay veth subnets (e.g., "10.200.")
+// GetVethBasePrefix returns the base prefix for overlay veth subnets (e.g., "10.")
 // Used for filtering in route discovery
+// Note: Our veth subnets span 10.100.x.x to 10.255.x.x, so we use "10." as prefix
 func GetVethBasePrefix() string {
 	overlayNetConfig.mutex.RLock()
 	baseSubnet := overlayNetConfig.VethBaseSubnet
 	overlayNetConfig.mutex.RUnlock()
 
-	// Parse base subnet to extract prefix
+	// Parse base subnet to extract first octet only
+	// Our subnets span 10.100.x.x to 10.255.x.x so we match on first octet
 	baseIP, _, err := net.ParseCIDR(baseSubnet)
 	if err != nil {
-		return "10.200."
+		return "10."
 	}
 
 	baseOctets := baseIP.To4()
 	if baseOctets == nil {
-		return "10.200."
+		return "10."
 	}
 
-	return fmt.Sprintf("%d.%d.", baseOctets[0], baseOctets[1])
+	// Return only first octet prefix since our subnets span multiple /16 ranges
+	return fmt.Sprintf("%d.", baseOctets[0])
 }
 
 // IsOverlayVethSubnet checks if a CIDR is part of the overlay veth infrastructure

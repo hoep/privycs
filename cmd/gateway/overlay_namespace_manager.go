@@ -282,8 +282,28 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 		decryptedPrivateKey = sql.NullString{String: decrypted, Valid: true}
 	}
 
-	// Step 4: Generate WireGuard config content with decrypted key
-	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, presharedKey, keepalive)
+	// Step 3b: Decrypt preshared key before generating config
+	var decryptedPresharedKey sql.NullString
+	if presharedKey.Valid && presharedKey.String != "" {
+		// Try to decrypt with Agent Key first (for keys encrypted by Agent Monitor)
+		decrypted, err := m.gateway.agentKeyManager.DecryptWithAgentKey(agentID, presharedKey.String)
+		if err != nil {
+			// Fallback: try Gateway Master Key (for imported keys)
+			decrypted, err = m.gateway.agentKeyManager.decryptKey(presharedKey.String)
+			if err != nil {
+				// Not fatal - just log and continue without preshared key
+				logger.Error("Failed to decrypt preshared key: %v", err)
+				decryptedPresharedKey = sql.NullString{Valid: false}
+			} else {
+				decryptedPresharedKey = sql.NullString{String: decrypted, Valid: true}
+			}
+		} else {
+			decryptedPresharedKey = sql.NullString{String: decrypted, Valid: true}
+		}
+	}
+
+	// Step 4: Generate WireGuard config content with decrypted keys
+	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, decryptedPresharedKey, keepalive)
 
 	// Step 5: Start WireGuard via agent
 	if err := m.StartWireGuardViaAgent(ctx, agentID, peerNameStr, configContent); err != nil {

@@ -254,10 +254,36 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		updateData.PeerType = "other"
 	}
 
-	// Peers do NOT have wg_interface_ip - always set to NULL
-	// All peer IPs are stored in allowed_ips only
+	// Get current peer_type and wg_interface_ip from database
+	// vpn_exit peers MUST preserve wg_interface_ip (tunnel address for VPN config)
+	var currentPeerType string
+	var existingWgInterfaceIP sql.NullString
+	err = db.QueryRow(`SELECT peer_type, wg_interface_ip FROM wireguard_peers WHERE id = $1`, peerID).
+		Scan(&currentPeerType, &existingWgInterfaceIP)
+	if err != nil {
+		log.Printf("Failed to get current peer data for %d: %v", peerID, err)
+		http.Error(w, "Peer not found", http.StatusNotFound)
+		return
+	}
+
+	// Determine effective peer_type (use new if provided, else keep existing)
+	effectivePeerType := currentPeerType
+	if updateData.PeerType != "" {
+		effectivePeerType = updateData.PeerType
+	}
+
+	// Handle wg_interface_ip based on peer type:
+	// - vpn_exit peers: PRESERVE existing wg_interface_ip (critical for VPN tunnel)
+	// - Regular peers: set to NULL (IPs stored in allowed_ips only)
 	var combinedWgInterfaceIP *string
-	combinedWgInterfaceIP = nil
+	if effectivePeerType == "vpn_exit" {
+		// Preserve existing wg_interface_ip for vpn_exit peers
+		if existingWgInterfaceIP.Valid && existingWgInterfaceIP.String != "" {
+			combinedWgInterfaceIP = &existingWgInterfaceIP.String
+		}
+	} else {
+		combinedWgInterfaceIP = nil
+	}
 
 	// Update allowed_ips to include both IPv4 and IPv6
 	// Build allowed_ips from WgInterfaceIP and WgInterfaceIPv6 fields
