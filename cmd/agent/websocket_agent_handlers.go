@@ -10,7 +10,9 @@ import (
 
 // handleAuth handles authentication response
 func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
-	authenticated, _ := msg.Data["authenticated"].(bool)
+	logger.Debug("handleAuth called - msg.Data: %+v", msg.Data)
+	authenticated, ok := msg.Data["authenticated"].(bool)
+	logger.Debug("handleAuth - authenticated=%v, type_assert_ok=%v", authenticated, ok)
 
 	w.mutex.Lock()
 	w.authenticated = authenticated

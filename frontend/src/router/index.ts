@@ -558,6 +558,12 @@ const routes: RouteRecordRaw[] = [
             component: () => import('@/views/settings/ThreatIntelSettings.vue'),
             meta: { requiresAuth: true, title: 'Threat Intelligence' }
           },
+          {
+            path: 'maintenance',
+            name: 'settings-maintenance',
+            component: () => import('@/views/settings/DatabaseMaintenance.vue'),
+            meta: { requiresAuth: true, title: 'Database Maintenance' }
+          },
         ]
       }
     ]

@@ -165,44 +165,44 @@
 
       <!-- View Toggle Bar -->
       <div class="flex items-center justify-between mb-6">
-        <div class="flex items-center space-x-2">
+        <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle -->
-          <nav class="flex space-x-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-1" aria-label="View toggle">
+          <nav class="flex space-x-1" aria-label="View toggle">
             <button
               @click="clientsView = 'table'"
               :class="[
                 clientsView === 'table'
-                  ? 'bg-white dark:bg-gray-600 shadow-sm'
-                  : 'hover:bg-gray-200 dark:hover:bg-gray-600',
-                'p-2 rounded-md transition-colors'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
               ]"
               title="Table View"
             >
-              <TableCellsIcon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+              <TableCellsIcon class="h-5 w-5" />
             </button>
             <button
               @click="clientsView = 'cards'"
               :class="[
                 clientsView === 'cards'
-                  ? 'bg-white dark:bg-gray-600 shadow-sm'
-                  : 'hover:bg-gray-200 dark:hover:bg-gray-600',
-                'p-2 rounded-md transition-colors'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
               ]"
               title="Card View"
             >
-              <Squares2X2Icon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+              <Squares2X2Icon class="h-5 w-5" />
             </button>
             <button
               @click="clientsView = 'geo'"
               :class="[
                 clientsView === 'geo'
-                  ? 'bg-white dark:bg-gray-600 shadow-sm'
-                  : 'hover:bg-gray-200 dark:hover:bg-gray-600',
-                'p-2 rounded-md transition-colors'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
               ]"
               title="Geo View"
             >
-              <GlobeAltIcon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+              <GlobeAltIcon class="h-5 w-5" />
             </button>
           </nav>
         </div>
@@ -683,46 +683,46 @@
         <!-- View Toggle for Exit Points -->
         <div class="flex items-center justify-between mb-6">
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Exit Points</h3>
-          <div class="flex items-center space-x-4">
+          <div class="flex items-center space-x-2 flex-wrap gap-2">
             <!-- View Toggle -->
-            <div class="flex items-center bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+            <nav class="flex space-x-1" aria-label="View toggle">
               <button
                 @click="exitPointsView = 'table'"
                 :class="[
                   exitPointsView === 'table'
-                    ? 'bg-white dark:bg-gray-600 shadow-sm'
-                    : 'hover:bg-gray-200 dark:hover:bg-gray-600',
-                  'p-2 rounded-md transition-colors'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Table view"
+                title="Table View"
               >
-                <TableCellsIcon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+                <TableCellsIcon class="h-5 w-5" />
               </button>
               <button
                 @click="exitPointsView = 'cards'"
                 :class="[
                   exitPointsView === 'cards'
-                    ? 'bg-white dark:bg-gray-600 shadow-sm'
-                    : 'hover:bg-gray-200 dark:hover:bg-gray-600',
-                  'p-2 rounded-md transition-colors'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Card view"
+                title="Card View"
               >
-                <Squares2X2Icon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+                <Squares2X2Icon class="h-5 w-5" />
               </button>
               <button
                 @click="exitPointsView = 'geo'"
                 :class="[
                   exitPointsView === 'geo'
-                    ? 'bg-white dark:bg-gray-600 shadow-sm'
-                    : 'hover:bg-gray-200 dark:hover:bg-gray-600',
-                  'p-2 rounded-md transition-colors'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
                 ]"
-                title="Geo view"
+                title="Geo View"
               >
-                <GlobeAltIcon class="h-5 w-5 text-gray-600 dark:text-gray-300" />
+                <GlobeAltIcon class="h-5 w-5" />
               </button>
-            </div>
+            </nav>
             <!-- Refresh -->
             <button
               @click="loadExitPoints"

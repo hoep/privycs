@@ -31,7 +31,7 @@ type GeoGraphNode struct {
 	InterfaceRole string  `json:"interface_role,omitempty"` // For interface/peer nodes
 	PeerType      string  `json:"peer_type,omitempty"`      // "client", "router"
 	IsConnected   bool    `json:"is_connected,omitempty"`   // For peer nodes
-	HealthStatus  string  `json:"health_status,omitempty"`  // For peer nodes - "healthy", "unhealthy", "unknown"
+	HealthStatus  string  `json:"health_status,omitempty"`  // For peer nodes - "healthy", "unhealthy", "offline"
 	LatencyMs     float64 `json:"latency_ms,omitempty"`     // For peer nodes - latency in milliseconds
 	SymbolSize    int     `json:"symbolSize"`
 	Category      int     `json:"category"` // Index in categories array

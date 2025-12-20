@@ -186,12 +186,20 @@ type OverlayEndpointHistoryEntry struct {
 	EventSummary  string     `json:"event_summary,omitempty"`
 }
 
+// HistoryStats contains aggregated counts for each event type
+type HistoryStats struct {
+	HealthChanges     int `json:"health_changes"`
+	ClientReroutes    int `json:"client_reroutes"`
+	ClientAssignments int `json:"client_assignments"`
+}
+
 // OverlayEndpointHistoryResponse represents the API response
 type OverlayEndpointHistoryResponse struct {
 	History    []OverlayEndpointHistoryEntry `json:"history"`
 	TotalCount int                           `json:"total_count"`
 	Limit      int                           `json:"limit"`
 	Offset     int                           `json:"offset"`
+	Stats      *HistoryStats                 `json:"stats,omitempty"`
 }
 
 // HandleGetOverlayEndpointHistory retrieves unified endpoint history from new table
@@ -316,11 +324,32 @@ func (h *OverlayHistoryAPIHandler) HandleGetOverlayEndpointHistory(w http.Respon
 		entries = append(entries, entry)
 	}
 
+	// Query stats for all event types within the time range (not filtered by eventType)
+	statsWhereClause := "WHERE created_at > NOW() - INTERVAL '" + strconv.Itoa(hours) + " hours'"
+	statsQuery := `
+		SELECT
+			COALESCE(SUM(CASE WHEN event_type = 'health_change' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN event_type = 'client_reroute' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN event_type = 'client_assignment' THEN 1 ELSE 0 END), 0)
+		FROM overlay_endpoint_history
+	` + statsWhereClause
+
+	var stats HistoryStats
+	if err := h.db.QueryRowContext(ctx, statsQuery).Scan(
+		&stats.HealthChanges,
+		&stats.ClientReroutes,
+		&stats.ClientAssignments,
+	); err != nil {
+		logger.Error("Query history stats failed: %v", err)
+		// Continue with empty stats on error
+	}
+
 	response := OverlayEndpointHistoryResponse{
 		History:    entries,
 		TotalCount: totalCount,
 		Limit:      limit,
 		Offset:     offset,
+		Stats:      &stats,
 	}
 
 	h.respondJSON(w, response, http.StatusOK)

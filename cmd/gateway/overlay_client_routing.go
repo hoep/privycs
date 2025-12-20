@@ -219,7 +219,7 @@ func (m *OverlayClientRoutingManager) selectLowestLatencyExit(
 		WHERE i.id = $1
 		  AND i.interface_role = 'overlay_providers'
 		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
+		  AND p.health_status = 'healthy'
 		  AND p.latency_ms IS NOT NULL
 		ORDER BY p.latency_ms ASC
 		LIMIT 1
@@ -622,7 +622,7 @@ func (m *OverlayClientRoutingManager) GetAvailableExits(
 		LEFT JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
 		WHERE i.id = $1
 		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
+		  AND p.health_status = 'healthy'
 		ORDER BY r.region_code, p.latency_ms ASC NULLS LAST
 	`, providerInterfaceID)
 
@@ -671,7 +671,7 @@ func (m *OverlayClientRoutingManager) GetAvailableRegions(
 		LEFT JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE (i.id = $1 OR i.id IS NULL)
 		  AND (p.is_connected = true OR p.id IS NULL)
-		  AND (p.health_status IN ('healthy', 'unknown') OR p.id IS NULL)
+		  AND (p.health_status = 'healthy' OR p.id IS NULL)
 		GROUP BY r.region_code, r.region_name
 		ORDER BY r.region_name
 	`, providerInterfaceID)

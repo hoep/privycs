@@ -123,7 +123,7 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 
 		// Map agent status to health_status
 		// Agent sends: active, inactive, partial, error, disconnected, stopping, starting
-		// DB stores: healthy, unhealthy, unknown
+		// DB stores: healthy, unhealthy, offline
 		healthStatus := "unhealthy"
 		isConnected := false
 		if status == "active" {
@@ -154,7 +154,7 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 
 		// Get current health status for comparison
 		var oldHealthStatus string
-		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1`, dbPeerID).Scan(&oldHealthStatus)
+		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'offline') FROM wireguard_peers WHERE id = $1`, dbPeerID).Scan(&oldHealthStatus)
 
 		// Update peer health status
 		_, err = db.ExecContext(ctx, `

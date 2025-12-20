@@ -1207,6 +1207,16 @@
         <div v-else-if="exitPointsViewMode === 'history'" class="mt-8 pb-12">
           <!-- History Filters -->
           <div class="mb-6 flex flex-col sm:flex-row sm:items-center gap-4">
+            <!-- Active Filter Badge -->
+            <div v-if="historyFilters.eventType" class="flex items-center gap-2">
+              <span class="inline-flex items-center gap-x-1.5 rounded-full px-3 py-1.5 text-sm font-medium bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300">
+                <span>Filtered: {{ historyEventTypeLabels[historyFilters.eventType] }}</span>
+                <button @click="filterByEventType(historyFilters.eventType)" class="hover:text-primary-900 dark:hover:text-primary-100">
+                  <XMarkIcon class="h-4 w-4" />
+                </button>
+              </span>
+            </div>
+
             <!-- Event Type Filter - Headless UI Dropdown -->
             <Menu as="div" class="relative inline-block">
               <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -1286,41 +1296,64 @@
             </button>
           </div>
 
-          <!-- Stats Cards -->
+          <!-- Stats Cards - Clickable to filter table -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+            <!-- Health Changes Card -->
+            <button
+              @click="filterByEventType('health_change')"
+              class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 text-left transition-all hover:shadow-md hover:border-green-300 dark:hover:border-green-600 cursor-pointer group"
+              :class="{ 'ring-2 ring-green-500 border-green-500': historyFilters.eventType === 'health_change' }"
+              title="Exit-Point Status Changes (healthy/unhealthy/offline)"
+            >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <HeartIcon class="h-8 w-8 text-green-500" />
+                  <HeartIcon class="h-8 w-8 text-green-500 group-hover:scale-110 transition-transform" />
                 </div>
                 <div class="ml-4">
                   <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Health Changes</p>
                   <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.healthChanges }}</p>
+                  <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Click to filter</p>
                 </div>
               </div>
-            </div>
-            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+            </button>
+
+            <!-- Client Reroutes Card -->
+            <button
+              @click="filterByEventType('client_reroute')"
+              class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 text-left transition-all hover:shadow-md hover:border-blue-300 dark:hover:border-blue-600 cursor-pointer group"
+              :class="{ 'ring-2 ring-blue-500 border-blue-500': historyFilters.eventType === 'client_reroute' }"
+              title="Clients rerouted to different exit (when old exit became unhealthy)"
+            >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <ArrowPathRoundedSquareIcon class="h-8 w-8 text-blue-500" />
+                  <ArrowPathRoundedSquareIcon class="h-8 w-8 text-blue-500 group-hover:scale-110 transition-transform" />
                 </div>
                 <div class="ml-4">
                   <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Client Reroutes</p>
                   <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.reroutes }}</p>
+                  <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Click to filter</p>
                 </div>
               </div>
-            </div>
-            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+            </button>
+
+            <!-- Client Assignments Card -->
+            <button
+              @click="filterByEventType('client_assignment')"
+              class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 text-left transition-all hover:shadow-md hover:border-purple-300 dark:hover:border-purple-600 cursor-pointer group"
+              :class="{ 'ring-2 ring-purple-500 border-purple-500': historyFilters.eventType === 'client_assignment' }"
+              title="First-time client assignments to an exit point"
+            >
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <UserGroupIcon class="h-8 w-8 text-purple-500" />
+                  <UserGroupIcon class="h-8 w-8 text-purple-500 group-hover:scale-110 transition-transform" />
                 </div>
                 <div class="ml-4">
-                  <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Assignments</p>
+                  <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Initial Assignments</p>
                   <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.assignments }}</p>
+                  <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Click to filter</p>
                 </div>
               </div>
-            </div>
+            </button>
           </div>
 
           <!-- Loading State -->
@@ -1357,52 +1390,52 @@
                 <thead class="bg-gray-50 dark:bg-gray-900/50">
                   <tr>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('created_at')" class="group inline-flex">
+                      <button @click="sortHistoryBy('created_at')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
                         Timestamp
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                          <ChevronDownIcon v-if="historySortColumn === 'created_at' && historySortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="historySortColumn === 'created_at' && historySortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                          <ChevronDownIcon v-if="historySortColumn === 'created_at' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'created_at' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('event_type')" class="group inline-flex">
+                      <button @click="sortHistoryBy('event_type')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
                         Event Type
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                          <ChevronDownIcon v-if="historySortColumn === 'event_type' && historySortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="historySortColumn === 'event_type' && historySortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                          <ChevronDownIcon v-if="historySortColumn === 'event_type' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'event_type' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('exit_country')" class="group inline-flex">
+                      <button @click="sortHistoryBy('exit_country')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
                         Summary
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                          <ChevronDownIcon v-if="historySortColumn === 'exit_country' && historySortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="historySortColumn === 'exit_country' && historySortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                          <ChevronDownIcon v-if="historySortColumn === 'exit_country' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'exit_country' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('trigger_reason')" class="group inline-flex">
+                      <button @click="sortHistoryBy('trigger_reason')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
                         Trigger
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                          <ChevronDownIcon v-if="historySortColumn === 'trigger_reason' && historySortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="historySortColumn === 'trigger_reason' && historySortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                          <ChevronDownIcon v-if="historySortColumn === 'trigger_reason' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'trigger_reason' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('latency_ms')" class="group inline-flex">
+                      <button @click="sortHistoryBy('latency_ms')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
                         Latency
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                          <ChevronDownIcon v-if="historySortColumn === 'latency_ms' && historySortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="historySortColumn === 'latency_ms' && historySortOrder === 'asc'" class="h-5 w-5" />
-                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                          <ChevronDownIcon v-if="historySortColumn === 'latency_ms' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'latency_ms' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
@@ -2448,7 +2481,8 @@ import {
   ArrowPathRoundedSquareIcon,
   UserGroupIcon,
   BoltIcon,
-  SparklesIcon
+  SparklesIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -2600,6 +2634,8 @@ const historyError = ref('')
 const historyTotalCount = ref(0)
 const historyCurrentPage = ref(1)
 const historyPageSize = ref(50)
+// Stats from API - represents totals across ALL data for the time range, not just current page
+const historyStatsFromApi = ref<{ health_changes: number; client_reroutes: number; client_assignments: number } | null>(null)
 
 const historyFilters = ref({
   eventType: '',
@@ -3247,11 +3283,28 @@ const loadEndpointHistory = async () => {
     const response = await overlayApi.getEndpointHistory(params)
     historyData.value = response.history || []
     historyTotalCount.value = response.total_count || 0
+    // Store stats from API response for accurate totals across all pages
+    if (response.stats) {
+      historyStatsFromApi.value = response.stats
+    }
   } catch (err: any) {
     historyError.value = err.message || 'Failed to load history'
   } finally {
     historyLoading.value = false
   }
+}
+
+// Filter history by event type (called when clicking stat cards)
+const filterByEventType = (eventType: string) => {
+  // Toggle filter: if already selected, clear it to show all
+  if (historyFilters.value.eventType === eventType) {
+    historyFilters.value.eventType = ''
+  } else {
+    historyFilters.value.eventType = eventType
+  }
+  // Reset to first page when filtering
+  historyCurrentPage.value = 1
+  loadEndpointHistory()
 }
 
 const historyPreviousPage = () => {
@@ -3269,6 +3322,15 @@ const historyNextPage = () => {
 }
 
 const historyStats = computed(() => {
+  // Use API stats when available (accurate totals for the entire time range)
+  if (historyStatsFromApi.value) {
+    return {
+      healthChanges: historyStatsFromApi.value.health_changes,
+      reroutes: historyStatsFromApi.value.client_reroutes,
+      assignments: historyStatsFromApi.value.client_assignments
+    }
+  }
+  // Fallback to counting current page data (less accurate but works as backup)
   const healthChanges = historyData.value.filter(e => e.event_type === 'health_change').length
   const reroutes = historyData.value.filter(e => e.event_type === 'client_reroute').length
   const assignments = historyData.value.filter(e => e.event_type === 'client_assignment').length

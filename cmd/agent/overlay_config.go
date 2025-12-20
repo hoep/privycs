@@ -43,37 +43,49 @@ func GetOverlayNetworkConfig() (string, int) {
 
 // CalculateVethSubnet calculates the veth subnet IPs for a given peer ID
 // Returns: hostIP (with mask), nsIP (with mask), hostIPNoMask, subnetCIDR
+// DEPRECATED: Use CalculateVethSubnetFromIndex for new code
 func CalculateVethSubnet(peerID int) (string, string, string, string) {
+	// For backwards compatibility, calculate index from peerID using new formula
+	// This matches the gateway's calculation: thirdOctet * 256 + fourthOctet
+	// Use modulo 9984 to wrap around (156 * 64 = 9984 unique subnets)
+	uniqueIndex := peerID % 9984
+	thirdOctet := 100 + (uniqueIndex / 64)
+	fourthOctet := (uniqueIndex % 64) * 4
+	encodedIndex := thirdOctet*256 + fourthOctet
+	return CalculateVethSubnetFromIndex(encodedIndex)
+}
+
+// CalculateVethSubnetFromIndex calculates veth subnet IPs from an encoded subnet index
+// The index is encoded as: thirdOctet * 256 + fourthOctet
+// Returns: hostIP (with mask), nsIP (with mask), hostIPNoMask, subnetCIDR
+func CalculateVethSubnetFromIndex(encodedIndex int) (string, string, string, string) {
 	overlayNetConfig.mutex.RLock()
-	baseSubnet := overlayNetConfig.VethBaseSubnet
 	prefixLength := overlayNetConfig.VethPrefixLength
 	overlayNetConfig.mutex.RUnlock()
 
-	// Parse base subnet to extract network portion
-	// e.g., "10.200.0.0/16" -> base octets are 10.200
-	baseIP, _, err := net.ParseCIDR(baseSubnet)
-	if err != nil {
-		// Fallback to default if parsing fails
-		baseIP = net.ParseIP("10.200.0.0")
-	}
+	// Decode the subnet index
+	// Format: 10.thirdOctet.fourthOctet.{1,2}/30
+	// encodedIndex = thirdOctet * 256 + fourthOctet
+	thirdOctet := encodedIndex / 256
+	fourthOctet := encodedIndex % 256
 
-	// Get the base octets (first two octets for a /16)
-	baseOctets := baseIP.To4()
-	if baseOctets == nil {
-		baseOctets = net.ParseIP("10.200.0.0").To4()
+	// Ensure valid range
+	if thirdOctet < 100 {
+		thirdOctet = 100
 	}
-
-	// Calculate subnet index based on peer ID
-	// For /30 subnets within a /16, we have 16384 possible subnets
-	// subnetIndex determines the third octet and fourth octet base
-	subnetIndex := (peerID % 250) + 1
+	if thirdOctet > 255 {
+		thirdOctet = 255
+	}
+	// Ensure fourthOctet is aligned to /30 (multiples of 4)
+	fourthOctet = (fourthOctet / 4) * 4
 
 	// Build the veth IPs
-	// Format: baseOctet1.baseOctet2.subnetIndex.{1,2}/prefixLength
-	hostIP := fmt.Sprintf("%d.%d.%d.1/%d", baseOctets[0], baseOctets[1], subnetIndex, prefixLength)
-	nsIP := fmt.Sprintf("%d.%d.%d.2/%d", baseOctets[0], baseOctets[1], subnetIndex, prefixLength)
-	hostIPNoMask := fmt.Sprintf("%d.%d.%d.1", baseOctets[0], baseOctets[1], subnetIndex)
-	subnetCIDR := fmt.Sprintf("%d.%d.%d.0/%d", baseOctets[0], baseOctets[1], subnetIndex, prefixLength)
+	// Format: 10.thirdOctet.fourthOctet.{0,1,2,3}/prefixLength
+	// For /30: .0 = network, .1 = host, .2 = namespace, .3 = broadcast
+	hostIP := fmt.Sprintf("10.%d.%d.1/%d", thirdOctet, fourthOctet, prefixLength)
+	nsIP := fmt.Sprintf("10.%d.%d.2/%d", thirdOctet, fourthOctet, prefixLength)
+	hostIPNoMask := fmt.Sprintf("10.%d.%d.1", thirdOctet, fourthOctet)
+	subnetCIDR := fmt.Sprintf("10.%d.%d.0/%d", thirdOctet, fourthOctet, prefixLength)
 
 	return hostIP, nsIP, hostIPNoMask, subnetCIDR
 }

@@ -303,7 +303,7 @@ func (h *OverlayNamespaceAPIHandler) HandleGetNamespaceStatus(w http.ResponseWri
 	var peerID, interfaceID int
 	var peerName, healthStatus string
 	err := h.getDB().QueryRowContext(r.Context(), `
-		SELECT p.id, p.interface_id, p.peer_name, COALESCE(p.health_status, 'unknown')
+		SELECT p.id, p.interface_id, p.peer_name, COALESCE(p.health_status, 'offline')
 		FROM wireguard_peers p
 		WHERE p.network_namespace = $1
 	`, namespace).Scan(&peerID, &interfaceID, &peerName, &healthStatus)

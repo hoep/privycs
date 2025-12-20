@@ -370,4 +370,29 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleInstallPgRepack))))).Methods("POST", "OPTIONS")
+
+	// Scheduled maintenance configuration
+	router.HandleFunc("/api/v1/maintenance/db/scheduled",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleGetScheduledConfig))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/scheduled",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleUpdateScheduledConfig))))).Methods("POST", "PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/db/scheduled/run",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleRunScheduledNow))))).Methods("POST", "OPTIONS")
+
+	// Initialize scheduled maintenance worker (starts automatically if enabled)
+	worker := GetScheduledMaintenanceWorker(g.dbManager.GetDB())
+	if worker.GetConfig().Enabled {
+		worker.Start()
+	}
 }

@@ -61,7 +61,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			COALESCE(tm.rx_bytes, 0) as transfer_rx,
 			COALESCE(tm.tx_bytes, 0) as transfer_tx,
 			COALESCE(p.latency_ms, 0) as latency_ms,
-			COALESCE(p.health_status, 'unknown') as health_status
+			COALESCE(p.health_status, 'offline') as health_status
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (

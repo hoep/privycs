@@ -194,6 +194,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	var dns sql.NullString
 	var mtu sql.NullInt64
 	var peerPublicKey, peerEndpoint sql.NullString
+	var presharedKey sql.NullString
 	var keepalive sql.NullInt64
 	err := db.QueryRowContext(ctx, `
 		SELECT
@@ -207,6 +208,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 			i.mtu,
 			p.public_key,
 			p.endpoint,
+			p.preshared_key_encrypted,
 			COALESCE(p.persistent_keepalive, 25)
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
@@ -214,7 +216,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	`, peerID, interfaceID).Scan(
 		&peerName, &endpoint, &countryCode,
 		&privateKey, &wgInterfaceIP, &allowedIPs, &dns, &mtu,
-		&peerPublicKey, &peerEndpoint, &keepalive,
+		&peerPublicKey, &peerEndpoint, &presharedKey, &keepalive,
 	)
 
 	if err != nil {
@@ -246,7 +248,18 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	}
 
 	// Step 2: Setup veth routing via agent
-	subnetIndex := peerID % 256 // Use peer ID for unique subnet
+	// Calculate unique subnet using both third and fourth octets
+	// Format: 10.ThirdOctet.FourthOctet.0/30
+	// We use peerID to index into 156 * 64 = 9,984 unique /30 subnets
+	// Third octet: 100-255 (156 values)
+	// Fourth octet: 0,4,8,...,252 (64 values per /24)
+	// peerID maps to: (peerID % 9984) -> thirdOffset + fourthOffset
+	uniqueIndex := peerID % 9984 // Wrap around for large peer IDs
+	subnetThirdOctet := 100 + (uniqueIndex / 64)
+	subnetFourthOctet := (uniqueIndex % 64) * 4
+	// Combine into single index for agent (agent will decode)
+	// Encoding: thirdOctet * 256 + fourthOctet
+	subnetIndex := subnetThirdOctet*256 + subnetFourthOctet
 	if endpointStr != "" {
 		if err := m.SetupRoutingViaAgent(ctx, agentID, peerNameStr, peerID, subnetIndex, endpointStr); err != nil {
 			logger.Error("Failed to setup veth routing: %v", err)
@@ -270,7 +283,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	}
 
 	// Step 4: Generate WireGuard config content with decrypted key
-	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, keepalive)
+	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, presharedKey, keepalive)
 
 	// Step 5: Start WireGuard via agent
 	if err := m.StartWireGuardViaAgent(ctx, agentID, peerNameStr, configContent); err != nil {
@@ -294,7 +307,7 @@ func (m *OverlayNamespaceManager) generateWireGuardConfigContent(
 	peerName string,
 	privateKey, wgInterfaceIP, allowedIPs, dns sql.NullString,
 	mtu sql.NullInt64,
-	peerPublicKey, peerEndpoint sql.NullString,
+	peerPublicKey, peerEndpoint, presharedKey sql.NullString,
 	keepalive sql.NullInt64,
 ) string {
 	var sb strings.Builder
@@ -356,6 +369,11 @@ func (m *OverlayNamespaceManager) generateWireGuardConfigContent(
 	} else {
 		// Fallback: full tunnel
 		sb.WriteString("AllowedIPs = 0.0.0.0/0, ::/0\n")
+	}
+
+	// PresharedKey for additional security (if configured)
+	if presharedKey.Valid && presharedKey.String != "" {
+		sb.WriteString(fmt.Sprintf("PresharedKey = %s\n", presharedKey.String))
 	}
 
 	if keepalive.Valid && keepalive.Int64 > 0 {
@@ -546,7 +564,7 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 
 		// Get current health status before update
 		var oldStatus string
-		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'unknown') FROM wireguard_peers WHERE id = $1`, peer.ID).Scan(&oldStatus)
+		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'offline') FROM wireguard_peers WHERE id = $1`, peer.ID).Scan(&oldStatus)
 
 		// Determine new status
 		isConnected := status.InterfaceUp

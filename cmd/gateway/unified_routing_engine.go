@@ -435,7 +435,7 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 		WHERE i.agent_id = $1
 		  AND i.interface_role = 'overlay_providers'
 		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
+		  AND p.health_status = 'healthy'
 		  AND p.latency_ms IS NOT NULL
 		  AND p.latency_ms > 0
 		ORDER BY p.latency_ms ASC
@@ -497,7 +497,7 @@ func (e *UnifiedRoutingEngine) getHealthyOpenVPNExits(ctx context.Context, agent
 		WHERE p.agent_id = $1
 		  AND e.is_active = true
 		  AND e.is_enabled = true
-		  AND e.health_status IN ('healthy', 'degraded', 'unknown')
+		  AND e.health_status IN ('healthy', 'degraded')
 		ORDER BY e.latency_ms ASC NULLS LAST
 	`, agentID)
 
@@ -721,7 +721,7 @@ func (e *UnifiedRoutingEngine) getWireGuardExitsInRegion(ctx context.Context, ag
 		  AND i.interface_role = 'overlay_providers'
 		  AND r.region_code = $2
 		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
+		  AND p.health_status = 'healthy'
 		ORDER BY p.latency_ms ASC NULLS LAST
 	`, agentID, regionCode)
 
@@ -782,7 +782,7 @@ func (e *UnifiedRoutingEngine) getOpenVPNExitsInRegion(ctx context.Context, agen
 		  AND r.region_code = $2
 		  AND e.is_active = true
 		  AND e.is_enabled = true
-		  AND e.health_status IN ('healthy', 'degraded', 'unknown')
+		  AND e.health_status IN ('healthy', 'degraded')
 		ORDER BY e.latency_ms ASC NULLS LAST
 	`, agentID, regionCode)
 

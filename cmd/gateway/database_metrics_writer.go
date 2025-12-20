@@ -700,7 +700,7 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	// Calculate connection status from handshake
 	var isConnected bool
 	var lastHandshake *time.Time
-	var healthStatus string = "unknown"
+	var healthStatus string = "offline"
 	var latencyMs *float64
 
 	// Try to get last_handshake as time.Time first (from cache-based metrics)
@@ -756,14 +756,14 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	var previousHealthStatus string
 	var peerID int
 	checkQuery := `
-		SELECT id, COALESCE(health_status, 'unknown')
+		SELECT id, COALESCE(health_status, 'offline')
 		FROM wireguard_peers
 		WHERE peer_name = $1 AND network_namespace IS NOT NULL
 	`
 	err := dmw.connectionPool.GetDB().QueryRow(checkQuery, peerName).Scan(&peerID, &previousHealthStatus)
 	if err != nil {
 		// Peer not found - this is OK for new peers
-		previousHealthStatus = "unknown"
+		previousHealthStatus = "offline"
 	}
 
 	// Update the overlay peer in wireguard_peers table by peer_name

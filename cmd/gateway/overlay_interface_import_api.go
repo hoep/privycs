@@ -272,16 +272,18 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 	peerName := fmt.Sprintf("%s @ %s", strings.ToUpper(countryCode), peer.Endpoint)
 
 	// Create peer first to get ID for namespace name
+	// Include preshared_key_encrypted if present in the config
 	err = db.QueryRowContext(ctx, `
 		INSERT INTO wireguard_peers (
 			interface_id, public_key, peer_name, endpoint,
 			wg_interface_ip, allowed_ips, persistent_keepalive, is_active,
-			peer_type, in_config_file, country_code
+			peer_type, in_config_file, country_code, preshared_key_encrypted
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, true, 'overlay', true, $8
+			$1, $2, $3, $4, $5, $6, $7, true, 'overlay', true, $8, $9
 		) RETURNING id
 	`, interfaceID, peer.PublicKey, peerName, peer.Endpoint,
-		interfaceAddress, allowedIPs, peer.PersistentKeepalive, countryCode).Scan(&peerID)
+		interfaceAddress, allowedIPs, peer.PersistentKeepalive, countryCode,
+		nullIfEmpty(peer.PresharedKey)).Scan(&peerID)
 
 	if err != nil {
 		return 0, false, false, fmt.Errorf("create peer failed: %w", err)
@@ -303,6 +305,15 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 	logger.Info("Created new peer: peer_id=%d, interface_id=%d, country=%s, namespace=%s",
 		peerID, interfaceID, countryCode, namespaceName)
 	return peerID, true, false, nil
+}
+
+// nullIfEmpty returns nil if the string is empty, otherwise returns the string pointer
+// Used for nullable database columns like preshared_key_encrypted
+func nullIfEmpty(s string) interface{} {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // getInterfaceName generates simple interface name (single interface for all peers)

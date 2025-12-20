@@ -222,9 +222,16 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	veth0 := fmt.Sprintf("v0-%d", peerID)
 	veth1 := fmt.Sprintf("v1-%d", peerID)
 
-	// Use configurable subnet for veth pairs
-	// CalculateVethSubnet returns: hostIPWithMask, nsIPWithMask, hostIPNoMask, subnetCIDR
-	hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet := CalculateVethSubnet(peerID)
+	// Use the encoded subnet index from gateway for unique subnet calculation
+	// If subnetIndex is 0 or too small, calculate from peerID (backwards compatibility)
+	var hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet string
+	if subnetIndex >= 25600 { // Encoded index: 100*256 = 25600 is minimum valid value
+		// Use new encoded index format from gateway
+		hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet = CalculateVethSubnetFromIndex(subnetIndex)
+	} else {
+		// Fallback: calculate from peerID for backwards compatibility
+		hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet = CalculateVethSubnet(peerID)
+	}
 	// Extract IPs without mask for route commands
 	nsIPNoMask := strings.Split(nsIPWithMask, "/")[0]
 

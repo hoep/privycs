@@ -326,7 +326,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeactivateProviderPeer(w http.Res
 
 	// Update health status
 	_, _ = db.Exec(`
-		UPDATE wireguard_peers SET health_status = 'unknown', last_health_check = NOW() WHERE id = $1
+		UPDATE wireguard_peers SET health_status = 'offline', last_health_check = NOW() WHERE id = $1
 	`, peerID)
 
 	response := map[string]interface{}{
@@ -748,7 +748,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleHealthCheckProviderPeer(w http.Re
 	}
 
 	// Return current health status from database
-	healthStatus := "unknown"
+	healthStatus := "offline"
 	if currentHealthStatus.Valid {
 		healthStatus = currentHealthStatus.String
 	}
