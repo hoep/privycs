@@ -109,9 +109,11 @@ func (m *OverlayNamespaceManager) SetupRoutingViaAgent(ctx context.Context, agen
 }
 
 // StartWireGuardViaAgent starts WireGuard in namespace via agent
-func (m *OverlayNamespaceManager) StartWireGuardViaAgent(ctx context.Context, agentID, peerName, configContent string) error {
+// peerID is required for calculating the veth subnet for endpoint route persistence
+func (m *OverlayNamespaceManager) StartWireGuardViaAgent(ctx context.Context, agentID, peerName string, peerID int, configContent string) error {
 	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_start_wireguard", map[string]interface{}{
 		"peer_name":      peerName,
+		"peer_id":        peerID,
 		"config_content": configContent,
 	})
 	if err != nil {
@@ -305,8 +307,8 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	// Step 4: Generate WireGuard config content with decrypted keys
 	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, decryptedPresharedKey, keepalive)
 
-	// Step 5: Start WireGuard via agent
-	if err := m.StartWireGuardViaAgent(ctx, agentID, peerNameStr, configContent); err != nil {
+	// Step 5: Start WireGuard via agent (peerID needed for endpoint route persistence in config)
+	if err := m.StartWireGuardViaAgent(ctx, agentID, peerNameStr, peerID, configContent); err != nil {
 		return fmt.Errorf("failed to start WireGuard: %w", err)
 	}
 

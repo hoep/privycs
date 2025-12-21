@@ -652,6 +652,7 @@
           filter="clients"
           title="Client Peers"
           subtitle="Geographic distribution of client VPN peers - Click on a peer to edit"
+          :searchTerm="filters.search"
           @peer-click="handleGeoMapPeerClick"
           @interface-click="handleGeoMapInterfaceClick"
         />
@@ -854,6 +855,7 @@
           <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
           <input
             v-model="exitPointSearch"
+            @input="() => console.log('[PeersView] exitPointSearch changed:', exitPointSearch)"
             type="text"
             placeholder="Search exit points..."
             class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
@@ -1198,6 +1200,7 @@
             filter="exitpoints"
             title="VPN Exit Points"
             subtitle="Geographic distribution of VPN exit point peers - Click on a peer to edit"
+            :searchTerm="exitPointSearch"
             @peer-click="handleGeoMapPeerClick"
             @interface-click="handleGeoMapInterfaceClick"
           />
@@ -4340,6 +4343,22 @@ const savePeer = async () => {
       })
     } else if (selectedPeer.value) {
       // Update existing peer
+      // CRITICAL: vpn_exit peers require special rename flow via agent
+      // If peer_name changed for vpn_exit peer, call rename endpoint first
+      const isVpnExitPeer = selectedPeer.value.peer_type === 'vpn_exit'
+      const peerNameChanged = formData.value.peer_name !== selectedPeer.value.peer_name
+
+      if (isVpnExitPeer && peerNameChanged) {
+        // Call rename endpoint for vpn_exit peers (triggers agent namespace/config rename)
+        await apiRequest(`/api/v1/peers/${selectedPeer.value.id}/rename`, {
+          method: 'PUT',
+          body: JSON.stringify({ new_peer_name: formData.value.peer_name })
+        })
+        // Remove peer_name from peerData since rename was already handled
+        delete peerData.peer_name
+      }
+
+      // Update remaining peer metadata (or all metadata if not vpn_exit rename)
       await apiRequest(`/api/v1/peers/${selectedPeer.value.id}`, {
         method: 'PUT',
         body: JSON.stringify(peerData)

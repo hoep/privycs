@@ -254,15 +254,27 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		updateData.PeerType = "other"
 	}
 
-	// Get current peer_type and wg_interface_ip from database
+	// Get current peer_type, peer_name, and wg_interface_ip from database
 	// vpn_exit peers MUST preserve wg_interface_ip (tunnel address for VPN config)
+	// vpn_exit peers CANNOT be renamed via this endpoint - use /api/v1/peers/{id}/rename instead
 	var currentPeerType string
+	var currentPeerName string
 	var existingWgInterfaceIP sql.NullString
-	err = db.QueryRow(`SELECT peer_type, wg_interface_ip FROM wireguard_peers WHERE id = $1`, peerID).
-		Scan(&currentPeerType, &existingWgInterfaceIP)
+	err = db.QueryRow(`SELECT peer_type, peer_name, wg_interface_ip FROM wireguard_peers WHERE id = $1`, peerID).
+		Scan(&currentPeerType, &currentPeerName, &existingWgInterfaceIP)
 	if err != nil {
 		log.Printf("Failed to get current peer data for %d: %v", peerID, err)
 		http.Error(w, "Peer not found", http.StatusNotFound)
+		return
+	}
+
+	// CRITICAL: Block peer_name changes for vpn_exit peers via this endpoint
+	// vpn_exit peers require full namespace/config file rename via agent
+	// This prevents database-only updates that leave filesystem in inconsistent state
+	if currentPeerType == "vpn_exit" && updateData.PeerName != "" && updateData.PeerName != currentPeerName {
+		log.Printf("[WARNING] Blocked attempt to rename vpn_exit peer %d from '%s' to '%s' via general update endpoint",
+			peerID, currentPeerName, updateData.PeerName)
+		http.Error(w, "vpn_exit peers cannot be renamed via this endpoint. Use PUT /api/v1/peers/{id}/rename instead", http.StatusBadRequest)
 		return
 	}
 

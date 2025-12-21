@@ -401,8 +401,12 @@ func (m *OverlayStartupManager) ActivateNamespace(ctx context.Context, peerName 
 	}
 
 	// Write config file
+	// CRITICAL: Add endpoint route PostUp/PreDown to config BEFORE writing
+	// This ensures the route persists across WireGuard restarts
+	modifiedConfig := AddEndpointRouteToConfig(configContent, peerID, peerName)
+
 	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
-	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+	if err := os.WriteFile(configPath, []byte(modifiedConfig), 0600); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
 	}
 

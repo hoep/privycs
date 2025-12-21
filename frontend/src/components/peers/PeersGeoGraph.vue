@@ -66,6 +66,10 @@ const props = defineProps({
   subtitle: {
     type: String,
     default: 'Geographic distribution of agents, interfaces, and peers'
+  },
+  searchTerm: {
+    type: String,
+    default: ''
   }
 })
 
@@ -77,6 +81,7 @@ const chartRef = ref(null)
 const loading = ref(true)
 const error = ref(null)
 const legendItems = ref([]) // Store interface legend data
+const cachedGraphData = ref(null) // Cache graph data for re-rendering with search filter
 
 let chart = null
 let resizeObserver = null
@@ -179,6 +184,8 @@ const fetchGeoData = async () => {
       nodesWithGeo: response.nodes.filter(n => n.value && n.value.length >= 2).length,
       interfacesWithGeo: response.nodes.filter(n => n.type === 'interface' && n.value && n.value.length >= 2).length
     })
+    // Cache the graph data for re-rendering with search filter
+    cachedGraphData.value = response
     renderChart(response)
   } catch (err) {
     console.error('[PeersGeoGraph] Failed to fetch geo data:', err)
@@ -278,6 +285,67 @@ const renderChart = (graphData) => {
     filteredLinks = graphData.links.filter(link =>
       matchingPeerIds.has(link.source) && matchingPeerIds.has(link.target)
     )
+  }
+
+  // Apply search term filter if provided
+  if (props.searchTerm && props.searchTerm.trim() !== '') {
+    const searchLower = props.searchTerm.toLowerCase().trim()
+    console.log('[PeersGeoGraph] Applying search filter:', searchLower, 'to', filteredNodes.length, 'nodes')
+
+    // Filter peers by name, country code, or other relevant fields
+    const matchingPeerIdsFromSearch = new Set()
+    const matchingInterfaceIdsFromSearch = new Set()
+
+    filteredNodes.forEach(node => {
+      if (node.type === 'peer') {
+        const peerName = (node.name || '').toLowerCase()
+        const countryCode = (node.country_code || node.provider_country_code || '').toLowerCase()
+        const endpoint = (node.endpoint || '').toLowerCase()
+        const ip = (node.ip || '').toLowerCase()
+
+        if (peerName.includes(searchLower) ||
+            countryCode.includes(searchLower) ||
+            endpoint.includes(searchLower) ||
+            ip.includes(searchLower)) {
+          matchingPeerIdsFromSearch.add(node.id)
+        }
+      } else if (node.type === 'interface') {
+        // Also check interface names for search
+        const interfaceName = (node.name || '').toLowerCase()
+        if (interfaceName.includes(searchLower)) {
+          matchingInterfaceIdsFromSearch.add(node.id)
+        }
+      }
+    })
+
+    console.log('[PeersGeoGraph] Matched peers:', matchingPeerIdsFromSearch.size, 'interfaces:', matchingInterfaceIdsFromSearch.size)
+
+    // Include interfaces connected to matching peers (so we can show the peer-interface connection)
+    graphData.links.forEach(link => {
+      if (matchingPeerIdsFromSearch.has(link.source)) {
+        matchingInterfaceIdsFromSearch.add(link.target)
+      }
+      if (matchingPeerIdsFromSearch.has(link.target)) {
+        matchingInterfaceIdsFromSearch.add(link.source)
+      }
+    })
+
+    // NOTE: We intentionally do NOT re-add peers connected to matching interfaces
+    // because that would defeat the purpose of the search filter
+
+    // Apply search filter
+    filteredNodes = filteredNodes.filter(node => {
+      if (node.type === 'interface') return matchingInterfaceIdsFromSearch.has(node.id)
+      if (node.type === 'peer') return matchingPeerIdsFromSearch.has(node.id)
+      return false
+    })
+
+    filteredLinks = filteredLinks.filter(link =>
+      (matchingPeerIdsFromSearch.has(link.source) || matchingInterfaceIdsFromSearch.has(link.source)) &&
+      (matchingPeerIdsFromSearch.has(link.target) || matchingInterfaceIdsFromSearch.has(link.target))
+    )
+
+    console.log('[PeersGeoGraph] After search filter:', filteredNodes.length, 'nodes,', filteredLinks.length, 'links')
   }
 
   // Prepare scatter data grouped by type
@@ -934,7 +1002,8 @@ const renderChart = (graphData) => {
     ]
   }
 
-  chart.setOption(option)
+  // Use notMerge: true to completely replace data (required for search filtering to work)
+  chart.setOption(option, { notMerge: true })
 
   // Add click event handler for peers and interfaces
   chart.off('click') // Remove any existing handlers
@@ -972,6 +1041,8 @@ const renderChart = (graphData) => {
 }
 
 onMounted(async () => {
+  console.log('[PeersGeoGraph] Mounted with props:', { filter: props.filter, searchTerm: props.searchTerm, title: props.title })
+
   // Update dark mode status
   updateDarkMode()
 
@@ -1031,4 +1102,13 @@ watch(() => document.documentElement.classList.contains('dark'), (newValue) => {
     fetchGeoData() // Reload with new theme colors
   }
 }, { immediate: false })
+
+// Watch for searchTerm changes to re-render chart with filter
+watch(() => props.searchTerm, (newValue, oldValue) => {
+  console.log('[PeersGeoGraph] searchTerm changed:', { newValue, oldValue, hasCachedData: !!cachedGraphData.value, hasChart: !!chart })
+  if (chart && cachedGraphData.value) {
+    console.log('[PeersGeoGraph] Re-rendering chart with search filter')
+    renderChart(cachedGraphData.value)
+  }
+}, { immediate: true, deep: true })
 </script>

@@ -284,6 +284,7 @@ func hashPeerName(name string) int {
 // Interface name inside namespace: {peer_name}
 func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]interface{}) *CommandResult {
 	peerName, _ := args["peer_name"].(string)
+	peerID, _ := args["peer_id"].(float64) // JSON numbers come as float64
 	configContent, _ := args["config_content"].(string)
 
 	if peerName == "" {
@@ -293,14 +294,22 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 	namespace := fmt.Sprintf("ns-%s", peerName)
 	interfaceName := peerName // Config file and interface name = peer_name
 	configPath := filepath.Join("/etc/wireguard", peerName+".conf")
+	peerIDInt := int(peerID)
 
 	// Write config file
 	if configContent != "" {
+		// CRITICAL: Add endpoint route PostUp/PreDown to config BEFORE writing
+		// This ensures the route persists across WireGuard restarts
+		modifiedConfig := configContent
+		if peerIDInt > 0 {
+			modifiedConfig = AddEndpointRouteToConfig(configContent, peerIDInt, peerName)
+		}
+
 		// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access
 		if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
 		}
-		if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+		if err := os.WriteFile(configPath, []byte(modifiedConfig), 0600); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
 		}
 
@@ -628,12 +637,16 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 		configPath := filepath.Join("/etc/wireguard", peerName+".conf")
 		peerIDInt := int(peerID)
 
+		// CRITICAL: Add endpoint route PostUp/PreDown to config BEFORE writing
+		// This ensures the route persists across WireGuard restarts
+		modifiedConfig := AddEndpointRouteToConfig(configContent, peerIDInt, peerName)
+
 		// Write config
 		// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access
 		if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
 		}
-		if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+		if err := os.WriteFile(configPath, []byte(modifiedConfig), 0600); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
 		}
 

@@ -327,6 +327,19 @@ func (uc *BulkPeerOperationUseCase) updatePeer(ctx context.Context, peer PeerOpe
 		return nil
 	}
 
+	// CRITICAL: Block peer_name changes for vpn_exit peers via bulk update
+	// vpn_exit peers require full namespace/config file rename via agent
+	if peer.PeerName != "" {
+		var currentPeerType, currentPeerName string
+		err := uc.db.QueryRowContext(ctx,
+			`SELECT peer_type, peer_name FROM wireguard_peers WHERE id = $1`,
+			*peer.ID,
+		).Scan(&currentPeerType, &currentPeerName)
+		if err == nil && currentPeerType == "vpn_exit" && peer.PeerName != currentPeerName {
+			return fmt.Errorf("vpn_exit peers cannot be renamed via bulk update. Use PUT /api/v1/peers/{id}/rename instead")
+		}
+	}
+
 	// Build dynamic update query based on provided fields
 	query := `
 		UPDATE wireguard_peers

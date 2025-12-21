@@ -146,6 +146,10 @@ func (m *CoreDNSManager) getBindAddress(bindMode string) string {
 	switch bindMode {
 	case "localhost":
 		return "127.0.0.1"
+	case "internal":
+		// In internal mode, bind only to private/internal IP addresses
+		// This prevents exposure on public interfaces (security best practice)
+		return m.getInternalIPs()
 	case "veth":
 		// In veth mode, bind to all veth interfaces
 		// This allows namespaces to reach CoreDNS
@@ -155,6 +159,87 @@ func (m *CoreDNSManager) getBindAddress(bindMode string) string {
 	default:
 		return "" // Bind to all interfaces
 	}
+}
+
+// getInternalIPs returns a space-separated list of internal/private IP addresses
+// RFC 1918: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+// Also includes loopback 127.0.0.1
+func (m *CoreDNSManager) getInternalIPs() string {
+	cmd := execCommand("ip", "-4", "addr", "show")
+	output, err := cmd.Output()
+	if err != nil {
+		logger.Warning("Failed to get IP addresses: %v, falling back to localhost", err)
+		return "127.0.0.1"
+	}
+
+	var internalIPs []string
+	internalIPs = append(internalIPs, "127.0.0.1") // Always include loopback
+
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "inet ") {
+			continue
+		}
+
+		// Extract IP address (format: "inet 10.100.10.150/24 ...")
+		parts := strings.Fields(line)
+		if len(parts) < 2 {
+			continue
+		}
+
+		ipWithMask := parts[1]
+		ip := strings.Split(ipWithMask, "/")[0]
+
+		// Check if it's a private IP (RFC 1918)
+		if isPrivateIP(ip) {
+			internalIPs = append(internalIPs, ip)
+		}
+	}
+
+	if len(internalIPs) == 1 {
+		logger.Warning("No internal IPs found, using localhost only")
+	} else {
+		logger.Info("CoreDNS will bind to %d internal IPs", len(internalIPs))
+	}
+
+	return strings.Join(internalIPs, " ")
+}
+
+// isPrivateIP checks if an IP address is in RFC 1918 private ranges
+func isPrivateIP(ip string) bool {
+	// Parse IP octets
+	parts := strings.Split(ip, ".")
+	if len(parts) != 4 {
+		return false
+	}
+
+	var octets [4]int
+	for i, p := range parts {
+		var octet int
+		_, err := fmt.Sscanf(p, "%d", &octet)
+		if err != nil || octet < 0 || octet > 255 {
+			return false
+		}
+		octets[i] = octet
+	}
+
+	// 10.0.0.0/8
+	if octets[0] == 10 {
+		return true
+	}
+
+	// 172.16.0.0/12 (172.16.0.0 - 172.31.255.255)
+	if octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31 {
+		return true
+	}
+
+	// 192.168.0.0/16
+	if octets[0] == 192 && octets[1] == 168 {
+		return true
+	}
+
+	return false
 }
 
 // generateZoneBlock generates a zone block for custom DNS zones
