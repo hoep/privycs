@@ -56,7 +56,7 @@
           :class="[
             'group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 relative',
             (index === 0 || stat.name === 'VPN Status') ? 'cursor-pointer' : '',
-            stat.name === 'VPN Status' ? 'overflow-visible z-50' : ''
+            stat.name === 'VPN Status' ? 'overflow-visible z-10' : ''
           ]"
         >
           <!-- Header with icon, title and trend badge -->
@@ -175,10 +175,10 @@
                         detail.status === 'unknown' ? 'bg-gray-400' : ''
                       ]"
                     >
-                      <span v-if="detail.status === 'good'">✓</span>
+                      <span v-if="detail.status === 'good'">&#10003;</span>
                       <span v-else-if="detail.status === 'warning'">!</span>
                       <span v-else-if="detail.status === 'critical'">!</span>
-                      <span v-else-if="detail.status === 'error'">✗</span>
+                      <span v-else-if="detail.status === 'error'">&#10007;</span>
                       <span v-else>?</span>
                     </div>
                     <!-- Criterion Name -->
@@ -259,16 +259,22 @@
 
               <!-- Connections Row with VPN Provider Stats: Users | Exit Points -->
               <div class="flex items-center justify-between group relative">
-                <!-- Users Section: connected/total -->
-                <div class="flex items-center space-x-2">
+                <!-- Users Section: connected/total - clickable to Standard Clients tab -->
+                <div
+                  class="flex items-center space-x-2 cursor-pointer hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-lg px-2 py-1 -mx-2 transition-colors"
+                  @click.stop="router.push('/vpn/wireguard/peers?tab=clients')"
+                >
                   <UsersIcon class="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                   <span class="text-xl font-bold text-gray-900 dark:text-white">
                     {{ stat.vpnProviderStats.users }}<span class="text-gray-400 dark:text-gray-500">/{{ stat.vpnProviderStats.totalUsers }}</span>
                   </span>
                 </div>
 
-                <!-- Exit Points Section: connected/healthy/total -->
-                <div class="flex items-center space-x-2">
+                <!-- Exit Points Section: connected/healthy/total - clickable to VPN Exit Points tab -->
+                <div
+                  class="flex items-center space-x-2 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg px-2 py-1 -mx-2 transition-colors"
+                  @click.stop="router.push('/vpn/wireguard/peers?tab=exitpoints')"
+                >
                   <GlobeAltIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
                   <span class="text-xl font-bold text-gray-900 dark:text-white">
                     {{ stat.vpnProviderStats.connected }}/<span class="text-green-600 dark:text-green-400">{{ stat.vpnProviderStats.healthy }}</span><span class="text-gray-400 dark:text-gray-500">/{{ stat.vpnProviderStats.total }}</span>
@@ -474,7 +480,9 @@ import {
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import LiveActivityCard from '@/components/dashboard/LiveActivityCard.vue'
+import SystemHealthGauge from '@/components/charts/SystemHealthGauge.vue'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'
+import { useTheme } from '@/composables/useTheme'
 import { API_ENDPOINTS, buildApiUrl, getAPIBaseURL } from '@/config/api'
 import sslConfigAPI from '@/services/sslConfigApi'
 
@@ -494,6 +502,9 @@ const {
   systemHealth,   // Combined health from both sources
   agentMetrics    // Direct access to agent metrics
 } = useHybridMetrics()
+
+// Theme
+const { isDark } = useTheme()
 
 // Router
 const router = useRouter()
@@ -520,6 +531,84 @@ const staticVpnData = ref({ connected_peers: 0, total_peers: 0 })
 
 // SSL Health Status
 const sslHealth = ref('valid') // valid, expires_warning, expires_soon, invalid, no_certificate
+const sslDaysRemaining = ref<number | null>(null) // Days until SSL certificate expires
+
+// System Health Gauge values
+const gaugeCpuUsage = computed(() => {
+  return currentMetrics.value?.system?.cpu_usage || 0
+})
+
+const gaugeMemoryUsage = computed(() => {
+  return currentMetrics.value?.system?.memory_usage || 0
+})
+
+const gaugeVpnHealth = computed(() => {
+  // Calculate VPN health based on connected/total ratio and service status
+  const agentSummary = agentMetrics.value?.summary?.value
+  if (!agentSummary) return 0
+
+  const connectedAgents = currentMetrics.value?.system?.connected_agents || 0
+  const totalInterfaces = agentSummary.total_interfaces || 0
+  const connectedPeers = agentSummary.connected_peers || 0
+  const totalPeers = agentSummary.total_peers || 1
+
+  // VPN health score:
+  // - 50% based on agent connectivity
+  // - 50% based on peer connectivity ratio
+  let health = 0
+
+  // Agent connectivity (50%)
+  if (connectedAgents > 0) {
+    health += 50
+  }
+
+  // Peer connectivity ratio (50%)
+  if (totalPeers > 0) {
+    const peerRatio = (connectedPeers / totalPeers) * 50
+    health += peerRatio
+  } else if (totalInterfaces > 0) {
+    // If no peers but interfaces exist, give partial credit
+    health += 25
+  }
+
+  return Math.round(health)
+})
+
+const gaugeSslHealth = computed(() => {
+  // SSL health based on certificate validity and days until expiry
+  // 100% = valid with 30+ days, scales down as expiry approaches
+  const status = sslHealth.value
+  if (status === 'valid') return 100
+  if (status === 'expires_warning') return 70  // 7-30 days
+  if (status === 'expires_soon') return 40     // < 7 days
+  if (status === 'invalid') return 10
+  if (status === 'no_certificate') return 0
+  return 0
+})
+
+const gaugeMetricsFlow = computed(() => {
+  // Metrics flow health based on seconds since last update
+  const vpnAggregated = agentMetrics.value?.aggregatedVpn?.value
+  if (!vpnAggregated?.metrics_flow) return 0
+
+  let secondsSince = vpnAggregated.metrics_flow.seconds_since_update
+
+  // If we have last_update_time, calculate locally for accuracy
+  if (vpnAggregated.metrics_flow.last_update_time) {
+    const lastUpdateTime = new Date(vpnAggregated.metrics_flow.last_update_time)
+    const now = new Date()
+    secondsSince = Math.floor((now - lastUpdateTime) / 1000)
+  }
+
+  // Health score: 100% at 0s, decreasing as delay increases
+  if (secondsSince <= 5) return 100
+  if (secondsSince <= 10) return 90
+  if (secondsSince <= 20) return 80
+  if (secondsSince <= 30) return 70
+  if (secondsSince <= 60) return 50
+  if (secondsSince <= 120) return 30
+  return 10
+})
 
 // Reactive stats - connected to real metrics
 const stats = ref([
@@ -708,18 +797,27 @@ const stats = ref([
         value: `${memory.toFixed(1)}%`
       })
 
-      // SSL Health
-      let sslStatusText = 'Valid'
-      let sslHealthStatus = 'good'
-      if (sslStatus === 'invalid' || sslStatus === 'no_certificate') {
+      // SSL Health - show days remaining with color coding
+      let sslStatusText = 'N/A'
+      let sslHealthStatus = 'unknown'
+      const days = sslDaysRemaining.value
+
+      if (sslStatus === 'invalid') {
         sslStatusText = 'Invalid'
         sslHealthStatus = 'error'
-      } else if (sslStatus === 'expires_soon') {
-        sslStatusText = 'Expires Soon'
-        sslHealthStatus = 'critical'
-      } else if (sslStatus === 'expires_warning') {
-        sslStatusText = 'Expires Warning'
-        sslHealthStatus = 'warning'
+      } else if (sslStatus === 'no_certificate') {
+        sslStatusText = 'No Cert'
+        sslHealthStatus = 'error'
+      } else if (days !== null) {
+        // Show days remaining with appropriate color
+        sslStatusText = `${days}d`
+        if (days < 5) {
+          sslHealthStatus = 'error'      // Red: < 5 days
+        } else if (days < 10) {
+          sslHealthStatus = 'warning'    // Yellow: < 10 days
+        } else {
+          sslHealthStatus = 'good'       // Green: >= 10 days
+        }
       }
 
       details.push({
@@ -1170,6 +1268,7 @@ const loadSSLHealth = async () => {
   try {
     const certificateStatus = await sslConfigAPI.getCertificateStatus()
     if (certificateStatus) {
+      sslDaysRemaining.value = certificateStatus.daysUntilExpiry
       if (!certificateStatus.isValid) {
         sslHealth.value = 'invalid'
       } else if (certificateStatus.daysUntilExpiry <= 7) {
@@ -1181,10 +1280,12 @@ const loadSSLHealth = async () => {
       }
     } else {
       sslHealth.value = 'no_certificate'
+      sslDaysRemaining.value = null
     }
   } catch (error) {
     console.warn('SSL health check failed:', error)
     sslHealth.value = 'no_certificate'
+    sslDaysRemaining.value = null
   }
 }
 

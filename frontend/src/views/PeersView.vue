@@ -2449,7 +2449,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
 import {
@@ -2538,6 +2538,7 @@ interface InterfaceData {
 }
 
 const router = useRouter()
+const route = useRoute()
 
 const peers = ref<Peer[]>([])
 const interfaces = ref<InterfaceData[]>([])
@@ -4493,6 +4494,12 @@ const AUTO_REFRESH_INTERVAL = 30000
 let refreshIntervalId: ReturnType<typeof setInterval> | null = null
 
 onMounted(() => {
+  // Check for tab query parameter
+  const tabParam = route.query.tab as string
+  if (tabParam === 'clients' || tabParam === 'exitpoints' || tabParam === 'geo' || tabParam === 'templates') {
+    activeTab.value = tabParam
+  }
+
   loadPeers()
   loadUsers()
 
