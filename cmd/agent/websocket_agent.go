@@ -45,10 +45,17 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent.ovpnOverlayStartup = NewOvpnOverlayStartupManager(agent.ovpnOverlayState, agent)
 	logger.Info("OpenVPN overlay namespace manager initialized")
 
-	// Initialize health recovery service (checks every 5 minutes)
+	// Initialize health recovery services (checks every 5 minutes)
 	agent.overlayHealthRecovery = NewOverlayHealthRecovery(
 		agent.overlayState,
 		agent.overlayStartup,
+		5*time.Minute,
+	)
+
+	// Initialize OpenVPN overlay health recovery service
+	agent.ovpnOverlayHealthRecovery = NewOvpnOverlayHealthRecovery(
+		agent.ovpnOverlayState,
+		agent.ovpnOverlayStartup,
 		5*time.Minute,
 	)
 
@@ -67,12 +74,14 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		logger.Info("OpenVPN overlay startup sequence completed")
 	}()
 
-	// Start health recovery service after initial delay (allows startup to complete)
+	// Start health recovery services after initial delay (allows startup to complete)
 	go func() {
 		// Wait 2 minutes before starting health recovery
 		// This gives the startup sequence time to activate namespaces
 		time.Sleep(2 * time.Minute)
 		agent.overlayHealthRecovery.Start()
+		agent.ovpnOverlayHealthRecovery.Start()
+		logger.Info("Health recovery services started for WireGuard and OpenVPN overlay")
 	}()
 
 	return agent

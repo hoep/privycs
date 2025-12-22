@@ -150,10 +150,9 @@
                 <!-- Note: Username and Job Title not available in current database schema -->
 
               </div>
-            <div class="flex items-center justify-end gap-x-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 px-6 py-4">
-              <button type="button" class="text-sm/6 font-semibold text-gray-900 dark:text-white hover:text-gray-600 dark:text-gray-400">Cancel</button>
-              <button type="submit" :disabled="isSaving" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:opacity-50">
-                {{ isSaving ? 'Saving...' : 'Save Changes' }}
+            <div class="flex items-center justify-end px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+              <button type="submit" :disabled="isSaving" class="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:opacity-50">
+                {{ isSaving ? 'Saving...' : 'Save Settings' }}
               </button>
             </div>
           </form>
@@ -629,100 +628,381 @@
         </div>
 
         <!-- Notifications -->
-        <div v-if="activeTab === 'notifications'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mt-6">
-          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Notification Preferences</h2>
-            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">We'll always let you know about important changes, but you pick what else you want to hear about.</p>
-          </div>
-
-          <form class="px-6 py-6">
-              <div class="space-y-10">
-
-                <!-- Email Notifications -->
-                <fieldset>
-                  <legend class="text-sm/6 font-semibold text-gray-900 dark:text-white">By Email</legend>
-                  <div class="mt-6 space-y-6">
-                    <div class="flex gap-3">
-                      <div class="flex h-6 shrink-0 items-center">
-                        <div class="group grid size-4 grid-cols-1">
-                          <input id="security-alerts" name="security-alerts" type="checkbox" checked class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-gray-200 dark:border-gray-700 disabled:bg-gray-50 dark:bg-gray-700 disabled:checked:bg-gray-50 dark:bg-gray-700 forced-colors:appearance-auto" />
-                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-gray-500" viewBox="0 0 14 14" fill="none">
-                            <path class="opacity-0 group-has-checked:opacity-100" d="M3 8L6 11L11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                          </svg>
-                        </div>
-                      </div>
-                      <div class="text-sm/6">
-                        <label for="security-alerts" class="font-medium text-gray-900 dark:text-white">Security Alerts</label>
-                        <p class="text-gray-600 dark:text-gray-400">Important security events and login attempts</p>
-                      </div>
-                    </div>
-
-                    <div class="flex gap-3">
-                      <div class="flex h-6 shrink-0 items-center">
-                        <div class="group grid size-4 grid-cols-1">
-                          <input id="server-status" name="server-status" type="checkbox" class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-gray-200 dark:border-gray-700 disabled:bg-gray-50 dark:bg-gray-700 disabled:checked:bg-gray-50 dark:bg-gray-700 forced-colors:appearance-auto" />
-                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-gray-500" viewBox="0 0 14 14" fill="none">
-                            <path class="opacity-0 group-has-checked:opacity-100" d="M3 8L6 11L11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                          </svg>
-                        </div>
-                      </div>
-                      <div class="text-sm/6">
-                        <label for="server-status" class="font-medium text-gray-900 dark:text-white">Server Status Updates</label>
-                        <p class="text-gray-600 dark:text-gray-400">Notifications when servers go online/offline</p>
-                      </div>
-                    </div>
-
-                    <div class="flex gap-3">
-                      <div class="flex h-6 shrink-0 items-center">
-                        <div class="group grid size-4 grid-cols-1">
-                          <input id="vpn-changes" name="vpn-changes" type="checkbox" class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-gray-200 dark:border-gray-700 disabled:bg-gray-50 dark:bg-gray-700 disabled:checked:bg-gray-50 dark:bg-gray-700 forced-colors:appearance-auto" />
-                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-gray-500" viewBox="0 0 14 14" fill="none">
-                            <path class="opacity-0 group-has-checked:opacity-100" d="M3 8L6 11L11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                          </svg>
-                        </div>
-                      </div>
-                      <div class="text-sm/6">
-                        <label for="vpn-changes" class="font-medium text-gray-900 dark:text-white">VPN Connection Changes</label>
-                        <p class="text-gray-600 dark:text-gray-400">Get notified about VPN peer connections/disconnections</p>
-                      </div>
-                    </div>
-
-                    <div class="flex gap-3">
-                      <div class="flex h-6 shrink-0 items-center">
-                        <div class="group grid size-4 grid-cols-1">
-                          <input id="maintenance" name="maintenance" type="checkbox" checked class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-gray-200 dark:border-gray-700 disabled:bg-gray-50 dark:bg-gray-700 disabled:checked:bg-gray-50 dark:bg-gray-700 forced-colors:appearance-auto" />
-                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-gray-500" viewBox="0 0 14 14" fill="none">
-                            <path class="opacity-0 group-has-checked:opacity-100" d="M3 8L6 11L11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                          </svg>
-                        </div>
-                      </div>
-                      <div class="text-sm/6">
-                        <label for="maintenance" class="font-medium text-gray-900 dark:text-white">System Maintenance</label>
-                        <p class="text-gray-600 dark:text-gray-400">Scheduled maintenance and system updates</p>
-                      </div>
-                    </div>
+        <div v-if="activeTab === 'notifications'" class="space-y-6">
+          <!-- Pushover Configuration -->
+          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+            <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                  <div class="w-10 h-10 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center">
+                    <DevicePhoneMobileIcon class="w-5 h-5 text-white" />
                   </div>
-                </fieldset>
-
-                <!-- Email Frequency -->
-                <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Email Frequency</h3>
-                    <p class="text-sm/6 text-gray-600 dark:text-gray-400">How often you receive email notifications</p>
+                    <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Pushover Notifications</h2>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">Receive instant push notifications on your mobile devices</p>
                   </div>
-                  <div class="grid grid-cols-1">
-                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-white dark:bg-gray-900 py-1.5 pr-8 pl-3 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
-                      <option value="immediate">Immediate</option>
-                      <option value="hourly">Hourly Digest</option>
-                      <option value="daily">Daily Digest</option>
-                      <option value="weekly">Weekly Digest</option>
-                    </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-gray-600 dark:text-gray-400 sm:size-4" aria-hidden="true" />
+                </div>
+                <div class="flex items-center">
+                  <button
+                    type="button"
+                    @click="pushoverConfig.enabled = !pushoverConfig.enabled; savePushoverConfig()"
+                    :class="[
+                      pushoverConfig.enabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
+                      'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
+                    ]"
+                  >
+                    <span
+                      :class="[
+                        pushoverConfig.enabled ? 'translate-x-5' : 'translate-x-0',
+                        'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                      ]"
+                    />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="px-6 py-6">
+              <div class="space-y-6">
+                <!-- API Credentials -->
+                <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                  <div>
+                    <label for="pushover-user-key" class="block text-sm font-medium text-gray-900 dark:text-white">User Key</label>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Your Pushover user key from pushover.net</p>
+                    <div class="relative">
+                      <input
+                        :type="showPushoverUserKey ? 'text' : 'password'"
+                        id="pushover-user-key"
+                        v-model="pushoverConfig.user_key"
+                        placeholder="u1234567890abcdefghijklmnopqrs"
+                        class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-2 pr-10 text-sm text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                      />
+                      <button
+                        type="button"
+                        @click="togglePushoverUserKeyVisibility"
+                        :disabled="pushoverKeysLoading"
+                        class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:opacity-50"
+                      >
+                        <svg v-if="pushoverKeysLoading" class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <EyeIcon v-else-if="!showPushoverUserKey" class="h-5 w-5" />
+                        <EyeSlashIcon v-else class="h-5 w-5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="pushover-api-token" class="block text-sm font-medium text-gray-900 dark:text-white">API Token</label>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Application API token (optional, uses system default)</p>
+                    <div class="relative">
+                      <input
+                        :type="showPushoverApiToken ? 'text' : 'password'"
+                        id="pushover-api-token"
+                        v-model="pushoverConfig.api_token"
+                        placeholder="a1234567890abcdefghijklmnopqrs"
+                        class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-2 pr-10 text-sm text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                      />
+                      <button
+                        type="button"
+                        @click="togglePushoverApiTokenVisibility"
+                        :disabled="pushoverKeysLoading"
+                        class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:opacity-50"
+                      >
+                        <svg v-if="pushoverKeysLoading" class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <EyeIcon v-else-if="!showPushoverApiToken" class="h-5 w-5" />
+                        <EyeSlashIcon v-else class="h-5 w-5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
+                <!-- Device and Sound Settings -->
+                <div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
+                  <div>
+                    <label for="pushover-device" class="block text-sm font-medium text-gray-900 dark:text-white">Device</label>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Target device (leave empty for all)</p>
+                    <input
+                      type="text"
+                      id="pushover-device"
+                      v-model="pushoverConfig.device"
+                      placeholder="All devices"
+                      class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-900 dark:text-white">Priority</label>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Default notification priority</p>
+                    <Listbox v-model="pushoverConfig.priority">
+                      <div class="relative">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-900 py-2 pl-3 pr-10 text-left text-sm text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                          <span class="block truncate">{{ pushoverPriorities.find(p => p.value === pushoverConfig.priority)?.name || 'Normal' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          </span>
+                        </ListboxButton>
+                        <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                            <ListboxOption v-slot="{ active, selected }" v-for="priority in pushoverPriorities" :key="priority.value" :value="priority.value" as="template">
+                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ priority.name }}</span>
+                                <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-3']">
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </li>
+                            </ListboxOption>
+                          </ListboxOptions>
+                        </transition>
+                      </div>
+                    </Listbox>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-900 dark:text-white">Sound</label>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Notification sound</p>
+                    <Listbox v-model="pushoverConfig.sound">
+                      <div class="relative">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-900 py-2 pl-3 pr-10 text-left text-sm text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                          <span class="block truncate">{{ pushoverSounds.find(s => s.id === pushoverConfig.sound)?.name || 'Pushover (default)' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          </span>
+                        </ListboxButton>
+                        <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                            <ListboxOption v-slot="{ active, selected }" v-for="sound in pushoverSounds" :key="sound.id" :value="sound.id" as="template">
+                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ sound.name }}</span>
+                                <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-3']">
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </li>
+                            </ListboxOption>
+                          </ListboxOptions>
+                        </transition>
+                      </div>
+                    </Listbox>
+                  </div>
+                </div>
+
+                <!-- Notification Types -->
+                <div>
+                  <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Push Notification Events</h3>
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="flex items-center">
+                      <input
+                        id="pushover-security"
+                        type="checkbox"
+                        v-model="pushoverConfig.notifications.security_alerts"
+                        class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500"
+                      />
+                      <label for="pushover-security" class="ml-3 text-sm text-gray-900 dark:text-white">Security Alerts</label>
+                    </div>
+                    <div class="flex items-center">
+                      <input
+                        id="pushover-server"
+                        type="checkbox"
+                        v-model="pushoverConfig.notifications.server_status"
+                        class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500"
+                      />
+                      <label for="pushover-server" class="ml-3 text-sm text-gray-900 dark:text-white">Server Status</label>
+                    </div>
+                    <div class="flex items-center">
+                      <input
+                        id="pushover-vpn"
+                        type="checkbox"
+                        v-model="pushoverConfig.notifications.vpn_changes"
+                        class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500"
+                      />
+                      <label for="pushover-vpn" class="ml-3 text-sm text-gray-900 dark:text-white">VPN Changes</label>
+                    </div>
+                    <div class="flex items-center">
+                      <input
+                        id="pushover-maintenance"
+                        type="checkbox"
+                        v-model="pushoverConfig.notifications.maintenance"
+                        class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500"
+                      />
+                      <label for="pushover-maintenance" class="ml-3 text-sm text-gray-900 dark:text-white">Maintenance</label>
+                    </div>
+                    <div class="flex items-center">
+                      <input
+                        id="pushover-health"
+                        type="checkbox"
+                        v-model="pushoverConfig.notifications.health_alerts"
+                        class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500"
+                      />
+                      <label for="pushover-health" class="ml-3 text-sm text-gray-900 dark:text-white">Health Alerts</label>
+                    </div>
+                    <div class="flex items-center">
+                      <input
+                        id="pushover-cert"
+                        type="checkbox"
+                        v-model="pushoverConfig.notifications.certificate_expiry"
+                        class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500"
+                      />
+                      <label for="pushover-cert" class="ml-3 text-sm text-gray-900 dark:text-white">Certificate Expiry</label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Verification Status -->
+                <div v-if="pushoverConfig.verified_at" class="flex items-center p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+                  <CheckCircleIcon class="h-5 w-5 text-green-500 mr-2" />
+                  <span class="text-sm text-green-700 dark:text-green-300">
+                    Credentials verified {{ formatDate(pushoverConfig.verified_at) }}
+                  </span>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <div class="flex space-x-3">
+                    <button
+                      type="button"
+                      @click="validatePushoverCredentials"
+                      :disabled="pushoverValidating"
+                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
+                    >
+                      <span v-if="pushoverValidating" class="flex items-center">
+                        <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Validating...
+                      </span>
+                      <span v-else>Validate Credentials</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="sendTestNotification"
+                      :disabled="pushoverTesting || !pushoverConfig.enabled || !pushoverConfig.user_key"
+                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
+                    >
+                      <span v-if="pushoverTesting" class="flex items-center">
+                        <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Sending...
+                      </span>
+                      <span v-else>Send Test Notification</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    @click="savePushoverConfig"
+                    :disabled="pushoverSaving"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
+                  >
+                    <span v-if="pushoverSaving" class="flex items-center">
+                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Saving...
+                    </span>
+                    <span v-else>Save Configuration</span>
+                  </button>
+                </div>
               </div>
-          </form>
+            </div>
+          </div>
+
+          <!-- Email Notifications -->
+          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+            <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+              <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-amber-500 to-orange-600 rounded-lg flex items-center justify-center">
+                  <EnvelopeIcon class="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Email Notifications</h2>
+                  <p class="text-sm text-gray-600 dark:text-gray-400">Configure which events trigger email notifications</p>
+                </div>
+              </div>
+            </div>
+
+            <form @submit.prevent="saveEmailSettings" class="px-6 py-6">
+              <div class="space-y-6">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div class="flex items-center">
+                    <input id="email-security" type="checkbox" v-model="settings.email_notifications.security_alerts" class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500" />
+                    <label for="email-security" class="ml-3 text-sm text-gray-900 dark:text-white">Security Alerts</label>
+                  </div>
+                  <div class="flex items-center">
+                    <input id="email-server" type="checkbox" v-model="settings.email_notifications.server_status" class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500" />
+                    <label for="email-server" class="ml-3 text-sm text-gray-900 dark:text-white">Server Status</label>
+                  </div>
+                  <div class="flex items-center">
+                    <input id="email-vpn" type="checkbox" v-model="settings.email_notifications.vpn_changes" class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500" />
+                    <label for="email-vpn" class="ml-3 text-sm text-gray-900 dark:text-white">VPN Changes</label>
+                  </div>
+                  <div class="flex items-center">
+                    <input id="email-maintenance" type="checkbox" v-model="settings.email_notifications.maintenance" class="h-4 w-4 rounded border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-primary-600 focus:ring-primary-500" />
+                    <label for="email-maintenance" class="ml-3 text-sm text-gray-900 dark:text-white">Maintenance</label>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <div>
+                    <h3 class="text-sm font-medium text-gray-900 dark:text-white">Email Frequency</h3>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">How often you receive email digests</p>
+                  </div>
+                  <Listbox v-model="settings.email_notifications.frequency">
+                    <div class="relative w-44">
+                      <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-900 py-2 pl-3 pr-10 text-left text-sm text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                        <span class="block truncate">{{ emailFrequencyOptions.find(f => f.value === settings.email_notifications.frequency)?.name || 'Immediate' }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                        </span>
+                      </ListboxButton>
+                      <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                          <ListboxOption
+                            v-slot="{ active, selected }"
+                            v-for="option in emailFrequencyOptions"
+                            :key="option.value"
+                            :value="option.value"
+                            as="template"
+                          >
+                            <li :class="[active ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                              <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ option.name }}</span>
+                              <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600 dark:text-primary-400">
+                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                              </span>
+                            </li>
+                          </ListboxOption>
+                        </ListboxOptions>
+                      </transition>
+                    </div>
+                  </Listbox>
+                </div>
+
+                <!-- Save Button -->
+                <div class="flex justify-end pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <button
+                    type="submit"
+                    :disabled="emailSettingsSaving"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
+                  >
+                    <span v-if="emailSettingsSaving" class="flex items-center">
+                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Saving...
+                    </span>
+                    <span v-else>Save Email Settings</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Notification Thresholds -->
+          <NotificationThresholds />
         </div>
 
         </div>
@@ -819,7 +1099,8 @@ import { apiRequest } from '@/config/api'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import {
   UserIcon,
   UserCircleIcon,
@@ -831,7 +1112,11 @@ import {
   EyeIcon,
   EyeSlashIcon,
   CheckIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  DevicePhoneMobileIcon,
+  CheckCircleIcon,
+  EnvelopeIcon,
+  ChevronUpDownIcon
 } from '@heroicons/vue/24/outline'
 import { ChevronDownIcon } from '@heroicons/vue/16/solid'
 
@@ -897,6 +1182,71 @@ const showConfirmPassword = ref(false)
 const showPasswordModal = ref(false)
 const passwordCheckResult = ref(null)
 const isChangingPassword = ref(false)
+
+// Pushover configuration state
+const pushoverConfig = ref({
+  enabled: false,
+  user_key: '',
+  api_token: '',
+  device: '',
+  priority: 0,
+  sound: 'pushover',
+  verified_at: null,
+  notifications: {
+    security_alerts: true,
+    server_status: true,
+    vpn_changes: false,
+    maintenance: true,
+    health_alerts: true,
+    certificate_expiry: true
+  }
+})
+const pushoverSaving = ref(false)
+const pushoverValidating = ref(false)
+const pushoverTesting = ref(false)
+const emailSettingsSaving = ref(false)
+const showPushoverUserKey = ref(false)
+const showPushoverApiToken = ref(false)
+const pushoverKeysFetched = ref(false)
+const pushoverKeysLoading = ref(false)
+const pushoverSounds = ref([
+  { id: 'pushover', name: 'Pushover (default)' },
+  { id: 'bike', name: 'Bike' },
+  { id: 'bugle', name: 'Bugle' },
+  { id: 'cashregister', name: 'Cash Register' },
+  { id: 'classical', name: 'Classical' },
+  { id: 'cosmic', name: 'Cosmic' },
+  { id: 'falling', name: 'Falling' },
+  { id: 'gamelan', name: 'Gamelan' },
+  { id: 'incoming', name: 'Incoming' },
+  { id: 'intermission', name: 'Intermission' },
+  { id: 'magic', name: 'Magic' },
+  { id: 'mechanical', name: 'Mechanical' },
+  { id: 'pianobar', name: 'Piano Bar' },
+  { id: 'siren', name: 'Siren' },
+  { id: 'spacealarm', name: 'Space Alarm' },
+  { id: 'tugboat', name: 'Tugboat' },
+  { id: 'alien', name: 'Alien Alarm' },
+  { id: 'climb', name: 'Climb' },
+  { id: 'persistent', name: 'Persistent' },
+  { id: 'echo', name: 'Echo' },
+  { id: 'updown', name: 'Up Down' },
+  { id: 'vibrate', name: 'Vibrate Only' },
+  { id: 'none', name: 'None (Silent)' }
+])
+const pushoverPriorities = ref([
+  { value: -2, name: 'Lowest (No sound)' },
+  { value: -1, name: 'Low (Quiet)' },
+  { value: 0, name: 'Normal' },
+  { value: 1, name: 'High' },
+  { value: 2, name: 'Emergency' }
+])
+const emailFrequencyOptions = ref([
+  { value: 'immediate', name: 'Immediate' },
+  { value: 'hourly', name: 'Hourly Digest' },
+  { value: 'daily', name: 'Daily Digest' },
+  { value: 'weekly', name: 'Weekly Digest' }
+])
 
 // Password validation computed properties
 const passwordsMatch = computed(() => {
@@ -1147,6 +1497,199 @@ const changePassword = async () => {
   } finally {
     isChangingPassword.value = false
   }
+}
+
+// Pushover functions
+const loadPushoverConfig = async () => {
+  try {
+    const data = await apiRequest('/api/v1/user/notifications/pushover')
+    if (data.success && data.config) {
+      Object.assign(pushoverConfig.value, data.config)
+    }
+  } catch (error) {
+    console.error('Failed to load Pushover config:', error)
+  }
+}
+
+const fetchPushoverDecryptedKeys = async () => {
+  if (pushoverKeysFetched.value || pushoverKeysLoading.value) return
+
+  pushoverKeysLoading.value = true
+  try {
+    const data = await apiRequest('/api/v1/user/notifications/pushover/keys')
+    if (data.success) {
+      if (data.user_key) {
+        pushoverConfig.value.user_key = data.user_key
+      }
+      if (data.api_token) {
+        pushoverConfig.value.api_token = data.api_token
+      }
+      pushoverKeysFetched.value = true
+    }
+  } catch (error) {
+    console.error('Failed to fetch decrypted keys:', error)
+  } finally {
+    pushoverKeysLoading.value = false
+  }
+}
+
+const togglePushoverUserKeyVisibility = async () => {
+  if (!showPushoverUserKey.value && !pushoverKeysFetched.value && pushoverConfig.value.user_key === '********') {
+    await fetchPushoverDecryptedKeys()
+  }
+  showPushoverUserKey.value = !showPushoverUserKey.value
+}
+
+const togglePushoverApiTokenVisibility = async () => {
+  if (!showPushoverApiToken.value && !pushoverKeysFetched.value && pushoverConfig.value.api_token === '********') {
+    await fetchPushoverDecryptedKeys()
+  }
+  showPushoverApiToken.value = !showPushoverApiToken.value
+}
+
+const savePushoverConfig = async () => {
+  pushoverSaving.value = true
+  try {
+    const data = await apiRequest('/api/v1/user/notifications/pushover', {
+      method: 'PUT',
+      body: JSON.stringify(pushoverConfig.value)
+    })
+
+    if (data.success) {
+      addToast({
+        type: 'success',
+        title: 'Pushover Configuration Saved',
+        message: 'Your Pushover settings have been updated.',
+        duration: 3000
+      })
+    } else {
+      throw new Error(data.error || 'Failed to save configuration')
+    }
+  } catch (error) {
+    console.error('Failed to save Pushover config:', error)
+    addToast({
+      type: 'error',
+      title: 'Save Failed',
+      message: error.message || 'Failed to save Pushover configuration.',
+      duration: 5000
+    })
+  } finally {
+    pushoverSaving.value = false
+  }
+}
+
+// Save email notification settings
+const saveEmailSettings = async () => {
+  emailSettingsSaving.value = true
+  try {
+    const data = await apiRequest('/api/v1/user/notifications/email', {
+      method: 'PUT',
+      body: JSON.stringify(settings.value.email_notifications)
+    })
+
+    if (data.success) {
+      addToast({
+        type: 'success',
+        title: 'Email Settings Saved',
+        message: 'Your email notification preferences have been updated.',
+        duration: 3000
+      })
+    } else {
+      throw new Error(data.error || 'Failed to save email settings')
+    }
+  } catch (error) {
+    console.error('Failed to save email settings:', error)
+    addToast({
+      type: 'error',
+      title: 'Save Failed',
+      message: error.message || 'Failed to save email notification settings.',
+      duration: 5000
+    })
+  } finally {
+    emailSettingsSaving.value = false
+  }
+}
+
+const validatePushoverCredentials = async () => {
+  pushoverValidating.value = true
+  try {
+    const data = await apiRequest('/api/v1/user/notifications/pushover/validate', {
+      method: 'POST',
+      body: JSON.stringify({
+        user_key: pushoverConfig.value.user_key,
+        api_token: pushoverConfig.value.api_token
+      })
+    })
+
+    if (data.success && data.valid) {
+      pushoverConfig.value.verified_at = new Date().toISOString()
+      addToast({
+        type: 'success',
+        title: 'Credentials Valid',
+        message: 'Your Pushover credentials have been verified.',
+        duration: 3000
+      })
+    } else {
+      addToast({
+        type: 'error',
+        title: 'Validation Failed',
+        message: data.errors?.join(', ') || 'Invalid credentials.',
+        duration: 5000
+      })
+    }
+  } catch (error) {
+    console.error('Pushover validation error:', error)
+    addToast({
+      type: 'error',
+      title: 'Validation Error',
+      message: error.message || 'Failed to validate credentials.',
+      duration: 5000
+    })
+  } finally {
+    pushoverValidating.value = false
+  }
+}
+
+const sendTestNotification = async () => {
+  pushoverTesting.value = true
+  try {
+    const data = await apiRequest('/api/v1/user/notifications/pushover/test', {
+      method: 'POST'
+    })
+
+    if (data.success) {
+      addToast({
+        type: 'success',
+        title: 'Test Notification Sent',
+        message: 'Check your device for the test notification.',
+        duration: 5000
+      })
+    } else {
+      throw new Error(data.error || 'Failed to send test notification')
+    }
+  } catch (error) {
+    console.error('Test notification error:', error)
+    addToast({
+      type: 'error',
+      title: 'Test Failed',
+      message: error.message || 'Failed to send test notification.',
+      duration: 5000
+    })
+  } finally {
+    pushoverTesting.value = false
+  }
+}
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
 }
 
 // Timezone selection
@@ -1504,7 +2047,8 @@ onMounted(async () => {
   await Promise.all([
     loadSettings(),
     loadProfile(),
-    loadTOTPStatus()
+    loadTOTPStatus(),
+    loadPushoverConfig()
   ])
 })
 </script>

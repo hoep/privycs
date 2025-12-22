@@ -153,6 +153,36 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	cachedCount := gateway.threatIntelService.LoadCacheFromDatabase()
 	log.Printf("[INFO] Threat Intelligence service initialized (AbuseIPDB, GreyNoise, OTX) - %d cached entries loaded", cachedCount)
 
+	// Initialize Notification Dispatcher for unified alert notifications
+	pushoverService := NewPushoverService(func() *sql.DB { return connectionPool.GetDB() }, agentKeyManager)
+	gateway.notificationDispatcher = NewNotificationDispatcher(
+		func() *sql.DB { return connectionPool.GetDB() },
+		pushoverService,
+		emailService,
+		agentKeyManager,
+	)
+	gateway.notificationDispatcher.Start()
+	log.Printf("[INFO] Notification dispatcher initialized (Pushover, Email)")
+
+	// Initialize Health Monitor for agent/VPN/certificate monitoring
+	gateway.healthMonitor = NewHealthMonitor(
+		func() *sql.DB { return connectionPool.GetDB() },
+		gateway.notificationDispatcher,
+		DefaultHealthMonitorConfig(),
+	)
+	gateway.healthMonitor.Start()
+	log.Printf("[INFO] Health monitor initialized (Agent connectivity, VPN metrics, Certificates)")
+
+	// Initialize Notification Threshold Service for configurable alert thresholds
+	gateway.thresholdService = NewNotificationThresholdService(func() *sql.DB { return connectionPool.GetDB() })
+	gateway.flappingDetector = NewFlappingDetector(func() *sql.DB { return connectionPool.GetDB() }, gateway.thresholdService)
+	log.Printf("[INFO] Notification threshold service initialized (Presets, Flap Detection)")
+
+	// Wire up threshold service to health monitor for user-configurable thresholds
+	if gateway.healthMonitor != nil {
+		gateway.healthMonitor.SetThresholdService(gateway.thresholdService, gateway.flappingDetector)
+	}
+
 	// Initialize authentication system
 	if err := gateway.InitializeGatewayAuth(); err != nil {
 		log.Printf("Warning: Failed to initialize authentication system: %v", err)

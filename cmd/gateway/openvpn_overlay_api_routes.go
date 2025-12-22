@@ -14,6 +14,7 @@ func RegisterOpenVPNOverlayRoutes(
 ) {
 	registerOpenVPNOverlayProviderRoutes(router, gateway, authMiddleware)
 	registerOpenVPNOverlayExitRoutes(router, gateway, authMiddleware)
+	registerOpenVPNOverlayExitTemplateRoutes(router, gateway, authMiddleware)
 }
 
 // registerOpenVPNOverlayProviderRoutes registers provider management endpoints
@@ -88,4 +89,37 @@ func registerOpenVPNOverlayExitRoutes(
 	// Get real-time exit status from agent
 	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}/status",
 		authChain(gateway.HandleGetOpenVPNOverlayExitStatus)).Methods(http.MethodGet, http.MethodOptions)
+}
+
+// registerOpenVPNOverlayExitTemplateRoutes registers exit template management endpoints
+func registerOpenVPNOverlayExitTemplateRoutes(
+	router *mux.Router,
+	gateway *Gateway,
+	authMiddleware *AuthMiddleware,
+) {
+	authChain := createAuthChain(authMiddleware)
+
+	// List all templates (optionally filter by provider_id query param)
+	router.HandleFunc("/api/v1/openvpn-overlay/exit-templates",
+		authChain(gateway.HandleListOpenVPNOverlayExitTemplates)).Methods(http.MethodGet, http.MethodOptions)
+
+	// List templates for a specific provider
+	router.HandleFunc("/api/v1/openvpn-overlay/providers/{provider_id}/templates",
+		authChain(gateway.HandleListOpenVPNOverlayExitTemplatesByProvider)).Methods(http.MethodGet, http.MethodOptions)
+
+	// Get single template
+	router.HandleFunc("/api/v1/openvpn-overlay/exit-templates/{id}",
+		authChain(gateway.HandleGetOpenVPNOverlayExitTemplate)).Methods(http.MethodGet, http.MethodOptions)
+
+	// Create template
+	router.HandleFunc("/api/v1/openvpn-overlay/exit-templates",
+		authChain(gateway.HandleCreateOpenVPNOverlayExitTemplate)).Methods(http.MethodPost, http.MethodOptions)
+
+	// Update template
+	router.HandleFunc("/api/v1/openvpn-overlay/exit-templates/{id}",
+		authChain(gateway.HandleUpdateOpenVPNOverlayExitTemplate)).Methods(http.MethodPut, http.MethodOptions)
+
+	// Delete template
+	router.HandleFunc("/api/v1/openvpn-overlay/exit-templates/{id}",
+		authChain(gateway.HandleDeleteOpenVPNOverlayExitTemplate)).Methods(http.MethodDelete, http.MethodOptions)
 }

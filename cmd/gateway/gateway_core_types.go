@@ -102,6 +102,12 @@ type Gateway struct {
 	peerStateChangeMutex    sync.Mutex
 	// External Threat Intelligence Service
 	threatIntelService *ThreatIntelService
+	// Notification and Health Monitoring
+	notificationDispatcher *NotificationDispatcher
+	healthMonitor          *HealthMonitor
+	// Notification thresholds
+	thresholdService *NotificationThresholdService
+	flappingDetector *FlappingDetector
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

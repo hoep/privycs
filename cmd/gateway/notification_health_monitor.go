@@ -1,0 +1,453 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+	"sync"
+	"time"
+)
+
+// HealthMonitorConfig holds configuration for health monitoring
+type HealthMonitorConfig struct {
+	// VPN metrics monitoring
+	VPNMetricsCheckInterval  time.Duration // How often to check for stale metrics
+	VPNMetricsStaleThreshold time.Duration // How long before metrics are considered stale
+
+	// Agent monitoring
+	AgentCheckInterval    time.Duration // How often to check agent connectivity
+	AgentStaleThreshold   time.Duration // How long before agent is considered disconnected
+
+	// Certificate monitoring
+	CertCheckInterval     time.Duration // How often to check certificate expiry
+	CertWarningDays       int           // Days before expiry to start warning
+
+	// Resource monitoring
+	ResourceCheckInterval time.Duration // How often to check CPU/memory/disk
+	CPUWarningThreshold   float64       // CPU usage percentage to trigger warning
+	MemoryWarningThreshold float64      // Memory usage percentage to trigger warning
+	DiskWarningThreshold  float64       // Disk usage percentage to trigger warning
+}
+
+// DefaultHealthMonitorConfig returns sensible default configuration
+func DefaultHealthMonitorConfig() HealthMonitorConfig {
+	return HealthMonitorConfig{
+		VPNMetricsCheckInterval:  30 * time.Second,
+		VPNMetricsStaleThreshold: 60 * time.Second, // 1 minute
+
+		AgentCheckInterval:  30 * time.Second,
+		AgentStaleThreshold: 60 * time.Second,
+
+		CertCheckInterval: 1 * time.Hour,
+		CertWarningDays:   30,
+
+		ResourceCheckInterval:  60 * time.Second,
+		CPUWarningThreshold:    90.0,
+		MemoryWarningThreshold: 90.0,
+		DiskWarningThreshold:   85.0,
+	}
+}
+
+// HealthMonitor monitors system health and triggers notifications
+type HealthMonitor struct {
+	getDB       func() *sql.DB
+	dispatcher  *NotificationDispatcher
+	config      HealthMonitorConfig
+
+	// Threshold service for user-configurable thresholds
+	thresholdService *NotificationThresholdService
+	flappingDetector *FlappingDetector
+
+	// Track last seen times for agents and metrics
+	agentLastSeen      map[string]time.Time // agentID -> last seen time
+	metricsLastSeen    map[string]time.Time // agentID -> last metrics time
+	agentHostnames     map[string]string    // agentID -> hostname
+	alertedAgents      map[string]bool      // agentID -> already alerted
+	alertedMetrics     map[string]bool      // agentID -> already alerted for metrics
+	alertedCerts       map[string]bool      // domain -> already alerted
+
+	mutex sync.RWMutex
+
+	shutdown chan struct{}
+	wg       sync.WaitGroup
+}
+
+// NewHealthMonitor creates a new health monitor
+func NewHealthMonitor(
+	getDB func() *sql.DB,
+	dispatcher *NotificationDispatcher,
+	config HealthMonitorConfig,
+) *HealthMonitor {
+	return &HealthMonitor{
+		getDB:           getDB,
+		dispatcher:      dispatcher,
+		config:          config,
+		agentLastSeen:   make(map[string]time.Time),
+		metricsLastSeen: make(map[string]time.Time),
+		agentHostnames:  make(map[string]string),
+		alertedAgents:   make(map[string]bool),
+		alertedMetrics:  make(map[string]bool),
+		alertedCerts:    make(map[string]bool),
+		shutdown:        make(chan struct{}),
+	}
+}
+
+// Start begins health monitoring
+func (h *HealthMonitor) Start() {
+	h.wg.Add(3)
+	go h.monitorAgentConnectivity()
+	go h.monitorVPNMetrics()
+	go h.monitorCertificates()
+	log.Println("[INFO] Health monitor started")
+}
+
+// Stop gracefully shuts down health monitoring
+func (h *HealthMonitor) Stop() {
+	close(h.shutdown)
+	h.wg.Wait()
+	log.Println("[INFO] Health monitor stopped")
+}
+
+// SetThresholdService sets the threshold service for user-configurable thresholds
+func (h *HealthMonitor) SetThresholdService(thresholdService *NotificationThresholdService, flappingDetector *FlappingDetector) {
+	h.thresholdService = thresholdService
+	h.flappingDetector = flappingDetector
+	log.Println("[INFO] Health monitor configured with threshold service")
+}
+
+// getEffectiveConfig returns the effective configuration, using user thresholds if available
+func (h *HealthMonitor) getEffectiveConfig(ctx context.Context) HealthMonitorConfig {
+	if h.thresholdService == nil {
+		return h.config
+	}
+
+	// Get admin users' thresholds (for system-wide alerts, we use first admin's config)
+	db := h.getDB()
+	var adminUserID string
+	err := db.QueryRowContext(ctx, `SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1`).Scan(&adminUserID)
+	if err != nil {
+		return h.config
+	}
+
+	thresholds, err := h.thresholdService.GetThresholds(ctx, adminUserID)
+	if err != nil {
+		return h.config
+	}
+
+	return thresholds.ToHealthMonitorConfig()
+}
+
+// UpdateAgentLastSeen updates the last seen time for an agent
+func (h *HealthMonitor) UpdateAgentLastSeen(agentID, hostname string) {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
+	wasAlerted := h.alertedAgents[agentID]
+	h.agentLastSeen[agentID] = time.Now()
+	h.agentHostnames[agentID] = hostname
+
+	// If agent was previously alerted as disconnected, send reconnection notice
+	if wasAlerted {
+		h.alertedAgents[agentID] = false
+		// Use hostname for display, fallback to agentID if empty
+		displayName := hostname
+		if displayName == "" {
+			displayName = agentID
+		}
+		log.Printf("[INFO] Agent reconnected: %s", displayName)
+		go h.dispatcher.Dispatch(NotificationEvent{
+			Type:     EventAgentConnected,
+			Severity: SeverityInfo,
+			Category: CategoryServerStatus,
+			Title:    "Agent Reconnected: " + displayName,
+			Message:  "The agent '" + displayName + "' has reconnected to the gateway.",
+			Source:   displayName,
+			SourceID: agentID,
+			Metadata: map[string]interface{}{
+				"agent_id": agentID,
+				"hostname": displayName,
+			},
+			NotifyAll: true,
+		})
+	}
+}
+
+// UpdateMetricsLastSeen updates the last metrics received time for an agent
+func (h *HealthMonitor) UpdateMetricsLastSeen(agentID, hostname string) {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
+	wasAlerted := h.alertedMetrics[agentID]
+	h.metricsLastSeen[agentID] = time.Now()
+	h.agentHostnames[agentID] = hostname
+
+	// If agent was previously alerted for stale metrics, clear alert
+	if wasAlerted {
+		h.alertedMetrics[agentID] = false
+		log.Printf("[INFO] VPN metrics resumed for agent %s (%s)", agentID, hostname)
+	}
+}
+
+// monitorAgentConnectivity checks for disconnected agents
+func (h *HealthMonitor) monitorAgentConnectivity() {
+	defer h.wg.Done()
+
+	ticker := time.NewTicker(h.config.AgentCheckInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-h.shutdown:
+			return
+		case <-ticker.C:
+			h.checkAgentConnectivity()
+		}
+	}
+}
+
+// checkAgentConnectivity checks all known agents for connectivity
+func (h *HealthMonitor) checkAgentConnectivity() {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
+	now := time.Now()
+	ctx := context.Background()
+
+	// Get effective config with user thresholds
+	config := h.getEffectiveConfig(ctx)
+
+	for agentID, lastSeen := range h.agentLastSeen {
+		hostname := h.agentHostnames[agentID]
+		if hostname == "" {
+			hostname = agentID
+		}
+
+		// Check if agent is stale using configurable threshold
+		if now.Sub(lastSeen) > config.AgentStaleThreshold {
+			// Only alert if not already alerted
+			if !h.alertedAgents[agentID] {
+				h.alertedAgents[agentID] = true
+				// Use hostname for display, fallback to agentID if empty
+				displayName := hostname
+				if displayName == "" {
+					displayName = agentID
+				}
+				log.Printf("[WARN] Agent disconnected: %s, last seen: %s (threshold: %v)",
+					displayName, lastSeen.Format(time.RFC3339), config.AgentStaleThreshold)
+
+				go h.dispatcher.Dispatch(CreateAgentDisconnectedEvent(agentID, displayName))
+			}
+		}
+	}
+}
+
+// monitorVPNMetrics checks for stale VPN metrics
+func (h *HealthMonitor) monitorVPNMetrics() {
+	defer h.wg.Done()
+
+	ticker := time.NewTicker(h.config.VPNMetricsCheckInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-h.shutdown:
+			return
+		case <-ticker.C:
+			h.checkVPNMetrics()
+		}
+	}
+}
+
+// checkVPNMetrics checks all agents for stale VPN metrics
+func (h *HealthMonitor) checkVPNMetrics() {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
+	now := time.Now()
+	ctx := context.Background()
+
+	// Get effective config with user thresholds
+	config := h.getEffectiveConfig(ctx)
+
+	for agentID, lastSeen := range h.metricsLastSeen {
+		hostname := h.agentHostnames[agentID]
+		if hostname == "" {
+			hostname = agentID
+		}
+
+		// Only check metrics if agent itself is connected
+		if agentLastSeen, exists := h.agentLastSeen[agentID]; exists {
+			if now.Sub(agentLastSeen) <= config.AgentStaleThreshold {
+				// Agent is connected, check metrics using configurable threshold
+				if now.Sub(lastSeen) > config.VPNMetricsStaleThreshold {
+					// Only alert if not already alerted
+					if !h.alertedMetrics[agentID] {
+						h.alertedMetrics[agentID] = true
+						log.Printf("[WARN] VPN metrics stale for agent: %s, last metrics: %s (threshold: %v)",
+							hostname, lastSeen.Format(time.RFC3339), config.VPNMetricsStaleThreshold)
+
+						go h.dispatcher.Dispatch(CreateVPNMetricsStoppedEvent(agentID, hostname, lastSeen))
+					}
+				}
+			}
+		}
+	}
+}
+
+// monitorCertificates checks for expiring SSL certificates
+func (h *HealthMonitor) monitorCertificates() {
+	defer h.wg.Done()
+
+	// Initial check
+	h.checkCertificates()
+
+	ticker := time.NewTicker(h.config.CertCheckInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-h.shutdown:
+			return
+		case <-ticker.C:
+			h.checkCertificates()
+		}
+	}
+}
+
+// checkCertificates checks all SSL certificates for expiry
+func (h *HealthMonitor) checkCertificates() {
+	db := h.getDB()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// Query certificates from ssl_configurations table
+	rows, err := db.QueryContext(ctx, `
+		SELECT domain, ssl_expiry_date
+		FROM ssl_configurations
+		WHERE ssl_enabled = true
+		AND ssl_expiry_date IS NOT NULL
+		AND ssl_expiry_date > NOW()
+	`)
+	if err != nil {
+		log.Printf("[ERROR] Failed to query SSL certificates: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	now := time.Now()
+	warningThreshold := now.AddDate(0, 0, h.config.CertWarningDays)
+
+	for rows.Next() {
+		var domain string
+		var expiryDate time.Time
+
+		if err := rows.Scan(&domain, &expiryDate); err != nil {
+			log.Printf("[WARN] Failed to scan certificate row: %v", err)
+			continue
+		}
+
+		// Check if certificate is expiring within warning threshold
+		if expiryDate.Before(warningThreshold) {
+			daysUntilExpiry := int(expiryDate.Sub(now).Hours() / 24)
+
+			h.mutex.Lock()
+			alertKey := domain + "-" + expiryDate.Format("2006-01-02")
+			alreadyAlerted := h.alertedCerts[alertKey]
+			h.mutex.Unlock()
+
+			if !alreadyAlerted {
+				h.mutex.Lock()
+				h.alertedCerts[alertKey] = true
+				h.mutex.Unlock()
+
+				log.Printf("[WARN] SSL certificate expiring: %s in %d days", domain, daysUntilExpiry)
+				go h.dispatcher.Dispatch(CreateCertificateExpiryEvent(domain, daysUntilExpiry, expiryDate))
+			}
+		}
+	}
+}
+
+// RecordSecurityEvent records and dispatches a security event
+func (h *HealthMonitor) RecordSecurityEvent(eventType NotificationEventType, title, message, sourceIP, userID string) {
+	event := CreateSecurityEvent(eventType, title, message, sourceIP, userID)
+	h.dispatcher.Dispatch(event)
+}
+
+// RecordBruteForceAttempt records a brute force login attempt
+func (h *HealthMonitor) RecordBruteForceAttempt(sourceIP string, failedAttempts int, username string) {
+	title := "Brute Force Attack Detected"
+	message := fmt.Sprintf("Multiple failed login attempts detected from IP %s. %d failed attempts for user '%s'. The IP has been temporarily blocked.", sourceIP, failedAttempts, username)
+
+	h.RecordSecurityEvent(EventSecurityBruteForce, title, message, sourceIP, "")
+}
+
+// RecordNewDeviceLogin records a login from a new device
+func (h *HealthMonitor) RecordNewDeviceLogin(userID, email, deviceInfo, sourceIP, location string) {
+	title := "New Device Login"
+	message := fmt.Sprintf("A new device login was detected for account '%s'. Device: %s, IP: %s, Location: %s. If this wasn't you, please secure your account immediately.", email, deviceInfo, sourceIP, location)
+
+	h.RecordSecurityEvent(EventSecurityNewDevice, title, message, sourceIP, userID)
+}
+
+// RecordSuspiciousIPAccess records access from a suspicious IP
+func (h *HealthMonitor) RecordSuspiciousIPAccess(sourceIP, reason, userID string) {
+	title := "Suspicious IP Access"
+	message := fmt.Sprintf("Access attempt from suspicious IP address %s. Reason: %s", sourceIP, reason)
+
+	h.RecordSecurityEvent(EventSecuritySuspiciousIP, title, message, sourceIP, userID)
+}
+
+// RecordPasswordChange records a password change
+func (h *HealthMonitor) RecordPasswordChange(userID, email, sourceIP string) {
+	title := "Password Changed"
+	message := fmt.Sprintf("The password for account '%s' was changed from IP %s. If this wasn't you, please contact support immediately.", email, sourceIP)
+
+	event := NotificationEvent{
+		Type:     EventSecurityPasswordChanged,
+		Severity: SeverityInfo,
+		Category: CategorySecurityAlerts,
+		Title:    title,
+		Message:  message,
+		Source:   sourceIP,
+		SourceID: userID,
+		UserID:   userID,
+		Metadata: map[string]interface{}{
+			"email":     email,
+			"source_ip": sourceIP,
+		},
+		NotifyAll: false, // Only notify the affected user
+	}
+
+	h.dispatcher.Dispatch(event)
+}
+
+// RecordMFAChange records an MFA configuration change
+func (h *HealthMonitor) RecordMFAChange(userID, email, sourceIP string, enabled bool) {
+	action := "enabled"
+	if !enabled {
+		action = "disabled"
+	}
+
+	title := "Two-Factor Authentication " + action
+	message := fmt.Sprintf("Two-factor authentication was %s for account '%s' from IP %s.", action, email, sourceIP)
+
+	event := NotificationEvent{
+		Type:     EventSecurityMFAChanged,
+		Severity: SeverityInfo,
+		Category: CategorySecurityAlerts,
+		Title:    title,
+		Message:  message,
+		Source:   sourceIP,
+		SourceID: userID,
+		UserID:   userID,
+		Metadata: map[string]interface{}{
+			"email":     email,
+			"source_ip": sourceIP,
+			"enabled":   enabled,
+		},
+		NotifyAll: false,
+	}
+
+	h.dispatcher.Dispatch(event)
+}

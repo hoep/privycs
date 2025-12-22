@@ -1,0 +1,622 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"sync"
+	"time"
+)
+
+// NotificationEventType defines the type of notification event
+type NotificationEventType string
+
+const (
+	// Infrastructure events
+	EventAgentDisconnected    NotificationEventType = "agent_disconnected"
+	EventAgentConnected       NotificationEventType = "agent_connected"
+	EventGatewayHealthWarning NotificationEventType = "gateway_health_warning"
+	EventGatewayHealthCritical NotificationEventType = "gateway_health_critical"
+
+	// VPN events
+	EventVPNMetricsStopped    NotificationEventType = "vpn_metrics_stopped"
+	EventVPNInterfaceDown     NotificationEventType = "vpn_interface_down"
+	EventVPNInterfaceUp       NotificationEventType = "vpn_interface_up"
+	EventVPNHighLatency       NotificationEventType = "vpn_high_latency"
+	EventVPNHandshakeFailed   NotificationEventType = "vpn_handshake_failed"
+
+	// Security events
+	EventSecurityBruteForce   NotificationEventType = "security_brute_force"
+	EventSecurityNewDevice    NotificationEventType = "security_new_device"
+	EventSecurityPasswordChanged NotificationEventType = "security_password_changed"
+	EventSecurityMFAChanged   NotificationEventType = "security_mfa_changed"
+	EventSecuritySuspiciousIP NotificationEventType = "security_suspicious_ip"
+
+	// Certificate events
+	EventCertificateExpiringSoon NotificationEventType = "certificate_expiring_soon"
+	EventCertificateExpired      NotificationEventType = "certificate_expired"
+
+	// System events
+	EventDatabaseConnectionLost NotificationEventType = "database_connection_lost"
+	EventHighCPUUsage           NotificationEventType = "high_cpu_usage"
+	EventHighMemoryUsage        NotificationEventType = "high_memory_usage"
+	EventDiskSpaceLow           NotificationEventType = "disk_space_low"
+)
+
+// NotificationSeverity is an alias for AlertSeverity for compatibility
+// Using the existing AlertSeverity type from alerts_repository.go
+type NotificationSeverity = AlertSeverity
+
+// NotificationCategory groups event types
+type NotificationCategory string
+
+const (
+	CategorySecurityAlerts    NotificationCategory = "security_alerts"
+	CategoryServerStatus      NotificationCategory = "server_status"
+	CategoryVPNChanges        NotificationCategory = "vpn_changes"
+	CategoryMaintenance       NotificationCategory = "maintenance"
+	CategoryHealthAlerts      NotificationCategory = "health_alerts"
+	CategoryCertificateExpiry NotificationCategory = "certificate_expiry"
+)
+
+// NotificationEvent represents an event that should trigger notifications
+type NotificationEvent struct {
+	ID          string                `json:"id"`
+	Type        NotificationEventType `json:"type"`
+	Severity    NotificationSeverity  `json:"severity"`
+	Category    NotificationCategory  `json:"category"`
+	Title       string                `json:"title"`
+	Message     string                `json:"message"`
+	Source      string                `json:"source"`      // e.g., agent hostname, interface name
+	SourceID    string                `json:"source_id"`   // e.g., agent ID, interface ID
+	Metadata    map[string]interface{} `json:"metadata"`
+	Timestamp   time.Time             `json:"timestamp"`
+	UserID      string                `json:"user_id,omitempty"` // If event is user-specific
+	NotifyAll   bool                  `json:"notify_all"`        // If true, notify all admins
+}
+
+// NotificationDispatcher handles routing events to notification channels
+type NotificationDispatcher struct {
+	getDB           func() *sql.DB
+	pushoverService *PushoverService
+	emailService    *EmailService
+	agentKeyManager *AgentKeyManager
+
+	// Event channel for async processing
+	eventChan chan NotificationEvent
+
+	// Cooldown tracking to prevent notification spam
+	cooldowns     map[string]time.Time
+	cooldownMutex sync.RWMutex
+	cooldownDuration time.Duration
+
+	// Shutdown
+	shutdown chan struct{}
+	wg       sync.WaitGroup
+}
+
+// NewNotificationDispatcher creates a new notification dispatcher
+func NewNotificationDispatcher(
+	getDB func() *sql.DB,
+	pushoverService *PushoverService,
+	emailService *EmailService,
+	agentKeyManager *AgentKeyManager,
+) *NotificationDispatcher {
+	return &NotificationDispatcher{
+		getDB:            getDB,
+		pushoverService:  pushoverService,
+		emailService:     emailService,
+		agentKeyManager:  agentKeyManager,
+		eventChan:        make(chan NotificationEvent, 100),
+		cooldowns:        make(map[string]time.Time),
+		cooldownDuration: 5 * time.Minute,
+		shutdown:         make(chan struct{}),
+	}
+}
+
+// Start begins processing notification events
+func (d *NotificationDispatcher) Start() {
+	d.wg.Add(1)
+	go d.processEvents()
+	log.Println("[INFO] Notification dispatcher started")
+}
+
+// Stop gracefully shuts down the dispatcher
+func (d *NotificationDispatcher) Stop() {
+	close(d.shutdown)
+	d.wg.Wait()
+	log.Println("[INFO] Notification dispatcher stopped")
+}
+
+// Dispatch sends an event to be processed
+func (d *NotificationDispatcher) Dispatch(event NotificationEvent) {
+	if event.Timestamp.IsZero() {
+		event.Timestamp = time.Now()
+	}
+	if event.ID == "" {
+		event.ID = fmt.Sprintf("%s-%d", event.Type, time.Now().UnixNano())
+	}
+
+	select {
+	case d.eventChan <- event:
+		log.Printf("[DEBUG] Dispatched notification event: %s (%s)", event.Type, event.Severity)
+	default:
+		log.Printf("[WARN] Notification event channel full, dropping event: %s", event.Type)
+	}
+}
+
+// processEvents handles events from the channel
+func (d *NotificationDispatcher) processEvents() {
+	defer d.wg.Done()
+
+	for {
+		select {
+		case <-d.shutdown:
+			return
+		case event := <-d.eventChan:
+			d.handleEvent(event)
+		}
+	}
+}
+
+// handleEvent processes a single notification event
+func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
+	// Check cooldown to prevent spam
+	cooldownKey := fmt.Sprintf("%s:%s", event.Type, event.SourceID)
+	if d.isInCooldown(cooldownKey) {
+		log.Printf("[DEBUG] Event %s in cooldown, skipping notification", cooldownKey)
+		return
+	}
+
+	// Log the event
+	d.logNotificationEvent(event)
+
+	// Get users to notify
+	users, err := d.getUsersToNotify(event)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get users for notification: %v", err)
+		return
+	}
+
+	// Send notifications to each user based on their preferences
+	for _, user := range users {
+		d.notifyUser(user, event)
+	}
+
+	// Set cooldown
+	d.setCooldown(cooldownKey)
+}
+
+// UserNotificationPrefs holds a user's notification preferences
+type UserNotificationPrefs struct {
+	UserID          string
+	Email           string
+	PushoverEnabled bool
+	EmailEnabled    bool
+	Categories      map[string]bool // Which categories they want notifications for
+}
+
+// getUsersToNotify determines which users should receive the notification
+func (d *NotificationDispatcher) getUsersToNotify(event NotificationEvent) ([]UserNotificationPrefs, error) {
+	db := d.getDB()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var users []UserNotificationPrefs
+
+	// If event is user-specific, only notify that user
+	if event.UserID != "" && !event.NotifyAll {
+		user, err := d.getUserPrefs(ctx, db, event.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if user != nil {
+			users = append(users, *user)
+		}
+		return users, nil
+	}
+
+	// Get all admin users for system-wide notifications
+	rows, err := db.QueryContext(ctx, `
+		SELECT u.id, u.email,
+			   COALESCE(us.pushover_enabled, false) as pushover_enabled,
+			   COALESCE(us.pushover_notifications, '{}'::jsonb) as pushover_notifications,
+			   COALESCE(us.email_notifications, '{}'::jsonb) as email_notifications
+		FROM users u
+		LEFT JOIN user_settings us ON u.id = us.user_id
+		WHERE u.role IN ('admin', 'superadmin')
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query users: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var user UserNotificationPrefs
+		var pushoverNotifs, emailNotifs []byte
+
+		if err := rows.Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs); err != nil {
+			log.Printf("[WARN] Failed to scan user: %v", err)
+			continue
+		}
+
+		// Parse notification preferences
+		user.Categories = make(map[string]bool)
+
+		// Parse Pushover preferences
+		var pushoverPrefs map[string]interface{}
+		if err := json.Unmarshal(pushoverNotifs, &pushoverPrefs); err == nil {
+			for k, v := range pushoverPrefs {
+				if enabled, ok := v.(bool); ok {
+					user.Categories["pushover_"+k] = enabled
+				}
+			}
+		}
+
+		// Parse Email preferences
+		var emailPrefs map[string]interface{}
+		if err := json.Unmarshal(emailNotifs, &emailPrefs); err == nil {
+			for k, v := range emailPrefs {
+				if enabled, ok := v.(bool); ok {
+					user.Categories["email_"+k] = enabled
+				}
+			}
+			// Check if email notifications are enabled at all
+			if freq, ok := emailPrefs["frequency"].(string); ok && freq != "never" {
+				user.EmailEnabled = true
+			}
+		}
+
+		users = append(users, user)
+	}
+
+	return users, nil
+}
+
+// getUserPrefs gets notification preferences for a specific user
+func (d *NotificationDispatcher) getUserPrefs(ctx context.Context, db *sql.DB, userID string) (*UserNotificationPrefs, error) {
+	var user UserNotificationPrefs
+	var pushoverNotifs, emailNotifs []byte
+
+	err := db.QueryRowContext(ctx, `
+		SELECT u.id, u.email,
+			   COALESCE(us.pushover_enabled, false) as pushover_enabled,
+			   COALESCE(us.pushover_notifications, '{}'::jsonb) as pushover_notifications,
+			   COALESCE(us.email_notifications, '{}'::jsonb) as email_notifications
+		FROM users u
+		LEFT JOIN user_settings us ON u.id = us.user_id
+		WHERE u.id = $1
+	`, userID).Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs)
+
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	user.Categories = make(map[string]bool)
+
+	// Parse preferences
+	var pushoverPrefs map[string]interface{}
+	if err := json.Unmarshal(pushoverNotifs, &pushoverPrefs); err == nil {
+		for k, v := range pushoverPrefs {
+			if enabled, ok := v.(bool); ok {
+				user.Categories["pushover_"+k] = enabled
+			}
+		}
+	}
+
+	var emailPrefs map[string]interface{}
+	if err := json.Unmarshal(emailNotifs, &emailPrefs); err == nil {
+		for k, v := range emailPrefs {
+			if enabled, ok := v.(bool); ok {
+				user.Categories["email_"+k] = enabled
+			}
+		}
+		if freq, ok := emailPrefs["frequency"].(string); ok && freq != "never" {
+			user.EmailEnabled = true
+		}
+	}
+
+	return &user, nil
+}
+
+// notifyUser sends notifications to a specific user based on their preferences
+func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event NotificationEvent) {
+	category := string(event.Category)
+
+	// Check if user wants Pushover notifications for this category
+	if user.PushoverEnabled {
+		if enabled, ok := user.Categories["pushover_"+category]; ok && enabled {
+			d.sendPushoverNotification(user.UserID, event)
+		} else if event.Severity == SeverityCritical {
+			// Always send critical alerts via Pushover if enabled
+			d.sendPushoverNotification(user.UserID, event)
+		}
+	}
+
+	// Check if user wants Email notifications for this category
+	if user.EmailEnabled && user.Email != "" {
+		if enabled, ok := user.Categories["email_"+category]; ok && enabled {
+			d.sendEmailNotification(user, event)
+		} else if event.Severity == SeverityCritical {
+			// Always send critical alerts via Email if enabled
+			d.sendEmailNotification(user, event)
+		}
+	}
+}
+
+// sendPushoverNotification sends a notification via Pushover
+func (d *NotificationDispatcher) sendPushoverNotification(userID string, event NotificationEvent) {
+	if d.pushoverService == nil {
+		log.Printf("[WARN] Pushover service not available, skipping notification")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	// Map severity to Pushover priority
+	priority := 0
+	switch event.Severity {
+	case SeverityInfo:
+		priority = -1
+	case SeverityWarning:
+		priority = 0
+	case SeverityCritical:
+		priority = 1
+	}
+
+	msg := &PushoverMessage{
+		Title:    event.Title,
+		Message:  event.Message,
+		Priority: priority,
+	}
+
+	if err := d.pushoverService.SendNotification(ctx, userID, msg); err != nil {
+		log.Printf("[ERROR] Failed to send Pushover notification to user %s: %v", userID, err)
+	} else {
+		log.Printf("[INFO] Pushover notification sent to user %s: %s", userID, event.Title)
+	}
+}
+
+// sendEmailNotification sends a notification via Email
+func (d *NotificationDispatcher) sendEmailNotification(user UserNotificationPrefs, event NotificationEvent) {
+	if d.emailService == nil {
+		log.Printf("[WARN] Email service not available, skipping notification")
+		return
+	}
+
+	// Build email content
+	subject := fmt.Sprintf("[%s] %s", event.Severity, event.Title)
+
+	body := fmt.Sprintf(`
+<html>
+<body style="font-family: Arial, sans-serif; padding: 20px;">
+<div style="max-width: 600px; margin: 0 auto;">
+	<div style="background: %s; color: white; padding: 15px; border-radius: 5px 5px 0 0;">
+		<h2 style="margin: 0;">%s</h2>
+	</div>
+	<div style="background: #f5f5f5; padding: 20px; border: 1px solid #ddd; border-top: none;">
+		<p style="font-size: 16px; color: #333;">%s</p>
+		<hr style="border: none; border-top: 1px solid #ddd; margin: 20px 0;">
+		<table style="width: 100%%; font-size: 14px; color: #666;">
+			<tr><td><strong>Type:</strong></td><td>%s</td></tr>
+			<tr><td><strong>Severity:</strong></td><td>%s</td></tr>
+			<tr><td><strong>Source:</strong></td><td>%s</td></tr>
+			<tr><td><strong>Time:</strong></td><td>%s</td></tr>
+		</table>
+	</div>
+	<div style="padding: 10px; text-align: center; font-size: 12px; color: #999;">
+		<p>This is an automated notification from Privycs VPN Management</p>
+	</div>
+</div>
+</body>
+</html>
+`, d.getSeverityColor(event.Severity), event.Title, event.Message,
+		event.Type, event.Severity, event.Source, event.Timestamp.Format(time.RFC1123))
+
+	// Queue email
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	db := d.getDB()
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO email_queue (recipient_email, recipient_name, subject, body_html, priority, status, created_at)
+		VALUES ($1, $2, $3, $4, $5, 'pending', NOW())
+	`, user.Email, "", subject, body, d.getEmailPriority(event.Severity))
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to queue email for user %s: %v", user.UserID, err)
+	} else {
+		log.Printf("[INFO] Email queued for user %s: %s", user.UserID, event.Title)
+	}
+}
+
+// getSeverityColor returns a color for the severity level
+func (d *NotificationDispatcher) getSeverityColor(severity NotificationSeverity) string {
+	switch severity {
+	case SeverityInfo:
+		return "#2196F3" // Blue
+	case SeverityWarning:
+		return "#FF9800" // Orange
+	case SeverityCritical:
+		return "#F44336" // Red
+	default:
+		return "#9E9E9E" // Grey
+	}
+}
+
+// getEmailPriority maps severity to email priority (1-10)
+func (d *NotificationDispatcher) getEmailPriority(severity NotificationSeverity) int {
+	switch severity {
+	case SeverityCritical:
+		return 1 // Highest
+	case SeverityWarning:
+		return 5 // Medium
+	default:
+		return 8 // Low
+	}
+}
+
+// logNotificationEvent logs the event to the database
+func (d *NotificationDispatcher) logNotificationEvent(event NotificationEvent) {
+	db := d.getDB()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	metadata, _ := json.Marshal(event.Metadata)
+
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO system_alerts_history
+		(alert_type, severity, category, title, message, metadata, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`, event.Type, event.Severity, event.Category, event.Title, event.Message, metadata, event.Timestamp)
+
+	if err != nil {
+		log.Printf("[WARN] Failed to log notification event: %v", err)
+	}
+}
+
+// isInCooldown checks if an event type is in cooldown period
+func (d *NotificationDispatcher) isInCooldown(key string) bool {
+	d.cooldownMutex.RLock()
+	defer d.cooldownMutex.RUnlock()
+
+	if until, exists := d.cooldowns[key]; exists {
+		return time.Now().Before(until)
+	}
+	return false
+}
+
+// setCooldown sets a cooldown for an event type
+func (d *NotificationDispatcher) setCooldown(key string) {
+	d.cooldownMutex.Lock()
+	defer d.cooldownMutex.Unlock()
+
+	d.cooldowns[key] = time.Now().Add(d.cooldownDuration)
+}
+
+// Helper functions to create common notification events
+
+// CreateAgentDisconnectedEvent creates an agent disconnection event
+func CreateAgentDisconnectedEvent(agentID, hostname string) NotificationEvent {
+	return NotificationEvent{
+		Type:     EventAgentDisconnected,
+		Severity: SeverityCritical,
+		Category: CategoryServerStatus,
+		Title:    fmt.Sprintf("Agent Disconnected: %s", hostname),
+		Message:  fmt.Sprintf("The agent '%s' has disconnected from the gateway and is no longer reporting metrics.", hostname),
+		Source:   hostname,
+		SourceID: agentID,
+		Metadata: map[string]interface{}{
+			"agent_id": agentID,
+			"hostname": hostname,
+		},
+		NotifyAll: true,
+	}
+}
+
+// CreateVPNMetricsStoppedEvent creates a VPN metrics stopped event
+func CreateVPNMetricsStoppedEvent(agentID, hostname string, lastSeen time.Time) NotificationEvent {
+	return NotificationEvent{
+		Type:     EventVPNMetricsStopped,
+		Severity: SeverityWarning,
+		Category: CategoryHealthAlerts,
+		Title:    fmt.Sprintf("VPN Metrics Stopped: %s", hostname),
+		Message:  fmt.Sprintf("No VPN metrics received from '%s' for over 1 minute. Last metrics received at %s.", hostname, lastSeen.Format(time.RFC1123)),
+		Source:   hostname,
+		SourceID: agentID,
+		Metadata: map[string]interface{}{
+			"agent_id":  agentID,
+			"hostname":  hostname,
+			"last_seen": lastSeen,
+		},
+		NotifyAll: true,
+	}
+}
+
+// CreateCertificateExpiryEvent creates a certificate expiry warning event
+func CreateCertificateExpiryEvent(domain string, daysUntilExpiry int, expiryDate time.Time) NotificationEvent {
+	severity := SeverityWarning
+	if daysUntilExpiry <= 7 {
+		severity = SeverityCritical
+	}
+
+	return NotificationEvent{
+		Type:     EventCertificateExpiringSoon,
+		Severity: severity,
+		Category: CategoryCertificateExpiry,
+		Title:    fmt.Sprintf("SSL Certificate Expiring: %s", domain),
+		Message:  fmt.Sprintf("The SSL certificate for '%s' will expire in %d days (on %s). Please renew it before it expires.", domain, daysUntilExpiry, expiryDate.Format("2006-01-02")),
+		Source:   domain,
+		SourceID: domain,
+		Metadata: map[string]interface{}{
+			"domain":           domain,
+			"days_until_expiry": daysUntilExpiry,
+			"expiry_date":      expiryDate,
+		},
+		NotifyAll: true,
+	}
+}
+
+// CreateSecurityEvent creates a security-related notification event
+func CreateSecurityEvent(eventType NotificationEventType, title, message, sourceIP, userID string) NotificationEvent {
+	return NotificationEvent{
+		Type:     eventType,
+		Severity: SeverityCritical,
+		Category: CategorySecurityAlerts,
+		Title:    title,
+		Message:  message,
+		Source:   sourceIP,
+		SourceID: sourceIP,
+		UserID:   userID,
+		Metadata: map[string]interface{}{
+			"source_ip": sourceIP,
+			"user_id":   userID,
+		},
+		NotifyAll: userID == "", // Notify all admins if not user-specific
+	}
+}
+
+// CreateHealthAlertEvent creates a health-related notification event
+func CreateHealthAlertEvent(alertType NotificationEventType, source string, metricValue, threshold float64) NotificationEvent {
+	severity := SeverityWarning
+	if metricValue > threshold*1.5 {
+		severity = SeverityCritical
+	}
+
+	var title, message string
+	switch alertType {
+	case EventHighCPUUsage:
+		title = fmt.Sprintf("High CPU Usage: %s", source)
+		message = fmt.Sprintf("CPU usage on '%s' is at %.1f%% (threshold: %.1f%%).", source, metricValue, threshold)
+	case EventHighMemoryUsage:
+		title = fmt.Sprintf("High Memory Usage: %s", source)
+		message = fmt.Sprintf("Memory usage on '%s' is at %.1f%% (threshold: %.1f%%).", source, metricValue, threshold)
+	case EventDiskSpaceLow:
+		title = fmt.Sprintf("Low Disk Space: %s", source)
+		message = fmt.Sprintf("Disk usage on '%s' is at %.1f%% (threshold: %.1f%%).", source, metricValue, threshold)
+	default:
+		title = fmt.Sprintf("Health Alert: %s", source)
+		message = fmt.Sprintf("Health metric on '%s' is at %.1f%% (threshold: %.1f%%).", source, metricValue, threshold)
+	}
+
+	return NotificationEvent{
+		Type:     alertType,
+		Severity: severity,
+		Category: CategoryHealthAlerts,
+		Title:    title,
+		Message:  message,
+		Source:   source,
+		SourceID: source,
+		Metadata: map[string]interface{}{
+			"metric_value": metricValue,
+			"threshold":    threshold,
+		},
+		NotifyAll: true,
+	}
+}

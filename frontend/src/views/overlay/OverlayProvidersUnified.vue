@@ -19,15 +19,62 @@
               </div>
             </div>
           </div>
-          <div class="flex items-center space-x-3">
-            <button
-              v-if="activeTab === 'providers'"
-              @click="showImportModal = true"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-600"
-            >
-              <ArrowUpTrayIcon class="-ml-0.5 h-5 w-5" />
-              Import Provider
-            </button>
+          <div v-if="activeTab === 'providers'" class="flex items-center space-x-3">
+            <!-- Import Dropdown -->
+            <Menu as="div" class="relative inline-block text-left">
+              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-600">
+                <ArrowUpTrayIcon class="-ml-0.5 h-5 w-5" />
+                Import Provider
+                <ChevronDownIcon class="-mr-1 h-5 w-5" />
+              </MenuButton>
+              <transition
+                enter-active-class="transition ease-out duration-100"
+                enter-from-class="transform opacity-0 scale-95"
+                enter-to-class="transform opacity-100 scale-100"
+                leave-active-class="transition ease-in duration-75"
+                leave-from-class="transform opacity-100 scale-100"
+                leave-to-class="transform opacity-0 scale-95"
+              >
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="showWireGuardImport = true"
+                        :class="[
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          'group flex items-center px-4 py-2 text-sm w-full'
+                        ]"
+                      >
+                        <div class="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-md flex items-center justify-center mr-3">
+                          <span class="text-blue-600 dark:text-blue-400 font-bold text-xs">WG</span>
+                        </div>
+                        <div class="text-left">
+                          <div class="font-medium">WireGuard</div>
+                          <div class="text-xs text-gray-500 dark:text-gray-400">Import .conf file</div>
+                        </div>
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="showOpenVPNImport = true"
+                        :class="[
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          'group flex items-center px-4 py-2 text-sm w-full'
+                        ]"
+                      >
+                        <div class="w-8 h-8 bg-orange-100 dark:bg-orange-900/30 rounded-md flex items-center justify-center mr-3">
+                          <ShieldCheckIcon class="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                        </div>
+                        <div class="text-left">
+                          <div class="font-medium">OpenVPN</div>
+                          <div class="text-xs text-gray-500 dark:text-gray-400">Import .ovpn file</div>
+                        </div>
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
           </div>
         </div>
 
@@ -97,22 +144,35 @@
       </div>
     </div>
 
-    <!-- Import Provider Modal -->
-    <ImportProviderModal v-if="showImportModal" @close="showImportModal = false" @imported="handleProviderImported" />
+    <!-- WireGuard Import Modal -->
+    <ImportProviderModal
+      :show="showWireGuardImport"
+      @close="showWireGuardImport = false"
+      @imported="handleProviderImported"
+    />
+
+    <!-- OpenVPN Import Modal -->
+    <ImportOpenVPNProviderModal
+      :show="showOpenVPNImport"
+      @close="showOpenVPNImport = false"
+      @imported="handleProviderImported"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue';
-import { TabGroup, TabList, Tab, TabPanels, TabPanel } from '@headlessui/vue';
-import { GlobeAltIcon, ArrowUpTrayIcon } from '@heroicons/vue/24/outline';
+import { TabGroup, TabList, Tab, TabPanels, TabPanel, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue';
+import { GlobeAltIcon, ArrowUpTrayIcon, ChevronDownIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline';
 
 import ProviderPoolTab from '@/components/overlay/ProviderPoolTab.vue';
 import InterfaceLinkingTab from '@/components/overlay/InterfaceLinkingTab.vue';
 import HistoryTab from '@/components/overlay/HistoryTab.vue';
 import ImportProviderModal from '@/components/overlay/ImportProviderModal.vue';
+import ImportOpenVPNProviderModal from '@/components/overlay/ImportOpenVPNProviderModal.vue';
 
-const showImportModal = ref(false);
+const showWireGuardImport = ref(false);
+const showOpenVPNImport = ref(false);
 const activeTab = ref('providers');
 
 function handleTabChange(index) {
@@ -120,8 +180,10 @@ function handleTabChange(index) {
   activeTab.value = tabs[index];
 }
 
-function handleProviderImported() {
-  showImportModal.value = false;
-  // Reload provider pool tab
+function handleProviderImported(result) {
+  showWireGuardImport.value = false;
+  showOpenVPNImport.value = false;
+  // TODO: Reload provider pool tab or show success notification
+  console.log('Provider imported:', result);
 }
 </script>

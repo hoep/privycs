@@ -1,0 +1,386 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// OPENVPN OVERLAY HEALTH RECOVERY
+// ============================================================================
+//
+// This file provides self-healing capability for OpenVPN overlay exits.
+// Analog to WireGuard's overlay_health_recovery.go, it periodically checks
+// exit health and attempts automatic recovery.
+//
+// Key features:
+// - Periodic health checks (connectivity test via ping)
+// - Automatic recovery for failed exits
+// - Exponential backoff for repeatedly failing exits
+// - Status sync to Gateway via WebSocket
+
+// OvpnOverlayHealthRecovery periodically checks unhealthy OpenVPN overlay exits
+// and attempts to restart them.
+type OvpnOverlayHealthRecovery struct {
+	state    *OvpnOverlayState
+	startup  *OvpnOverlayStartupManager
+	interval time.Duration
+	stopCh   chan struct{}
+	running  bool
+	mu       sync.Mutex
+}
+
+// NewOvpnOverlayHealthRecovery creates a new health recovery service
+func NewOvpnOverlayHealthRecovery(state *OvpnOverlayState, startup *OvpnOverlayStartupManager, interval time.Duration) *OvpnOverlayHealthRecovery {
+	return &OvpnOverlayHealthRecovery{
+		state:    state,
+		startup:  startup,
+		interval: interval,
+		stopCh:   make(chan struct{}),
+	}
+}
+
+// Start begins the periodic health recovery loop
+func (r *OvpnOverlayHealthRecovery) Start() {
+	r.mu.Lock()
+	if r.running {
+		r.mu.Unlock()
+		return
+	}
+	r.running = true
+	r.mu.Unlock()
+
+	logger.Info("Starting OpenVPN overlay health recovery service (interval: %v)", r.interval)
+
+	go r.recoveryLoop()
+}
+
+// Stop stops the health recovery loop
+func (r *OvpnOverlayHealthRecovery) Stop() {
+	r.mu.Lock()
+	if !r.running {
+		r.mu.Unlock()
+		return
+	}
+	r.running = false
+	r.mu.Unlock()
+
+	close(r.stopCh)
+	logger.Info("Stopped OpenVPN overlay health recovery service")
+}
+
+// recoveryLoop runs periodically and attempts to recover unhealthy exits
+func (r *OvpnOverlayHealthRecovery) recoveryLoop() {
+	ticker := time.NewTicker(r.interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-r.stopCh:
+			return
+		case <-ticker.C:
+			r.checkAndRecoverExits()
+		}
+	}
+}
+
+// ovpnUnhealthyEntry holds an unhealthy exit and the reason for recovery
+type ovpnUnhealthyEntry struct {
+	entry  *OvpnOverlayExitEntry
+	reason string
+}
+
+// checkAndRecoverExits checks all exits and restarts unhealthy ones in parallel
+func (r *OvpnOverlayHealthRecovery) checkAndRecoverExits() {
+	exits := r.state.GetAllExits()
+	if len(exits) == 0 {
+		return
+	}
+
+	// Update status for healthy exits based on ping connectivity
+	r.updateHealthyExitStatus(exits)
+
+	unhealthyList := r.identifyUnhealthyExits(exits)
+	if len(unhealthyList) == 0 {
+		// Even if no unhealthy exits, sync status to Gateway
+		r.syncHealthStatusToGateway()
+		return
+	}
+
+	logger.Info("OpenVPN overlay health check: found %d unhealthy exits, starting parallel recovery", len(unhealthyList))
+	recoveredCount := r.recoverUnhealthyExits(unhealthyList)
+	logger.Info("OpenVPN overlay health recovery completed: %d/%d recovered", recoveredCount, len(unhealthyList))
+
+	if err := r.state.Save(); err != nil {
+		logger.Warning("Failed to save OpenVPN overlay state after recovery: %v", err)
+	}
+
+	// Sync health status to Gateway after recovery
+	r.syncHealthStatusToGateway()
+}
+
+// updateHealthyExitStatus marks exits as active if ping succeeds
+func (r *OvpnOverlayHealthRecovery) updateHealthyExitStatus(exits []*OvpnOverlayExitEntry) {
+	for _, entry := range exits {
+		if !entry.Autostart {
+			continue
+		}
+
+		// Check if namespace and OpenVPN are running
+		if IsOvpnOverlayNamespaceRunning(entry.ExitName) && IsOpenVPNRunningInNamespace(entry.ExitName) {
+			// Verify actual connectivity with ping
+			if r.checkConnectivity(entry.ExitName) {
+				entry.Status = "active"
+			} else {
+				// Will be picked up by identifyUnhealthyExits
+				entry.Status = "disconnected"
+			}
+		}
+	}
+}
+
+// syncHealthStatusToGateway sends current health status to Gateway for DB update
+func (r *OvpnOverlayHealthRecovery) syncHealthStatusToGateway() {
+	if r.startup == nil || r.startup.agent == nil {
+		logger.Debug("Cannot sync OpenVPN overlay health status - agent not available")
+		return
+	}
+
+	// Build health status data from state
+	syncMsg := r.state.ToSyncMessage()
+
+	// Send as ovpn_overlay_sync for Gateway to update DB
+	msg := GatewayMessage{
+		Type: "ovpn_overlay_sync",
+		Data: syncMsg,
+	}
+
+	if err := r.startup.agent.SendMessage(msg); err != nil {
+		logger.Warning("Failed to sync OpenVPN overlay health status to Gateway: %v", err)
+	} else {
+		logger.Debug("Synced OpenVPN overlay health status to Gateway")
+	}
+}
+
+// identifyUnhealthyExits scans all exits and returns those that need recovery
+// Implements exponential backoff: after 3 failed attempts, skip for increasing intervals
+func (r *OvpnOverlayHealthRecovery) identifyUnhealthyExits(exits []*OvpnOverlayExitEntry) []ovpnUnhealthyEntry {
+	var unhealthyList []ovpnUnhealthyEntry
+	var skippedBackoff int
+
+	for _, entry := range exits {
+		if !entry.Autostart {
+			continue
+		}
+
+		// Backoff check: skip exits that have failed multiple times recently
+		if entry.RetryCount >= 3 && !entry.LastStart.IsZero() {
+			// Exponential backoff: 3 retries = 15min, 6 retries = 30min, 9 retries = 1h
+			backoffMinutes := (entry.RetryCount / 3) * 15
+			if backoffMinutes > 60 {
+				backoffMinutes = 60 // Cap at 1 hour
+			}
+			timeSinceLastAttempt := time.Since(entry.LastStart)
+			if timeSinceLastAttempt < time.Duration(backoffMinutes)*time.Minute {
+				skippedBackoff++
+				continue // Skip this exit due to backoff
+			}
+		}
+
+		namespaceExists := IsOvpnOverlayNamespaceRunning(entry.ExitName)
+		openvpnUp := IsOpenVPNRunningInNamespace(entry.ExitName)
+
+		if !namespaceExists {
+			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "namespace not running"})
+		} else if !openvpnUp {
+			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "openvpn not running"})
+		} else if !r.checkConnectivity(entry.ExitName) {
+			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "ping failed - no connectivity"})
+		}
+	}
+
+	if skippedBackoff > 0 {
+		logger.Debug("Skipped %d OpenVPN exits due to backoff (multiple failed recovery attempts)", skippedBackoff)
+	}
+
+	return unhealthyList
+}
+
+// recoverUnhealthyExits attempts to recover all unhealthy exits in parallel
+func (r *OvpnOverlayHealthRecovery) recoverUnhealthyExits(unhealthyList []ovpnUnhealthyEntry) int32 {
+	var wg sync.WaitGroup
+	semaphore := make(chan struct{}, 5) // Max 5 concurrent recoveries (OpenVPN is heavier than WireGuard)
+	var recoveredCount int32
+	var recoveredMu sync.Mutex
+
+	for _, item := range unhealthyList {
+		wg.Add(1)
+		go func(entry *OvpnOverlayExitEntry, reason string) {
+			defer wg.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			logger.Info("Recovering OpenVPN overlay %s (%s)", entry.ExitName, reason)
+
+			if err := r.recoverExit(entry); err != nil {
+				logger.Warning("Failed to recover OpenVPN overlay %s: %v", entry.ExitName, err)
+				entry.Status = "error"
+				entry.LastError = err.Error()
+			} else {
+				logger.Info("Successfully recovered OpenVPN overlay %s", entry.ExitName)
+				entry.Status = "active"
+				entry.LastError = ""
+				recoveredMu.Lock()
+				recoveredCount++
+				recoveredMu.Unlock()
+			}
+		}(item.entry, item.reason)
+	}
+
+	wg.Wait()
+	return recoveredCount
+}
+
+// checkConnectivity tests actual end-to-end connectivity by pinging 8.8.8.8 through the VPN tunnel
+func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
+	namespace := GetOvpnNamespaceName(exitName)
+
+	// Use 2 second timeout - OpenVPN can have higher latency than WireGuard
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	// Ping 8.8.8.8 (Google DNS) through the VPN tunnel inside the namespace
+	// #nosec G204 -- namespace is validated internal identifier derived from exitName
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
+	err := cmd.Run()
+
+	if err != nil {
+		logger.Debug("OpenVPN health check ping failed for %s: %v", exitName, err)
+		return false
+	}
+
+	logger.Debug("OpenVPN health check ping succeeded for %s", exitName)
+	return true
+}
+
+// recoverExit attempts to restart OpenVPN inside an existing namespace
+func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) error {
+	exitName := entry.ExitName
+	namespace := GetOvpnNamespaceName(exitName)
+	configPath := GetOvpnConfigPath(exitName)
+	pidPath := GetOvpnPidPath(exitName)
+	logPath := GetOvpnLogPath(exitName)
+
+	// Step 1: Stop OpenVPN if running (ignore errors)
+	if IsOpenVPNRunningInNamespace(exitName) {
+		r.stopOpenVPN(exitName, pidPath)
+	}
+
+	// Step 2: Wait briefly for clean shutdown
+	time.Sleep(2 * time.Second)
+
+	// Step 3: Verify namespace exists, recreate if needed
+	if !IsOvpnOverlayNamespaceRunning(exitName) {
+		logger.Info("Recovery: Namespace missing for %s, recreating", exitName)
+		// Namespace is missing, need to recreate
+		// #nosec G204 -- namespace is validated
+		createCmd := execCommand("sudo", "ip", "netns", "add", namespace)
+		if output, err := createCmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("recreate namespace failed: %s", string(output))
+		}
+		// Enable loopback
+		// #nosec G204
+		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up").Run()
+
+		// Recreate veth pair
+		veth0, veth1 := GetOvpnVethNames(entry.ExitID)
+		// #nosec G204
+		vethCmd := execCommand("sudo", "ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1)
+		if output, err := vethCmd.CombinedOutput(); err != nil {
+			logger.Warning("Veth creation during recovery: %s", string(output))
+		}
+		// Move veth1 to namespace
+		// #nosec G204
+		_ = execCommand("sudo", "ip", "link", "set", veth1, "netns", namespace).Run()
+		// #nosec G204
+		_ = execCommand("sudo", "ip", "link", "set", veth0, "up").Run()
+		// #nosec G204
+		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run()
+
+		// Re-setup routing
+		hostIPWithMask, nsIPWithMask, hostIPNoMask, _ := CalculateOvpnVethSubnet(entry.ExitID)
+		// #nosec G204
+		_ = execCommand("sudo", "ip", "addr", "add", hostIPWithMask, "dev", veth0).Run()
+		// #nosec G204
+		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run()
+		// #nosec G204
+		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", hostIPNoMask).Run()
+	}
+
+	// Step 4: Start OpenVPN in namespace
+	var openvpnArgs []string
+	openvpnArgs = append(openvpnArgs, "ip", "netns", "exec", namespace, "openvpn")
+	openvpnArgs = append(openvpnArgs, "--config", configPath)
+	openvpnArgs = append(openvpnArgs, "--daemon", fmt.Sprintf("ovpn-%s", exitName))
+	openvpnArgs = append(openvpnArgs, "--writepid", pidPath)
+	openvpnArgs = append(openvpnArgs, "--log", logPath)
+
+	// DCO settings
+	if !entry.UseDCO {
+		openvpnArgs = append(openvpnArgs, "--disable-dco")
+	}
+
+	// #nosec G204 -- all arguments are constructed from validated exit data
+	startCmd := execCommand("sudo", openvpnArgs...)
+	if output, err := startCmd.CombinedOutput(); err != nil {
+		entry.RetryCount++
+		return fmt.Errorf("openvpn start failed: %s", string(output))
+	}
+
+	// Step 5: Wait for OpenVPN to establish connection
+	time.Sleep(5 * time.Second)
+
+	// Step 6: Re-add NAT MASQUERADE rule
+	// #nosec G204
+	natCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
+	_ = natCmd.Run()
+
+	// Step 7: Verify connectivity with ping
+	if !r.checkConnectivity(exitName) {
+		entry.RetryCount++
+		entry.Status = "disconnected"
+		entry.LastStart = time.Now()
+		return fmt.Errorf("recovery failed: no connectivity after restart (attempt %d)", entry.RetryCount)
+	}
+
+	// Success - connection verified
+	entry.Status = "active"
+	entry.LastStart = time.Now()
+	entry.RetryCount = 0
+	return nil
+}
+
+// stopOpenVPN stops the OpenVPN daemon for an exit
+func (r *OvpnOverlayHealthRecovery) stopOpenVPN(exitName, pidPath string) {
+	pidBytes, err := os.ReadFile(pidPath)
+	if err != nil {
+		return
+	}
+	pid := strings.TrimSpace(string(pidBytes))
+	if pid == "" {
+		return
+	}
+	// #nosec G204
+	_ = execCommand("sudo", "kill", pid).Run()
+	time.Sleep(time.Second)
+	// #nosec G204
+	_ = execCommand("sudo", "kill", "-9", pid).Run()
+	_ = os.Remove(pidPath)
+}

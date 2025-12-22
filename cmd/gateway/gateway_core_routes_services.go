@@ -73,6 +73,18 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		dataRetentionHandler.RegisterDataRetentionRoutes(router, authMiddleware)
 		log.Println("Data retention endpoints registered")
 
+		// Pushover Notification API endpoints (protected)
+		pushoverAPI := NewPushoverAPI(g)
+		pushoverAPI.RegisterPushoverRoutes(router)
+		log.Println("Pushover notification endpoints registered")
+
+		// Notification Threshold API endpoints (configurable alert thresholds)
+		if g.thresholdService != nil {
+			thresholdAPI := NewNotificationThresholdAPI(g.thresholdService, g.flappingDetector)
+			thresholdAPI.RegisterRoutes(router, authMiddleware)
+			log.Println("Notification threshold endpoints registered")
+		}
+
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
 		// g.peerActivityHandler.RegisterRoutes(router)

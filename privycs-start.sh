@@ -322,6 +322,15 @@ if [ "$health_ready" = false ]; then
     echo -e "\n${YELLOW}Gateway health endpoint not responding, but port is open. Continuing...${NC}"
 fi
 
+# Reload nginx to clear stale upstream health states
+# This prevents 502 errors after gateway restart
+echo "Reloading nginx to clear upstream health states..."
+if sudo systemctl reload nginx 2>/dev/null; then
+    echo -e "${GREEN}Nginx reloaded successfully${NC}"
+else
+    echo -e "${YELLOW}Could not reload nginx (may require sudo password or not installed)${NC}"
+fi
+
 # Give WebSocket handlers additional time to finish initialization
 echo "Waiting additional 2 seconds for WebSocket handlers to initialize..."
 sleep 2

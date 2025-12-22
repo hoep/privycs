@@ -38,8 +38,9 @@ type WebSocketAgent struct {
 	overlayStartup        *OverlayStartupManager   // Overlay startup/lifecycle manager
 	overlayHealthRecovery *OverlayHealthRecovery   // Periodic health recovery for failed namespaces
 	// OpenVPN overlay management
-	ovpnOverlayState   *OvpnOverlayState          // OpenVPN overlay exit state
-	ovpnOverlayStartup *OvpnOverlayStartupManager // OpenVPN overlay startup/lifecycle manager
+	ovpnOverlayState          *OvpnOverlayState            // OpenVPN overlay exit state
+	ovpnOverlayStartup        *OvpnOverlayStartupManager   // OpenVPN overlay startup/lifecycle manager
+	ovpnOverlayHealthRecovery *OvpnOverlayHealthRecovery   // Periodic health recovery for failed exits
 	ctx                context.Context            // Agent context for cancellation
 	ctxCancel          context.CancelFunc         // Context cancel function
 	openvpnLogMonitor  *OpenVPNLogMonitor         // OpenVPN log monitor for client connection events

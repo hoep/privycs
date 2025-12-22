@@ -12,6 +12,11 @@ import (
 func (g *Gateway) handleAgentHeartbeat(agent *AgentConnection, msg GatewayMessage) {
 	agent.UpdateHeartbeat()
 
+	// Update health monitor with agent last seen
+	if g.healthMonitor != nil {
+		g.healthMonitor.UpdateAgentLastSeen(agent.ID, agent.Hostname)
+	}
+
 	// Send heartbeat response
 	response := GatewayMessage{
 		Type:      MessageTypeHeartbeat,
@@ -149,6 +154,11 @@ func (g *Gateway) handleAgentStatus(agent *AgentConnection, msg GatewayMessage) 
 
 // handlePeerTraffic processes peer traffic metrics from agents
 func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) {
+	// Update health monitor with VPN metrics received
+	if g.healthMonitor != nil {
+		g.healthMonitor.UpdateMetricsLastSeen(agent.ID, agent.Hostname)
+	}
+
 	// Extract peer traffic data from message
 	interfaceName, _ := msg.Data["interface_name"].(string)
 	peerPublicKey, _ := msg.Data["peer_public_key"].(string)
