@@ -277,6 +277,32 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	// Step 2: Wait briefly for clean shutdown
 	time.Sleep(1 * time.Second)
 
+	// Step 2.5: Re-resolve DNS endpoint before restart (fixes IP rotation issues)
+	// This is critical for providers like Surfshark/Mullvad that rotate server IPs
+	configPath := "/etc/wireguard/" + peerName + ".conf"
+	resolvedIPs, originalEndpoint, err := resolveAndUpdateEndpoint(configPath)
+	if err != nil {
+		logger.Warning("DNS resolution failed for %s during recovery: %v", peerName, err)
+		// Continue anyway - might work with existing IP
+	} else if len(resolvedIPs) > 0 {
+		logger.Info("Recovery: Resolved %d IPs for %s from %s", len(resolvedIPs), peerName, originalEndpoint)
+
+		// Step 2.6: Update endpoint route for new IP
+		// Get veth gateway from peer ID
+		if entry.PeerID > 0 {
+			_, _, vethGatewayIP, _ := CalculateVethSubnet(entry.PeerID)
+			// Add route for new endpoint IP
+			// #nosec G204 -- namespace and IPs are validated
+			routeCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+				"ip", "route", "replace", resolvedIPs[0], "via", vethGatewayIP)
+			if routeErr := routeCmd.Run(); routeErr != nil {
+				logger.Debug("Endpoint route update for %s: %v", resolvedIPs[0], routeErr)
+			} else {
+				logger.Info("Recovery: Updated endpoint route %s via %s", resolvedIPs[0], vethGatewayIP)
+			}
+		}
+	}
+
 	// Step 3: Start WireGuard in namespace
 	// #nosec G204 -- namespace and peerName are validated internal identifiers
 	startCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
@@ -295,6 +321,24 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 
 	// Step 6: VERIFY connectivity with ping - this is the real success check
 	if !r.checkConnectivity(peerName) {
+		// Step 6.5: Try failover to alternate IPs if available
+		if len(resolvedIPs) > 1 && originalEndpoint != "" {
+			logger.Info("Recovery: First IP failed for %s, trying failover with %d alternate IPs", peerName, len(resolvedIPs)-1)
+			if failoverErr := verifyAndFailoverEndpoint(namespace, peerName, resolvedIPs, originalEndpoint); failoverErr != nil {
+				logger.Warning("Recovery: Failover failed for %s: %v", peerName, failoverErr)
+			} else {
+				// Failover succeeded - verify connectivity again
+				time.Sleep(2 * time.Second)
+				if r.checkConnectivity(peerName) {
+					logger.Info("Recovery: Failover succeeded for %s", peerName)
+					entry.Status = "active"
+					entry.LastStart = time.Now()
+					entry.RetryCount = 0
+					return nil
+				}
+			}
+		}
+
 		entry.RetryCount++
 		entry.Status = "disconnected"
 		entry.LastStart = time.Now() // Track attempt time for backoff
