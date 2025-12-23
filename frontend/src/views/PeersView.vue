@@ -149,8 +149,16 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Peers</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                  Total Peers
+                  <span v-if="stats.isFiltered" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
+                    Filtered
+                  </span>
+                </p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                  {{ stats.total }}
+                  <span v-if="stats.isFiltered" class="text-lg text-gray-400 dark:text-gray-500">/ {{ stats.unfilteredTotal }}</span>
+                </p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -158,9 +166,9 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All configured peers</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ stats.isFiltered ? 'Matching filter criteria' : 'All configured peers' }}</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+          <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-amber-500 to-amber-600' : 'from-blue-500 to-blue-600']"></div>
         </div>
 
         <!-- Connected Peers -->
@@ -177,9 +185,9 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active connections</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ stats.isFiltered ? 'In filtered results' : 'Active connections' }}</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+          <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-amber-500 to-amber-600' : 'from-green-500 to-green-600']"></div>
         </div>
 
         <!-- Disconnected Peers -->
@@ -196,9 +204,9 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Offline peers</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ stats.isFiltered ? 'In filtered results' : 'Offline peers' }}</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+          <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-amber-500 to-amber-600' : 'from-red-500 to-red-600']"></div>
         </div>
 
         <!-- Active Interfaces -->
@@ -684,8 +692,16 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Exit Points</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ exitPointStats.total }}</p>
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                    Total Exit Points
+                    <span v-if="exitPointStats.isFiltered" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
+                      Filtered
+                    </span>
+                  </p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                    {{ exitPointStats.total }}
+                    <span v-if="exitPointStats.isFiltered" class="text-lg text-gray-400 dark:text-gray-500">/ {{ exitPointStats.unfilteredTotal }}</span>
+                  </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -693,9 +709,9 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">VPN exit point peers</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ exitPointStats.isFiltered ? 'Matching filter criteria' : 'VPN exit point peers' }}</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+            <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-amber-500 to-amber-600' : 'from-blue-500 to-blue-600']"></div>
           </div>
 
           <!-- Connected Exit Points -->
@@ -714,9 +730,9 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active and healthy exit points</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Active and healthy exit points' }}</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+            <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-amber-500 to-amber-600' : 'from-green-500 to-green-600']"></div>
           </div>
 
           <!-- Countries -->
@@ -733,9 +749,9 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Geographic coverage</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Geographic coverage' }}</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+            <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-amber-500 to-amber-600' : 'from-indigo-500 to-indigo-600']"></div>
           </div>
         </div>
 
@@ -2838,19 +2854,32 @@ const clientPeers = computed(() => {
   })
 })
 
-// Computed: Stats (for Clients tab - excludes overlay_providers peers)
+// Computed: Stats (for Clients tab - uses filtered results when filters are active)
 const stats = computed(() => {
-  const total = clientPeers.value.length
-  const connected = clientPeers.value.filter(p => p.is_connected).length
+  // Check if any filter is active
+  const hasActiveFilters = filters.value.interface !== 'all' ||
+                           filters.value.status !== 'all' ||
+                           filters.value.search !== ''
+
+  const sourceData = hasActiveFilters ? filteredPeers.value : clientPeers.value
+
+  const total = sourceData.length
+  const connected = sourceData.filter(p => p.is_connected).length
   const disconnected = total - connected
   // Count ALL interfaces with status 'active' (not just those with clients)
   const activeInterfaces = interfaces.value.filter((iface: any) => iface.status === 'active').length
+
+  // Also provide unfiltered totals for comparison
+  const unfilteredTotal = clientPeers.value.length
+  const isFiltered = hasActiveFilters && total !== unfilteredTotal
 
   return {
     total,
     connected,
     disconnected,
-    activeInterfaces
+    activeInterfaces,
+    isFiltered,
+    unfilteredTotal
   }
 })
 
@@ -2868,13 +2897,20 @@ const clientPeersCount = computed(() => clientPeers.value.length)
 // Computed: Exit point peers count for tab badge
 const exitPointPeersCount = computed(() => exitPointPeers.value.length)
 
-// Computed: Exit point stats
+// Computed: Exit point stats (uses filtered results when filters are active)
 const exitPointStats = computed(() => {
-  const total = exitPointPeers.value.length
-  const connected = exitPointPeers.value.filter(p => p.is_connected).length
-  const healthy = exitPointPeers.value.filter(p => p.is_connected && p.health_status === 'healthy').length
+  // Use filtered results if any filter is active, otherwise use all exit points
+  const hasActiveFilters = exitPointsFilters.value.interface !== 'all' ||
+                           exitPointsFilters.value.status !== 'all' ||
+                           exitPointSearch.value !== ''
+
+  const sourceData = hasActiveFilters ? filteredExitPoints.value : exitPointPeers.value
+
+  const total = sourceData.length
+  const connected = sourceData.filter(p => p.is_connected).length
+  const healthy = sourceData.filter(p => p.is_connected && p.health_status === 'healthy').length
   // Count unique countries from endpoint geolocation data
-  const countryCodes = exitPointPeers.value
+  const countryCodes = sourceData
     .map(p => {
       if (p.endpoint) {
         const geo = getGeoData(p.endpoint)
@@ -2884,7 +2920,12 @@ const exitPointStats = computed(() => {
     })
     .filter(Boolean)
   const countries = new Set(countryCodes).size
-  return { total, connected, healthy, countries }
+
+  // Also provide unfiltered totals for comparison
+  const unfilteredTotal = exitPointPeers.value.length
+  const isFiltered = hasActiveFilters && total !== unfilteredTotal
+
+  return { total, connected, healthy, countries, isFiltered, unfilteredTotal }
 })
 
 // Computed: Filtered exit points (with search and filters)

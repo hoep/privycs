@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -215,15 +217,67 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	})
 }
 
+// Common placeholder patterns that indicate incomplete configuration
+var placeholderPatterns = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
+
+// validateWireGuardKey validates a WireGuard key (public, private, or preshared)
+// Returns an error if the key is a placeholder, invalid base64, or wrong length
+func validateWireGuardKey(key, keyType string, required bool) error {
+	// Check if key is provided when required
+	if key == "" {
+		if required {
+			return fmt.Errorf("%s is required", keyType)
+		}
+		return nil // Optional key not provided, that's OK
+	}
+
+	// Check for placeholder patterns
+	if placeholderPatterns.MatchString(key) {
+		return fmt.Errorf("%s contains placeholder text - please provide a valid WireGuard key", keyType)
+	}
+
+	// Check length (WireGuard keys are 32 bytes = 44 base64 characters with padding)
+	if len(key) != 44 {
+		return fmt.Errorf("%s must be exactly 44 characters (base64 encoded 32 bytes), got %d", keyType, len(key))
+	}
+
+	// Validate base64 encoding and decoded length
+	decoded, err := base64.StdEncoding.DecodeString(key)
+	if err != nil {
+		return fmt.Errorf("%s is not valid base64: %v", keyType, err)
+	}
+
+	// WireGuard keys must decode to exactly 32 bytes
+	if len(decoded) != 32 {
+		return fmt.Errorf("%s must decode to 32 bytes, got %d bytes", keyType, len(decoded))
+	}
+
+	// Check for all-zeros key (invalid)
+	allZeros := true
+	for _, b := range decoded {
+		if b != 0 {
+			allZeros = false
+			break
+		}
+	}
+	if allZeros {
+		return fmt.Errorf("%s cannot be all zeros - please provide a valid key", keyType)
+	}
+
+	return nil
+}
+
 // validateAddPeerRequest validates the peer creation request
 // isVPNProvider indicates if this is for an overlay_providers interface (VPN exit point)
 func (g *Gateway) validateAddPeerRequest(req *AddPeerRequest, isVPNProvider bool) error {
-	if req.PublicKey == "" {
-		return fmt.Errorf("public_key is required")
+	// Validate public key (always required)
+	if err := validateWireGuardKey(req.PublicKey, "public_key", true); err != nil {
+		return err
 	}
 
-	if len(req.PublicKey) != 44 {
-		return fmt.Errorf("invalid public key format (must be 44 characters base64)")
+	// Validate private key if provided (used for config download/QR generation)
+	if err := validateWireGuardKey(req.PrivateKey, "private_key", false); err != nil {
+		return err
 	}
 
 	// VPN Provider peers (exit points) have different requirements:
@@ -252,8 +306,27 @@ func (g *Gateway) validateAddPeerRequest(req *AddPeerRequest, isVPNProvider bool
 		}
 	}
 
-	if req.PresharedKey != "" && len(req.PresharedKey) != 44 {
-		return fmt.Errorf("invalid preshared key format (must be 44 characters base64)")
+	// Validate preshared key if provided
+	if err := validateWireGuardKey(req.PresharedKey, "preshared_key", false); err != nil {
+		return err
+	}
+
+	// Validate endpoint format for VPN providers
+	if isVPNProvider && req.Endpoint != "" {
+		// Basic endpoint format validation: should be host:port or [ipv6]:port
+		if !strings.Contains(req.Endpoint, ":") {
+			return fmt.Errorf("endpoint must include port (e.g., 'vpn.example.com:51820' or '1.2.3.4:51820')")
+		}
+	}
+
+	// Validate peer name doesn't contain problematic characters
+	if req.PeerName != "" {
+		if strings.ContainsAny(req.PeerName, "<>\"'\\;&|`$(){}[]") {
+			return fmt.Errorf("peer_name contains invalid characters")
+		}
+		if placeholderPatterns.MatchString(req.PeerName) {
+			return fmt.Errorf("peer_name appears to be a placeholder - please provide a meaningful name")
+		}
 	}
 
 	return nil

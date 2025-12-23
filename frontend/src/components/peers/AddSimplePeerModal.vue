@@ -448,10 +448,72 @@ const isOverlayProviderInterface = computed(() => {
   return iface?.interface_role === 'overlay_providers'
 })
 
+// Placeholder pattern for detecting incomplete configuration
+const placeholderPattern = /(?:insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])/i
+
+// Validate a WireGuard key (public, private, or preshared)
+const validateWireGuardKey = (key: string, keyType: string, required: boolean): string | null => {
+  if (!key) {
+    return required ? `${keyType} is required` : null
+  }
+
+  // Check for placeholder patterns
+  if (placeholderPattern.test(key)) {
+    return `${keyType} contains placeholder text - please provide a valid WireGuard key`
+  }
+
+  // Check length (WireGuard keys are 32 bytes = 44 base64 characters)
+  if (key.length !== 44) {
+    return `${keyType} must be exactly 44 characters (got ${key.length})`
+  }
+
+  // Validate base64 encoding
+  try {
+    const decoded = atob(key)
+    if (decoded.length !== 32) {
+      return `${keyType} must decode to 32 bytes`
+    }
+    // Check for all-zeros key
+    if ([...decoded].every(c => c === '\0')) {
+      return `${keyType} cannot be all zeros`
+    }
+  } catch {
+    return `${keyType} is not valid base64`
+  }
+
+  return null
+}
+
+// Computed validation errors for real-time feedback
+const validationErrors = computed(() => {
+  const errors: Record<string, string> = {}
+
+  // Public key validation (always required)
+  const publicKeyError = validateWireGuardKey(formData.value.public_key, 'Public key', true)
+  if (publicKeyError) errors.public_key = publicKeyError
+
+  // Preshared key validation (optional)
+  if (formData.value.preshared_key) {
+    const pskError = validateWireGuardKey(formData.value.preshared_key, 'Preshared key', false)
+    if (pskError) errors.preshared_key = pskError
+  }
+
+  // Peer name validation
+  if (formData.value.peer_name && placeholderPattern.test(formData.value.peer_name)) {
+    errors.peer_name = 'Peer name appears to be a placeholder'
+  }
+
+  return errors
+})
+
 const isFormValid = computed(() => {
-  return formData.value.interface_id &&
-         formData.value.public_key &&
-         formData.value.wg_interface_ip
+  // Basic required fields
+  if (!formData.value.interface_id) return false
+  if (!formData.value.public_key) return false
+  if (!formData.value.wg_interface_ip) return false
+
+  // No validation errors
+  return Object.keys(validationErrors.value).length === 0
 })
 
 // Watch for interface changes to suggest next available IP

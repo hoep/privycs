@@ -6,11 +6,16 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
 )
+
+// Placeholder pattern for peer name validation (shared with interfaces_peers_api.go)
+var peerNamePlaceholderPattern = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
 
 // ============================================================================
 // WIREGUARD PEER CREATION API WITH AUTO KEY GENERATION
@@ -73,6 +78,16 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	// Validate required fields
 	if req.PeerName == "" {
 		http.Error(w, `{"success":false,"error":"peer_name is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Validate peer name for placeholder patterns and invalid characters
+	if strings.ContainsAny(req.PeerName, "<>\"'\\;&|`$(){}[]") {
+		http.Error(w, `{"success":false,"error":"peer_name contains invalid characters"}`, http.StatusBadRequest)
+		return
+	}
+	if peerNamePlaceholderPattern.MatchString(req.PeerName) {
+		http.Error(w, `{"success":false,"error":"peer_name appears to be a placeholder - please provide a meaningful name"}`, http.StatusBadRequest)
 		return
 	}
 
