@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -13,11 +14,16 @@ import (
 )
 
 // ============================================================================
-// SYSTEM UPDATES COMMANDS - APT Package Management
+// SYSTEM UPDATES COMMANDS - Multi-Distribution Package Management
 // ============================================================================
 //
 // This file implements commands for checking and performing system updates
-// on the agent host. Supports Debian/Ubuntu systems with apt package manager.
+// on the agent host. Supports multiple Linux distributions:
+// - Debian/Ubuntu: APT (apt-get, apt)
+// - Arch Linux: Pacman
+// - Fedora/RHEL/CentOS: DNF/YUM
+// - openSUSE: Zypper
+// - Alpine: APK
 //
 // Commands:
 // - system_check_updates: Check for available package updates
@@ -32,23 +38,69 @@ type PackageInfo struct {
 	Source         string `json:"source,omitempty"`
 }
 
+// PackageManager represents a Linux package manager
+type PackageManager string
+
+const (
+	PackageManagerAPT     PackageManager = "apt"
+	PackageManagerPacman  PackageManager = "pacman"
+	PackageManagerDNF     PackageManager = "dnf"
+	PackageManagerYUM     PackageManager = "yum"
+	PackageManagerZypper  PackageManager = "zypper"
+	PackageManagerAPK     PackageManager = "apk"
+	PackageManagerUnknown PackageManager = "unknown"
+)
+
+// detectPackageManager detects the system's package manager
+func detectPackageManager() PackageManager {
+	// Check in order of preference
+	if _, err := exec.LookPath("apt"); err == nil {
+		return PackageManagerAPT
+	}
+	if _, err := exec.LookPath("pacman"); err == nil {
+		return PackageManagerPacman
+	}
+	if _, err := exec.LookPath("dnf"); err == nil {
+		return PackageManagerDNF
+	}
+	if _, err := exec.LookPath("yum"); err == nil {
+		return PackageManagerYUM
+	}
+	if _, err := exec.LookPath("zypper"); err == nil {
+		return PackageManagerZypper
+	}
+	if _, err := exec.LookPath("apk"); err == nil {
+		return PackageManagerAPK
+	}
+	return PackageManagerUnknown
+}
+
 // systemCheckUpdates checks for available system updates
 func (w *WebSocketAgent) systemCheckUpdates(args map[string]interface{}) *CommandResult {
 	logger.Info("Checking for system updates")
+
+	// Detect package manager
+	pm := detectPackageManager()
+	logger.Info("Detected package manager: %s", pm)
+
+	if pm == PackageManagerUnknown {
+		return &CommandResult{
+			Success: false,
+			Error:   "No supported package manager found (apt, pacman, dnf, yum, zypper, apk)",
+		}
+	}
 
 	// Get OS info
 	osInfo := getAgentOSInfo()
 
 	// Update package lists first
-	updateCmd := exec.Command("apt-get", "update")
-	updateCmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
-	if err := updateCmd.Run(); err != nil {
-		logger.Warning("apt-get update failed: %v", err)
+	if err := updatePackageDatabase(pm); err != nil {
+		logger.Warning("Package database update failed: %v", err)
 		// Continue anyway to show cached results
 	}
 
 	// Get upgradable packages
-	packages, err := getAgentUpgradablePackages()
+	packages, err := getUpgradablePackages(pm)
 	if err != nil {
 		return &CommandResult{
 			Success: false,
@@ -58,17 +110,19 @@ func (w *WebSocketAgent) systemCheckUpdates(args map[string]interface{}) *Comman
 
 	// Send result back to gateway
 	w.sendUpdateResult("update_check_result", map[string]interface{}{
-		"packages": packages,
-		"os_info":  osInfo,
-		"count":    len(packages),
+		"packages":        packages,
+		"os_info":         osInfo,
+		"count":           len(packages),
+		"package_manager": string(pm),
 	})
 
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"packages": packages,
-			"os_info":  osInfo,
-			"count":    len(packages),
+			"packages":        packages,
+			"os_info":         osInfo,
+			"count":           len(packages),
+			"package_manager": string(pm),
 		},
 	}
 }
@@ -77,12 +131,28 @@ func (w *WebSocketAgent) systemCheckUpdates(args map[string]interface{}) *Comman
 func (w *WebSocketAgent) systemUpgrade(args map[string]interface{}) *CommandResult {
 	logger.Info("Starting system upgrade")
 
-	// Send initial status
-	w.sendUpgradeOutput("info", "Starting system upgrade...")
+	// Detect package manager
+	pm := detectPackageManager()
+	logger.Info("Detected package manager: %s", pm)
 
-	// Run apt-get upgrade with real-time output
-	cmd := exec.Command("apt-get", "upgrade", "-y")
-	cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+	if pm == PackageManagerUnknown {
+		errMsg := "No supported package manager found (apt, pacman, dnf, yum, zypper, apk)"
+		w.sendUpgradeOutput("error", errMsg)
+		w.sendUpgradeComplete(false, errMsg)
+		return &CommandResult{Success: false, Error: errMsg}
+	}
+
+	// Send initial status
+	w.sendUpgradeOutput("info", fmt.Sprintf("Starting system upgrade using %s...", pm))
+
+	// Get the appropriate upgrade command
+	cmd, err := getUpgradeCommand(pm)
+	if err != nil {
+		errMsg := fmt.Sprintf("Failed to get upgrade command: %v", err)
+		w.sendUpgradeOutput("error", errMsg)
+		w.sendUpgradeComplete(false, errMsg)
+		return &CommandResult{Success: false, Error: errMsg}
+	}
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -215,7 +285,85 @@ func getAgentOSInfo() string {
 	return "Linux"
 }
 
-func getAgentUpgradablePackages() ([]PackageInfo, error) {
+// ============================================================================
+// PACKAGE MANAGER SPECIFIC IMPLEMENTATIONS
+// ============================================================================
+
+// updatePackageDatabase updates the package database for the detected package manager
+func updatePackageDatabase(pm PackageManager) error {
+	var cmd *exec.Cmd
+
+	switch pm {
+	case PackageManagerAPT:
+		cmd = exec.Command("apt-get", "update")
+		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+	case PackageManagerPacman:
+		cmd = exec.Command("pacman", "-Sy", "--noconfirm")
+	case PackageManagerDNF:
+		cmd = exec.Command("dnf", "makecache", "-y")
+	case PackageManagerYUM:
+		cmd = exec.Command("yum", "makecache", "-y")
+	case PackageManagerZypper:
+		cmd = exec.Command("zypper", "--non-interactive", "refresh")
+	case PackageManagerAPK:
+		cmd = exec.Command("apk", "update")
+	default:
+		return fmt.Errorf("unsupported package manager: %s", pm)
+	}
+
+	return cmd.Run()
+}
+
+// getUpgradablePackages returns a list of packages that can be upgraded
+func getUpgradablePackages(pm PackageManager) ([]PackageInfo, error) {
+	switch pm {
+	case PackageManagerAPT:
+		return getAPTUpgradablePackages()
+	case PackageManagerPacman:
+		return getPacmanUpgradablePackages()
+	case PackageManagerDNF:
+		return getDNFUpgradablePackages()
+	case PackageManagerYUM:
+		return getYUMUpgradablePackages()
+	case PackageManagerZypper:
+		return getZypperUpgradablePackages()
+	case PackageManagerAPK:
+		return getAPKUpgradablePackages()
+	default:
+		return nil, fmt.Errorf("unsupported package manager: %s", pm)
+	}
+}
+
+// getUpgradeCommand returns the command to perform a system upgrade
+func getUpgradeCommand(pm PackageManager) (*exec.Cmd, error) {
+	var cmd *exec.Cmd
+
+	switch pm {
+	case PackageManagerAPT:
+		cmd = exec.Command("apt-get", "upgrade", "-y")
+		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+	case PackageManagerPacman:
+		cmd = exec.Command("pacman", "-Syu", "--noconfirm")
+	case PackageManagerDNF:
+		cmd = exec.Command("dnf", "upgrade", "-y")
+	case PackageManagerYUM:
+		cmd = exec.Command("yum", "update", "-y")
+	case PackageManagerZypper:
+		cmd = exec.Command("zypper", "--non-interactive", "update")
+	case PackageManagerAPK:
+		cmd = exec.Command("apk", "upgrade")
+	default:
+		return nil, fmt.Errorf("unsupported package manager: %s", pm)
+	}
+
+	return cmd, nil
+}
+
+// ============================================================================
+// APT (Debian/Ubuntu) Implementation
+// ============================================================================
+
+func getAPTUpgradablePackages() ([]PackageInfo, error) {
 	cmd := exec.Command("apt", "list", "--upgradable")
 	output, err := cmd.Output()
 	if err != nil {
@@ -246,4 +394,216 @@ func getAgentUpgradablePackages() ([]PackageInfo, error) {
 	}
 
 	return packages, nil
+}
+
+// ============================================================================
+// Pacman (Arch Linux) Implementation
+// ============================================================================
+
+func getPacmanUpgradablePackages() ([]PackageInfo, error) {
+	// pacman -Qu lists packages that can be upgraded
+	cmd := exec.Command("pacman", "-Qu")
+	output, err := cmd.Output()
+	if err != nil {
+		// Exit code 1 means no updates available
+		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
+			return []PackageInfo{}, nil
+		}
+		return nil, fmt.Errorf("failed to list upgradable packages: %w", err)
+	}
+
+	var packages []PackageInfo
+	lines := strings.Split(string(output), "\n")
+
+	// Pattern: package current_version -> new_version
+	pattern := regexp.MustCompile(`^(\S+)\s+(\S+)\s+->\s+(\S+)$`)
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+
+		matches := pattern.FindStringSubmatch(line)
+		if len(matches) >= 4 {
+			packages = append(packages, PackageInfo{
+				Name:           matches[1],
+				CurrentVersion: matches[2],
+				NewVersion:     matches[3],
+				Arch:           runtime.GOARCH,
+				Source:         "pacman",
+			})
+		}
+	}
+
+	return packages, nil
+}
+
+// ============================================================================
+// DNF (Fedora) Implementation
+// ============================================================================
+
+func getDNFUpgradablePackages() ([]PackageInfo, error) {
+	// dnf check-update lists packages that can be upgraded
+	cmd := exec.Command("dnf", "check-update", "-q")
+	output, err := cmd.Output()
+	if err != nil {
+		// Exit code 100 means updates available, 0 means no updates
+		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 100 {
+			// This is actually success with updates available
+		} else if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 0 {
+			return []PackageInfo{}, nil
+		} else {
+			return nil, fmt.Errorf("failed to check updates: %w", err)
+		}
+	}
+
+	var packages []PackageInfo
+	lines := strings.Split(string(output), "\n")
+
+	// Pattern: package.arch version repository
+	pattern := regexp.MustCompile(`^(\S+)\.(\S+)\s+(\S+)\s+(\S+)$`)
+
+	for _, line := range lines {
+		if line == "" || strings.HasPrefix(line, "Last metadata") {
+			continue
+		}
+
+		matches := pattern.FindStringSubmatch(line)
+		if len(matches) >= 5 {
+			packages = append(packages, PackageInfo{
+				Name:       matches[1],
+				Arch:       matches[2],
+				NewVersion: matches[3],
+				Source:     matches[4],
+			})
+		}
+	}
+
+	return packages, nil
+}
+
+// ============================================================================
+// YUM (RHEL/CentOS) Implementation
+// ============================================================================
+
+func getYUMUpgradablePackages() ([]PackageInfo, error) {
+	// yum check-update lists packages that can be upgraded
+	cmd := exec.Command("yum", "check-update", "-q")
+	output, err := cmd.Output()
+	if err != nil {
+		// Exit code 100 means updates available
+		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 100 {
+			// This is actually success with updates available
+		} else {
+			return nil, fmt.Errorf("failed to check updates: %w", err)
+		}
+	}
+
+	var packages []PackageInfo
+	lines := strings.Split(string(output), "\n")
+
+	// Pattern: package.arch version repository
+	pattern := regexp.MustCompile(`^(\S+)\.(\S+)\s+(\S+)\s+(\S+)$`)
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+
+		matches := pattern.FindStringSubmatch(line)
+		if len(matches) >= 5 {
+			packages = append(packages, PackageInfo{
+				Name:       matches[1],
+				Arch:       matches[2],
+				NewVersion: matches[3],
+				Source:     matches[4],
+			})
+		}
+	}
+
+	return packages, nil
+}
+
+// ============================================================================
+// Zypper (openSUSE) Implementation
+// ============================================================================
+
+func getZypperUpgradablePackages() ([]PackageInfo, error) {
+	// zypper list-updates shows available updates
+	cmd := exec.Command("zypper", "--non-interactive", "list-updates")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to list updates: %w", err)
+	}
+
+	var packages []PackageInfo
+	lines := strings.Split(string(output), "\n")
+
+	// Pattern: S | Repository | Name | Current Version | Available Version | Arch
+	// Skip header lines (start with S or -)
+	pattern := regexp.MustCompile(`^\s*v\s*\|\s*(\S+)\s*\|\s*(\S+)\s*\|\s*(\S+)\s*\|\s*(\S+)\s*\|\s*(\S+)`)
+
+	for _, line := range lines {
+		if line == "" || strings.HasPrefix(line, "S ") || strings.HasPrefix(line, "--") {
+			continue
+		}
+
+		matches := pattern.FindStringSubmatch(line)
+		if len(matches) >= 6 {
+			packages = append(packages, PackageInfo{
+				Name:           matches[2],
+				Source:         matches[1],
+				CurrentVersion: matches[3],
+				NewVersion:     matches[4],
+				Arch:           matches[5],
+			})
+		}
+	}
+
+	return packages, nil
+}
+
+// ============================================================================
+// APK (Alpine Linux) Implementation
+// ============================================================================
+
+func getAPKUpgradablePackages() ([]PackageInfo, error) {
+	// apk list -u shows upgradable packages
+	cmd := exec.Command("apk", "list", "-u")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to list upgradable packages: %w", err)
+	}
+
+	var packages []PackageInfo
+	lines := strings.Split(string(output), "\n")
+
+	// Pattern: package-version-rX arch {origin} (license) [flags]
+	// Example: curl-8.5.0-r0 x86_64 {curl} (MIT) [upgradable from: curl-8.4.0-r0]
+	pattern := regexp.MustCompile(`^(\S+)-(\d\S*)\s+(\S+)\s+\{(\S+)\}.*\[upgradable from:\s*(\S+)\]`)
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+
+		matches := pattern.FindStringSubmatch(line)
+		if len(matches) >= 6 {
+			packages = append(packages, PackageInfo{
+				Name:           matches[1],
+				NewVersion:     matches[2],
+				Arch:           matches[3],
+				Source:         matches[4],
+				CurrentVersion: matches[5],
+			})
+		}
+	}
+
+	return packages, nil
+}
+
+// Legacy function for backwards compatibility
+func getAgentUpgradablePackages() ([]PackageInfo, error) {
+	pm := detectPackageManager()
+	return getUpgradablePackages(pm)
 }

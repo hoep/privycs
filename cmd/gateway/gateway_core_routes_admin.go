@@ -328,6 +328,12 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleGetAutovacuumConfig))))).Methods("GET", "OPTIONS")
 
+	router.HandleFunc("/api/v1/maintenance/db/autovacuum",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(dbMaintenanceHandler.HandleUpdateAutovacuumConfig))))).Methods("POST", "OPTIONS")
+
 	router.HandleFunc("/api/v1/maintenance/db/vacuum",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
@@ -395,4 +401,23 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 	if worker.GetConfig().Enabled {
 		worker.Start()
 	}
+
+	// System Updates API endpoints (local gateway updates - admin only)
+	systemUpdatesHandler := NewSystemUpdatesAPIHandler(g)
+	router.HandleFunc("/api/v1/system/updates/check",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(systemUpdatesHandler.HandleCheckUpdates))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/system/updates/upgrade",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(systemUpdatesHandler.HandleUpgrade))))).Methods("POST", "OPTIONS")
+
+	// Agent Updates API endpoints (remote agent updates via WebSocket - admin only)
+	g.InitAgentUpdatesHandler()
+	agentUpdatesHandler := g.GetAgentUpdatesHandler()
+	agentUpdatesHandler.RegisterAgentUpdatesRoutes(router, authMiddleware)
 }

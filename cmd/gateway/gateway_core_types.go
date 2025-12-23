@@ -108,21 +108,25 @@ type Gateway struct {
 	// Notification thresholds
 	thresholdService *NotificationThresholdService
 	flappingDetector *FlappingDetector
+	// System updates WebSocket listeners (for real-time update streaming to frontend)
+	updateListeners      map[string]map[string]*websocket.Conn
+	updateListenersMutex sync.RWMutex
+	agentUpdatesHandler  *AgentUpdatesAPIHandler
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization
 type PendingPeerStateChange struct {
-	PeerPublicKey    string
-	PeerName         string
-	PeerType         string
-	InterfaceName    string
-	InterfaceRole    string
-	AgentID          string
-	PeerEndpoint     string
-	OldState         bool // previous connection state
-	NewState         bool // true = connected, false = disconnected
-	DetectedAt       time.Time
-	StabilizeTimer   *time.Timer
+	PeerPublicKey  string
+	PeerName       string
+	PeerType       string
+	InterfaceName  string
+	InterfaceRole  string
+	AgentID        string
+	PeerEndpoint   string
+	OldState       bool // previous connection state
+	NewState       bool // true = connected, false = disconnected
+	DetectedAt     time.Time
+	StabilizeTimer *time.Timer
 	// Additional fields for DB write after stabilization
 	AllowedIPs       string
 	DisconnectReason string

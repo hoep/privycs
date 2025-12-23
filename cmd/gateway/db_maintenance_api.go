@@ -156,20 +156,21 @@ type DBHealthOverview struct {
 }
 
 // AutovacuumConfig contains autovacuum configuration parameters
+// Field names match frontend expectations for easier binding
 type AutovacuumConfig struct {
-	Enabled                   bool    `json:"enabled"`
-	VacuumThreshold           int     `json:"vacuum_threshold"`
-	VacuumScaleFactor         float64 `json:"vacuum_scale_factor"`
-	VacuumCostDelay           int     `json:"vacuum_cost_delay_ms"`
-	VacuumCostLimit           int     `json:"vacuum_cost_limit"`
-	AnalyzeThreshold          int     `json:"analyze_threshold"`
-	AnalyzeScaleFactor        float64 `json:"analyze_scale_factor"`
-	FreezeMaxAge              int64   `json:"freeze_max_age"`
-	MultixactFreezeMaxAge     int64   `json:"multixact_freeze_max_age"`
-	NapTime                   int     `json:"naptime_seconds"`
-	MaxWorkers                int     `json:"max_workers"`
-	WorkMem                   int     `json:"work_mem_kb"`
-	MaintenanceWorkMem        string  `json:"maintenance_work_mem"`
+	Enabled                      bool    `json:"enabled"`
+	AutovacuumVacuumThreshold    int     `json:"autovacuum_vacuum_threshold"`
+	AutovacuumAnalyzeThreshold   int     `json:"autovacuum_analyze_threshold"`
+	AutovacuumVacuumScaleFactor  float64 `json:"autovacuum_vacuum_scale_factor"`
+	AutovacuumAnalyzeScaleFactor float64 `json:"autovacuum_analyze_scale_factor"`
+	AutovacuumNaptime            int     `json:"autovacuum_naptime"`
+	VacuumCostDelay              int     `json:"vacuum_cost_delay_ms"`
+	VacuumCostLimit              int     `json:"vacuum_cost_limit"`
+	FreezeMaxAge                 int64   `json:"freeze_max_age"`
+	MultixactFreezeMaxAge        int64   `json:"multixact_freeze_max_age"`
+	MaxWorkers                   int     `json:"max_workers"`
+	WorkMem                      int     `json:"work_mem_kb"`
+	MaintenanceWorkMem           string  `json:"maintenance_work_mem"`
 }
 
 // VacuumRequest contains parameters for vacuum operations
@@ -188,27 +189,27 @@ type RepackRequest struct {
 
 // OperationResult contains result of a maintenance operation
 type OperationResult struct {
-	Success       bool      `json:"success"`
-	Operation     string    `json:"operation"`
-	TableName     string    `json:"table_name,omitempty"`
-	Message       string    `json:"message"`
-	DurationMs    int64     `json:"duration_ms"`
-	RowsProcessed int64     `json:"rows_processed,omitempty"`
-	SpaceReclaimed string   `json:"space_reclaimed,omitempty"`
-	StartedAt     time.Time `json:"started_at"`
-	CompletedAt   time.Time `json:"completed_at"`
-	Error         string    `json:"error,omitempty"`
+	Success        bool      `json:"success"`
+	Operation      string    `json:"operation"`
+	TableName      string    `json:"table_name,omitempty"`
+	Message        string    `json:"message"`
+	DurationMs     int64     `json:"duration_ms"`
+	RowsProcessed  int64     `json:"rows_processed,omitempty"`
+	SpaceReclaimed string    `json:"space_reclaimed,omitempty"`
+	StartedAt      time.Time `json:"started_at"`
+	CompletedAt    time.Time `json:"completed_at"`
+	Error          string    `json:"error,omitempty"`
 }
 
 // PgRepackStatus contains pg_repack installation status
 type PgRepackStatus struct {
-	Installed         bool   `json:"installed"`
-	ExtensionCreated  bool   `json:"extension_created"`
-	Version           string `json:"version,omitempty"`
-	CanInstall        bool   `json:"can_install"`
-	OSType            string `json:"os_type"`
-	PostgresVersion   string `json:"postgres_version"`
-	InstallCommand    string `json:"install_command,omitempty"`
+	Installed        bool   `json:"installed"`
+	ExtensionCreated bool   `json:"extension_created"`
+	Version          string `json:"version,omitempty"`
+	CanInstall       bool   `json:"can_install"`
+	OSType           string `json:"os_type"`
+	PostgresVersion  string `json:"postgres_version"`
+	InstallCommand   string `json:"install_command,omitempty"`
 }
 
 // HandleGetDBHealth returns comprehensive database health analysis
@@ -413,23 +414,23 @@ func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWrite
 		case "autovacuum":
 			config.Enabled = setting == "on"
 		case "autovacuum_vacuum_threshold":
-			fmt.Sscanf(setting, "%d", &config.VacuumThreshold)
+			fmt.Sscanf(setting, "%d", &config.AutovacuumVacuumThreshold)
 		case "autovacuum_vacuum_scale_factor":
-			fmt.Sscanf(setting, "%f", &config.VacuumScaleFactor)
+			fmt.Sscanf(setting, "%f", &config.AutovacuumVacuumScaleFactor)
 		case "autovacuum_vacuum_cost_delay":
 			fmt.Sscanf(setting, "%d", &config.VacuumCostDelay)
 		case "autovacuum_vacuum_cost_limit":
 			fmt.Sscanf(setting, "%d", &config.VacuumCostLimit)
 		case "autovacuum_analyze_threshold":
-			fmt.Sscanf(setting, "%d", &config.AnalyzeThreshold)
+			fmt.Sscanf(setting, "%d", &config.AutovacuumAnalyzeThreshold)
 		case "autovacuum_analyze_scale_factor":
-			fmt.Sscanf(setting, "%f", &config.AnalyzeScaleFactor)
+			fmt.Sscanf(setting, "%f", &config.AutovacuumAnalyzeScaleFactor)
 		case "autovacuum_freeze_max_age":
 			fmt.Sscanf(setting, "%d", &config.FreezeMaxAge)
 		case "autovacuum_multixact_freeze_max_age":
 			fmt.Sscanf(setting, "%d", &config.MultixactFreezeMaxAge)
 		case "autovacuum_naptime":
-			fmt.Sscanf(setting, "%d", &config.NapTime)
+			fmt.Sscanf(setting, "%d", &config.AutovacuumNaptime)
 		case "autovacuum_max_workers":
 			fmt.Sscanf(setting, "%d", &config.MaxWorkers)
 		case "autovacuum_work_mem":
@@ -441,6 +442,102 @@ func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWrite
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(config)
+}
+
+// HandleUpdateAutovacuumConfig updates autovacuum configuration using ALTER SYSTEM
+// Note: Changes require a PostgreSQL configuration reload (pg_reload_conf()) to take effect
+func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWriter, r *http.Request) {
+	db := h.getDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	var config AutovacuumConfig
+	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Validate parameters
+	if config.AutovacuumVacuumThreshold < 0 {
+		http.Error(w, "autovacuum_vacuum_threshold must be >= 0", http.StatusBadRequest)
+		return
+	}
+	if config.AutovacuumAnalyzeThreshold < 0 {
+		http.Error(w, "autovacuum_analyze_threshold must be >= 0", http.StatusBadRequest)
+		return
+	}
+	if config.AutovacuumVacuumScaleFactor < 0 || config.AutovacuumVacuumScaleFactor > 1 {
+		http.Error(w, "autovacuum_vacuum_scale_factor must be between 0 and 1", http.StatusBadRequest)
+		return
+	}
+	if config.AutovacuumAnalyzeScaleFactor < 0 || config.AutovacuumAnalyzeScaleFactor > 1 {
+		http.Error(w, "autovacuum_analyze_scale_factor must be between 0 and 1", http.StatusBadRequest)
+		return
+	}
+	if config.AutovacuumNaptime < 1 {
+		http.Error(w, "autovacuum_naptime must be >= 1", http.StatusBadRequest)
+		return
+	}
+
+	// Apply settings using ALTER SYSTEM (requires superuser)
+	var errors []string
+
+	// Update vacuum threshold
+	_, err := db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_vacuum_threshold = %d", config.AutovacuumVacuumThreshold))
+	if err != nil {
+		errors = append(errors, fmt.Sprintf("vacuum_threshold: %v", err))
+	}
+
+	// Update analyze threshold
+	_, err = db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_analyze_threshold = %d", config.AutovacuumAnalyzeThreshold))
+	if err != nil {
+		errors = append(errors, fmt.Sprintf("analyze_threshold: %v", err))
+	}
+
+	// Update vacuum scale factor
+	_, err = db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_vacuum_scale_factor = %f", config.AutovacuumVacuumScaleFactor))
+	if err != nil {
+		errors = append(errors, fmt.Sprintf("vacuum_scale_factor: %v", err))
+	}
+
+	// Update analyze scale factor
+	_, err = db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_analyze_scale_factor = %f", config.AutovacuumAnalyzeScaleFactor))
+	if err != nil {
+		errors = append(errors, fmt.Sprintf("analyze_scale_factor: %v", err))
+	}
+
+	// Update naptime
+	_, err = db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_naptime = '%ds'", config.AutovacuumNaptime))
+	if err != nil {
+		errors = append(errors, fmt.Sprintf("naptime: %v", err))
+	}
+
+	// Reload PostgreSQL configuration to apply changes
+	_, err = db.Exec("SELECT pg_reload_conf()")
+	if err != nil {
+		errors = append(errors, fmt.Sprintf("pg_reload_conf: %v", err))
+	}
+
+	if len(errors) > 0 {
+		log.Printf("[ERROR] Failed to update some autovacuum settings: %v", errors)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusPartialContent)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Some settings could not be updated",
+			"errors":  errors,
+		})
+		return
+	}
+
+	log.Printf("[INFO] Autovacuum configuration updated successfully")
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Autovacuum configuration updated and reloaded",
+	})
 }
 
 // HandleRunVacuum executes a VACUUM operation
@@ -941,16 +1038,16 @@ func extractMajorVersion(version string) string {
 
 // ScheduledMaintenanceConfig contains scheduled maintenance settings
 type ScheduledMaintenanceConfig struct {
-	Enabled          bool      `json:"enabled"`
-	IntervalHours    int       `json:"interval_hours"` // 6 or 24
-	VacuumEnabled    bool      `json:"vacuum_enabled"`
-	AnalyzeEnabled   bool      `json:"analyze_enabled"`
-	ReindexEnabled   bool      `json:"reindex_enabled"`
-	LastRun          time.Time `json:"last_run,omitempty"`
-	NextRun          time.Time `json:"next_run,omitempty"`
-	LastRunStatus    string    `json:"last_run_status,omitempty"`
-	LastRunMessage   string    `json:"last_run_message,omitempty"`
-	LastRunDurationMs int64    `json:"last_run_duration_ms,omitempty"`
+	Enabled           bool      `json:"enabled"`
+	IntervalHours     int       `json:"interval_hours"` // 6 or 24
+	VacuumEnabled     bool      `json:"vacuum_enabled"`
+	AnalyzeEnabled    bool      `json:"analyze_enabled"`
+	ReindexEnabled    bool      `json:"reindex_enabled"`
+	LastRun           time.Time `json:"last_run,omitempty"`
+	NextRun           time.Time `json:"next_run,omitempty"`
+	LastRunStatus     string    `json:"last_run_status,omitempty"`
+	LastRunMessage    string    `json:"last_run_message,omitempty"`
+	LastRunDurationMs int64     `json:"last_run_duration_ms,omitempty"`
 }
 
 // ScheduledMaintenanceWorker runs maintenance operations on a schedule
@@ -1301,9 +1398,9 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateScheduledConfig(w http.ResponseWri
 		return
 	}
 
-	// Validate interval
-	if cfg.IntervalHours != 6 && cfg.IntervalHours != 24 {
-		http.Error(w, "interval_hours must be 6 or 24", http.StatusBadRequest)
+	// Validate interval (1-168 hours = 1 hour to 1 week)
+	if cfg.IntervalHours < 1 || cfg.IntervalHours > 168 {
+		http.Error(w, "interval_hours must be between 1 and 168", http.StatusBadRequest)
 		return
 	}
 

@@ -143,7 +143,7 @@
               </div>
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Reclaim all space (requires lock)</p>
               <button
-                @click="runVacuum(true)"
+                @click="confirmVacuumFull"
                 :disabled="operations['vacuum_full']?.status === 'running'"
                 class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -266,15 +266,36 @@
               </div>
 
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Run Interval</label>
-                <select
-                  v-model="scheduledConfig.interval_hours"
-                  @change="updateScheduledConfig"
-                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                >
-                  <option :value="6">Every 6 hours</option>
-                  <option :value="24">Every 24 hours</option>
-                </select>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Run Interval (hours)</label>
+                <div class="flex items-center space-x-2">
+                  <div class="relative flex items-center">
+                    <input
+                      type="number"
+                      v-model.number="scheduledConfig.interval_hours"
+                      @change="updateScheduledConfig"
+                      min="1"
+                      max="168"
+                      class="block w-20 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <div class="absolute right-1 flex flex-col">
+                      <button
+                        type="button"
+                        @click="scheduledConfig.interval_hours = Math.min(168, scheduledConfig.interval_hours + 1); updateScheduledConfig()"
+                        class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors"
+                      >
+                        <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                      </button>
+                      <button
+                        type="button"
+                        @click="scheduledConfig.interval_hours = Math.max(1, scheduledConfig.interval_hours - 1); updateScheduledConfig()"
+                        class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors"
+                      >
+                        <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                      </button>
+                    </div>
+                  </div>
+                  <span class="text-sm text-gray-500 dark:text-gray-400">hours</span>
+                </div>
               </div>
 
               <div class="space-y-2">
@@ -345,7 +366,7 @@
                 </div>
                 <div class="flex justify-between text-sm">
                   <span class="text-gray-500 dark:text-gray-400">Duration:</span>
-                  <span class="text-gray-900 dark:text-white">{{ scheduledConfig.last_run_duration_ms ? scheduledConfig.last_run_duration_ms + 'ms' : 'N/A' }}</span>
+                  <span class="text-gray-900 dark:text-white">{{ formatDuration(scheduledConfig.last_run_duration_ms) }}</span>
                 </div>
                 <div v-if="scheduledConfig.last_run_message" class="text-sm">
                   <span class="text-gray-500 dark:text-gray-400">Message:</span>
@@ -367,6 +388,185 @@
         </div>
       </section>
 
+      <!-- Autovacuum Configuration Section -->
+      <section class="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-200 dark:border-gray-700">
+        <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-medium text-gray-900 dark:text-white">Autovacuum Configuration</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Configure PostgreSQL automatic maintenance parameters</p>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Vacuum Threshold -->
+            <div>
+              <div class="flex items-center space-x-2 mb-2">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Vacuum Threshold</label>
+                <div class="group relative">
+                  <InformationCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help" />
+                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
+                    {{ autovacuumTooltips.vacuum_threshold }}
+                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  v-model.number="autovacuumConfig.autovacuum_vacuum_threshold"
+                  @change="updateAutovacuumConfig"
+                  min="0"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 flex flex-col">
+                  <button type="button" @click="autovacuumConfig.autovacuum_vacuum_threshold += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                  <button type="button" @click="autovacuumConfig.autovacuum_vacuum_threshold = Math.max(0, autovacuumConfig.autovacuum_vacuum_threshold - 10); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                </div>
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Default: 50 tuples</p>
+            </div>
+
+            <!-- Analyze Threshold -->
+            <div>
+              <div class="flex items-center space-x-2 mb-2">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Analyze Threshold</label>
+                <div class="group relative">
+                  <InformationCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help" />
+                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
+                    {{ autovacuumTooltips.analyze_threshold }}
+                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  v-model.number="autovacuumConfig.autovacuum_analyze_threshold"
+                  @change="updateAutovacuumConfig"
+                  min="0"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 flex flex-col">
+                  <button type="button" @click="autovacuumConfig.autovacuum_analyze_threshold += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                  <button type="button" @click="autovacuumConfig.autovacuum_analyze_threshold = Math.max(0, autovacuumConfig.autovacuum_analyze_threshold - 10); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                </div>
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Default: 50 tuples</p>
+            </div>
+
+            <!-- Vacuum Scale Factor -->
+            <div>
+              <div class="flex items-center space-x-2 mb-2">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Vacuum Scale Factor</label>
+                <div class="group relative">
+                  <InformationCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help" />
+                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
+                    {{ autovacuumTooltips.vacuum_scale_factor }}
+                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  v-model.number="autovacuumConfig.autovacuum_vacuum_scale_factor"
+                  @change="updateAutovacuumConfig"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 flex flex-col">
+                  <button type="button" @click="autovacuumConfig.autovacuum_vacuum_scale_factor = Math.min(1, +(autovacuumConfig.autovacuum_vacuum_scale_factor + 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                  <button type="button" @click="autovacuumConfig.autovacuum_vacuum_scale_factor = Math.max(0, +(autovacuumConfig.autovacuum_vacuum_scale_factor - 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                </div>
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Default: 0.2 (20%)</p>
+            </div>
+
+            <!-- Analyze Scale Factor -->
+            <div>
+              <div class="flex items-center space-x-2 mb-2">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Analyze Scale Factor</label>
+                <div class="group relative">
+                  <InformationCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help" />
+                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
+                    {{ autovacuumTooltips.analyze_scale_factor }}
+                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  v-model.number="autovacuumConfig.autovacuum_analyze_scale_factor"
+                  @change="updateAutovacuumConfig"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 flex flex-col">
+                  <button type="button" @click="autovacuumConfig.autovacuum_analyze_scale_factor = Math.min(1, +(autovacuumConfig.autovacuum_analyze_scale_factor + 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                  <button type="button" @click="autovacuumConfig.autovacuum_analyze_scale_factor = Math.max(0, +(autovacuumConfig.autovacuum_analyze_scale_factor - 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                </div>
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Default: 0.1 (10%)</p>
+            </div>
+
+            <!-- Naptime -->
+            <div>
+              <div class="flex items-center space-x-2 mb-2">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Naptime (seconds)</label>
+                <div class="group relative">
+                  <InformationCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help" />
+                  <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 w-64 z-10">
+                    {{ autovacuumTooltips.naptime }}
+                    <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  v-model.number="autovacuumConfig.autovacuum_naptime"
+                  @change="updateAutovacuumConfig"
+                  min="1"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <div class="absolute right-1 flex flex-col">
+                  <button type="button" @click="autovacuumConfig.autovacuum_naptime += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                  <button type="button" @click="autovacuumConfig.autovacuum_naptime = Math.max(1, autovacuumConfig.autovacuum_naptime - 10); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
+                    <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                  </button>
+                </div>
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Default: 60 seconds</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Running Operations Status -->
       <section v-if="Object.keys(operations).length > 0" class="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-200 dark:border-gray-700">
         <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
@@ -378,19 +578,22 @@
               v-for="(op, key) in operations"
               :key="key"
               class="flex items-center justify-between p-3 rounded-lg"
-              :class="{
-                'bg-blue-50 dark:bg-blue-900/20': op.status === 'running',
-                'bg-green-50 dark:bg-green-900/20': op.status === 'completed',
-                'bg-red-50 dark:bg-red-900/20': op.status === 'failed'
-              }"
+              :class="getOperationColors(op.operation, op.status).bg"
             >
               <div class="flex items-center space-x-3">
-                <ArrowPathIcon v-if="op.status === 'running'" class="h-5 w-5 text-blue-500 animate-spin" />
+                <ArrowPathIcon v-if="op.status === 'running'" class="h-5 w-5 animate-spin" :class="getOperationColors(op.operation, op.status).spinner" />
                 <CheckCircleIcon v-else-if="op.status === 'completed'" class="h-5 w-5 text-green-500" />
                 <XCircleIcon v-else class="h-5 w-5 text-red-500" />
                 <div>
-                  <p class="font-medium text-gray-900 dark:text-white">{{ op.operation.toUpperCase() }}</p>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">{{ op.message || op.progress || op.error }}</p>
+                  <p class="font-medium" :class="op.status === 'running' ? getOperationColors(op.operation, op.status).text : 'text-gray-900 dark:text-white'">
+                    {{ op.operation.toUpperCase().replace('_', ' ') }} is {{ op.status === 'running' ? 'running in background' : op.status }}
+                  </p>
+                  <p class="text-sm text-gray-500 dark:text-gray-400">
+                    Started {{ formatRelativeTime(op.started_at) }} on all tables
+                  </p>
+                  <p v-if="op.status === 'running'" class="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                    This operation may take several minutes. You can leave this page - the operation will continue.
+                  </p>
                 </div>
               </div>
               <span class="text-sm text-gray-500 dark:text-gray-400">
@@ -485,6 +688,59 @@
         </div>
       </section>
     </div>
+
+    <!-- VACUUM FULL Confirmation Modal -->
+    <div v-if="showVacuumFullConfirm" class="fixed inset-0 z-50 overflow-y-auto">
+      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <!-- Backdrop -->
+        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" @click="cancelVacuumFull"></div>
+
+        <!-- Modal -->
+        <div class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+          <div class="sm:flex sm:items-start">
+            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30 sm:mx-0 sm:h-10 sm:w-10">
+              <ExclamationTriangleIcon class="h-6 w-6 text-orange-600 dark:text-orange-400" />
+            </div>
+            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+              <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                Warning: VACUUM FULL
+              </h3>
+              <div class="mt-2">
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                  VACUUM FULL will <strong class="text-orange-600 dark:text-orange-400">lock the entire database</strong> during execution.
+                  This means:
+                </p>
+                <ul class="mt-2 text-sm text-gray-500 dark:text-gray-400 list-disc list-inside space-y-1">
+                  <li>All read and write operations will be blocked</li>
+                  <li>Users may experience connection timeouts</li>
+                  <li>The operation can take several minutes for large tables</li>
+                  <li>This should only be run during maintenance windows</li>
+                </ul>
+                <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                  Consider using <strong>pg_repack</strong> instead for online reorganization without locks.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+            <button
+              type="button"
+              @click="executeVacuumFull"
+              class="inline-flex w-full justify-center rounded-md bg-orange-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-500 sm:ml-3 sm:w-auto"
+            >
+              Run VACUUM FULL
+            </button>
+            <button
+              type="button"
+              @click="cancelVacuumFull"
+              class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -499,9 +755,13 @@ import {
   PlayIcon,
   CheckCircleIcon,
   XCircleIcon,
-  ExclamationCircleIcon
+  ExclamationCircleIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  InformationCircleIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { useToast } from '@/composables/useToast'
 
 interface TableHealth {
   schema_name: string
@@ -543,6 +803,8 @@ interface Operation {
   error?: string
 }
 
+const { showToast } = useToast()
+
 const loading = ref(false)
 const dbHealth = ref<DBHealth | null>(null)
 const operations = ref<Record<string, Operation>>({})
@@ -578,6 +840,66 @@ const scheduledConfig = ref<ScheduledConfig>({
 })
 const scheduledSaving = ref(false)
 
+// VACUUM FULL confirmation modal
+const showVacuumFullConfirm = ref(false)
+
+// Autovacuum parameters
+interface AutovacuumConfig {
+  autovacuum_vacuum_threshold: number
+  autovacuum_analyze_threshold: number
+  autovacuum_vacuum_scale_factor: number
+  autovacuum_analyze_scale_factor: number
+  autovacuum_naptime: number
+}
+
+const autovacuumConfig = ref<AutovacuumConfig>({
+  autovacuum_vacuum_threshold: 50,
+  autovacuum_analyze_threshold: 50,
+  autovacuum_vacuum_scale_factor: 0.2,
+  autovacuum_analyze_scale_factor: 0.1,
+  autovacuum_naptime: 60
+})
+
+const autovacuumTooltips = {
+  vacuum_threshold: 'Minimum number of dead tuples before VACUUM is triggered. Lower values = more frequent vacuuming.',
+  analyze_threshold: 'Minimum number of changed tuples before ANALYZE is triggered. Lower values = more frequent statistics updates.',
+  vacuum_scale_factor: 'Fraction of table size added to vacuum_threshold. E.g., 0.2 = VACUUM when dead tuples > threshold + 20% of table rows.',
+  analyze_scale_factor: 'Fraction of table size added to analyze_threshold. E.g., 0.1 = ANALYZE when changes > threshold + 10% of table rows.',
+  naptime: 'Time in seconds between autovacuum runs. Lower = more responsive but more CPU overhead.'
+}
+
+// Operation color mapping
+const getOperationColors = (operation: string, status: string) => {
+  const colorMap: Record<string, { bg: string; text: string; spinner: string }> = {
+    vacuum: {
+      bg: status === 'running' ? 'bg-blue-50 dark:bg-blue-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
+      text: 'text-blue-600 dark:text-blue-400',
+      spinner: 'text-blue-500'
+    },
+    vacuum_full: {
+      bg: status === 'running' ? 'bg-orange-50 dark:bg-orange-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
+      text: 'text-orange-600 dark:text-orange-400',
+      spinner: 'text-orange-500'
+    },
+    analyze: {
+      bg: status === 'running' ? 'bg-green-50 dark:bg-green-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
+      text: 'text-green-600 dark:text-green-400',
+      spinner: 'text-green-500'
+    },
+    reindex: {
+      bg: status === 'running' ? 'bg-purple-50 dark:bg-purple-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
+      text: 'text-purple-600 dark:text-purple-400',
+      spinner: 'text-purple-500'
+    },
+    repack: {
+      bg: status === 'running' ? 'bg-indigo-50 dark:bg-indigo-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
+      text: 'text-indigo-600 dark:text-indigo-400',
+      spinner: 'text-indigo-500'
+    }
+  }
+  return colorMap[operation] || colorMap.vacuum
+}
+
 const totalPages = computed(() => {
   if (!dbHealth.value?.tables) return 1
   return Math.ceil(dbHealth.value.tables.length / pageSize)
@@ -598,11 +920,51 @@ const formatTime = (dateStr: string) => {
   return new Date(dateStr).toLocaleTimeString()
 }
 
+const formatDuration = (ms: number | null) => {
+  if (!ms) return 'N/A'
+
+  const seconds = Math.floor(ms / 1000)
+  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+
+  if (hours > 0) {
+    const remainingMinutes = minutes % 60
+    const remainingSeconds = seconds % 60
+    return `${hours}h ${remainingMinutes}m ${remainingSeconds}s`
+  }
+
+  if (minutes > 0) {
+    const remainingSeconds = seconds % 60
+    return `${minutes}m ${remainingSeconds}s`
+  }
+
+  if (seconds > 0) {
+    return `${seconds}s`
+  }
+
+  return `${ms}ms`
+}
+
 const formatRelativeTime = (dateStr: string) => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
   const now = new Date()
   const diffMs = now.getTime() - date.getTime()
+
+  // Handle future dates (negative diff)
+  if (diffMs < 0) {
+    const futureDiffMs = Math.abs(diffMs)
+    const futureMins = Math.floor(futureDiffMs / 60000)
+    const futureHours = Math.floor(futureMins / 60)
+    const futureDays = Math.floor(futureHours / 24)
+
+    if (futureMins < 1) return 'In less than 1m'
+    if (futureMins < 60) return `In ${futureMins}m`
+    if (futureHours < 24) return `In ${futureHours}h`
+    return `In ${futureDays}d`
+  }
+
+  // Handle past dates (positive diff)
   const diffMins = Math.floor(diffMs / 60000)
   const diffHours = Math.floor(diffMins / 60)
   const diffDays = Math.floor(diffHours / 24)
@@ -646,6 +1008,44 @@ const runVacuum = async (full: boolean) => {
     await fetchOperations()
   } catch (error) {
     console.error('Failed to start VACUUM:', error)
+  }
+}
+
+const confirmVacuumFull = () => {
+  showVacuumFullConfirm.value = true
+}
+
+const executeVacuumFull = async () => {
+  showVacuumFullConfirm.value = false
+  await runVacuum(true)
+}
+
+const cancelVacuumFull = () => {
+  showVacuumFullConfirm.value = false
+}
+
+// Autovacuum functions
+const fetchAutovacuumConfig = async () => {
+  try {
+    const data = await apiRequest('/api/v1/maintenance/db/autovacuum')
+    if (data) {
+      autovacuumConfig.value = data
+    }
+  } catch (error) {
+    console.error('Failed to fetch autovacuum config:', error)
+  }
+}
+
+const updateAutovacuumConfig = async () => {
+  try {
+    await apiRequest('/api/v1/maintenance/db/autovacuum', {
+      method: 'POST',
+      body: JSON.stringify(autovacuumConfig.value)
+    })
+    showToast('Autovacuum settings saved', 'success')
+  } catch (error) {
+    console.error('Failed to update autovacuum config:', error)
+    showToast('Failed to save settings', 'error')
   }
 }
 
@@ -724,6 +1124,7 @@ const runScheduledNow = async () => {
 onMounted(() => {
   refreshData()
   fetchScheduledConfig()
+  fetchAutovacuumConfig()
   // Poll for operation status every 3 seconds
   pollInterval = setInterval(fetchOperations, 3000)
 })
