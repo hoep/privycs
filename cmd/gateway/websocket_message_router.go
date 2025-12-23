@@ -192,6 +192,17 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Received ovpn_overlay_health_check from agent %s", agent.ID)
 		g.handleOvpnOverlayHealthCheck(agent, msg)
 
+	// System Updates Messages (apt package management)
+	case "update_check_result":
+		logger.Debug("Received update_check_result from agent %s", agent.ID)
+		g.handleSystemUpdateResult(agent, msg)
+	case "upgrade_output":
+		logger.Debug("Received upgrade_output from agent %s", agent.ID)
+		g.handleSystemUpdateResult(agent, msg)
+	case "upgrade_complete":
+		logger.Debug("Received upgrade_complete from agent %s", agent.ID)
+		g.handleSystemUpdateResult(agent, msg)
+
 	default:
 		if msg.Type == "overlay_shield_metrics" {
 			log.Printf("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)

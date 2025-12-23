@@ -116,7 +116,8 @@ import {
   Cog6ToothIcon,
   DocumentTextIcon,
   Square3Stack3DIcon,
-  MapIcon
+  MapIcon,
+  ArrowUpCircleIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import ActionMenu from '@/components/servers/ActionMenu.vue'
@@ -142,6 +143,12 @@ const tabs = [
     name: 'Routing',
     icon: MapIcon,
     to: `/sites/${serverId.value}/routing`
+  },
+  {
+    id: 'updates',
+    name: 'Updates',
+    icon: ArrowUpCircleIcon,
+    to: `/sites/${serverId.value}/updates`
   },
   {
     id: 'logs',

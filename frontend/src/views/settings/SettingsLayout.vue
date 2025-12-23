@@ -39,7 +39,8 @@ import {
   EnvelopeIcon,
   WrenchScrewdriverIcon,
   CircleStackIcon,
-  WrenchIcon
+  WrenchIcon,
+  ArrowUpCircleIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -90,6 +91,12 @@ const sections = [
     name: 'DB Maintenance',
     icon: WrenchIcon,
     to: '/settings/maintenance'
+  },
+  {
+    id: 'updates',
+    name: 'System Updates',
+    icon: ArrowUpCircleIcon,
+    to: '/settings/updates'
   }
 ]
 </script>

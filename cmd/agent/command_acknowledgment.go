@@ -217,9 +217,36 @@ func (ch *CommandHandler) dispatchCommand(cmd *ActiveCommand) (bool, string, map
 		return ch.handleConfigReload(cmd)
 	case "system.status":
 		return ch.handleSystemStatus(cmd)
+	case "system_check_updates":
+		return ch.handleSystemCheckUpdates(cmd)
+	case "system_upgrade":
+		return ch.handleSystemUpgrade(cmd)
 	default:
 		return false, fmt.Sprintf("unknown command type: %s", cmd.CommandType), nil
 	}
+}
+
+// handleSystemCheckUpdates checks for available system updates
+func (ch *CommandHandler) handleSystemCheckUpdates(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
+	logger.Info("Executing system_check_updates command")
+	result := ch.agent.systemCheckUpdates(cmd.Payload)
+	if !result.Success {
+		return false, result.Error, nil
+	}
+	if resultMap, ok := result.Result.(map[string]interface{}); ok {
+		return true, "", resultMap
+	}
+	return true, "", nil
+}
+
+// handleSystemUpgrade performs a system upgrade
+func (ch *CommandHandler) handleSystemUpgrade(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
+	logger.Info("Executing system_upgrade command")
+	result := ch.agent.systemUpgrade(cmd.Payload)
+	if !result.Success {
+		return false, result.Error, nil
+	}
+	return true, "", map[string]interface{}{"status": "completed"}
 }
 
 // ============================================================================

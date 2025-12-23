@@ -115,14 +115,21 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 // sendCommandsToAgent sends queued commands to agent
 func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 	for cmd := range agent.commandChannel {
-		// Debug: log the command being sent
+		// Debug: log ALL commands being sent (legacy and Enterprise C&C)
 		if cmdName, ok := cmd.Data["command"].(string); ok {
-			log.Printf("[DEBUG] Sending command to agent %s: type=%s command=%s", agent.ID, cmd.Type, cmdName)
+			log.Printf("[DEBUG] Sending LEGACY command to agent %s: type=%s command=%s", agent.ID, cmd.Type, cmdName)
+		} else if cmdType, ok := cmd.Data["command_type"].(string); ok {
+			cmdID, _ := cmd.Data["command_id"].(string)
+			log.Printf("[DEBUG] Sending Enterprise C&C command to agent %s: type=%s command_type=%s command_id=%s", agent.ID, cmd.Type, cmdType, cmdID)
+		} else {
+			log.Printf("[DEBUG] Sending command to agent %s: type=%s Data=%+v", agent.ID, cmd.Type, cmd.Data)
 		}
 		// Use thread-safe SendMessage instead of direct WriteJSON
 		if err := agent.SendMessage(cmd); err != nil {
 			log.Printf("Failed to send command to agent %s: %v", agent.ID, err)
 			break
+		} else {
+			log.Printf("[DEBUG] Command sent successfully to agent %s", agent.ID)
 		}
 	}
 }

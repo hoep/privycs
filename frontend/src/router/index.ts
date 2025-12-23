@@ -193,6 +193,15 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'updates',
+        name: 'server-updates',
+        component: () => import('@/views/servers/tabs/SiteUpdatesTab.vue'),
+        meta: {
+          requiresAuth: true,
+          title: 'Server Updates'
+        }
+      },
+      {
         path: 'logs',
         name: 'server-logs',
         component: () => import('@/views/servers/tabs/ServerLogsTab.vue'),
@@ -564,6 +573,12 @@ const routes: RouteRecordRaw[] = [
             component: () => import('@/views/settings/DatabaseMaintenance.vue'),
             meta: { requiresAuth: true, title: 'Database Maintenance' }
           },
+          {
+            path: 'updates',
+            name: 'settings-updates',
+            component: () => import('@/views/settings/SystemUpdates.vue'),
+            meta: { requiresAuth: true, title: 'System Updates' }
+          }
         ]
       }
     ]

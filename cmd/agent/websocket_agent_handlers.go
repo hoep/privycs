@@ -40,8 +40,24 @@ func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
 func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 	logger.Info("handleCommand called with type=%s", msg.Type)
 
+	// Debug: log all Data keys at INFO level for visibility
+	dataKeys := make([]string, 0, len(msg.Data))
+	for k := range msg.Data {
+		dataKeys = append(dataKeys, k)
+	}
+	logger.Info("handleCommand Data keys: %v", dataKeys)
+
+	// Debug: specifically log command_type and command_id if present
+	if cmdType, ok := msg.Data["command_type"].(string); ok {
+		logger.Info("handleCommand found command_type: %s", cmdType)
+	}
+	if cmdID, ok := msg.Data["command_id"].(string); ok {
+		logger.Info("handleCommand found command_id: %s", cmdID)
+	}
+
 	// Check if this is an Enterprise C&C command (has command_id)
 	if commandID, ok := msg.Data["command_id"].(string); ok && commandID != "" {
+		logger.Info("Enterprise C&C command detected: command_id=%s", commandID)
 		// Enterprise C&C command - use new CommandHandler
 		if w.commandHandler != nil {
 			if err := w.commandHandler.HandleCommandMessage(msg.Data); err != nil {
