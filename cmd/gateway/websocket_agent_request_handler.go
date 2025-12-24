@@ -124,11 +124,22 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 		// Map agent status to health_status
 		// Agent sends: active, inactive, partial, error, disconnected, stopping, starting
 		// DB stores: healthy, unhealthy, offline
-		healthStatus := "unhealthy"
+		//
+		// Status mapping:
+		// - active → healthy (namespace running, connectivity OK)
+		// - partial, starting → unhealthy (namespace has issues but is trying)
+		// - inactive, disconnected, error, stopping → offline (namespace not running)
+		var healthStatus string
 		isConnected := false
-		if status == "active" {
+		switch status {
+		case "active":
 			healthStatus = "healthy"
 			isConnected = true
+		case "partial", "starting":
+			healthStatus = "unhealthy"
+		default:
+			// inactive, disconnected, error, stopping, unknown → offline
+			healthStatus = "offline"
 		}
 
 		// Update wireguard_peers table
@@ -170,14 +181,28 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 			continue
 		}
 
-		// Log status change to history if changed
+		// Log status change to history if changed (with debouncing)
 		if oldHealthStatus != healthStatus {
-			_, _ = db.ExecContext(ctx, `
-				INSERT INTO overlay_endpoint_history
-				(event_type, peer_id, peer_name, old_status, new_status, trigger_reason, agent_id)
-				VALUES ('health_change', $1, $2, $3, $4, 'ping_check', $5)
-			`, dbPeerID, peerName, oldHealthStatus, healthStatus, agent.ID)
-			logger.Info("Exit point %s health changed: %s -> %s (ping-based)", peerName, oldHealthStatus, healthStatus)
+			// Debounce: Check if this exact transition was logged in the last 5 minutes
+			var recentCount int
+			_ = db.QueryRowContext(ctx, `
+				SELECT COUNT(*) FROM overlay_endpoint_history
+				WHERE peer_id = $1
+				  AND old_status = $2
+				  AND new_status = $3
+				  AND created_at > NOW() - INTERVAL '5 minutes'
+			`, dbPeerID, oldHealthStatus, healthStatus).Scan(&recentCount)
+
+			if recentCount == 0 {
+				_, _ = db.ExecContext(ctx, `
+					INSERT INTO overlay_endpoint_history
+					(event_type, peer_id, peer_name, old_status, new_status, trigger_reason, agent_id)
+					VALUES ('health_change', $1, $2, $3, $4, 'ping_check', $5)
+				`, dbPeerID, peerName, oldHealthStatus, healthStatus, agent.ID)
+				logger.Info("Exit point %s health changed: %s -> %s (ping-based)", peerName, oldHealthStatus, healthStatus)
+			} else {
+				logger.Debug("Exit point %s health change %s -> %s suppressed (debounced)", peerName, oldHealthStatus, healthStatus)
+			}
 		}
 
 		updateCount++

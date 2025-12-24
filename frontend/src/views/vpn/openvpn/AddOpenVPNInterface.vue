@@ -606,7 +606,7 @@ const initNetworkInfo = () => {
   }
 }
 
-// Roles - matching WireGuard UX
+// Roles - matching WireGuard UX exactly
 const roles = [
   {
     id: 'server',
@@ -625,12 +625,20 @@ const roles = [
     iconColor: 'text-blue-600 dark:text-blue-400'
   },
   {
-    id: 'overlay',
-    name: 'Overlay Network',
-    description: 'Multi-tenant VPN with network namespace isolation',
+    id: 'overlay_providers',
+    name: 'Overlay Providers',
+    description: 'Interface for external VPN provider connections (Mullvad, NordVPN, etc.). Outgoing connections only.',
     icon: CloudIcon,
     iconBg: 'bg-purple-100 dark:bg-purple-900/30',
     iconColor: 'text-purple-600 dark:text-purple-400'
+  },
+  {
+    id: 'overlay_clients',
+    name: 'Overlay Clients',
+    description: 'Server for clients that route through external VPN providers. Link to provider interface.',
+    icon: CloudIcon,
+    iconBg: 'bg-orange-100 dark:bg-orange-900/30',
+    iconColor: 'text-orange-600 dark:text-orange-400'
   }
 ]
 
@@ -686,9 +694,12 @@ const getRoleModeDescription = computed(() => {
     'routing-server': 'Site-to-site VPN listening for connections. Routes between local and remote networks.',
     'routing-client': 'Site-to-site VPN connecting to remote site. Establishes network-to-network tunnel.',
     'routing-hybrid': 'Site-to-site VPN with bidirectional connections. Both sites can initiate the tunnel.',
-    'overlay-server': 'Overlay network server with namespace isolation. Multi-tenant VPN infrastructure.',
-    'overlay-client': 'Overlay network client in isolated namespace. Tenant-specific VPN access.',
-    'overlay-hybrid': 'Overlay network with hybrid connectivity. Advanced multi-tenant routing.'
+    'overlay_providers-server': 'Provider interface listening for overlay client connections.',
+    'overlay_providers-client': 'Connect to external VPN provider (Mullvad, NordVPN, etc.) in isolated namespace.',
+    'overlay_providers-hybrid': 'Provider interface with both incoming and outgoing connections.',
+    'overlay_clients-server': 'Server for end-users whose traffic routes through overlay providers.',
+    'overlay_clients-client': 'Client connecting to overlay routing infrastructure.',
+    'overlay_clients-hybrid': 'Overlay client with hybrid connectivity to provider interfaces.'
   }
 
   return descriptions[`${interface_role}-${interface_mode}`] || 'Select a role and mode to see configuration details.'

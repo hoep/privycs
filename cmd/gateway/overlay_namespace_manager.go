@@ -589,10 +589,17 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'offline') FROM wireguard_peers WHERE id = $1`, peer.ID).Scan(&oldStatus)
 
 		// Determine new status
+		// Status mapping:
+		// - InterfaceUp = true → healthy
+		// - InterfaceUp = false but namespace exists → offline (not just unhealthy)
 		isConnected := status.InterfaceUp
-		newStatus := "unhealthy"
+		var newStatus string
 		if isConnected {
 			newStatus = "healthy"
+		} else {
+			// Interface is down - this means offline, not unhealthy
+			// "unhealthy" should only be used when interface is up but has connectivity issues
+			newStatus = "offline"
 		}
 
 		// Update peer status
@@ -604,14 +611,28 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 			WHERE id = $3
 		`, isConnected, newStatus, peer.ID)
 
-		// Log health status change to history if status changed
+		// Log health status change to history if status changed (with debouncing)
 		if oldStatus != newStatus {
-			_, _ = db.ExecContext(ctx, `
-				INSERT INTO overlay_endpoint_history
-				(event_type, peer_id, peer_name, old_status, new_status, trigger_reason, agent_id)
-				VALUES ('health_change', $1, $2, $3, $4, 'health_check', $5)
-			`, peer.ID, peer.PeerName, oldStatus, newStatus, agentID)
-			logger.Info("Exit point %s health changed: %s -> %s", peer.PeerName, oldStatus, newStatus)
+			// Debounce: Check if this exact transition was logged in the last 5 minutes
+			var recentCount int
+			_ = db.QueryRowContext(ctx, `
+				SELECT COUNT(*) FROM overlay_endpoint_history
+				WHERE peer_id = $1
+				  AND old_status = $2
+				  AND new_status = $3
+				  AND created_at > NOW() - INTERVAL '5 minutes'
+			`, peer.ID, oldStatus, newStatus).Scan(&recentCount)
+
+			if recentCount == 0 {
+				_, _ = db.ExecContext(ctx, `
+					INSERT INTO overlay_endpoint_history
+					(event_type, peer_id, peer_name, old_status, new_status, trigger_reason, agent_id)
+					VALUES ('health_change', $1, $2, $3, $4, 'health_check', $5)
+				`, peer.ID, peer.PeerName, oldStatus, newStatus, agentID)
+				logger.Info("Exit point %s health changed: %s -> %s", peer.PeerName, oldStatus, newStatus)
+			} else {
+				logger.Debug("Exit point %s health change %s -> %s suppressed (debounced)", peer.PeerName, oldStatus, newStatus)
+			}
 		}
 
 		logger.Debug("Updated overlay peer %s (ID: %d): connected=%v, status=%s", peer.PeerName, peer.ID, isConnected, newStatus)

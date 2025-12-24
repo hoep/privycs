@@ -36,8 +36,14 @@ type AgentSummaryResponse struct {
 	TotalUsers                int       `json:"total_users"`
 	ConnectedUsers            int       `json:"connected_users"`
 	TotalInterfaces           int       `json:"total_interfaces"`
-	Source                    string    `json:"source"`
-	QueryWindow               string    `json:"query_window"`
+	// OpenVPN Client Statistics
+	OpenVPNClientsConnected int `json:"openvpn_clients_connected"`
+	OpenVPNClientsTotal     int `json:"openvpn_clients_total"`
+	OpenVPNExitsConnected   int `json:"openvpn_exits_connected"`
+	OpenVPNExitsHealthy     int `json:"openvpn_exits_healthy"`
+	OpenVPNExitsTotal       int `json:"openvpn_exits_total"`
+	Source                  string `json:"source"`
+	QueryWindow             string `json:"query_window"`
 }
 
 // VPNAggregatedResponse represents the response structure for VPN aggregated metrics
@@ -124,6 +130,11 @@ func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *ht
 		TotalUsers:                summary.TotalUsers,
 		ConnectedUsers:            summary.ConnectedUsers,
 		TotalInterfaces:           summary.TotalInterfaces,
+		OpenVPNClientsConnected:   summary.OpenVPNClientsConnected,
+		OpenVPNClientsTotal:       summary.OpenVPNClientsTotal,
+		OpenVPNExitsConnected:     summary.OpenVPNExitsConnected,
+		OpenVPNExitsHealthy:       summary.OpenVPNExitsHealthy,
+		OpenVPNExitsTotal:         summary.OpenVPNExitsTotal,
 		Source:                    "database_aggregated",
 		QueryWindow:               "2_minutes_active",
 	}

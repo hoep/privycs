@@ -724,6 +724,18 @@ func convertOpenVPNClientToResponse(client OpenVPNClient) OpenVPNClientResponse 
 	resp.PushRoutes = client.PushRoutes
 	resp.IRoutes = client.IRoute
 
+	// Connection state fields
+	resp.ConnectedSince = client.ConnectedSince
+	if client.RealAddress != nil {
+		resp.RealAddress = *client.RealAddress
+	}
+	if client.VirtualAddress != nil {
+		resp.VirtualAddress = *client.VirtualAddress
+	}
+	if client.VirtualAddressIPv6 != nil {
+		resp.VirtualAddressV6 = *client.VirtualAddressIPv6
+	}
+
 	return resp
 }
 

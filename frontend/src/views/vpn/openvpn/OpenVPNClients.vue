@@ -373,14 +373,17 @@
                     v-if="client.real_address"
                     class="flex items-center space-x-2"
                   >
-                    <FlagIcon
+                    <span
                       v-if="getGeoData(client.real_address)"
-                      :country-code="getGeoData(client.real_address)?.country_code"
-                      :country-name="getGeoData(client.real_address)?.country"
-                      :organization="getGeoData(client.real_address)?.org"
-                      :asn="getGeoData(client.real_address)?.asn"
-                      size="lg"
-                    />
+                      class="cursor-pointer"
+                      @mouseenter="showTooltip($event, client.real_address)"
+                      @mouseleave="hideTooltip"
+                    >
+                      <FlagIcon
+                        :country-code="getGeoData(client.real_address)?.country_code"
+                        size="lg"
+                      />
+                    </span>
                     <code class="text-sm font-mono text-gray-900 dark:text-white">{{ client.real_address }}</code>
                   </div>
                   <div v-else class="text-sm text-gray-500 dark:text-gray-400">-</div>
@@ -514,11 +517,16 @@
                     v-if="client.real_address && getGeoData(client.real_address)"
                     class="flex items-center justify-center space-x-2"
                   >
-                    <FlagIcon
-                      :country-code="getGeoData(client.real_address)?.country_code"
-                      :show-tooltip="false"
-                      size="md"
-                    />
+                    <span
+                      class="cursor-pointer"
+                      @mouseenter="showTooltip($event, client.real_address)"
+                      @mouseleave="hideTooltip"
+                    >
+                      <FlagIcon
+                        :country-code="getGeoData(client.real_address)?.country_code"
+                        size="md"
+                      />
+                    </span>
                     <code class="font-mono">{{ client.real_address }}</code>
                   </div>
                   <div v-else-if="client.real_address" class="font-mono">{{ client.real_address }}</div>
@@ -574,39 +582,36 @@
 
       <!-- Geo View -->
       <div v-else-if="clientsView === 'geo'" class="pb-12">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">OpenVPN Clients</h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Geographic distribution of connected OpenVPN clients</p>
+        <OpenVPNClientsGeoGraph
+          title="OpenVPN Clients Geographic Distribution"
+          subtitle="Interface and client locations with connection lines"
+          :search-term="searchQuery"
+          @client-click="handleGeoClientClick"
+          @interface-click="handleGeoInterfaceClick"
+        />
+        <!-- Connected Clients List -->
+        <div v-if="connectedClientsWithGeo.length > 0" class="mt-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+            <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Connected Clients by Location</h4>
           </div>
           <div class="p-6">
-            <!-- Client Map -->
-            <div v-if="connectedClientsWithGeo.length > 0" class="relative">
-              <div ref="geoMapContainer" class="h-[500px] w-full rounded-lg overflow-hidden"></div>
-            </div>
-            <!-- Empty State for Geo View -->
-            <div v-else class="text-center py-12">
-              <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No location data available</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Connect clients to see their geographic distribution
-              </p>
-            </div>
-          </div>
-          <!-- Connected Clients List -->
-          <div v-if="connectedClientsWithGeo.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
-            <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">Connected Clients by Location</h4>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               <div
                 v-for="client in connectedClientsWithGeo"
                 :key="client.id"
-                class="flex items-center space-x-3 p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700"
+                class="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700"
               >
-                <FlagIcon
+                <span
                   v-if="getGeoData(client.real_address)"
-                  :country-code="getGeoData(client.real_address)?.country_code"
-                  size="lg"
-                />
+                  class="cursor-pointer"
+                  @mouseenter="showTooltip($event, client.real_address)"
+                  @mouseleave="hideTooltip"
+                >
+                  <FlagIcon
+                    :country-code="getGeoData(client.real_address)?.country_code"
+                    size="lg"
+                  />
+                </span>
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ client.client_name }}</p>
                   <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
@@ -1623,6 +1628,13 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Geolocation Tooltip -->
+    <GeolocationTooltip
+      :geo-data="tooltipGeoData"
+      :target-element="tooltipTargetElement"
+      :is-visible="tooltipVisible"
+    />
   </div>
 </template>
 
@@ -1674,12 +1686,18 @@ import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
+import OpenVPNClientsGeoGraph from '@/components/openvpn/OpenVPNClientsGeoGraph.vue'
+import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { getAllPeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
 import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
+import { useGeolocation } from '@/composables/useGeolocation'
 
 // Toast notifications
 const toast = useToast()
+
+// Geolocation for client endpoints
+const { batchLookupIPs, checkGeolocationStatus, geolocationAvailable } = useGeolocation()
 
 // WebSocket real-time updates for client connection status
 useOpenVPNWebSocket({
@@ -1784,6 +1802,11 @@ const sortOrder = ref('asc')
 
 // Geolocation cache
 const geoDataCache = ref({})
+
+// Tooltip state for GeolocationTooltip
+const tooltipVisible = ref(false)
+const tooltipGeoData = ref(null)
+const tooltipTargetElement = ref(null)
 
 // Form Data
 const formData = ref({
@@ -1911,11 +1934,46 @@ const getStatusBadge = (isConnected) => {
   return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/30'
 }
 
+// Extract IP from address (remove port and CIDR notation)
+const extractIP = (address) => {
+  if (!address) return null
+  let ip = address.split(':')[0]  // Remove port
+  ip = ip.split('/')[0]            // Remove CIDR notation (e.g., /32)
+  return ip
+}
+
 const getGeoData = (endpoint) => {
   if (!endpoint) return null
-  // Extract IP from endpoint (remove port if present)
-  const ip = endpoint.split(':')[0]
+  const ip = extractIP(endpoint)
+  if (!ip) return null
   return geoDataCache.value[ip] || null
+}
+
+// Geo view click handlers
+const handleGeoClientClick = (client) => {
+  console.log('[OpenVPNClients] Geo client clicked:', client)
+  // Could navigate to client details or show a modal
+}
+
+const handleGeoInterfaceClick = (iface) => {
+  console.log('[OpenVPNClients] Geo interface clicked:', iface)
+  // Could navigate to interface details or show a modal
+}
+
+// Geolocation tooltip handlers
+const showTooltip = (event, endpoint) => {
+  const geoData = getGeoData(endpoint)
+  if (!geoData) return
+
+  tooltipGeoData.value = geoData
+  tooltipTargetElement.value = event.currentTarget
+  tooltipVisible.value = true
+}
+
+const hideTooltip = () => {
+  tooltipVisible.value = false
+  tooltipGeoData.value = null
+  tooltipTargetElement.value = null
 }
 
 const onInterfaceChange = () => {
@@ -2188,6 +2246,31 @@ const validateEditStaticIP = () => {
   return true
 }
 
+// Fetch geo data for all client endpoints
+const fetchGeoDataForClients = async () => {
+  // Get all unique IPs from connected clients
+  const ips = clients.value
+    .filter(c => c.real_address)
+    .map(c => extractIP(c.real_address))
+    .filter(ip => ip !== null)
+
+  if (ips.length === 0) return
+
+  // Check geolocation availability
+  await checkGeolocationStatus()
+  if (!geolocationAvailable.value) return
+
+  // Batch lookup all IPs
+  const results = await batchLookupIPs(ips)
+
+  // Convert Map to object for geoDataCache
+  const cacheObj = {}
+  results.forEach((data, ip) => {
+    cacheObj[ip] = data
+  })
+  geoDataCache.value = { ...geoDataCache.value, ...cacheObj }
+}
+
 // Data Loading
 const loadClients = async () => {
   try {
@@ -2202,6 +2285,9 @@ const loadClients = async () => {
       stats.value.connected = clients.value.filter(c => c.is_connected).length
       stats.value.disconnected = clients.value.filter(c => !c.is_connected && !c.certificate_revoked).length
       stats.value.revoked = clients.value.filter(c => c.certificate_revoked).length
+
+      // Fetch geo data for client endpoints
+      await fetchGeoDataForClients()
     }
   } catch (error) {
     console.error('Failed to load OpenVPN clients:', error)

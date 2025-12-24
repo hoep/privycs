@@ -186,6 +186,44 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		log.Printf("WARN: Failed to get user peer stats: %v", err)
 	}
 
+	// Query for OpenVPN Client statistics (non-overlay interfaces)
+	openvpnClientsQuery := `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN c.is_connected = true THEN 1 ELSE 0 END), 0) as connected
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE i.interface_role NOT IN ('overlay_providers', 'overlay')
+	`
+	err = dmr.connectionPool.GetDB().QueryRow(openvpnClientsQuery).Scan(
+		&summary.OpenVPNClientsTotal,
+		&summary.OpenVPNClientsConnected,
+	)
+	if err != nil {
+		// Non-fatal: just log and continue with zero values
+		log.Printf("WARN: Failed to get OpenVPN client stats: %v", err)
+	}
+
+	// Query for OpenVPN Exit Point statistics (overlay_providers interfaces)
+	openvpnExitsQuery := `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN c.is_connected = true THEN 1 ELSE 0 END), 0) as connected,
+			COALESCE(SUM(CASE WHEN c.is_connected = true AND c.certificate_revoked = false THEN 1 ELSE 0 END), 0) as healthy
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE i.interface_role = 'overlay_providers'
+	`
+	err = dmr.connectionPool.GetDB().QueryRow(openvpnExitsQuery).Scan(
+		&summary.OpenVPNExitsTotal,
+		&summary.OpenVPNExitsConnected,
+		&summary.OpenVPNExitsHealthy,
+	)
+	if err != nil {
+		// Non-fatal: just log and continue with zero values
+		log.Printf("WARN: Failed to get OpenVPN exit stats: %v", err)
+	}
+
 	return &summary, nil
 }
 

@@ -344,6 +344,21 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/openvpn/pki'
   },
 
+  // Overlay Providers (Multi-hop VPN Exit Points)
+  {
+    path: '/overlay',
+    redirect: '/overlay/providers'
+  },
+  {
+    path: '/overlay/providers',
+    name: 'OverlayProviders',
+    component: () => import('@/views/overlay/OverlayProvidersUnified.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Overlay Providers'
+    }
+  },
+
   // Legacy redirect - overlay exits are now in OpenVPN Clients tab
   {
     path: '/vpn/overlay/exits',
@@ -351,7 +366,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/vpn/openvpn-overlay',
-    redirect: '/vpn/openvpn/clients'
+    redirect: '/overlay/providers'
   },
 
   // Backwards compatibility redirects

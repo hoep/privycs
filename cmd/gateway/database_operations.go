@@ -30,6 +30,12 @@ type AgentSummary struct {
 	TotalUsers                int // Total number of user/client peers (excluding VPN providers)
 	ConnectedUsers            int // Currently connected user/client peers
 	TotalInterfaces           int
+	// OpenVPN Client Statistics
+	OpenVPNClientsConnected int // Connected OpenVPN clients (non-overlay)
+	OpenVPNClientsTotal     int // Total OpenVPN clients (non-overlay)
+	OpenVPNExitsConnected   int // Connected OpenVPN overlay provider clients
+	OpenVPNExitsHealthy     int // Healthy OpenVPN overlay provider clients
+	OpenVPNExitsTotal       int // Total OpenVPN overlay provider clients
 }
 
 // VPNAggregatedMetrics represents aggregated VPN metrics from database queries

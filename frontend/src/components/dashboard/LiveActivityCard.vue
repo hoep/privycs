@@ -47,7 +47,7 @@
           :key="activity.id"
           class="flex items-start space-x-3 p-3 rounded-xl bg-gray-50/80 dark:bg-gray-700/50 hover:bg-white dark:hover:bg-gray-700 transition-all duration-200 border border-transparent hover:border-gray-200 dark:hover:border-gray-600"
         >
-          <!-- Icon - Health change events get HeartIcon, peer events get PeerAvatar, others get default icon -->
+          <!-- Icon - Health change events get HeartIcon, peer events get PeerAvatar, OpenVPN clients get orange icon, others get default icon -->
           <div v-if="activity.type === 'peer' && activity.event_type === 'exit_health_change'" class="flex-shrink-0">
             <div
               :class="[
@@ -62,6 +62,19 @@
           </div>
           <div v-else-if="activity.type === 'peer'" class="flex-shrink-0">
             <PeerAvatar :peer-type="activity.peer_type || 'other'" size="md" />
+          </div>
+          <!-- OpenVPN client events - orange theme -->
+          <div v-else-if="activity.type === 'openvpn_client'" class="flex-shrink-0">
+            <div
+              :class="[
+                'h-8 w-8 rounded-full flex items-center justify-center',
+                activity.event_type === 'openvpn_client_connected'
+                  ? 'bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300'
+                  : 'bg-amber-100 text-amber-600 dark:bg-amber-900 dark:text-amber-300'
+              ]"
+            >
+              <component :is="getActivityIcon(activity.type, activity.event_type)" class="h-4 w-4" />
+            </div>
           </div>
           <div
             v-else
@@ -415,6 +428,48 @@ const handleSecurityBanExpired = (data) => {
   enqueueMessage(newActivity)
 }
 
+// Handle OpenVPN client connected via WebSocket
+const handleOpenVPNClientConnected = (data) => {
+  console.log('[LiveActivity] OpenVPN client connected:', data)
+
+  const newActivity = {
+    id: `ws_openvpn_client_${Date.now()}_${Math.random()}`,
+    type: 'openvpn_client',
+    event_type: 'openvpn_client_connected',
+    interface_name: data.interface_name || '',
+    agent_id: data.agent_id || '',
+    peer_name: data.client_name || data.common_name || '',
+    peer_endpoint: data.real_address || '',
+    virtual_address: data.virtual_address || '',
+    timestamp: new Date(data.timestamp || Date.now()),
+    severity: 'info'
+  }
+
+  // Add to queue for sequential processing
+  enqueueMessage(newActivity)
+}
+
+// Handle OpenVPN client disconnected via WebSocket
+const handleOpenVPNClientDisconnected = (data) => {
+  console.log('[LiveActivity] OpenVPN client disconnected:', data)
+
+  const newActivity = {
+    id: `ws_openvpn_client_${Date.now()}_${Math.random()}`,
+    type: 'openvpn_client',
+    event_type: 'openvpn_client_disconnected',
+    interface_name: data.interface_name || '',
+    agent_id: data.agent_id || '',
+    peer_name: data.client_name || '',
+    bytes_received: data.bytes_received || 0,
+    bytes_sent: data.bytes_sent || 0,
+    timestamp: new Date(data.timestamp || Date.now()),
+    severity: 'info'
+  }
+
+  // Add to queue for sequential processing
+  enqueueMessage(newActivity)
+}
+
 // Handle Suricata activity updates via WebSocket
 const handleSuricataActivityUpdate = (data) => {
   console.log('[LiveActivity] Suricata activity update:', data)
@@ -512,6 +567,11 @@ const getActivityIcon = (type, eventType) => {
     return eventType === 'connected' ? SignalIcon : SignalSlashIcon
   }
 
+  // OpenVPN client events (orange theme)
+  if (type === 'openvpn_client') {
+    return eventType === 'openvpn_client_connected' ? SignalIcon : SignalSlashIcon
+  }
+
   // Interface events
   if (eventType === 'state_change_up' || eventType === 'start') return ArrowUpIcon
   if (eventType === 'state_change_down' || eventType === 'stop') return ArrowDownIcon
@@ -566,6 +626,14 @@ const getActivityColor = (eventType, severity) => {
   }
   if (severity === 'warning') {
     return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+  }
+
+  // OpenVPN client events (orange theme - distinguishes from WireGuard green)
+  if (eventType === 'openvpn_client_connected') {
+    return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200'
+  }
+  if (eventType === 'openvpn_client_disconnected') {
+    return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
   }
 
   // Success events (green)
@@ -735,6 +803,17 @@ const getActivityMessage = (activity) => {
     return activity.event_type.replace(/_/g, ' ')
   }
 
+  // OpenVPN client events (same format as WireGuard peers)
+  if (activity.type === 'openvpn_client') {
+    const clientName = activity.peer_name || 'Client'
+    if (activity.event_type === 'openvpn_client_connected') {
+      return `${clientName} connected`
+    }
+    if (activity.event_type === 'openvpn_client_disconnected') {
+      return `${clientName} disconnected`
+    }
+  }
+
   // Peer events
   if (activity.type === 'peer') {
     // Use peer_name if available, otherwise fall back to public key
@@ -801,6 +880,15 @@ const getRelativeTime = (timestamp) => {
   return `${diffDays}d ago`
 }
 
+// Helper function to format bytes
+const formatBytes = (bytes) => {
+  if (bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
+}
+
 onMounted(() => {
   // Load initial data
   loadActivity()
@@ -812,6 +900,9 @@ onMounted(() => {
   const unsubscribeBanCreated = on('security_ban_created', handleSecurityBanCreated)
   const unsubscribeBanExpired = on('security_ban_expired', handleSecurityBanExpired)
   const unsubscribeSuricata = on('suricata_activity_update', handleSuricataActivityUpdate)
+  // OpenVPN client events
+  const unsubscribeOpenVPNClientConnected = on('openvpn_client_connected', handleOpenVPNClientConnected)
+  const unsubscribeOpenVPNClientDisconnected = on('openvpn_client_disconnected', handleOpenVPNClientDisconnected)
 
   // Cleanup on unmount
   onUnmounted(() => {
@@ -821,6 +912,8 @@ onMounted(() => {
     unsubscribeBanCreated()
     unsubscribeBanExpired()
     unsubscribeSuricata()
+    unsubscribeOpenVPNClientConnected()
+    unsubscribeOpenVPNClientDisconnected()
   })
 })
 </script>

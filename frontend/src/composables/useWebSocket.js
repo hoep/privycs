@@ -58,10 +58,17 @@ const connect = () => {
           return
         }
 
+        // Debug: Log OpenVPN events
+        if (message.type && message.type.startsWith('openvpn_')) {
+          console.log('[WebSocket] OpenVPN event received:', message.type, message.data)
+        }
+
         // Call all registered handlers for this message type
         const handlers = messageHandlers.get(message.type)
         if (handlers) {
           handlers.forEach(handler => handler(message.data))
+        } else if (message.type && message.type.startsWith('openvpn_')) {
+          console.warn('[WebSocket] No handlers registered for:', message.type)
         }
       } catch (error) {
         console.error('[WebSocket] Failed to parse message:', error)

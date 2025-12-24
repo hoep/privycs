@@ -235,6 +235,12 @@ export function useAgentMetrics(options = {}) {
       vpn_provider_peers_total: agentSummary.value.vpn_provider_peers_total || 0,
       total_users: agentSummary.value.total_users || 0,
       connected_users: agentSummary.value.connected_users || 0,
+      // OpenVPN Client Statistics
+      openvpn_clients_connected: agentSummary.value.openvpn_clients_connected || 0,
+      openvpn_clients_total: agentSummary.value.openvpn_clients_total || 0,
+      openvpn_exits_connected: agentSummary.value.openvpn_exits_connected || 0,
+      openvpn_exits_healthy: agentSummary.value.openvpn_exits_healthy || 0,
+      openvpn_exits_total: agentSummary.value.openvpn_exits_total || 0,
       last_updated: agentSummary.value.timestamp || null,
 
       // Health indicators
