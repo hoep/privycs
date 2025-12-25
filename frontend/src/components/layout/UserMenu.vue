@@ -62,11 +62,11 @@
             <button
               @click="() => { handleLogout(); close(); }"
               :class="[
-                active ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300' : 'text-red-600 dark:text-red-400',
+                active ? 'bg-error-50 dark:bg-error-900/20 text-error-700 dark:text-error-300' : 'text-error-600 dark:text-error-400',
                 'flex items-center w-full px-4 py-2 text-sm text-left'
               ]"
             >
-              <ArrowLeftOnRectangleIcon :class="[active ? 'text-red-700 dark:text-red-300' : 'text-red-600 dark:text-red-400', 'mr-3 h-4 w-4']" />
+              <ArrowLeftOnRectangleIcon :class="[active ? 'text-error-700 dark:text-error-300' : 'text-error-600 dark:text-error-400', 'mr-3 h-4 w-4']" />
               Sign out
             </button>
           </MenuItem>

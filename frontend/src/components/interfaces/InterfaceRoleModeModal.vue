@@ -115,13 +115,13 @@
                         :class="[
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           errors.interfaceName
-                            ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
+                            ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
                             : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                         ]"
                         placeholder="wg0"
                         @blur="errors.interfaceName = validateInterfaceName(formData.interfaceName)"
                       />
-                      <p v-if="errors.interfaceName" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                      <p v-if="errors.interfaceName" class="mt-1 text-sm text-error-600 dark:text-error-400">
                         {{ errors.interfaceName }}
                       </p>
                       <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -144,7 +144,7 @@
                           :class="[
                             'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                             errors.listenPort
-                              ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 focus:border-red-500'
+                              ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 focus:border-error-500'
                               : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                           ]"
                           placeholder="51820"
@@ -167,7 +167,7 @@
                           </button>
                         </div>
                       </div>
-                      <p v-if="errors.listenPort" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                      <p v-if="errors.listenPort" class="mt-1 text-sm text-error-600 dark:text-error-400">
                         {{ errors.listenPort }}
                       </p>
                       <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -190,7 +190,7 @@
                           :class="[
                             'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                             errors.mtu
-                              ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 focus:border-red-500'
+                              ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 focus:border-error-500'
                               : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                           ]"
                           placeholder="1420"
@@ -213,7 +213,7 @@
                           </button>
                         </div>
                       </div>
-                      <p v-if="errors.mtu" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                      <p v-if="errors.mtu" class="mt-1 text-sm text-error-600 dark:text-error-400">
                         {{ errors.mtu }}
                       </p>
                       <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -262,7 +262,7 @@
                           <div class="mt-2 flex items-center gap-2">
                             <span
                               v-if="role.natBehavior === 'always'"
-                              class="inline-flex items-center rounded-md bg-green-50 dark:bg-green-900/20 px-2 py-1 text-xs font-medium text-green-700 dark:text-green-400 ring-1 ring-inset ring-green-600/20 dark:ring-green-500/20"
+                              class="inline-flex items-center rounded-md bg-success-50 dark:bg-success-900/20 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-green-600/20 dark:ring-green-500/20"
                             >
                               <CheckCircleIcon class="h-3 w-3 mr-1" />
                               Always NAT
@@ -276,7 +276,7 @@
                             </span>
                             <span
                               v-else-if="role.natBehavior === 'selective'"
-                              class="inline-flex items-center rounded-md bg-blue-50 dark:bg-blue-900/20 px-2 py-1 text-xs font-medium text-blue-700 dark:text-blue-400 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-500/20"
+                              class="inline-flex items-center rounded-md bg-info-50 dark:bg-info-900/20 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-400 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-500/20"
                             >
                               <AdjustmentsHorizontalIcon class="h-3 w-3 mr-1" />
                               Selective NAT
@@ -333,7 +333,7 @@
                       </p>
                     </div>
 
-                    <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                    <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-warning-600 dark:text-warning-400 flex items-center gap-2">
                       <XCircleIcon class="h-4 w-4" />
                       No overlay provider interfaces found. Create one first.
                     </div>
@@ -393,7 +393,7 @@
                         </div>
                         <span
                           class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                          :class="natEnabled ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20 dark:ring-gray-500/20'"
+                          :class="natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20 dark:ring-gray-500/20'"
                         >
                           {{ natEnabled ? 'Enabled' : 'Disabled' }}
                         </span>
@@ -471,13 +471,13 @@
                       :class="[
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.address
-                          ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
+                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
                           : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                       ]"
                       placeholder="10.8.0.1/24"
                       @blur="errors.address = validateIPv4Address(formData.address)"
                     />
-                    <p v-if="errors.address" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                    <p v-if="errors.address" class="mt-1 text-sm text-error-600 dark:text-error-400">
                       {{ errors.address }}
                     </p>
                     <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -497,13 +497,13 @@
                       :class="[
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.ipv6Address
-                          ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
+                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
                           : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                       ]"
                       placeholder="fd00:cafe::/64"
                       @blur="errors.ipv6Address = formData.ipv6Address ? validateIPv6Address(formData.ipv6Address) : ''"
                     />
-                    <p v-if="errors.ipv6Address" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                    <p v-if="errors.ipv6Address" class="mt-1 text-sm text-error-600 dark:text-error-400">
                       {{ errors.ipv6Address }}
                     </p>
                     <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -523,13 +523,13 @@
                       :class="[
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.dns
-                          ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
+                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
                           : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                       ]"
                       placeholder="1.1.1.1, 8.8.8.8"
                       @blur="errors.dns = validateDNS(formData.dns)"
                     />
-                    <p v-if="errors.dns" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                    <p v-if="errors.dns" class="mt-1 text-sm text-error-600 dark:text-error-400">
                       {{ errors.dns }}
                     </p>
                     <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">

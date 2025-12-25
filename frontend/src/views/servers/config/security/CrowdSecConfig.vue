@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
     </div>
 
     <template v-else>
@@ -11,8 +11,8 @@
         <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
-              <div class="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
-                <ShieldCheckIcon class="h-8 w-8 text-blue-600 dark:text-blue-400" />
+              <div class="p-3 bg-info-50 dark:bg-info-900/30 rounded-lg">
+                <ShieldCheckIcon class="h-8 w-8 text-info-600 dark:text-info-400" />
               </div>
               <div>
                 <h3 class="text-xl font-bold text-gray-900 dark:text-white">CrowdSec Security</h3>
@@ -24,12 +24,12 @@
               <span
                 :class="[
                   stats.serviceRunning
-                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 ring-2 ring-green-500 dark:ring-green-600'
+                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300 ring-2 ring-success-500 dark:ring-success-600'
                     : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 ring-2 ring-gray-400 dark:ring-gray-600',
                   'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold'
                 ]"
               >
-                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="stats.serviceRunning ? 'bg-green-600 dark:bg-green-400' : 'bg-gray-500 dark:bg-gray-400'"></span>
+                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="stats.serviceRunning ? 'bg-success-600 dark:bg-success-400' : 'bg-gray-500 dark:bg-gray-400'"></span>
                 {{ stats.serviceRunning ? 'Service Active' : 'Service Inactive' }}
               </span>
 
@@ -40,7 +40,7 @@
                   v-if="!isCrowdSecInstalled"
                   @click="deployCrowdSec"
                   :disabled="isDeploying"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-gray-600 disabled:to-gray-600 rounded-lg shadow-lg transition-all transform hover:scale-105"
+                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-info-600 to-primary-600 hover:from-info-700 hover:to-primary-700 disabled:from-gray-600 disabled:to-gray-600 rounded-lg shadow-lg transition-all transform hover:scale-105"
                   title="Install and configure CrowdSec with ipset mode"
                 >
                   <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
@@ -53,7 +53,7 @@
                     v-if="!stats.serviceRunning"
                     @click="serviceStart"
                     :disabled="isServiceControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-success-600 hover:bg-success-700 disabled:bg-gray-600 rounded-lg transition-colors"
                     title="Start CrowdSec service"
                   >
                     <PlayIcon class="h-4 w-4 mr-1" />
@@ -63,7 +63,7 @@
                     v-if="stats.serviceRunning"
                     @click="serviceStop"
                     :disabled="isServiceControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-error-600 hover:bg-error-700 disabled:bg-gray-600 rounded-lg transition-colors"
                     title="Stop CrowdSec service"
                   >
                     <StopIcon class="h-4 w-4 mr-1" />
@@ -72,7 +72,7 @@
                   <button
                     @click="serviceRestart"
                     :disabled="isServiceControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-warning-600 hover:bg-warning-700 disabled:bg-gray-600 rounded-lg transition-colors"
                     title="Restart CrowdSec service"
                   >
                     <ArrowPathIcon :class="['h-4 w-4 mr-1', isServiceControlling && 'animate-spin']" />
@@ -99,7 +99,7 @@
                   v-if="updateInfo.updateAvailable"
                   @click="performUpdate"
                   :disabled="isUpdating"
-                  class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 rounded transition-colors"
+                  class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium text-white bg-info-600 hover:bg-info-700 disabled:bg-gray-600 rounded transition-colors"
                 >
                   <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdating && 'animate-spin']" />
                   Update to {{ updateInfo.availableVersion }}
@@ -137,7 +137,7 @@
       <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center">
-            <AdjustmentsHorizontalIcon class="h-5 w-5 mr-2 text-blue-600" />
+            <AdjustmentsHorizontalIcon class="h-5 w-5 mr-2 text-info-600" />
             Ban Settings
           </h3>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Configure ban duration and progressive escalation for repeat offenders</p>
@@ -156,7 +156,7 @@
             <Menu as="div" class="relative inline-block w-full">
               <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-white/10 px-4 py-2.5 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20 transition-colors">
                 <div class="flex items-center">
-                  <ClockIcon class="h-5 w-5 mr-2 text-blue-400" />
+                  <ClockIcon class="h-5 w-5 mr-2 text-info-400" />
                   <span>{{ getBanDurationLabel(settings.banDuration) }}</span>
                 </div>
                 <ChevronDownIcon class="size-5 text-gray-400" aria-hidden="true" />
@@ -177,7 +177,7 @@
                         @click="settings.banDuration = '1h'"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                          settings.banDuration === '1h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          settings.banDuration === '1h' ? 'bg-info-600/20 text-info-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
@@ -192,7 +192,7 @@
                         @click="settings.banDuration = '2h'"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                          settings.banDuration === '2h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          settings.banDuration === '2h' ? 'bg-info-600/20 text-info-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
@@ -206,13 +206,13 @@
                         @click="settings.banDuration = '4h'"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                          settings.banDuration === '4h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          settings.banDuration === '4h' ? 'bg-info-600/20 text-info-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
                         <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span class="flex-1">4 hours</span>
-                        <span class="text-xs text-green-400">recommended</span>
+                        <span class="text-xs text-success-400">recommended</span>
                       </button>
                     </MenuItem>
 
@@ -221,7 +221,7 @@
                         @click="settings.banDuration = '8h'"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                          settings.banDuration === '8h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          settings.banDuration === '8h' ? 'bg-info-600/20 text-info-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
@@ -235,7 +235,7 @@
                         @click="settings.banDuration = '12h'"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                          settings.banDuration === '12h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          settings.banDuration === '12h' ? 'bg-info-600/20 text-info-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
@@ -249,13 +249,13 @@
                         @click="settings.banDuration = '24h'"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                          settings.banDuration === '24h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          settings.banDuration === '24h' ? 'bg-info-600/20 text-info-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
                         <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span class="flex-1">24 hours</span>
-                        <span class="text-xs text-orange-400">strict</span>
+                        <span class="text-xs text-warning-400">strict</span>
                       </button>
                     </MenuItem>
 
@@ -264,7 +264,7 @@
                         @click="settings.banDuration = '72h'"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                          settings.banDuration === '72h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          settings.banDuration === '72h' ? 'bg-info-600/20 text-info-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
@@ -279,7 +279,7 @@
                         @click="settings.banDuration = '168h'"
                         :class="[
                           active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                          settings.banDuration === '168h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          settings.banDuration === '168h' ? 'bg-info-600/20 text-info-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
@@ -309,8 +309,8 @@
                 type="button"
                 @click="settings.progressiveBan = !settings.progressiveBan"
                 :class="[
-                  settings.progressiveBan ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700',
-                  'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2'
+                  settings.progressiveBan ? 'bg-info-600' : 'bg-gray-200 dark:bg-gray-700',
+                  'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-600 focus:ring-offset-2'
                 ]"
               >
                 <span
@@ -323,7 +323,7 @@
             </div>
 
             <!-- Progressive Multiplier (only show when enabled) -->
-            <div v-if="settings.progressiveBan" class="mt-4 pl-4 border-l-2 border-blue-200 dark:border-blue-800">
+            <div v-if="settings.progressiveBan" class="mt-4 pl-4 border-l-2 border-info-200 dark:border-info-800">
               <label class="block text-sm font-medium text-gray-900 dark:text-white mb-3">
                 Escalation Multiplier
               </label>
@@ -333,10 +333,10 @@
                     type="radio"
                     :value="mult"
                     v-model="settings.progressiveMultiplier"
-                    class="h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-600"
+                    class="h-4 w-4 border-gray-300 text-info-600 focus:ring-info-600"
                   />
                   <span class="ml-3 text-sm">
-                    <span class="font-medium text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    <span class="font-medium text-gray-900 dark:text-white group-hover:text-info-600 dark:group-hover:text-info-400 transition-colors">
                       {{ mult }}x
                     </span>
                     <span class="text-gray-500 dark:text-gray-400 ml-2">
@@ -347,9 +347,9 @@
               </div>
 
               <!-- Preview -->
-              <div class="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                <p class="text-xs font-semibold text-blue-900 dark:text-blue-300 mb-2">Escalation Preview:</p>
-                <div class="space-y-1 text-xs text-blue-800 dark:text-blue-200">
+              <div class="mt-4 p-3 bg-info-50 dark:bg-info-900/20 rounded-lg">
+                <p class="text-xs font-semibold text-info-900 dark:text-info-300 mb-2">Escalation Preview:</p>
+                <div class="space-y-1 text-xs text-info-800 dark:text-info-200">
                   <div>1st offense: {{ settings.banDuration }}</div>
                   <div>2nd offense: {{ calculateProgressive(1) }}</div>
                   <div>3rd offense: {{ calculateProgressive(2) }}</div>
@@ -364,7 +364,7 @@
             <button
               @click="saveSettings"
               :disabled="isSavingSettings"
-              class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <ArrowPathIcon v-if="isSavingSettings" class="animate-spin -ml-1 mr-2 h-4 w-4" />
               <CheckIcon v-else class="-ml-1 mr-2 h-4 w-4" />
@@ -389,14 +389,14 @@
                   <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.collectionsCount }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                    <CubeIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                  <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                    <CubeIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active collections • Click to view</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+            <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
           </div>
 
           <!-- Scenarios -->
@@ -410,14 +410,14 @@
                   <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.scenariosCount }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                    <DocumentTextIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                  <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                    <DocumentTextIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Detection rules • Click to view</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+            <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
           </div>
         </div>
       </div>
@@ -454,7 +454,7 @@
                   <button
                     type="button"
                     @click="showAddBanModal = false"
-                    class="rounded-md bg-white dark:bg-gray-800 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+                    class="rounded-md bg-white dark:bg-gray-800 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2"
                   >
                     <span class="sr-only">Close</span>
                     <XMarkIcon class="h-6 w-6" aria-hidden="true" />
@@ -462,8 +462,8 @@
                 </div>
 
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ShieldCheckIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ShieldCheckIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                     <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-gray-900 dark:text-white">
@@ -481,7 +481,7 @@
                   <!-- IP Address Input -->
                   <div>
                     <label for="ip-address" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
-                      IP Address <span class="text-red-500">*</span>
+                      IP Address <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-2">
                       <input
@@ -490,7 +490,7 @@
                         type="text"
                         required
                         placeholder="e.g., 192.168.1.100 or 2001:db8::1"
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-inset focus:ring-red-600 dark:focus:ring-red-500 sm:text-sm sm:leading-6 transition-all"
+                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-inset focus:ring-error-600 dark:focus:ring-error-500 sm:text-sm sm:leading-6 transition-all"
                       />
                     </div>
                   </div>
@@ -501,7 +501,7 @@
                       Ban Duration
                     </label>
                     <Menu as="div" class="relative mt-2">
-                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-4 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-red-600 sm:text-sm sm:leading-6 hover:ring-gray-400 dark:hover:ring-gray-500 transition-all">
+                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-4 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-error-600 sm:text-sm sm:leading-6 hover:ring-gray-400 dark:hover:ring-gray-500 transition-all">
                         <span class="flex items-center">
                           <component :is="selectedDurationOption.icon" class="h-5 w-5 flex-shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
                           <span class="ml-3 block truncate">{{ selectedDurationOption.label }}</span>
@@ -525,7 +525,7 @@
                               @click="manualBan.duration = option.value"
                               type="button"
                               :class="[
-                                active ? 'bg-red-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-error-600 text-white' : 'text-gray-900 dark:text-gray-100',
                                 'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
                               ]"
                             >
@@ -539,7 +539,7 @@
                               <span
                                 v-if="manualBan.duration === option.value"
                                 :class="[
-                                  active ? 'text-white' : 'text-red-600',
+                                  active ? 'text-white' : 'text-error-600',
                                   'absolute inset-y-0 right-0 flex items-center pr-4'
                                 ]"
                               >
@@ -563,7 +563,7 @@
                         v-model="manualBan.reason"
                         rows="3"
                         placeholder="e.g., Malicious activity detected, policy violation..."
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-inset focus:ring-red-600 dark:focus:ring-red-500 sm:text-sm sm:leading-6 transition-all"
+                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-inset focus:ring-error-600 dark:focus:ring-error-500 sm:text-sm sm:leading-6 transition-all"
                       ></textarea>
                     </div>
                   </div>
@@ -580,7 +580,7 @@
                     <button
                       type="submit"
                       :disabled="isSubmitting"
-                      class="inline-flex w-full justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      class="inline-flex w-full justify-center rounded-lg bg-error-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-error-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                     >
                       <span v-if="!isSubmitting" class="flex items-center">
                         <ShieldCheckIcon class="h-5 w-5 mr-2" />
@@ -631,8 +631,8 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
                     <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
@@ -653,7 +653,7 @@
                     type="button"
                     @click="removeBan"
                     :disabled="isSubmitting"
-                    class="inline-flex w-full justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    class="inline-flex w-full justify-center rounded-lg bg-error-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                   >
                     <span v-if="!isSubmitting">Remove Ban</span>
                     <span v-else class="flex items-center">
@@ -707,7 +707,7 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
                 <!-- Header -->
-                <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5">
+                <div class="bg-gradient-to-r from-info-600 to-primary-600 px-6 py-5">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
                       <div class="p-2 bg-white/10 backdrop-blur-sm rounded-lg">
@@ -717,7 +717,7 @@
                         <DialogTitle as="h3" class="text-xl font-bold text-white">
                           CrowdSec Collections
                         </DialogTitle>
-                        <p class="text-sm text-blue-100 mt-0.5">{{ stats.collectionsCount }} active collections</p>
+                        <p class="text-sm text-info-100 mt-0.5">{{ stats.collectionsCount }} active collections</p>
                       </div>
                     </div>
                     <button
@@ -740,7 +740,7 @@
                       <div class="flex items-start justify-between">
                         <div class="flex-1">
                           <div class="flex items-center space-x-3">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-200">
                               {{ collection.status }}
                             </span>
                             <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -809,7 +809,7 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
                 <!-- Header -->
-                <div class="bg-gradient-to-r from-purple-600 to-purple-700 px-6 py-5">
+                <div class="bg-gradient-to-r from-secondary-600 to-secondary-700 px-6 py-5">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
                       <div class="p-2 bg-white/10 backdrop-blur-sm rounded-lg">
@@ -819,7 +819,7 @@
                         <DialogTitle as="h3" class="text-xl font-bold text-white">
                           CrowdSec Scenarios
                         </DialogTitle>
-                        <p class="text-sm text-purple-100 mt-0.5">{{ stats.scenariosCount }} active detection rules</p>
+                        <p class="text-sm text-secondary-100 mt-0.5">{{ stats.scenariosCount }} active detection rules</p>
                       </div>
                     </div>
                     <button
@@ -842,7 +842,7 @@
                       <div class="flex items-start justify-between">
                         <div class="flex-1">
                           <div class="flex items-center space-x-3">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-200">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-secondary-100 dark:bg-secondary-900/30 text-secondary-800 dark:text-secondary-200">
                               {{ scenario.status }}
                             </span>
                             <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -1247,19 +1247,19 @@ const formatNumber = (num) => {
 
 const getDecisionTypeClass = (type) => {
   const classes = {
-    ban: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-    captcha: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
-    throttle: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300'
+    ban: 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-300',
+    captcha: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-300',
+    throttle: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-300'
   }
   return classes[type] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
 }
 
 const getOriginClass = (origin) => {
   const classes = {
-    crowdsec: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-    manual: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
-    capi: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-    list: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300'
+    crowdsec: 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300',
+    manual: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300',
+    capi: 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300',
+    list: 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300'
   }
   return classes[origin] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
 }

@@ -11,14 +11,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <ShieldCheckIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                <ShieldCheckIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All network access grants</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
 
       <!-- Active Grants -->
@@ -30,14 +30,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                <CheckCircleIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently active grants</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
 
       <!-- Expiring Soon -->
@@ -49,14 +49,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.expiring }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
-                <ClockIcon class="h-7 w-7 text-amber-600 dark:text-amber-400" />
+              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                <ClockIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Grants expiring within 7 days</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-amber-500 to-amber-600"></div>
+        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
 
       <!-- Protected Networks -->
@@ -68,14 +68,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.networks }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-                <GlobeAltIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <GlobeAltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Networks with access grants</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
     </div>
 
@@ -88,7 +88,7 @@
             type="text"
             v-model="filters.search"
             placeholder="Search users, networks..."
-            class="block w-64 rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-green-600 sm:text-sm sm:leading-6 bg-surface dark:bg-gray-800 dark:text-white"
+            class="block w-64 rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-success-600 sm:text-sm sm:leading-6 bg-surface dark:bg-gray-800 dark:text-white"
           />
           <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
             <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
@@ -175,7 +175,7 @@
       <!-- Grant Access Button -->
       <button
         @click="openGrantModal"
-        class="inline-flex items-center gap-x-1.5 rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
+        class="inline-flex items-center gap-x-1.5 rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success-600"
       >
         <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
         Grant Access
@@ -186,7 +186,7 @@
     <div v-if="loading" class="mt-8 pb-12">
       <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
         <div class="px-4 py-12 text-center bg-surface">
-          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-green-600 border-r-transparent"></div>
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-success-600 border-r-transparent"></div>
           <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading access grants...</p>
         </div>
       </div>
@@ -196,10 +196,10 @@
     <div v-else-if="error" class="mt-8 pb-12">
       <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
         <div class="px-4 py-12 text-center bg-surface">
-          <p class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+          <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
           <button
             @click="fetchData"
-            class="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700"
+            class="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-success-600 hover:bg-success-700"
           >
             Retry
           </button>
@@ -217,7 +217,7 @@
           <div class="mt-6">
             <button
               @click="openGrantModal"
-              class="inline-flex items-center rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500"
+              class="inline-flex items-center rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500"
             >
               <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" />
               Grant Access
@@ -305,7 +305,7 @@
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <div class="flex items-center">
-                      <component :is="grant.grant_target === 'network_group' ? Square3Stack3DIcon : GlobeAltIcon" class="h-4 w-4 mr-2" :class="grant.grant_target === 'network_group' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-gray-300'" />
+                      <component :is="grant.grant_target === 'network_group' ? Square3Stack3DIcon : GlobeAltIcon" class="h-4 w-4 mr-2" :class="grant.grant_target === 'network_group' ? 'text-info-600 dark:text-info-400' : 'text-gray-600 dark:text-gray-300'" />
                       <div>
                         <div class="text-sm font-medium text-gray-900 dark:text-white">
                           {{ grant.grant_target === 'network_group' ? grant.network_group : (grant.network_name || 'All Networks') }}
@@ -327,7 +327,7 @@
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span :class="[
                       'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium',
-                      grant.is_active ? 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20 dark:bg-green-500/10 dark:text-green-400 dark:ring-green-500/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-500/10 dark:text-gray-400 dark:ring-gray-500/20'
+                      grant.is_active ? 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-500/10 dark:text-gray-400 dark:ring-gray-500/20'
                     ]">
                       {{ grant.is_active ? 'Active' : 'Inactive' }}
                     </span>
@@ -338,7 +338,7 @@
                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <button
                       @click="revokeAccess(grant)"
-                      class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                      class="text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300"
                     >
                       Revoke
                     </button>
@@ -701,7 +701,7 @@
             </div>
 
             <div class="flex space-x-3 mt-6">
-              <button type="submit" class="flex-1 bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-500 font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">
+              <button type="submit" class="flex-1 bg-success-600 text-white px-4 py-2 rounded-md hover:bg-success-500 font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success-600">
                 Grant Access
               </button>
               <button type="button" @click="closeGrantModal" class="flex-1 bg-gray-300 dark:bg-gray-600 text-gray-900 dark:text-white px-4 py-2 rounded-md hover:bg-gray-400 dark:hover:bg-gray-500 font-semibold shadow-sm">
@@ -924,10 +924,10 @@ const formatAccessType = (type: string) => {
 
 const getAccessTypeBadgeClass = (type: string) => {
   const classes = {
-    'full': 'bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-600/20 dark:bg-purple-500/10 dark:text-purple-400 dark:ring-purple-500/20',
-    'ssh_only': 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-400 dark:ring-blue-500/20',
-    'web_only': 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20 dark:bg-green-500/10 dark:text-green-400 dark:ring-green-500/20',
-    'rdp_only': 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-400 dark:ring-orange-500/20',
+    'full': 'bg-secondary-50 text-secondary-700 ring-1 ring-inset ring-secondary-600/20 dark:bg-secondary-500/10 dark:text-secondary-400 dark:ring-secondary-500/20',
+    'ssh_only': 'bg-info-50 text-info-700 ring-1 ring-inset ring-info-600/20 dark:bg-info-500/10 dark:text-info-400 dark:ring-info-500/20',
+    'web_only': 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20',
+    'rdp_only': 'bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20',
     'custom': 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-500/10 dark:text-gray-400 dark:ring-gray-500/20'
   }
   return classes[type] || classes['custom']

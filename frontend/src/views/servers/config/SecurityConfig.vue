@@ -9,7 +9,7 @@
             Manage advanced security features, intrusion detection, and threat prevention
           </p>
         </div>
-        <ShieldCheckIcon class="h-12 w-12 text-blue-500" />
+        <ShieldCheckIcon class="h-12 w-12 text-info-500" />
       </div>
     </div>
 
@@ -23,7 +23,7 @@
             @click="activeTab = tab.id"
             :class="[
               activeTab === tab.id
-                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                ? 'border-info-500 text-info-600 dark:text-info-400'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300',
               'group inline-flex items-center py-4 px-1 border-b-2 font-medium text-sm'
             ]"
@@ -31,7 +31,7 @@
             <component
               :is="tab.icon"
               :class="[
-                activeTab === tab.id ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500',
+                activeTab === tab.id ? 'text-info-500' : 'text-gray-400 group-hover:text-gray-500',
                 '-ml-0.5 mr-2 h-5 w-5'
               ]"
             />
@@ -39,7 +39,7 @@
             <span
               v-if="tab.badge"
               :class="[
-                activeTab === tab.id ? 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
+                activeTab === tab.id ? 'bg-info-100 text-info-600 dark:bg-info-900 dark:text-info-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
                 'ml-2 py-0.5 px-2 rounded text-xs font-medium'
               ]"
             >

@@ -87,7 +87,7 @@
             v-for="server in sortedServers"
             :key="server.agent_id"
             :class="[
-              server.rank === 1 ? 'bg-green-50 dark:bg-green-900/10' : '',
+              server.rank === 1 ? 'bg-success-50 dark:bg-success-900/10' : '',
               'hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors'
             ]"
           >
@@ -96,9 +96,9 @@
               <div class="flex items-center">
                 <span
                   v-if="server.rank === 1"
-                  class="flex items-center justify-center h-8 w-8 rounded-full bg-yellow-100 dark:bg-yellow-900/30"
+                  class="flex items-center justify-center h-8 w-8 rounded-full bg-warning-100 dark:bg-warning-900/30"
                 >
-                  <StarIcon class="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+                  <StarIcon class="h-5 w-5 text-warning-600 dark:text-warning-400" />
                 </span>
                 <span
                   v-else
@@ -124,7 +124,7 @@
             <!-- Latency -->
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex items-center">
-                <BoltIcon class="h-4 w-4 mr-1.5 text-green-500" />
+                <BoltIcon class="h-4 w-4 mr-1.5 text-primary-500" />
                 <span class="text-sm font-medium text-gray-900 dark:text-white tabular-nums">
                   {{ formatLatency(server.latency_ms) }}
                 </span>
@@ -236,7 +236,7 @@
           <tr v-if="isLoading">
             <td colspan="9" class="px-6 py-12 text-center">
               <div class="flex items-center justify-center">
-                <svg class="animate-spin h-8 w-8 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <svg class="animate-spin h-8 w-8 text-primary-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
@@ -256,19 +256,19 @@
         </div>
         <div class="flex items-center gap-4">
           <span class="flex items-center gap-1">
-            <span class="inline-block w-2 h-2 rounded-full bg-green-500"></span>
+            <span class="inline-block w-2 h-2 rounded-full bg-success-500"></span>
             <span class="text-gray-600 dark:text-gray-400">0-20: Optimal</span>
           </span>
           <span class="flex items-center gap-1">
-            <span class="inline-block w-2 h-2 rounded-full bg-blue-500"></span>
+            <span class="inline-block w-2 h-2 rounded-full bg-info-500"></span>
             <span class="text-gray-600 dark:text-gray-400">20-40: Good</span>
           </span>
           <span class="flex items-center gap-1">
-            <span class="inline-block w-2 h-2 rounded-full bg-yellow-500"></span>
+            <span class="inline-block w-2 h-2 rounded-full bg-warning-500"></span>
             <span class="text-gray-600 dark:text-gray-400">40-70: Degraded</span>
           </span>
           <span class="flex items-center gap-1">
-            <span class="inline-block w-2 h-2 rounded-full bg-red-500"></span>
+            <span class="inline-block w-2 h-2 rounded-full bg-error-500"></span>
             <span class="text-gray-600 dark:text-gray-400">70+: Critical</span>
           </span>
         </div>
@@ -355,32 +355,32 @@ function formatLatency(ms) {
 
 function getPacketLossColor(loss) {
   if (loss === null || loss === undefined) return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
-  if (loss < 1) return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-  if (loss < 5) return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-  return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+  if (loss < 1) return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
+  if (loss < 5) return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
+  return 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
 }
 
 function getUsageColor(usage) {
   if (usage === null || usage === undefined) return 'bg-gray-400'
-  if (usage < 50) return 'bg-green-500'
-  if (usage < 75) return 'bg-yellow-500'
-  return 'bg-red-500'
+  if (usage < 50) return 'bg-success-500'
+  if (usage < 75) return 'bg-warning-500'
+  return 'bg-error-500'
 }
 
 function getHealthScoreColor(score) {
   if (score === null || score === undefined) return 'bg-gray-400'
-  if (score < 20) return 'bg-green-500' // Lower score = better health
-  if (score < 40) return 'bg-blue-500'
-  if (score < 70) return 'bg-yellow-500'
-  return 'bg-red-500'
+  if (score < 20) return 'bg-success-500' // Lower score = better health
+  if (score < 40) return 'bg-info-500'
+  if (score < 70) return 'bg-warning-500'
+  return 'bg-error-500'
 }
 
 function getStatusColor(status) {
   const colors = {
-    optimal: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-    good: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-    degraded: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-    unavailable: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+    optimal: 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400',
+    good: 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400',
+    degraded: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
+    unavailable: 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
   }
   return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
 }

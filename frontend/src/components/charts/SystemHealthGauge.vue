@@ -5,6 +5,10 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
+import { useChartTheme } from '@/composables/useChartTheme'
+
+// Use chart theme for dynamic semantic colors
+const { semanticColors } = useChartTheme()
 
 // Props
 const props = defineProps({
@@ -38,20 +42,25 @@ const props = defineProps({
 const chartRef = ref(null)
 let chartInstance = null
 
-// Color scheme based on value thresholds
+// Color scheme based on value thresholds - uses theme semantic colors
 const getColor = (value, type) => {
+  // Get semantic colors from theme (success = green, warning = amber, error = red)
+  const success = semanticColors.value?.success || '#10B981'
+  const warning = semanticColors.value?.warning || '#F59E0B'
+  const error = semanticColors.value?.error || '#EF4444'
+
   // For CPU and Memory: lower is better (green), higher is worse (red)
   // For VPN, SSL, Metrics: higher is better
   if (type === 'cpu' || type === 'memory') {
     // CPU/Memory: lower is better
-    if (value <= 60) return props.isDark ? '#10B981' : '#059669' // Green
-    if (value <= 80) return props.isDark ? '#F59E0B' : '#D97706' // Amber
-    return props.isDark ? '#EF4444' : '#DC2626' // Red
+    if (value <= 60) return success
+    if (value <= 80) return warning
+    return error
   } else {
     // VPN, SSL, Metrics: higher is better
-    if (value >= 80) return props.isDark ? '#10B981' : '#059669' // Green
-    if (value >= 50) return props.isDark ? '#F59E0B' : '#D97706' // Amber
-    return props.isDark ? '#EF4444' : '#DC2626' // Red
+    if (value >= 80) return success
+    if (value >= 50) return warning
+    return error
   }
 }
 
@@ -212,9 +221,9 @@ const initChart = async () => {
   chartInstance.setOption(chartOption.value)
 }
 
-// Update chart on data changes
+// Update chart on data changes or theme changes
 watch(
-  () => [props.cpuUsage, props.memoryUsage, props.vpnHealth, props.isDark],
+  () => [props.cpuUsage, props.memoryUsage, props.vpnHealth, props.isDark, semanticColors.value],
   () => {
     if (chartInstance) {
       chartInstance.setOption(chartOption.value, { notMerge: true })

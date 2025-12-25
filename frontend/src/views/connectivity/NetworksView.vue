@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-cyan-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-info-600 to-info-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -28,7 +28,7 @@
               to="/connectivity/networks"
               :class="[
                 $route.path === '/connectivity/networks'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -40,7 +40,7 @@
               to="/connectivity/network-groups"
               :class="[
                 $route.path === '/connectivity/network-groups'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -52,7 +52,7 @@
               to="/connectivity/templates"
               :class="[
                 $route.path === '/connectivity/templates'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -64,7 +64,7 @@
               to="/connectivity/groups"
               :class="[
                 $route.path === '/connectivity/groups'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -76,7 +76,7 @@
               to="/connectivity/assignments"
               :class="[
                 $route.path === '/connectivity/assignments'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -125,7 +125,7 @@
             <div class="flex items-center space-x-3">
               <button
                 @click="openCreateModal"
-                class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+                class="inline-flex items-center px-4 py-2 bg-info-600 hover:bg-info-700 text-white text-sm font-medium rounded-lg transition-colors"
               >
                 <PlusIcon class="h-5 w-5 mr-2" />
                 Add Network
@@ -205,8 +205,8 @@
             <tr v-for="network in paginatedNetworks" :key="network.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
               <td class="px-6 py-4 whitespace-nowrap">
                 <div class="flex items-center">
-                  <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                    <GlobeAltIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                  <div class="flex-shrink-0 h-8 w-8 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center">
+                    <GlobeAltIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
                   </div>
                   <div class="ml-3">
                     <div class="text-sm font-medium text-gray-900 dark:text-white">{{ network.network_name }}</div>
@@ -226,22 +226,22 @@
                 {{ network.location || '-' }}
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="network.is_active ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'" class="inline-flex items-center text-sm font-medium">
-                  <span :class="network.is_active ? 'bg-green-400' : 'bg-red-400'" class="w-2 h-2 rounded-full mr-2"></span>
+                <span :class="network.is_active ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'" class="inline-flex items-center text-sm font-medium">
+                  <span :class="network.is_active ? 'bg-success-400' : 'bg-error-400'" class="w-2 h-2 rounded-full mr-2"></span>
                   {{ network.is_active ? 'Active' : 'Inactive' }}
                 </span>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
                 <button
                   @click="openEditModal(network)"
-                  class="text-blue-600 hover:text-blue-900 dark:text-blue-400"
+                  class="text-info-600 hover:text-info-900 dark:text-info-400"
                   title="Edit network"
                 >
                   <PencilIcon class="h-5 w-5" />
                 </button>
                 <button
                   @click="confirmDelete(network)"
-                  class="text-red-600 hover:text-red-900 dark:text-red-400"
+                  class="text-error-600 hover:text-error-900 dark:text-error-400"
                   title="Delete network"
                 >
                   <TrashIcon class="h-5 w-5" />
@@ -296,13 +296,13 @@
                   <!-- Network Name -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Network Name <span class="text-red-500">*</span>
+                      Network Name <span class="text-error-500">*</span>
                     </label>
                     <input
                       v-model="formData.network_name"
                       type="text"
                       required
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="e.g., Corporate LAN"
                     />
                   </div>
@@ -310,31 +310,31 @@
                   <!-- Network CIDR -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Network CIDR <span class="text-red-500">*</span>
+                      Network CIDR <span class="text-error-500">*</span>
                     </label>
                     <input
                       v-model="formData.network_cidr"
                       type="text"
                       required
                       :class="[
-                        'w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent',
-                        cidrError ? 'border-red-500 dark:border-red-500' : 'border-gray-300 dark:border-gray-600'
+                        'w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-info-500 focus:border-transparent',
+                        cidrError ? 'border-error-500 dark:border-error-500' : 'border-gray-300 dark:border-gray-600'
                       ]"
                       placeholder="e.g., 10.0.0.0/8 or 2001:db8::/32"
                       @input="validateCidrInput"
                     />
-                    <p v-if="cidrError" class="mt-1 text-xs text-red-500">{{ cidrError }}</p>
+                    <p v-if="cidrError" class="mt-1 text-xs text-error-500">{{ cidrError }}</p>
                     <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Use CIDR notation (IPv4: 192.168.1.0/24, IPv6: 2a01:4f8::/32)</p>
                   </div>
 
                   <!-- Network Type -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Network Type <span class="text-red-500">*</span>
+                      Network Type <span class="text-error-500">*</span>
                     </label>
                     <Listbox v-model="formData.network_type">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-blue-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-info-500">
                           <span :class="formData.network_type ? '' : 'text-gray-500 dark:text-gray-400'">
                             {{ getNetworkTypeLabel }}
                           </span>
@@ -387,7 +387,7 @@
                     <input
                       v-model="formData.location"
                       type="text"
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="e.g., Headquarters - Floor 3"
                     />
                   </div>
@@ -400,7 +400,7 @@
                     <textarea
                       v-model="formData.description"
                       rows="3"
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="Optional description for this network"
                     ></textarea>
                   </div>
@@ -416,7 +416,7 @@
                         type="number"
                         min="1"
                         max="4094"
-                        class="w-full px-3 py-2 pr-16 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        class="w-full px-3 py-2 pr-16 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         placeholder="Optional VLAN ID (1-4094)"
                       />
                       <div class="absolute right-1 flex flex-col">
@@ -447,7 +447,7 @@
                       v-model="formData.is_active"
                       type="checkbox"
                       id="is_active"
-                      class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-gray-300 rounded"
                     />
                     <label for="is_active" class="ml-2 block text-sm text-gray-700 dark:text-gray-300">
                       Network is active
@@ -459,14 +459,14 @@
                     <button
                       type="button"
                       @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="isSaving"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-lg hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
                       {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Network' : 'Create Network') }}
@@ -636,15 +636,15 @@ function validateCidrInput() {
 
 function getTypeColor(type: string): string {
   const colors: Record<string, string> = {
-    lan: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-    wan: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
-    vpn: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-    datacenter: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300',
-    cloud: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300',
-    dmz: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
-    management: 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300',
-    guest: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
-    iot: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300',
+    lan: 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300',
+    wan: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300',
+    vpn: 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300',
+    datacenter: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300',
+    cloud: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300',
+    dmz: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-300',
+    management: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300',
+    guest: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-300',
+    iot: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300',
     other: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300'
   }
   return colors[type] || colors.other

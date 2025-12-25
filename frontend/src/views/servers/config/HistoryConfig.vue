@@ -9,7 +9,7 @@
 
     <!-- Loading State -->
     <div v-if="isLoading" class="text-center py-12">
-      <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
       <p class="mt-4 text-text-secondary">Loading drift history...</p>
     </div>
 
@@ -26,21 +26,21 @@
     <div v-else class="space-y-4">
       <!-- Summary Stats -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
-          <div class="text-2xl font-bold text-blue-600 dark:text-blue-400">{{ driftHistory.length }}</div>
-          <div class="text-sm text-blue-700 dark:text-blue-300">Total Drifts</div>
+        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
+          <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ driftHistory.length }}</div>
+          <div class="text-sm text-primary-700 dark:text-primary-300">Total Drifts</div>
         </div>
-        <div class="bg-green-50 dark:bg-green-900/20 rounded-lg p-4 border border-green-200 dark:border-green-800">
-          <div class="text-2xl font-bold text-green-600 dark:text-green-400">{{ resolvedCount }}</div>
-          <div class="text-sm text-green-700 dark:text-green-300">Resolved</div>
+        <div class="bg-success-50 dark:bg-success-900/20 rounded-lg p-4 border border-success-200 dark:border-success-800">
+          <div class="text-2xl font-bold text-success-600 dark:text-success-400">{{ resolvedCount }}</div>
+          <div class="text-sm text-success-700 dark:text-success-300">Resolved</div>
         </div>
-        <div class="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-4 border border-amber-200 dark:border-amber-800">
-          <div class="text-2xl font-bold text-amber-600 dark:text-amber-400">{{ activeCount }}</div>
-          <div class="text-sm text-amber-700 dark:text-amber-300">Active</div>
+        <div class="bg-warning-50 dark:bg-warning-900/20 rounded-lg p-4 border border-warning-200 dark:border-warning-800">
+          <div class="text-2xl font-bold text-warning-600 dark:text-warning-400">{{ activeCount }}</div>
+          <div class="text-sm text-warning-700 dark:text-warning-300">Active</div>
         </div>
-        <div class="bg-purple-50 dark:bg-purple-900/20 rounded-lg p-4 border border-purple-200 dark:border-purple-800">
-          <div class="text-2xl font-bold text-purple-600 dark:text-purple-400">{{ autoResolvedCount }}</div>
-          <div class="text-sm text-purple-700 dark:text-purple-300">Auto-Resolved</div>
+        <div class="bg-secondary-50 dark:bg-secondary-900/20 rounded-lg p-4 border border-secondary-200 dark:border-secondary-800">
+          <div class="text-2xl font-bold text-secondary-600 dark:text-secondary-400">{{ autoResolvedCount }}</div>
+          <div class="text-sm text-secondary-700 dark:text-secondary-300">Auto-Resolved</div>
         </div>
       </div>
 
@@ -51,7 +51,7 @@
             <input
               type="checkbox"
               v-model="showResolved"
-              class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              class="rounded border-gray-300 text-info-600 focus:ring-info-500"
             />
             <span class="text-sm text-gray-700 dark:text-gray-300">Show Resolved</span>
           </label>
@@ -59,7 +59,7 @@
             <input
               type="checkbox"
               v-model="showActive"
-              class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              class="rounded border-gray-300 text-info-600 focus:ring-info-500"
             />
             <span class="text-sm text-gray-700 dark:text-gray-300">Show Active</span>
           </label>
@@ -116,8 +116,8 @@
                   :class="[
                     'inline-flex items-center px-2 py-1 rounded text-xs font-semibold',
                     drift.resolved_at
-                      ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
+                      ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
+                      : 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
                   ]"
                 >
                   {{ drift.resolved_at ? 'Resolved' : 'Active' }}
@@ -129,9 +129,9 @@
                 <span
                   :class="[
                     'inline-flex items-center px-2 py-1 rounded text-xs font-semibold',
-                    drift.drift_type === 'modified' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' :
-                    drift.drift_type === 'added' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' :
-                    'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                    drift.drift_type === 'modified' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200' :
+                    drift.drift_type === 'added' ? 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200' :
+                    'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
                   ]"
                 >
                   {{ drift.drift_type }}
@@ -170,7 +170,7 @@
               <td class="px-4 py-3 text-right text-sm font-medium whitespace-nowrap">
                 <button
                   @click="viewDriftDetails(drift)"
-                  class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 mr-3"
+                  class="text-info-600 dark:text-info-400 hover:text-info-800 dark:hover:text-info-300 mr-3"
                 >
                   View
                 </button>
@@ -204,8 +204,8 @@
                 :class="[
                   'inline-flex items-center px-2.5 py-1 rounded text-sm font-semibold',
                   selectedDrift.resolved_at
-                    ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
+                    ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
+                    : 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
                 ]"
               >
                 {{ selectedDrift.resolved_at ? 'Resolved' : 'Active' }}
@@ -216,9 +216,9 @@
               <span
                 :class="[
                   'inline-flex items-center px-2.5 py-1 rounded text-sm font-semibold',
-                  selectedDrift.drift_type === 'modified' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' :
-                  selectedDrift.drift_type === 'added' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' :
-                  'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                  selectedDrift.drift_type === 'modified' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200' :
+                  selectedDrift.drift_type === 'added' ? 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200' :
+                  'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
                 ]"
               >
                 {{ selectedDrift.drift_type }}
@@ -370,11 +370,11 @@ const formatResolution = (resolution: string): string => {
 // Get resolution badge class
 const getResolutionClass = (resolution: string): string => {
   const classMap: Record<string, string> = {
-    'auto_resolved': 'text-purple-600 dark:text-purple-400',
-    'reverted': 'text-blue-600 dark:text-blue-400',
-    'accepted_update_desired': 'text-green-600 dark:text-green-400',
+    'auto_resolved': 'text-secondary-600 dark:text-secondary-400',
+    'reverted': 'text-primary-600 dark:text-primary-400',
+    'accepted_update_desired': 'text-success-600 dark:text-success-400',
     'ignored': 'text-gray-600 dark:text-gray-400',
-    'manual': 'text-indigo-600 dark:text-indigo-400'
+    'manual': 'text-primary-600 dark:text-primary-400'
   }
   return classMap[resolution] || 'text-gray-600 dark:text-gray-400'
 }

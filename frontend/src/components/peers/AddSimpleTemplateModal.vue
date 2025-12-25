@@ -46,7 +46,7 @@
                   <!-- Template Name -->
                   <div>
                     <label class="block text-sm font-medium text-text">
-                      Template Name <span class="text-red-500">*</span>
+                      Template Name <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-1">
                       <input
@@ -78,7 +78,7 @@
                   <!-- Interface Selection -->
                   <div>
                     <label class="block text-sm font-medium text-text">
-                      Interface <span class="text-red-500">*</span>
+                      Interface <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-1">
                       <Menu as="div" class="relative">
@@ -114,7 +114,7 @@
                   <!-- Tunnel Type Selector -->
                   <div>
                     <label class="block text-sm font-medium text-text mb-2">
-                      Tunnel Type <span class="text-red-500">*</span>
+                      Tunnel Type <span class="text-error-500">*</span>
                     </label>
                     <div class="grid grid-cols-2 gap-4">
                       <button
@@ -222,11 +222,11 @@
                   </div>
 
                   <!-- Error Message -->
-                  <div v-if="formError" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                  <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                     <div class="flex">
-                      <ExclamationCircleIcon class="h-5 w-5 text-red-400" aria-hidden="true" />
+                      <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
                       <div class="ml-3">
-                        <p class="text-sm text-red-700 dark:text-red-200">{{ formError }}</p>
+                        <p class="text-sm text-error-700 dark:text-error-200">{{ formError }}</p>
                       </div>
                     </div>
                   </div>

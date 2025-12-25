@@ -26,8 +26,8 @@
           >
             <DialogPanel class="relative transform rounded-lg bg-white dark:bg-gray-900 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
               <div>
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500/10">
-                  <CalculatorIcon class="h-6 w-6 text-indigo-600" aria-hidden="true" />
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
+                  <CalculatorIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:mt-5">
                   <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
@@ -49,28 +49,28 @@
                     <button
                       type="button"
                       @click="applyPreset('fullTunnel')"
-                      class="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-900/30 px-3 py-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-600/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
+                      class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-3 py-1.5 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-primary-600/20 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors"
                     >
                       Full Tunnel
                     </button>
                     <button
                       type="button"
                       @click="applyPreset('splitTunnelExcludeLocal')"
-                      class="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+                      class="inline-flex items-center rounded-md bg-success-50 dark:bg-success-900/30 px-3 py-1.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20 hover:bg-success-100 dark:hover:bg-success-900/50 transition-colors"
                     >
                       Split Tunnel (Exclude Local)
                     </button>
                     <button
                       type="button"
                       @click="applyPreset('splitTunnelComprehensive')"
-                      class="inline-flex items-center rounded-md bg-amber-50 dark:bg-amber-900/30 px-3 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-600/20 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+                      class="inline-flex items-center rounded-md bg-warning-50 dark:bg-warning-900/30 px-3 py-1.5 text-xs font-medium text-warning-700 dark:text-warning-300 ring-1 ring-inset ring-warning-600/20 hover:bg-warning-100 dark:hover:bg-warning-900/50 transition-colors"
                     >
                       Comprehensive Exclusion
                     </button>
                     <button
                       type="button"
                       @click="applyPreset('serverOnly')"
-                      class="inline-flex items-center rounded-md bg-purple-50 dark:bg-purple-900/30 px-3 py-1.5 text-xs font-medium text-purple-700 dark:text-purple-300 ring-1 ring-inset ring-purple-600/20 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors"
+                      class="inline-flex items-center rounded-md bg-secondary-50 dark:bg-secondary-900/30 px-3 py-1.5 text-xs font-medium text-secondary-700 dark:text-secondary-300 ring-1 ring-inset ring-secondary-600/20 hover:bg-secondary-100 dark:hover:bg-secondary-900/50 transition-colors"
                     >
                       Server Network Only
                     </button>
@@ -167,7 +167,7 @@
                   <button
                     type="button"
                     @click="calculate"
-                    class="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 transition-colors"
+                    class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
                   >
                     <CalculatorIcon class="h-5 w-5" />
                     Calculate
@@ -175,33 +175,33 @@
                 </div>
 
                 <!-- Error Message -->
-                <div v-if="error" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                   <div class="flex">
-                    <ExclamationCircleIcon class="h-5 w-5 text-red-400" aria-hidden="true" />
+                    <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
                     <div class="ml-3">
-                      <p class="text-sm text-red-700 dark:text-red-200">{{ error }}</p>
+                      <p class="text-sm text-error-700 dark:text-error-200">{{ error }}</p>
                     </div>
                   </div>
                 </div>
 
                 <!-- Result -->
-                <div v-if="result" class="rounded-lg bg-emerald-50 dark:bg-emerald-900/20 p-4 border border-emerald-200 dark:border-emerald-800">
+                <div v-if="result" class="rounded-lg bg-success-50 dark:bg-success-900/20 p-4 border border-success-200 dark:border-success-800">
                   <div class="flex items-start justify-between">
                     <div class="flex-1">
                       <div class="flex items-center justify-between mb-2">
                         <div class="flex items-center gap-2">
-                          <CheckCircleIcon class="h-5 w-5 text-emerald-500" />
-                          <h4 class="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                          <CheckCircleIcon class="h-5 w-5 text-success-500" />
+                          <h4 class="text-sm font-semibold text-success-800 dark:text-success-200">
                             Calculated Allowed IPs
                           </h4>
-                          <span class="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-800 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-200">
+                          <span class="inline-flex items-center rounded-full bg-success-100 dark:bg-success-800 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-200">
                             {{ networkCount }} networks
                           </span>
                         </div>
                         <button
                           type="button"
                           @click="copyResult"
-                          class="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 transition-colors"
+                          class="inline-flex items-center gap-1 rounded-md bg-success-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-success-500 transition-colors"
                         >
                           <ClipboardDocumentIcon class="h-4 w-4" />
                           {{ copySuccess ? 'Copied!' : 'Copy' }}
@@ -212,7 +212,7 @@
                           :value="result"
                           readonly
                           rows="4"
-                          class="block w-full rounded-md px-3 py-2 text-emerald-900 dark:text-emerald-100 shadow-sm sm:text-sm font-mono bg-emerald-100 dark:bg-emerald-900/40 border-emerald-300 dark:border-emerald-700 resize-none"
+                          class="block w-full rounded-md px-3 py-2 text-success-900 dark:text-success-100 shadow-sm sm:text-sm font-mono bg-success-100 dark:bg-success-900/40 border-success-300 dark:border-success-700 resize-none"
                         ></textarea>
                       </div>
                     </div>

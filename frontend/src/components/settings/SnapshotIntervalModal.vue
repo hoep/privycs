@@ -26,8 +26,8 @@
           >
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900 sm:mx-0 sm:h-10 sm:w-10">
-                  <ClockIcon class="h-6 w-6 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-info-100 dark:bg-info-900 sm:mx-0 sm:h-10 sm:w-10">
+                  <ClockIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
                   <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
@@ -50,7 +50,7 @@
                           v-model.number="intervalMinutes"
                           min="5"
                           max="1440"
-                          class="block w-full rounded-md border-0 py-1.5 pr-20 text-gray-900 dark:text-white dark:bg-gray-700 ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          class="block w-full rounded-md border-0 py-1.5 pr-20 text-gray-900 dark:text-white dark:bg-gray-700 ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           :class="{
                             'ring-red-300 dark:ring-red-500 focus:ring-red-500': validationError
                           }"
@@ -78,7 +78,7 @@
                       </div>
 
                       <!-- Validation Error -->
-                      <p v-if="validationError" class="mt-2 text-sm text-red-600 dark:text-red-400">
+                      <p v-if="validationError" class="mt-2 text-sm text-error-600 dark:text-error-400">
                         {{ validationError }}
                       </p>
 
@@ -115,7 +115,7 @@
                         id="change-reason"
                         v-model="changeReason"
                         rows="2"
-                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
+                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6"
                         placeholder="e.g., Adjusting for production load patterns"
                       ></textarea>
                     </div>
@@ -127,7 +127,7 @@
                   type="button"
                   @click="applyInterval"
                   :disabled="!!validationError || applying"
-                  class="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex w-full justify-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ArrowPathIcon v-if="applying" class="animate-spin -ml-1 mr-2 h-5 w-5" />
                   {{ applying ? 'Applying...' : 'Apply Configuration' }}

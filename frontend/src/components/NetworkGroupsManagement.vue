@@ -12,7 +12,7 @@
           </div>
           <button
             @click="showCreateModal = true"
-            class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+            class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
           >
             <PlusIcon class="h-5 w-5 mr-2" />
             Create Network Group
@@ -23,7 +23,7 @@
       <!-- Groups Grid -->
       <div class="p-6">
         <div v-if="loading" class="text-center py-12">
-          <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+          <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
           <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">Loading network groups...</p>
         </div>
 
@@ -55,14 +55,14 @@
               <div class="flex items-center space-x-2">
                 <button
                   @click="viewGroup(group)"
-                  class="p-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400"
+                  class="p-1 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400"
                   title="View members"
                 >
                   <EyeIcon class="h-4 w-4" />
                 </button>
                 <button
                   @click="deleteGroup(group)"
-                  class="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                  class="p-1 text-gray-400 hover:text-error-600 dark:hover:text-error-400"
                   title="Delete group"
                 >
                   <TrashIcon class="h-4 w-4" />
@@ -115,7 +115,7 @@
                         <input
                           v-model="newGroup.group_name"
                           type="text"
-                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                           placeholder="e.g., Cloud Networks"
                         />
                       </div>
@@ -127,7 +127,7 @@
                         <textarea
                           v-model="newGroup.description"
                           rows="3"
-                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                           placeholder="Optional description"
                         ></textarea>
                       </div>
@@ -150,7 +150,7 @@
                           </label>
                           <select
                             v-model="newGroup.icon"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                           >
                             <option value="CloudIcon">Cloud</option>
                             <option value="ServerIcon">Server</option>
@@ -167,7 +167,7 @@
                     @click="createGroup"
                     :disabled="!newGroup.group_name"
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Create Group
                   </button>
@@ -218,7 +218,7 @@
                     </DialogTitle>
                     <div class="mt-4">
                       <div v-if="loadingMembers" class="text-center py-8">
-                        <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                        <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-info-600"></div>
                       </div>
                       <div v-else-if="groupMembers.length === 0" class="text-center py-8">
                         <p class="text-sm text-gray-600 dark:text-gray-400">No networks in this group</p>
@@ -235,7 +235,7 @@
                           </div>
                           <button
                             @click="removeMember(member.network_id)"
-                            class="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                            class="p-1 text-gray-400 hover:text-error-600 dark:hover:text-error-400"
                           >
                             <TrashIcon class="h-4 w-4" />
                           </button>

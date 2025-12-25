@@ -27,8 +27,8 @@
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
               <!-- Header -->
               <div class="flex items-center gap-3 border-b border-gray-700 pb-4 mb-4">
-                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/10">
-                  <GlobeAltIcon class="h-6 w-6 text-indigo-400" />
+                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-secondary-500/10">
+                  <GlobeAltIcon class="h-6 w-6 text-secondary-400" />
                 </div>
                 <div>
                   <DialogTitle class="text-lg font-semibold text-white">
@@ -40,7 +40,7 @@
 
               <!-- Loading -->
               <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
               </div>
 
               <!-- Content -->
@@ -58,13 +58,13 @@
                       >
                         <div
                           :class="[
-                            checked ? 'border-indigo-500 bg-indigo-500/10' : 'border-gray-700 bg-gray-800/50',
+                            checked ? 'border-primary-500 bg-primary-500/10' : 'border-gray-700 bg-gray-800/50',
                             'relative flex cursor-pointer rounded-lg border p-4 focus:outline-none'
                           ]"
                         >
                           <div class="flex w-full items-center justify-between">
                             <div class="flex items-center">
-                              <component :is="policy.icon" class="h-5 w-5 mr-3" :class="checked ? 'text-indigo-400' : 'text-gray-500'" />
+                              <component :is="policy.icon" class="h-5 w-5 mr-3" :class="checked ? 'text-primary-400' : 'text-gray-500'" />
                               <div>
                                 <p :class="checked ? 'text-white' : 'text-gray-300'" class="text-sm font-medium">
                                   {{ policy.name }}
@@ -72,7 +72,7 @@
                                 <p class="text-xs text-gray-500">{{ policy.description }}</p>
                               </div>
                             </div>
-                            <CheckCircleIcon v-if="checked" class="h-5 w-5 text-indigo-400" />
+                            <CheckCircleIcon v-if="checked" class="h-5 w-5 text-primary-400" />
                           </div>
                         </div>
                       </RadioGroupOption>
@@ -85,7 +85,7 @@
                   <label class="text-sm font-medium text-gray-300 block">Select VPN Exit</label>
                   <Listbox v-model="selectedExit">
                     <div class="relative">
-                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
                         <span v-if="selectedExit" class="flex items-center gap-2">
                           <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
                           <span class="text-white">{{ selectedExit.exit_peer_name }}</span>
@@ -104,7 +104,7 @@
                           v-slot="{ active, selected }"
                         >
                           <li :class="[
-                            active ? 'bg-indigo-600 text-white' : 'text-gray-200',
+                            active ? 'bg-primary-600 text-white' : 'text-gray-200',
                             'relative cursor-pointer select-none py-2 pl-10 pr-4'
                           ]">
                             <div class="flex items-center justify-between">
@@ -117,7 +117,7 @@
                               </div>
                               <span class="text-sm opacity-80">{{ exit.exit_latency_ms?.toFixed(1) }}ms</span>
                             </div>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-400">
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-400">
                               <CheckIcon class="h-5 w-5" />
                             </span>
                           </li>
@@ -133,7 +133,7 @@
                     <label class="text-sm font-medium text-gray-300 block mb-2">Region</label>
                     <Listbox v-model="roundRobinRegion">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
                           <span class="text-white">{{ getRegionName(roundRobinRegion) }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
                             <ChevronUpDownIconMini class="h-5 w-5 text-gray-400" aria-hidden="true" />
@@ -147,14 +147,14 @@
                             v-slot="{ active, selected }"
                           >
                             <li :class="[
-                              active ? 'bg-indigo-600 text-white' : 'text-gray-200',
+                              active ? 'bg-primary-600 text-white' : 'text-gray-200',
                               'relative cursor-pointer select-none py-2 pl-10 pr-4'
                             ]">
                               <div class="flex justify-between">
                                 <span>{{ region.region_name }}</span>
                                 <span class="text-sm opacity-70">{{ region.exit_count }} exits</span>
                               </div>
-                              <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-400">
+                              <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-400">
                                 <CheckIcon class="h-5 w-5" />
                               </span>
                             </li>
@@ -173,7 +173,7 @@
                           type="number"
                           min="60"
                           max="86400"
-                          class="w-28 rounded-lg bg-gray-700 ring-1 ring-inset ring-gray-600 text-white pl-3 pr-8 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          class="w-28 rounded-lg bg-gray-700 ring-1 ring-inset ring-gray-600 text-white pl-3 pr-8 py-2 focus:ring-2 focus:ring-primary-500 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
                         <div class="absolute inset-y-0 right-0 flex flex-col justify-center pr-2">
                           <button type="button" @click="roundRobinInterval = Math.min(86400, roundRobinInterval + 60)" class="text-gray-400 hover:text-white">
@@ -215,13 +215,13 @@
                     <span
                       v-for="network in bypassNetworks"
                       :key="getNetworkCidr(network)"
-                      class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-amber-500/20 text-amber-300 rounded-md"
+                      class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-warning-500/20 text-warning-300 rounded-md"
                     >
                       <span v-if="getNetworkName(network)" class="font-medium">{{ getNetworkName(network) }}</span>
-                      <span class="font-mono" :class="getNetworkName(network) ? 'text-amber-400/70' : ''">{{ getNetworkCidr(network) }}</span>
+                      <span class="font-mono" :class="getNetworkName(network) ? 'text-warning-400/70' : ''">{{ getNetworkCidr(network) }}</span>
                       <button
                         @click="removeBypassNetwork(getNetworkCidr(network))"
-                        class="ml-1 hover:text-red-400"
+                        class="ml-1 hover:text-error-400"
                       >
                         <XMarkIcon class="h-3 w-3" />
                       </button>
@@ -235,7 +235,7 @@
                   <div class="border-t border-gray-700 pt-3">
                     <button
                       @click="showNetworkPicker = !showNetworkPicker"
-                      class="text-sm text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                      class="text-sm text-secondary-400 hover:text-secondary-300 flex items-center gap-1"
                     >
                       <PlusIcon class="h-4 w-4" />
                       <span>{{ showNetworkPicker ? 'Hide' : 'Add' }} Networks</span>
@@ -245,7 +245,7 @@
                   <!-- Network Picker -->
                   <div v-if="showNetworkPicker" class="bg-gray-700/50 rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
                     <div v-if="loadingNetworks" class="text-center py-2">
-                      <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-indigo-500 mx-auto"></div>
+                      <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-500 mx-auto"></div>
                     </div>
                     <div v-else-if="availableNetworksToAdd.length === 0" class="text-sm text-gray-500 text-center py-2">
                       All networks already added
@@ -261,7 +261,7 @@
                           <p class="text-sm text-white">{{ network.network_name }}</p>
                           <p class="text-xs text-gray-400 font-mono">{{ network.network_cidr }}</p>
                         </div>
-                        <PlusCircleIcon class="h-5 w-5 text-green-400" />
+                        <PlusCircleIcon class="h-5 w-5 text-success-400" />
                       </button>
                     </div>
 
@@ -273,13 +273,13 @@
                           v-model="newBypassNetwork"
                           type="text"
                           placeholder="192.168.1.0/24"
-                          class="flex-1 rounded bg-gray-800 border-gray-600 text-white px-2 py-1 text-sm font-mono focus:ring-indigo-500 focus:border-indigo-500"
+                          class="flex-1 rounded bg-gray-800 border-gray-600 text-white px-2 py-1 text-sm font-mono focus:ring-primary-500 focus:border-primary-500"
                           @keyup.enter="addBypassNetwork"
                         />
                         <button
                           @click="addBypassNetwork"
                           :disabled="!newBypassNetwork"
-                          class="rounded bg-indigo-600 px-2 py-1 text-xs text-white hover:bg-indigo-500 disabled:opacity-50"
+                          class="rounded bg-primary-600 px-2 py-1 text-xs text-white hover:bg-primary-500 disabled:opacity-50"
                         >
                           Add
                         </button>
@@ -289,8 +289,8 @@
                 </div>
 
                 <!-- Error Message -->
-                <div v-if="error" class="rounded-lg bg-red-500/10 border border-red-500/20 p-4">
-                  <p class="text-sm text-red-400">{{ error }}</p>
+                <div v-if="error" class="rounded-lg bg-error-500/10 border border-error-500/20 p-4">
+                  <p class="text-sm text-error-400">{{ error }}</p>
                 </div>
               </div>
 
@@ -305,7 +305,7 @@
                 <button
                   @click="saveRouting"
                   :disabled="saving"
-                  class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                  class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-500 disabled:opacity-50"
                 >
                   <span v-if="saving" class="flex items-center gap-2">
                     <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>

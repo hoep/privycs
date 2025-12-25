@@ -26,8 +26,8 @@
           >
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div>
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/30">
-                  <LinkIcon class="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
+                  <LinkIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div class="mt-3 text-center sm:mt-5">
                   <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
@@ -35,7 +35,7 @@
                   </DialogTitle>
                   <div class="mt-2">
                     <p class="text-sm text-gray-500 dark:text-gray-400">
-                      Link <span class="font-semibold text-indigo-600 dark:text-indigo-400">{{ provider.provider_name }}</span> to a WireGuard interface and configure routing strategy.
+                      Link <span class="font-semibold text-primary-600 dark:text-primary-400">{{ provider.provider_name }}</span> to a WireGuard interface and configure routing strategy.
                     </p>
                   </div>
                 </div>
@@ -49,7 +49,7 @@
                   </label>
                   <Listbox v-model="selectedInterface">
                     <div class="relative mt-1">
-                      <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm">
+                      <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                         <span v-if="selectedInterface" class="block truncate text-gray-900 dark:text-white">
                           {{ selectedInterface.interface_name }}
                         </span>
@@ -74,14 +74,14 @@
                             as="template"
                           >
                             <li :class="[
-                              active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-white',
+                              active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
                               'relative cursor-default select-none py-2 pl-3 pr-9'
                             ]">
                               <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                                 {{ iface.interface_name }}
                               </span>
                               <span v-if="selected" :class="[
-                                active ? 'text-white' : 'text-indigo-600 dark:text-indigo-400',
+                                active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
                                 'absolute inset-y-0 right-0 flex items-center pr-4'
                               ]">
                                 <CheckIcon class="h-5 w-5" />
@@ -101,7 +101,7 @@
                   </label>
                   <Listbox v-model="routingStrategy">
                     <div class="relative mt-1">
-                      <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm">
+                      <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                         <span class="block truncate text-gray-900 dark:text-white">
                           {{ strategyLabels[routingStrategy] }}
                         </span>
@@ -123,7 +123,7 @@
                             as="template"
                           >
                             <li :class="[
-                              active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-white',
+                              active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
                               'relative cursor-default select-none py-2 pl-3 pr-9'
                             ]">
                               <div class="flex flex-col">
@@ -131,14 +131,14 @@
                                   {{ strategy.label }}
                                 </span>
                                 <span :class="[
-                                  active ? 'text-indigo-100' : 'text-gray-500 dark:text-gray-400',
+                                  active ? 'text-primary-100' : 'text-gray-500 dark:text-gray-400',
                                   'text-xs mt-1'
                                 ]">
                                   {{ strategy.description }}
                                 </span>
                               </div>
                               <span v-if="selected" :class="[
-                                active ? 'text-white' : 'text-indigo-600 dark:text-indigo-400',
+                                active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
                                 'absolute inset-y-0 right-0 flex items-center pr-4'
                               ]">
                                 <CheckIcon class="h-5 w-5" />
@@ -152,13 +152,13 @@
                 </div>
 
                 <!-- Error Message -->
-                <div v-if="error" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
-                      <ExclamationCircleIcon class="h-5 w-5 text-red-400" />
+                      <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
                     </div>
                     <div class="ml-3">
-                      <p class="text-sm text-red-800 dark:text-red-200">{{ error }}</p>
+                      <p class="text-sm text-error-800 dark:text-error-200">{{ error }}</p>
                     </div>
                   </div>
                 </div>
@@ -169,7 +169,7 @@
                   type="button"
                   :disabled="!selectedInterface || linking"
                   @click="handleLink"
-                  class="inline-flex w-full justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-2"
+                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-2"
                 >
                   <span v-if="linking">Linking...</span>
                   <span v-else>Link Provider</span>

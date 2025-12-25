@@ -28,16 +28,16 @@
               <div class="sm:flex sm:items-start">
                 <div :class="[
                   'mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full sm:mx-0 sm:h-10 sm:w-10',
-                  variant === 'danger' ? 'bg-red-100 dark:bg-red-900/20' : 'bg-blue-100 dark:bg-blue-900/20'
+                  variant === 'danger' ? 'bg-error-100 dark:bg-error-900/20' : 'bg-info-100 dark:bg-info-900/20'
                 ]">
                   <ExclamationTriangleIcon
                     v-if="variant === 'danger'"
-                    class="h-6 w-6 text-red-600 dark:text-red-400"
+                    class="h-6 w-6 text-error-600 dark:text-error-400"
                     aria-hidden="true"
                   />
                   <InformationCircleIcon
                     v-else
-                    class="h-6 w-6 text-blue-600 dark:text-blue-400"
+                    class="h-6 w-6 text-info-600 dark:text-info-400"
                     aria-hidden="true"
                   />
                 </div>
@@ -59,8 +59,8 @@
                   :class="[
                     'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:w-auto transition-colors',
                     variant === 'danger'
-                      ? 'bg-red-600 hover:bg-red-500 dark:bg-red-600 dark:hover:bg-red-500'
-                      : 'bg-blue-600 hover:bg-blue-500 dark:bg-blue-600 dark:hover:bg-blue-500'
+                      ? 'bg-error-600 hover:bg-error-500 dark:bg-error-600 dark:hover:bg-error-500'
+                      : 'bg-info-600 hover:bg-info-500 dark:bg-info-600 dark:hover:bg-info-500'
                   ]"
                 >
                   {{ confirmText }}

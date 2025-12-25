@@ -6,13 +6,13 @@
         <button @click="showSuccessToast" class="btn btn-primary">
           Success Toast
         </button>
-        <button @click="showErrorToast" class="btn bg-red-500 text-white hover:bg-red-600">
+        <button @click="showErrorToast" class="btn bg-error-500 text-white hover:bg-error-600">
           Error Toast
         </button>
-        <button @click="showWarningToast" class="btn bg-amber-500 text-white hover:bg-amber-600">
+        <button @click="showWarningToast" class="btn bg-warning-500 text-white hover:bg-warning-600">
           Warning Toast
         </button>
-        <button @click="showInfoToast" class="btn bg-blue-500 text-white hover:bg-blue-600">
+        <button @click="showInfoToast" class="btn bg-info-500 text-white hover:bg-info-600">
           Info Toast
         </button>
       </div>

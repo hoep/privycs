@@ -28,7 +28,7 @@
       </div>
       <div class="overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 py-5 shadow sm:p-6">
         <dt class="truncate text-sm font-medium text-gray-500 dark:text-gray-400">Active Namespaces</dt>
-        <dd class="mt-1 text-3xl font-semibold tracking-tight text-green-600 dark:text-green-400">{{ stats.active }}</dd>
+        <dd class="mt-1 text-3xl font-semibold tracking-tight text-success-600 dark:text-success-400">{{ stats.active }}</dd>
       </div>
       <div class="overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 py-5 shadow sm:p-6">
         <dt class="truncate text-sm font-medium text-gray-500 dark:text-gray-400">Inactive Peers</dt>
@@ -74,7 +74,7 @@
                     #{{ peer.peer_id }}
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-300">
-                    <span class="inline-flex items-center rounded-md bg-blue-50 dark:bg-blue-900/30 px-2 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 ring-1 ring-inset ring-blue-700/10 dark:ring-blue-300/20">
+                    <span class="inline-flex items-center rounded-md bg-info-50 dark:bg-info-900/30 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-300 ring-1 ring-inset ring-info-700/10 dark:ring-info-300/20">
                       {{ peer.country_code || 'N/A' }}
                     </span>
                   </td>
@@ -87,7 +87,7 @@
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span
                       v-if="peer.status === 'active'"
-                      class="inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium text-green-700 dark:text-green-300 ring-1 ring-inset ring-green-600/20 dark:ring-green-300/30"
+                      class="inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20 dark:ring-success-300/30"
                     >
                       <svg class="h-1.5 w-1.5 fill-green-500 dark:fill-green-400" viewBox="0 0 6 6">
                         <circle cx="3" cy="3" r="3" />
@@ -96,7 +96,7 @@
                     </span>
                     <span
                       v-else-if="peer.status === 'created'"
-                      class="inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium text-yellow-700 dark:text-yellow-300 ring-1 ring-inset ring-yellow-600/20 dark:ring-yellow-300/30"
+                      class="inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium text-warning-700 dark:text-warning-300 ring-1 ring-inset ring-warning-600/20 dark:ring-warning-300/30"
                     >
                       <svg class="h-1.5 w-1.5 fill-yellow-500 dark:fill-yellow-400" viewBox="0 0 6 6">
                         <circle cx="3" cy="3" r="3" />
@@ -137,7 +137,7 @@
                                   'group flex items-center px-4 py-2 text-sm w-full'
                                 ]"
                               >
-                                <PlayIcon class="mr-3 h-5 w-5 text-green-500" />
+                                <PlayIcon class="mr-3 h-5 w-5 text-success-500" />
                                 Activate Peer
                               </button>
                             </MenuItem>
@@ -149,7 +149,7 @@
                                   'group flex items-center px-4 py-2 text-sm w-full'
                                 ]"
                               >
-                                <StopIcon class="mr-3 h-5 w-5 text-red-500" />
+                                <StopIcon class="mr-3 h-5 w-5 text-error-500" />
                                 Deactivate Peer
                               </button>
                             </MenuItem>
@@ -170,11 +170,11 @@
                               <button
                                 @click="deletePeer(peer)"
                                 :class="[
-                                  active ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' : 'text-red-600 dark:text-red-400',
+                                  active ? 'bg-error-50 dark:bg-error-900/20 text-error-700 dark:text-error-400' : 'text-error-600 dark:text-error-400',
                                   'group flex items-center px-4 py-2 text-sm w-full'
                                 ]"
                               >
-                                <TrashIcon class="mr-3 h-5 w-5 text-red-500" />
+                                <TrashIcon class="mr-3 h-5 w-5 text-error-500" />
                                 Delete Peer
                               </button>
                             </MenuItem>

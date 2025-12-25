@@ -82,10 +82,10 @@ const domainIconComponent = computed(() => {
 
 // Severity-based colors (matching standard badges)
 const severityColors = {
-  critical: 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300',
-  high: 'bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300',
-  medium: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300',
-  low: 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'
+  critical: 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300',
+  high: 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300',
+  medium: 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300',
+  low: 'bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300'
 }
 
 const badgeClasses = computed(() => {

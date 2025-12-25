@@ -10,12 +10,12 @@
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Templates</p>
               <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ templates.length }}</p>
             </div>
-            <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <DocumentDuplicateIcon class="h-6 w-6 text-blue-600 dark:text-blue-400" />
+            <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
+              <DocumentDuplicateIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
             </div>
           </div>
         </div>
-        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
 
       <!-- System Templates -->
@@ -26,12 +26,12 @@
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">System Templates</p>
               <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.system }}</p>
             </div>
-            <div class="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <ShieldCheckIcon class="h-6 w-6 text-green-600 dark:text-green-400" />
+            <div class="p-2 bg-success-100 dark:bg-success-900/30 rounded-lg">
+              <ShieldCheckIcon class="h-6 w-6 text-success-600 dark:text-success-400" />
             </div>
           </div>
         </div>
-        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
 
       <!-- User Templates -->
@@ -42,12 +42,12 @@
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">User Templates</p>
               <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.user }}</p>
             </div>
-            <div class="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <UserGroupIcon class="h-6 w-6 text-purple-600 dark:text-purple-400" />
+            <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+              <UserGroupIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
             </div>
           </div>
         </div>
-        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
     </div>
 
@@ -216,8 +216,8 @@
               <td class="px-6 py-4 whitespace-nowrap">
                 <span :class="[
                   template.tunnel_type === 'full'
-                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
-                    : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
+                    ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
+                    : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400',
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
                 ]">
                   {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
@@ -240,7 +240,7 @@
               <td class="px-6 py-4 whitespace-nowrap">
                 <span :class="[
                   template.created_by === 'system'
-                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
                     : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
                 ]">
@@ -259,7 +259,7 @@
                   <button
                     v-if="template.created_by !== 'system'"
                     @click="confirmDelete(template)"
-                    class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300"
+                    class="text-error-600 dark:text-error-400 hover:text-error-900 dark:hover:text-error-300"
                     title="Delete template"
                   >
                     <TrashIcon class="h-5 w-5" />
@@ -283,7 +283,7 @@
           <div class="flex flex-1 flex-col p-6">
             <!-- Icon -->
             <div class="mx-auto flex-shrink-0">
-              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600">
+              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-info-500 to-secondary-600">
                 <DocumentDuplicateIcon class="h-10 w-10 text-white" />
               </div>
             </div>
@@ -309,8 +309,8 @@
                 <!-- Tunnel Type -->
                 <span :class="[
                   template.tunnel_type === 'full'
-                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 ring-blue-600/20 dark:ring-blue-400/30'
-                    : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400 ring-purple-600/20 dark:ring-purple-400/30',
+                    ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400 ring-info-600/20 dark:ring-info-400/30'
+                    : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400 ring-secondary-600/20 dark:ring-secondary-400/30',
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
                 ]">
                   {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
@@ -318,7 +318,7 @@
                 <!-- Template Type -->
                 <span :class="[
                   template.created_by === 'system'
-                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 ring-green-600/20 dark:ring-green-400/30'
+                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400 ring-success-600/20 dark:ring-success-400/30'
                     : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400 ring-gray-600/20 dark:ring-gray-400/30',
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
                 ]">
@@ -364,7 +364,7 @@
                 <button
                   type="button"
                   @click="confirmDelete(template)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
                   title="Delete Template"
                 >
                   <TrashIcon class="h-5 w-5" aria-hidden="true" />

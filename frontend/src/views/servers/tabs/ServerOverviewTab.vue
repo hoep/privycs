@@ -5,7 +5,7 @@
       <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Live Metrics</h3>
 
       <div v-if="loading" class="text-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
         <p class="mt-4 text-gray-500 dark:text-gray-400">Loading metrics...</p>
       </div>
 
@@ -14,18 +14,18 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-2">
-              <CpuChipIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+              <CpuChipIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
               <span class="text-sm font-medium text-gray-700 dark:text-gray-300">System Performance</span>
             </div>
           </div>
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-4">
               <div>
-                <span class="text-2xl font-bold text-blue-600 dark:text-blue-400">{{ formatNumber(cpuHistory[cpuHistory.length - 1] || 0) }}%</span>
+                <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatNumber(cpuHistory[cpuHistory.length - 1] || 0) }}%</span>
                 <p class="text-xs text-gray-500 dark:text-gray-400">CPU</p>
               </div>
               <div>
-                <span class="text-2xl font-bold text-purple-600 dark:text-purple-400">{{ formatNumber(memoryHistory[memoryHistory.length - 1] || 0) }}%</span>
+                <span class="text-2xl font-bold text-secondary-600 dark:text-secondary-400">{{ formatNumber(memoryHistory[memoryHistory.length - 1] || 0) }}%</span>
                 <p class="text-xs text-gray-500 dark:text-gray-400">Memory</p>
               </div>
             </div>
@@ -34,8 +34,8 @@
             :throughput-data="cpuHistory"
             :latency-data="memoryHistory"
             height="120px"
-            throughput-color="#3B82F6"
-            latency-color="#A855F7"
+            throughput-color="var(--color-primary-500)"
+            latency-color="var(--color-secondary-500)"
             throughput-unit="%"
             latency-unit="%"
             throughput-label="CPU"
@@ -48,18 +48,18 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-2">
-              <ArrowDownTrayIcon class="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <ArrowDownTrayIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
               <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Network Traffic</span>
             </div>
           </div>
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-4">
               <div>
-                <span class="text-2xl font-bold text-blue-600 dark:text-blue-400">{{ formatBytesPerSec(rxHistory[rxHistory.length - 1] || 0) }}</span>
+                <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatBytesPerSec(rxHistory[rxHistory.length - 1] || 0) }}</span>
                 <p class="text-xs text-gray-500 dark:text-gray-400">RX</p>
               </div>
               <div>
-                <span class="text-2xl font-bold text-amber-600 dark:text-amber-400">{{ formatBytesPerSec(txHistory[txHistory.length - 1] || 0) }}</span>
+                <span class="text-2xl font-bold text-warning-600 dark:text-warning-400">{{ formatBytesPerSec(txHistory[txHistory.length - 1] || 0) }}</span>
                 <p class="text-xs text-gray-500 dark:text-gray-400">TX</p>
               </div>
             </div>
@@ -82,8 +82,8 @@
     <!-- System Information -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
       <div class="flex items-center space-x-3 mb-6">
-        <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-          <svg class="h-5 w-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
+          <svg class="h-5 w-5 text-info-600 dark:text-info-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
           </svg>
         </div>
@@ -111,8 +111,8 @@
             <div>
               <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Status</span>
               <div class="mt-1">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                  <div class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1.5"></div>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300">
+                  <div class="w-1.5 h-1.5 bg-success-500 rounded-full mr-1.5"></div>
                   {{ serverData.status || 'Unknown' }}
                 </span>
               </div>
@@ -228,8 +228,8 @@
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center space-x-3">
-          <div class="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-            <GlobeAltIcon class="h-5 w-5 text-purple-600 dark:text-purple-400" />
+          <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+            <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
           </div>
           <div>
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Interfaces</h3>
@@ -238,7 +238,7 @@
         </div>
         <router-link
           to="/interfaces"
-          class="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium flex items-center space-x-1"
+          class="text-sm text-info-600 dark:text-info-400 hover:text-info-700 dark:hover:text-info-300 font-medium flex items-center space-x-1"
         >
           <span>Manage</span>
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -261,19 +261,19 @@
         <div
           v-for="iface in interfaces"
           :key="iface.name"
-          class="group relative bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-700/50 dark:to-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600 hover:border-purple-300 dark:hover:border-purple-600 transition-all duration-200"
+          class="group relative bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-700/50 dark:to-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600 hover:border-secondary-300 dark:hover:border-secondary-600 transition-all duration-200"
         >
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center space-x-3">
               <div class="relative">
-                <div class="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
-                  <GlobeAltIcon class="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                <div class="w-10 h-10 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg flex items-center justify-center">
+                  <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
                 </div>
-                <div class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full animate-pulse border-2 border-white dark:border-gray-800"></div>
+                <div class="absolute -top-1 -right-1 w-3 h-3 bg-success-500 rounded-full animate-pulse border-2 border-white dark:border-gray-800"></div>
               </div>
               <div>
                 <h4 class="font-semibold text-gray-900 dark:text-white">{{ iface.name }}</h4>
-                <span class="text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
+                <span class="text-xs px-2 py-0.5 rounded-full bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-300">
                   {{ iface.type || 'WireGuard' }}
                 </span>
               </div>

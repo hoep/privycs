@@ -4,7 +4,7 @@
       ref="chartRef"
       :option="chartOption"
       :autoresize="true"
-      :theme="isDark ? 'dark' : ''"
+      :theme="currentTheme"
     />
   </div>
 </template>
@@ -21,7 +21,7 @@ import {
   MarkAreaComponent
 } from 'echarts/components'
 import VChart from 'vue-echarts'
-import { useTheme } from '@/composables/useTheme'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
 use([
@@ -32,6 +32,10 @@ use([
   MarkLineComponent,
   MarkAreaComponent
 ])
+
+// Use chart theme for colors and dark mode
+const { isDarkMode, currentTheme, themeColors } = useChartTheme()
+const isDark = isDarkMode
 
 // Props
 interface Props {
@@ -64,9 +68,6 @@ const props = withDefaults(defineProps<Props>(), {
   animationDuration: 300
 })
 
-// Theme
-const { isDark } = useTheme()
-
 // Chart instance ref
 const chartRef = ref()
 
@@ -92,15 +93,15 @@ const chartData = computed(() => {
   return [...props.data]
 })
 
-// Dynamic color based on value
+// Dynamic color based on value - uses theme colors with threshold fallbacks
 const getColorForValue = (value: number) => {
   if (props.criticalThreshold && value >= props.criticalThreshold) {
-    return '#EF4444' // red-500
+    return '#EF4444' // red-500 for critical (semantic color)
   }
   if (props.warningThreshold && value >= props.warningThreshold) {
-    return '#F59E0B' // amber-500
+    return '#F59E0B' // amber-500 for warning (semantic color)
   }
-  return props.color
+  return themeColors.value[0] // Primary theme color
 }
 
 // Chart configuration
@@ -176,8 +177,8 @@ const chartOption = computed(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: lineColor.replace('rgb', 'rgba').replace(')', ', 0.3)') },
-              { offset: 1, color: lineColor.replace('rgb', 'rgba').replace(')', ', 0.05)') }
+              { offset: 0, color: lineColor + '4D' }, // 30% opacity
+              { offset: 1, color: lineColor + '0D' }  // 5% opacity
             ]
           }
         } : null,

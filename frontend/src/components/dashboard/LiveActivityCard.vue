@@ -4,7 +4,7 @@
     <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
       <div class="flex items-center justify-between">
         <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
-          <component :is="ClockIcon" class="h-6 w-6 text-purple-600" />
+          <component :is="ClockIcon" class="h-6 w-6 text-secondary-600" />
           <span>Live Activity</span>
         </h3>
         <!-- Time Range Filters -->
@@ -16,7 +16,7 @@
             :class="[
               'px-3 py-1 text-sm font-medium rounded-lg transition-colors',
               selectedRange === range.value
-                ? 'bg-purple-600 text-white'
+                ? 'bg-secondary-600 text-white'
                 : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
             ]"
           >
@@ -29,7 +29,7 @@
     <!-- Activity Timeline -->
     <div class="p-6">
       <div v-if="isLoading" class="text-center py-8">
-        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-purple-600 border-r-transparent"></div>
+        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-secondary-600 border-r-transparent"></div>
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading activity...</p>
       </div>
 
@@ -53,8 +53,8 @@
               :class="[
                 'h-8 w-8 rounded-full flex items-center justify-center',
                 activity.new_status === 'healthy'
-                  ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900 dark:text-emerald-300'
-                  : 'bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300'
+                  ? 'bg-success-100 text-success-600 dark:bg-success-900 dark:text-success-300'
+                  : 'bg-error-100 text-error-600 dark:bg-error-900 dark:text-error-300'
               ]"
             >
               <component :is="HeartIcon" class="h-4 w-4" />
@@ -69,8 +69,8 @@
               :class="[
                 'h-8 w-8 rounded-full flex items-center justify-center',
                 activity.event_type === 'openvpn_client_connected'
-                  ? 'bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300'
-                  : 'bg-amber-100 text-amber-600 dark:bg-amber-900 dark:text-amber-300'
+                  ? 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300'
+                  : 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300'
               ]"
             >
               <component :is="getActivityIcon(activity.type, activity.event_type)" class="h-4 w-4" />
@@ -589,51 +589,51 @@ const getActivityIcon = (type, eventType) => {
 const getActivityColor = (eventType, severity) => {
   // Suricata alert events - color by severity
   if (eventType === 'suricata_alert' || eventType === 'suricata_alert_banned') {
-    if (severity === 'critical') return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-    if (severity === 'high') return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200'
-    if (severity === 'medium') return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
-    if (severity === 'low') return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
-    return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' // Default for Suricata
+    if (severity === 'critical') return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
+    if (severity === 'high') return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
+    if (severity === 'medium') return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
+    if (severity === 'low') return 'bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200'
+    return 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-200' // Default for Suricata
   }
 
   // Suricata auto-ban events - always red (critical action)
   if (eventType === 'suricata_auto_ban') {
-    return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+    return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
   }
 
   // Suricata service events - purple theme (Suricata brand color)
   if (eventType && eventType.startsWith('suricata_')) {
     if (eventType.includes('success') || eventType.includes('install') || eventType.includes('start')) {
-      return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200'
+      return 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-200'
     }
     if (eventType.includes('error') || eventType.includes('failed')) {
-      return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+      return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
     }
-    return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200'
+    return 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-200'
   }
 
   // Security events
   if (eventType === 'ban_created' || eventType === 'security_ban_created') {
-    return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+    return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
   }
   if (eventType === 'ban_expired' || eventType === 'security_ban_expired') {
-    return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+    return 'bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200'
   }
 
   // Use severity for system events
   if (severity === 'critical' || severity === 'error') {
-    return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+    return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
   }
   if (severity === 'warning') {
-    return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+    return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
   }
 
-  // OpenVPN client events (orange theme - distinguishes from WireGuard green)
+  // OpenVPN client events (warning theme - distinguishes from WireGuard)
   if (eventType === 'openvpn_client_connected') {
-    return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200'
+    return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
   }
   if (eventType === 'openvpn_client_disconnected') {
-    return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
+    return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
   }
 
   // Success events (green)
@@ -641,7 +641,7 @@ const getActivityColor = (eventType, severity) => {
       eventType === 'gateway_started' || eventType === 'agent_connected' || eventType === 'user_login' ||
       eventType === 'user_created' || eventType === 'user_enabled' ||
       eventType === 'interface_created' || eventType === 'peer_created') {
-    return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
+    return 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
   }
 
   // Warning/Stop events (red)
@@ -649,13 +649,13 @@ const getActivityColor = (eventType, severity) => {
       eventType === 'gateway_stopped' || eventType === 'agent_disconnected' || eventType === 'user_logout' ||
       eventType === 'user_deleted' || eventType === 'user_disabled' || eventType === 'user_login_failed' ||
       eventType === 'interface_deleted' || eventType === 'peer_deleted') {
-    return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+    return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
   }
 
   // Info events (blue)
   if (eventType === 'restart' || eventType === 'user_role_changed' ||
       eventType === 'interface_updated' || eventType === 'peer_updated') {
-    return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+    return 'bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200'
   }
 
   return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'

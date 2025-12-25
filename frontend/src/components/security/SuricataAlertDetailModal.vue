@@ -202,19 +202,19 @@
                   </div>
 
                   <!-- Auto-Ban Status -->
-                  <div v-if="alert.auto_ban_triggered || isIpBanned" class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
+                  <div v-if="alert.auto_ban_triggered || isIpBanned" class="bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-lg p-4">
                     <div class="flex items-start space-x-3">
-                      <ShieldExclamationIcon class="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                      <ShieldExclamationIcon class="h-5 w-5 text-warning-600 dark:text-warning-400 flex-shrink-0 mt-0.5" />
                       <div class="flex-1">
-                        <h5 class="text-sm font-semibold text-amber-900 dark:text-amber-200">Ban Status</h5>
+                        <h5 class="text-sm font-semibold text-warning-900 dark:text-warning-200">Ban Status</h5>
                         <div class="mt-2 space-y-1">
                           <div v-if="alert.auto_ban_triggered" class="flex items-center space-x-2">
-                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300">
+                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300">
                               Auto-ban triggered
                             </span>
                           </div>
                           <div v-if="isIpBanned" class="flex items-center space-x-2">
-                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300">
+                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-300">
                               Currently banned
                             </span>
                           </div>
@@ -233,7 +233,7 @@
                       v-if="!isIpBanned"
                       @click="banIP"
                       :disabled="isBanning"
-                      class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-colors bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-colors bg-error-600 hover:bg-error-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ShieldExclamationIcon class="h-4 w-4 mr-2" />
                       {{ isBanning ? 'Banning...' : 'Ban Source IP' }}
@@ -316,27 +316,27 @@ export default {
     const severityMap = {
       critical: {
         icon: ExclamationCircleIcon,
-        bgClass: 'bg-red-100 dark:bg-red-900/30',
-        iconClass: 'text-red-600 dark:text-red-400',
-        badgeClass: 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300'
+        bgClass: 'bg-error-100 dark:bg-error-900/30',
+        iconClass: 'text-error-600 dark:text-error-400',
+        badgeClass: 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300'
       },
       high: {
         icon: ExclamationTriangleIcon,
-        bgClass: 'bg-orange-100 dark:bg-orange-900/30',
-        iconClass: 'text-orange-600 dark:text-orange-400',
-        badgeClass: 'bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300'
+        bgClass: 'bg-warning-100 dark:bg-warning-900/30',
+        iconClass: 'text-warning-600 dark:text-warning-400',
+        badgeClass: 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300'
       },
       medium: {
         icon: InformationCircleIcon,
-        bgClass: 'bg-yellow-100 dark:bg-yellow-900/30',
-        iconClass: 'text-yellow-600 dark:text-yellow-400',
-        badgeClass: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300'
+        bgClass: 'bg-warning-100 dark:bg-warning-900/30',
+        iconClass: 'text-warning-600 dark:text-warning-400',
+        badgeClass: 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300'
       },
       low: {
         icon: InformationCircleIcon,
-        bgClass: 'bg-blue-100 dark:bg-blue-900/30',
-        iconClass: 'text-blue-600 dark:text-blue-400',
-        badgeClass: 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'
+        bgClass: 'bg-info-100 dark:bg-info-900/30',
+        iconClass: 'text-info-600 dark:text-info-400',
+        badgeClass: 'bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300'
       }
     }
 

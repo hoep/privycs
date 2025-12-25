@@ -473,11 +473,11 @@ export function formatStatus(status) {
   const statusMap = {
     active: {
       label: 'Active',
-      color: 'green',
-      bgColor: 'bg-green-500/10',
-      textColor: 'text-green-600 dark:text-green-400',
-      badgeColor: 'bg-green-500',
-      ringColor: 'ring-green-500/20'
+      color: 'success',
+      bgColor: 'bg-success-500/10',
+      textColor: 'text-success-600 dark:text-success-400',
+      badgeColor: 'bg-success-500',
+      ringColor: 'ring-success-500/20'
     },
     inactive: {
       label: 'Inactive',
@@ -489,27 +489,27 @@ export function formatStatus(status) {
     },
     error: {
       label: 'Error',
-      color: 'red',
-      bgColor: 'bg-red-500/10',
-      textColor: 'text-red-600 dark:text-red-400',
-      badgeColor: 'bg-red-500',
-      ringColor: 'ring-red-500/20'
+      color: 'error',
+      bgColor: 'bg-error-500/10',
+      textColor: 'text-error-600 dark:text-error-400',
+      badgeColor: 'bg-error-500',
+      ringColor: 'ring-error-500/20'
     },
     starting: {
       label: 'Starting',
-      color: 'yellow',
-      bgColor: 'bg-yellow-500/10',
-      textColor: 'text-yellow-600 dark:text-yellow-400',
-      badgeColor: 'bg-yellow-500',
-      ringColor: 'ring-yellow-500/20'
+      color: 'warning',
+      bgColor: 'bg-warning-500/10',
+      textColor: 'text-warning-600 dark:text-warning-400',
+      badgeColor: 'bg-warning-500',
+      ringColor: 'ring-warning-500/20'
     },
     stopping: {
       label: 'Stopping',
-      color: 'orange',
-      bgColor: 'bg-orange-500/10',
-      textColor: 'text-orange-600 dark:text-orange-400',
-      badgeColor: 'bg-orange-500',
-      ringColor: 'ring-orange-500/20'
+      color: 'warning',
+      bgColor: 'bg-warning-500/10',
+      textColor: 'text-warning-600 dark:text-warning-400',
+      badgeColor: 'bg-warning-500',
+      ringColor: 'ring-warning-500/20'
     }
   }
 

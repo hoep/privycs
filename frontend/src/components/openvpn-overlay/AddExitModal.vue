@@ -48,7 +48,7 @@
                       v-model="form.exit_name"
                       type="text"
                       required
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
                       placeholder="e.g., US-East, Germany-Frankfurt"
                     />
                   </div>
@@ -63,7 +63,7 @@
                         v-model="form.remote_host"
                         type="text"
                         required
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
                         placeholder="vpn.example.com"
                       />
                     </div>
@@ -77,7 +77,7 @@
                         required
                         min="1"
                         max="65535"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
                         placeholder="1194"
                       />
                     </div>
@@ -90,7 +90,7 @@
                     </label>
                     <select
                       v-model="form.protocol"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
                     >
                       <option value="udp">UDP</option>
                       <option value="tcp">TCP</option>
@@ -108,7 +108,7 @@
                         type="text"
                         required
                         maxlength="2"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm uppercase"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm uppercase"
                         placeholder="US"
                       />
                     </div>
@@ -119,7 +119,7 @@
                       <input
                         v-model="form.city"
                         type="text"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
                         placeholder="New York"
                       />
                     </div>
@@ -130,7 +130,7 @@
                       <input
                         v-model="form.region"
                         type="text"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
                         placeholder="NY"
                       />
                     </div>
@@ -144,17 +144,17 @@
                     <textarea
                       v-model="form.extra_config"
                       rows="3"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-orange-500 focus:ring-orange-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm font-mono text-xs"
+                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm font-mono text-xs"
                       placeholder="Additional OpenVPN directives, one per line"
                     ></textarea>
                   </div>
 
                   <!-- Error Display -->
-                  <div v-if="error" class="rounded-md bg-red-50 dark:bg-red-900/50 p-4">
+                  <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/50 p-4">
                     <div class="flex">
-                      <ExclamationCircleIcon class="h-5 w-5 text-red-400" />
+                      <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
                       <div class="ml-3">
-                        <h3 class="text-sm font-medium text-red-800 dark:text-red-200">{{ error }}</h3>
+                        <h3 class="text-sm font-medium text-error-800 dark:text-error-200">{{ error }}</h3>
                       </div>
                     </div>
                   </div>
@@ -164,7 +164,7 @@
                     <button
                       type="submit"
                       :disabled="submitting"
-                      class="inline-flex w-full justify-center rounded-md bg-orange-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 sm:col-start-2 disabled:opacity-50"
+                      class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:col-start-2 disabled:opacity-50"
                     >
                       <span v-if="submitting" class="flex items-center">
                         <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">

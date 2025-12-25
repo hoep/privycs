@@ -28,8 +28,8 @@
       >
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-4">
-            <div class="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center">
-              <ServerIcon class="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            <div class="w-10 h-10 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg flex items-center justify-center">
+              <ServerIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
             </div>
             <div>
               <h4 class="font-medium text-gray-900 dark:text-white">{{ iface.interface_name }}</h4>
@@ -40,12 +40,12 @@
           </div>
           <div class="flex items-center gap-3">
             <!-- Current Provider Link -->
-            <div v-if="iface.linked_provider" class="flex items-center gap-2 px-3 py-1.5 bg-green-50 dark:bg-green-900/20 rounded-lg">
-              <GlobeAltIcon class="h-4 w-4 text-green-600 dark:text-green-400" />
-              <span class="text-sm text-green-700 dark:text-green-300">{{ iface.linked_provider.name }}</span>
+            <div v-if="iface.linked_provider" class="flex items-center gap-2 px-3 py-1.5 bg-success-50 dark:bg-success-900/20 rounded-lg">
+              <GlobeAltIcon class="h-4 w-4 text-success-600 dark:text-success-400" />
+              <span class="text-sm text-success-700 dark:text-success-300">{{ iface.linked_provider.name }}</span>
               <button
                 @click="unlinkProvider(iface)"
-                class="ml-2 text-green-600 dark:text-green-400 hover:text-green-800"
+                class="ml-2 text-success-600 dark:text-success-400 hover:text-success-800"
                 title="Unlink"
               >
                 <XMarkIcon class="h-4 w-4" />
@@ -56,7 +56,7 @@
             <!-- Link Button -->
             <button
               @click="openLinkModal(iface)"
-              class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-500"
+              class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md bg-primary-600 text-white hover:bg-primary-500"
             >
               <LinkIcon class="h-4 w-4 mr-1.5" />
               {{ iface.linked_provider ? 'Change' : 'Link' }}

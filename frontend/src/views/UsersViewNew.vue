@@ -46,7 +46,7 @@
       <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-green-500 to-green-600 text-white">
+            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-success-500 to-success-600 text-white">
               <CheckCircleIcon class="h-5 w-5" />
             </div>
             <div>
@@ -69,7 +69,7 @@
       <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-info-500 to-info-600 text-white">
               <SignalIcon class="h-5 w-5" />
             </div>
             <div>
@@ -92,7 +92,7 @@
       <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-amber-500 to-amber-600 text-white">
+            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-warning-500 to-warning-600 text-white">
               <ShieldCheckIcon class="h-5 w-5" />
             </div>
             <div>
@@ -334,7 +334,7 @@
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <div class="flex items-center space-x-2">
-                      <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
+                      <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-info-500/10 px-2.5 py-0.5 text-xs font-medium text-info-600 ring-1 ring-inset ring-info-500/20">
                         OAuth2
                       </span>
                       <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
@@ -433,7 +433,7 @@
                 <span v-if="user.is_online" class="inline-flex items-center rounded-full bg-success-500/10 px-2 py-1 text-xs font-medium text-success-600 ring-1 ring-inset ring-success-500/20">
                   Online
                 </span>
-                <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-1 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
+                <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-info-500/10 px-2 py-1 text-xs font-medium text-info-600 ring-1 ring-inset ring-info-500/20">
                   OAuth2
                 </span>
                 <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2 py-1 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
@@ -640,8 +640,8 @@
 
         <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle" style="overflow: visible;">
           <div>
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-500/10">
-              <UserGroupIcon class="h-6 w-6 text-green-600" aria-hidden="true" />
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-500/10">
+              <UserGroupIcon class="h-6 w-6 text-success-600" aria-hidden="true" />
             </div>
             <div class="mt-3 text-center sm:mt-5">
               <h3 class="text-lg font-semibold leading-6 text-text" id="modal-title">
@@ -709,29 +709,29 @@
                   minlength="8"
                   :class="[
                     'mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface',
-                    passwordValidation.isValid ? 'ring-border' : 'ring-red-500'
+                    passwordValidation.isValid ? 'ring-border' : 'ring-error-500'
                   ]"
                 />
                 <div v-if="addForm.password" class="mt-2 space-y-1">
                   <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasMinLength" class="h-4 w-4 text-green-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-red-500" />
-                    <span :class="passwordValidation.hasMinLength ? 'text-green-600' : 'text-red-600'" class="text-xs">At least 8 characters</span>
+                    <CheckCircleIcon v-if="passwordValidation.hasMinLength" class="h-4 w-4 text-success-500" />
+                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                    <span :class="passwordValidation.hasMinLength ? 'text-success-600' : 'text-error-600'" class="text-xs">At least 8 characters</span>
                   </div>
                   <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasUppercase" class="h-4 w-4 text-green-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-red-500" />
-                    <span :class="passwordValidation.hasUppercase ? 'text-green-600' : 'text-red-600'" class="text-xs">One uppercase letter</span>
+                    <CheckCircleIcon v-if="passwordValidation.hasUppercase" class="h-4 w-4 text-success-500" />
+                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                    <span :class="passwordValidation.hasUppercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One uppercase letter</span>
                   </div>
                   <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasLowercase" class="h-4 w-4 text-green-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-red-500" />
-                    <span :class="passwordValidation.hasLowercase ? 'text-green-600' : 'text-red-600'" class="text-xs">One lowercase letter</span>
+                    <CheckCircleIcon v-if="passwordValidation.hasLowercase" class="h-4 w-4 text-success-500" />
+                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                    <span :class="passwordValidation.hasLowercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One lowercase letter</span>
                   </div>
                   <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasNumber" class="h-4 w-4 text-green-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-red-500" />
-                    <span :class="passwordValidation.hasNumber ? 'text-green-600' : 'text-red-600'" class="text-xs">One number</span>
+                    <CheckCircleIcon v-if="passwordValidation.hasNumber" class="h-4 w-4 text-success-500" />
+                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                    <span :class="passwordValidation.hasNumber ? 'text-success-600' : 'text-error-600'" class="text-xs">One number</span>
                   </div>
                 </div>
               </div>
@@ -747,10 +747,10 @@
                   required
                   :class="[
                     'mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface',
-                    passwordsMatch ? 'ring-border' : 'ring-red-500'
+                    passwordsMatch ? 'ring-border' : 'ring-error-500'
                   ]"
                 />
-                <p v-if="addForm.passwordConfirm && !passwordsMatch" class="mt-1 text-xs text-red-600">Passwords do not match</p>
+                <p v-if="addForm.passwordConfirm && !passwordsMatch" class="mt-1 text-xs text-error-600">Passwords do not match</p>
               </div>
 
               <div>

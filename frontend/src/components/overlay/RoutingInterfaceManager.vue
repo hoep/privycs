@@ -5,7 +5,7 @@
       <div class="mb-8">
         <router-link
           to="/settings/routing-interfaces"
-          class="inline-flex items-center text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 mb-4"
+          class="inline-flex items-center text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-500 dark:hover:text-primary-300 mb-4"
         >
           <svg class="mr-2 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -23,24 +23,24 @@
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div class="flex flex-col items-center space-y-4">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 dark:border-indigo-400"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-primary-400"></div>
           <p class="text-sm text-gray-600 dark:text-gray-400">Loading routing interfaces...</p>
         </div>
       </div>
 
       <!-- Error State -->
-      <div v-else-if="error" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+      <div v-else-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
         <div class="flex">
           <div class="flex-shrink-0">
-            <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+            <svg class="h-5 w-5 text-error-400" viewBox="0 0 20 20" fill="currentColor">
               <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
             </svg>
           </div>
           <div class="ml-3">
-            <h3 class="text-sm font-medium text-red-800 dark:text-red-200">
+            <h3 class="text-sm font-medium text-error-800 dark:text-error-200">
               Error loading routing interfaces
             </h3>
-            <p class="mt-2 text-sm text-red-700 dark:text-red-300">
+            <p class="mt-2 text-sm text-error-700 dark:text-error-300">
               {{ error }}
             </p>
           </div>
@@ -58,15 +58,15 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="mb-4 rounded-md bg-green-50 dark:bg-green-900/20 p-4">
+        <div class="mb-4 rounded-md bg-success-50 dark:bg-success-900/20 p-4">
           <div class="flex">
             <div class="flex-shrink-0">
-              <svg class="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+              <svg class="h-5 w-5 text-success-400" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
               </svg>
             </div>
             <div class="ml-3">
-              <p class="text-sm font-medium text-green-800 dark:text-green-200">
+              <p class="text-sm font-medium text-success-800 dark:text-success-200">
                 {{ successMessage }}
               </p>
             </div>
@@ -94,7 +94,7 @@
             <div class="mt-6">
               <router-link
                 to="/settings/overlay-providers"
-                class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
               >
                 Import Provider
               </router-link>
@@ -109,8 +109,8 @@
               @click="toggleSelection(iface.id)"
               class="relative rounded-lg border-2 bg-white dark:bg-gray-800 p-4 cursor-pointer transition-all duration-200"
               :class="selectedInterfaces.includes(iface.id)
-                ? 'border-indigo-500 dark:border-indigo-400 bg-indigo-50 dark:bg-indigo-900/20'
-                : 'border-gray-300 dark:border-gray-600 hover:border-indigo-300 dark:hover:border-indigo-600'"
+                ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20'
+                : 'border-gray-300 dark:border-gray-600 hover:border-primary-300 dark:hover:border-primary-600'"
             >
               <div class="flex items-start">
                 <div class="flex items-center h-5">
@@ -118,7 +118,7 @@
                     type="checkbox"
                     :checked="selectedInterfaces.includes(iface.id)"
                     @click.stop="toggleSelection(iface.id)"
-                    class="focus:ring-indigo-500 h-4 w-4 text-indigo-600 border-gray-300 rounded"
+                    class="focus:ring-primary-500 h-4 w-4 text-primary-600 border-gray-300 rounded"
                   />
                 </div>
                 <div class="ml-3 flex-1">
@@ -166,7 +166,7 @@
               </label>
               <Listbox v-model="routingStrategy">
                 <div class="relative">
-                  <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm">
+                  <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                     <span class="block truncate text-gray-900 dark:text-white">{{ strategyLabels[routingStrategy] }}</span>
                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                       <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
@@ -187,16 +187,16 @@
                         v-slot="{ active, selected }"
                         as="template"
                       >
-                        <li :class="[active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-default select-none py-2 pl-3 pr-9']">
+                        <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-default select-none py-2 pl-3 pr-9']">
                           <div>
                             <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                               {{ strategy.label }}
                             </span>
-                            <span :class="[active ? 'text-indigo-200' : 'text-gray-500 dark:text-gray-400', 'block text-xs']">
+                            <span :class="[active ? 'text-primary-200' : 'text-gray-500 dark:text-gray-400', 'block text-xs']">
                               {{ strategy.description }}
                             </span>
                           </div>
-                          <span v-if="selected" :class="[active ? 'text-white' : 'text-indigo-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
                             <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                               <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
                             </svg>
@@ -216,7 +216,7 @@
               <button
                 @click="linkInterfaces"
                 :disabled="linking"
-                class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <svg v-if="linking" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -301,9 +301,9 @@ export default {
 
     function getHealthClass(status) {
       const statusMap = {
-        healthy: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-        degraded: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-        unhealthy: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+        healthy: 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400',
+        degraded: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
+        unhealthy: 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400',
         unknown: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
       };
       return statusMap[status] || statusMap.unknown;

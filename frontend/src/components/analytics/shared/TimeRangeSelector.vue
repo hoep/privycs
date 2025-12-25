@@ -42,7 +42,7 @@
           type="checkbox"
           v-model="autoRefreshEnabled"
           @change="toggleAutoRefresh"
-          class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
+          class="rounded border-gray-300 dark:border-gray-600 text-info-600 focus:ring-info-500"
         />
         <span class="text-gray-600 dark:text-gray-400">Auto-refresh</span>
       </label>

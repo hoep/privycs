@@ -441,13 +441,13 @@ export function useThreatIntel() {
   const getRiskLevelClass = (riskLevel: string): string => {
     switch (riskLevel) {
       case 'critical':
-        return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+        return 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
       case 'high':
-        return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400'
+        return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
       case 'medium':
-        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
+        return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
       case 'low':
-        return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+        return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
     }

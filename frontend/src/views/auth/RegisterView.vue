@@ -1,7 +1,7 @@
 <template>
   <div class="w-full max-w-md">
     <!-- Debug: Always show something -->
-    <div v-if="false" class="text-red-500">DEBUG: RegisterView is rendering</div>
+    <div v-if="false" class="text-error-500">DEBUG: RegisterView is rendering</div>
 
     <!-- Success Message -->
     <div v-if="registrationSuccess" class="text-center space-y-6">
@@ -300,8 +300,8 @@
           </label>
         </div>
 
-        <div v-if="error" class="rounded-md bg-danger-50 dark:bg-danger-900/20 p-3">
-          <p class="text-sm text-danger-700 dark:text-danger-300">{{ error }}</p>
+        <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-3">
+          <p class="text-sm text-error-700 dark:text-error-300">{{ error }}</p>
         </div>
 
         <div>
@@ -472,27 +472,27 @@ const getProviderButtonClass = (provider: OAuthProvider) => {
   switch (provider.provider_type) {
     case 'google':
       // Google Identity Platform brand guidelines - white button with subtle border
-      return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2'
+      return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
 
     case 'github':
       // GitHub brand guidelines - dark button for light mode, lighter for dark mode
       return 'border-gray-800 dark:border-gray-500 text-white dark:text-gray-100 bg-gray-900 dark:bg-gray-700 hover:bg-gray-800 dark:hover:bg-gray-600 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2'
 
     case 'gitlab':
-      // GitLab brand guidelines - orange/red accent
-      return 'border-orange-600 dark:border-orange-500 text-white bg-orange-600 dark:bg-orange-700 hover:bg-orange-700 dark:hover:bg-orange-800 focus:ring-2 focus:ring-orange-500 focus:ring-offset-2'
+      // GitLab brand guidelines - warning/red accent
+      return 'border-warning-600 dark:border-warning-500 text-white bg-warning-600 dark:bg-warning-700 hover:bg-warning-700 dark:hover:bg-warning-800 focus:ring-2 focus:ring-warning-500 focus:ring-offset-2'
 
     case 'discord':
-      // Discord brand guidelines - blurple color
-      return 'border-indigo-600 dark:border-indigo-500 text-white bg-indigo-600 dark:bg-indigo-700 hover:bg-indigo-700 dark:hover:bg-indigo-800 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2'
+      // Discord brand guidelines - secondary color
+      return 'border-secondary-600 dark:border-secondary-500 text-white bg-secondary-600 dark:bg-secondary-700 hover:bg-secondary-700 dark:hover:bg-secondary-800 focus:ring-2 focus:ring-secondary-500 focus:ring-offset-2'
 
     case 'apple':
       // Apple brand guidelines - black button for light mode, white for dark mode
       return 'border-gray-900 dark:border-gray-300 text-white dark:text-gray-900 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2'
 
     case 'authentik':
-      // Authentik brand - orange accent
-      return 'border-orange-400 dark:border-orange-500 text-white bg-orange-500 dark:bg-orange-600 hover:bg-orange-600 dark:hover:bg-orange-700 focus:ring-2 focus:ring-orange-500 focus:ring-offset-2'
+      // Authentik brand - warning accent
+      return 'border-warning-400 dark:border-warning-500 text-white bg-warning-500 dark:bg-warning-600 hover:bg-warning-600 dark:hover:bg-warning-700 focus:ring-2 focus:ring-warning-500 focus:ring-offset-2'
 
     default:
       // Custom providers use neutral styling

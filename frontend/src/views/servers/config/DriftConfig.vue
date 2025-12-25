@@ -9,13 +9,13 @@
 
     <!-- Loading State -->
     <div v-if="isLoading" class="text-center py-12">
-      <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
       <p class="mt-4 text-text-secondary">Loading drift detection status...</p>
     </div>
 
     <!-- No Drift State -->
     <div v-else-if="driftItems.length === 0" class="text-center py-12">
-      <CheckCircleIcon class="mx-auto h-16 w-16 text-green-500" />
+      <CheckCircleIcon class="mx-auto h-16 w-16 text-success-500" />
       <h3 class="mt-4 text-xl font-medium text-gray-900 dark:text-white">No Configuration Drift Detected</h3>
       <p class="mt-2 text-text-secondary">
         Agent configuration is in sync with desired state
@@ -35,20 +35,20 @@
     <!-- Drift Items Display -->
     <div v-else class="space-y-4">
       <!-- Alert Header -->
-      <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
+      <div class="bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-lg p-4">
         <div class="flex items-start space-x-3">
-          <ExclamationTriangleIcon class="h-6 w-6 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+          <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400 mt-0.5 flex-shrink-0" />
           <div class="flex-1">
-            <h3 class="text-sm font-semibold text-amber-900 dark:text-amber-200 mb-1">
+            <h3 class="text-sm font-semibold text-warning-900 dark:text-warning-200 mb-1">
               Configuration Drift Detected
             </h3>
-            <p class="text-sm text-amber-800 dark:text-amber-300">
+            <p class="text-sm text-warning-800 dark:text-warning-300">
               {{ driftItems.length }} configuration drift item(s) detected. Review and resolve each item below.
             </p>
           </div>
           <button
             @click="refreshDriftItems"
-            class="text-sm text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 font-medium"
+            class="text-sm text-warning-600 dark:text-warning-400 hover:text-warning-700 dark:hover:text-warning-300 font-medium"
           >
             Refresh
           </button>
@@ -69,9 +69,9 @@
                 <span
                   :class="[
                     'inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold',
-                    drift.drift_type === 'modified' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' :
-                    drift.drift_type === 'added' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
-                    'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                    drift.drift_type === 'modified' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200' :
+                    drift.drift_type === 'added' ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200' :
+                    'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
                   ]"
                 >
                   {{ drift.drift_type.toUpperCase() }}
@@ -122,7 +122,7 @@
               <button
                 @click="resolveDrift(drift.id, 'reverted')"
                 :disabled="isResolving === drift.id"
-                class="px-3 py-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md transition-colors border border-blue-200 dark:border-blue-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="px-3 py-2 text-xs font-medium text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors border border-info-200 dark:border-info-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 title="Revert to desired state"
               >
                 {{ isResolving === drift.id ? 'Reverting...' : 'Revert' }}
@@ -130,7 +130,7 @@
               <button
                 @click="resolveDrift(drift.id, 'accepted_update_desired')"
                 :disabled="isResolving === drift.id"
-                class="px-3 py-2 text-xs font-medium text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-md transition-colors border border-green-200 dark:border-green-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="px-3 py-2 text-xs font-medium text-success-600 dark:text-success-400 hover:bg-success-50 dark:hover:bg-success-900/20 rounded-md transition-colors border border-success-200 dark:border-success-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 title="Accept actual value and update desired state"
               >
                 {{ isResolving === drift.id ? 'Accepting...' : 'Accept' }}

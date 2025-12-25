@@ -9,6 +9,10 @@ import router from './router'
 // Import styles
 import './styles/main.css'
 
+// Register ECharts Wonderland themes globally
+import { registerWonderlandThemes } from './utils/echarts-theme'
+registerWonderlandThemes()
+
 // Create Vue application
 const app = createApp(App)
 

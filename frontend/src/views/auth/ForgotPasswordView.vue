@@ -47,8 +47,8 @@
     </form>
 
     <!-- Success message -->
-    <div v-if="emailSent" class="mt-6 rounded-md bg-green-50 dark:bg-green-900/20 p-4">
-      <div class="text-sm text-green-800 dark:text-green-200">
+    <div v-if="emailSent" class="mt-6 rounded-md bg-success-50 dark:bg-success-900/20 p-4">
+      <div class="text-sm text-success-800 dark:text-success-200">
         We've sent a password reset link to <strong>{{ email }}</strong>.
         Please check your inbox and follow the instructions.
       </div>

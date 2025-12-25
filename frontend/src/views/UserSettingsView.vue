@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-info-600 to-indigo-600 rounded-lg flex items-center justify-center">
                 <UserCircleIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -38,7 +38,7 @@
                 class="w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors text-left"
                 :class="[
                   activeTab === tab.id
-                    ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                    ? 'bg-info-50 dark:bg-info-900/30 text-info-700 dark:text-info-300'
                     : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50'
                 ]"
               >
@@ -169,15 +169,15 @@
               <div class="space-y-8">
 
                 <!-- OAuth Notice -->
-                <div v-if="(user as any)?.oauth_enabled" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                <div v-if="(user as any)?.oauth_enabled" class="bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-800 rounded-lg p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
-                      <svg class="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <svg class="h-5 w-5 text-info-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clip-rule="evenodd" />
                       </svg>
                     </div>
                     <div class="ml-3 flex-1 md:flex md:justify-between">
-                      <p class="text-sm text-blue-700 dark:text-blue-300">
+                      <p class="text-sm text-info-700 dark:text-info-300">
                         You are using OAuth authentication. Please configure your password and security settings in your OAuth provider.
                       </p>
                     </div>
@@ -260,8 +260,8 @@
                             :disabled="!currentPassword"
                             :class="[
                               'block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-1.5 pr-10 text-base text-gray-900 dark:text-white border placeholder:text-gray-500 dark:text-gray-500 focus:outline-none focus:ring-2 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed',
-                              passwordsMatch ? 'border-green-500 focus:ring-green-500 focus:border-green-500' :
-                              (confirmPassword && newPassword && !passwordsMatch) ? 'border-red-500 focus:ring-red-500 focus:border-red-500' :
+                              passwordsMatch ? 'border-success-500 focus:ring-success-500 focus:border-success-500' :
+                              (confirmPassword && newPassword && !passwordsMatch) ? 'border-error-500 focus:ring-error-500 focus:border-error-500' :
                               'border-gray-200 dark:border-gray-700 focus:ring-primary-500 focus:border-primary-500'
                             ]"
                             placeholder="Confirm new password"
@@ -276,11 +276,11 @@
                           </button>
                         </div>
                         <div class="w-20 flex items-center justify-center">
-                          <CheckIcon v-if="passwordsMatch && confirmPassword && newPassword" class="h-5 w-5 text-green-500" />
-                          <ExclamationTriangleIcon v-else-if="confirmPassword && newPassword && !passwordsMatch" class="h-5 w-5 text-red-500" />
+                          <CheckIcon v-if="passwordsMatch && confirmPassword && newPassword" class="h-5 w-5 text-success-500" />
+                          <ExclamationTriangleIcon v-else-if="confirmPassword && newPassword && !passwordsMatch" class="h-5 w-5 text-error-500" />
                         </div>
                       </div>
-                      <p class="mt-1 text-xs" :class="passwordsMatch && confirmPassword && newPassword ? 'text-green-600' : (confirmPassword && newPassword && !passwordsMatch) ? 'text-red-600' : 'text-text-secondary'">
+                      <p class="mt-1 text-xs" :class="passwordsMatch && confirmPassword && newPassword ? 'text-success-600' : (confirmPassword && newPassword && !passwordsMatch) ? 'text-error-600' : 'text-text-secondary'">
                         {{ passwordsMatch && confirmPassword && newPassword ? 'Passwords match' :
                            (confirmPassword && newPassword && !passwordsMatch) ? 'Passwords do not match' :
                            'Re-enter your new password' }}
@@ -307,17 +307,17 @@
                   <p class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">Add an extra layer of security using Google Authenticator or similar TOTP apps</p>
 
                   <!-- TOTP Status -->
-                  <div v-if="!showTOTPSetup" class="mt-4 p-4 rounded-lg border" :class="totpStatus.enabled ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800' : 'bg-yellow-50 border-yellow-200 dark:bg-yellow-900/20 dark:border-yellow-800'">
+                  <div v-if="!showTOTPSetup" class="mt-4 p-4 rounded-lg border" :class="totpStatus.enabled ? 'bg-success-50 border-success-200 dark:bg-success-900/20 dark:border-success-800' : 'bg-warning-50 border-warning-200 dark:bg-warning-900/20 dark:border-warning-800'">
                     <div class="flex">
                       <div class="flex-shrink-0">
-                        <ShieldCheckIcon v-if="totpStatus.enabled" class="h-5 w-5 text-green-400" aria-hidden="true" />
-                        <ExclamationTriangleIcon v-else class="h-5 w-5 text-yellow-400" aria-hidden="true" />
+                        <ShieldCheckIcon v-if="totpStatus.enabled" class="h-5 w-5 text-success-400" aria-hidden="true" />
+                        <ExclamationTriangleIcon v-else class="h-5 w-5 text-warning-400" aria-hidden="true" />
                       </div>
                       <div class="ml-3">
-                        <h4 class="text-sm font-medium" :class="totpStatus.enabled ? 'text-green-800 dark:text-green-200' : 'text-yellow-800 dark:text-yellow-200'">
+                        <h4 class="text-sm font-medium" :class="totpStatus.enabled ? 'text-success-800 dark:text-success-200' : 'text-warning-800 dark:text-warning-200'">
                           {{ totpStatus.enabled ? 'TOTP Enabled' : 'TOTP Not Enabled' }}
                         </h4>
-                        <div class="mt-2 text-sm" :class="totpStatus.enabled ? 'text-green-700 dark:text-green-300' : 'text-yellow-700 dark:text-yellow-300'">
+                        <div class="mt-2 text-sm" :class="totpStatus.enabled ? 'text-success-700 dark:text-success-300' : 'text-warning-700 dark:text-warning-300'">
                           <p v-if="totpStatus.enabled">
                             Two-factor authentication is active. Your account is secured with TOTP.
                             {{ totpStatus.hasBackupCodes ? 'Backup codes are available.' : 'Consider generating backup codes.' }}
@@ -331,7 +331,7 @@
                             v-if="!totpStatus.enabled"
                             @click="startTOTPSetup"
                             type="button"
-                            class="text-sm font-medium text-green-800 dark:text-green-200 hover:text-green-900 dark:hover:text-green-100"
+                            class="text-sm font-medium text-success-800 dark:text-success-200 hover:text-success-900 dark:hover:text-success-100"
                           >
                             Enable TOTP →
                           </button>
@@ -339,14 +339,14 @@
                             <button
                               @click="showBackupCodes"
                               type="button"
-                              class="text-sm font-medium text-green-800 dark:text-green-200 hover:text-green-900 dark:hover:text-green-100"
+                              class="text-sm font-medium text-success-800 dark:text-success-200 hover:text-success-900 dark:hover:text-success-100"
                             >
                               View Backup Codes
                             </button>
                             <button
                               @click="disableTOTP"
                               type="button"
-                              class="text-sm font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                              class="text-sm font-medium text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300"
                             >
                               Disable TOTP
                             </button>
@@ -476,14 +476,14 @@
 
                     <!-- Step 3: Success & Backup Codes -->
                     <div v-if="totpSetupStep === 3" class="space-y-4">
-                      <div class="flex items-center space-x-2 text-sm text-green-600 dark:text-green-400">
-                        <CheckIcon class="w-6 h-6 p-1 rounded-full bg-green-100 dark:bg-green-900" />
+                      <div class="flex items-center space-x-2 text-sm text-success-600 dark:text-success-400">
+                        <CheckIcon class="w-6 h-6 p-1 rounded-full bg-success-100 dark:bg-success-900" />
                         <span>TOTP authentication enabled successfully!</span>
                       </div>
 
-                      <div v-if="totpSetupData && totpSetupData.backup_codes" class="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-                        <h5 class="font-medium text-yellow-800 dark:text-yellow-200 mb-2">Important: Save Your Backup Codes</h5>
-                        <p class="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
+                      <div v-if="totpSetupData && totpSetupData.backup_codes" class="p-4 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-lg">
+                        <h5 class="font-medium text-warning-800 dark:text-warning-200 mb-2">Important: Save Your Backup Codes</h5>
+                        <p class="text-sm text-warning-700 dark:text-warning-300 mb-3">
                           Store these backup codes in a safe place. Each can only be used once if you lose access to your authenticator app.
                         </p>
                         <div class="grid grid-cols-2 gap-2 font-mono text-sm bg-white dark:bg-gray-800 p-3 rounded border">
@@ -494,7 +494,7 @@
                         <button
                           @click="downloadBackupCodes"
                           type="button"
-                          class="mt-3 text-sm font-medium text-yellow-800 dark:text-yellow-200 hover:text-yellow-900 dark:hover:text-yellow-100"
+                          class="mt-3 text-sm font-medium text-warning-800 dark:text-warning-200 hover:text-warning-900 dark:hover:text-warning-100"
                         >
                           Download Backup Codes
                         </button>
@@ -504,7 +504,7 @@
                         <button
                           @click="completeTOTPSetup"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 rounded-md"
+                          class="px-4 py-2 text-sm font-medium text-white bg-success-600 hover:bg-success-700 focus:outline-none focus:ring-2 focus:ring-success-500 focus:ring-offset-2 rounded-md"
                         >
                           Done
                         </button>
@@ -580,15 +580,32 @@
                     <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Language</h3>
                     <p class="text-sm/6 text-gray-600 dark:text-gray-400">Select your preferred language</p>
                   </div>
-                  <div class="grid grid-cols-1">
-                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-white dark:bg-gray-900 py-1.5 pr-8 pl-3 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
-                      <option value="en">English</option>
-                      <option value="de">Deutsch</option>
-                      <option value="fr">Français</option>
-                      <option value="es">Español</option>
-                    </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-gray-600 dark:text-gray-400 sm:size-4" aria-hidden="true" />
-                  </div>
+                  <Menu as="div" class="relative inline-block">
+                    <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+                      {{ currentLanguageLabel }}
+                      <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+                    </MenuButton>
+                    <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                      <MenuItems class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
+                        <div class="py-1">
+                          <MenuItem v-for="lang in languageOptions" :key="lang.value" v-slot="{ active }">
+                            <button
+                              @click="settings.language = lang.value"
+                              :class="[
+                                active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                                settings.language === lang.value ? 'bg-primary-50 dark:bg-primary-900/20' : '',
+                                'flex items-center px-4 py-2 text-sm w-full text-left'
+                              ]"
+                            >
+                              <span class="mr-3">{{ lang.flag }}</span>
+                              <span class="flex-1">{{ lang.label }}</span>
+                              <CheckIcon v-if="settings.language === lang.value" class="h-4 w-4 text-primary-600" />
+                            </button>
+                          </MenuItem>
+                        </div>
+                      </MenuItems>
+                    </transition>
+                  </Menu>
                 </div>
 
                 <!-- Timezone -->
@@ -613,14 +630,42 @@
                     <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Date Format</h3>
                     <p class="text-sm/6 text-gray-600 dark:text-gray-400">Choose date display format</p>
                   </div>
-                  <div class="grid grid-cols-1">
-                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-white dark:bg-gray-900 py-1.5 pr-8 pl-3 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
-                      <option value="MM/DD/YYYY">MM/DD/YYYY (US)</option>
-                      <option value="DD/MM/YYYY">DD/MM/YYYY (EU)</option>
-                      <option value="YYYY-MM-DD">YYYY-MM-DD (ISO)</option>
-                    </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-gray-600 dark:text-gray-400 sm:size-4" aria-hidden="true" />
+                  <Menu as="div" class="relative inline-block">
+                    <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+                      <CalendarIcon class="mr-2 h-4 w-4 text-gray-500" />
+                      {{ currentDateFormatLabel }}
+                      <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+                    </MenuButton>
+                    <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                      <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
+                        <div class="py-1">
+                          <MenuItem v-for="format in dateFormatOptions" :key="format.value" v-slot="{ active }">
+                            <button
+                              @click="settings.date_format = format.value"
+                              :class="[
+                                active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                                settings.date_format === format.value ? 'bg-primary-50 dark:bg-primary-900/20' : '',
+                                'flex items-center px-4 py-2 text-sm w-full text-left'
+                              ]"
+                            >
+                              <CalendarIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" />
+                              <span class="flex-1">{{ format.label }}</span>
+                              <CheckIcon v-if="settings.date_format === format.value" class="h-4 w-4 text-primary-600" />
+                            </button>
+                          </MenuItem>
+                        </div>
+                      </MenuItems>
+                    </transition>
+                  </Menu>
+                </div>
+
+                <!-- Chart Theme -->
+                <div class="border-t border-gray-200 dark:border-gray-700 pt-8">
+                  <div class="mb-4">
+                    <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Chart Theme</h3>
+                    <p class="text-sm/6 text-gray-600 dark:text-gray-400">Choose a color theme for all charts and visualizations</p>
                   </div>
+                  <ChartThemeSelector />
                 </div>
 
               </div>
@@ -634,7 +679,7 @@
             <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-3">
-                  <div class="w-10 h-10 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center">
+                  <div class="w-10 h-10 bg-gradient-to-br from-cyan-500 to-info-600 rounded-lg flex items-center justify-center">
                     <DevicePhoneMobileIcon class="w-5 h-5 text-white" />
                   </div>
                   <div>
@@ -849,9 +894,9 @@
                 </div>
 
                 <!-- Verification Status -->
-                <div v-if="pushoverConfig.verified_at" class="flex items-center p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-                  <CheckCircleIcon class="h-5 w-5 text-green-500 mr-2" />
-                  <span class="text-sm text-green-700 dark:text-green-300">
+                <div v-if="pushoverConfig.verified_at" class="flex items-center p-3 bg-success-50 dark:bg-success-900/20 rounded-lg border border-success-200 dark:border-success-800">
+                  <CheckCircleIcon class="h-5 w-5 text-success-500 mr-2" />
+                  <span class="text-sm text-success-700 dark:text-success-300">
                     Credentials verified {{ formatDate(pushoverConfig.verified_at) }}
                   </span>
                 </div>
@@ -914,7 +959,7 @@
           <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
             <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
               <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 bg-gradient-to-br from-amber-500 to-orange-600 rounded-lg flex items-center justify-center">
+                <div class="w-10 h-10 bg-gradient-to-br from-warning-500 to-orange-600 rounded-lg flex items-center justify-center">
                   <EnvelopeIcon class="w-5 h-5 text-white" />
                 </div>
                 <div>
@@ -1044,9 +1089,9 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-gray-200 dark:ring-gray-700 transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex size-12 items-center justify-center rounded-full" :class="passwordCheckResult?.secure ? 'bg-green-500/10' : 'bg-red-500/10'">
-                    <CheckIcon v-if="passwordCheckResult?.secure" class="size-6 text-green-400" aria-hidden="true" />
-                    <ExclamationTriangleIcon v-else class="size-6 text-red-400" aria-hidden="true" />
+                  <div class="mx-auto flex size-12 items-center justify-center rounded-full" :class="passwordCheckResult?.secure ? 'bg-success-500/10' : 'bg-error-500/10'">
+                    <CheckIcon v-if="passwordCheckResult?.secure" class="size-6 text-success-400" aria-hidden="true" />
+                    <ExclamationTriangleIcon v-else class="size-6 text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle as="h3" class="text-base font-semibold text-gray-900 dark:text-white">
@@ -1056,8 +1101,8 @@
                       <p class="text-sm text-gray-600 dark:text-gray-400">
                         {{ passwordCheckResult?.message || 'Checking password security...' }}
                       </p>
-                      <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount" class="mt-3 p-3 bg-red-50 dark:bg-red-900/20 rounded-md">
-                        <p class="text-sm text-red-700 dark:text-red-300">
+                      <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount" class="mt-3 p-3 bg-error-50 dark:bg-error-900/20 rounded-md">
+                        <p class="text-sm text-error-700 dark:text-error-300">
                           This password has been found {{ passwordCheckResult.breachCount.toLocaleString() }} times in data breaches.
                         </p>
                       </div>
@@ -1090,7 +1135,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { useAvatar } from '@/composables/useAvatar'
@@ -1100,7 +1146,8 @@ import UserAvatar from '@/components/ui/UserAvatar.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
+import ChartThemeSelector from '@/components/analytics/ChartThemeSelector.vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   UserIcon,
   UserCircleIcon,
@@ -1116,17 +1163,64 @@ import {
   DevicePhoneMobileIcon,
   CheckCircleIcon,
   EnvelopeIcon,
-  ChevronUpDownIcon
+  ChevronUpDownIcon,
+  GlobeAltIcon,
+  CalendarIcon,
+  LanguageIcon
 } from '@heroicons/vue/24/outline'
 import { ChevronDownIcon } from '@heroicons/vue/16/solid'
 
+const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 const { uploadAvatar, removeAvatar, getAvatarUrl, isUploading } = useAvatar()
 const { addToast } = useToast()
 
 const user = authStore.user
-const activeTab = ref('profile')
+
+// Valid tab IDs for validation
+const validTabs = ['profile', 'security', 'preferences', 'notifications']
+const TAB_STORAGE_KEY = 'privycs-user-settings-tab'
+
+// Initialize activeTab from URL query param or localStorage
+const getInitialTab = () => {
+  // Priority 1: URL query param
+  const tabFromUrl = route.query.tab as string
+  if (validTabs.includes(tabFromUrl)) {
+    // Also save to localStorage
+    localStorage.setItem(TAB_STORAGE_KEY, tabFromUrl)
+    return tabFromUrl
+  }
+
+  // Priority 2: localStorage
+  const tabFromStorage = localStorage.getItem(TAB_STORAGE_KEY)
+  if (tabFromStorage && validTabs.includes(tabFromStorage)) {
+    return tabFromStorage
+  }
+
+  // Default
+  return 'profile'
+}
+const activeTab = ref(getInitialTab())
+
+// Sync activeTab to URL query param AND localStorage
+watch(activeTab, (newTab) => {
+  // Save to localStorage immediately
+  localStorage.setItem(TAB_STORAGE_KEY, newTab)
+
+  // Update URL without causing navigation
+  if (newTab !== route.query.tab) {
+    router.replace({ query: { ...route.query, tab: newTab } })
+  }
+}, { immediate: false })
+
+// Watch for URL changes (e.g., browser back/forward)
+watch(() => route.query.tab, (newTab) => {
+  if (newTab && validTabs.includes(newTab as string) && newTab !== activeTab.value) {
+    activeTab.value = newTab as string
+  }
+})
 
 // Profile form data
 const profileForm = ref({
@@ -1168,6 +1262,33 @@ const settings = ref({
 
 const isLoading = ref(false)
 const isSaving = ref(false)
+
+// Language options
+const languageOptions = [
+  { value: 'en', label: 'English', flag: '🇺🇸' },
+  { value: 'de', label: 'Deutsch', flag: '🇩🇪' },
+  { value: 'fr', label: 'Français', flag: '🇫🇷' },
+  { value: 'es', label: 'Español', flag: '🇪🇸' }
+]
+
+// Date format options
+const dateFormatOptions = [
+  { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY (US)' },
+  { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY (EU)' },
+  { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD (ISO)' }
+]
+
+// Get current language label
+const currentLanguageLabel = computed(() => {
+  const lang = languageOptions.find(l => l.value === settings.value.language)
+  return lang ? `${lang.flag} ${lang.label}` : 'English'
+})
+
+// Get current date format label
+const currentDateFormatLabel = computed(() => {
+  const format = dateFormatOptions.find(f => f.value === settings.value.date_format)
+  return format ? format.label : 'YYYY-MM-DD (ISO)'
+})
 
 // Timezone modal state
 const showTimezoneModal = ref(false)

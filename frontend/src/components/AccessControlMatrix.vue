@@ -12,7 +12,7 @@
           </div>
           <button
             @click="showGrantModal = true"
-            class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors"
+            class="inline-flex items-center px-4 py-2 bg-success-600 hover:bg-success-700 text-white text-sm font-medium rounded-lg transition-colors"
           >
             <PlusIcon class="h-5 w-5 mr-2" />
             Grant Access
@@ -23,7 +23,7 @@
       <!-- Access Grants Table -->
       <div class="p-6">
         <div v-if="loading" class="text-center py-12">
-          <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+          <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-success-600"></div>
           <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">Loading access grants...</p>
         </div>
 
@@ -61,9 +61,9 @@
               <tr v-for="grant in accessGrants" :key="grant.id" class="hover:bg-gray-50 dark:hover:bg-gray-900/50">
                 <td class="px-4 py-3 whitespace-nowrap">
                   <div class="flex items-center">
-                    <UserIcon v-if="grant.user_id" class="h-4 w-4 text-blue-500 mr-2" />
-                    <UserGroupIcon v-else-if="grant.user_group_id" class="h-4 w-4 text-green-500 mr-2" />
-                    <GlobeAltIcon v-else class="h-4 w-4 text-purple-500 mr-2" />
+                    <UserIcon v-if="grant.user_id" class="h-4 w-4 text-info-500 mr-2" />
+                    <UserGroupIcon v-else-if="grant.user_group_id" class="h-4 w-4 text-success-500 mr-2" />
+                    <GlobeAltIcon v-else class="h-4 w-4 text-secondary-500 mr-2" />
                     <div>
                       <p class="text-sm font-medium text-gray-900 dark:text-white">
                         {{ getSubjectName(grant) }}
@@ -76,9 +76,9 @@
                 </td>
                 <td class="px-4 py-3 whitespace-nowrap">
                   <div class="flex items-center">
-                    <ServerIcon v-if="grant.network_id" class="h-4 w-4 text-blue-500 mr-2" />
-                    <FolderIcon v-else-if="grant.network_group_id" class="h-4 w-4 text-green-500 mr-2" />
-                    <GlobeAltIcon v-else class="h-4 w-4 text-purple-500 mr-2" />
+                    <ServerIcon v-if="grant.network_id" class="h-4 w-4 text-info-500 mr-2" />
+                    <FolderIcon v-else-if="grant.network_group_id" class="h-4 w-4 text-success-500 mr-2" />
+                    <GlobeAltIcon v-else class="h-4 w-4 text-secondary-500 mr-2" />
                     <div>
                       <p class="text-sm font-medium text-gray-900 dark:text-white">
                         {{ getObjectName(grant) }}
@@ -93,9 +93,9 @@
                   <span
                     :class="[
                       'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                      grant.access_type === 'full' && 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-                      grant.access_type === 'restricted' && 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-                      grant.access_type === 'deny' && 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+                      grant.access_type === 'full' && 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400',
+                      grant.access_type === 'restricted' && 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
+                      grant.access_type === 'deny' && 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
                     ]"
                   >
                     {{ grant.access_type }}
@@ -110,7 +110,7 @@
                 <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
                   <button
                     @click="revokeAccess(grant)"
-                    class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                    class="text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300"
                   >
                     Revoke
                   </button>
@@ -162,7 +162,7 @@
                           <select
                             v-model="newGrant.subject_type"
                             @change="resetSubject"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                           >
                             <option value="user">User</option>
                             <option value="group">User Group</option>
@@ -176,7 +176,7 @@
                           </label>
                           <select
                             v-model="newGrant.subject_id"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                           >
                             <option value="">Select...</option>
                             <option
@@ -199,7 +199,7 @@
                           <select
                             v-model="newGrant.object_type"
                             @change="resetObject"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                           >
                             <option value="network">Network</option>
                             <option value="network_group">Network Group</option>
@@ -213,7 +213,7 @@
                           </label>
                           <select
                             v-model="newGrant.object_id"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                           >
                             <option value="">Select...</option>
                             <option
@@ -235,7 +235,7 @@
                           </label>
                           <select
                             v-model="newGrant.access_type"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                           >
                             <option value="full">Full Access</option>
                             <option value="restricted">Restricted</option>
@@ -252,7 +252,7 @@
                             type="number"
                             min="1"
                             max="1000"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                           />
                         </div>
                       </div>
@@ -265,7 +265,7 @@
                         <input
                           v-model="newGrant.expires_at"
                           type="datetime-local"
-                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                         />
                       </div>
                     </div>
@@ -276,7 +276,7 @@
                     @click="grantAccess"
                     :disabled="!canGrant"
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex w-full justify-center rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Grant Access
                   </button>

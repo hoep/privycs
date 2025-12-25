@@ -500,6 +500,7 @@ func (mc *MetricsCollector) getFreeMemory() int64 {
 
 // getMemoryStats reads memory directly from /proc/meminfo using htop/free/Proxmox formula
 // Used = MemTotal - MemFree - Buffers - Cached - SReclaimable
+// For virtualized environments (Proxmox/LXC), fallback calculations are applied
 func (mc *MetricsCollector) getMemoryStats() (total int64, used int64, available int64) {
 	cmd := exec.Command("sh", "-c", `cat /proc/meminfo | awk '
 /^MemTotal:/ {total=$2}
@@ -509,7 +510,22 @@ func (mc *MetricsCollector) getMemoryStats() (total int64, used int64, available
 /^SReclaimable:/ {sreclaimable=$2}
 /^MemAvailable:/ {available=$2}
 END {
+    # Primary calculation like htop/free
     used = total - free - buffers - cached - sreclaimable
+
+    # Fallback for virtualized environments where primary calc goes negative
+    if (used <= 0 && available > 0 && available <= total) {
+        used = total - available
+    }
+
+    # Last resort: simple total - free minus caches
+    if (used <= 0 && free > 0) {
+        used = total - free
+        if (buffers + cached < used) {
+            used = used - buffers - cached
+        }
+    }
+
     if (used < 0) used = 0
     printf "%d %d %d", total, used, available
 }'`)

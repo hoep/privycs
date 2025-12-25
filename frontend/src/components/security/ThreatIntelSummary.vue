@@ -3,7 +3,7 @@
     :class="[
       'rounded-xl border p-6 transition-all',
       isConfigured
-        ? 'bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-blue-200 dark:border-blue-800/50'
+        ? 'bg-gradient-to-r from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 border-primary-200 dark:border-primary-800/50'
         : 'bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-gray-200 dark:border-gray-600'
     ]"
   >
@@ -12,12 +12,12 @@
         <div :class="[
           'p-3 rounded-lg shadow-sm',
           isConfigured
-            ? 'bg-blue-100 dark:bg-blue-900/50'
+            ? 'bg-primary-100 dark:bg-primary-900/50'
             : 'bg-white dark:bg-gray-800'
         ]">
           <ShieldExclamationIcon :class="[
             'h-6 w-6',
-            isConfigured ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'
+            isConfigured ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'
           ]" />
         </div>
         <div>
@@ -32,7 +32,7 @@
       <div class="flex items-center space-x-3">
         <!-- Loading State -->
         <div v-if="isLoading" class="flex items-center space-x-2">
-          <svg class="animate-spin h-4 w-4 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <svg class="animate-spin h-4 w-4 text-primary-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
@@ -46,7 +46,7 @@
             <span
               v-for="service in status.enabled_services"
               :key="service"
-              class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
+              class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400"
             >
               {{ formatServiceName(service) }}
             </span>
@@ -60,7 +60,7 @@
           <!-- Settings Link -->
           <router-link
             to="/settings/threat-intel"
-            class="inline-flex items-center text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300"
+            class="inline-flex items-center text-xs text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300"
           >
             <Cog6ToothIcon class="h-4 w-4" />
           </router-link>
@@ -73,7 +73,7 @@
           </span>
           <router-link
             to="/settings/threat-intel"
-            class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+            class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors"
           >
             <Cog6ToothIcon class="h-4 w-4 mr-1" />
             Configure
@@ -83,35 +83,35 @@
     </div>
 
     <!-- Expanded Info (when configured) -->
-    <div v-if="isConfigured && !isLoading && status" class="mt-4 pt-4 border-t border-blue-200/50 dark:border-blue-800/30">
+    <div v-if="isConfigured && !isLoading && status" class="mt-4 pt-4 border-t border-primary-200/50 dark:border-primary-800/30">
       <div class="grid grid-cols-3 gap-4">
         <!-- AbuseIPDB Status -->
         <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('abuseipdb') ? 'bg-green-500' : 'bg-gray-400'"></div>
+          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('abuseipdb') ? 'bg-success-500' : 'bg-gray-400'"></div>
           <span class="text-xs font-medium text-gray-700 dark:text-gray-300">AbuseIPDB</span>
-          <span v-if="serviceEnabled('abuseipdb')" class="text-xs text-green-600 dark:text-green-400">Active</span>
+          <span v-if="serviceEnabled('abuseipdb')" class="text-xs text-success-600 dark:text-success-400">Active</span>
           <span v-else class="text-xs text-gray-500">Disabled</span>
         </div>
 
         <!-- GreyNoise Status -->
         <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('greynoise') ? 'bg-green-500' : 'bg-gray-400'"></div>
+          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('greynoise') ? 'bg-success-500' : 'bg-gray-400'"></div>
           <span class="text-xs font-medium text-gray-700 dark:text-gray-300">GreyNoise</span>
-          <span v-if="serviceEnabled('greynoise')" class="text-xs text-green-600 dark:text-green-400">Active</span>
+          <span v-if="serviceEnabled('greynoise')" class="text-xs text-success-600 dark:text-success-400">Active</span>
           <span v-else class="text-xs text-gray-500">Disabled</span>
         </div>
 
         <!-- OTX Status -->
         <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('otx') ? 'bg-green-500' : 'bg-gray-400'"></div>
+          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('otx') ? 'bg-success-500' : 'bg-gray-400'"></div>
           <span class="text-xs font-medium text-gray-700 dark:text-gray-300">OTX AlienVault</span>
-          <span v-if="serviceEnabled('otx')" class="text-xs text-green-600 dark:text-green-400">Active</span>
+          <span v-if="serviceEnabled('otx')" class="text-xs text-success-600 dark:text-success-400">Active</span>
           <span v-else class="text-xs text-gray-500">Disabled</span>
         </div>
       </div>
 
       <!-- Rate Limit Info -->
-      <div v-if="hasRateLimitWarning" class="mt-3 flex items-center text-xs text-yellow-600 dark:text-yellow-400">
+      <div v-if="hasRateLimitWarning" class="mt-3 flex items-center text-xs text-warning-600 dark:text-warning-400">
         <ExclamationTriangleIcon class="h-4 w-4 mr-1" />
         <span>Some services have low remaining requests. Consider enabling caching.</span>
       </div>

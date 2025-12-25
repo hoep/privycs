@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <Cog6ToothIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -82,7 +82,7 @@
           </div>
 
           <!-- Country Preference (conditional) -->
-          <div v-if="form.selectionStrategy === 'country_preference'" class="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-4">
+          <div v-if="form.selectionStrategy === 'country_preference'" class="rounded-lg bg-info-50 dark:bg-info-900/20 p-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
               Preferred Countries (in order of preference)
             </label>
@@ -154,25 +154,25 @@
           </div>
 
           <!-- Error Display -->
-          <div v-if="error" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+          <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
             <div class="flex">
               <div class="flex-shrink-0">
-                <ExclamationCircleIcon class="h-5 w-5 text-red-400" />
+                <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
               </div>
               <div class="ml-3">
-                <p class="text-sm text-red-800 dark:text-red-300">{{ error }}</p>
+                <p class="text-sm text-error-800 dark:text-error-300">{{ error }}</p>
               </div>
             </div>
           </div>
 
           <!-- Success Display -->
-          <div v-if="success" class="rounded-md bg-green-50 dark:bg-green-900/20 p-4">
+          <div v-if="success" class="rounded-md bg-success-50 dark:bg-success-900/20 p-4">
             <div class="flex">
               <div class="flex-shrink-0">
-                <CheckCircleIcon class="h-5 w-5 text-green-400" />
+                <CheckCircleIcon class="h-5 w-5 text-success-400" />
               </div>
               <div class="ml-3">
-                <p class="text-sm text-green-800 dark:text-green-300">Policy saved successfully!</p>
+                <p class="text-sm text-success-800 dark:text-success-300">Policy saved successfully!</p>
               </div>
             </div>
           </div>

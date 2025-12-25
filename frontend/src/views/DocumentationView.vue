@@ -25,7 +25,7 @@
             :class="[
               'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
               currentMode === 'help'
-                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                ? 'border-info-500 text-info-600 dark:text-info-400'
                 : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
             ]"
           >
@@ -37,7 +37,7 @@
             :class="[
               'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
               currentMode === 'docs'
-                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                ? 'border-info-500 text-info-600 dark:text-info-400'
                 : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
             ]"
           >
@@ -61,7 +61,7 @@
                   v-model="searchQuery"
                   type="text"
                   :placeholder="currentMode === 'help' ? 'Search help...' : 'Search documentation...'"
-                  class="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  class="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-info-500"
                 />
               </div>
             </div>
@@ -74,7 +74,7 @@
                   :class="[
                     'w-full text-left px-3 py-2 rounded-md text-sm transition-colors',
                     selectedDocument?.file === doc.file
-                      ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-medium'
+                      ? 'bg-info-50 dark:bg-info-900/20 text-info-600 dark:text-info-400 font-medium'
                       : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                   ]"
                 >
@@ -101,7 +101,7 @@
           <!-- Loading state -->
           <div v-if="loading" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-8">
             <div class="flex items-center justify-center">
-              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-info-600"></div>
               <span class="ml-3 text-gray-600 dark:text-gray-400">
                 {{ currentMode === 'help' ? 'Loading help...' : 'Loading documentation...' }}
               </span>
@@ -109,8 +109,8 @@
           </div>
 
           <!-- Error state -->
-          <div v-else-if="error" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-red-200 dark:border-red-800 p-8">
-            <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
+          <div v-else-if="error" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-error-200 dark:border-error-800 p-8">
+            <div class="flex items-center gap-3 text-error-600 dark:text-error-400">
               <ExclamationTriangleIcon class="h-6 w-6" />
               <div>
                 <p class="font-medium">
@@ -150,7 +150,7 @@
               </p>
               <button
                 @click="selectDocument(currentDocuments[0])"
-                class="mt-6 inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
+                class="mt-6 inline-flex items-center px-4 py-2 bg-info-600 hover:bg-info-700 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 <BookOpenIcon class="h-5 w-5 mr-2" />
                 {{ currentMode === 'help' ? 'Start: Welcome & Overview' : 'Start with Platform Overview' }}
@@ -472,11 +472,11 @@ nav::-webkit-scrollbar-thumb:hover {
 }
 
 .prose :deep(a) {
-  @apply text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline;
+  @apply text-info-600 dark:text-info-400 hover:text-info-700 dark:hover:text-info-300 underline;
 }
 
 .prose :deep(code) {
-  @apply bg-gray-100 dark:bg-gray-900 text-sm px-1.5 py-0.5 rounded font-mono text-red-600 dark:text-red-400;
+  @apply bg-gray-100 dark:bg-gray-900 text-sm px-1.5 py-0.5 rounded font-mono text-error-600 dark:text-error-400;
 }
 
 .prose :deep(pre) {

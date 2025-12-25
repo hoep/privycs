@@ -2,7 +2,7 @@
   <div>
     <!-- Loading State -->
     <div v-if="loading" class="flex justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-600"></div>
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
     </div>
 
     <!-- Empty State -->
@@ -20,18 +20,18 @@
         v-for="provider in providers"
         :key="provider.id"
         class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 hover:shadow-md transition-shadow cursor-pointer"
-        :class="{ 'ring-2 ring-orange-500': selectedId === provider.id }"
+        :class="{ 'ring-2 ring-primary-500': selectedId === provider.id }"
         @click="$emit('select', provider)"
       >
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
             <div
               class="w-10 h-10 rounded-lg flex items-center justify-center"
-              :class="provider.is_enabled ? 'bg-orange-100 dark:bg-orange-900' : 'bg-gray-100 dark:bg-gray-700'"
+              :class="provider.is_enabled ? 'bg-primary-100 dark:bg-primary-900' : 'bg-gray-100 dark:bg-gray-700'"
             >
               <ShieldCheckIcon
                 class="w-6 h-6"
-                :class="provider.is_enabled ? 'text-orange-600 dark:text-orange-400' : 'text-gray-400'"
+                :class="provider.is_enabled ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'"
               />
             </div>
             <div>
@@ -47,7 +47,7 @@
             <span
               class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium"
               :class="provider.is_enabled
-                ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+                ? 'bg-success-100 text-success-700 dark:bg-success-900 dark:text-success-300'
                 : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'"
             >
               {{ provider.is_enabled ? 'Enabled' : 'Disabled' }}
@@ -71,14 +71,14 @@
             @click.stop="$emit('toggle', provider)"
             class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded"
             :class="provider.is_enabled
-              ? 'text-red-700 bg-red-100 hover:bg-red-200 dark:bg-red-900 dark:text-red-300'
-              : 'text-green-700 bg-green-100 hover:bg-green-200 dark:bg-green-900 dark:text-green-300'"
+              ? 'text-error-700 bg-error-100 hover:bg-error-200 dark:bg-error-900 dark:text-error-300'
+              : 'text-success-700 bg-success-100 hover:bg-success-200 dark:bg-success-900 dark:text-success-300'"
           >
             {{ provider.is_enabled ? 'Disable' : 'Enable' }}
           </button>
           <button
             @click.stop="$emit('delete', provider)"
-            class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 dark:bg-red-900 dark:text-red-300"
+            class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-error-700 bg-error-100 hover:bg-error-200 dark:bg-error-900 dark:text-error-300"
           >
             <TrashIcon class="w-4 h-4" />
           </button>

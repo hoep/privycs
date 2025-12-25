@@ -4,7 +4,7 @@
     <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center space-x-4">
-          <div class="w-10 h-10 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg flex items-center justify-center">
+          <div class="w-10 h-10 bg-gradient-to-r from-secondary-600 to-indigo-600 rounded-lg flex items-center justify-center">
             <SparklesIcon class="w-6 h-6 text-white" />
           </div>
           <div>
@@ -101,8 +101,8 @@
 
             <!-- Manual -->
             <div v-if="form.selectionStrategy === 'manual'">
-              <div class="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-6 text-center">
-                <HandRaisedIcon class="mx-auto h-12 w-12 text-blue-600 dark:text-blue-400 mb-3" />
+              <div class="rounded-lg bg-info-50 dark:bg-info-900/20 p-6 text-center">
+                <HandRaisedIcon class="mx-auto h-12 w-12 text-info-600 dark:text-info-400 mb-3" />
                 <p class="text-sm text-gray-700 dark:text-gray-300">
                   Manual mode requires no additional configuration. You will manually select providers from the Overlay Providers page.
                 </p>
@@ -111,8 +111,8 @@
 
             <!-- Lowest Latency -->
             <div v-if="form.selectionStrategy === 'lowest_latency'">
-              <div class="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-6 text-center">
-                <BoltIcon class="mx-auto h-12 w-12 text-blue-600 dark:text-blue-400 mb-3" />
+              <div class="rounded-lg bg-info-50 dark:bg-info-900/20 p-6 text-center">
+                <BoltIcon class="mx-auto h-12 w-12 text-info-600 dark:text-info-400 mb-3" />
                 <p class="text-sm text-gray-700 dark:text-gray-300">
                   Lowest Latency mode automatically selects the provider with the best ping time. No additional configuration needed.
                 </p>
@@ -132,8 +132,8 @@
 
             <!-- Round Robin -->
             <div v-if="form.selectionStrategy === 'round_robin'">
-              <div class="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-6 text-center">
-                <ArrowPathIcon class="mx-auto h-12 w-12 text-blue-600 dark:text-blue-400 mb-3" />
+              <div class="rounded-lg bg-info-50 dark:bg-info-900/20 p-6 text-center">
+                <ArrowPathIcon class="mx-auto h-12 w-12 text-info-600 dark:text-info-400 mb-3" />
                 <p class="text-sm text-gray-700 dark:text-gray-300">
                   Round Robin mode cycles through all available providers in sequence. No additional configuration needed.
                 </p>
@@ -142,8 +142,8 @@
 
             <!-- Random -->
             <div v-if="form.selectionStrategy === 'random'">
-              <div class="rounded-lg bg-blue-50 dark:bg-blue-900/20 p-6 text-center">
-                <SparklesIcon class="mx-auto h-12 w-12 text-blue-600 dark:text-blue-400 mb-3" />
+              <div class="rounded-lg bg-info-50 dark:bg-info-900/20 p-6 text-center">
+                <SparklesIcon class="mx-auto h-12 w-12 text-info-600 dark:text-info-400 mb-3" />
                 <p class="text-sm text-gray-700 dark:text-gray-300">
                   Random mode selects a provider randomly each time. No additional configuration needed.
                 </p>
@@ -175,12 +175,12 @@
                 </p>
               </div>
 
-              <div class="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-4">
+              <div class="rounded-lg bg-warning-50 dark:bg-warning-900/20 p-4">
                 <div class="flex">
-                  <InformationCircleIcon class="h-5 w-5 text-amber-400 flex-shrink-0" />
+                  <InformationCircleIcon class="h-5 w-5 text-warning-400 flex-shrink-0" />
                   <div class="ml-3">
-                    <h4 class="text-sm font-medium text-amber-800 dark:text-amber-300">How rotation works</h4>
-                    <p class="mt-1 text-sm text-amber-700 dark:text-amber-400">
+                    <h4 class="text-sm font-medium text-warning-800 dark:text-warning-300">How rotation works</h4>
+                    <p class="mt-1 text-sm text-warning-700 dark:text-warning-400">
                       When rotation is enabled, the system will automatically switch to a new provider at the specified interval based on your selection strategy.
                     </p>
                   </div>
@@ -230,11 +230,11 @@
             </dl>
 
             <!-- Error Display -->
-            <div v-if="error" class="mt-6 rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+            <div v-if="error" class="mt-6 rounded-md bg-error-50 dark:bg-error-900/20 p-4">
               <div class="flex">
-                <ExclamationCircleIcon class="h-5 w-5 text-red-400 flex-shrink-0" />
+                <ExclamationCircleIcon class="h-5 w-5 text-error-400 flex-shrink-0" />
                 <div class="ml-3">
-                  <p class="text-sm text-red-800 dark:text-red-300">{{ error }}</p>
+                  <p class="text-sm text-error-800 dark:text-error-300">{{ error }}</p>
                 </div>
               </div>
             </div>
@@ -267,7 +267,7 @@
             v-else
             @click="completeSetup"
             :disabled="saving"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-success-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span v-if="saving" class="flex items-center">
               <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

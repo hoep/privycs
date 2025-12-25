@@ -14,14 +14,14 @@
             <button
               @click="loadRoutes"
               :disabled="loading"
-              class="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+              class="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50"
             >
               <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
               Refresh
             </button>
             <button
               @click="openAssignModal"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
             >
               <PlusIcon class="h-4 w-4 mr-2" />
               Assign Route
@@ -32,7 +32,7 @@
 
       <!-- Loading State -->
       <div v-if="loading" class="p-12 text-center">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
         <p class="mt-4 text-gray-500 dark:text-gray-400">Loading routes...</p>
       </div>
 
@@ -46,7 +46,7 @@
         <div class="mt-6">
           <button
             @click="openAssignModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700"
           >
             <PlusIcon class="h-4 w-4 mr-2" />
             Assign First Route
@@ -101,7 +101,7 @@
                 </code>
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300">
                   {{ route.interface_name || 'N/A' }}
                 </span>
               </td>
@@ -121,18 +121,18 @@
                   :class="[
                     'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                     route.enabled
-                      ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
+                      ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300'
                       : 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300'
                   ]"
                 >
-                  <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', route.is_active ? 'bg-green-500' : 'bg-gray-400']"></span>
+                  <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', route.is_active ? 'bg-success-500' : 'bg-gray-400']"></span>
                   {{ route.is_active ? 'Active' : 'Inactive' }}
                 </span>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                 <button
                   @click="deleteRoute(route.id)"
-                  class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+                  class="text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300"
                 >
                   <TrashIcon class="h-5 w-5" />
                 </button>
@@ -192,7 +192,7 @@
                       <!-- Route Template Selection -->
                       <div>
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                          Route Template <span class="text-red-500">*</span>
+                          Route Template <span class="text-error-500">*</span>
                         </label>
                         <Listbox v-model="assignForm.route_template_id">
                           <div class="relative">
@@ -253,7 +253,7 @@
                               v-model="assignForm.override_gateway"
                               type="text"
                               placeholder="e.g., 10.8.0.1"
-                              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500"
                             />
                           </div>
 
@@ -268,7 +268,7 @@
                               min="0"
                               max="65535"
                               placeholder="e.g., 100"
-                              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500"
                             />
                           </div>
 
@@ -281,7 +281,7 @@
                               v-model="assignForm.override_interface"
                               type="text"
                               placeholder="e.g., wg0"
-                              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500"
                             />
                           </div>
                         </div>
@@ -299,7 +299,7 @@
                         <button
                           type="submit"
                           :disabled="isSaving || !assignForm.route_template_id"
-                          class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                          class="px-4 py-2 text-sm font-medium text-white bg-info-600 rounded-lg hover:bg-info-700 disabled:opacity-50"
                         >
                           <span v-if="isSaving">Assigning...</span>
                           <span v-else>Assign Route</span>

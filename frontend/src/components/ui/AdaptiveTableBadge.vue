@@ -71,14 +71,14 @@ const badgeConfig = computed(() => {
       label: 'Raw Data',
       color: 'blue',
       icon: CircleStackIcon,
-      bgClass: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800'
+      bgClass: 'bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400 border border-info-200 dark:border-info-800'
     }
   } else {
     return {
       label: 'Aggregated Data',
       color: 'green',
       icon: ChartBarIcon,
-      bgClass: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800'
+      bgClass: 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400 border border-success-200 dark:border-success-800'
     }
   }
 })

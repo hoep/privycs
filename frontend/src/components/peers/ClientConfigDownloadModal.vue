@@ -29,7 +29,7 @@
               <div class="flex items-start justify-between mb-6">
                 <div class="flex items-center space-x-3">
                   <div class="flex-shrink-0">
-                    <div class="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+                    <div class="w-10 h-10 rounded-lg bg-info-600 flex items-center justify-center">
                       <ArrowDownTrayIcon class="w-6 h-6 text-white" />
                     </div>
                   </div>
@@ -52,23 +52,23 @@
 
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
               </div>
 
               <!-- Error State: Private Key Not Available -->
               <div v-else-if="error && error.includes('private key not available')" class="space-y-6">
-                <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md p-4">
+                <div class="bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-md p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
-                      <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                      <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
                       </svg>
                     </div>
                     <div class="ml-3">
-                      <h3 class="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                      <h3 class="text-sm font-medium text-warning-800 dark:text-warning-200">
                         Private Key Not Stored
                       </h3>
-                      <div class="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
+                      <div class="mt-2 text-sm text-warning-700 dark:text-warning-300">
                         <p>This peer was created with a client-generated private key. The server does not store the private key for security reasons.</p>
                       </div>
                     </div>
@@ -93,7 +93,7 @@
                     </p>
                     <button
                       @click="showImportKeyForm = true"
-                      class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-blue-600 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/40"
+                      class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-info-600 bg-info-50 border border-info-200 rounded-md hover:bg-info-100 dark:bg-info-900/20 dark:border-info-800 dark:text-info-400 dark:hover:bg-info-900/40"
                     >
                       Import Private Key
                     </button>
@@ -119,7 +119,7 @@
                         v-model="importPrivateKey"
                         type="text"
                         placeholder="e.g., oC5kRh8Ajqf5CVO9Ua66KaYxol+KxBPYB/H6V6XX3nA="
-                        class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       />
                     </div>
                     <div>
@@ -130,7 +130,7 @@
                         v-model="importPresharedKey"
                         type="text"
                         placeholder="e.g., SDyespGQHXPNirp0SuvKrjtwMO1uiTglQXmgB1DeceI="
-                        class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       />
                     </div>
                     <div class="flex justify-end gap-2">
@@ -143,7 +143,7 @@
                       <button
                         @click="importKey"
                         :disabled="!importPrivateKey || importPrivateKey.length !== 44"
-                        class="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="px-3 py-1.5 text-sm font-medium text-white bg-info-600 rounded-md hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         Import & Save
                       </button>
@@ -153,8 +153,8 @@
               </div>
 
               <!-- Other Errors -->
-              <div v-else-if="error" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-4 mb-6">
-                <p class="text-sm text-red-700 dark:text-red-300">{{ error }}</p>
+              <div v-else-if="error" class="bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 rounded-md p-4 mb-6">
+                <p class="text-sm text-error-700 dark:text-error-300">{{ error }}</p>
               </div>
 
               <!-- Content -->
@@ -171,7 +171,7 @@
                       @click="selectedPlatform = platform.value"
                       :class="[
                         selectedPlatform === platform.value
-                          ? 'bg-blue-600 text-white border-blue-600'
+                          ? 'bg-info-600 text-white border-info-600'
                           : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600',
                         'flex flex-col items-center justify-center p-3 border rounded-lg cursor-pointer transition-all'
                       ]"
@@ -189,7 +189,7 @@
                     <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">
                       Configuration Preview
                     </h4>
-                    <div class="bg-gray-900 rounded-lg p-4 font-mono text-xs text-green-400 h-64 overflow-auto">
+                    <div class="bg-gray-900 rounded-lg p-4 font-mono text-xs text-success-400 h-64 overflow-auto">
                       <pre>{{ configContent }}</pre>
                     </div>
                   </div>
@@ -237,7 +237,7 @@
                   <button
                     @click="downloadConfiguration"
                     type="button"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-md hover:bg-info-700"
                   >
                     <ArrowDownTrayIcon class="-ml-1 mr-2 h-5 w-5" />
                     Download .conf
@@ -245,7 +245,7 @@
                   <button
                     @click="deleteKeys"
                     type="button"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-white dark:bg-gray-700 border border-red-300 dark:border-red-600 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-error-600 dark:text-error-400 bg-white dark:bg-gray-700 border border-error-300 dark:border-error-600 rounded-md hover:bg-error-50 dark:hover:bg-error-900/20"
                     title="Delete imported private and preshared keys"
                   >
                     <TrashIcon class="-ml-1 mr-2 h-5 w-5" />
@@ -288,8 +288,8 @@
           >
             <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
               <div class="flex items-center gap-4">
-                <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
-                  <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" />
+                <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/20">
+                  <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
                 </div>
                 <div class="flex-1">
                   <DialogTitle as="h3" class="text-lg font-medium leading-6 text-gray-900 dark:text-white">
@@ -309,14 +309,14 @@
               <div class="mt-6 flex gap-3 justify-end">
                 <button
                   type="button"
-                  class="inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  class="inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                   @click="showDeleteConfirmDialog = false"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  class="inline-flex justify-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
+                  class="inline-flex justify-center rounded-md border border-transparent bg-error-600 px-4 py-2 text-sm font-medium text-white hover:bg-error-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-500 focus-visible:ring-offset-2"
                   @click="confirmDeleteKeys"
                 >
                   Delete Keys
@@ -492,15 +492,15 @@ const platformInstructions = computed(() => {
     linux: `
 <h3 class="font-bold mb-2">Linux Setup</h3>
 <h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
-<pre class="bg-gray-800 text-green-400 p-2 rounded text-xs overflow-x-auto my-2">sudo apt install wireguard  # Ubuntu/Debian
+<pre class="bg-gray-800 text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo apt install wireguard  # Ubuntu/Debian
 sudo dnf install wireguard-tools  # Fedora/RHEL</pre>
 
 <h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
-<pre class="bg-gray-800 text-green-400 p-2 rounded text-xs overflow-x-auto my-2">sudo cp client.conf /etc/wireguard/wg0.conf
+<pre class="bg-gray-800 text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo cp client.conf /etc/wireguard/wg0.conf
 sudo chmod 600 /etc/wireguard/wg0.conf</pre>
 
 <h4 class="font-semibold mt-3 mb-1">3. Start VPN</h4>
-<pre class="bg-gray-800 text-green-400 p-2 rounded text-xs overflow-x-auto my-2">sudo wg-quick up wg0
+<pre class="bg-gray-800 text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo wg-quick up wg0
 sudo systemctl enable wg-quick@wg0  # Start on boot</pre>
 `,
     windows: `

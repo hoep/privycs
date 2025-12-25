@@ -46,7 +46,7 @@
           </div>
           <button
             @click="removeCountry(index)"
-            class="inline-flex items-center rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-500 transition-colors"
+            class="inline-flex items-center rounded-md bg-error-600 px-2 py-1 text-xs font-semibold text-white hover:bg-error-500 transition-colors"
           >
             <XMarkIcon class="h-4 w-4" />
           </button>

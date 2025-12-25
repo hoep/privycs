@@ -160,6 +160,10 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useChartTheme } from '@/composables/useChartTheme'
+
+// Use chart theme composable for dynamic theme support
+const { themeColors } = useChartTheme()
 
 // Props
 interface Props {
@@ -193,15 +197,15 @@ const outerRadius = 85
 const innerRadius = 65
 const ringWidth = 12
 
-// Color schemes
+// Color schemes - use theme colors with maximum distinction
 const colors = computed(() => ({
   upload: {
-    start: props.isDark ? '#F59E0B' : '#FBBF24', // Orange/Amber
-    end: props.isDark ? '#DC2626' : '#EF4444'    // Red
+    start: themeColors.value[3] || themeColors.value[2],  // Fourth theme color
+    end: (themeColors.value[3] || themeColors.value[2]) + 'CC'  // Slightly transparent
   },
   download: {
-    start: props.isDark ? '#3B82F6' : '#60A5FA', // Blue
-    end: props.isDark ? '#1D4ED8' : '#2563EB'    // Darker Blue
+    start: themeColors.value[0],  // First theme color
+    end: themeColors.value[0] + 'CC'  // Slightly transparent
   }
 }))
 

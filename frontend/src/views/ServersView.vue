@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <ServerIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -21,7 +21,7 @@
           </div>
           <div class="flex items-center space-x-3">
             <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
-              <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
           </div>
@@ -36,10 +36,10 @@
               @click="activeTab = tab.id"
               :class="[
                 activeTab === tab.id
-                  ? 'text-purple-600 dark:text-purple-400 font-semibold'
+                  ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-purple-50 dark:bg-purple-900/20'
+                activeTab === tab.id && 'bg-secondary-50 dark:bg-secondary-900/20'
               ]"
             >
               <component :is="tab.icon" class="h-4 w-4" />
@@ -61,7 +61,7 @@
         >
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-info-500 to-info-600 text-white">
                 <ServerIcon class="h-5 w-5" />
               </div>
               <div>
@@ -82,19 +82,19 @@
           <!-- Health Status Breakdown -->
           <div v-if="servers.length > 0" class="grid grid-cols-2 gap-1 mt-1">
             <!-- Healthy -->
-            <div class="flex items-center space-x-2 p-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
-              <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+            <div class="flex items-center space-x-2 p-2 bg-success-50 dark:bg-success-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-success-500 rounded-full"></div>
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-medium text-green-700 dark:text-green-300">Healthy</p>
-                <p class="text-sm font-bold text-green-900 dark:text-green-100">{{ healthyServers }}</p>
+                <p class="text-xs font-medium text-success-700 dark:text-success-300">Healthy</p>
+                <p class="text-sm font-bold text-success-900 dark:text-success-100">{{ healthyServers }}</p>
               </div>
             </div>
             <!-- Degraded/Unhealthy -->
-            <div class="flex items-center space-x-2 p-2 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
-              <div class="w-2 h-2 bg-amber-500 rounded-full"></div>
+            <div class="flex items-center space-x-2 p-2 bg-warning-50 dark:bg-warning-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-medium text-amber-700 dark:text-amber-300">Degraded</p>
-                <p class="text-sm font-bold text-amber-900 dark:text-amber-100">{{ degradedServers }}</p>
+                <p class="text-xs font-medium text-warning-700 dark:text-warning-300">Degraded</p>
+                <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ degradedServers }}</p>
               </div>
             </div>
           </div>
@@ -102,21 +102,21 @@
           <div v-if="healthRankingData.length > 0" class="flex items-center justify-between mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
             <!-- Latency -->
             <div class="flex items-center space-x-1.5" :title="'Average gateway latency across all agents'">
-              <BoltIcon class="h-4 w-4 text-emerald-500" />
+              <BoltIcon class="h-4 w-4 text-success-500" />
               <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
                 {{ healthMetricsAvg.latency !== null ? healthMetricsAvg.latency.toFixed(1) + 'ms' : '--' }}
               </span>
             </div>
             <!-- CPU -->
             <div class="flex items-center space-x-1.5" :title="'Average CPU usage across all agents'">
-              <CpuChipIcon class="h-4 w-4 text-blue-500" />
+              <CpuChipIcon class="h-4 w-4 text-info-500" />
               <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
                 {{ healthMetricsAvg.cpu !== null ? healthMetricsAvg.cpu.toFixed(0) + '%' : '--' }}
               </span>
             </div>
             <!-- Memory -->
             <div class="flex items-center space-x-1.5" :title="'Average memory usage across all agents'">
-              <CircleStackIcon class="h-4 w-4 text-purple-500" />
+              <CircleStackIcon class="h-4 w-4 text-secondary-500" />
               <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
                 {{ healthMetricsAvg.memory !== null ? healthMetricsAvg.memory.toFixed(0) + '%' : '--' }}
               </span>
@@ -127,7 +127,7 @@
         <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-secondary-500 to-secondary-600 text-white">
                 <SignalIcon class="h-5 w-5" />
               </div>
               <div>
@@ -142,7 +142,7 @@
             <div class="text-right">
               <p class="text-2xl font-bold text-gray-900 dark:text-white">
                 <span v-if="agentLoading && !hasAgentData" class="text-gray-400">...</span>
-                <span v-else-if="agentError" class="text-red-500">!</span>
+                <span v-else-if="agentError" class="text-error-500">!</span>
                 <span v-else>{{ vpnEndpoints }}</span>
               </p>
             </div>
@@ -150,19 +150,19 @@
           <!-- WireGuard/OpenVPN breakdown -->
           <div v-if="vpnBreakdown.total > 0 && !agentLoading" class="grid grid-cols-2 gap-1 mt-1">
             <!-- WireGuard -->
-            <div class="flex items-center space-x-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-              <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
+            <div class="flex items-center space-x-2 p-2 bg-info-50 dark:bg-info-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-info-500 rounded-full"></div>
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-medium text-blue-700 dark:text-blue-300">WireGuard</p>
-                <p class="text-sm font-bold text-blue-900 dark:text-blue-100">{{ vpnBreakdown.wireguard }}</p>
+                <p class="text-xs font-medium text-info-700 dark:text-info-300">WireGuard</p>
+                <p class="text-sm font-bold text-info-900 dark:text-info-100">{{ vpnBreakdown.wireguard }}</p>
               </div>
             </div>
             <!-- OpenVPN -->
-            <div class="flex items-center space-x-2 p-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
-              <div class="w-2 h-2 bg-emerald-500 rounded-full"></div>
+            <div class="flex items-center space-x-2 p-2 bg-success-50 dark:bg-success-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-success-500 rounded-full"></div>
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">OpenVPN</p>
-                <p class="text-sm font-bold text-emerald-900 dark:text-emerald-100">{{ vpnBreakdown.openvpn }}</p>
+                <p class="text-xs font-medium text-success-700 dark:text-success-300">OpenVPN</p>
+                <p class="text-sm font-bold text-success-900 dark:text-success-100">{{ vpnBreakdown.openvpn }}</p>
               </div>
             </div>
           </div>
@@ -170,7 +170,7 @@
           <div class="flex items-center justify-between group/tooltip relative mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
             <!-- Users Section: connected/total -->
             <div class="flex items-center space-x-2">
-              <UsersIcon class="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <UsersIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
               <span class="text-lg font-bold text-gray-900 dark:text-white">
                 {{ vpnProviderStats.users }}<span class="text-gray-400 dark:text-gray-500">/{{ vpnProviderStats.totalUsers }}</span>
               </span>
@@ -178,9 +178,9 @@
 
             <!-- Exit Points Section: connected/healthy/total -->
             <div class="flex items-center space-x-2">
-              <GlobeAltIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+              <GlobeAltIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
               <span class="text-lg font-bold text-gray-900 dark:text-white">
-                {{ vpnProviderStats.connected }}/<span class="text-green-600 dark:text-green-400">{{ vpnProviderStats.healthy }}</span><span class="text-gray-400 dark:text-gray-500">/{{ vpnProviderStats.total }}</span>
+                {{ vpnProviderStats.connected }}/<span class="text-success-600 dark:text-success-400">{{ vpnProviderStats.healthy }}</span><span class="text-gray-400 dark:text-gray-500">/{{ vpnProviderStats.total }}</span>
               </span>
               <QuestionMarkCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-help" />
             </div>
@@ -203,7 +203,7 @@
                 </div>
                 <div class="flex justify-between">
                   <span class="text-gray-300">Exit Points healthy:</span>
-                  <span class="font-semibold text-green-400">{{ vpnProviderStats.healthy }}</span>
+                  <span class="font-semibold text-success-400">{{ vpnProviderStats.healthy }}</span>
                 </div>
                 <div class="flex justify-between">
                   <span class="text-gray-300">Exit Points total:</span>
@@ -219,7 +219,7 @@
         <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-emerald-500 to-emerald-600 text-white">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-success-500 to-success-600 text-white">
                 <UsersIcon class="h-5 w-5" />
               </div>
               <div>
@@ -250,7 +250,7 @@
         <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-amber-500 to-amber-600 text-white">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-warning-500 to-warning-600 text-white">
                 <ChartBarIcon class="h-5 w-5" />
               </div>
               <div>
@@ -292,15 +292,15 @@
             class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
           >
             <!-- Animated background gradient -->
-            <div class="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-purple-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <div class="absolute inset-0 bg-gradient-to-br from-info-500/10 to-secondary-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
-                <div class="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-xl group-hover:bg-blue-200 dark:group-hover:bg-blue-800/40 transition-colors">
-                  <PlusIcon class="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                <div class="p-3 bg-info-100 dark:bg-info-900/30 rounded-xl group-hover:bg-info-200 dark:group-hover:bg-info-800/40 transition-colors">
+                  <PlusIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-info-600 dark:group-hover:text-info-400 transition-colors">
                     Deploy New Site
                   </h4>
                   <p class="text-sm text-gray-600 dark:text-gray-400">
@@ -312,15 +312,15 @@
           </router-link>
 
           <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
-            <div class="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-indigo-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <div class="absolute inset-0 bg-gradient-to-br from-secondary-500/10 to-secondary-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
-                <div class="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-xl group-hover:bg-purple-200 dark:group-hover:bg-purple-800/40 transition-colors">
-                  <Cog6ToothIcon class="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                <div class="p-3 bg-secondary-100 dark:bg-secondary-900/30 rounded-xl group-hover:bg-secondary-200 dark:group-hover:bg-secondary-800/40 transition-colors">
+                  <Cog6ToothIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
+                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-secondary-600 dark:group-hover:text-secondary-400 transition-colors">
                     Site Settings
                   </h4>
                   <p class="text-sm text-gray-600 dark:text-gray-400">
@@ -332,15 +332,15 @@
           </button>
 
           <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
-            <div class="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-teal-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <div class="absolute inset-0 bg-gradient-to-br from-success-500/10 to-success-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
-                <div class="p-3 bg-emerald-100 dark:bg-emerald-900/30 rounded-xl group-hover:bg-emerald-200 dark:group-hover:bg-emerald-800/40 transition-colors">
-                  <ChartBarIcon class="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+                <div class="p-3 bg-success-100 dark:bg-success-900/30 rounded-xl group-hover:bg-success-200 dark:group-hover:bg-success-800/40 transition-colors">
+                  <ChartBarIcon class="h-6 w-6 text-success-600 dark:text-success-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors">
                     View Analytics
                   </h4>
                   <p class="text-sm text-gray-600 dark:text-gray-400">
@@ -352,15 +352,15 @@
           </button>
 
           <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
-            <div class="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-orange-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <div class="absolute inset-0 bg-gradient-to-br from-warning-500/10 to-warning-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
-                <div class="p-3 bg-amber-100 dark:bg-amber-900/30 rounded-xl group-hover:bg-amber-200 dark:group-hover:bg-amber-800/40 transition-colors">
-                  <DocumentIcon class="h-6 w-6 text-amber-600 dark:text-amber-400" />
+                <div class="p-3 bg-warning-100 dark:bg-warning-900/30 rounded-xl group-hover:bg-warning-200 dark:group-hover:bg-warning-800/40 transition-colors">
+                  <DocumentIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-warning-600 dark:group-hover:text-warning-400 transition-colors">
                     Export Logs
                   </h4>
                   <p class="text-sm text-gray-600 dark:text-gray-400">
@@ -383,7 +383,7 @@
             <p class="mt-2 text-gray-500 dark:text-gray-400">Start by deploying your first VPN site agent.</p>
             <router-link
               to="/sites/add"
-              class="mt-6 inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+              class="mt-6 inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 transition-colors"
             >
               <PlusIcon class="-ml-1 mr-2 h-5 w-5" />
               Deploy Site
@@ -404,12 +404,12 @@
                     <div
                       :class="[
                         'w-4 h-4 rounded-full border-2 border-white dark:border-gray-800',
-                        server.status === 'online' ? 'bg-emerald-500' : 'bg-red-500'
+                        server.status === 'online' ? 'bg-success-500' : 'bg-error-500'
                       ]"
                     ></div>
                     <div
                       v-if="server.status === 'online'"
-                      class="absolute inset-0 w-4 h-4 rounded-full bg-emerald-500 animate-ping opacity-75"
+                      class="absolute inset-0 w-4 h-4 rounded-full bg-success-500 animate-ping opacity-75"
                     ></div>
                   </div>
 
@@ -422,8 +422,8 @@
                         :class="[
                           'h-5 w-5',
                           server.is_system_agent
-                            ? 'text-purple-600 dark:text-purple-400'
-                            : 'text-blue-600 dark:text-blue-400'
+                            ? 'text-secondary-600 dark:text-secondary-400'
+                            : 'text-info-600 dark:text-info-400'
                         ]"
                       />
                       <h4 class="text-lg font-semibold text-gray-900 dark:text-white">
@@ -432,7 +432,7 @@
                       <!-- System Agent "Local" Badge -->
                       <span
                         v-if="server.is_system_agent"
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-200"
                       >
                         Local
                       </span>
@@ -441,8 +441,8 @@
                         :class="[
                           'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                           server.status === 'online'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
-                            : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                            ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
+                            : 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
                         ]"
                       >
                         {{ server.status }}
@@ -457,8 +457,8 @@
                         <div
                           :class="[
                             'w-2 h-2 rounded-full',
-                            server.health.health_percentage === 100 ? 'bg-green-500' :
-                            server.health.health_percentage >= 80 ? 'bg-yellow-500' : 'bg-red-500'
+                            server.health.health_percentage === 100 ? 'bg-success-500' :
+                            server.health.health_percentage >= 80 ? 'bg-warning-500' : 'bg-error-500'
                           ]"
                         ></div>
                         <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
@@ -519,12 +519,12 @@
                   <div class="flex space-x-2">
                     <button
                       @click="openConfigModal(server.id)"
-                      class="p-2 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
+                      class="p-2 text-gray-400 hover:text-info-600 dark:hover:text-info-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
                       title="Configure Agent"
                     >
                       <Cog6ToothIcon class="h-5 w-5" />
                     </button>
-                    <button class="p-2 text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
+                    <button class="p-2 text-gray-400 hover:text-success-600 dark:hover:text-success-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
                       <ChartBarIcon class="h-5 w-5" />
                     </button>
                   </div>

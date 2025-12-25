@@ -9,6 +9,10 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { apiRequest } from '@/config/api'
+import { useChartTheme } from '@/composables/useChartTheme'
+
+// Use chart theme composable for dynamic theme support
+const { themeColors } = useChartTheme()
 
 // Props
 const props = defineProps({
@@ -62,10 +66,10 @@ const isLoading = ref(true)
 const error = ref(null)
 const refreshTimer = ref(null)
 
-// Color scheme - keep existing colors from AreaLineChart
+// Color scheme - use theme colors with maximum distinction for 2-series chart
 const colors = computed(() => ({
-  tx: props.isDark ? '#F59E0B' : '#EF4444',  // Orange/Red for TX (upload)
-  rx: props.isDark ? '#3B82F6' : '#2563EB'   // Blue for RX (download)
+  tx: themeColors.value[3] || themeColors.value[2],  // Fourth theme color for TX (upload)
+  rx: themeColors.value[0]                            // First theme color for RX (download)
 }))
 
 // Data processing

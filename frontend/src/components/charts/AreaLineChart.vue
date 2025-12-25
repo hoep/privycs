@@ -3,7 +3,7 @@
   <div class="">
       <!-- Header -->
       <div class="flex items-center justify-end mb-1">
-        <div v-if="isLoading" class="w-3 h-3 border border-gray-300 border-t-blue-500 rounded-full animate-spin"></div>
+        <div v-if="isLoading" class="w-3 h-3 border border-gray-300 border-t-primary-500 rounded-full animate-spin"></div>
       </div>
 
       <!-- Subtitle showing current rates -->
@@ -18,7 +18,7 @@
       <!-- Chart Container -->
       <div class="relative h-32 overflow-visible">
         <!-- Error State -->
-        <div v-if="error" class="flex items-center justify-center h-full text-red-500 text-xs">
+        <div v-if="error" class="flex items-center justify-center h-full text-error-500 text-xs">
           {{ error }}
         </div>
 
@@ -138,6 +138,10 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
+import { useChartTheme } from '@/composables/useChartTheme'
+
+// Use chart theme composable for dynamic theme support
+const { themeColors } = useChartTheme()
 
 // Props
 const props = defineProps({
@@ -204,13 +208,13 @@ const chartWidth = computed(() => 300)  // Fixed width for subcard
 const chartHeight = computed(() => 192)  // Fixed height (h-48 = 192px)
 const padding = 0
 
-// Color scheme
+// Color scheme - use theme colors with maximum distinction for 2-series chart
 const colors = computed(() => ({
   tx: {
-    main: props.isDark ? '#F59E0B' : '#EF4444'  // Orange/Red for TX (upload)
+    main: themeColors.value[3] || themeColors.value[2]  // Fourth theme color for TX (upload)
   },
   rx: {
-    main: props.isDark ? '#3B82F6' : '#2563EB'  // Blue for RX (download)
+    main: themeColors.value[0]  // First theme color for RX (download)
   }
 }))
 

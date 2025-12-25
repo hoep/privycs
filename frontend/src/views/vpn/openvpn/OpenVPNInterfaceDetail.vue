@@ -14,7 +14,7 @@
               </svg>
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -38,7 +38,7 @@
                 v-if="interface_data.status !== 'active'"
                 @click="startInterface"
                 :disabled="loading"
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-50"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white hover:bg-success-500 disabled:opacity-50"
               >
                 <PlayIcon class="h-4 w-4" />
                 Start
@@ -47,7 +47,7 @@
                 v-if="interface_data.status === 'active'"
                 @click="stopInterface"
                 :disabled="loading"
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white hover:bg-error-500 disabled:opacity-50"
               >
                 <StopIcon class="h-4 w-4" />
                 Stop
@@ -55,7 +55,7 @@
               <button
                 @click="restartInterface"
                 :disabled="loading"
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-yellow-600 px-3 py-2 text-sm font-semibold text-white hover:bg-yellow-500 disabled:opacity-50"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-warning-600 px-3 py-2 text-sm font-semibold text-white hover:bg-warning-500 disabled:opacity-50"
               >
                 <ArrowPathIcon class="h-4 w-4" />
                 Restart
@@ -63,7 +63,7 @@
               <button
                 @click="reloadInterface"
                 :disabled="loading"
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white hover:bg-info-500 disabled:opacity-50"
               >
                 <ArrowPathIcon class="h-4 w-4" />
                 Reload
@@ -75,13 +75,13 @@
     </div>
 
     <div v-if="loadingInterface" class="max-w-7xl mx-auto px-6 py-12 text-center">
-      <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-indigo-600 border-r-transparent"></div>
+      <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
       <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading interface details...</p>
     </div>
 
     <div v-else-if="!interface_data" class="max-w-7xl mx-auto px-6 py-12 text-center">
-      <p class="text-red-600 dark:text-red-400">Interface not found</p>
-      <router-link to="/vpn/openvpn/interfaces" class="mt-4 inline-block text-indigo-600">
+      <p class="text-error-600 dark:text-error-400">Interface not found</p>
+      <router-link to="/vpn/openvpn/interfaces" class="mt-4 inline-block text-primary-600">
         Back to Interfaces
       </router-link>
     </div>
@@ -95,8 +95,8 @@
               <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Clients</p>
               <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ interface_data.client_count || 0 }}</p>
             </div>
-            <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+            <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+              <UsersIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
             </div>
           </div>
         </div>
@@ -105,10 +105,10 @@
           <div class="flex items-center justify-between">
             <div>
               <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Connected</p>
-              <p class="mt-2 text-3xl font-bold text-green-600 dark:text-green-400">{{ interface_data.connected_clients || 0 }}</p>
+              <p class="mt-2 text-3xl font-bold text-success-600 dark:text-success-400">{{ interface_data.connected_clients || 0 }}</p>
             </div>
-            <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+              <svg class="h-7 w-7 text-success-600 dark:text-success-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
@@ -121,8 +121,8 @@
               <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Listen Port</p>
               <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ interface_data.listen_port }}</p>
             </div>
-            <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z" />
               </svg>
             </div>
@@ -135,8 +135,8 @@
               <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Protocol</p>
               <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ interface_data.protocol?.toUpperCase() }}</p>
             </div>
-            <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+              <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
               </svg>
             </div>
@@ -152,7 +152,7 @@
               @click="activeTab = 'overview'"
               :class="[
                 activeTab === 'overview'
-                  ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                  ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                   : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
@@ -163,7 +163,7 @@
               @click="activeTab = 'clients'"
               :class="[
                 activeTab === 'clients'
-                  ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                  ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                   : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
@@ -177,7 +177,7 @@
               @click="activeTab = 'configuration'"
               :class="[
                 activeTab === 'configuration'
-                  ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                  ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                   : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
@@ -250,7 +250,7 @@
               <h3 class="text-lg font-medium text-gray-900 dark:text-white">Interface Clients</h3>
               <button
                 @click="showCreateClientModal = true"
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
               >
                 <PlusIcon class="-ml-0.5 h-5 w-5" />
                 Add Client
@@ -277,19 +277,19 @@
                       {{ client.assigned_ip || client.virtual_address || '-' }}
                     </td>
                     <td class="px-3 py-4 whitespace-nowrap">
-                      <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-md bg-red-50 dark:bg-red-900/30 px-2 py-1 text-xs font-medium text-red-700 dark:text-red-300">
+                      <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-md bg-error-50 dark:bg-error-900/30 px-2 py-1 text-xs font-medium text-error-700 dark:text-error-300">
                         Revoked
                       </span>
-                      <span v-else class="inline-flex items-center rounded-md bg-green-50 dark:bg-green-900/30 px-2 py-1 text-xs font-medium text-green-700 dark:text-green-300">
+                      <span v-else class="inline-flex items-center rounded-md bg-success-50 dark:bg-success-900/30 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300">
                         Valid
                       </span>
                     </td>
                     <td class="px-3 py-4 whitespace-nowrap">
                       <span v-if="client.is_connected" class="inline-flex items-center gap-x-1.5">
-                        <div class="flex-none rounded-full bg-green-500/20 p-1">
-                          <div class="h-1.5 w-1.5 rounded-full bg-green-500"></div>
+                        <div class="flex-none rounded-full bg-success-500/20 p-1">
+                          <div class="h-1.5 w-1.5 rounded-full bg-success-500"></div>
                         </div>
-                        <p class="text-xs text-green-700 dark:text-green-400">Connected</p>
+                        <p class="text-xs text-success-700 dark:text-success-400">Connected</p>
                       </span>
                       <span v-else class="inline-flex items-center gap-x-1.5">
                         <div class="flex-none rounded-full bg-gray-500/20 p-1">
@@ -299,7 +299,7 @@
                       </span>
                     </td>
                     <td class="px-3 py-4 whitespace-nowrap text-right text-sm">
-                      <router-link :to="`/vpn/openvpn/clients/${client.id}`" class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400">
+                      <router-link :to="`/vpn/openvpn/clients/${client.id}`" class="text-primary-600 hover:text-primary-900 dark:text-primary-400">
                         View
                       </router-link>
                     </td>
@@ -330,7 +330,7 @@
               <div>
                 <h3 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Push DNS</h3>
                 <div v-if="interface.push_dns && interface.push_dns.length > 0" class="flex flex-wrap gap-2">
-                  <span v-for="(dns, idx) in interface.push_dns" :key="idx" class="inline-flex items-center rounded-md bg-blue-100 dark:bg-blue-900/30 px-2 py-1 text-xs font-medium text-blue-600 dark:text-blue-300">
+                  <span v-for="(dns, idx) in interface.push_dns" :key="idx" class="inline-flex items-center rounded-md bg-info-100 dark:bg-info-900/30 px-2 py-1 text-xs font-medium text-info-600 dark:text-info-300">
                     {{ dns }}
                   </span>
                 </div>
@@ -372,7 +372,7 @@
                   type="text"
                   required
                   placeholder="client-01"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
                 />
               </div>
 
@@ -383,7 +383,7 @@
                 </label>
                 <select
                   v-model="clientFormData.client_type"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
                 >
                   <option value="client">Standard Client</option>
                   <option value="server">Server-to-Server</option>
@@ -412,7 +412,7 @@
                   v-model="clientFormData.user_id"
                   type="text"
                   placeholder="user123"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
                 />
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Link client to user account</p>
               </div>
@@ -427,7 +427,7 @@
                   type="text"
                   placeholder="10.8.0.100"
                   pattern="^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
                 />
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Leave empty for dynamic IP</p>
               </div>
@@ -443,7 +443,7 @@
                   min="1"
                   max="3650"
                   required
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
                 />
               </div>
 
@@ -454,7 +454,7 @@
                 </label>
                 <select
                   v-model.number="clientFormData.key_size"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
                 >
                   <option :value="2048">2048 bit</option>
                   <option :value="3072">3072 bit</option>
@@ -477,7 +477,7 @@
           <button
             @click="submitCreateClient"
             :disabled="creatingClient"
-            class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-500 disabled:opacity-50"
+            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50"
           >
             {{ creatingClient ? 'Creating...' : 'Create Client' }}
           </button>

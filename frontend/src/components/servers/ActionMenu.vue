@@ -1,6 +1,6 @@
 <template>
   <Menu as="div" class="relative inline-block text-left">
-    <MenuButton class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors">
+    <MenuButton class="inline-flex items-center px-4 py-2 border border-border-primary rounded-lg text-sm font-medium text-text-primary bg-surface-primary hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors">
       Actions
       <ChevronDownIcon class="ml-2 h-4 w-4" />
     </MenuButton>
@@ -13,17 +13,17 @@
       leave-from-class="transform opacity-100 scale-100"
       leave-to-class="transform opacity-0 scale-95"
     >
-      <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+      <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface-primary shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
         <div class="py-1">
           <MenuItem v-slot="{ active }">
             <button
               @click="$router.push(`/servers/${serverId}/config`)"
               :class="[
-                active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-200',
+                active ? 'bg-surface-secondary text-text-primary' : 'text-text-primary',
                 'group flex items-center px-4 py-2 text-sm w-full'
               ]"
             >
-              <Cog6ToothIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" />
+              <Cog6ToothIcon class="mr-3 h-5 w-5 text-text-secondary group-hover:text-text-primary" />
               Configure Server
             </button>
           </MenuItem>
@@ -32,11 +32,11 @@
             <button
               @click="restartServer"
               :class="[
-                active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-200',
+                active ? 'bg-surface-secondary text-text-primary' : 'text-text-primary',
                 'group flex items-center px-4 py-2 text-sm w-full'
               ]"
             >
-              <ArrowPathIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" />
+              <ArrowPathIcon class="mr-3 h-5 w-5 text-text-secondary group-hover:text-text-primary" />
               Restart Services
             </button>
           </MenuItem>
@@ -45,11 +45,11 @@
             <button
               @click="viewLogs"
               :class="[
-                active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-200',
+                active ? 'bg-surface-secondary text-text-primary' : 'text-text-primary',
                 'group flex items-center px-4 py-2 text-sm w-full'
               ]"
             >
-              <DocumentTextIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" />
+              <DocumentTextIcon class="mr-3 h-5 w-5 text-text-secondary group-hover:text-text-primary" />
               View Logs
             </button>
           </MenuItem>
@@ -58,22 +58,22 @@
             <button
               @click="exportConfig"
               :class="[
-                active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-200',
+                active ? 'bg-surface-secondary text-text-primary' : 'text-text-primary',
                 'group flex items-center px-4 py-2 text-sm w-full'
               ]"
             >
-              <ArrowDownTrayIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" />
+              <ArrowDownTrayIcon class="mr-3 h-5 w-5 text-text-secondary group-hover:text-text-primary" />
               Export Config
             </button>
           </MenuItem>
 
-          <div class="border-t border-gray-100 dark:border-gray-700"></div>
+          <div class="border-t border-border-primary"></div>
 
           <MenuItem v-slot="{ active }">
             <button
               @click="deleteServer"
               :class="[
-                active ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' : 'text-red-600 dark:text-red-400',
+                active ? 'bg-error-50 dark:bg-error-900/20 text-error-700 dark:text-error-400' : 'text-error-600 dark:text-error-400',
                 'group flex items-center px-4 py-2 text-sm w-full'
               ]"
             >

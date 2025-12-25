@@ -48,7 +48,7 @@
               maxlength="6"
               placeholder="123456"
               class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-center text-lg tracking-widest"
-              :class="{ 'border-red-300 focus:ring-red-500 focus:border-red-500': error }"
+              :class="{ 'border-error-300 focus:ring-error-500 focus:border-error-500': error }"
               @input="handleTOTPInput"
               @keyup.enter="handleSubmit"
             />
@@ -73,7 +73,7 @@
               type="text"
               placeholder="12345678"
               class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-center text-lg tracking-widest"
-              :class="{ 'border-red-300 focus:ring-red-500 focus:border-red-500': error }"
+              :class="{ 'border-error-300 focus:ring-error-500 focus:border-error-500': error }"
               @keyup.enter="handleSubmit"
             />
           </div>
@@ -113,11 +113,11 @@
 
       <!-- Error Message -->
       <div v-if="error" class="mb-4">
-        <div class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+        <div class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
           <div class="flex">
-            <ExclamationTriangleIcon class="h-5 w-5 text-red-400" />
+            <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
             <div class="ml-3">
-              <p class="text-sm text-red-800 dark:text-red-200">{{ error }}</p>
+              <p class="text-sm text-error-800 dark:text-error-200">{{ error }}</p>
             </div>
           </div>
         </div>

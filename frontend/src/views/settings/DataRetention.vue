@@ -19,9 +19,9 @@
               :disabled="togglingAggregation"
               :class="[
                 aggregationConfig.enabled
-                  ? 'bg-blue-600 hover:bg-blue-700'
+                  ? 'bg-info-600 hover:bg-info-700'
                   : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500',
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
               ]"
             >
               <span
@@ -43,7 +43,7 @@
           </button>
           <button
             @click="showAggregateModal = true"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700"
           >
             <PlayIcon class="h-5 w-5 mr-2" />
             Trigger Aggregation
@@ -82,7 +82,7 @@
           <div class="p-5">
             <div class="flex items-center">
               <div class="flex-shrink-0">
-                <ChartBarIcon class="h-6 w-6 text-blue-400" />
+                <ChartBarIcon class="h-6 w-6 text-info-400" />
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
@@ -103,14 +103,14 @@
           <div class="p-5">
             <div class="flex items-center">
               <div class="flex-shrink-0">
-                <ArrowTrendingDownIcon class="h-6 w-6 text-green-400" />
+                <ArrowTrendingDownIcon class="h-6 w-6 text-success-400" />
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
                   <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
                     Storage Saved
                   </dt>
-                  <dd class="text-lg font-semibold text-green-600 dark:text-green-400">
+                  <dd class="text-lg font-semibold text-success-600 dark:text-success-400">
                     {{ formatBytes(storageStatus?.saved_bytes || 0) }}
                   </dd>
                 </dl>
@@ -124,14 +124,14 @@
           <div class="p-5">
             <div class="flex items-center">
               <div class="flex-shrink-0">
-                <SparklesIcon class="h-6 w-6 text-purple-400" />
+                <SparklesIcon class="h-6 w-6 text-secondary-400" />
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
                   <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
                     Savings
                   </dt>
-                  <dd class="text-lg font-semibold text-purple-600 dark:text-purple-400">
+                  <dd class="text-lg font-semibold text-secondary-600 dark:text-secondary-400">
                     {{ (storageStatus?.savings_percent || 0).toFixed(1) }}%
                   </dd>
                 </dl>
@@ -159,13 +159,13 @@
                           :class="getPresetClass(activeConfig.preset)">
                       {{ getPresetLabel(activeConfig.preset) }}
                     </span>
-                    <span v-if="activeConfig.enabled" class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                    <span v-if="activeConfig.enabled" class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200">
                       Active
                     </span>
                   </div>
                   <button
                     @click="showConfigModal = true"
-                    class="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-500 font-medium"
+                    class="text-sm text-info-600 dark:text-info-400 hover:text-info-500 font-medium"
                   >
                     Change Policy
                   </button>
@@ -217,7 +217,7 @@
                     <div class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Event Logs Retention (Non-Aggregated)
                     </div>
-                    <div class="border border-purple-200 dark:border-purple-700 rounded-lg p-4 bg-purple-50/30 dark:bg-purple-900/10">
+                    <div class="border border-secondary-200 dark:border-secondary-700 rounded-lg p-4 bg-secondary-50/30 dark:bg-secondary-900/10">
                       <div class="flex items-center justify-between">
                         <div>
                           <div class="text-sm text-gray-500 dark:text-gray-400">Security Alerts & Events</div>
@@ -225,7 +225,7 @@
                             Suricata, CrowdSec, Health Status
                           </div>
                         </div>
-                        <div class="text-2xl font-semibold text-purple-900 dark:text-purple-100">
+                        <div class="text-2xl font-semibold text-secondary-900 dark:text-secondary-100">
                           {{ activeConfig.non_aggregated_retention_days || 730 }}d
                         </div>
                       </div>
@@ -247,7 +247,7 @@
                 </p>
                 <button
                   @click="showConfigModal = true"
-                  class="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
+                  class="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700"
                 >
                   Configure Policy
                 </button>
@@ -266,14 +266,14 @@
             <div v-if="jobHistory?.length" class="space-y-3">
               <div v-for="job in jobHistory.slice(0, 5)" :key="job.id"
                    class="border border-gray-200 dark:border-gray-700 rounded-lg p-3"
-                   :class="{ 'border-blue-300 dark:border-blue-700 bg-blue-50/30 dark:bg-blue-900/10': job.is_dry_run }">
+                   :class="{ 'border-info-300 dark:border-info-700 bg-info-50/30 dark:bg-info-900/10': job.is_dry_run }">
                 <div class="flex items-center justify-between mb-2">
                   <div class="flex items-center space-x-2">
                     <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
                       {{ job.job_type }}
                     </span>
                     <span v-if="job.is_dry_run"
-                          class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                          class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200">
                       Dry Run
                     </span>
                   </div>
@@ -326,7 +326,7 @@
                       </h4>
                       <span
                         v-if="snapshotConfig.enabled"
-                        class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                        class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200"
                       >
                         Active
                       </span>
@@ -343,7 +343,7 @@
                         : 'Automatic snapshot recording is currently disabled'
                       }}
                     </p>
-                    <p v-if="snapshotConfig.enabled && snapshotConfig.next_snapshot_at" class="mt-1 text-xs text-blue-600 dark:text-blue-400">
+                    <p v-if="snapshotConfig.enabled && snapshotConfig.next_snapshot_at" class="mt-1 text-xs text-info-600 dark:text-info-400">
                       Next snapshot: {{ formatDate(snapshotConfig.next_snapshot_at) }}
                     </p>
                     <p v-else-if="snapshotConfig.enabled && snapshotConfig.last_snapshot_at" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -355,8 +355,8 @@
                     @update:modelValue="toggleSnapshotEnabled"
                     :disabled="updatingSnapshot"
                     :class="[
-                      snapshotConfig.enabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600',
-                      'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                      snapshotConfig.enabled ? 'bg-info-600' : 'bg-gray-200 dark:bg-gray-600',
+                      'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
                     ]"
                   >
                     <span
@@ -381,7 +381,7 @@
                   </div>
                   <button
                     @click="showSnapshotModal = true"
-                    class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                    class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                   >
                     <ClockIcon class="h-5 w-5 mr-2" />
                     Change Interval
@@ -397,7 +397,7 @@
                     :disabled="snapshotConfig.interval_minutes === preset.minutes || updatingSnapshot"
                     :class="[
                       snapshotConfig.interval_minutes === preset.minutes
-                        ? 'bg-blue-100 dark:bg-blue-900 border-blue-500 text-blue-700 dark:text-blue-200'
+                        ? 'bg-info-100 dark:bg-info-900 border-info-500 text-info-700 dark:text-info-200'
                         : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600',
                       'border-2 rounded-lg p-3 text-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
                     ]"
@@ -443,9 +443,9 @@
                   :disabled="loading"
                   :class="[
                     activeConfig?.cleanup_enabled
-                      ? 'bg-blue-600 hover:bg-blue-700'
+                      ? 'bg-info-600 hover:bg-info-700'
                       : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500',
-                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
                   ]"
                 >
                   <span
@@ -462,13 +462,13 @@
               <div class="flex items-center space-x-2 mb-4">
                 <span
                   :class="[
-                    activeConfig.cleanup_enabled ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+                    activeConfig.cleanup_enabled ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-300' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
                     'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium'
                   ]"
                 >
                   <span
                     :class="[
-                      activeConfig.cleanup_enabled ? 'bg-green-500' : 'bg-gray-400',
+                      activeConfig.cleanup_enabled ? 'bg-success-500' : 'bg-gray-400',
                       'w-2 h-2 rounded-full mr-2'
                     ]"
                   ></span>
@@ -481,7 +481,7 @@
 
               <div v-if="activeConfig.cleanup_enabled" class="space-y-4">
                 <!-- Dry Run Mode Toggle -->
-                <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                <div class="bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-800 rounded-lg p-4">
                   <div class="flex items-center justify-between">
                     <div class="flex-1">
                       <div class="flex items-center space-x-2">
@@ -490,7 +490,7 @@
                         </label>
                         <span
                           v-if="activeConfig.dry_run"
-                          class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                          class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200"
                         >
                           Test Mode
                         </span>
@@ -504,9 +504,9 @@
                       :disabled="loading"
                       :class="[
                         activeConfig.dry_run
-                          ? 'bg-blue-600 hover:bg-blue-700'
+                          ? 'bg-info-600 hover:bg-info-700'
                           : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ml-4'
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ml-4'
                       ]"
                     >
                       <span
@@ -556,7 +556,7 @@
                       </div>
                     </div>
                     <div class="text-right">
-                      <div class="text-lg font-semibold text-blue-600 dark:text-blue-400">
+                      <div class="text-lg font-semibold text-info-600 dark:text-info-400">
                         {{ nextCleanupCountdown }}
                       </div>
                       <div v-if="lastCleanupTime" class="text-xs text-gray-500 dark:text-gray-400">
@@ -605,7 +605,7 @@
                 </div>
                 <div class="flex justify-end">
                   <span
-                    class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                    class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200"
                   >
                     {{ table.savings_percent.toFixed(1) }}% saved
                   </span>
@@ -625,7 +625,7 @@
                 </div>
                 <div class="flex justify-between items-center">
                   <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Target</span>
-                  <span class="text-sm font-semibold text-blue-600 dark:text-blue-400">
+                  <span class="text-sm font-semibold text-info-600 dark:text-info-400">
                     {{ table.estimated_size_mb.toFixed(1) }} MB
                   </span>
                 </div>
@@ -665,7 +665,7 @@
               <div class="pt-2 border-t border-gray-200 dark:border-gray-700">
                 <div class="flex items-center justify-between">
                   <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Savings</span>
-                  <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300 border border-green-200 dark:border-green-800">
+                  <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-300 border border-success-200 dark:border-success-800">
                     {{ table.saved_mb.toFixed(1) }} MB
                   </span>
                 </div>
@@ -967,10 +967,10 @@ function getPresetLabel(preset) {
 function getPresetClass(preset) {
   const info = getPresetInfo(preset)
   const colorMap = {
-    blue: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-    green: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-    yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
-    purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+    blue: 'bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200',
+    green: 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200',
+    yellow: 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200',
+    purple: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-200',
     gray: 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
   }
   return colorMap[info.color] || colorMap.gray
@@ -978,9 +978,9 @@ function getPresetClass(preset) {
 
 function getStatusClass(status) {
   const statusMap = {
-    running: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-    succeeded: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-    failed: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+    running: 'bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200',
+    succeeded: 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200',
+    failed: 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200',
     cancelled: 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
   }
   return statusMap[status] || statusMap.running

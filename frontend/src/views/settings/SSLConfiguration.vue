@@ -265,12 +265,12 @@
           </div>
         </div>
         <div class="px-6 py-4">
-          <div class="bg-gray-900 rounded-lg p-4 font-mono text-sm text-green-400 max-h-64 overflow-y-auto" ref="outputContainer">
+          <div class="bg-gray-900 rounded-lg p-4 font-mono text-sm text-success-400 max-h-64 overflow-y-auto" ref="outputContainer">
             <div v-for="(line, index) in liveOutput" :key="index" class="leading-relaxed">
               {{ line }}
             </div>
             <div v-if="isGenerating || isDeploying" class="flex items-center mt-2">
-              <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-green-400 mr-2"></div>
+              <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-success-400 mr-2"></div>
               <span>Processing...</span>
             </div>
           </div>
@@ -295,8 +295,8 @@
                     <div>
                       <span :class="[
                         'h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-background',
-                        activity.type === 'success' ? 'bg-green-500' :
-                        activity.type === 'error' ? 'bg-red-500' : 'bg-blue-500'
+                        activity.type === 'success' ? 'bg-success-500' :
+                        activity.type === 'error' ? 'bg-error-500' : 'bg-info-500'
                       ]">
                         <CheckCircleIcon v-if="activity.type === 'success'" class="h-5 w-5 text-white" />
                         <ExclamationTriangleIcon v-else-if="activity.type === 'error'" class="h-5 w-5 text-white" />
@@ -315,8 +315,8 @@
                   <div>
                     <span :class="[
                       'h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-background',
-                      activity.type === 'success' ? 'bg-green-500' :
-                      activity.type === 'error' ? 'bg-red-500' : 'bg-blue-500'
+                      activity.type === 'success' ? 'bg-success-500' :
+                      activity.type === 'error' ? 'bg-error-500' : 'bg-info-500'
                     ]">
                       <CheckCircleIcon v-if="activity.type === 'success'" class="h-5 w-5 text-white" />
                       <ExclamationTriangleIcon v-else-if="activity.type === 'error'" class="h-5 w-5 text-white" />
@@ -418,11 +418,11 @@ const recentActivity = ref([
 const certificateStatusClass = computed(() => {
   switch (certificateStatus.value) {
     case 'Valid':
-      return 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400'
+      return 'bg-success-100 text-success-800 dark:bg-success-900/20 dark:text-success-400'
     case 'Expiring':
-      return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400'
+      return 'bg-warning-100 text-warning-800 dark:bg-warning-900/20 dark:text-warning-400'
     case 'Expired':
-      return 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400'
+      return 'bg-error-100 text-error-800 dark:bg-error-900/20 dark:text-error-400'
     default:
       return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300'
   }
@@ -431,11 +431,11 @@ const certificateStatusClass = computed(() => {
 const certificateStatusDot = computed(() => {
   switch (certificateStatus.value) {
     case 'Valid':
-      return 'bg-green-500'
+      return 'bg-success-500'
     case 'Expiring':
-      return 'bg-yellow-500'
+      return 'bg-warning-500'
     case 'Expired':
-      return 'bg-red-500'
+      return 'bg-error-500'
     default:
       return 'bg-gray-400'
   }

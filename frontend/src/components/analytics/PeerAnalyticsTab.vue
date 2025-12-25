@@ -8,7 +8,7 @@
           Peer:
         </label>
         <Menu as="div" class="relative min-w-[250px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
             <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
               {{ selectedPeerId === 'all' ? 'All Peers' : (peers.find(p => p.id === selectedPeerId)?.peer_name || selectedPeerId) }}
             </span>
@@ -27,14 +27,14 @@
                 <button
                   @click="handlePeerChange('all')"
                   :class="[
-                    active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100',
                     selectedPeerId === 'all' ? 'font-bold' : 'font-normal',
                     'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
                   ]"
                 >
                   <span class="block truncate">All Peers</span>
                   <span v-if="selectedPeerId === 'all'" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
                   </span>
                 </button>
               </MenuItem>
@@ -43,7 +43,7 @@
                 <button
                   @click="handlePeerChange(peer.id)"
                   :class="[
-                    active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100',
                     selectedPeerId === peer.id ? 'font-bold' : 'font-normal',
                     'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
                   ]"
@@ -56,7 +56,7 @@
                     <span
                       :class="[
                         peer.is_connected
-                          ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                          ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
                           : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
                         'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium'
                       ]"
@@ -65,7 +65,7 @@
                     </span>
                   </div>
                   <span v-if="selectedPeerId === peer.id" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
                   </span>
                 </button>
               </MenuItem>
@@ -84,7 +84,7 @@
             @click="timeRange = option.value; loadMetrics()"
             :class="[
               timeRange === option.value
-                ? 'bg-red-600 text-white font-semibold'
+                ? 'bg-primary-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
@@ -131,14 +131,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <ArrowsRightLeftIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                <ArrowsRightLeftIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Data transfer</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
 
       <!-- Active Connections -->
@@ -152,14 +152,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <SignalIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                <SignalIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Connected peers</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
 
       <!-- Avg Handshake Time -->
@@ -173,14 +173,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-cyan-100 dark:bg-cyan-900/30 rounded-lg">
-                <ClockIcon class="h-7 w-7 text-cyan-600 dark:text-cyan-400" />
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <ClockIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Last handshake age</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-cyan-500 to-cyan-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
 
       <!-- Connection Stability -->
@@ -194,14 +194,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                <BoltIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <BoltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Uptime percentage</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
     </div>
 
@@ -218,14 +218,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
-                <ArrowDownTrayIcon class="h-7 w-7 text-amber-600 dark:text-amber-400" />
+              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                <ArrowDownTrayIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Received data</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-amber-500 to-amber-600"></div>
+        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
 
       <!-- Total TX -->
@@ -239,14 +239,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                <ArrowUpTrayIcon class="h-7 w-7 text-orange-600 dark:text-orange-400" />
+              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                <ArrowUpTrayIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Transmitted data</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
+        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
     </div>
 
@@ -263,7 +263,7 @@
           :time-range="timeRange"
         />
         <div v-else-if="isLoading" class="h-96 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
         <div v-else class="h-96 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
           No traffic data available
@@ -281,7 +281,7 @@
           :time-range="timeRange"
         />
         <div v-else-if="isLoading" class="h-96 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
         <div v-else class="h-96 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
           No bandwidth data available
@@ -302,7 +302,7 @@
           :time-range="timeRange"
         />
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
         <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
           No uptime data available
@@ -319,7 +319,7 @@
           :data="peersData"
         />
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
         <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
           No handshake data available
@@ -412,7 +412,7 @@
                   <span
                     :class="[
                       peer.is_connected
-                        ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                        ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
                         : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
                       'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
                     ]"

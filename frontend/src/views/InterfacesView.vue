@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -21,7 +21,7 @@
           </div>
           <div class="flex items-center space-x-3">
             <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
-              <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
             <Menu as="div" class="relative inline-block text-left">
@@ -83,14 +83,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All configured interfaces</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
 
         <!-- Active Interfaces -->
@@ -102,14 +102,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently running</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
 
         <!-- Total Peers -->
@@ -121,14 +121,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.totalPeers }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all interfaces</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
 
         <!-- Connected Peers -->
@@ -140,14 +140,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.connectedPeers }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                  <SignalIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <SignalIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active connections</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
       </div>
 
@@ -307,7 +307,7 @@
       <div v-else-if="error" class="mt-8 pb-12">
         <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
-            <p class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+            <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
             <button
               @click="loadInterfaces"
               class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
@@ -455,14 +455,14 @@
                       :class="[
                         'inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium',
                         iface.status === 'active'
-                          ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
+                          ? 'bg-success-50 text-success-700 dark:bg-success-900/20 dark:text-success-400'
                           : 'bg-gray-50 text-gray-600 dark:bg-gray-900/20 dark:text-gray-400'
                       ]"
                     >
                       <span
                         :class="[
                           'h-1.5 w-1.5 rounded-full',
-                          iface.status === 'active' ? 'bg-green-500' : 'bg-gray-400'
+                          iface.status === 'active' ? 'bg-success-500' : 'bg-gray-400'
                         ]"
                       ></span>
                       {{ iface.status }}
@@ -477,9 +477,9 @@
                           @update:model-value="toggleAutostart(iface)"
                           :disabled="autostartLoading[iface.id]"
                           :class="[
-                            iface.autostart ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700',
+                            iface.autostart ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
                             autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                            'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                            'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
                           ]"
                         >
                           <span class="sr-only">Autostart {{ iface.autostart ? 'enabled' : 'disabled' }}</span>
@@ -509,7 +509,7 @@
                               ]"
                               aria-hidden="true"
                             >
-                              <svg class="h-3 w-3 text-indigo-600" fill="currentColor" viewBox="0 0 12 12">
+                              <svg class="h-3 w-3 text-primary-600" fill="currentColor" viewBox="0 0 12 12">
                                 <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
                               </svg>
                             </span>
@@ -529,7 +529,7 @@
                           'p-1 rounded-md transition-colors',
                           iface.status === 'active'
                             ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
-                            : 'text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20'
+                            : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20'
                         ]"
                         title="Start Interface"
                       >
@@ -545,7 +545,7 @@
                           'p-1 rounded-md transition-colors',
                           iface.status === 'inactive'
                             ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
-                            : 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
+                            : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20'
                         ]"
                         title="Stop Interface"
                       >
@@ -556,7 +556,7 @@
                       <button
                         type="button"
                         @click="restartInterface(iface)"
-                        class="p-1 rounded-md text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 transition-colors"
+                        class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors"
                         title="Restart Interface"
                       >
                         <ArrowPathIcon class="h-5 w-5" />
@@ -576,7 +576,7 @@
                       <button
                         type="button"
                         @click="confirmDeleteInterface(iface)"
-                        class="p-1 rounded-md text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+                        class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"
                         title="Delete Interface"
                       >
                         <TrashIcon class="h-5 w-5" />
@@ -601,7 +601,7 @@
           >
             <div class="flex flex-1 flex-col p-6">
               <!-- Icon -->
-              <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center ring-2 ring-border/10">
+              <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-gradient-to-br from-secondary-500 to-secondary-600 flex items-center justify-center ring-2 ring-border/10">
                 <GlobeAltIcon class="h-8 w-8 text-white" />
               </div>
 
@@ -629,7 +629,7 @@
                   <span :class="getStatusBadge(iface.status)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                     {{ iface.status }}
                   </span>
-                  <span class="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400 ring-1 ring-inset ring-blue-500/20">
+                  <span class="inline-flex items-center rounded-full bg-info-500/10 px-2.5 py-0.5 text-xs font-medium text-info-600 dark:text-info-400 ring-1 ring-inset ring-info-500/20">
                     <UsersIcon class="h-3 w-3 mr-1" />
                     {{ iface.peer_count || 0 }} peers
                   </span>
@@ -645,9 +645,9 @@
                         @update:model-value="toggleAutostart(iface)"
                         :disabled="autostartLoading[iface.id]"
                         :class="[
-                          iface.autostart ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700',
+                          iface.autostart ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
                           autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                          'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                          'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
                         ]"
                       >
                         <span class="sr-only">Autostart</span>
@@ -675,7 +675,7 @@
                             ]"
                             aria-hidden="true"
                           >
-                            <svg class="h-2.5 w-2.5 text-indigo-600" fill="currentColor" viewBox="0 0 12 12">
+                            <svg class="h-2.5 w-2.5 text-primary-600" fill="currentColor" viewBox="0 0 12 12">
                               <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
                             </svg>
                           </span>
@@ -711,7 +711,7 @@
                       'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 rounded-bl-lg transition-colors',
                       iface.status === 'active'
                         ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
-                        : 'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20'
+                        : 'text-success-600 dark:text-success-400 hover:bg-success-50 dark:hover:bg-success-900/20'
                     ]"
                     title="Start Interface"
                   >
@@ -729,7 +729,7 @@
                       'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 transition-colors',
                       iface.status === 'inactive'
                         ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
-                        : 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
+                        : 'text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20'
                     ]"
                     title="Stop Interface"
                   >
@@ -742,7 +742,7 @@
                   <button
                     type="button"
                     @click="restartInterface(iface)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
                     title="Restart Interface"
                   >
                     <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
@@ -766,7 +766,7 @@
                   <button
                     type="button"
                     @click="confirmDeleteInterface(iface)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
                     title="Delete Interface"
                   >
                     <TrashIcon class="h-5 w-5" aria-hidden="true" />
@@ -843,8 +843,8 @@
           >
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <TrashIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                  <TrashIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
                   <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
@@ -857,13 +857,13 @@
                     </p>
                     <!-- Force delete mode -->
                     <div v-else class="space-y-3">
-                      <div class="rounded-md bg-yellow-50 dark:bg-yellow-900/20 p-3">
-                        <p class="text-sm text-yellow-800 dark:text-yellow-200">
+                      <div class="rounded-md bg-warning-50 dark:bg-warning-900/20 p-3">
+                        <p class="text-sm text-warning-800 dark:text-warning-200">
                           {{ deleteErrorMessage }}
                         </p>
                       </div>
                       <p class="text-sm text-gray-500 dark:text-gray-400">
-                        Do you want to <strong class="text-red-600 dark:text-red-400">force delete</strong> the interface
+                        Do you want to <strong class="text-error-600 dark:text-error-400">force delete</strong> the interface
                         <strong class="text-gray-900 dark:text-white">{{ interfaceToDelete?.interface_name }}</strong>
                         from the database only? The config file on the server may need to be removed manually.
                       </p>
@@ -878,7 +878,7 @@
                   type="button"
                   :disabled="deleting"
                   @click="deleteInterface(false)"
-                  class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {{ deleting ? 'Deleting...' : 'Delete' }}
                 </button>
@@ -888,7 +888,7 @@
                   type="button"
                   :disabled="deleting"
                   @click="deleteInterface(true)"
-                  class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {{ deleting ? 'Deleting...' : 'Force Delete from Database' }}
                 </button>
@@ -1606,11 +1606,11 @@ const handleInterfaceStatusUpdate = (data: any) => {
 const getStatusBadge = (status: string) => {
   switch (status?.toLowerCase()) {
     case 'active':
-      return 'bg-green-500/10 text-green-600 dark:text-green-400 ring-green-500/20'
+      return 'bg-success-500/10 text-success-600 dark:text-success-400 ring-success-500/20'
     case 'inactive':
-      return 'bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20'
+      return 'bg-error-500/10 text-error-600 dark:text-error-400 ring-error-500/20'
     case 'pending':
-      return 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 ring-yellow-500/20'
+      return 'bg-warning-500/10 text-warning-600 dark:text-warning-400 ring-warning-500/20'
     default:
       return 'bg-gray-500/10 text-gray-600 dark:text-gray-400 ring-gray-500/20'
   }
@@ -1619,11 +1619,11 @@ const getStatusBadge = (status: string) => {
 const getInterfaceTypeBadge = (type: string) => {
   switch (type?.toLowerCase()) {
     case 'server':
-      return 'bg-blue-500/10 text-blue-600 dark:text-blue-400 ring-blue-500/20'
+      return 'bg-info-500/10 text-info-600 dark:text-info-400 ring-info-500/20'
     case 'client':
-      return 'bg-green-500/10 text-green-600 dark:text-green-400 ring-green-500/20'
+      return 'bg-success-500/10 text-success-600 dark:text-success-400 ring-success-500/20'
     case 'routing':
-      return 'bg-purple-500/10 text-purple-600 dark:text-purple-400 ring-purple-500/20'
+      return 'bg-secondary-500/10 text-secondary-600 dark:text-secondary-400 ring-secondary-500/20'
     default:
       return 'bg-gray-500/10 text-gray-600 dark:text-gray-400 ring-gray-500/20'
   }
@@ -1675,15 +1675,15 @@ const getRoleIconColor = (iface: WireGuardInterface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
   switch (role.toLowerCase()) {
     case 'server':
-      return 'text-blue-600 dark:text-blue-400'
+      return 'text-info-600 dark:text-info-400'
     case 'routing':
-      return 'text-purple-600 dark:text-purple-400'
+      return 'text-secondary-600 dark:text-secondary-400'
     case 'overlay':
-      return 'text-green-600 dark:text-green-400'
+      return 'text-success-600 dark:text-success-400'
     case 'overlay_providers':
-      return 'text-amber-600 dark:text-amber-400'
+      return 'text-warning-600 dark:text-warning-400'
     case 'overlay_clients':
-      return 'text-green-600 dark:text-green-400'  // Green for protected connections
+      return 'text-success-600 dark:text-success-400'  // Green for protected connections
     default:
       return 'text-gray-600 dark:text-gray-400'
   }
@@ -1693,15 +1693,15 @@ const getRoleBadgeClass = (iface: WireGuardInterface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
   switch (role.toLowerCase()) {
     case 'server':
-      return 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-900/20 dark:text-blue-400 dark:ring-blue-400/30'
+      return 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-900/20 dark:text-info-400 dark:ring-info-400/30'
     case 'routing':
-      return 'bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/20 dark:text-purple-400 dark:ring-purple-400/30'
+      return 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30'
     case 'overlay':
-      return 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-900/20 dark:text-green-400 dark:ring-green-400/30'
+      return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-400 dark:ring-success-400/30'
     case 'overlay_providers':
-      return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-900/20 dark:text-amber-400 dark:ring-amber-400/30'
+      return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400 dark:ring-warning-400/30'
     case 'overlay_clients':
-      return 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-900/20 dark:text-green-400 dark:ring-green-400/30'
+      return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-400 dark:ring-success-400/30'
     default:
       return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
   }
@@ -1722,11 +1722,11 @@ const getModeBadgeClass = (iface: WireGuardInterface) => {
   const mode = iface.interface_mode || 'server'
   switch (mode.toLowerCase()) {
     case 'server':
-      return 'bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-900/20 dark:text-indigo-400 dark:ring-indigo-400/30'
+      return 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30'
     case 'client':
-      return 'bg-cyan-50 text-cyan-700 ring-cyan-600/20 dark:bg-cyan-900/20 dark:text-cyan-400 dark:ring-cyan-400/30'
+      return 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30'
     case 'hybrid':
-      return 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-900/20 dark:text-orange-400 dark:ring-orange-400/30'
+      return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400 dark:ring-warning-400/30'
     default:
       return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
   }

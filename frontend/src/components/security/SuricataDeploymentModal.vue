@@ -26,7 +26,7 @@
           >
             <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow-xl transition-all">
               <!-- Header -->
-              <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-4">
+              <div class="bg-gradient-to-r from-secondary-600 to-secondary-700 px-6 py-4">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center space-x-3">
                     <ShieldExclamationIcon class="h-8 w-8 text-white" />
@@ -34,7 +34,7 @@
                       <DialogTitle class="text-lg font-bold text-white">
                         Deploy Suricata IDS/IPS
                       </DialogTitle>
-                      <p class="text-sm text-purple-100">Install and configure Suricata on agent</p>
+                      <p class="text-sm text-secondary-100">Install and configure Suricata on agent</p>
                     </div>
                   </div>
                 </div>
@@ -58,7 +58,7 @@
                         <div class="py-1">
                           <MenuItem v-for="iface in availableInterfaces" :key="iface.name" v-slot="{ active }">
                             <button @click="selectInterface(iface)" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'group flex items-center px-4 py-2 text-sm w-full text-left']">
-                              <component :is="iface.icon === 'GlobeAltIcon' ? GlobeAltIcon : ServerIcon" :class="[active ? 'text-purple-600 dark:text-purple-400' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                              <component :is="iface.icon === 'GlobeAltIcon' ? GlobeAltIcon : ServerIcon" :class="[active ? 'text-secondary-600 dark:text-secondary-400' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
                               <div class="flex-1">
                                 <div class="font-medium">{{ iface.label }}</div>
                                 <div class="text-xs text-gray-500 dark:text-gray-400">{{ iface.description }}</div>
@@ -83,7 +83,7 @@
                     v-model="config.customInterface"
                     type="text"
                     placeholder="e.g., ens18, enp0s8, wlp3s0"
-                    class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+                    class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
                   />
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     Enter the exact interface name from your system
@@ -99,7 +99,7 @@
                     <button
                       type="button"
                       @click="addRFC1918Networks"
-                      class="text-xs text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-medium"
+                      class="text-xs text-secondary-600 dark:text-secondary-400 hover:text-secondary-700 dark:hover:text-secondary-300 font-medium"
                     >
                       Add RFC1918 Private Networks
                     </button>
@@ -109,17 +109,17 @@
                     @input="validateCIDR"
                     rows="3"
                     placeholder="10.8.0.0/24&#10;192.168.1.0/24&#10;172.16.0.0/12"
-                    class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 font-mono text-sm"
+                    class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500 font-mono text-sm"
                   ></textarea>
                   <div class="mt-1 flex items-start justify-between">
                     <p class="text-sm text-gray-500 dark:text-gray-400">
                       Supports multiple CIDRs (comma or newline-separated). IPv4 & IPv6 supported.
                     </p>
                   </div>
-                  <div v-if="cidrValidationError" class="mt-2 text-sm text-red-600 dark:text-red-400">
+                  <div v-if="cidrValidationError" class="mt-2 text-sm text-error-600 dark:text-error-400">
                     {{ cidrValidationError }}
                   </div>
-                  <div v-else-if="config.home_net" class="mt-2 text-sm text-green-600 dark:text-green-400">
+                  <div v-else-if="config.home_net" class="mt-2 text-sm text-success-600 dark:text-success-400">
                     ✓ Valid CIDR notation
                   </div>
                 </div>
@@ -135,7 +135,7 @@
                         v-model="config.mode"
                         type="radio"
                         value="ids"
-                        class="h-4 w-4 text-purple-600 border-gray-300 focus:ring-purple-500"
+                        class="h-4 w-4 text-secondary-600 border-gray-300 focus:ring-secondary-500"
                       />
                       <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">IDS (Detection only)</span>
                     </label>
@@ -144,7 +144,7 @@
                         v-model="config.mode"
                         type="radio"
                         value="ips"
-                        class="h-4 w-4 text-purple-600 border-gray-300 focus:ring-purple-500"
+                        class="h-4 w-4 text-secondary-600 border-gray-300 focus:ring-secondary-500"
                       />
                       <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">IPS (Inline prevention)</span>
                     </label>
@@ -155,11 +155,11 @@
                 </div>
 
                 <!-- Validation Errors -->
-                <div v-if="validationError" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                <div v-if="validationError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                   <div class="flex">
-                    <ExclamationTriangleIcon class="h-5 w-5 text-red-400" />
+                    <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
                     <div class="ml-3">
-                      <p class="text-sm text-red-800 dark:text-red-300">{{ validationError }}</p>
+                      <p class="text-sm text-error-800 dark:text-error-300">{{ validationError }}</p>
                     </div>
                   </div>
                 </div>
@@ -175,7 +175,7 @@
                   <button
                     @click="startInstallation"
                     :disabled="!isConfigValid"
-                    class="px-4 py-2 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 disabled:bg-gray-400 rounded-lg transition-colors"
+                    class="px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:bg-gray-400 rounded-lg transition-colors"
                   >
                     Start Installation
                   </button>
@@ -193,7 +193,7 @@
                   <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                     <div
                       :class="[
-                        installStatus === 'error' ? 'bg-red-600' : 'bg-purple-600',
+                        installStatus === 'error' ? 'bg-error-600' : 'bg-secondary-600',
                         'h-2 rounded-full transition-all duration-300'
                       ]"
                       :style="{ width: `${progress}%` }"
@@ -207,7 +207,7 @@
                     v-for="step in installationSteps"
                     :key="step.id"
                     class="flex items-center space-x-3 p-3 rounded-lg"
-                    :class="step.status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : step.status === 'in_progress' ? 'bg-purple-50 dark:bg-purple-900/20' : 'bg-gray-50 dark:bg-gray-900'"
+                    :class="step.status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : step.status === 'in_progress' ? 'bg-secondary-50 dark:bg-secondary-900/20' : 'bg-gray-50 dark:bg-gray-900'"
                   >
                     <component
                       :is="getStepIcon(step.status)"
@@ -223,26 +223,26 @@
 
                 <!-- Log Output -->
                 <div class="bg-gray-900 rounded-lg p-4 max-h-48 overflow-y-auto">
-                  <pre class="text-xs font-mono text-green-400 whitespace-pre-wrap">{{ logOutput }}</pre>
+                  <pre class="text-xs font-mono text-success-400 whitespace-pre-wrap">{{ logOutput }}</pre>
                 </div>
 
                 <!-- Status Message -->
-                <div v-if="installStatus === 'success'" class="rounded-md bg-green-50 dark:bg-green-900/20 p-4">
+                <div v-if="installStatus === 'success'" class="rounded-md bg-success-50 dark:bg-success-900/20 p-4">
                   <div class="flex">
-                    <CheckCircleIcon class="h-5 w-5 text-green-400" />
+                    <CheckCircleIcon class="h-5 w-5 text-success-400" />
                     <div class="ml-3">
-                      <p class="text-sm font-medium text-green-800 dark:text-green-300">
+                      <p class="text-sm font-medium text-success-800 dark:text-success-300">
                         Suricata installed successfully!
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div v-if="installStatus === 'error'" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                <div v-if="installStatus === 'error'" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                   <div class="flex">
-                    <ExclamationCircleIcon class="h-5 w-5 text-red-400" />
+                    <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
                     <div class="ml-3">
-                      <p class="text-sm font-medium text-red-800 dark:text-red-300">
+                      <p class="text-sm font-medium text-error-800 dark:text-error-300">
                         Installation failed: {{ errorMessage }}
                       </p>
                     </div>
@@ -254,7 +254,7 @@
                   <button
                     v-if="isCompleted"
                     @click="handleComplete"
-                    class="px-4 py-2 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors"
+                    class="px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 rounded-lg transition-colors"
                   >
                     Close
                   </button>
@@ -521,9 +521,9 @@ export default {
     }
 
     const getStepIconClass = (status) => {
-      if (status === 'completed') return 'text-green-500'
-      if (status === 'in_progress') return 'text-purple-500 animate-spin'
-      if (status === 'error') return 'text-red-500'
+      if (status === 'completed') return 'text-success-500'
+      if (status === 'in_progress') return 'text-secondary-500 animate-spin'
+      if (status === 'error') return 'text-error-500'
       return 'text-gray-400'
     }
 

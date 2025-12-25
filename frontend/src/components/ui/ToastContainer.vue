@@ -21,10 +21,10 @@
           <div class="p-4">
             <div class="flex items-start">
               <div class="shrink-0">
-                <CheckCircleIcon v-if="toast.type === 'success'" class="size-6 text-green-500 dark:text-green-400" aria-hidden="true" />
-                <ExclamationTriangleIcon v-else-if="toast.type === 'warning'" class="size-6 text-amber-500 dark:text-amber-400" aria-hidden="true" />
-                <XCircleIcon v-else-if="toast.type === 'error'" class="size-6 text-red-500 dark:text-red-400" aria-hidden="true" />
-                <InformationCircleIcon v-else class="size-6 text-blue-500 dark:text-blue-400" aria-hidden="true" />
+                <CheckCircleIcon v-if="toast.type === 'success'" class="size-6 text-success-500 dark:text-success-400" aria-hidden="true" />
+                <ExclamationTriangleIcon v-else-if="toast.type === 'warning'" class="size-6 text-warning-500 dark:text-warning-400" aria-hidden="true" />
+                <XCircleIcon v-else-if="toast.type === 'error'" class="size-6 text-error-500 dark:text-error-400" aria-hidden="true" />
+                <InformationCircleIcon v-else class="size-6 text-info-500 dark:text-info-400" aria-hidden="true" />
               </div>
               <div class="ml-3 w-0 flex-1 pt-0.5">
                 <p v-if="toast.title" class="text-sm font-medium text-gray-900 dark:text-white">{{ toast.title }}</p>

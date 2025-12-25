@@ -714,33 +714,33 @@ export function useRealtimeMetrics(options = {}) {
   function getMetricColorClass(metric, value) {
     switch (metric) {
       case 'cpu':
-        if (value > 90) return 'text-red-400'      // -30 points
-        if (value > 75) return 'text-yellow-400'   // -15 points
-        if (value > 60) return 'text-yellow-400'   // -5 points
+        if (value > 90) return 'text-error-400'      // -30 points
+        if (value > 75) return 'text-warning-400'   // -15 points
+        if (value > 60) return 'text-warning-400'   // -5 points
         return ''  // normal/no color
 
       case 'memory':
-        if (value > 95) return 'text-red-400'      // -25 points
-        if (value > 85) return 'text-yellow-400'   // -10 points
-        if (value > 75) return 'text-yellow-400'   // -5 points
+        if (value > 95) return 'text-error-400'      // -25 points
+        if (value > 85) return 'text-warning-400'   // -10 points
+        if (value > 75) return 'text-warning-400'   // -5 points
         return ''  // normal/no color
 
       case 'disk':
-        if (value > 90) return 'text-red-400'      // critical
-        if (value > 80) return 'text-yellow-400'   // warning
-        if (value > 70) return 'text-yellow-400'   // moderate
+        if (value > 90) return 'text-error-400'      // critical
+        if (value > 80) return 'text-warning-400'   // warning
+        if (value > 70) return 'text-warning-400'   // moderate
         return ''  // normal/no color
 
       case 'vpn_connections':
-        if (value === 0) return 'text-red-400'     // -20 points
+        if (value === 0) return 'text-error-400'     // -20 points
         return ''  // normal/no color
 
       case 'packet_loss':
-        if (value > 5) return 'text-red-400'       // -15 points
+        if (value > 5) return 'text-error-400'       // -15 points
         return ''  // normal/no color
 
       case 'latency':
-        if (value > 100) return 'text-yellow-400'  // -10 points
+        if (value > 100) return 'text-warning-400'  // -10 points
         return ''  // normal/no color
 
       default:

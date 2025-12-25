@@ -9,7 +9,7 @@
         </label>
         <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
           <div class="relative min-w-[200px]">
-            <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
               <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
                 {{ localSelectedAgent === 'all' ? 'All Agents' : (agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent) }}
               </span>
@@ -21,18 +21,18 @@
               <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                 <!-- All Agents Option -->
                 <ListboxOption v-slot="{ active, selected }" :value="'all'" as="template">
-                  <li :class="[active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                     <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">All Agents</span>
-                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-600">
+                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
                       <CheckIcon class="h-5 w-5" aria-hidden="true" />
                     </span>
                   </li>
                 </ListboxOption>
                 <!-- Individual Agents -->
                 <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
-                  <li :class="[active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                     <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.hostname || agent.id }}</span>
-                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-600">
+                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
                       <CheckIcon class="h-5 w-5" aria-hidden="true" />
                     </span>
                   </li>
@@ -53,7 +53,7 @@
             @click="timeRange = option.value; loadMetrics()"
             :class="[
               timeRange === option.value
-                ? 'bg-red-600 text-white font-semibold'
+                ? 'bg-primary-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
@@ -98,14 +98,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_vpn_traffic_bytes) }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-cyan-100 dark:bg-cyan-900/30 rounded-lg">
-                <LockClosedIcon class="h-7 w-7 text-cyan-600 dark:text-cyan-400" />
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <LockClosedIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">VPN data transfer</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-cyan-500 to-cyan-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
 
       <!-- AVG Bandwidth -->
@@ -117,14 +117,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_bytes_per_sec) }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                <UsersIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <UsersIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Average throughput</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
 
       <!-- Avg Latency -->
@@ -136,14 +136,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ aggregatedMetrics.avg_latency_ms.toFixed(1) }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
-                <ClockIcon class="h-7 w-7 text-amber-600 dark:text-amber-400" />
+              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                <ClockIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Response time (ms)</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-amber-500 to-amber-600"></div>
+        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
 
       <!-- Connection Stability -->
@@ -155,14 +155,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ aggregatedMetrics.connection_stability.toFixed(1) }}%</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Uptime reliability</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
     </div>
 
@@ -265,8 +265,8 @@
               <!-- RX / TX -->
               <td class="px-4 py-3 whitespace-nowrap text-right">
                 <div class="text-sm text-gray-900 dark:text-white tabular-nums">
-                  <div class="text-green-600 dark:text-green-400 text-xs">↓ {{ formatBytes(peer.total_rx_bytes) }}</div>
-                  <div class="text-blue-600 dark:text-blue-400 text-xs">↑ {{ formatBytes(peer.total_tx_bytes) }}</div>
+                  <div class="text-success-600 dark:text-success-400 text-xs">↓ {{ formatBytes(peer.total_rx_bytes) }}</div>
+                  <div class="text-info-600 dark:text-info-400 text-xs">↑ {{ formatBytes(peer.total_tx_bytes) }}</div>
                 </div>
               </td>
               <!-- Avg Latency -->
@@ -280,7 +280,7 @@
                 <span :class="[
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
                   peer.is_connected
-                    ? 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-400/10 dark:text-green-400 dark:ring-green-400/30'
+                    ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30'
                     : 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/30'
                 ]">
                   {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
@@ -291,7 +291,7 @@
         </table>
       </div>
       <div v-else-if="isLoading" class="px-4 py-12 text-center">
-        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-cyan-600 border-r-transparent"></div>
+        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading peer statistics...</p>
       </div>
       <div v-else class="px-4 py-12 text-center">

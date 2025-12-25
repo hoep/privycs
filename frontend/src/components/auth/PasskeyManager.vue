@@ -19,16 +19,16 @@
     </div>
 
     <!-- Browser compatibility warning -->
-    <div v-if="!isWebAuthnSupported" class="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-md">
+    <div v-if="!isWebAuthnSupported" class="mb-6 p-4 bg-warning-50 border border-warning-200 rounded-md">
       <div class="flex">
         <div class="flex-shrink-0">
-          <svg class="h-5 w-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
+          <svg class="h-5 w-5 text-warning-400" fill="currentColor" viewBox="0 0 20 20">
             <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
           </svg>
         </div>
         <div class="ml-3">
-          <h3 class="text-sm font-medium text-yellow-800">Browser Not Supported</h3>
-          <div class="mt-2 text-sm text-yellow-700">
+          <h3 class="text-sm font-medium text-warning-800">Browser Not Supported</h3>
+          <div class="mt-2 text-sm text-warning-700">
             <p>Your browser doesn't support passkeys. Please use Chrome 67+, Firefox 60+, Safari 14+, or Edge 79+.</p>
             <p class="mt-1">Current browser: {{ browserInfo.browserInfo }} on {{ browserInfo.platform }}</p>
           </div>
@@ -69,7 +69,7 @@
           <div class="min-w-0 flex-auto">
             <div class="flex items-center gap-x-2">
               <p class="text-sm/6 font-semibold text-gray-900 dark:text-white">{{ passkey.name }}</p>
-              <p class="mt-0.5 rounded-md bg-green-50 dark:bg-green-400/10 px-1.5 py-0.5 text-xs font-medium text-green-700 dark:text-green-400 ring-1 ring-inset ring-green-600/20 dark:ring-green-500/20">{{ passkey.deviceType.label }}</p>
+              <p class="mt-0.5 rounded-md bg-success-50 dark:bg-success-400/10 px-1.5 py-0.5 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-success-600/20 dark:ring-success-500/20">{{ passkey.deviceType.label }}</p>
             </div>
             <p class="mt-1 truncate text-xs/5 text-gray-500 dark:text-gray-400">
               Created {{ passkey.createdAt }}<span v-if="passkey.lastUsed !== 'Never'"> • Last used {{ passkey.lastUsed }}</span>
@@ -79,7 +79,7 @@
         <div class="flex flex-none items-center gap-x-4">
           <button
             @click="deletePasskey(passkey)"
-            class="rounded-md bg-gray-50 dark:bg-white/10 px-2.5 py-1.5 text-sm font-semibold text-red-600 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-white/5 hover:bg-red-50 dark:hover:bg-white/20"
+            class="rounded-md bg-gray-50 dark:bg-white/10 px-2.5 py-1.5 text-sm font-semibold text-error-600 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-white/5 hover:bg-error-50 dark:hover:bg-white/20"
           >
             <svg class="w-4 h-4 mr-1 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -124,15 +124,15 @@
           </div>
 
           <!-- Error display -->
-          <div v-if="registrationError" class="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+          <div v-if="registrationError" class="mb-6 p-4 bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 rounded-lg">
             <div class="flex">
               <div class="flex-shrink-0">
-                <svg class="h-5 w-5 text-red-400 dark:text-red-300" fill="currentColor" viewBox="0 0 20 20">
+                <svg class="h-5 w-5 text-error-400 dark:text-error-300" fill="currentColor" viewBox="0 0 20 20">
                   <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
                 </svg>
               </div>
               <div class="ml-3">
-                <p class="text-sm text-red-800 dark:text-red-200">{{ registrationError }}</p>
+                <p class="text-sm text-error-800 dark:text-error-200">{{ registrationError }}</p>
               </div>
             </div>
           </div>
@@ -172,8 +172,8 @@
         <div class="inline-block align-bottom bg-surface dark:bg-surface rounded-lg text-left overflow-hidden shadow-xl border border-border dark:border-border transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
           <div class="bg-surface dark:bg-surface px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
             <div class="sm:flex sm:items-start">
-              <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 dark:bg-red-900/20 sm:mx-0 sm:h-10 sm:w-10">
-                <svg class="h-6 w-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-error-100 dark:bg-error-900/20 sm:mx-0 sm:h-10 sm:w-10">
+                <svg class="h-6 w-6 text-error-600 dark:text-error-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.732 15.5c-.77.833.192 2.5 1.732 2.5z"/>
                 </svg>
               </div>
@@ -191,7 +191,7 @@
             <button
               @click="confirmDelete"
               :disabled="deleting"
-              class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 dark:bg-red-600 text-base font-medium text-white hover:bg-red-700 dark:hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 dark:focus:ring-red-400 focus:ring-offset-surface sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50"
+              class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-error-600 dark:bg-error-600 text-base font-medium text-white hover:bg-error-700 dark:hover:bg-error-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-error-500 dark:focus:ring-error-400 focus:ring-offset-surface sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50"
             >
               {{ deleting ? 'Deleting...' : 'Delete' }}
             </button>

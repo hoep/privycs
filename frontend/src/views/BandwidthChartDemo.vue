@@ -15,7 +15,7 @@
 
       <button
         @click="toggleAnimation"
-        class="px-4 py-2 rounded-lg bg-blue-200 dark:bg-blue-700 text-blue-900 dark:text-blue-100"
+        class="px-4 py-2 rounded-lg bg-info-200 dark:bg-info-700 text-info-900 dark:text-info-100"
       >
         {{ isAnimated ? '⏸️ Pause' : '▶️ Animate' }}
       </button>

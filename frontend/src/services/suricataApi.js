@@ -404,34 +404,34 @@ export function formatSeverity(severity) {
   const severityMap = {
     critical: {
       label: 'Critical',
-      color: 'red',
-      bgColor: 'bg-red-100',
-      textColor: 'text-red-800',
-      badgeColor: 'bg-red-500',
+      color: 'error',
+      bgColor: 'bg-error-100',
+      textColor: 'text-error-800',
+      badgeColor: 'bg-error-500',
       icon: 'ExclamationCircleIcon'
     },
     high: {
       label: 'High',
-      color: 'orange',
-      bgColor: 'bg-orange-100',
-      textColor: 'text-orange-800',
-      badgeColor: 'bg-orange-500',
+      color: 'warning',
+      bgColor: 'bg-warning-100',
+      textColor: 'text-warning-800',
+      badgeColor: 'bg-warning-500',
       icon: 'ExclamationTriangleIcon'
     },
     medium: {
       label: 'Medium',
-      color: 'yellow',
-      bgColor: 'bg-yellow-100',
-      textColor: 'text-yellow-800',
-      badgeColor: 'bg-yellow-500',
+      color: 'warning',
+      bgColor: 'bg-warning-100',
+      textColor: 'text-warning-800',
+      badgeColor: 'bg-warning-500',
       icon: 'InformationCircleIcon'
     },
     low: {
       label: 'Low',
-      color: 'blue',
-      bgColor: 'bg-blue-100',
-      textColor: 'text-blue-800',
-      badgeColor: 'bg-blue-500',
+      color: 'info',
+      bgColor: 'bg-info-100',
+      textColor: 'text-info-800',
+      badgeColor: 'bg-info-500',
       icon: 'InformationCircleIcon'
     }
   }

@@ -4,7 +4,7 @@
       ref="chartRef"
       :option="chartOption"
       :autoresize="true"
-      :theme="isDark ? 'dark' : ''"
+      :theme="currentTheme"
     />
   </div>
 </template>
@@ -20,7 +20,7 @@ import {
   LegendComponent
 } from 'echarts/components'
 import VChart from 'vue-echarts'
-import { useTheme } from '@/composables/useTheme'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
 use([
@@ -30,6 +30,10 @@ use([
   TooltipComponent,
   LegendComponent
 ])
+
+// Use chart theme for colors and dark mode
+const { isDarkMode, themeColors } = useChartTheme()
+const isDark = isDarkMode
 
 // Props
 interface Props {
@@ -62,7 +66,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const chartRef = ref()
-const { isDark } = useTheme()
+const { currentTheme } = useChartTheme()
 
 // Format bytes helper function
 const formatBytes = (bytes: number): string => {
@@ -146,7 +150,7 @@ const chartOption = computed(() => {
             let formattedValue = ''
 
             if (param.seriesName === props.throughputLabel) {
-              colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.throughputColor}; margin-right: 6px;"></span>`
+              colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${themeColors.value[0]}; margin-right: 6px;"></span>`
 
               // Check if throughputUnit is for bytes/bandwidth (MB/s, KB/s, etc.) or percentage
               if (props.throughputUnit.includes('/s') || props.throughputUnit.includes('B')) {
@@ -157,7 +161,9 @@ const chartOption = computed(() => {
                 formattedValue = `${param.value.toFixed(1)} ${props.throughputUnit}`
               }
             } else if (param.seriesName === props.latencyLabel) {
-              colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.latencyColor}; margin-right: 6px;"></span>`
+              // Use same color as series (themeColors[3] for max contrast)
+              const secondColor = themeColors.value[3] || themeColors.value[2]
+              colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${secondColor}; margin-right: 6px;"></span>`
 
               // Check if latencyUnit is for bytes/bandwidth or other units
               if (props.latencyUnit.includes('/s') || props.latencyUnit.includes('B')) {
@@ -224,7 +230,7 @@ const chartOption = computed(() => {
         smooth: true,
         symbol: 'none',
         lineStyle: {
-          color: props.throughputColor,
+          color: themeColors.value[0], // First color
           width: 2
         },
         areaStyle: {
@@ -237,11 +243,11 @@ const chartOption = computed(() => {
             colorStops: [
               {
                 offset: 0,
-                color: props.throughputColor.replace(')', ', 0.3)').replace('rgb', 'rgba')
+                color: themeColors.value[0] + '4D' // 30% opacity
               },
               {
                 offset: 1,
-                color: props.throughputColor.replace(')', ', 0.05)').replace('rgb', 'rgba')
+                color: themeColors.value[0] + '0D' // 5% opacity
               }
             ]
           }
@@ -257,7 +263,7 @@ const chartOption = computed(() => {
         smooth: true,
         symbol: 'none',
         lineStyle: {
-          color: props.latencyColor,
+          color: themeColors.value[3] || themeColors.value[2], // Fourth color for max contrast
           width: 2
         },
         animationDuration: 300,

@@ -67,8 +67,8 @@
                   'flex items-center justify-center',
                   'min-w-[18px] h-[18px] px-1',
                   'text-[10px] font-bold text-white',
-                  'bg-red-600 rounded-full',
-                  'ring-2 ring-white dark:ring-gray-800'
+                  'bg-error-600 rounded-full',
+                  'ring-2 ring-surface-primary dark:ring-surface-secondary'
                 ]"
               >
                 {{ securityAlertsCount > 99 ? '99+' : securityAlertsCount }}

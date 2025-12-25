@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-green-600 to-emerald-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-success-600 to-success-700 rounded-lg flex items-center justify-center">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -40,10 +40,10 @@
               @click="activeTab = tab.id"
               :class="[
                 activeTab === tab.id
-                  ? 'text-green-600 dark:text-green-400 font-semibold'
+                  ? 'text-success-600 dark:text-success-400 font-semibold'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-green-50 dark:bg-green-900/20'
+                activeTab === tab.id && 'bg-success-50 dark:bg-success-900/20'
               ]"
             >
               <component :is="tab.icon" class="h-4 w-4" />
@@ -57,7 +57,7 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Loading State -->
       <div v-if="isLoading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-success-600"></div>
       </div>
 
       <template v-else>

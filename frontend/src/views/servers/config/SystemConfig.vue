@@ -11,9 +11,9 @@
         <div v-if="activeProfile" class="flex flex-col items-end space-y-2">
           <div class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold"
                :class="{
-                 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300': activeProfile === 'small_scale',
-                 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300': activeProfile === 'medium_scale',
-                 'bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300': activeProfile === 'large_scale'
+                 'bg-info-100 dark:bg-info-900/40 text-info-800 dark:text-info-300': activeProfile === 'small_scale',
+                 'bg-secondary-100 dark:bg-secondary-900/40 text-secondary-800 dark:text-secondary-300': activeProfile === 'medium_scale',
+                 'bg-secondary-100 dark:bg-secondary-900/40 text-secondary-800 dark:text-secondary-300': activeProfile === 'large_scale'
                }">
             <CheckCircleIcon class="w-4 h-4 mr-1.5" />
             Active: {{ SYSCTL_PROFILES[activeProfile]?.name || activeProfile }}
@@ -27,11 +27,11 @@
 
     <div class="space-y-8">
       <!-- Security Metrics Configuration -->
-      <div class="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl shadow-sm overflow-hidden">
+      <div class="bg-gradient-to-br from-success-50 to-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl shadow-sm overflow-hidden">
         <!-- Header -->
-        <div class="px-6 py-4 border-b border-emerald-200 dark:border-emerald-800 bg-white/50 dark:bg-gray-900/50">
+        <div class="px-6 py-4 border-b border-success-200 dark:border-success-800 bg-white/50 dark:bg-gray-900/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg">
+            <div class="p-2 bg-gradient-to-br from-success-500 to-success-600 rounded-lg">
               <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
@@ -54,7 +54,7 @@
             <div class="flex items-center space-x-3">
               <div class="flex-shrink-0">
                 <div class="w-3 h-3 rounded-full animate-pulse"
-                     :class="securityMetricsConfig.enabled ? 'bg-green-500' : 'bg-gray-400'">
+                     :class="securityMetricsConfig.enabled ? 'bg-success-500' : 'bg-gray-400'">
                 </div>
               </div>
               <div>
@@ -72,7 +72,7 @@
                 type="checkbox"
                 class="sr-only peer"
               />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 dark:peer-focus:ring-emerald-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-emerald-600"></div>
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-success-600"></div>
             </label>
           </div>
 
@@ -89,8 +89,8 @@
                 :class="[
                   'p-3 rounded-lg border-2 transition-all duration-200 text-left',
                   securityMetricsConfig.interval_sec === 5
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 shadow-md'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-gray-800/50'
+                    ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-success-300 dark:hover:border-success-700 bg-white dark:bg-gray-800/50'
                 ]"
               >
                 <div class="flex flex-col space-y-1">
@@ -113,8 +113,8 @@
                 :class="[
                   'p-3 rounded-lg border-2 transition-all duration-200 text-left',
                   securityMetricsConfig.interval_sec === 10
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 shadow-md'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-gray-800/50'
+                    ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-success-300 dark:hover:border-success-700 bg-white dark:bg-gray-800/50'
                 ]"
               >
                 <div class="flex flex-col space-y-1">
@@ -137,8 +137,8 @@
                 :class="[
                   'p-3 rounded-lg border-2 transition-all duration-200 text-left',
                   securityMetricsConfig.interval_sec === 30
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 shadow-md'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-gray-800/50'
+                    ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-success-300 dark:hover:border-success-700 bg-white dark:bg-gray-800/50'
                 ]"
               >
                 <div class="flex flex-col space-y-1">
@@ -161,8 +161,8 @@
                 :class="[
                   'p-3 rounded-lg border-2 transition-all duration-200 text-left',
                   securityMetricsConfig.interval_sec === 60
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 shadow-md'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-gray-800/50'
+                    ? 'border-success-500 bg-success-50 dark:bg-success-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-success-300 dark:hover:border-success-700 bg-white dark:bg-gray-800/50'
                 ]"
               >
                 <div class="flex flex-col space-y-1">
@@ -192,7 +192,7 @@
                 min="5"
                 max="300"
                 step="5"
-                class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-sm text-gray-900 dark:text-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-sm text-gray-900 dark:text-white focus:border-success-500 focus:ring-2 focus:ring-success-500/20"
               />
               <span class="text-sm text-gray-500 dark:text-gray-400">
                 (5-300 seconds)
@@ -204,10 +204,10 @@
           </div>
 
           <!-- Info Box -->
-          <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+          <div class="bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-800 rounded-lg p-3">
             <div class="flex items-start space-x-2">
-              <InformationCircleIcon class="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
-              <div class="text-xs text-blue-800 dark:text-blue-300">
+              <InformationCircleIcon class="w-5 h-5 text-info-600 dark:text-info-400 flex-shrink-0 mt-0.5" />
+              <div class="text-xs text-info-800 dark:text-info-300">
                 <strong>Note:</strong> Lower intervals provide better real-time visibility but increase database storage.
                 Recommended: 10s for production monitoring, 30-60s for long-term deployments.
               </div>
@@ -220,7 +220,7 @@
               @click="saveSecurityMetricsConfig"
               :disabled="isSavingMetrics"
               type="button"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-success-600 hover:bg-success-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-success-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
             >
               <svg v-if="!isSavingMetrics" class="mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentWidth">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
@@ -236,11 +236,11 @@
       </div>
 
       <!-- Performance Profile Templates -->
-      <div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-xl shadow-sm overflow-hidden">
+      <div class="bg-gradient-to-br from-info-50 to-primary-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
         <!-- Header -->
-        <div class="px-6 py-4 border-b border-blue-200 dark:border-blue-800 bg-white/50 dark:bg-gray-900/50">
+        <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-gray-900/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
+            <div class="p-2 bg-gradient-to-br from-info-500 to-primary-600 rounded-lg">
               <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
@@ -271,8 +271,8 @@
                 :class="[
                   'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                   selectedProfile === 'small_scale'
-                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 shadow-md'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-700 bg-white dark:bg-gray-800/50'
+                    ? 'border-info-500 bg-info-50 dark:bg-info-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-info-300 dark:hover:border-info-700 bg-white dark:bg-gray-800/50'
                 ]"
               >
                 <div class="flex flex-col space-y-2">
@@ -280,7 +280,7 @@
                     <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                       Small
                     </span>
-                    <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
+                    <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-info-500 flex items-center justify-center">
                       <CheckCircleIcon class="w-4 h-4 text-white" />
                     </div>
                   </div>
@@ -304,19 +304,19 @@
                   class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                 >
                   <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
-                    <div class="font-semibold mb-2 text-blue-400">Small Scale Parameters (50+)</div>
+                    <div class="font-semibold mb-2 text-info-400">Small Scale Parameters (50+)</div>
                     <div class="space-y-1 text-gray-300">
-                      <div class="font-medium text-xs text-blue-300 mt-2">Network:</div>
+                      <div class="font-medium text-xs text-info-300 mt-2">Network:</div>
                       <div>• rmem_max: 32MB, wmem_max: 32MB</div>
                       <div>• backlog: 4096, BBR congestion</div>
                       <div>• conntrack: 64K entries</div>
-                      <div class="font-medium text-xs text-blue-300 mt-2">Memory:</div>
+                      <div class="font-medium text-xs text-info-300 mt-2">Memory:</div>
                       <div>• swappiness: 10, min_free: 64MB</div>
                       <div>• dirty_ratio: 20%, overcommit: 0</div>
-                      <div class="font-medium text-xs text-blue-300 mt-2">Files:</div>
+                      <div class="font-medium text-xs text-info-300 mt-2">Files:</div>
                       <div>• file-max: 200K handles</div>
                       <div>• inotify watches: 8K</div>
-                      <div class="font-medium text-xs text-blue-300 mt-2">Security:</div>
+                      <div class="font-medium text-xs text-info-300 mt-2">Security:</div>
                       <div>• syncookies, dmesg_restrict</div>
                       <div>• kptr_restrict, rp_filter</div>
                     </div>
@@ -340,8 +340,8 @@
                 :class="[
                   'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                   selectedProfile === 'medium_scale'
-                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/40 shadow-md'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white dark:bg-gray-800/50'
+                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-primary-300 dark:hover:border-primary-700 bg-white dark:bg-gray-800/50'
                 ]"
               >
                 <div class="flex flex-col space-y-2">
@@ -349,7 +349,7 @@
                     <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                       Medium
                     </span>
-                    <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center">
+                    <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-primary-500 flex items-center justify-center">
                       <CheckCircleIcon class="w-4 h-4 text-white" />
                     </div>
                   </div>
@@ -373,19 +373,19 @@
                   class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                 >
                   <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
-                    <div class="font-semibold mb-2 text-indigo-400">Medium Scale Parameters (50+)</div>
+                    <div class="font-semibold mb-2 text-primary-400">Medium Scale Parameters (50+)</div>
                     <div class="space-y-1 text-gray-300">
-                      <div class="font-medium text-xs text-indigo-300 mt-2">Network:</div>
+                      <div class="font-medium text-xs text-primary-300 mt-2">Network:</div>
                       <div>• rmem_max: 64MB, wmem_max: 64MB</div>
                       <div>• backlog: 8192, BBR congestion</div>
                       <div>• conntrack: 128K entries</div>
-                      <div class="font-medium text-xs text-indigo-300 mt-2">Memory:</div>
+                      <div class="font-medium text-xs text-primary-300 mt-2">Memory:</div>
                       <div>• swappiness: 5, min_free: 128MB</div>
                       <div>• dirty_ratio: 15%, overcommit: 1</div>
-                      <div class="font-medium text-xs text-indigo-300 mt-2">Files:</div>
+                      <div class="font-medium text-xs text-primary-300 mt-2">Files:</div>
                       <div>• file-max: 1M handles</div>
                       <div>• inotify watches: 32K</div>
-                      <div class="font-medium text-xs text-indigo-300 mt-2">TCP:</div>
+                      <div class="font-medium text-xs text-primary-300 mt-2">TCP:</div>
                       <div>• fin_timeout: 15s (faster)</div>
                       <div>• keepalive: 1h, synack: 3</div>
                     </div>
@@ -409,8 +409,8 @@
                 :class="[
                   'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                   selectedProfile === 'large_scale'
-                    ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/40 shadow-md'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-700 bg-white dark:bg-gray-800/50'
+                    ? 'border-secondary-500 bg-secondary-50 dark:bg-secondary-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-secondary-300 dark:hover:border-secondary-700 bg-white dark:bg-gray-800/50'
                 ]"
               >
                 <div class="flex flex-col space-y-2">
@@ -418,7 +418,7 @@
                     <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                       Large
                     </span>
-                    <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-purple-500 flex items-center justify-center">
+                    <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-secondary-500 flex items-center justify-center">
                       <CheckCircleIcon class="w-4 h-4 text-white" />
                     </div>
                   </div>
@@ -442,20 +442,20 @@
                   class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                 >
                   <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
-                    <div class="font-semibold mb-2 text-purple-400">Large Scale Parameters (50+)</div>
+                    <div class="font-semibold mb-2 text-secondary-400">Large Scale Parameters (50+)</div>
                     <div class="space-y-1 text-gray-300">
-                      <div class="font-medium text-xs text-purple-300 mt-2">Network:</div>
+                      <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
                       <div>• rmem_max: 128MB, wmem_max: 128MB</div>
                       <div>• backlog: 16384, BBR congestion</div>
                       <div>• conntrack: 256K entries</div>
-                      <div class="font-medium text-xs text-purple-300 mt-2">Memory:</div>
+                      <div class="font-medium text-xs text-secondary-300 mt-2">Memory:</div>
                       <div>• swappiness: 1 (minimal)</div>
                       <div>• min_free: 256MB</div>
                       <div>• dirty_ratio: 10%, overcommit: 1</div>
-                      <div class="font-medium text-xs text-purple-300 mt-2">Files:</div>
+                      <div class="font-medium text-xs text-secondary-300 mt-2">Files:</div>
                       <div>• file-max: 2M handles</div>
                       <div>• inotify watches: 128K</div>
-                      <div class="font-medium text-xs text-purple-300 mt-2">TCP:</div>
+                      <div class="font-medium text-xs text-secondary-300 mt-2">TCP:</div>
                       <div>• fin_timeout: 10s (fastest)</div>
                       <div>• keepalive: 30min, synack: 2</div>
                     </div>
@@ -489,7 +489,7 @@
                 type="number"
                 min="1"
                 step="10"
-                class="flex-1 text-center text-lg font-semibold rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-gray-900 dark:text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                class="flex-1 text-center text-lg font-semibold rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-gray-900 dark:text-white focus:border-info-500 focus:ring-2 focus:ring-info-500/20"
               />
               <button
                 @click="expectedUserCount += 10"
@@ -501,7 +501,7 @@
                 </svg>
               </button>
             </div>
-            <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'">
+            <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-warning-600 dark:text-warning-400' : 'text-success-600 dark:text-success-400'">
               {{ profileRecommendation }}
             </p>
           </div>
@@ -510,7 +510,7 @@
           <button
             @click="loadProfileTemplate"
             type="button"
-            class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-lg shadow-md hover:shadow-lg transition-all duration-200"
+            class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-info-600 to-primary-600 hover:from-info-700 hover:to-primary-700 rounded-lg shadow-md hover:shadow-lg transition-all duration-200"
           >
             <ArrowDownTrayIcon class="h-5 w-5" />
             Load Profile Template
@@ -533,7 +533,7 @@
             <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
               Applied sysctl Parameters
             </h3>
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300">
               {{ systemConfigData.sysctl.length }} parameters
             </span>
           </div>
@@ -542,14 +542,14 @@
               v-if="systemConfigData.sysctl.length > 0"
               @click.stop="clearSysctlParams"
               type="button"
-              class="inline-flex items-center px-3 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+              class="inline-flex items-center px-3 py-1 text-xs font-medium text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
             >
               Clear All
             </button>
             <button
               @click.stop="addSysctlParam"
               type="button"
-              class="inline-flex items-center px-3 py-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md transition-colors"
+              class="inline-flex items-center px-3 py-1 text-xs font-medium text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
             >
               <PlusIcon class="h-4 w-4 mr-1" />
               Add Parameter
@@ -568,19 +568,19 @@
               v-model="param.key"
               type="text"
               placeholder="net.ipv4.ip_forward"
-              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-2 focus:ring-info-500/20"
             />
             <input
               v-model="param.value"
               type="text"
               placeholder="1"
-              class="w-40 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              class="w-40 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-2 focus:ring-info-500/20"
             />
             <!-- Status Badge -->
             <div v-if="parameterStatus[param.key]" class="flex items-center min-w-[80px]">
               <!-- Success Badge -->
               <div v-if="parameterStatus[param.key].status === 'success'"
-                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 text-xs font-medium"
+                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-success-100 dark:bg-success-900/40 text-success-800 dark:text-success-300 text-xs font-medium"
                    title="Applied successfully">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
@@ -590,7 +590,7 @@
               <!-- Failed Badge with Tooltip -->
               <div v-else-if="parameterStatus[param.key].status === 'failed'"
                    class="relative inline-block">
-                <div class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 text-xs font-medium cursor-help"
+                <div class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-error-100 dark:bg-error-900/40 text-error-800 dark:text-error-300 text-xs font-medium cursor-help"
                      @mouseenter="showErrorTooltip(param.key)"
                      @mouseleave="hideErrorTooltip(param.key)">
                   <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -601,7 +601,7 @@
                 <!-- Error Tooltip -->
                 <div v-if="errorTooltipVisible[param.key] && parameterStatus[param.key].error"
                      class="absolute right-0 bottom-full mb-2 z-[9999] w-80 px-3 py-2.5 text-xs text-white bg-gray-900 dark:bg-gray-800 rounded-lg shadow-xl border border-gray-700 pointer-events-none">
-                  <div class="font-semibold mb-1.5 text-red-400 flex items-center gap-1.5">
+                  <div class="font-semibold mb-1.5 text-error-400 flex items-center gap-1.5">
                     <!-- Lock Icon -->
                     <svg v-if="parameterStatus[param.key].icon === 'lock'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -629,7 +629,7 @@
             <button
               @click="removeSysctlParam(index)"
               type="button"
-              class="p-2 text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+              class="p-2 text-gray-400 dark:text-gray-500 hover:text-error-600 dark:hover:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
               title="Remove parameter"
             >
               <XMarkIcon class="h-5 w-5" />
@@ -654,7 +654,7 @@
           @click="saveConfiguration"
           :disabled="isSaving"
           type="button"
-          class="inline-flex items-center px-6 py-2 border border-transparent rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center px-6 py-2 border border-transparent rounded-lg text-sm font-semibold text-white bg-info-600 hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <ArrowUpTrayIcon v-if="!isSaving" class="h-5 w-5 mr-2" />
           <svg v-else class="animate-spin h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24">

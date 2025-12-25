@@ -51,7 +51,7 @@
                     <div>
                       <label for="template-name" class="block text-sm font-medium text-gray-900 dark:text-white">
                         Template Name
-                        <span class="text-red-500">*</span>
+                        <span class="text-error-500">*</span>
                       </label>
                       <input
                         id="template-name"
@@ -71,7 +71,7 @@
                     <div>
                       <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
                         Interface
-                        <span class="text-red-500">*</span>
+                        <span class="text-error-500">*</span>
                       </label>
                       <Menu as="div" class="relative">
                         <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -119,7 +119,7 @@
                   <div>
                     <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
                       Tunnel Type
-                      <span class="text-red-500">*</span>
+                      <span class="text-error-500">*</span>
                     </label>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
@@ -168,8 +168,8 @@
                       peer-help-text="Local networks that should be routed through the tunnel"
                     />
 
-                    <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md">
-                      <p class="text-sm text-amber-800 dark:text-amber-200">
+                    <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-md">
+                      <p class="text-sm text-warning-800 dark:text-warning-200">
                         Split tunnel requires at least one server or peer network
                       </p>
                     </div>
@@ -206,7 +206,7 @@
                   <!-- Overlay Client Settings (only shown for overlay_clients interfaces) -->
                   <div v-if="isOverlayClientInterface" class="space-y-6 border-t border-gray-200 dark:border-gray-700 pt-6">
                     <div class="flex items-center gap-2">
-                      <ShieldCheckIcon class="h-5 w-5 text-green-500" />
+                      <ShieldCheckIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
                       <h4 class="text-sm font-semibold text-gray-900 dark:text-white">VPN Exit Routing Settings</h4>
                     </div>
 

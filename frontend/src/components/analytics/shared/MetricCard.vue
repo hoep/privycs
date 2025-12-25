@@ -92,38 +92,38 @@ const props = defineProps({
 
 const colorClasses = {
   blue: {
-    bg: 'bg-blue-100 dark:bg-blue-900/30',
-    icon: 'text-blue-600 dark:text-blue-400',
+    bg: 'bg-info-100 dark:bg-info-900/30',
+    icon: 'text-info-600 dark:text-info-400',
     value: 'text-gray-900 dark:text-white'
   },
   green: {
-    bg: 'bg-green-100 dark:bg-green-900/30',
-    icon: 'text-green-600 dark:text-green-400',
+    bg: 'bg-success-100 dark:bg-success-900/30',
+    icon: 'text-success-600 dark:text-success-400',
     value: 'text-gray-900 dark:text-white'
   },
   cyan: {
-    bg: 'bg-cyan-100 dark:bg-cyan-900/30',
-    icon: 'text-cyan-600 dark:text-cyan-400',
+    bg: 'bg-secondary-100 dark:bg-secondary-900/30',
+    icon: 'text-secondary-600 dark:text-secondary-400',
     value: 'text-gray-900 dark:text-white'
   },
   purple: {
-    bg: 'bg-purple-100 dark:bg-purple-900/30',
-    icon: 'text-purple-600 dark:text-purple-400',
+    bg: 'bg-secondary-100 dark:bg-secondary-900/30',
+    icon: 'text-secondary-600 dark:text-secondary-400',
     value: 'text-gray-900 dark:text-white'
   },
   amber: {
-    bg: 'bg-amber-100 dark:bg-amber-900/30',
-    icon: 'text-amber-600 dark:text-amber-400',
+    bg: 'bg-warning-100 dark:bg-warning-900/30',
+    icon: 'text-warning-600 dark:text-warning-400',
     value: 'text-gray-900 dark:text-white'
   },
   orange: {
-    bg: 'bg-orange-100 dark:bg-orange-900/30',
-    icon: 'text-orange-600 dark:text-orange-400',
+    bg: 'bg-warning-100 dark:bg-warning-900/30',
+    icon: 'text-warning-600 dark:text-warning-400',
     value: 'text-gray-900 dark:text-white'
   },
   red: {
-    bg: 'bg-red-100 dark:bg-red-900/30',
-    icon: 'text-red-600 dark:text-red-400',
+    bg: 'bg-error-100 dark:bg-error-900/30',
+    icon: 'text-error-600 dark:text-error-400',
     value: 'text-gray-900 dark:text-white'
   }
 }
@@ -140,8 +140,8 @@ const changeIcon = computed(() => {
 const changeColorClass = computed(() => {
   if (props.change === undefined) return ''
   return props.change >= 0
-    ? 'text-green-600 dark:text-green-400'
-    : 'text-red-600 dark:text-red-400'
+    ? 'text-success-600 dark:text-success-400'
+    : 'text-error-600 dark:text-error-400'
 })
 
 const formattedValue = computed(() => {

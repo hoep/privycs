@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-cyan-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-info-600 to-info-600 rounded-lg flex items-center justify-center">
                 <Square3Stack3DIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -28,7 +28,7 @@
               to="/connectivity/networks"
               :class="[
                 $route.path === '/connectivity/networks'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -40,7 +40,7 @@
               to="/connectivity/network-groups"
               :class="[
                 $route.path === '/connectivity/network-groups'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -52,7 +52,7 @@
               to="/connectivity/templates"
               :class="[
                 $route.path === '/connectivity/templates'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -64,7 +64,7 @@
               to="/connectivity/groups"
               :class="[
                 $route.path === '/connectivity/groups'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -76,7 +76,7 @@
               to="/connectivity/assignments"
               :class="[
                 $route.path === '/connectivity/assignments'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -104,7 +104,7 @@
         </div>
         <button
           @click="openCreateModal"
-          class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+          class="inline-flex items-center px-4 py-2 bg-info-600 hover:bg-info-700 text-white text-sm font-medium rounded-lg transition-colors"
         >
           <PlusIcon class="h-5 w-5 mr-2" />
           Create Network Group
@@ -113,7 +113,7 @@
 
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
       </div>
 
       <!-- Empty State -->
@@ -125,7 +125,7 @@
           <div class="mt-6">
             <button
               @click="openCreateModal"
-              class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
+              class="inline-flex items-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
             >
               <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" />
               Create Network Group
@@ -207,28 +207,28 @@
                   <span class="text-sm text-gray-900 dark:text-white">{{ group.member_count || 0 }} networks</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300">
                     Active
                   </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
                   <button
                     @click="editGroup(group)"
-                    class="text-blue-600 hover:text-blue-900 dark:text-blue-400"
+                    class="text-info-600 hover:text-info-900 dark:text-info-400"
                     title="Edit group"
                   >
                     <PencilIcon class="h-5 w-5" />
                   </button>
                   <button
                     @click="openManageModal(group)"
-                    class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400"
+                    class="text-secondary-600 hover:text-secondary-900 dark:text-secondary-400"
                     title="Manage members"
                   >
                     <UsersIcon class="h-5 w-5" />
                   </button>
                   <button
                     @click="deleteGroup(group)"
-                    class="text-red-600 hover:text-red-900 dark:text-red-400"
+                    class="text-error-600 hover:text-error-900 dark:text-error-400"
                     title="Delete group"
                   >
                     <TrashIcon class="h-5 w-5" />
@@ -308,7 +308,7 @@
                         <input
                           v-model="newGroup.group_name"
                           type="text"
-                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500"
                           placeholder="e.g., Cloud Networks"
                         />
                       </div>
@@ -320,7 +320,7 @@
                         <textarea
                           v-model="newGroup.description"
                           rows="3"
-                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500"
                           placeholder="Optional description"
                         ></textarea>
                       </div>
@@ -396,7 +396,7 @@
                     @click="createGroup"
                     :disabled="!newGroup.group_name"
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex w-full justify-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {{ isEditMode ? 'Update Group' : 'Create Group' }}
                   </button>
@@ -444,8 +444,8 @@
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
                 <div>
                   <div class="sm:flex sm:items-start">
-                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                      <Square3Stack3DIcon class="h-6 w-6 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                      <Square3Stack3DIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
                     </div>
                     <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                       <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
@@ -482,7 +482,7 @@
                           </div>
                           <button
                             @click="addNetworkToGroup(network)"
-                            class="p-1 text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"
+                            class="p-1 text-success-600 hover:text-success-700 dark:text-success-400 dark:hover:text-success-300"
                             title="Add to group"
                           >
                             <PlusCircleIcon class="h-5 w-5" />
@@ -506,7 +506,7 @@
                           class="p-3 border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center justify-between"
                         >
                           <div class="flex items-center space-x-3">
-                            <GlobeAltIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                            <GlobeAltIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
                             <div>
                               <p class="text-sm font-medium text-gray-900 dark:text-white">{{ network.network_name }}</p>
                               <p class="text-xs text-gray-500 dark:text-gray-400">{{ network.network_cidr }}</p>
@@ -514,7 +514,7 @@
                           </div>
                           <button
                             @click="removeNetworkFromGroup(network)"
-                            class="p-1 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                            class="p-1 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300"
                             title="Remove from group"
                           >
                             <MinusCircleIcon class="h-5 w-5" />
@@ -528,7 +528,7 @@
                   <button
                     @click="showManageModal = false"
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:ml-3 sm:w-auto"
+                    class="inline-flex w-full justify-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 sm:ml-3 sm:w-auto"
                   >
                     Done
                   </button>

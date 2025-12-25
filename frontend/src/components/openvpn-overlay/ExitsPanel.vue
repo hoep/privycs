@@ -11,7 +11,7 @@
 
     <!-- Loading State -->
     <div v-else-if="loading" class="flex justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-600"></div>
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
     </div>
 
     <!-- Empty State -->
@@ -98,7 +98,7 @@
                 <button
                   v-if="exit.status !== 'active'"
                   @click="$emit('activate', exit)"
-                  class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-green-700 bg-green-100 hover:bg-green-200 dark:bg-green-900 dark:text-green-300"
+                  class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-success-700 bg-success-100 hover:bg-success-200 dark:bg-success-900 dark:text-success-300"
                 >
                   <PlayIcon class="w-4 h-4 mr-1" />
                   Activate
@@ -106,14 +106,14 @@
                 <button
                   v-else
                   @click="$emit('deactivate', exit)"
-                  class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-yellow-700 bg-yellow-100 hover:bg-yellow-200 dark:bg-yellow-900 dark:text-yellow-300"
+                  class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-warning-700 bg-warning-100 hover:bg-warning-200 dark:bg-warning-900 dark:text-warning-300"
                 >
                   <StopIcon class="w-4 h-4 mr-1" />
                   Deactivate
                 </button>
                 <button
                   @click="$emit('delete', exit)"
-                  class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 dark:bg-red-900 dark:text-red-300"
+                  class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-error-700 bg-error-100 hover:bg-error-200 dark:bg-error-900 dark:text-error-300"
                 >
                   <TrashIcon class="w-4 h-4" />
                 </button>
@@ -156,11 +156,11 @@ defineEmits(['activate', 'deactivate', 'delete', 'refresh'])
 function getStatusClass(status) {
   switch (status) {
     case 'active':
-      return 'bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-400'
+      return 'bg-success-100 text-success-600 dark:bg-success-900 dark:text-success-400'
     case 'connecting':
-      return 'bg-yellow-100 text-yellow-600 dark:bg-yellow-900 dark:text-yellow-400'
+      return 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-400'
     case 'error':
-      return 'bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-400'
+      return 'bg-error-100 text-error-600 dark:bg-error-900 dark:text-error-400'
     default:
       return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
   }
@@ -169,11 +169,11 @@ function getStatusClass(status) {
 function getStatusBadgeClass(status) {
   switch (status) {
     case 'active':
-      return 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+      return 'bg-success-100 text-success-700 dark:bg-success-900 dark:text-success-300'
     case 'connecting':
-      return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300'
+      return 'bg-warning-100 text-warning-700 dark:bg-warning-900 dark:text-warning-300'
     case 'error':
-      return 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'
+      return 'bg-error-100 text-error-700 dark:bg-error-900 dark:text-error-300'
     default:
       return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
   }

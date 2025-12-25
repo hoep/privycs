@@ -335,7 +335,26 @@ func getMemoryFromProc() (total int64, used int64, available int64) {
 	}
 
 	// Calculate used memory like htop/free/Proxmox
+	// Primary calculation: Total - Free - Buffers - Cached - SReclaimable
 	memUsed := memTotal - memFree - buffers - cached - sreclaimable
+
+	// In virtualized environments (Proxmox, LXC, etc.), the primary calculation
+	// can result in negative values if MemAvailable > MemTotal or caching is aggressive.
+	// Fallback: use Total - Available, which is more reliable in these cases.
+	if memUsed <= 0 && memAvailable > 0 && memAvailable <= memTotal {
+		memUsed = memTotal - memAvailable
+	}
+
+	// If still negative or zero, try simple Total - Free as last resort
+	if memUsed <= 0 && memFree > 0 {
+		memUsed = memTotal - memFree
+		// Subtract buffers and cached if they're reasonable
+		if buffers+cached < memUsed {
+			memUsed = memUsed - buffers - cached
+		}
+	}
+
+	// Final sanity check
 	if memUsed < 0 {
 		memUsed = 0
 	}

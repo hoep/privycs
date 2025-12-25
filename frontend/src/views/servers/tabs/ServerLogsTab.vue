@@ -43,7 +43,7 @@
               :class="[
                 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
                 selectedTimeRange === range.value
-                  ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-sm'
+                  ? 'bg-white dark:bg-gray-800 text-info-600 dark:text-info-400 shadow-sm'
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
               ]"
             >
@@ -64,7 +64,7 @@
           <!-- Export Button -->
           <button
             @click="exportLogs"
-            class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center space-x-2"
+            class="px-4 py-2 bg-info-600 text-white rounded-lg text-sm font-medium hover:bg-info-700 transition-colors flex items-center space-x-2"
           >
             <ArrowDownTrayIcon class="w-4 h-4" />
             <span>Export</span>
@@ -80,7 +80,7 @@
           @input="filterLogs"
           type="text"
           placeholder="Search logs..."
-          class="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          class="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-info-500"
         />
       </div>
     </div>
@@ -90,7 +90,7 @@
       <!-- Loading State -->
       <div v-if="loading && logs.length === 0" class="flex items-center justify-center h-96">
         <div class="flex flex-col items-center space-y-3">
-          <div class="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+          <div class="w-12 h-12 border-4 border-info-600 border-t-transparent rounded-full animate-spin"></div>
           <p class="text-sm text-gray-500 dark:text-gray-400">Loading logs...</p>
         </div>
       </div>
@@ -130,7 +130,7 @@
             </span>
 
             <!-- Component -->
-            <span class="text-cyan-400 flex-shrink-0 w-[120px] truncate" :title="log.component">
+            <span class="text-secondary-400 flex-shrink-0 w-[120px] truncate" :title="log.component">
               {{ log.component }}
             </span>
 
@@ -140,18 +140,18 @@
             </span>
 
             <!-- Source (if available) -->
-            <span v-if="log.source" class="text-purple-400 flex-shrink-0 text-xs">
+            <span v-if="log.source" class="text-secondary-400 flex-shrink-0 text-xs">
               {{ log.source }}
             </span>
           </div>
 
           <!-- Stack Trace (if available) -->
-          <div v-if="log.stack_trace" class="mt-2 ml-[180px] text-red-400 text-xs whitespace-pre-wrap">
+          <div v-if="log.stack_trace" class="mt-2 ml-[180px] text-error-400 text-xs whitespace-pre-wrap">
             {{ log.stack_trace }}
           </div>
 
           <!-- Context (if available) -->
-          <div v-if="log.context && Object.keys(log.context).length > 0" class="mt-2 ml-[180px] text-yellow-400 text-xs">
+          <div v-if="log.context && Object.keys(log.context).length > 0" class="mt-2 ml-[180px] text-warning-400 text-xs">
             {{ JSON.stringify(log.context, null, 2) }}
           </div>
         </div>
@@ -167,15 +167,15 @@
             </div>
             <div class="flex items-center space-x-4 text-xs text-gray-600 dark:text-gray-400">
               <div class="flex items-center space-x-1.5">
-                <div class="w-2 h-2 bg-red-500 rounded-full"></div>
+                <div class="w-2 h-2 bg-error-500 rounded-full"></div>
                 <span>{{ getLogCountByLevel('ERROR') }} Errors</span>
               </div>
               <div class="flex items-center space-x-1.5">
-                <div class="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
                 <span>{{ getLogCountByLevel('WARN') }} Warnings</span>
               </div>
               <div class="flex items-center space-x-1.5">
-                <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
+                <div class="w-2 h-2 bg-info-500 rounded-full"></div>
                 <span>{{ getLogCountByLevel('INFO') }} Info</span>
               </div>
               <div class="flex items-center space-x-1.5">
@@ -204,7 +204,7 @@
                   :class="[
                     'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
                     currentPage === page
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-info-600 text-white'
                       : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
                   ]"
                 >
@@ -220,7 +220,7 @@
                   :class="[
                     'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
                     currentPage === page
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-info-600 text-white'
                       : page === '...'
                       ? 'bg-white dark:bg-gray-800 text-gray-400 border border-gray-300 dark:border-gray-600 cursor-default'
                       : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
@@ -284,12 +284,12 @@ const timeRanges = [
   { label: '1M', value: '30d' }
 ]
 
-// Level filter options
+// Level filter options (using semantic theme colors)
 const levelOptions = [
   { value: 'DEBUG', label: 'Debug', colorClass: 'bg-gray-500' },
-  { value: 'INFO', label: 'Info', colorClass: 'bg-blue-500' },
-  { value: 'WARN', label: 'Warning', colorClass: 'bg-yellow-500' },
-  { value: 'ERROR', label: 'Error', colorClass: 'bg-red-500' }
+  { value: 'INFO', label: 'Info', colorClass: 'bg-info-500' },
+  { value: 'WARN', label: 'Warning', colorClass: 'bg-warning-500' },
+  { value: 'ERROR', label: 'Error', colorClass: 'bg-error-500' }
 ]
 
 // Load logs from API
@@ -448,17 +448,17 @@ const formatTimestamp = (timestamp: string) => {
   })
 }
 
-// Get level CSS class
+// Get level CSS class (using semantic theme colors)
 const getLevelClass = (level: string) => {
   switch (level) {
     case 'DEBUG':
       return 'bg-gray-700 text-gray-300'
     case 'INFO':
-      return 'bg-blue-900 text-blue-300'
+      return 'bg-info-900 text-info-300'
     case 'WARN':
-      return 'bg-yellow-900 text-yellow-300'
+      return 'bg-warning-900 text-warning-300'
     case 'ERROR':
-      return 'bg-red-900 text-red-300'
+      return 'bg-error-900 text-error-300'
     default:
       return 'bg-gray-700 text-gray-300'
   }

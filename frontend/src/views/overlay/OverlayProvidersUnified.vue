@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -22,7 +22,7 @@
           <div v-if="activeTab === 'providers'" class="flex items-center space-x-3">
             <!-- Import Dropdown -->
             <Menu as="div" class="relative inline-block text-left">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-600">
+              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 dark:bg-primary-500 dark:hover:bg-primary-600">
                 <ArrowUpTrayIcon class="-ml-0.5 h-5 w-5" />
                 Import Provider
                 <ChevronDownIcon class="-mr-1 h-5 w-5" />
@@ -45,8 +45,8 @@
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
-                        <div class="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-md flex items-center justify-center mr-3">
-                          <span class="text-blue-600 dark:text-blue-400 font-bold text-xs">WG</span>
+                        <div class="w-8 h-8 bg-info-100 dark:bg-info-900/30 rounded-md flex items-center justify-center mr-3">
+                          <span class="text-info-600 dark:text-info-400 font-bold text-xs">WG</span>
                         </div>
                         <div class="text-left">
                           <div class="font-medium">WireGuard</div>
@@ -62,8 +62,8 @@
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
-                        <div class="w-8 h-8 bg-orange-100 dark:bg-orange-900/30 rounded-md flex items-center justify-center mr-3">
-                          <ShieldCheckIcon class="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                        <div class="w-8 h-8 bg-warning-100 dark:bg-warning-900/30 rounded-md flex items-center justify-center mr-3">
+                          <ShieldCheckIcon class="w-5 h-5 text-warning-600 dark:text-warning-400" />
                         </div>
                         <div class="text-left">
                           <div class="font-medium">OpenVPN</div>
@@ -86,9 +86,9 @@
                 <button
                   :class="[
                     'w-full rounded-lg py-2.5 text-sm font-medium leading-5',
-                    'ring-white ring-opacity-60 ring-offset-2 ring-offset-indigo-400 focus:outline-none focus:ring-2',
+                    'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
-                      ? 'bg-white dark:bg-gray-900 text-indigo-700 dark:text-indigo-400 shadow'
+                      ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
                       : 'text-gray-600 dark:text-gray-400 hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
                   ]"
                 >
@@ -99,9 +99,9 @@
                 <button
                   :class="[
                     'w-full rounded-lg py-2.5 text-sm font-medium leading-5',
-                    'ring-white ring-opacity-60 ring-offset-2 ring-offset-indigo-400 focus:outline-none focus:ring-2',
+                    'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
-                      ? 'bg-white dark:bg-gray-900 text-indigo-700 dark:text-indigo-400 shadow'
+                      ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
                       : 'text-gray-600 dark:text-gray-400 hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
                   ]"
                 >
@@ -112,9 +112,9 @@
                 <button
                   :class="[
                     'w-full rounded-lg py-2.5 text-sm font-medium leading-5',
-                    'ring-white ring-opacity-60 ring-offset-2 ring-offset-indigo-400 focus:outline-none focus:ring-2',
+                    'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
-                      ? 'bg-white dark:bg-gray-900 text-indigo-700 dark:text-indigo-400 shadow'
+                      ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
                       : 'text-gray-600 dark:text-gray-400 hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
                   ]"
                 >

@@ -15,15 +15,15 @@
             <span
               class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
               :class="{
-                'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300': config.sync_status === 'synced',
-                'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300': config.sync_status === 'pending',
-                'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300': config.sync_status === 'failed'
+                'bg-success-100 text-success-800 dark:bg-success-900/40 dark:text-success-300': config.sync_status === 'synced',
+                'bg-warning-100 text-warning-800 dark:bg-warning-900/40 dark:text-warning-300': config.sync_status === 'pending',
+                'bg-error-100 text-error-800 dark:bg-error-900/40 dark:text-error-300': config.sync_status === 'failed'
               }"
             >
               <span class="w-1.5 h-1.5 rounded-full mr-1.5" :class="{
-                'bg-green-500': config.sync_status === 'synced',
-                'bg-yellow-500': config.sync_status === 'pending',
-                'bg-red-500': config.sync_status === 'failed'
+                'bg-success-500': config.sync_status === 'synced',
+                'bg-warning-500': config.sync_status === 'pending',
+                'bg-error-500': config.sync_status === 'failed'
               }"></span>
               {{ config.sync_status === 'synced' ? 'Synced' : config.sync_status === 'pending' ? 'Pending Sync' : 'Sync Failed' }}
             </span>
@@ -33,7 +33,7 @@
           <button
             @click="forceSync"
             :disabled="isSyncing"
-            class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg text-white bg-info-600 hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <ArrowPathIcon :class="['h-4 w-4 mr-1.5', isSyncing ? 'animate-spin' : '']" />
             {{ isSyncing ? 'Syncing...' : 'Force Sync' }}
@@ -44,16 +44,16 @@
 
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-2 border-blue-500 border-t-transparent"></div>
+      <div class="animate-spin rounded-full h-8 w-8 border-2 border-info-500 border-t-transparent"></div>
     </div>
 
     <!-- Content -->
     <div v-else class="space-y-8">
       <!-- IPv4 Upstream DNS Servers -->
-      <div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-blue-200 dark:border-blue-800 bg-white/50 dark:bg-gray-900/50">
+      <div class="bg-gradient-to-br from-info-50 to-primary-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-gray-900/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
+            <div class="p-2 bg-gradient-to-br from-info-500 to-primary-600 rounded-lg">
               <ServerStackIcon class="h-5 w-5 text-white" />
             </div>
             <div>
@@ -68,18 +68,18 @@
               v-model="config.upstream_servers[index]"
               type="text"
               placeholder="10.100.10.8"
-              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
             />
             <button
               @click="removeUpstreamServer(index)"
-              class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+              class="p-2 text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
             >
               <TrashIcon class="h-5 w-5" />
             </button>
           </div>
           <button
             @click="addUpstreamServer"
-            class="inline-flex items-center px-4 py-2 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
+            class="inline-flex items-center px-4 py-2 text-sm font-medium text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-lg transition-colors"
           >
             <PlusIcon class="h-4 w-4 mr-1.5" />
             Add IPv4 Server
@@ -88,10 +88,10 @@
       </div>
 
       <!-- IPv6 Upstream DNS Servers -->
-      <div class="bg-gradient-to-br from-violet-50 to-purple-50 dark:from-violet-900/30 dark:to-purple-900/30 border border-violet-200 dark:border-violet-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-violet-200 dark:border-violet-800 bg-white/50 dark:bg-gray-900/50">
+      <div class="bg-gradient-to-br from-secondary-50 to-secondary-50 dark:from-secondary-900/30 dark:to-secondary-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-white/50 dark:bg-gray-900/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-violet-500 to-purple-600 rounded-lg">
+            <div class="p-2 bg-gradient-to-br from-secondary-500 to-secondary-600 rounded-lg">
               <ServerStackIcon class="h-5 w-5 text-white" />
             </div>
             <div>
@@ -109,18 +109,18 @@
               v-model="config.upstream_servers_ipv6[index]"
               type="text"
               placeholder="2001:4860:4860::8888"
-              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-secondary-500/20 focus:border-secondary-500"
             />
             <button
               @click="removeUpstreamServerIPv6(index)"
-              class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+              class="p-2 text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
             >
               <TrashIcon class="h-5 w-5" />
             </button>
           </div>
           <button
             @click="addUpstreamServerIPv6"
-            class="inline-flex items-center px-4 py-2 text-sm font-medium text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20 rounded-lg transition-colors"
+            class="inline-flex items-center px-4 py-2 text-sm font-medium text-secondary-600 dark:text-secondary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 rounded-lg transition-colors"
           >
             <PlusIcon class="h-4 w-4 mr-1.5" />
             Add IPv6 Server
@@ -129,11 +129,11 @@
       </div>
 
       <!-- Cache Settings -->
-      <div class="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-emerald-200 dark:border-emerald-800 bg-white/50 dark:bg-gray-900/50">
+      <div class="bg-gradient-to-br from-success-50 to-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-success-200 dark:border-success-800 bg-white/50 dark:bg-gray-900/50">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg">
+              <div class="p-2 bg-gradient-to-br from-success-500 to-success-600 rounded-lg">
                 <CircleStackIcon class="h-5 w-5 text-white" />
               </div>
               <div>
@@ -143,7 +143,7 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.cache_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 dark:peer-focus:ring-emerald-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-emerald-600"></div>
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-success-600"></div>
             </label>
           </div>
         </div>
@@ -158,7 +158,7 @@
                   type="number"
                   min="60"
                   max="86400"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
                   <button
@@ -187,7 +187,7 @@
                   type="number"
                   min="1000"
                   max="100000"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
                   <button
@@ -212,10 +212,10 @@
       </div>
 
       <!-- Security Settings -->
-      <div class="bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/30 dark:to-pink-900/30 border border-purple-200 dark:border-purple-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-purple-200 dark:border-purple-800 bg-white/50 dark:bg-gray-900/50">
+      <div class="bg-gradient-to-br from-secondary-50 to-pink-50 dark:from-secondary-900/30 dark:to-pink-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-white/50 dark:bg-gray-900/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg">
+            <div class="p-2 bg-gradient-to-br from-secondary-500 to-pink-600 rounded-lg">
               <ShieldCheckIcon class="h-5 w-5 text-white" />
             </div>
             <div>
@@ -232,7 +232,7 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.dnssec_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-purple-600"></div>
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-secondary-600"></div>
             </label>
           </div>
           <div class="flex items-center justify-between p-4 bg-white dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
@@ -242,7 +242,7 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.logging_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-purple-600"></div>
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-secondary-600"></div>
             </label>
           </div>
         </div>
@@ -388,7 +388,7 @@
                           <span class="font-medium text-gray-900 dark:text-white">{{ option.label }}</span>
                           <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">({{ option.description }})</span>
                         </div>
-                        <CheckIcon v-if="config.bind_mode === option.value" class="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        <CheckIcon v-if="config.bind_mode === option.value" class="h-4 w-4 text-info-600 dark:text-info-400" />
                       </div>
                     </button>
                   </MenuItem>
@@ -404,7 +404,7 @@
         <button
           @click="saveConfig"
           :disabled="isSaving"
-          class="inline-flex items-center px-6 py-2.5 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center px-6 py-2.5 text-sm font-medium rounded-lg text-white bg-info-600 hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <CheckIcon v-if="!isSaving" class="h-4 w-4 mr-2" />
           <div v-else class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>

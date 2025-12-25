@@ -8,11 +8,11 @@
       </div>
       <div class="flex items-center space-x-4 text-xs">
         <div class="flex items-center">
-          <div class="h-3 w-3 rounded-sm bg-blue-500 mr-1.5"></div>
+          <div class="h-3 w-3 rounded-sm bg-info-500 mr-1.5"></div>
           <span class="text-gray-700 dark:text-gray-300">{{ rxLabel }}</span>
         </div>
         <div class="flex items-center">
-          <div class="h-3 w-3 rounded-sm bg-green-500 mr-1.5"></div>
+          <div class="h-3 w-3 rounded-sm bg-success-500 mr-1.5"></div>
           <span class="text-gray-700 dark:text-gray-300">{{ txLabel }}</span>
         </div>
       </div>
@@ -27,7 +27,7 @@
         </div>
         <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
           <div
-            class="bg-blue-500 h-2.5 rounded-full transition-all duration-500"
+            class="bg-info-500 h-2.5 rounded-full transition-all duration-500"
             :style="{ width: rxPercentage + '%' }"
           ></div>
         </div>
@@ -40,7 +40,7 @@
         </div>
         <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
           <div
-            class="bg-green-500 h-2.5 rounded-full transition-all duration-500"
+            class="bg-success-500 h-2.5 rounded-full transition-all duration-500"
             :style="{ width: txPercentage + '%' }"
           ></div>
         </div>
@@ -86,7 +86,7 @@
         <path
           v-if="rxLinePath"
           :d="rxLinePath"
-          stroke="#3b82f6"
+          :stroke="infoColor"
           stroke-width="2"
           fill="none"
           class="transition-all duration-300"
@@ -96,7 +96,7 @@
         <path
           v-if="txLinePath"
           :d="txLinePath"
-          stroke="#10b981"
+          :stroke="successColor"
           stroke-width="2"
           fill="none"
           class="transition-all duration-300"
@@ -105,12 +105,12 @@
         <!-- Gradients -->
         <defs>
           <linearGradient id="rxGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:1" />
-            <stop offset="100%" style="stop-color:#3b82f6;stop-opacity:0" />
+            <stop offset="0%" :style="`stop-color:${infoColor};stop-opacity:1`" />
+            <stop offset="100%" :style="`stop-color:${infoColor};stop-opacity:0`" />
           </linearGradient>
           <linearGradient id="txGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
-            <stop offset="100%" style="stop-color:#10b981;stop-opacity:0" />
+            <stop offset="0%" :style="`stop-color:${successColor};stop-opacity:1`" />
+            <stop offset="100%" :style="`stop-color:${successColor};stop-opacity:0`" />
           </linearGradient>
         </defs>
       </svg>
@@ -126,11 +126,11 @@
     <div v-if="showStats" class="mt-4 grid grid-cols-2 gap-4 text-sm">
       <div class="bg-gray-50 dark:bg-gray-800 rounded-lg p-3">
         <p class="text-xs text-gray-500 dark:text-gray-400">Total Received</p>
-        <p class="text-lg font-semibold text-blue-600 dark:text-blue-400">{{ formatBytes(bytesReceived) }}</p>
+        <p class="text-lg font-semibold text-info-600 dark:text-info-400">{{ formatBytes(bytesReceived) }}</p>
       </div>
       <div class="bg-gray-50 dark:bg-gray-800 rounded-lg p-3">
         <p class="text-xs text-gray-500 dark:text-gray-400">Total Sent</p>
-        <p class="text-lg font-semibold text-green-600 dark:text-green-400">{{ formatBytes(bytesSent) }}</p>
+        <p class="text-lg font-semibold text-success-600 dark:text-success-400">{{ formatBytes(bytesSent) }}</p>
       </div>
     </div>
   </div>
@@ -138,6 +138,13 @@
 
 <script setup>
 import { computed } from 'vue'
+import { useChartThemeStore } from '@/stores/chartTheme'
+
+const chartThemeStore = useChartThemeStore()
+
+// Get semantic colors from theme
+const infoColor = computed(() => chartThemeStore.getSemanticColor('info'))
+const successColor = computed(() => chartThemeStore.getSemanticColor('success'))
 
 const props = defineProps({
   chartType: {

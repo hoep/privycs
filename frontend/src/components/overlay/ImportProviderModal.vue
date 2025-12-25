@@ -37,8 +37,8 @@
               </div>
 
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <ArrowUpTrayIcon class="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-secondary-100 dark:bg-secondary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                  <ArrowUpTrayIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                   <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
@@ -85,23 +85,23 @@
                 </div>
 
                 <!-- Selected File Info -->
-                <div v-if="selectedFile" class="mt-4 rounded-md bg-green-50 dark:bg-green-900/20 p-4">
+                <div v-if="selectedFile" class="mt-4 rounded-md bg-success-50 dark:bg-success-900/20 p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
-                      <CheckCircleIcon class="h-5 w-5 text-green-400" />
+                      <CheckCircleIcon class="h-5 w-5 text-success-400" />
                     </div>
                     <div class="ml-3 flex-1">
-                      <p class="text-sm font-medium text-green-800 dark:text-green-300">
+                      <p class="text-sm font-medium text-success-800 dark:text-success-300">
                         {{ selectedFile.name }}
                       </p>
-                      <p class="mt-1 text-sm text-green-700 dark:text-green-400">
+                      <p class="mt-1 text-sm text-success-700 dark:text-success-400">
                         {{ formatFileSize(selectedFile.size) }}
                       </p>
                     </div>
                     <button
                       type="button"
                       @click="clearFile"
-                      class="ml-3 inline-flex rounded-md bg-green-50 dark:bg-green-900/20 p-1.5 text-green-500 hover:bg-green-100 dark:hover:bg-green-900/30"
+                      class="ml-3 inline-flex rounded-md bg-success-50 dark:bg-success-900/20 p-1.5 text-success-500 hover:bg-success-100 dark:hover:bg-success-900/30"
                     >
                       <XMarkIcon class="h-5 w-5" />
                     </button>
@@ -109,13 +109,13 @@
                 </div>
 
                 <!-- Error Display -->
-                <div v-if="error" class="mt-4 rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                <div v-if="error" class="mt-4 rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
-                      <ExclamationCircleIcon class="h-5 w-5 text-red-400" />
+                      <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
                     </div>
                     <div class="ml-3">
-                      <p class="text-sm text-red-800 dark:text-red-300">{{ error }}</p>
+                      <p class="text-sm text-error-800 dark:text-error-300">{{ error }}</p>
                     </div>
                   </div>
                 </div>
@@ -125,7 +125,7 @@
               <div v-if="selectedFile" class="mt-6">
                 <div>
                   <label for="country-code" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Country Code <span class="text-red-500">*</span>
+                    Country Code <span class="text-error-500">*</span>
                   </label>
                   <input
                     type="text"

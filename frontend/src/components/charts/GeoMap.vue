@@ -20,7 +20,7 @@
             :disabled="isLoading"
             :class="[
               selectedDataType === type.value
-                ? 'bg-blue-600 text-white font-semibold'
+                ? 'bg-info-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
               'px-3 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
@@ -38,7 +38,7 @@
             :disabled="isLoading"
             :class="[
               selectedTimeRange === range.value
-                ? 'bg-red-600 text-white font-semibold'
+                ? 'bg-error-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
               'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
@@ -54,7 +54,7 @@
               type="checkbox"
               v-model="showAttackVectors"
               @change="createChart"
-              class="w-3.5 h-3.5 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 dark:focus:ring-red-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+              class="w-3.5 h-3.5 text-error-600 bg-gray-100 border-gray-300 rounded focus:ring-error-500 dark:focus:ring-error-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
             />
             <span class="ml-1.5 text-xs font-medium text-gray-700 dark:text-gray-300">
               Vectors
@@ -71,7 +71,7 @@
             :disabled="isLoading"
             :class="[
               attackVectorTimeRange === range.value
-                ? 'bg-orange-600 text-white font-semibold'
+                ? 'bg-warning-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
               'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
@@ -95,8 +95,8 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalBans }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-error-600 dark:text-error-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                 </svg>
               </div>
@@ -104,7 +104,7 @@
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">In selected time range</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+        <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
       </div>
 
       <!-- Countries -->
@@ -116,8 +116,8 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalCountries }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
@@ -125,7 +125,7 @@
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">With security events</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
 
       <!-- Top Aggressor -->
@@ -137,14 +137,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ topCountry.name || '-' }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                <ShieldExclamationIcon class="h-7 w-7 text-red-600 dark:text-red-400" />
+              <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
+                <ShieldExclamationIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ topCountry.count || 0 }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+        <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
       </div>
 
       <!-- Unique IPs -->
@@ -156,8 +156,8 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ uniqueIPs }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
                 </svg>
               </div>
@@ -165,7 +165,7 @@
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
     </div>
 
@@ -173,7 +173,7 @@
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
       <div v-if="isLoading" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
         <div class="text-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mx-auto"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-error-600 mx-auto"></div>
           <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading geographic data...</p>
         </div>
       </div>
@@ -205,7 +205,7 @@
           <div class="flex items-center space-x-4 flex-shrink-0">
             <div class="w-32 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
               <div
-                class="bg-gradient-to-r from-yellow-500 to-red-600 h-2 rounded-full transition-all duration-500"
+                class="bg-gradient-to-r from-warning-500 to-error-600 h-2 rounded-full transition-all duration-500"
                 :style="{ width: country.percentage + '%' }"
               ></div>
             </div>
@@ -228,6 +228,7 @@ import { apiRequest } from '@/config/api'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useTheme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
+import { useChartThemeStore } from '@/stores/chartTheme'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 
 interface GeoBanData {
@@ -254,6 +255,32 @@ const props = defineProps<{
 const { isDark } = useTheme()
 const { batchLookupIPs } = useGeolocation()
 const { warning } = useToast()
+const chartThemeStore = useChartThemeStore()
+
+// Get semantic colors for the heatmap
+const getHeatmapColors = () => {
+  const warningColor = chartThemeStore.getSemanticColor('warning')
+  const errorColor = chartThemeStore.getSemanticColor('error')
+  // Generate gradient from warning (light) to error (dark)
+  return [
+    warningColor + '33', // 20% opacity
+    warningColor + '66', // 40% opacity
+    warningColor + 'AA', // 67% opacity
+    warningColor,        // full warning
+    errorColor + 'CC',   // 80% opacity error
+    errorColor           // full error
+  ]
+}
+
+// Get error color with transparency for scatter/line effects
+const getErrorColorRGBA = (opacity: number = 0.8) => {
+  const errorHex = chartThemeStore.getSemanticColor('error')
+  // Convert hex to rgba
+  const r = parseInt(errorHex.slice(1, 3), 16)
+  const g = parseInt(errorHex.slice(3, 5), 16)
+  const b = parseInt(errorHex.slice(5, 7), 16)
+  return `rgba(${r}, ${g}, ${b}, ${opacity})`
+}
 
 const chartRef = ref<HTMLElement | null>(null)
 let chartInstance: echarts.ECharts | null = null
@@ -703,7 +730,7 @@ const createChart = async () => {
         text: ['High', 'Low'],
         calculable: true,
         inRange: {
-          color: ['#FEF3C7', '#FCD34D', '#FBBF24', '#F59E0B', '#EF4444', '#DC2626'] // Yellow to Red
+          color: getHeatmapColors() // Theme-aware gradient from warning to error
         },
         textStyle: {
           color: isDark.value ? '#9CA3AF' : '#6B7280'
@@ -742,15 +769,15 @@ const createChart = async () => {
           return Math.min(Math.max(size, 10), 50)
         },
         itemStyle: {
-          color: 'rgba(239, 68, 68, 0.8)', // Red with transparency
+          color: getErrorColorRGBA(0.8), // Theme error color with transparency
           shadowBlur: 10,
-          shadowColor: 'rgba(239, 68, 68, 0.5)'
+          shadowColor: getErrorColorRGBA(0.5)
         },
         emphasis: {
           itemStyle: {
-            color: 'rgba(220, 38, 38, 1)',
+            color: getErrorColorRGBA(1),
             shadowBlur: 20,
-            shadowColor: 'rgba(220, 38, 38, 0.8)'
+            shadowColor: getErrorColorRGBA(0.8)
           }
         }
       },
@@ -776,13 +803,13 @@ const createChart = async () => {
           show: true,
           period: 4,
           trailLength: 0.4,
-          color: '#EF4444',
+          color: chartThemeStore.getSemanticColor('error'),
           symbolSize: 4,
           symbol: 'circle',
           loop: true
         },
         lineStyle: {
-          color: '#DC2626',
+          color: chartThemeStore.getSemanticColor('error'),
           width: 2,
           opacity: 0.6,
           curveness: 0.3
@@ -796,7 +823,7 @@ const createChart = async () => {
         data: attackVectors.value.map(vector => ({
           coords: [vector.from, vector.to],
           lineStyle: {
-            color: '#DC2626',
+            color: chartThemeStore.getSemanticColor('error'),
             width: 2,
             opacity: 0.6,
             curveness: 0.3

@@ -27,7 +27,7 @@
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
-        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
         <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">Loading geo-location data...</p>
       </div>
     </div>
@@ -35,7 +35,7 @@
     <!-- Error State -->
     <div v-else-if="error" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
-        <svg class="mx-auto h-12 w-12 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg class="mx-auto h-12 w-12 text-error-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
         </svg>
         <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">{{ error }}</p>
@@ -48,9 +48,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import * as echarts from 'echarts'
 import { apiRequest } from '@/config/api'
+import { useChartTheme } from '@/composables/useChartTheme'
+
+// Use chart theme for dynamic semantic colors
+const { themeColors, semanticColors } = useChartTheme()
 
 // Props for filtering peers
 const props = defineProps({
@@ -94,21 +98,21 @@ const updateDarkMode = () => {
   isDarkMode.value = document.documentElement.classList.contains('dark')
 }
 
-// Interface type colors
-const interfaceColors = {
-  server: '#3b82f6',           // blue-500
-  routing: '#8b5cf6',          // purple-500
-  overlay: '#10b981',          // green-500
-  overlay_providers: '#f59e0b', // amber-500
-  overlay_clients: '#10b981',   // green-500 (same as overlay - protected client connections)
-  unknown: '#6b7280'           // gray-500
-}
+// Interface type colors - computed from theme colors
+const interfaceColors = computed(() => ({
+  server: themeColors.value?.[0] || '#3b82f6',           // Theme color 0 (primary)
+  routing: themeColors.value?.[1] || '#8b5cf6',          // Theme color 1 (secondary)
+  overlay: semanticColors.value?.success || '#10b981',   // Theme success color
+  overlay_providers: semanticColors.value?.warning || '#f59e0b', // Theme warning color
+  overlay_clients: semanticColors.value?.success || '#10b981',   // Theme success color
+  unknown: '#6b7280'                                     // gray-500 (neutral)
+}))
 
-// Status colors
-const statusColors = {
-  disconnected: '#ef4444',  // red-500 - for disconnected peers
-  unhealthy: '#f97316'      // orange-500 - for unhealthy peers
-}
+// Status colors - computed from theme semantic colors
+const statusColors = computed(() => ({
+  disconnected: semanticColors.value?.error || '#ef4444',   // Theme error color
+  unhealthy: semanticColors.value?.warning || '#f97316'     // Theme warning color
+}))
 
 // Helper function to mix two hex colors (50/50 blend)
 const mixColors = (color1, color2) => {
@@ -129,16 +133,16 @@ const mixColors = (color1, color2) => {
 // Helper function to get peer color based on connection and health status
 const getPeerColor = (peer, opacity = 'DD') => {
   if (!peer.is_connected) {
-    // Disconnected: RED
-    return statusColors.disconnected + opacity
+    // Disconnected: RED (from theme)
+    return statusColors.value.disconnected + opacity
   }
 
   const role = peer.interface_role || peer.interface_type || 'unknown'
-  const baseColor = interfaceColors[role] || interfaceColors.unknown
+  const baseColor = interfaceColors.value[role] || interfaceColors.value.unknown
 
   if (peer.health_status === 'unhealthy') {
     // Unhealthy but connected: 50% Interface color + 50% Red
-    const mixedColor = mixColors(baseColor, statusColors.disconnected)
+    const mixedColor = mixColors(baseColor, statusColors.value.disconnected)
     return mixedColor + opacity
   }
 
@@ -431,7 +435,7 @@ const renderChart = (graphData) => {
     interfaces.forEach(iface => {
       if (!uniqueInterfaces.has(iface.name)) {
         const role = iface.interface_role || iface.interface_type || 'unknown'
-        const color = interfaceColors[role] || interfaceColors.unknown
+        const color = interfaceColors.value[role] || interfaceColors.value.unknown
         uniqueInterfaces.set(iface.name, {
           name: iface.name,
           color: color,
@@ -482,19 +486,19 @@ const renderChart = (graphData) => {
         let lineOpacity
 
         if (!targetNode.is_connected) {
-          // Disconnected: RED
-          lineColor = statusColors.disconnected
+          // Disconnected: RED (from theme)
+          lineColor = statusColors.value.disconnected
           lineWidth = 1.5
           lineOpacity = 0.6
         } else if (targetNode.health_status === 'unhealthy') {
-          // Unhealthy: ORANGE
-          lineColor = statusColors.unhealthy
+          // Unhealthy: WARNING (from theme)
+          lineColor = statusColors.value.unhealthy
           lineWidth = 2.5
           lineOpacity = 0.7
         } else {
-          // Healthy: Interface color
+          // Healthy: Interface color (from theme)
           const role = sourceNode.interface_role || sourceNode.interface_type || 'unknown'
-          lineColor = interfaceColors[role] || interfaceColors.unknown
+          lineColor = interfaceColors.value[role] || interfaceColors.value.unknown
           lineWidth = 2.5
           lineOpacity = 0.8
         }
@@ -619,7 +623,7 @@ const renderChart = (graphData) => {
           html += `<div style="margin-top: 10px; max-height: 300px; overflow-y: auto;">`
           interfaces.forEach((iface, idx) => {
             const role = iface.interface_role || iface.interface_type || 'unknown'
-            const roleColor = interfaceColors[role] || interfaceColors.unknown
+            const roleColor = interfaceColors.value[role] || interfaceColors.value.unknown
 
             html += `<div style="margin-bottom: 8px; padding: 10px; background: ${cardBg}; border-radius: 6px; border-left: 3px solid ${roleColor};">
               <div style="font-weight: 600; font-size: 13px; color: ${textColor}; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
@@ -672,18 +676,18 @@ const renderChart = (graphData) => {
           // List all peers
           html += `<div style="margin-top: 10px; max-height: 300px; overflow-y: auto;">`
           peers.forEach((peer, idx) => {
-            // Get status color based on connection and health
+            // Get status color based on connection and health (using theme colors)
             let statusColor, statusIcon, statusText
             if (!peer.is_connected) {
-              statusColor = statusColors.disconnected
+              statusColor = statusColors.value.disconnected
               statusIcon = '●'
               statusText = 'Disconnected'
             } else if (peer.health_status === 'unhealthy') {
-              statusColor = statusColors.unhealthy
+              statusColor = statusColors.value.unhealthy
               statusIcon = '●'
               statusText = 'Connected (Unhealthy)'
             } else {
-              statusColor = '#10b981' // green
+              statusColor = semanticColors.value?.success || '#10b981' // Theme success color
               statusIcon = '●'
               statusText = 'Connected (Healthy)'
             }
@@ -751,19 +755,19 @@ const renderChart = (graphData) => {
         }
 
         if (node.type === 'peer' && node.is_connected !== undefined) {
-          // Get status color based on connection and health
+          // Get status color based on connection and health (using theme colors)
           let status, color, icon
           if (!node.is_connected) {
             status = 'Disconnected'
-            color = statusColors.disconnected
+            color = statusColors.value.disconnected
             icon = '●'
           } else if (node.health_status === 'unhealthy') {
             status = 'Connected (Unhealthy)'
-            color = statusColors.unhealthy
+            color = statusColors.value.unhealthy
             icon = '●'
           } else {
             status = 'Connected (Healthy)'
-            color = '#10b981'
+            color = semanticColors.value?.success || '#10b981' // Theme success color
             icon = '●'
           }
           html += `<div style="margin-top: 8px; padding: 6px; background: ${cardBg}; border-radius: 4px; border-left: 3px solid ${color};">
@@ -773,13 +777,13 @@ const renderChart = (graphData) => {
           </div>`
         }
 
-        // Show latency for peers with latency data
+        // Show latency for peers with latency data (using theme colors)
         if (node.type === 'peer' && node.latency_ms && node.latency_ms > 0) {
           const latency = node.latency_ms
-          let latencyColor = '#10b981' // green
-          if (latency >= 200) latencyColor = '#ef4444' // red
-          else if (latency >= 100) latencyColor = '#f97316' // orange
-          else if (latency >= 50) latencyColor = '#eab308' // yellow
+          let latencyColor = semanticColors.value?.success || '#10b981' // green
+          if (latency >= 200) latencyColor = semanticColors.value?.error || '#ef4444' // red
+          else if (latency >= 100) latencyColor = semanticColors.value?.warning || '#f97316' // orange
+          else if (latency >= 50) latencyColor = semanticColors.value?.warning || '#eab308' // yellow
 
           html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 6px; display: flex; align-items: center; gap: 6px;">
             <svg style="width: 14px; height: 14px; color: ${latencyColor};" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -852,10 +856,10 @@ const renderChart = (graphData) => {
         },
         itemStyle: {
           color: (params) => {
-            if (!params || !params.data || !params.data.node) return interfaceColors.unknown + 'DD'
+            if (!params || !params.data || !params.data.node) return interfaceColors.value.unknown + 'DD'
             const node = params.data.node
             const role = node.interface_role || node.interface_type || 'unknown'
-            const baseColor = interfaceColors[role] || interfaceColors.unknown
+            const baseColor = interfaceColors.value[role] || interfaceColors.value.unknown
             // Add transparency like Security Map
             return baseColor + 'DD' // ~87% opacity
           },
@@ -863,7 +867,7 @@ const renderChart = (graphData) => {
           shadowColor: (params) => {
             const node = params.data.node
             const role = node.interface_role || node.interface_type || 'unknown'
-            const baseColor = interfaceColors[role] || interfaceColors.unknown
+            const baseColor = interfaceColors.value[role] || interfaceColors.value.unknown
             return baseColor + '66' // ~40% opacity for shadow
           }
         },
@@ -872,7 +876,7 @@ const renderChart = (graphData) => {
             color: (params) => {
               const node = params.data.node
               const role = node.interface_role || node.interface_type || 'unknown'
-              return interfaceColors[role] || interfaceColors.unknown
+              return interfaceColors.value[role] || interfaceColors.value.unknown
             },
             shadowBlur: 16
           }
@@ -908,9 +912,9 @@ const renderChart = (graphData) => {
               const connectedPeers = peers.filter(p => p.is_connected)
               const healthyPeers = peers.filter(p => p.is_connected && p.health_status === 'healthy')
 
-              // All disconnected: RED
+              // All disconnected: RED (from theme)
               if (connectedPeers.length === 0) {
-                return statusColors.disconnected + 'DD'
+                return statusColors.value.disconnected + 'DD'
               }
 
               // Mixed or all unhealthy: Use first peer's color
@@ -930,7 +934,7 @@ const renderChart = (graphData) => {
               const connectedPeers = peers.filter(p => p.is_connected)
 
               if (connectedPeers.length === 0) {
-                return statusColors.disconnected + '40'
+                return statusColors.value.disconnected + '40'
               }
 
               const firstPeer = connectedPeers[0]
@@ -951,7 +955,7 @@ const renderChart = (graphData) => {
                 const connectedPeers = peers.filter(p => p.is_connected)
 
                 if (connectedPeers.length === 0) {
-                  return statusColors.disconnected
+                  return statusColors.value.disconnected
                 }
 
                 const firstPeer = connectedPeers[0]

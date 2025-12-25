@@ -21,7 +21,7 @@
           v-if="upgradablePackages.length > 0"
           @click="upgradeAll"
           :disabled="isUpgrading || isCheckingUpdates"
-          class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-info-600 hover:bg-info-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <ArrowUpCircleIcon class="h-4 w-4" />
           {{ isUpgrading ? 'Upgrading...' : `Upgrade All (${upgradablePackages.length})` }}
@@ -53,14 +53,14 @@
           <div :class="[
             'p-2 rounded-lg',
             upgradablePackages.length > 0
-              ? 'bg-orange-100 dark:bg-orange-900/30'
-              : 'bg-green-100 dark:bg-green-900/30'
+              ? 'bg-warning-100 dark:bg-warning-900/30'
+              : 'bg-success-100 dark:bg-success-900/30'
           ]">
             <ArrowUpCircleIcon :class="[
               'h-5 w-5',
               upgradablePackages.length > 0
-                ? 'text-orange-600 dark:text-orange-400'
-                : 'text-green-600 dark:text-green-400'
+                ? 'text-warning-600 dark:text-warning-400'
+                : 'text-success-600 dark:text-success-400'
             ]" />
           </div>
           <div>
@@ -75,8 +75,8 @@
       <!-- OS Version -->
       <div class="bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
         <div class="flex items-center gap-3">
-          <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-            <ServerIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
+            <ServerIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
           </div>
           <div>
             <p class="text-xs text-gray-500 dark:text-gray-400">Operating System</p>
@@ -94,7 +94,7 @@
         <div class="flex items-center gap-2">
           <div :class="[
             'w-3 h-3 rounded-full',
-            isUpgrading ? 'bg-green-500 animate-pulse' : (upgradeSuccess ? 'bg-green-500' : 'bg-red-500')
+            isUpgrading ? 'bg-success-500 animate-pulse' : (upgradeSuccess ? 'bg-success-500' : 'bg-error-500')
           ]"></div>
           <span class="text-sm font-medium text-gray-200">
             {{ isUpgrading ? 'Upgrade in Progress...' : (upgradeSuccess ? 'Upgrade Complete' : 'Upgrade Failed') }}
@@ -114,13 +114,13 @@
           :key="index"
           :class="[
             'whitespace-pre-wrap',
-            line.type === 'error' ? 'text-red-400' :
-            line.type === 'success' ? 'text-green-400' :
-            line.type === 'warning' ? 'text-yellow-400' :
+            line.type === 'error' ? 'text-error-400' :
+            line.type === 'success' ? 'text-success-400' :
+            line.type === 'warning' ? 'text-warning-400' :
             'text-gray-300'
           ]"
         >{{ line.text }}</div>
-        <span v-if="isUpgrading" class="inline-block w-2 h-4 bg-green-400 animate-pulse ml-1"></span>
+        <span v-if="isUpgrading" class="inline-block w-2 h-4 bg-success-400 animate-pulse ml-1"></span>
       </div>
     </div>
 
@@ -146,7 +146,7 @@
             <p class="text-sm text-gray-600 dark:text-gray-300">
               <span class="text-gray-400">{{ pkg.currentVersion }}</span>
               <ArrowRightIcon class="inline h-3 w-3 mx-1 text-gray-400" />
-              <span class="text-green-600 dark:text-green-400">{{ pkg.newVersion }}</span>
+              <span class="text-success-600 dark:text-success-400">{{ pkg.newVersion }}</span>
             </p>
             <p v-if="pkg.source" class="text-xs text-gray-400">{{ pkg.source }}</p>
           </div>
@@ -156,7 +156,7 @@
 
     <!-- Empty State -->
     <div v-else-if="!isCheckingUpdates && upgradablePackages.length === 0 && lastCheckTime" class="bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-12 text-center">
-      <CheckCircleIcon class="mx-auto h-12 w-12 text-green-500" />
+      <CheckCircleIcon class="mx-auto h-12 w-12 text-success-500" />
       <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">System is up to date</h3>
       <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
         All packages are at their latest versions.
@@ -175,7 +175,7 @@
     <!-- Loading State -->
     <div v-if="isCheckingUpdates" class="bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-12 text-center">
       <div class="flex flex-col items-center">
-        <ArrowPathIcon class="h-12 w-12 text-blue-500 animate-spin" />
+        <ArrowPathIcon class="h-12 w-12 text-info-500 animate-spin" />
         <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">Checking for updates...</h3>
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
           This may take a few moments.

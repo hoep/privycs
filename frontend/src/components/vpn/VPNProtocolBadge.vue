@@ -46,36 +46,36 @@ const protocolConfig = computed(() => {
       label: 'WireGuard',
       icon: KeyIcon,
       colorClasses: {
-        default: 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 ring-blue-700/10',
-        outline: 'bg-transparent text-blue-700 dark:text-blue-300 ring-blue-700 dark:ring-blue-300',
-        solid: 'bg-blue-600 text-white ring-0'
+        default: 'bg-info-50 dark:bg-info-900/30 text-info-700 dark:text-info-300 ring-info-700/10',
+        outline: 'bg-transparent text-info-700 dark:text-info-300 ring-info-700 dark:ring-info-300',
+        solid: 'bg-info-600 text-white ring-0'
       }
     },
     openvpn: {
       label: 'OpenVPN',
       icon: LockClosedIcon,
       colorClasses: {
-        default: 'bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 ring-purple-700/10',
-        outline: 'bg-transparent text-purple-700 dark:text-purple-300 ring-purple-700 dark:ring-purple-300',
-        solid: 'bg-purple-600 text-white ring-0'
+        default: 'bg-secondary-50 dark:bg-secondary-900/30 text-secondary-700 dark:text-secondary-300 ring-secondary-700/10',
+        outline: 'bg-transparent text-secondary-700 dark:text-secondary-300 ring-secondary-700 dark:ring-secondary-300',
+        solid: 'bg-secondary-600 text-white ring-0'
       }
     },
     ipsec: {
       label: 'IPsec',
       icon: LockClosedIcon,
       colorClasses: {
-        default: 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300 ring-green-700/10',
-        outline: 'bg-transparent text-green-700 dark:text-green-300 ring-green-700 dark:ring-green-300',
-        solid: 'bg-green-600 text-white ring-0'
+        default: 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 ring-success-700/10',
+        outline: 'bg-transparent text-success-700 dark:text-success-300 ring-success-700 dark:ring-success-300',
+        solid: 'bg-success-600 text-white ring-0'
       }
     },
     l2tp: {
       label: 'L2TP',
       icon: LockClosedIcon,
       colorClasses: {
-        default: 'bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 ring-orange-700/10',
-        outline: 'bg-transparent text-orange-700 dark:text-orange-300 ring-orange-700 dark:ring-orange-300',
-        solid: 'bg-orange-600 text-white ring-0'
+        default: 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 ring-warning-700/10',
+        outline: 'bg-transparent text-warning-700 dark:text-warning-300 ring-warning-700 dark:ring-warning-300',
+        solid: 'bg-warning-600 text-white ring-0'
       }
     }
   }

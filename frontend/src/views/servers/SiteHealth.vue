@@ -27,7 +27,7 @@
                 <button
                   @click="selectAgent('all')"
                   :class="[
-                    active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100',
                     selectedAgent === 'all' ? 'font-bold' : 'font-normal',
                     'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
                   ]"
@@ -37,12 +37,12 @@
                       <span class="block truncate font-semibold">All Agents (Consolidated)</span>
                       <span class="block text-xs truncate opacity-70">View all agents health ranking</span>
                     </div>
-                    <span class="ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-400">
+                    <span class="ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-400">
                       {{ allAgentsRanking.length }}
                     </span>
                   </div>
                   <span v-if="selectedAgent === 'all'" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
                   </span>
                 </button>
               </MenuItem>
@@ -55,7 +55,7 @@
                 <button
                   @click="selectAgent(agent.agent_id)"
                   :class="[
-                    active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100',
                     selectedAgent === agent.agent_id ? 'font-bold' : 'font-normal',
                     'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
                   ]"
@@ -75,7 +75,7 @@
                     </span>
                   </div>
                   <span v-if="selectedAgent === agent.agent_id" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
                   </span>
                 </button>
               </MenuItem>
@@ -94,7 +94,7 @@
             @click="timeRange = option.value; loadAgentDetails()"
             :class="[
               timeRange === option.value
-                ? 'bg-purple-600 text-white font-semibold'
+                ? 'bg-secondary-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
@@ -141,14 +141,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <BoltIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                <BoltIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">To gateway server</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
 
       <!-- CPU Usage -->
@@ -162,14 +162,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <ServerIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                <ServerIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">System load</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
 
       <!-- Memory Usage -->
@@ -183,14 +183,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                <ServerIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <ServerIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">RAM usage</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
 
       <!-- VPN Connections -->
@@ -204,14 +204,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
-                <StarIcon class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
+              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                <StarIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active / {{ agentStats.vpn_total_peers || 0 }} peers</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-yellow-500 to-yellow-600"></div>
+        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
     </div>
 
@@ -246,7 +246,7 @@
     <div v-if="isLoading" class="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
       <div class="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-xl">
         <div class="flex items-center space-x-3">
-          <svg class="animate-spin h-6 w-6 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <svg class="animate-spin h-6 w-6 text-primary-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
@@ -347,10 +347,10 @@ function formatPercent(value) {
 // Status badge colors matching SiteHealthRanking.vue footer legend
 function getStatusBadgeColor(status) {
   const colors = {
-    optimal: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-    good: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-    degraded: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-    unavailable: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+    optimal: 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400',
+    good: 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400',
+    degraded: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
+    unavailable: 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
   }
   return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
 }

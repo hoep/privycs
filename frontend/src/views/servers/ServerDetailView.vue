@@ -21,7 +21,7 @@
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
-            <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
+            <div class="w-16 h-16 bg-gradient-to-br from-info-500 to-secondary-600 rounded-xl flex items-center justify-center shadow-lg">
               <ServerIcon class="w-8 h-8 text-white" />
             </div>
             <div>
@@ -35,12 +35,12 @@
             <div :class="[
               'flex items-center space-x-2 px-3 py-1 rounded-full',
               serverData.status === 'active'
-                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                ? 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300'
                 : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
             ]">
               <div :class="[
                 'w-2 h-2 rounded-full',
-                serverData.status === 'active' ? 'bg-green-500 animate-pulse' : 'bg-gray-400'
+                serverData.status === 'active' ? 'bg-success-500 animate-pulse' : 'bg-gray-400'
               ]"></div>
               <span class="text-sm font-medium capitalize">{{ serverData.status || 'Unknown' }}</span>
             </div>
@@ -89,7 +89,7 @@
             class="flex items-center space-x-2 py-4 px-1 border-b-2 transition-colors"
             :class="[
               $route.path.includes(tab.id)
-                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                ? 'border-info-500 text-info-600 dark:text-info-400'
                 : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
             ]"
           >

@@ -11,14 +11,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total || 0 }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                <FireIcon class="h-7 w-7 text-orange-600 dark:text-orange-400" />
+              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                <FireIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All firewall rules</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
+        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
 
       <!-- Active Rules -->
@@ -30,14 +30,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently active rules</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
 
       <!-- Protected Users -->
@@ -49,14 +49,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.users }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                <UsersIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Users with firewall rules</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
 
       <!-- Last Sync -->
@@ -68,14 +68,14 @@
               <p class="mt-3 text-2xl font-bold text-gray-900 dark:text-white">{{ stats.lastSync || 'Never' }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-                <ArrowPathIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <ArrowPathIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Firewall rules synced</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
     </div>
 
@@ -88,7 +88,7 @@
             type="text"
             v-model="filters.search"
             placeholder="Search rules, users..."
-            class="block w-64 rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-orange-600 sm:text-sm sm:leading-6 bg-surface dark:bg-gray-800 dark:text-white"
+            class="block w-64 rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-warning-600 sm:text-sm sm:leading-6 bg-surface dark:bg-gray-800 dark:text-white"
           />
           <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
             <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
@@ -126,7 +126,7 @@
       <button
         @click="syncAllFirewalls"
         :disabled="syncing"
-        class="inline-flex items-center gap-x-1.5 rounded-md bg-orange-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-50 disabled:cursor-not-allowed"
+        class="inline-flex items-center gap-x-1.5 rounded-md bg-warning-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-warning-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning-600 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <ArrowPathIcon :class="['h-5 w-5', syncing && 'animate-spin']" aria-hidden="true" />
         {{ syncing ? 'Syncing...' : 'Sync All' }}
@@ -137,7 +137,7 @@
     <div v-if="loading" class="mt-8 pb-12">
       <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
         <div class="px-4 py-12 text-center bg-surface">
-          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-orange-600 border-r-transparent"></div>
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-warning-600 border-r-transparent"></div>
           <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading firewall rules...</p>
         </div>
       </div>
@@ -147,10 +147,10 @@
     <div v-else-if="error" class="mt-8 pb-12">
       <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
         <div class="px-4 py-12 text-center bg-surface">
-          <p class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+          <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
           <button
             @click="fetchData"
-            class="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-orange-600 hover:bg-orange-700"
+            class="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-warning-600 hover:bg-warning-700"
           >
             Retry
           </button>
@@ -209,7 +209,7 @@
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span :class="[
                       'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium',
-                      rule.is_active ? 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20 dark:bg-green-500/10 dark:text-green-400 dark:ring-green-500/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-500/10 dark:text-gray-400 dark:ring-gray-500/20'
+                      rule.is_active ? 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-500/10 dark:text-gray-400 dark:ring-gray-500/20'
                     ]">
                       {{ rule.is_active ? 'Active' : 'Inactive' }}
                     </span>
@@ -220,7 +220,7 @@
                   <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
                     <button
                       @click="syncUserRules(rule.user_id)"
-                      class="text-orange-600 hover:text-orange-900 dark:text-orange-400 dark:hover:text-orange-300"
+                      class="text-warning-600 hover:text-warning-900 dark:text-warning-400 dark:hover:text-warning-300"
                     >
                       Sync
                     </button>

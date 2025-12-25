@@ -9,8 +9,8 @@
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Total Providers</p>
               <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.total }}</p>
             </div>
-            <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-              <GlobeAltIcon class="h-6 w-6 text-purple-600 dark:text-purple-400" />
+            <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+              <GlobeAltIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
             </div>
           </div>
         </div>
@@ -20,10 +20,10 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">WireGuard</p>
-              <p class="mt-2 text-3xl font-bold text-blue-600 dark:text-blue-400">{{ stats.wireguard }}</p>
+              <p class="mt-2 text-3xl font-bold text-info-600 dark:text-info-400">{{ stats.wireguard }}</p>
             </div>
-            <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-              <span class="text-sm font-bold text-blue-600 dark:text-blue-400">WG</span>
+            <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+              <span class="text-sm font-bold text-info-600 dark:text-info-400">WG</span>
             </div>
           </div>
         </div>
@@ -33,10 +33,10 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">OpenVPN</p>
-              <p class="mt-2 text-3xl font-bold text-orange-600 dark:text-orange-400">{{ stats.openvpn }}</p>
+              <p class="mt-2 text-3xl font-bold text-warning-600 dark:text-warning-400">{{ stats.openvpn }}</p>
             </div>
-            <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-              <ShieldCheckIcon class="h-6 w-6 text-orange-600 dark:text-orange-400" />
+            <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+              <ShieldCheckIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
             </div>
           </div>
         </div>
@@ -46,10 +46,10 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Healthy</p>
-              <p class="mt-2 text-3xl font-bold text-green-600 dark:text-green-400">{{ stats.healthy }}</p>
+              <p class="mt-2 text-3xl font-bold text-success-600 dark:text-success-400">{{ stats.healthy }}</p>
             </div>
-            <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-              <CheckCircleIcon class="h-6 w-6 text-green-600 dark:text-green-400" />
+            <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+              <CheckCircleIcon class="h-6 w-6 text-success-600 dark:text-success-400" />
             </div>
           </div>
         </div>
@@ -126,8 +126,8 @@
           <tr v-for="provider in filteredProviders" :key="provider.id + '-' + provider.type" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex items-center gap-2">
-                <span v-if="provider.type === 'wireguard'" class="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30 px-2 py-0.5 rounded">WG</span>
-                <ShieldCheckIcon v-else class="h-5 w-5 text-orange-600 dark:text-orange-400" />
+                <span v-if="provider.type === 'wireguard'" class="text-xs font-bold text-info-600 dark:text-info-400 bg-info-100 dark:bg-info-900/30 px-2 py-0.5 rounded">WG</span>
+                <ShieldCheckIcon v-else class="h-5 w-5 text-warning-600 dark:text-warning-400" />
                 <span class="font-medium text-gray-900 dark:text-white">{{ provider.name || provider.peer_name || 'Unnamed' }}</span>
               </div>
             </td>
@@ -157,21 +157,21 @@
                 <button
                   @click="activateProvider(provider)"
                   :disabled="provider.is_active"
-                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 disabled:opacity-50"
+                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400 hover:bg-success-200 disabled:opacity-50"
                   title="Activate"
                 >
                   <PlayIcon class="h-3.5 w-3.5" />
                 </button>
                 <button
                   @click="healthCheckProvider(provider)"
-                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-200"
+                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400 hover:bg-info-200"
                   title="Health Check"
                 >
                   <HeartIcon class="h-3.5 w-3.5" />
                 </button>
                 <button
                   @click="deleteProvider(provider)"
-                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 hover:bg-red-200"
+                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-400 hover:bg-error-200"
                   title="Delete"
                 >
                   <TrashIcon class="h-3.5 w-3.5" />
@@ -314,16 +314,16 @@ const getCountryFlag = (code) => {
 }
 
 const getLatencyColor = (ms) => {
-  if (ms < 50) return 'text-green-600 dark:text-green-400'
-  if (ms < 100) return 'text-yellow-600 dark:text-yellow-400'
-  return 'text-red-600 dark:text-red-400'
+  if (ms < 50) return 'text-success-600 dark:text-success-400'
+  if (ms < 100) return 'text-warning-600 dark:text-warning-400'
+  return 'text-error-600 dark:text-error-400'
 }
 
 const getHealthClass = (status) => {
   switch (status) {
-    case 'healthy': return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300'
-    case 'unhealthy': return 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300'
-    case 'offline': return 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300'
+    case 'healthy': return 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-300'
+    case 'unhealthy': return 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300'
+    case 'offline': return 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300'
     default: return 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300'
   }
 }

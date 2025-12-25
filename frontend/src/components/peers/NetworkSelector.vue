@@ -3,7 +3,7 @@
     <!-- Server Networks Selector -->
     <div>
       <label class="block text-sm font-medium text-text mb-2">
-        {{ serverLabel }} <span v-if="required" class="text-red-500">*</span>
+        {{ serverLabel }} <span v-if="required" class="text-error-500">*</span>
       </label>
       <div class="border border-border rounded-lg bg-background">
         <!-- Selected Networks Display -->
@@ -15,13 +15,13 @@
             <span
               v-for="network in selectedServerNetworks"
               :key="network.id"
-              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded-md"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300 rounded-md"
             >
               <span>{{ network.network_name }}</span>
-              <span class="text-blue-600 dark:text-blue-400 font-mono">{{ network.network_cidr }}</span>
+              <span class="text-info-600 dark:text-info-400 font-mono">{{ network.network_cidr }}</span>
               <button
                 @click="removeServerNetwork(network)"
-                class="ml-1 hover:text-red-600 dark:hover:text-red-400"
+                class="ml-1 hover:text-error-600 dark:hover:text-error-400"
                 type="button"
               >
                 <XMarkIcon class="h-3 w-3" />
@@ -65,7 +65,7 @@
                   <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
                 </div>
               </div>
-              <PlusCircleIcon class="h-5 w-5 text-green-600 dark:text-green-400" />
+              <PlusCircleIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
             </button>
           </div>
         </div>
@@ -76,7 +76,7 @@
     <!-- Peer Networks Selector -->
     <div>
       <label class="block text-sm font-medium text-text mb-2">
-        {{ peerLabel }} <span v-if="required" class="text-red-500">*</span>
+        {{ peerLabel }} <span v-if="required" class="text-error-500">*</span>
       </label>
       <div class="border border-border rounded-lg bg-background">
         <!-- Selected Networks Display -->
@@ -88,13 +88,13 @@
             <span
               v-for="network in selectedPeerNetworks"
               :key="network.id"
-              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 rounded-md"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-secondary-100 dark:bg-secondary-900/30 text-secondary-800 dark:text-secondary-300 rounded-md"
             >
               <span>{{ network.network_name }}</span>
-              <span class="text-purple-600 dark:text-purple-400 font-mono">{{ network.network_cidr }}</span>
+              <span class="text-secondary-600 dark:text-secondary-400 font-mono">{{ network.network_cidr }}</span>
               <button
                 @click="removePeerNetwork(network)"
-                class="ml-1 hover:text-red-600 dark:hover:text-red-400"
+                class="ml-1 hover:text-error-600 dark:hover:text-error-400"
                 type="button"
               >
                 <XMarkIcon class="h-3 w-3" />
@@ -138,7 +138,7 @@
                   <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
                 </div>
               </div>
-              <PlusCircleIcon class="h-5 w-5 text-green-600 dark:text-green-400" />
+              <PlusCircleIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
             </button>
           </div>
         </div>

@@ -24,7 +24,7 @@
 
     <!-- Loading State -->
     <div v-if="loading && !dbHealth" class="flex justify-center py-12">
-      <ArrowPathIcon class="h-8 w-8 animate-spin text-blue-500" />
+      <ArrowPathIcon class="h-8 w-8 animate-spin text-info-500" />
     </div>
 
     <!-- Content -->
@@ -35,7 +35,7 @@
           <div class="p-5">
             <div class="flex items-center">
               <div class="flex-shrink-0">
-                <CircleStackIcon class="h-6 w-6 text-blue-400" />
+                <CircleStackIcon class="h-6 w-6 text-info-400" />
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
@@ -53,7 +53,7 @@
           <div class="p-5">
             <div class="flex items-center">
               <div class="flex-shrink-0">
-                <TableCellsIcon class="h-6 w-6 text-purple-400" />
+                <TableCellsIcon class="h-6 w-6 text-secondary-400" />
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
@@ -71,12 +71,12 @@
           <div class="p-5">
             <div class="flex items-center">
               <div class="flex-shrink-0">
-                <ExclamationTriangleIcon class="h-6 w-6 text-yellow-400" />
+                <ExclamationTriangleIcon class="h-6 w-6 text-warning-400" />
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
                   <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Tables Need Vacuum</dt>
-                  <dd class="text-lg font-semibold" :class="dbHealth?.tables_need_vacuum > 0 ? 'text-yellow-600 dark:text-yellow-400' : 'text-green-600 dark:text-green-400'">
+                  <dd class="text-lg font-semibold" :class="dbHealth?.tables_need_vacuum > 0 ? 'text-warning-600 dark:text-warning-400' : 'text-success-600 dark:text-success-400'">
                     {{ dbHealth?.tables_need_vacuum || 0 }}
                   </dd>
                 </dl>
@@ -89,12 +89,12 @@
           <div class="p-5">
             <div class="flex items-center">
               <div class="flex-shrink-0">
-                <ChartPieIcon class="h-6 w-6 text-red-400" />
+                <ChartPieIcon class="h-6 w-6 text-error-400" />
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
                   <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Avg Bloat</dt>
-                  <dd class="text-lg font-semibold" :class="(dbHealth?.avg_bloat_percent || 0) > 20 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'">
+                  <dd class="text-lg font-semibold" :class="(dbHealth?.avg_bloat_percent || 0) > 20 ? 'text-error-600 dark:text-error-400' : 'text-gray-900 dark:text-white'">
                     {{ (dbHealth?.avg_bloat_percent || 0).toFixed(1) }}%
                   </dd>
                 </dl>
@@ -117,15 +117,15 @@
               <div class="flex items-center justify-between mb-3">
                 <h4 class="font-medium text-gray-900 dark:text-white">VACUUM</h4>
                 <span v-if="operations['vacuum']?.status === 'running'" class="flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-blue-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-blue-500"></span>
+                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-info-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-3 w-3 bg-info-500"></span>
                 </span>
               </div>
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Clean up dead tuples and free space</p>
               <button
                 @click="runVacuum(false)"
                 :disabled="operations['vacuum']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run VACUUM
@@ -137,15 +137,15 @@
               <div class="flex items-center justify-between mb-3">
                 <h4 class="font-medium text-gray-900 dark:text-white">VACUUM FULL</h4>
                 <span v-if="operations['vacuum_full']?.status === 'running'" class="flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-orange-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-orange-500"></span>
+                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-warning-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-3 w-3 bg-warning-500"></span>
                 </span>
               </div>
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Reclaim all space (requires lock)</p>
               <button
                 @click="confirmVacuumFull"
                 :disabled="operations['vacuum_full']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-warning-600 hover:bg-warning-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run VACUUM FULL
@@ -157,15 +157,15 @@
               <div class="flex items-center justify-between mb-3">
                 <h4 class="font-medium text-gray-900 dark:text-white">ANALYZE</h4>
                 <span v-if="operations['analyze']?.status === 'running'" class="flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-green-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-success-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-3 w-3 bg-success-500"></span>
                 </span>
               </div>
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Update query planner statistics</p>
               <button
                 @click="runAnalyze()"
                 :disabled="operations['analyze']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-success-600 hover:bg-success-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run ANALYZE
@@ -177,15 +177,15 @@
               <div class="flex items-center justify-between mb-3">
                 <h4 class="font-medium text-gray-900 dark:text-white">REINDEX</h4>
                 <span v-if="operations['reindex']?.status === 'running'" class="flex h-3 w-3">
-                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-purple-400 opacity-75"></span>
-                  <span class="relative inline-flex rounded-full h-3 w-3 bg-purple-500"></span>
+                  <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-secondary-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-3 w-3 bg-secondary-500"></span>
                 </span>
               </div>
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Rebuild all indexes (concurrent)</p>
               <button
                 @click="runReindex()"
                 :disabled="operations['reindex']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run REINDEX
@@ -201,11 +201,11 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400">Reorganize tables without locks</p>
               </div>
               <div class="flex items-center space-x-4">
-                <span v-if="dbHealth?.pg_repack_installed" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                <span v-if="dbHealth?.pg_repack_installed" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400">
                   <CheckCircleIcon class="h-4 w-4 mr-1" />
                   Installed
                 </span>
-                <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
+                <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
                   <ExclamationCircleIcon class="h-4 w-4 mr-1" />
                   Not Installed
                 </span>
@@ -213,7 +213,7 @@
                   v-if="dbHealth?.pg_repack_installed"
                   @click="runRepack()"
                   :disabled="operations['repack']?.status === 'running'"
-                  class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <PlayIcon class="h-4 w-4 mr-2" />
                   Run pg_repack
@@ -233,7 +233,7 @@
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Configure automatic maintenance runs</p>
             </div>
             <div class="flex items-center space-x-4">
-              <span v-if="scheduledConfig.enabled" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+              <span v-if="scheduledConfig.enabled" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400">
                 <CheckCircleIcon class="h-4 w-4 mr-1" />
                 Enabled
               </span>
@@ -252,8 +252,8 @@
                 <button
                   @click="toggleScheduledMaintenance"
                   :class="[
-                    scheduledConfig.enabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700',
-                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2'
+                    scheduledConfig.enabled ? 'bg-info-600' : 'bg-gray-200 dark:bg-gray-700',
+                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-600 focus:ring-offset-2'
                   ]"
                 >
                   <span
@@ -275,7 +275,7 @@
                       @change="updateScheduledConfig"
                       min="1"
                       max="168"
-                      class="block w-20 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      class="block w-20 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                     <div class="absolute right-1 flex flex-col">
                       <button
@@ -306,7 +306,7 @@
                       type="checkbox"
                       v-model="scheduledConfig.vacuum_enabled"
                       @change="updateScheduledConfig"
-                      class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      class="h-4 w-4 rounded border-gray-300 text-info-600 focus:ring-info-500"
                     />
                     <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">VACUUM ANALYZE</span>
                   </label>
@@ -316,7 +316,7 @@
                       v-model="scheduledConfig.analyze_enabled"
                       @change="updateScheduledConfig"
                       :disabled="scheduledConfig.vacuum_enabled"
-                      class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 disabled:opacity-50"
+                      class="h-4 w-4 rounded border-gray-300 text-info-600 focus:ring-info-500 disabled:opacity-50"
                     />
                     <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">ANALYZE only (if VACUUM disabled)</span>
                   </label>
@@ -325,7 +325,7 @@
                       type="checkbox"
                       v-model="scheduledConfig.reindex_enabled"
                       @change="updateScheduledConfig"
-                      class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      class="h-4 w-4 rounded border-gray-300 text-info-600 focus:ring-info-500"
                     />
                     <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">REINDEX (concurrent)</span>
                   </label>
@@ -335,7 +335,7 @@
               <button
                 @click="runScheduledNow"
                 :disabled="scheduledSaving"
-                class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+                class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 disabled:opacity-50"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run Now
@@ -355,9 +355,9 @@
                   <span class="text-gray-500 dark:text-gray-400">Status:</span>
                   <span
                     :class="{
-                      'text-green-600 dark:text-green-400': scheduledConfig.last_run_status === 'success',
-                      'text-yellow-600 dark:text-yellow-400': scheduledConfig.last_run_status === 'partial_failure',
-                      'text-red-600 dark:text-red-400': scheduledConfig.last_run_status === 'failed',
+                      'text-success-600 dark:text-success-400': scheduledConfig.last_run_status === 'success',
+                      'text-warning-600 dark:text-warning-400': scheduledConfig.last_run_status === 'partial_failure',
+                      'text-error-600 dark:text-error-400': scheduledConfig.last_run_status === 'failed',
                       'text-gray-600 dark:text-gray-400': scheduledConfig.last_run_status === 'skipped'
                     }"
                   >
@@ -380,7 +380,7 @@
               <div v-if="scheduledConfig.enabled && scheduledConfig.next_run" class="pt-3 border-t border-gray-200 dark:border-gray-600">
                 <div class="flex justify-between text-sm">
                   <span class="text-gray-500 dark:text-gray-400">Next Run:</span>
-                  <span class="text-blue-600 dark:text-blue-400 font-medium">{{ formatRelativeTime(scheduledConfig.next_run) }}</span>
+                  <span class="text-info-600 dark:text-info-400 font-medium">{{ formatRelativeTime(scheduledConfig.next_run) }}</span>
                 </div>
               </div>
             </div>
@@ -418,7 +418,7 @@
                   v-model.number="autovacuumConfig.autovacuum_vacuum_threshold"
                   @change="updateAutovacuumConfig"
                   min="0"
-                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <div class="absolute right-1 flex flex-col">
                   <button type="button" @click="autovacuumConfig.autovacuum_vacuum_threshold += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
@@ -450,7 +450,7 @@
                   v-model.number="autovacuumConfig.autovacuum_analyze_threshold"
                   @change="updateAutovacuumConfig"
                   min="0"
-                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <div class="absolute right-1 flex flex-col">
                   <button type="button" @click="autovacuumConfig.autovacuum_analyze_threshold += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
@@ -484,7 +484,7 @@
                   min="0"
                   max="1"
                   step="0.01"
-                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <div class="absolute right-1 flex flex-col">
                   <button type="button" @click="autovacuumConfig.autovacuum_vacuum_scale_factor = Math.min(1, +(autovacuumConfig.autovacuum_vacuum_scale_factor + 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
@@ -518,7 +518,7 @@
                   min="0"
                   max="1"
                   step="0.01"
-                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <div class="absolute right-1 flex flex-col">
                   <button type="button" @click="autovacuumConfig.autovacuum_analyze_scale_factor = Math.min(1, +(autovacuumConfig.autovacuum_analyze_scale_factor + 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
@@ -550,7 +550,7 @@
                   v-model.number="autovacuumConfig.autovacuum_naptime"
                   @change="updateAutovacuumConfig"
                   min="1"
-                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <div class="absolute right-1 flex flex-col">
                   <button type="button" @click="autovacuumConfig.autovacuum_naptime += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded transition-colors">
@@ -582,8 +582,8 @@
             >
               <div class="flex items-center space-x-3">
                 <ArrowPathIcon v-if="op.status === 'running'" class="h-5 w-5 animate-spin" :class="getOperationColors(op.operation, op.status).spinner" />
-                <CheckCircleIcon v-else-if="op.status === 'completed'" class="h-5 w-5 text-green-500" />
-                <XCircleIcon v-else class="h-5 w-5 text-red-500" />
+                <CheckCircleIcon v-else-if="op.status === 'completed'" class="h-5 w-5 text-success-500" />
+                <XCircleIcon v-else class="h-5 w-5 text-error-500" />
                 <div>
                   <p class="font-medium" :class="op.status === 'running' ? getOperationColors(op.operation, op.status).text : 'text-gray-900 dark:text-white'">
                     {{ op.operation.toUpperCase().replace('_', ' ') }} is {{ op.status === 'running' ? 'running in background' : op.status }}
@@ -637,7 +637,7 @@
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                   {{ formatNumber(table.live_tuples) }} /
-                  <span :class="table.dead_tuples > 1000 ? 'text-yellow-600 dark:text-yellow-400' : ''">
+                  <span :class="table.dead_tuples > 1000 ? 'text-warning-600 dark:text-warning-400' : ''">
                     {{ formatNumber(table.dead_tuples) }}
                   </span>
                 </td>
@@ -645,9 +645,9 @@
                   <span
                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
                     :class="{
-                      'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400': table.bloat_percent < 10,
-                      'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400': table.bloat_percent >= 10 && table.bloat_percent < 30,
-                      'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400': table.bloat_percent >= 30
+                      'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400': table.bloat_percent < 10,
+                      'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400': table.bloat_percent >= 10 && table.bloat_percent < 30,
+                      'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400': table.bloat_percent >= 30
                     }"
                   >
                     {{ table.bloat_percent?.toFixed(1) || '0.0' }}%
@@ -698,8 +698,8 @@
         <!-- Modal -->
         <div class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
           <div class="sm:flex sm:items-start">
-            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30 sm:mx-0 sm:h-10 sm:w-10">
-              <ExclamationTriangleIcon class="h-6 w-6 text-orange-600 dark:text-orange-400" />
+            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-warning-100 dark:bg-warning-900/30 sm:mx-0 sm:h-10 sm:w-10">
+              <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
             </div>
             <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
               <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
@@ -707,7 +707,7 @@
               </h3>
               <div class="mt-2">
                 <p class="text-sm text-gray-500 dark:text-gray-400">
-                  VACUUM FULL will <strong class="text-orange-600 dark:text-orange-400">lock the entire database</strong> during execution.
+                  VACUUM FULL will <strong class="text-warning-600 dark:text-warning-400">lock the entire database</strong> during execution.
                   This means:
                 </p>
                 <ul class="mt-2 text-sm text-gray-500 dark:text-gray-400 list-disc list-inside space-y-1">
@@ -726,7 +726,7 @@
             <button
               type="button"
               @click="executeVacuumFull"
-              class="inline-flex w-full justify-center rounded-md bg-orange-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-500 sm:ml-3 sm:w-auto"
+              class="inline-flex w-full justify-center rounded-md bg-warning-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-warning-500 sm:ml-3 sm:w-auto"
             >
               Run VACUUM FULL
             </button>
@@ -872,29 +872,29 @@ const autovacuumTooltips = {
 const getOperationColors = (operation: string, status: string) => {
   const colorMap: Record<string, { bg: string; text: string; spinner: string }> = {
     vacuum: {
-      bg: status === 'running' ? 'bg-blue-50 dark:bg-blue-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
-      text: 'text-blue-600 dark:text-blue-400',
-      spinner: 'text-blue-500'
+      bg: status === 'running' ? 'bg-info-50 dark:bg-info-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
+      text: 'text-info-600 dark:text-info-400',
+      spinner: 'text-info-500'
     },
     vacuum_full: {
-      bg: status === 'running' ? 'bg-orange-50 dark:bg-orange-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
-      text: 'text-orange-600 dark:text-orange-400',
-      spinner: 'text-orange-500'
+      bg: status === 'running' ? 'bg-warning-50 dark:bg-warning-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
+      text: 'text-warning-600 dark:text-warning-400',
+      spinner: 'text-warning-500'
     },
     analyze: {
-      bg: status === 'running' ? 'bg-green-50 dark:bg-green-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
-      text: 'text-green-600 dark:text-green-400',
-      spinner: 'text-green-500'
+      bg: status === 'running' ? 'bg-success-50 dark:bg-success-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
+      text: 'text-success-600 dark:text-success-400',
+      spinner: 'text-success-500'
     },
     reindex: {
-      bg: status === 'running' ? 'bg-purple-50 dark:bg-purple-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
-      text: 'text-purple-600 dark:text-purple-400',
-      spinner: 'text-purple-500'
+      bg: status === 'running' ? 'bg-secondary-50 dark:bg-secondary-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
+      text: 'text-secondary-600 dark:text-secondary-400',
+      spinner: 'text-secondary-500'
     },
     repack: {
-      bg: status === 'running' ? 'bg-indigo-50 dark:bg-indigo-900/20' : status === 'completed' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20',
-      text: 'text-indigo-600 dark:text-indigo-400',
-      spinner: 'text-indigo-500'
+      bg: status === 'running' ? 'bg-secondary-50 dark:bg-secondary-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
+      text: 'text-secondary-600 dark:text-secondary-400',
+      spinner: 'text-secondary-500'
     }
   }
   return colorMap[operation] || colorMap.vacuum

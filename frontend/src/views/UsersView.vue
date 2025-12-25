@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-purple-600 to-pink-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-secondary-600 to-pink-600 rounded-lg flex items-center justify-center">
                 <UserGroupIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -24,7 +24,7 @@
               v-if="activeTab === 'users'"
               @click="showAddUserModal = true"
               type="button"
-              class="inline-flex items-center px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
+              class="inline-flex items-center px-4 py-2 bg-secondary-600 hover:bg-secondary-700 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
               Add user
@@ -33,7 +33,7 @@
               v-if="activeTab === 'groups'"
               @click="showAddGroupModal = true"
               type="button"
-              class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors"
+              class="inline-flex items-center px-4 py-2 bg-success-600 hover:bg-success-700 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
               Create Group
@@ -48,10 +48,10 @@
               @click="activeTab = 'users'"
               :class="[
                 activeTab === 'users'
-                  ? 'text-purple-600 dark:text-purple-400 font-semibold'
+                  ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'users' && 'bg-purple-50 dark:bg-purple-900/20'
+                activeTab === 'users' && 'bg-secondary-50 dark:bg-secondary-900/20'
               ]"
             >
               <UsersIcon class="h-4 w-4" />
@@ -61,10 +61,10 @@
               @click="activeTab = 'groups'"
               :class="[
                 activeTab === 'groups'
-                  ? 'text-green-600 dark:text-green-400 font-semibold'
+                  ? 'text-success-600 dark:text-success-400 font-semibold'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'groups' && 'bg-green-50 dark:bg-green-900/20'
+                activeTab === 'groups' && 'bg-success-50 dark:bg-success-900/20'
               ]"
             >
               <UserGroupIcon class="h-4 w-4" />
@@ -90,14 +90,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-                  <UserGroupIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <UserGroupIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All registered users</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
 
         <!-- Active Users -->
@@ -109,14 +109,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Enabled accounts</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
 
         <!-- Online Now -->
@@ -128,14 +128,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.online_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                  <SignalIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                  <SignalIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently active</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
 
         <!-- MFA Enabled -->
@@ -147,14 +147,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.mfa_enabled_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
-                  <ShieldCheckIcon class="h-7 w-7 text-amber-600 dark:text-amber-400" />
+                <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                  <ShieldCheckIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Multi-factor authentication</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-amber-500 to-amber-600"></div>
+          <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
         </div>
       </div>
 
@@ -315,7 +315,7 @@
                         <div class="text-sm font-medium text-gray-900 dark:text-white">{{ user.full_name || 'N/A' }}</div>
                         <div class="text-gray-500 dark:text-gray-400 text-xs">{{ user.email }}</div>
                         <div v-if="user.groups && user.groups.length > 0" class="flex flex-wrap gap-1 mt-1">
-                          <span v-for="group in user.groups" :key="group.id" class="inline-flex items-center rounded-md bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20 dark:bg-green-500/10 dark:text-green-400 dark:ring-green-500/20">
+                          <span v-for="group in user.groups" :key="group.id" class="inline-flex items-center rounded-md bg-success-50 px-2 py-0.5 text-xs font-medium text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20">
                             {{ group.name }}
                           </span>
                         </div>
@@ -437,14 +437,14 @@
                   <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
                     <button
                       @click="editUser(user)"
-                      class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                      class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
                       title="Edit user"
                     >
                       <PencilIcon class="h-4 w-4" />
                     </button>
                     <button
                       @click="resetPassword(user.id)"
-                      class="inline-flex items-center text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                      class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
                       title="Reset password"
                     >
                       <KeyIcon class="h-4 w-4" />
@@ -452,7 +452,7 @@
                     <button
                       v-if="user.id !== currentUserId"
                       @click="deleteUser(user.id)"
-                      class="inline-flex items-center text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                      class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
                       title="Delete user"
                     >
                       <TrashIcon class="h-4 w-4" />
@@ -737,7 +737,7 @@
           <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-green-500 to-green-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-success-500 to-success-600 text-white">
                   <UserGroupIcon class="h-5 w-5" />
                 </div>
                 <div>
@@ -754,7 +754,7 @@
           <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-info-500 to-info-600 text-white">
                   <UsersIcon class="h-5 w-5" />
                 </div>
                 <div>
@@ -771,7 +771,7 @@
           <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-secondary-500 to-secondary-600 text-white">
                   <CheckCircleIcon class="h-5 w-5" />
                 </div>
                 <div>
@@ -858,7 +858,7 @@
                   <td class="px-6 py-4 whitespace-nowrap">
                     <span :class="[
                       'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                      group.is_active ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
+                      group.is_active ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' : 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
                     ]">
                       {{ group.is_active ? 'Active' : 'Inactive' }}
                     </span>
@@ -866,21 +866,21 @@
                   <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
                     <button
                       @click="editGroup(group)"
-                      class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                      class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
                       title="Edit group"
                     >
                       <PencilIcon class="h-4 w-4" />
                     </button>
                     <button
                       @click="openManageMembersModal(group)"
-                      class="inline-flex items-center text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300 transition-colors"
+                      class="inline-flex items-center text-success-600 hover:text-success-900 dark:text-success-400 dark:hover:text-success-300 transition-colors"
                       title="Manage members"
                     >
                       <UsersIcon class="h-5 w-5" />
                     </button>
                     <button
                       @click="confirmDeleteGroup(group)"
-                      class="inline-flex items-center text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                      class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
                       title="Delete group"
                     >
                       <TrashIcon class="h-4 w-4" />
@@ -910,8 +910,8 @@
 
         <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle" style="overflow: visible;">
           <div>
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-500/10">
-              <UserGroupIcon class="h-6 w-6 text-green-600" aria-hidden="true" />
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-500/10">
+              <UserGroupIcon class="h-6 w-6 text-success-600" aria-hidden="true" />
             </div>
             <div class="mt-3 text-center sm:mt-5">
               <h3 class="text-lg font-semibold leading-6 text-text" id="modal-title">
@@ -979,29 +979,29 @@
                   minlength="8"
                   :class="[
                     'mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface',
-                    passwordValidation.isValid ? 'ring-border' : 'ring-red-500'
+                    passwordValidation.isValid ? 'ring-border' : 'ring-error-500'
                   ]"
                 />
                 <div v-if="addForm.password" class="mt-2 space-y-1">
                   <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasMinLength" class="h-4 w-4 text-green-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-red-500" />
-                    <span :class="passwordValidation.hasMinLength ? 'text-green-600' : 'text-red-600'" class="text-xs">At least 8 characters</span>
+                    <CheckCircleIcon v-if="passwordValidation.hasMinLength" class="h-4 w-4 text-success-500" />
+                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                    <span :class="passwordValidation.hasMinLength ? 'text-success-600' : 'text-error-600'" class="text-xs">At least 8 characters</span>
                   </div>
                   <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasUppercase" class="h-4 w-4 text-green-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-red-500" />
-                    <span :class="passwordValidation.hasUppercase ? 'text-green-600' : 'text-red-600'" class="text-xs">One uppercase letter</span>
+                    <CheckCircleIcon v-if="passwordValidation.hasUppercase" class="h-4 w-4 text-success-500" />
+                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                    <span :class="passwordValidation.hasUppercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One uppercase letter</span>
                   </div>
                   <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasLowercase" class="h-4 w-4 text-green-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-red-500" />
-                    <span :class="passwordValidation.hasLowercase ? 'text-green-600' : 'text-red-600'" class="text-xs">One lowercase letter</span>
+                    <CheckCircleIcon v-if="passwordValidation.hasLowercase" class="h-4 w-4 text-success-500" />
+                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                    <span :class="passwordValidation.hasLowercase ? 'text-success-600' : 'text-error-600'" class="text-xs">One lowercase letter</span>
                   </div>
                   <div class="flex items-center space-x-2">
-                    <CheckCircleIcon v-if="passwordValidation.hasNumber" class="h-4 w-4 text-green-500" />
-                    <XCircleIcon v-else class="h-4 w-4 text-red-500" />
-                    <span :class="passwordValidation.hasNumber ? 'text-green-600' : 'text-red-600'" class="text-xs">One number</span>
+                    <CheckCircleIcon v-if="passwordValidation.hasNumber" class="h-4 w-4 text-success-500" />
+                    <XCircleIcon v-else class="h-4 w-4 text-error-500" />
+                    <span :class="passwordValidation.hasNumber ? 'text-success-600' : 'text-error-600'" class="text-xs">One number</span>
                   </div>
                 </div>
               </div>
@@ -1017,10 +1017,10 @@
                   required
                   :class="[
                     'mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface',
-                    passwordsMatch ? 'ring-border' : 'ring-red-500'
+                    passwordsMatch ? 'ring-border' : 'ring-error-500'
                   ]"
                 />
-                <p v-if="addForm.passwordConfirm && !passwordsMatch" class="mt-1 text-xs text-red-600">Passwords do not match</p>
+                <p v-if="addForm.passwordConfirm && !passwordsMatch" class="mt-1 text-xs text-error-600">Passwords do not match</p>
               </div>
 
               <div>
@@ -1133,7 +1133,7 @@
                       <input
                         v-model="groupForm.name"
                         type="text"
-                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                         placeholder="Engineering, Admins, etc."
                       />
                     </div>
@@ -1145,7 +1145,7 @@
                       <textarea
                         v-model="groupForm.description"
                         rows="3"
-                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
                         placeholder="Optional description..."
                       ></textarea>
                     </div>
@@ -1155,7 +1155,7 @@
                         v-model="groupForm.is_active"
                         type="checkbox"
                         id="group_active"
-                        class="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-600"
+                        class="h-4 w-4 rounded border-gray-300 text-success-600 focus:ring-success-600"
                       />
                       <label for="group_active" class="ml-2 text-sm text-gray-700 dark:text-gray-300">Active</label>
                     </div>
@@ -1183,7 +1183,7 @@
                                   {{ member.email }}
                                 </p>
                               </div>
-                              <CheckCircleIcon class="h-5 w-5 text-green-500 flex-shrink-0" />
+                              <CheckCircleIcon class="h-5 w-5 text-success-500 flex-shrink-0" />
                             </div>
                           </li>
                         </ul>
@@ -1200,7 +1200,7 @@
                   @click="saveGroup"
                   :disabled="!groupForm.name"
                   type="button"
-                  class="inline-flex w-full justify-center rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex w-full justify-center rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {{ showEditGroupModal ? 'Save Changes' : 'Create Group' }}
                 </button>
@@ -1248,8 +1248,8 @@
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
               <div>
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <Square3Stack3DIcon class="h-6 w-6 text-green-600 dark:text-green-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-success-100 dark:bg-success-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <Square3Stack3DIcon class="h-6 w-6 text-success-600 dark:text-success-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                     <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
@@ -1286,7 +1286,7 @@
                         </div>
                         <button
                           @click="addUserToGroup(user)"
-                          class="p-1 text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"
+                          class="p-1 text-success-600 hover:text-success-700 dark:text-success-400 dark:hover:text-success-300"
                           title="Add to group"
                         >
                           <PlusCircleIcon class="h-5 w-5" />
@@ -1310,7 +1310,7 @@
                         class="p-3 border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center justify-between"
                       >
                         <div class="flex items-center space-x-3">
-                          <UserIcon class="h-5 w-5 text-green-600 dark:text-green-400" />
+                          <UserIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
                           <div>
                             <p class="text-sm font-medium text-gray-900 dark:text-white">{{ user.first_name }} {{ user.last_name }}</p>
                             <p class="text-xs text-gray-500 dark:text-gray-400">{{ user.email }}</p>
@@ -1318,7 +1318,7 @@
                         </div>
                         <button
                           @click="removeUserFromGroup(user)"
-                          class="p-1 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                          class="p-1 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300"
                           title="Remove from group"
                         >
                           <MinusCircleIcon class="h-5 w-5" />
@@ -1332,7 +1332,7 @@
                 <button
                   @click="showManageMembersModal = false"
                   type="button"
-                  class="inline-flex w-full justify-center rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 sm:ml-3 sm:w-auto"
+                  class="inline-flex w-full justify-center rounded-md bg-success-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-500 sm:ml-3 sm:w-auto"
                 >
                   Done
                 </button>
@@ -1354,8 +1354,8 @@
 
       <div class="relative inline-block transform rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
         <div class="sm:flex sm:items-start">
-          <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
-            <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+          <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+            <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
           </div>
           <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
             <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white" id="modal-title">
@@ -1375,7 +1375,7 @@
           <button
             type="button"
             @click="deleteGroup"
-            class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto"
+            class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:ml-3 sm:w-auto"
           >
             Delete Group
           </button>
@@ -2090,12 +2090,12 @@ const fetchUserGroups = async () => {
 const getOAuthProviderBadgeClass = (providerType: string) => {
   const classes = {
     'github': 'bg-gray-500/10 text-gray-600 ring-gray-500/20',
-    'google': 'bg-red-500/10 text-red-600 ring-red-500/20',
-    'microsoft': 'bg-blue-500/10 text-blue-600 ring-blue-500/20',
-    'authentik': 'bg-purple-500/10 text-purple-600 ring-purple-500/20',
-    'custom': 'bg-indigo-500/10 text-indigo-600 ring-indigo-500/20'
+    'google': 'bg-error-500/10 text-error-600 ring-error-500/20',
+    'microsoft': 'bg-info-500/10 text-info-600 ring-info-500/20',
+    'authentik': 'bg-secondary-500/10 text-secondary-600 ring-secondary-500/20',
+    'custom': 'bg-secondary-500/10 text-secondary-600 ring-secondary-500/20'
   }
-  return classes[providerType] || 'bg-blue-500/10 text-blue-600 ring-blue-500/20'
+  return classes[providerType] || 'bg-info-500/10 text-info-600 ring-info-500/20'
 }
 
 const getOAuthProviderDisplayName = (providerType: string) => {

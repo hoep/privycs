@@ -1,17 +1,27 @@
 <template>
-  <div>
+  <div class="chart-container">
     <v-chart
+      v-if="hasData"
       ref="chartRef"
       class="chart"
       :option="chartOption"
-      :theme="isDarkMode ? 'dark' : 'light'"
+      :theme="currentTheme"
       autoresize
     />
+    <div v-else class="empty-state">
+      <div class="empty-icon">
+        <svg class="w-12 h-12 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+        </svg>
+      </div>
+      <p class="empty-title">No Peer Data</p>
+      <p class="empty-subtitle">Handshake distribution will appear here</p>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { BarChart } from 'echarts/charts'
@@ -19,10 +29,11 @@ import {
   TitleComponent,
   TooltipComponent,
   LegendComponent,
-  GridComponent,
-  DataZoomComponent
+  GridComponent
 } from 'echarts/components'
 import VChart from 'vue-echarts'
+import * as echarts from 'echarts/core'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
 use([
@@ -31,8 +42,7 @@ use([
   TitleComponent,
   TooltipComponent,
   LegendComponent,
-  GridComponent,
-  DataZoomComponent
+  GridComponent
 ])
 
 const props = defineProps({
@@ -44,11 +54,13 @@ const props = defineProps({
 
 const chartRef = ref(null)
 
-// Dark mode detection
-const isDarkMode = ref(document.documentElement.classList.contains('dark'))
-let darkModeObserver = null
+// Use chart theme composable for dark mode detection
+const { isDarkMode, currentTheme, themeColors } = useChartTheme()
 
-// Calculate handshake age in seconds
+// Check if we have data
+const hasData = computed(() => props.data && props.data.length > 0)
+
+// Calculate handshake age in seconds - LOGIC UNCHANGED
 const calculateHandshakeAge = (timestamp) => {
   if (!timestamp) return null
   const now = new Date()
@@ -56,7 +68,7 @@ const calculateHandshakeAge = (timestamp) => {
   return Math.floor((now - handshake) / 1000)
 }
 
-// Categorize handshake ages into buckets
+// Categorize handshake ages into buckets - LOGIC UNCHANGED
 const handshakeBuckets = computed(() => {
   const buckets = {
     '0-30s': { label: '0-30s', count: 0, min: 0, max: 30 },
@@ -94,56 +106,70 @@ const maxCount = computed(() => {
   return Math.ceil(max * 1.1) // Add 10% padding
 })
 
-// Chart colors based on theme
+// Color gradient based on theme colors - distributes across 8 buckets
+const getBarColors = () => {
+  const colors = themeColors.value
+  // Map 6 theme colors to 8 buckets with gradient effect
+  return [
+    { start: colors[0], end: colors[0] + 'CC' },  // 0-30s
+    { start: colors[1], end: colors[1] + 'CC' },  // 30s-1m
+    { start: colors[2], end: colors[2] + 'CC' },  // 1-5m
+    { start: colors[3], end: colors[3] + 'CC' },  // 5-15m
+    { start: colors[4], end: colors[4] + 'CC' },  // 15m-1h
+    { start: colors[5], end: colors[5] + 'CC' },  // 1-6h
+    { start: colors[0], end: colors[0] + '99' },  // 6-24h (reuse with different opacity)
+    { start: colors[3], end: colors[3] + '99' }   // 24h+ (reuse with different opacity)
+  ]
+}
+
+// Get colors based on theme
 const getColors = () => {
-  if (isDarkMode.value) {
-    return {
-      barColor: '#60a5fa',  // blue-400
-      barGradientStart: '#60a5fa',  // blue-400
-      barGradientEnd: '#3b82f6',  // blue-500
-      text: '#e5e7eb',  // gray-200
-      grid: 'rgba(75, 85, 99, 0.3)'  // gray-600/30
-    }
-  } else {
-    return {
-      barColor: '#3b82f6',  // blue-600
-      barGradientStart: '#60a5fa',  // blue-400
-      barGradientEnd: '#2563eb',  // blue-700
-      text: '#1f2937',  // gray-900
-      grid: 'rgba(0, 0, 0, 0.1)'
-    }
+  const dark = isDarkMode.value
+  return {
+    text: dark ? '#e5e7eb' : '#374151',
+    textMuted: dark ? '#9ca3af' : '#6b7280',
+    grid: dark ? 'rgba(75, 85, 99, 0.2)' : 'rgba(209, 213, 219, 0.5)',
+    tooltipBg: dark ? 'rgba(17, 24, 39, 0.95)' : 'rgba(255, 255, 255, 0.98)',
+    tooltipBorder: dark ? 'rgba(75, 85, 99, 0.4)' : 'rgba(229, 231, 235, 0.8)'
   }
 }
 
-// ECharts option
+// ECharts option with modern styling
 const chartOption = computed(() => {
   const colors = getColors()
+  const barColors = getBarColors()
 
   return {
     backgroundColor: 'transparent',
+    animation: true,
+    animationDuration: 800,
+    animationEasing: 'elasticOut',
+    animationDelay: (idx) => idx * 80,
     grid: {
-      left: '10%',
-      right: '10%',
-      bottom: '15%',
-      top: '10%',
-      containLabel: true
+      left: 50,
+      right: 30,
+      bottom: 50,
+      top: 30,
+      containLabel: false
     },
     tooltip: {
       trigger: 'axis',
       confine: true,
-      backgroundColor: isDarkMode.value ? 'rgba(31, 41, 55, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderColor: isDarkMode.value ? 'rgba(75, 85, 99, 0.5)' : 'rgba(229, 231, 235, 0.8)',
+      backgroundColor: colors.tooltipBg,
+      borderColor: colors.tooltipBorder,
       borderWidth: 1,
-      padding: 12,
+      borderRadius: 12,
+      padding: [14, 18],
+      extraCssText: 'box-shadow: 0 10px 40px -10px rgba(0,0,0,0.3); backdrop-filter: blur(8px);',
       textStyle: {
-        color: isDarkMode.value ? '#e5e7eb' : '#1f2937',
+        color: colors.text,
         fontSize: 13,
         fontFamily: 'Inter, system-ui, -apple-system, sans-serif'
       },
       axisPointer: {
         type: 'shadow',
         shadowStyle: {
-          color: isDarkMode.value ? 'rgba(96, 165, 250, 0.1)' : 'rgba(59, 130, 246, 0.1)'
+          color: isDarkMode.value ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)'
         }
       },
       formatter: (params) => {
@@ -154,32 +180,37 @@ const chartOption = computed(() => {
           ? ((count / props.data.length) * 100).toFixed(1)
           : 0
 
-        return `<div style="margin-bottom: 8px; font-weight: 600; color: ${isDarkMode.value ? '#f3f4f6' : '#111827'}; font-size: 13px; border-bottom: 1px solid ${isDarkMode.value ? 'rgba(75, 85, 99, 0.5)' : 'rgba(229, 231, 235, 0.8)'}; padding-bottom: 6px;">${bucketLabel}</div>
-        <div style="margin-top: 6px;">
-          <span style="color: ${isDarkMode.value ? '#d1d5db' : '#4b5563'}; font-size: 12px;">
-            Peers: <span style="font-weight: 600; color: ${isDarkMode.value ? '#f9fafb' : '#111827'};">${count}</span>
-          </span>
-        </div>
-        <div style="margin-top: 6px;">
-          <span style="color: ${isDarkMode.value ? '#d1d5db' : '#4b5563'}; font-size: 12px;">
-            Percentage: <span style="font-weight: 600; color: ${isDarkMode.value ? '#f9fafb' : '#111827'};">${percentage}%</span>
-          </span>
-        </div>`
+        const bucketIdx = bucketLabels.value.indexOf(bucketLabel)
+        const barColor = barColors[bucketIdx] || barColors[0]
+
+        return `<div style="font-weight: 600; margin-bottom: 10px; color: ${colors.text}; font-size: 14px;">${bucketLabel}</div>
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <span style="width: 10px; height: 10px; border-radius: 3px; background: linear-gradient(135deg, ${barColor.start}, ${barColor.end});"></span>
+            <span style="color: ${colors.textMuted}; font-size: 12px;">
+              Peers: <span style="font-weight: 600; color: ${colors.text};">${count}</span>
+            </span>
+          </div>
+          <div style="color: ${colors.textMuted}; font-size: 12px;">
+            Percentage: <span style="font-weight: 600; color: ${colors.text};">${percentage}%</span>
+          </div>`
       }
     },
     xAxis: {
       type: 'category',
       data: bucketLabels.value,
       axisLine: {
-        lineStyle: {
-          color: colors.grid
-        }
+        show: false
+      },
+      axisTick: {
+        show: false
       },
       axisLabel: {
-        color: colors.text,
+        color: colors.textMuted,
         fontSize: 11,
+        fontWeight: 500,
         interval: 0,
-        rotate: 0
+        rotate: 0,
+        margin: 12
       },
       splitLine: {
         show: false
@@ -188,24 +219,28 @@ const chartOption = computed(() => {
     yAxis: {
       type: 'value',
       name: 'Peers',
+      nameLocation: 'middle',
+      nameGap: 35,
       nameTextStyle: {
-        color: colors.text,
-        fontSize: 12
+        color: colors.textMuted,
+        fontSize: 11,
+        fontWeight: 500
       },
       max: maxCount.value,
       axisLine: {
-        lineStyle: {
-          color: colors.grid
-        }
+        show: false
+      },
+      axisTick: {
+        show: false
       },
       axisLabel: {
-        color: colors.text,
-        fontSize: 11,
-        formatter: '{value}'
+        color: colors.textMuted,
+        fontSize: 11
       },
       splitLine: {
         lineStyle: {
-          color: colors.grid
+          color: colors.grid,
+          type: 'dashed'
         }
       }
     },
@@ -213,46 +248,23 @@ const chartOption = computed(() => {
       {
         name: 'Peers',
         type: 'bar',
-        data: bucketCounts.value,
-        itemStyle: {
-          color: {
-            type: 'linear',
-            x: 0,
-            y: 0,
-            x2: 0,
-            y2: 1,
-            colorStops: [
-              {
-                offset: 0,
-                color: colors.barGradientStart
-              },
-              {
-                offset: 1,
-                color: colors.barGradientEnd
-              }
-            ]
-          },
-          borderRadius: [4, 4, 0, 0]
-        },
+        data: bucketCounts.value.map((count, idx) => ({
+          value: count,
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: barColors[idx].start },
+              { offset: 1, color: barColors[idx].end }
+            ]),
+            borderRadius: [6, 6, 0, 0],
+            shadowColor: `${barColors[idx].start}40`,
+            shadowBlur: 8,
+            shadowOffsetY: 4
+          }
+        })),
         emphasis: {
           itemStyle: {
-            color: {
-              type: 'linear',
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                {
-                  offset: 0,
-                  color: colors.barGradientStart
-                },
-                {
-                  offset: 1,
-                  color: colors.barColor
-                }
-              ]
-            }
+            shadowBlur: 16,
+            shadowOffsetY: 6
           }
         },
         barWidth: '60%',
@@ -260,7 +272,8 @@ const chartOption = computed(() => {
           show: true,
           position: 'top',
           color: colors.text,
-          fontSize: 11,
+          fontSize: 12,
+          fontWeight: 600,
           formatter: (params) => params.value > 0 ? params.value : ''
         }
       }
@@ -268,33 +281,48 @@ const chartOption = computed(() => {
   }
 })
 
-// Watch for theme changes
-watch(isDarkMode, () => {
-  // Chart will automatically re-render with new theme
-})
-
-// Setup dark mode observer
-onMounted(() => {
-  darkModeObserver = new MutationObserver(() => {
-    isDarkMode.value = document.documentElement.classList.contains('dark')
-  })
-
-  darkModeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['class']
-  })
-})
-
-onUnmounted(() => {
-  if (darkModeObserver) {
-    darkModeObserver.disconnect()
-  }
-})
 </script>
 
 <style scoped>
+.chart-container {
+  position: relative;
+  width: 100%;
+}
+
 .chart {
   height: 320px;
   width: 100%;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 320px;
+  gap: 12px;
+}
+
+.empty-icon {
+  opacity: 0.5;
+}
+
+.empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.dark .empty-title {
+  color: #9ca3af;
+}
+
+.empty-subtitle {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.dark .empty-subtitle {
+  color: #6b7280;
 }
 </style>

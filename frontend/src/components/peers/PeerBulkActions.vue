@@ -40,7 +40,7 @@
             <button
               @click="confirmBulkDelete"
               type="button"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-600 transition-colors"
               :disabled="processing"
             >
               <TrashIcon class="h-4 w-4" />
@@ -141,8 +141,8 @@
                 class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6"
               >
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
                     <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
@@ -174,7 +174,7 @@
                   <button
                     @click="executeBulkDelete"
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="processing"
                   >
                     {{ processing ? 'Deleting...' : 'Delete' }}
@@ -211,8 +211,8 @@
           <div class="p-4">
             <div class="flex items-start">
               <div class="flex-shrink-0">
-                <CheckCircleIcon v-if="bulkResults.success_count > 0" class="h-6 w-6 text-green-400" />
-                <XCircleIcon v-else class="h-6 w-6 text-red-400" />
+                <CheckCircleIcon v-if="bulkResults.success_count > 0" class="h-6 w-6 text-success-400" />
+                <XCircleIcon v-else class="h-6 w-6 text-error-400" />
               </div>
               <div class="ml-3 flex-1">
                 <p class="text-sm font-medium text-gray-900 dark:text-white">
@@ -220,7 +220,7 @@
                 </p>
                 <div class="mt-2 text-sm text-gray-500 dark:text-gray-400 space-y-1">
                   <p>Success: {{ bulkResults.success_count }} / {{ bulkResults.total_count }}</p>
-                  <p v-if="bulkResults.failure_count > 0" class="text-red-600 dark:text-red-400">
+                  <p v-if="bulkResults.failure_count > 0" class="text-error-600 dark:text-error-400">
                     Failed: {{ bulkResults.failure_count }}
                   </p>
                   <p class="text-xs">Duration: {{ bulkResults.duration_ms }}ms</p>

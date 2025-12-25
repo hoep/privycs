@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -21,7 +21,7 @@
           </div>
           <div class="flex items-center space-x-3">
             <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
-              <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
             <button
@@ -48,14 +48,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">All imported providers</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
 
         <!-- Active Providers -->
@@ -67,14 +67,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white">{{ stats.active }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">Currently active</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
 
         <!-- Healthy Providers -->
@@ -86,14 +86,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white">{{ stats.healthy }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                  <HeartIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                  <HeartIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">Passing health checks</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
 
         <!-- Countries -->
@@ -105,14 +105,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white">{{ stats.countries }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-                  <MapIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <MapIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400">Unique countries</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
       </div>
 
@@ -175,7 +175,7 @@
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'active'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
-                      <CheckCircleIcon class="mr-3 h-5 w-5 text-green-500" />
+                      <CheckCircleIcon class="mr-3 h-5 w-5 text-success-500" />
                       Active
                     </button>
                   </MenuItem>
@@ -187,7 +187,7 @@
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'error'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
-                      <ExclamationCircleIcon class="mr-3 h-5 w-5 text-red-500" />
+                      <ExclamationCircleIcon class="mr-3 h-5 w-5 text-error-500" />
                       Error
                     </button>
                   </MenuItem>
@@ -212,7 +212,7 @@
       <div v-else-if="error" class="mt-8 pb-12">
         <div class="shadow ring-1 ring-gray-200 dark:ring-gray-700 rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-white dark:bg-gray-800">
-            <p class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+            <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
             <button
               @click="loadProviders"
               class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
@@ -270,7 +270,7 @@
                 >
                   <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm">
                     <div class="flex items-center gap-2">
-                      <GlobeAltIcon class="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                      <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
                       <span class="font-medium text-gray-900 dark:text-white">{{ provider.peer_name || provider.endpoint || 'Provider ' + provider.id }}</span>
                     </div>
                   </td>
@@ -309,7 +309,7 @@
                     <div class="flex items-center justify-end gap-2">
                       <button
                         @click="openLinkModal(provider)"
-                        class="inline-flex items-center gap-x-1.5 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+                        class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-2 py-1 text-xs font-semibold text-white hover:bg-primary-500 dark:bg-primary-500 dark:hover:bg-primary-600"
                         title="Link to Interface"
                       >
                         <LinkIcon class="h-3 w-3" />
@@ -318,21 +318,21 @@
                       <button
                         @click="activateProvider(provider)"
                         :disabled="provider.status === 'active'"
-                        class="inline-flex items-center gap-x-1.5 rounded-md bg-green-600 px-2 py-1 text-xs font-semibold text-white hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="inline-flex items-center gap-x-1.5 rounded-md bg-success-600 px-2 py-1 text-xs font-semibold text-white hover:bg-success-500 disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Activate Provider"
                       >
                         <PlayIcon class="h-3 w-3" />
                       </button>
                       <button
                         @click="healthCheckProvider(provider)"
-                        class="inline-flex items-center gap-x-1.5 rounded-md bg-blue-600 px-2 py-1 text-xs font-semibold text-white hover:bg-blue-500"
+                        class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-2 py-1 text-xs font-semibold text-white hover:bg-info-500"
                         title="Health Check"
                       >
                         <HeartIcon class="h-3 w-3" />
                       </button>
                       <button
                         @click="confirmDelete(provider)"
-                        class="inline-flex items-center gap-x-1.5 rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-500"
+                        class="inline-flex items-center gap-x-1.5 rounded-md bg-error-600 px-2 py-1 text-xs font-semibold text-white hover:bg-error-500"
                         title="Delete Provider"
                       >
                         <TrashIcon class="h-3 w-3" />
@@ -522,22 +522,22 @@ const getCountryFlag = (countryCode) => {
 }
 
 const getLatencyColor = (latency) => {
-  if (latency < 50) return 'text-green-600 dark:text-green-400'
-  if (latency < 100) return 'text-yellow-600 dark:text-yellow-400'
-  return 'text-red-600 dark:text-red-400'
+  if (latency < 50) return 'text-success-600 dark:text-success-400'
+  if (latency < 100) return 'text-warning-600 dark:text-warning-400'
+  return 'text-error-600 dark:text-error-400'
 }
 
 const getHealthColor = (healthStatus) => {
-  if (healthStatus === 'healthy') return 'text-green-400 bg-green-400/10'
-  if (healthStatus === 'degraded') return 'text-yellow-400 bg-yellow-400/10'
-  return 'text-red-400 bg-red-400/10'
+  if (healthStatus === 'healthy') return 'text-success-400 bg-success-400/10'
+  if (healthStatus === 'degraded') return 'text-warning-400 bg-warning-400/10'
+  return 'text-error-400 bg-error-400/10'
 }
 
 const getStatusBadgeClass = (status) => {
   const classes = {
-    active: 'text-green-700 bg-green-50 ring-green-600/20 dark:text-green-400 dark:bg-green-400/10',
+    active: 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
     inactive: 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10',
-    error: 'text-red-700 bg-red-50 ring-red-600/20 dark:text-red-400 dark:bg-red-400/10'
+    error: 'text-error-700 bg-error-50 ring-error-600/20 dark:text-error-400 dark:bg-error-400/10'
   }
   return classes[status] || classes.inactive
 }

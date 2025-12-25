@@ -2,7 +2,7 @@
   <div>
     <!-- Loading State -->
     <div v-if="loading" class="flex justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-600"></div>
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
     </div>
 
     <div v-else>
@@ -11,8 +11,8 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <div class="w-10 h-10 bg-blue-100 dark:bg-blue-900 rounded-lg flex items-center justify-center">
-                <ServerStackIcon class="w-6 h-6 text-blue-600 dark:text-blue-400" />
+              <div class="w-10 h-10 bg-info-100 dark:bg-info-900 rounded-lg flex items-center justify-center">
+                <ServerStackIcon class="w-6 h-6 text-info-600 dark:text-info-400" />
               </div>
             </div>
             <div class="ml-4">
@@ -25,8 +25,8 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <div class="w-10 h-10 bg-purple-100 dark:bg-purple-900 rounded-lg flex items-center justify-center">
-                <ShieldCheckIcon class="w-6 h-6 text-purple-600 dark:text-purple-400" />
+              <div class="w-10 h-10 bg-secondary-100 dark:bg-secondary-900 rounded-lg flex items-center justify-center">
+                <ShieldCheckIcon class="w-6 h-6 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
             <div class="ml-4">
@@ -39,8 +39,8 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <div class="w-10 h-10 bg-orange-100 dark:bg-orange-900 rounded-lg flex items-center justify-center">
-                <LockClosedIcon class="w-6 h-6 text-orange-600 dark:text-orange-400" />
+              <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center">
+                <LockClosedIcon class="w-6 h-6 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
             <div class="ml-4">
@@ -53,8 +53,8 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <div class="w-10 h-10 bg-green-100 dark:bg-green-900 rounded-lg flex items-center justify-center">
-                <CheckCircleIcon class="w-6 h-6 text-green-600 dark:text-green-400" />
+              <div class="w-10 h-10 bg-success-100 dark:bg-success-900 rounded-lg flex items-center justify-center">
+                <CheckCircleIcon class="w-6 h-6 text-success-600 dark:text-success-400" />
               </div>
             </div>
             <div class="ml-4">
@@ -74,7 +74,7 @@
             :class="[
               'px-3 py-1.5 text-sm font-medium rounded-lg',
               filterProtocol === 'all'
-                ? 'bg-orange-600 text-white'
+                ? 'bg-primary-600 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
             ]"
           >
@@ -85,7 +85,7 @@
             :class="[
               'px-3 py-1.5 text-sm font-medium rounded-lg',
               filterProtocol === 'wireguard'
-                ? 'bg-purple-600 text-white'
+                ? 'bg-secondary-600 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
             ]"
           >
@@ -96,7 +96,7 @@
             :class="[
               'px-3 py-1.5 text-sm font-medium rounded-lg',
               filterProtocol === 'openvpn'
-                ? 'bg-orange-600 text-white'
+                ? 'bg-primary-600 text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
             ]"
           >
@@ -126,16 +126,16 @@
               <div
                 class="w-10 h-10 rounded-lg flex items-center justify-center"
                 :class="exit.protocol === 'wireguard'
-                  ? 'bg-purple-100 dark:bg-purple-900'
-                  : 'bg-orange-100 dark:bg-orange-900'"
+                  ? 'bg-secondary-100 dark:bg-secondary-900'
+                  : 'bg-primary-100 dark:bg-primary-900'"
               >
                 <ShieldCheckIcon
                   v-if="exit.protocol === 'wireguard'"
-                  class="w-6 h-6 text-purple-600 dark:text-purple-400"
+                  class="w-6 h-6 text-secondary-600 dark:text-secondary-400"
                 />
                 <LockClosedIcon
                   v-else
-                  class="w-6 h-6 text-orange-600 dark:text-orange-400"
+                  class="w-6 h-6 text-primary-600 dark:text-primary-400"
                 />
               </div>
               <div>
@@ -150,8 +150,8 @@
             <span
               class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium"
               :class="exit.is_healthy
-                ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
-                : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'"
+                ? 'bg-success-100 text-success-700 dark:bg-success-900 dark:text-success-300'
+                : 'bg-error-100 text-error-700 dark:bg-error-900 dark:text-error-300'"
             >
               {{ exit.is_healthy ? 'Healthy' : 'Unhealthy' }}
             </span>

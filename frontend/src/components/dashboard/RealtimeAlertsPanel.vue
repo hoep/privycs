@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-700/50">
       <div class="flex items-center space-x-3">
-        <div class="p-3 bg-gradient-to-br from-red-500 to-orange-600 rounded-xl text-white">
+        <div class="p-3 bg-gradient-to-br from-error-500 to-warning-600 rounded-xl text-white">
           <ExclamationTriangleIcon class="h-6 w-6" />
         </div>
         <div>
@@ -38,7 +38,7 @@
               </button>
               <button
                 @click="clearAllAlerts"
-                class="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
+                class="w-full text-left px-3 py-2 text-sm text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20 rounded"
               >
                 Clear All
               </button>
@@ -52,30 +52,30 @@
     <div class="p-6 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-700/30 border-b border-gray-100 dark:border-gray-700/50">
       <div class="grid grid-cols-4 gap-3">
         <!-- Critical Mini Card -->
-        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-red-200 dark:border-red-800/30">
+        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-error-200 dark:border-error-800/30">
           <div class="text-center">
-            <div class="text-xs text-red-600 dark:text-red-400 font-medium mb-1">Critical</div>
+            <div class="text-xs text-error-600 dark:text-error-400 font-medium mb-1">Critical</div>
             <div class="text-xl font-bold text-gray-900 dark:text-white">{{ criticalAlertCount }}</div>
           </div>
         </div>
         <!-- Warning Mini Card -->
-        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-yellow-200 dark:border-yellow-800/30">
+        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-warning-200 dark:border-warning-800/30">
           <div class="text-center">
-            <div class="text-xs text-yellow-600 dark:text-yellow-400 font-medium mb-1">Warning</div>
+            <div class="text-xs text-warning-600 dark:text-warning-400 font-medium mb-1">Warning</div>
             <div class="text-xl font-bold text-gray-900 dark:text-white">{{ warningAlertCount }}</div>
           </div>
         </div>
         <!-- Last Hour Mini Card -->
-        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-blue-200 dark:border-blue-800/30">
+        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-info-200 dark:border-info-800/30">
           <div class="text-center">
-            <div class="text-xs text-blue-600 dark:text-blue-400 font-medium mb-1">Last Hour</div>
+            <div class="text-xs text-info-600 dark:text-info-400 font-medium mb-1">Last Hour</div>
             <div class="text-xl font-bold text-gray-900 dark:text-white">{{ alertStats.lastHour }}</div>
           </div>
         </div>
         <!-- Resolved Mini Card -->
-        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-green-200 dark:border-green-800/30">
+        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-success-200 dark:border-success-800/30">
           <div class="text-center">
-            <div class="text-xs text-green-600 dark:text-green-400 font-medium mb-1">Resolved</div>
+            <div class="text-xs text-success-600 dark:text-success-400 font-medium mb-1">Resolved</div>
             <div class="text-xl font-bold text-gray-900 dark:text-white">{{ alertStats.resolved }}</div>
           </div>
         </div>
@@ -126,7 +126,7 @@
                   </button>
                   <button
                     @click="dismissAlert(alert.id)"
-                    class="p-1 text-gray-400 hover:text-red-600 rounded"
+                    class="p-1 text-gray-400 hover:text-error-600 rounded"
                     title="Dismiss"
                   >
                     <XMarkIcon class="w-4 h-4" />
@@ -149,7 +149,7 @@
               </div>
 
               <!-- Acknowledged Status -->
-              <div v-if="alert.acknowledgedAt" class="mt-2 flex items-center space-x-2 text-xs text-green-600">
+              <div v-if="alert.acknowledgedAt" class="mt-2 flex items-center space-x-2 text-xs text-success-600">
                 <CheckCircleIcon class="w-3 h-3" />
                 <span>Acknowledged {{ formatAlertTime(alert.acknowledgedAt) }}</span>
               </div>
@@ -160,7 +160,7 @@
 
       <!-- No Active Alerts -->
       <div v-else class="py-12 text-center">
-        <ShieldCheckIcon class="h-12 w-12 text-green-500 mx-auto" />
+        <ShieldCheckIcon class="h-12 w-12 text-success-500 mx-auto" />
         <p class="text-gray-900 dark:text-white mt-4 font-medium">All systems operational</p>
         <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">No active alerts</p>
       </div>
@@ -174,10 +174,10 @@
           <div
             v-for="alert in recentResolvedAlerts"
             :key="alert.id"
-            class="flex items-center justify-between p-2 bg-green-50 dark:bg-green-900/20 rounded text-xs"
+            class="flex items-center justify-between p-2 bg-success-50 dark:bg-success-900/20 rounded text-xs"
           >
             <div class="flex items-center space-x-2">
-              <CheckCircleIcon class="w-3 h-3 text-green-500" />
+              <CheckCircleIcon class="w-3 h-3 text-success-500" />
               <span class="text-gray-700 dark:text-gray-300">{{ alert.title }}</span>
             </div>
             <span class="text-gray-500 dark:text-gray-400">{{ formatAlertTime(alert.resolvedAt) }}</span>
@@ -245,9 +245,9 @@ watch(() => props.metrics, (newMetrics) => {
 const systemStatusClass = computed(() => {
   const base = 'px-3 py-1 rounded-full text-xs'
   const statusColors = {
-    'healthy': `${base} bg-green-50 text-green-700 dark:bg-green-900 dark:text-green-300`,
-    'warning': `${base} bg-yellow-50 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300`,
-    'critical': `${base} bg-red-50 text-red-700 dark:bg-red-900 dark:text-red-300`
+    'healthy': `${base} bg-success-50 text-success-700 dark:bg-success-900 dark:text-success-300`,
+    'warning': `${base} bg-warning-50 text-warning-700 dark:bg-warning-900 dark:text-warning-300`,
+    'critical': `${base} bg-error-50 text-error-700 dark:bg-error-900 dark:text-error-300`
   }
   return statusColors[systemStatus.value] || statusColors['healthy']
 })
@@ -263,20 +263,20 @@ const recentResolvedAlerts = computed(() => {
 function alertItemClass(alert) {
   const base = 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
   if (alert.severity === 'critical') {
-    return `${base} border-l-4 border-red-500 bg-red-50/30 dark:bg-red-900/10`
+    return `${base} border-l-4 border-error-500 bg-error-50/30 dark:bg-error-900/10`
   } else if (alert.severity === 'warning') {
-    return `${base} border-l-4 border-yellow-500 bg-yellow-50/30 dark:bg-yellow-900/10`
+    return `${base} border-l-4 border-warning-500 bg-warning-50/30 dark:bg-warning-900/10`
   }
   return base
 }
 
 function alertIconClass(alert) {
   if (alert.severity === 'critical') {
-    return 'bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300'
+    return 'bg-error-100 text-error-600 dark:bg-error-900 dark:text-error-300'
   } else if (alert.severity === 'warning') {
-    return 'bg-yellow-100 text-yellow-600 dark:bg-yellow-900 dark:text-yellow-300'
+    return 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300'
   }
-  return 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300'
+  return 'bg-info-100 text-info-600 dark:bg-info-900 dark:text-info-300'
 }
 
 function getAlertIcon(alert) {

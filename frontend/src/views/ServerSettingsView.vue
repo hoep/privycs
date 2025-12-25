@@ -534,20 +534,20 @@
                           <div
                             :class="[
                               'h-2 rounded-full transition-all duration-300',
-                              passwordValidation.strength === 'weak' ? 'bg-red-500 w-1/4' :
-                              passwordValidation.strength === 'fair' ? 'bg-yellow-500 w-2/4' :
-                              passwordValidation.strength === 'good' ? 'bg-blue-500 w-3/4' :
-                              passwordValidation.strength === 'strong' ? 'bg-green-500 w-full' : 'w-0'
+                              passwordValidation.strength === 'weak' ? 'bg-error-500 w-1/4' :
+                              passwordValidation.strength === 'fair' ? 'bg-warning-500 w-2/4' :
+                              passwordValidation.strength === 'good' ? 'bg-info-500 w-3/4' :
+                              passwordValidation.strength === 'strong' ? 'bg-success-500 w-full' : 'w-0'
                             ]"
                           ></div>
                         </div>
                         <span
                           :class="[
                             'text-xs font-medium',
-                            passwordValidation.strength === 'weak' ? 'text-red-600' :
-                            passwordValidation.strength === 'fair' ? 'text-yellow-600' :
-                            passwordValidation.strength === 'good' ? 'text-blue-600' :
-                            passwordValidation.strength === 'strong' ? 'text-green-600' : 'text-gray-500'
+                            passwordValidation.strength === 'weak' ? 'text-error-600' :
+                            passwordValidation.strength === 'fair' ? 'text-warning-600' :
+                            passwordValidation.strength === 'good' ? 'text-info-600' :
+                            passwordValidation.strength === 'strong' ? 'text-success-600' : 'text-gray-500'
                           ]"
                         >
                           {{ passwordValidation.strength.toUpperCase() }} ({{ passwordValidation.score }}/100)
@@ -557,40 +557,40 @@
                       <!-- Validation Errors -->
                       <div v-if="passwordValidation.errors.length > 0" class="space-y-1">
                         <div v-for="error in passwordValidation.errors" :key="error" class="flex items-start space-x-2">
-                          <div class="w-1 h-1 rounded-full bg-red-500 mt-2 flex-shrink-0"></div>
-                          <span class="text-xs text-red-600">{{ error }}</span>
+                          <div class="w-1 h-1 rounded-full bg-error-500 mt-2 flex-shrink-0"></div>
+                          <span class="text-xs text-error-600">{{ error }}</span>
                         </div>
                       </div>
 
                       <!-- Requirements Checklist -->
                       <div class="grid grid-cols-2 gap-2 text-xs">
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'bg-green-500' : 'bg-gray-300']"></div>
-                          <span :class="systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'text-green-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'bg-success-500' : 'bg-gray-300']"></div>
+                          <span :class="systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'text-success-600' : 'text-gray-500'">
                             {{ passwordValidation.requirements?.min_length || 12 }}+ characters
                           </span>
                         </div>
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', /[A-Z]/.test(systemConfig.database.password) ? 'bg-green-500' : 'bg-gray-300']"></div>
-                          <span :class="/[A-Z]/.test(systemConfig.database.password) ? 'text-green-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', /[A-Z]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-gray-300']"></div>
+                          <span :class="/[A-Z]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-gray-500'">
                             Uppercase letter
                           </span>
                         </div>
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', /[a-z]/.test(systemConfig.database.password) ? 'bg-green-500' : 'bg-gray-300']"></div>
-                          <span :class="/[a-z]/.test(systemConfig.database.password) ? 'text-green-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', /[a-z]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-gray-300']"></div>
+                          <span :class="/[a-z]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-gray-500'">
                             Lowercase letter
                           </span>
                         </div>
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', /[0-9]/.test(systemConfig.database.password) ? 'bg-green-500' : 'bg-gray-300']"></div>
-                          <span :class="/[0-9]/.test(systemConfig.database.password) ? 'text-green-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', /[0-9]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-gray-300']"></div>
+                          <span :class="/[0-9]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-gray-500'">
                             Number
                           </span>
                         </div>
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'bg-green-500' : 'bg-gray-300']"></div>
-                          <span :class="/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'text-green-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-gray-300']"></div>
+                          <span :class="/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-gray-500'">
                             Special character
                           </span>
                         </div>

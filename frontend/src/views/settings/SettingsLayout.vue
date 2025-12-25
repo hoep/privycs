@@ -12,7 +12,7 @@
             class="flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors"
             :class="[
               $route.path.includes(section.id)
-                ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                ? 'bg-info-50 dark:bg-info-900/30 text-info-700 dark:text-info-300'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50'
             ]"
           >

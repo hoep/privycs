@@ -14,24 +14,24 @@
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div class="flex flex-col items-center space-y-4">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 dark:border-indigo-400"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-primary-400"></div>
           <p class="text-sm text-gray-600 dark:text-gray-400">Loading interfaces...</p>
         </div>
       </div>
 
       <!-- Error State -->
-      <div v-else-if="error" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+      <div v-else-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
         <div class="flex">
           <div class="flex-shrink-0">
-            <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+            <svg class="h-5 w-5 text-error-400" viewBox="0 0 20 20" fill="currentColor">
               <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
             </svg>
           </div>
           <div class="ml-3">
-            <h3 class="text-sm font-medium text-red-800 dark:text-red-200">
+            <h3 class="text-sm font-medium text-error-800 dark:text-error-200">
               Error loading interfaces
             </h3>
-            <p class="mt-2 text-sm text-red-700 dark:text-red-300">
+            <p class="mt-2 text-sm text-error-700 dark:text-error-300">
               {{ error }}
             </p>
           </div>
@@ -50,7 +50,7 @@
         <div class="mt-6">
           <router-link
             to="/servers/add"
-            class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+            class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
           >
             <svg class="-ml-1 mr-2 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -73,11 +73,11 @@
             v-for="iface in interfaces"
             :key="iface.id"
             :to="{ name: 'settings-routing-interfaces', params: { interfaceId: iface.id } }"
-            class="relative rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-6 py-5 shadow-sm hover:border-indigo-500 dark:hover:border-indigo-400 hover:shadow-md transition-all duration-200"
+            class="relative rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-6 py-5 shadow-sm hover:border-primary-500 dark:hover:border-primary-400 hover:shadow-md transition-all duration-200"
           >
             <div class="flex items-center space-x-3">
               <div class="flex-shrink-0">
-                <div class="flex items-center justify-center h-10 w-10 rounded-md bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+                <div class="flex items-center justify-center h-10 w-10 rounded-md bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400">
                   <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
@@ -112,31 +112,31 @@
         </div>
 
         <!-- Info Panel -->
-        <div class="mt-8 rounded-lg bg-blue-50 dark:bg-blue-900/20 p-6">
-          <h3 class="text-base font-medium text-blue-900 dark:text-blue-200 mb-4">
+        <div class="mt-8 rounded-lg bg-info-50 dark:bg-info-900/20 p-6">
+          <h3 class="text-base font-medium text-info-900 dark:text-info-200 mb-4">
             About Routing Interfaces
           </h3>
-          <ul class="space-y-3 text-sm text-blue-800 dark:text-blue-300">
+          <ul class="space-y-3 text-sm text-info-800 dark:text-info-300">
             <li class="flex items-start">
-              <svg class="h-5 w-5 text-blue-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg class="h-5 w-5 text-info-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span><strong class="font-semibold">Global Provider Pool:</strong> Import VPN provider configurations once and reuse them across multiple interfaces</span>
             </li>
             <li class="flex items-start">
-              <svg class="h-5 w-5 text-blue-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg class="h-5 w-5 text-info-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span><strong class="font-semibold">Routing Strategies:</strong> Choose how traffic is routed - round-robin, failover, geo-based, or manual</span>
             </li>
             <li class="flex items-start">
-              <svg class="h-5 w-5 text-blue-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg class="h-5 w-5 text-info-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span><strong class="font-semibold">Geo-Based Routing:</strong> Route peer traffic based on their country location</span>
             </li>
             <li class="flex items-start">
-              <svg class="h-5 w-5 text-blue-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg class="h-5 w-5 text-info-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span><strong class="font-semibold">Health Monitoring:</strong> Automatic health checks ensure traffic routes through healthy providers</span>

@@ -1,10 +1,10 @@
 <template>
   <div class="bg-white/80 dark:bg-slate-800/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-slate-600/30 overflow-hidden">
     <!-- Connection Status Header -->
-    <div class="flex items-center justify-between p-6 border-b border-gray-100 dark:border-slate-700/50 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-900">
+    <div class="flex items-center justify-between p-6 border-b border-gray-100 dark:border-slate-700/50 bg-gradient-to-r from-info-50 to-secondary-50 dark:from-slate-800 dark:to-slate-900">
       <div class="flex items-center space-x-3">
         <div class="flex items-center space-x-2">
-          <div class="p-2 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg">
+          <div class="p-2 bg-gradient-to-br from-info-500 to-info-600 rounded-lg">
             <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
             </svg>
@@ -20,7 +20,7 @@
         <button
           v-if="!isConnected"
           @click="connect"
-          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 transition-all duration-200"
+          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-info-600 to-info-700 hover:from-info-700 hover:to-info-800 transition-all duration-200"
         >
           Connect
         </button>
@@ -43,10 +43,10 @@
       <!-- Enhanced Key Metrics Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <!-- CPU & Memory Usage Combined -->
-        <div class="group bg-gradient-to-br from-blue-50 to-blue-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-blue-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group bg-gradient-to-br from-info-50 to-info-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-info-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg">
+              <div class="p-3 bg-gradient-to-br from-info-500 to-info-600 rounded-xl shadow-lg">
                 <CpuChipIcon class="w-6 h-6 text-white" />
               </div>
               <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">CPU & Memory</span>
@@ -65,7 +65,7 @@
                   <span class="text-sm text-gray-500 dark:text-slate-400 mb-0.5">%</span>
                 </div>
                 <div v-else class="flex items-center justify-center h-8">
-                  <div class="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                  <div class="w-4 h-4 border-2 border-info-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
               </div>
               <!-- Memory Value -->
@@ -78,7 +78,7 @@
                   <span class="text-sm text-gray-500 dark:text-slate-400 mb-0.5">%</span>
                 </div>
                 <div v-else class="flex items-center justify-center h-8">
-                  <div class="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+                  <div class="w-4 h-4 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
               </div>
             </div>
@@ -90,8 +90,6 @@
                 :latency-data="memoryHistory"
                 :throughput-original="cpuHistory.map(v => v.toFixed(1) + '%')"
                 height="100px"
-                throughput-color="#3B82F6"
-                latency-color="#10B981"
                 background-color="rgba(255, 255, 255, 0.6)"
                 background-color-dark="rgba(51, 65, 85, 0.8)"
                 throughput-unit="%"
@@ -107,10 +105,10 @@
         </div>
 
         <!-- Harddisk Usage -->
-        <div class="group bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-emerald-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group bg-gradient-to-br from-success-50 to-success-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-success-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg">
+              <div class="p-3 bg-gradient-to-br from-success-500 to-success-600 rounded-xl shadow-lg">
                 <ServerIcon class="w-6 h-6 text-white" />
               </div>
               <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Harddisk Usage</span>
@@ -121,17 +119,18 @@
               <v-chart
                 v-if="currentDiskValue > 0"
                 :option="diskGaugeOption"
+                :theme="currentTheme"
                 :autoresize="true"
                 style="height: 150px;"
                 class="bg-white/60 dark:bg-slate-700/80 rounded-t-lg"
               />
               <div v-else class="flex items-center justify-center h-[150px] bg-white/60 dark:bg-slate-700/80 rounded-t-lg">
-                <div class="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+                <div class="w-8 h-8 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
               </div>
               <!-- Used/Total Display -->
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-b-lg px-3 py-2 text-center border-t border-gray-200/50 dark:border-slate-600/50">
                 <div class="flex items-center justify-center space-x-2">
-                  <ServerIcon class="w-4 h-4 text-emerald-500" />
+                  <ServerIcon class="w-4 h-4 text-success-500" />
                   <span class="text-sm font-semibold text-gray-700 dark:text-slate-200">{{ diskUsedFormatted }} / {{ diskTotalFormatted }}</span>
                 </div>
               </div>
@@ -140,10 +139,10 @@
         </div>
 
         <!-- Network Activity -->
-        <div class="group bg-gradient-to-br from-purple-50 to-purple-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-purple-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group bg-gradient-to-br from-secondary-50 to-secondary-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-secondary-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg">
+              <div class="p-3 bg-gradient-to-br from-secondary-500 to-secondary-600 rounded-xl shadow-lg">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Network</span>
@@ -152,7 +151,7 @@
             <div v-if="networkTrendBadge"
               :class="[
                 'flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium',
-                networkTrendBadge.type === 'increase' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                networkTrendBadge.type === 'increase' ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200' : 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
               ]"
             >
               <ArrowUpIcon v-if="networkTrendBadge.type === 'increase'" class="h-3 w-3" />
@@ -168,14 +167,14 @@
             <div class="grid grid-cols-2 gap-2">
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
                 <div class="flex items-center justify-center space-x-1 mb-1">
-                  <ArrowDownIcon class="w-3 h-3 text-blue-500" />
+                  <ArrowDownIcon class="w-3 h-3 text-info-500" />
                   <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">RX</span>
                 </div>
                 <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkRxValue }}</div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
                 <div class="flex items-center justify-center space-x-1 mb-1">
-                  <ArrowUpIcon class="w-3 h-3 text-emerald-500" />
+                  <ArrowUpIcon class="w-3 h-3 text-success-500" />
                   <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">TX</span>
                 </div>
                 <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkTxValue }}</div>
@@ -191,18 +190,18 @@
         </div>
 
         <!-- VPN Status -->
-        <div class="group bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-indigo-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group bg-gradient-to-br from-secondary-50 to-secondary-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-secondary-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-lg">
+              <div class="p-3 bg-gradient-to-br from-secondary-500 to-secondary-600 rounded-xl shadow-lg">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">VPN Status</span>
             </div>
-            <div v-if="agentSummary?.connected_peers > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200">
+            <div v-if="agentSummary?.connected_peers > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200">
               ACTIVE
             </div>
-            <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-yellow-100 text-yellow-800 dark:bg-yellow-800/80 dark:text-yellow-200">
+            <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-warning-100 text-warning-800 dark:bg-warning-800/80 dark:text-warning-200">
               READY
             </div>
           </div>
@@ -222,7 +221,7 @@
                 <div v-if="vpnThroughputTrend"
                   :class="[
                     'absolute top-1 right-1',
-                    vpnThroughputTrend.direction === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                    vpnThroughputTrend.direction === 'up' ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'
                   ]">
                   <ArrowUpIcon v-if="vpnThroughputTrend.direction === 'up'" class="h-4 w-4" />
                   <ArrowDownIcon v-else class="h-4 w-4" />
@@ -234,7 +233,7 @@
                 <div v-if="vpnLatencyTrend"
                   :class="[
                     'absolute top-1 right-1',
-                    vpnLatencyTrend.direction === 'down' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                    vpnLatencyTrend.direction === 'down' ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'
                   ]">
                   <ArrowDownIcon v-if="vpnLatencyTrend.direction === 'down'" class="h-4 w-4" />
                   <ArrowUpIcon v-else class="h-4 w-4" />
@@ -247,8 +246,6 @@
                 :latency-data="vpnLatencyHistory"
                 :throughput-original="vpnThroughputOriginalValues"
                 height="60px"
-                throughput-color="#8B5CF6"
-                latency-color="#F59E0B"
                 background-color="transparent"
                 background-color-dark="transparent"
                 :throughput-unit="vpnThroughputUnit"
@@ -263,7 +260,7 @@
       <!-- Network Interfaces - Only show if available -->
       <div v-if="metrics?.system?.network?.interfaces?.length > 0" class="bg-white/50 dark:bg-gray-800/50 rounded-2xl p-6 border border-gray-200/50 dark:border-gray-700/30">
         <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
-          <GlobeAltIcon class="w-5 h-5 text-blue-600" />
+          <GlobeAltIcon class="w-5 h-5 text-info-600" />
           <span>Network Interfaces</span>
         </h4>
         <div class="space-y-3">
@@ -277,8 +274,8 @@
                 :class="[
                   'w-3 h-3 rounded-full shadow-md',
                   networkInterface.status === 'up'
-                    ? 'bg-emerald-500 animate-pulse shadow-emerald-500/50'
-                    : 'bg-red-500 shadow-red-500/50'
+                    ? 'bg-success-500 animate-pulse shadow-success-500/50'
+                    : 'bg-error-500 shadow-error-500/50'
                 ]"
               ></div>
               <div>
@@ -299,19 +296,19 @@
       </div>
 
       <!-- VPN Interfaces - Only show if available -->
-      <div v-if="metrics?.system?.vpn?.interfaces?.length > 0" class="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/30 dark:to-purple-900/30 rounded-2xl p-6 border border-indigo-200/50 dark:border-indigo-700/30">
+      <div v-if="metrics?.system?.vpn?.interfaces?.length > 0" class="bg-gradient-to-br from-secondary-50 to-secondary-50 dark:from-secondary-900/30 dark:to-secondary-900/30 rounded-2xl p-6 border border-secondary-200/50 dark:border-secondary-700/30">
         <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
-          <ShieldCheckIcon class="w-5 h-5 text-indigo-600" />
+          <ShieldCheckIcon class="w-5 h-5 text-secondary-600" />
           <span>VPN Interfaces</span>
         </h4>
         <div class="space-y-3">
           <div
             v-for="vpnInterface in metrics.system.vpn.interfaces"
             :key="vpnInterface.name"
-            class="flex items-center justify-between p-4 bg-white/80 dark:bg-gray-800/80 rounded-xl border border-indigo-200/50 dark:border-indigo-700/30 hover:shadow-md transition-all duration-200"
+            class="flex items-center justify-between p-4 bg-white/80 dark:bg-gray-800/80 rounded-xl border border-secondary-200/50 dark:border-secondary-700/30 hover:shadow-md transition-all duration-200"
           >
             <div class="flex items-center space-x-3">
-              <ShieldCheckIcon class="w-5 h-5 text-indigo-500" />
+              <ShieldCheckIcon class="w-5 h-5 text-secondary-500" />
               <div>
                 <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ vpnInterface.name }}</div>
                 <div class="text-xs text-gray-500 dark:text-gray-400">
@@ -332,7 +329,7 @@
 
     <!-- Loading State -->
     <div v-else class="p-12 text-center">
-      <div class="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mx-auto mb-4"></div>
+      <div class="animate-spin rounded-full h-12 w-12 border-4 border-info-500 border-t-transparent mx-auto mb-4"></div>
       <p class="text-gray-500 dark:text-gray-400 font-medium">
         {{ isConnecting ? 'Connecting to metrics stream...' : 'No metrics data available' }}
       </p>
@@ -371,9 +368,13 @@ import {
   fetchServerMetricsHistory,
   fetchVPNMetricsHistory
 } from '@/services/metricsHistoryApi'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
 use([GaugeChart, CanvasRenderer])
+
+// Use chart theme for consistent theming
+const { currentTheme, themeColors } = useChartTheme()
 
 // Composables
 const { showToast } = useToast()
@@ -631,16 +632,16 @@ onMounted(async () => {
 
 // Connection status styling
 const connectionStatusClass = computed(() => {
-  if (isConnected.value) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200'
-  if (isConnecting.value) return 'bg-amber-100 text-amber-800 dark:bg-amber-800/80 dark:text-amber-200'
-  if (connectionError.value) return 'bg-red-100 text-red-800 dark:bg-red-800/80 dark:text-red-200'
+  if (isConnected.value) return 'bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200'
+  if (isConnecting.value) return 'bg-warning-100 text-warning-800 dark:bg-warning-800/80 dark:text-warning-200'
+  if (connectionError.value) return 'bg-error-100 text-error-800 dark:bg-error-800/80 dark:text-error-200'
   return 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-slate-300'
 })
 
 const statusIndicatorClass = computed(() => {
-  if (isConnected.value) return 'bg-emerald-500 animate-pulse'
-  if (isConnecting.value) return 'bg-amber-500 animate-spin'
-  if (connectionError.value) return 'bg-red-500'
+  if (isConnected.value) return 'bg-success-500 animate-pulse'
+  if (isConnecting.value) return 'bg-warning-500 animate-spin'
+  if (connectionError.value) return 'bg-error-500'
   return 'bg-gray-400'
 })
 
@@ -654,17 +655,17 @@ const connectionStatusText = computed(() => {
 // Health score styling
 const healthScoreColor = computed(() => {
   const score = systemHealth.value?.score || 0
-  if (score >= 80) return 'text-emerald-600 dark:text-emerald-400'
-  if (score >= 60) return 'text-amber-600 dark:text-amber-400'
-  return 'text-red-600 dark:text-red-400'
+  if (score >= 80) return 'text-success-600 dark:text-success-400'
+  if (score >= 60) return 'text-warning-600 dark:text-warning-400'
+  return 'text-error-600 dark:text-error-400'
 })
 
 const healthStatusBadgeClass = computed(() => {
   const status = systemHealth.value?.status || 'unknown'
-  if (status === 'excellent') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
-  if (status === 'good') return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
-  if (status === 'warning') return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
-  return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+  if (status === 'excellent') return 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
+  if (status === 'good') return 'bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200'
+  if (status === 'warning') return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
+  return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
 })
 
 const healthIcon = computed(() => {
@@ -846,9 +847,10 @@ const diskTotalFormatted = computed(() => {
   return formatBytes(totalBytes)
 })
 
-// Disk Gauge Chart Option with Tailwind UI colors
+// Disk Gauge Chart Option with full theme color palette
 const diskGaugeOption = computed(() => {
   const value = currentDiskValue.value / 100 // Convert to 0-1 range
+  const colors = themeColors.value
 
   return {
     series: [
@@ -865,10 +867,10 @@ const diskGaugeOption = computed(() => {
           lineStyle: {
             width: 14,
             color: [
-              [0.60, '#10B981'], // emerald-500 (0-60% - good)
-              [0.80, '#F59E0B'], // amber-500 (60-80% - warning)
-              [0.90, '#F97316'], // orange-500 (80-90% - critical)
-              [1, '#EF4444']     // red-500 (90-100% - danger)
+              [0.60, colors[0]], // Theme color 1 (0-60% - good)
+              [0.80, colors[2]], // Theme color 3 (60-80% - moderate)
+              [0.90, colors[3]], // Theme color 4 (80-90% - high)
+              [1, colors[4] || colors[5] || colors[3]] // Theme color 5/6 (90-100% - critical)
             ]
           }
         },
@@ -975,11 +977,11 @@ const getStatusBadge = (status: string) => {
   switch (status.toLowerCase()) {
     case 'excellent':
     case 'good':
-      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
+      return 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
     case 'warning':
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
+      return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
     case 'critical':
-      return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+      return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
     default:
       return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200'
   }

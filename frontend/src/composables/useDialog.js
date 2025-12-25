@@ -10,7 +10,7 @@ const dialog = ref({
   cancelText: 'Cancel',
   onConfirm: null,
   onCancel: null,
-  confirmButtonClass: 'bg-indigo-600 hover:bg-indigo-500 text-white',
+  confirmButtonClass: 'bg-primary-600 hover:bg-primary-500 text-white',
 })
 
 export function useDialog() {
@@ -24,8 +24,8 @@ export function useDialog() {
         confirmText,
         cancelText,
         confirmButtonClass: danger
-          ? 'bg-red-600 hover:bg-red-500 text-white'
-          : 'bg-indigo-600 hover:bg-indigo-500 text-white',
+          ? 'bg-error-600 hover:bg-error-500 text-white'
+          : 'bg-primary-600 hover:bg-primary-500 text-white',
         onConfirm: () => {
           dialog.value.show = false
           resolve(true)
@@ -40,9 +40,9 @@ export function useDialog() {
 
   const showAlert = ({ title, message, type = 'info' }) => {
     return new Promise((resolve) => {
-      let buttonClass = 'bg-indigo-600 hover:bg-indigo-500 text-white'
-      if (type === 'error') buttonClass = 'bg-red-600 hover:bg-red-500 text-white'
-      if (type === 'success') buttonClass = 'bg-green-600 hover:bg-green-500 text-white'
+      let buttonClass = 'bg-primary-600 hover:bg-primary-500 text-white'
+      if (type === 'error') buttonClass = 'bg-error-600 hover:bg-error-500 text-white'
+      if (type === 'success') buttonClass = 'bg-success-600 hover:bg-success-500 text-white'
 
       dialog.value = {
         show: true,

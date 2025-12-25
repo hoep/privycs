@@ -98,8 +98,8 @@ const props = defineProps({
 const statusConfigs = {
   active: {
     label: 'Active',
-    bgColor: 'bg-green-500',
-    textColor: 'text-green-700 dark:text-green-400'
+    bgColor: 'bg-success-500',
+    textColor: 'text-success-700 dark:text-success-400'
   },
   inactive: {
     label: 'Inactive',
@@ -108,23 +108,23 @@ const statusConfigs = {
   },
   starting: {
     label: 'Starting',
-    bgColor: 'bg-yellow-500',
-    textColor: 'text-yellow-700 dark:text-yellow-400'
+    bgColor: 'bg-warning-500',
+    textColor: 'text-warning-700 dark:text-warning-400'
   },
   stopping: {
     label: 'Stopping',
-    bgColor: 'bg-orange-500',
-    textColor: 'text-orange-700 dark:text-orange-400'
+    bgColor: 'bg-warning-500',
+    textColor: 'text-warning-700 dark:text-warning-400'
   },
   error: {
     label: 'Error',
-    bgColor: 'bg-red-500',
-    textColor: 'text-red-700 dark:text-red-400'
+    bgColor: 'bg-error-500',
+    textColor: 'text-error-700 dark:text-error-400'
   },
   connected: {
     label: 'Connected',
-    bgColor: 'bg-green-500',
-    textColor: 'text-green-700 dark:text-green-400'
+    bgColor: 'bg-success-500',
+    textColor: 'text-success-700 dark:text-success-400'
   },
   disconnected: {
     label: 'Disconnected',
@@ -133,23 +133,23 @@ const statusConfigs = {
   },
   connecting: {
     label: 'Connecting',
-    bgColor: 'bg-blue-500',
-    textColor: 'text-blue-700 dark:text-blue-400'
+    bgColor: 'bg-info-500',
+    textColor: 'text-info-700 dark:text-info-400'
   },
   valid: {
     label: 'Valid',
-    bgColor: 'bg-green-500',
-    textColor: 'text-green-700 dark:text-green-400'
+    bgColor: 'bg-success-500',
+    textColor: 'text-success-700 dark:text-success-400'
   },
   revoked: {
     label: 'Revoked',
-    bgColor: 'bg-red-500',
-    textColor: 'text-red-700 dark:text-red-400'
+    bgColor: 'bg-error-500',
+    textColor: 'text-error-700 dark:text-error-400'
   },
   expired: {
     label: 'Expired',
-    bgColor: 'bg-orange-500',
-    textColor: 'text-orange-700 dark:text-orange-400'
+    bgColor: 'bg-warning-500',
+    textColor: 'text-warning-700 dark:text-warning-400'
   }
 }
 

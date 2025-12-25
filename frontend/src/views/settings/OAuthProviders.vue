@@ -15,7 +15,7 @@
         <button
           @click="showCreateModal = true"
           type="button"
-          class="inline-flex items-center gap-x-2 rounded-md bg-indigo-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          class="inline-flex items-center gap-x-2 rounded-md bg-secondary-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-600"
         >
           <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
           Add OAuth Provider
@@ -122,7 +122,7 @@
                   :class="[
                     'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
                     provider.enabled
-                      ? 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-400/10 dark:text-green-400 dark:ring-green-400/20'
+                      ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/20'
                       : 'bg-gray-50 text-gray-600 ring-gray-500/10 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20'
                   ]"
                 >
@@ -146,7 +146,7 @@
             </button>
             <button
               @click="confirmDeleteProvider(provider)"
-              class="inline-flex items-center px-3 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300"
+              class="inline-flex items-center px-3 py-2 text-sm font-medium text-error-600 dark:text-error-400 hover:text-error-800 dark:hover:text-error-300"
               title="Delete provider"
             >
               <TrashIcon class="h-5 w-5" />
@@ -166,7 +166,7 @@
           <button
             @click="showCreateModal = true"
             type="button"
-            class="inline-flex items-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            class="inline-flex items-center rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-600"
           >
             <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" aria-hidden="true" />
             Add OAuth Provider
@@ -277,7 +277,7 @@
                             type="text"
                             required
                             placeholder="e.g., Company Google SSO"
-                            class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                            class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                           />
                         </div>
 
@@ -292,7 +292,7 @@
                               v-model="providerForm.client_id"
                               type="text"
                               required
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                             />
                           </div>
 
@@ -307,7 +307,7 @@
                                 :type="showClientSecret ? 'text' : 'password'"
                                 :required="!isEditMode"
                                 :placeholder="isEditMode ? 'Leave empty to keep current secret' : ''"
-                                class="block w-full rounded-md border-0 py-1.5 pr-10 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                                class="block w-full rounded-md border-0 py-1.5 pr-10 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                               />
                               <button
                                 type="button"
@@ -322,21 +322,21 @@
                         </div>
 
                         <!-- Redirect URI Information (for ALL providers) -->
-                        <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
-                          <h4 class="text-sm font-medium text-blue-900 dark:text-blue-200 mb-2">
+                        <div class="bg-info-50 dark:bg-info-900/20 rounded-lg p-4 border border-info-200 dark:border-info-800">
+                          <h4 class="text-sm font-medium text-info-900 dark:text-info-200 mb-2">
                             OAuth Configuration Instructions
                           </h4>
-                          <p class="text-sm text-blue-700 dark:text-blue-300 mb-3">
+                          <p class="text-sm text-info-700 dark:text-info-300 mb-3">
                             Configure this redirect URI in your OAuth provider settings:
                           </p>
-                          <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-2">
+                          <div class="bg-white dark:bg-gray-800 rounded border border-info-300 dark:border-info-700 p-2">
                             <code class="text-sm text-gray-900 dark:text-gray-100 break-all">
                               {{ isEditMode && providerForm.id
                                 ? `${locationOrigin}/api/v1/oauth/callback/${providerForm.id}`
                                 : `${locationOrigin}/api/v1/oauth/callback/{provider_id}` }}
                             </code>
                           </div>
-                          <p v-if="!isEditMode" class="text-xs text-blue-600 dark:text-blue-400 mt-2">
+                          <p v-if="!isEditMode" class="text-xs text-info-600 dark:text-info-400 mt-2">
                             The provider ID will be generated after creating this provider.
                           </p>
                         </div>
@@ -353,7 +353,7 @@
                               type="url"
                               required
                               placeholder="https://example.com/oauth/authorize"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
 
@@ -367,7 +367,7 @@
                               type="url"
                               required
                               placeholder="https://example.com/oauth/token"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
 
@@ -381,7 +381,7 @@
                               type="url"
                               required
                               placeholder="https://example.com/api/user"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
 
@@ -394,7 +394,7 @@
                               v-model="scopesString"
                               type="text"
                               placeholder="openid email profile"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                               Space-separated list of OAuth scopes to request
@@ -413,7 +413,7 @@
                               v-model="providerForm.button_text"
                               type="text"
                               placeholder="Sign in with Provider"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
 
@@ -442,7 +442,7 @@
                                   id="button-color"
                                   v-model="providerForm.button_color"
                                   type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                                 />
                               </div>
 
@@ -472,7 +472,7 @@
                                   id="button-text-color"
                                   v-model="providerForm.button_text_color"
                                   type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                                 />
                                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Text color for light theme</p>
                               </div>
@@ -485,7 +485,7 @@
                                   id="button-text-color-dark"
                                   v-model="providerForm.button_text_color_dark"
                                   type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                                 />
                                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Text color for dark theme</p>
                               </div>
@@ -502,7 +502,7 @@
                                 v-model="providerForm.icon_url"
                                 type="text"
                                 placeholder="https://example.com/icon-light.svg"
-                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                               />
                               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">URL to provider logo (recommended: SVG, 48x48px)</p>
                             </div>
@@ -516,7 +516,7 @@
                                 v-model="providerForm.icon_dark_url"
                                 type="text"
                                 placeholder="https://example.com/icon-dark.svg"
-                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                               />
                               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Different icon for dark mode</p>
                             </div>
@@ -531,7 +531,7 @@
                               v-model.number="providerForm.display_order"
                               type="number"
                               min="0"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                             />
                           </div>
                         </div>
@@ -545,7 +545,7 @@
                                 id="enabled"
                                 v-model="providerForm.enabled"
                                 type="checkbox"
-                                class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 dark:border-gray-600 dark:bg-gray-700"
+                                class="h-4 w-4 rounded border-gray-300 text-secondary-600 focus:ring-secondary-600 dark:border-gray-600 dark:bg-gray-700"
                               />
                               <label for="enabled" class="ml-3 text-sm leading-6 text-gray-900 dark:text-white">
                                 Enabled
@@ -557,7 +557,7 @@
                                 id="allow-registration"
                                 v-model="providerForm.allow_registration"
                                 type="checkbox"
-                                class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 dark:border-gray-600 dark:bg-gray-700"
+                                class="h-4 w-4 rounded border-gray-300 text-secondary-600 focus:ring-secondary-600 dark:border-gray-600 dark:bg-gray-700"
                               />
                               <label for="allow-registration" class="ml-3 text-sm leading-6 text-gray-900 dark:text-white">
                                 Allow new user registration
@@ -569,7 +569,7 @@
                                 id="auto-link"
                                 v-model="providerForm.auto_link_accounts"
                                 type="checkbox"
-                                class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 dark:border-gray-600 dark:bg-gray-700"
+                                class="h-4 w-4 rounded border-gray-300 text-secondary-600 focus:ring-secondary-600 dark:border-gray-600 dark:bg-gray-700"
                               />
                               <label for="auto-link" class="ml-3 text-sm leading-6 text-gray-900 dark:text-white">
                                 Auto-link accounts with same email
@@ -581,7 +581,7 @@
                                 id="pkce-enabled"
                                 v-model="providerForm.pkce_enabled"
                                 type="checkbox"
-                                class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 dark:border-gray-600 dark:bg-gray-700"
+                                class="h-4 w-4 rounded border-gray-300 text-secondary-600 focus:ring-secondary-600 dark:border-gray-600 dark:bg-gray-700"
                               />
                               <label for="pkce-enabled" class="ml-3 text-sm leading-6 text-gray-900 dark:text-white">
                                 Use PKCE for enhanced security
@@ -598,7 +598,7 @@
                     <button
                       type="submit"
                       :disabled="isSaving"
-                      class="inline-flex w-full justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:col-start-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex w-full justify-center rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-600 sm:col-start-2 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowPathIcon v-if="isSaving" class="w-4 h-4 mr-2 animate-spin" />
                       {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Provider' : 'Create Provider') }}
@@ -647,8 +647,8 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pt-5 pb-4 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10 dark:bg-red-900/20">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 sm:mx-0 sm:h-10 sm:w-10 dark:bg-error-900/20">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
                     <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
@@ -666,7 +666,7 @@
                     type="button"
                     @click="deleteProvider"
                     :disabled="isDeleting"
-                    class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <ArrowPathIcon v-if="isDeleting" class="w-4 h-4 mr-2 animate-spin" />
                     {{ isDeleting ? 'Deleting...' : 'Delete' }}

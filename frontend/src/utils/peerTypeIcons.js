@@ -125,13 +125,13 @@ export function getPeerTypeAvatarClasses(type, size = 'md') {
   }
 
   const colorClasses = {
-    blue: 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300',
-    indigo: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900 dark:text-indigo-300',
-    purple: 'bg-purple-100 text-purple-600 dark:bg-purple-900 dark:text-purple-300',
-    green: 'bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-300',
-    orange: 'bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300',
-    cyan: 'bg-cyan-100 text-cyan-600 dark:bg-cyan-900 dark:text-cyan-300',
-    emerald: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900 dark:text-emerald-300',
+    blue: 'bg-info-100 text-info-600 dark:bg-info-900 dark:text-info-300',
+    indigo: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300',
+    purple: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300',
+    green: 'bg-success-100 text-success-600 dark:bg-success-900 dark:text-success-300',
+    orange: 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300',
+    cyan: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300',
+    emerald: 'bg-success-100 text-success-600 dark:bg-success-900 dark:text-success-300',
     gray: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
   }
 

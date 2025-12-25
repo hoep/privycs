@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-secondary-600 to-secondary-600 rounded-lg flex items-center justify-center">
                 <WrenchScrewdriverIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -23,7 +23,7 @@
             <button
               @click="backfillAll"
               :disabled="backfillAllLoading || loading || totalGapsCount === 0"
-              class="inline-flex items-center px-3 py-1.5 bg-indigo-600 dark:bg-indigo-600 border border-indigo-600 dark:border-indigo-500 rounded-lg text-xs font-medium text-white hover:bg-indigo-700 dark:hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="inline-flex items-center px-3 py-1.5 bg-secondary-600 dark:bg-secondary-600 border border-secondary-600 dark:border-secondary-500 rounded-lg text-xs font-medium text-white hover:bg-secondary-700 dark:hover:bg-secondary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <RocketLaunchIcon :class="['h-3.5 w-3.5 mr-1.5', backfillAllLoading && 'animate-pulse']" />
               {{ backfillAllLoading ? 'Backfilling...' : `Backfill All (${totalGapsCount})` }}
@@ -48,10 +48,10 @@
               @click="activeTab = tab.id"
               :class="[
                 activeTab === tab.id
-                  ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
+                  ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-indigo-50 dark:bg-indigo-900/20'
+                activeTab === tab.id && 'bg-secondary-50 dark:bg-secondary-900/20'
               ]"
             >
               <component :is="tab.icon" class="h-4 w-4" />
@@ -65,7 +65,7 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Loading State -->
       <div v-if="loading && !workerStatus" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-secondary-600"></div>
       </div>
 
       <template v-else>
@@ -75,7 +75,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <!-- Worker Health with Tier Status Popover -->
             <Popover class="relative">
-              <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 rounded-xl">
+              <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-secondary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 rounded-xl">
                 <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow cursor-pointer">
                   <div class="p-6 h-[150px] flex flex-col justify-between">
                     <div class="flex items-start justify-between">
@@ -87,9 +87,9 @@
                       </div>
                       <div class="flex-shrink-0 ml-4">
                         <div class="p-2.5 rounded-lg" :class="getHealthBadgeClass(workerStatus?.overall_health)">
-                          <CheckCircleIcon v-if="workerStatus?.overall_health === 'healthy'" class="h-7 w-7 text-green-600 dark:text-green-400" />
-                          <ExclamationTriangleIcon v-else-if="workerStatus?.overall_health === 'degraded'" class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
-                          <XCircleIcon v-else class="h-7 w-7 text-red-600 dark:text-red-400" />
+                          <CheckCircleIcon v-if="workerStatus?.overall_health === 'healthy'" class="h-7 w-7 text-success-600 dark:text-success-400" />
+                          <ExclamationTriangleIcon v-else-if="workerStatus?.overall_health === 'degraded'" class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+                          <XCircleIcon v-else class="h-7 w-7 text-error-600 dark:text-error-400" />
                         </div>
                       </div>
                     </div>
@@ -97,7 +97,7 @@
                       <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
                         {{ workerStatus?.enabled ? 'Worker running' : 'Worker disabled' }}
                       </p>
-                      <p v-if="tierWarningsCount > 0" class="text-xs text-yellow-600 dark:text-yellow-400 font-medium">
+                      <p v-if="tierWarningsCount > 0" class="text-xs text-warning-600 dark:text-warning-400 font-medium">
                         {{ tierWarningsCount }} tier warning{{ tierWarningsCount > 1 ? 's' : '' }}
                       </p>
                     </div>
@@ -144,18 +144,18 @@
                             <span
                               :class="[
                                 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
-                                tier.status === 'healthy' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' :
-                                tier.status === 'warning' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400' :
-                                tier.status === 'critical' ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' :
+                                tier.status === 'healthy' ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' :
+                                tier.status === 'warning' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400' :
+                                tier.status === 'critical' ? 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400' :
                                 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
                               ]"
                             >
                               <span
                                 :class="[
                                   'w-1.5 h-1.5 rounded-full mr-1.5',
-                                  tier.status === 'healthy' ? 'bg-green-500' :
-                                  tier.status === 'warning' ? 'bg-yellow-500' :
-                                  tier.status === 'critical' ? 'bg-red-500' :
+                                  tier.status === 'healthy' ? 'bg-success-500' :
+                                  tier.status === 'warning' ? 'bg-warning-500' :
+                                  tier.status === 'critical' ? 'bg-error-500' :
                                   'bg-gray-500'
                                 ]"
                               ></span>
@@ -173,9 +173,9 @@
                             <div
                               class="h-full rounded-full transition-all duration-300"
                               :class="[
-                                tier.data_completeness_percent >= 95 ? 'bg-green-500' :
-                                tier.data_completeness_percent >= 80 ? 'bg-yellow-500' :
-                                'bg-red-500'
+                                tier.data_completeness_percent >= 95 ? 'bg-success-500' :
+                                tier.data_completeness_percent >= 80 ? 'bg-warning-500' :
+                                'bg-error-500'
                               ]"
                               :style="{ width: Math.min(tier.data_completeness_percent, 100) + '%' }"
                             ></div>
@@ -185,10 +185,10 @@
                     </div>
 
                     <!-- Footer with recommended action -->
-                    <div v-if="workerStatus?.recommended_action" class="bg-yellow-50 dark:bg-yellow-900/20 px-4 py-3 border-t border-yellow-100 dark:border-yellow-800/30">
+                    <div v-if="workerStatus?.recommended_action" class="bg-warning-50 dark:bg-warning-900/20 px-4 py-3 border-t border-warning-100 dark:border-warning-800/30">
                       <div class="flex items-start gap-2">
-                        <InformationCircleIcon class="h-4 w-4 text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
-                        <p class="text-xs text-yellow-800 dark:text-yellow-300">
+                        <InformationCircleIcon class="h-4 w-4 text-warning-600 dark:text-warning-400 flex-shrink-0 mt-0.5" />
+                        <p class="text-xs text-warning-800 dark:text-warning-300">
                           {{ workerStatus.recommended_action }}
                         </p>
                       </div>
@@ -209,14 +209,14 @@
                     </p>
                   </div>
                   <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                      <TableCellsIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                    <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                      <TableCellsIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                     </div>
                   </div>
                 </div>
                 <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Aggregation tables</p>
               </div>
-              <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+              <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
             </div>
 
             <!-- Complete Tables -->
@@ -230,14 +230,14 @@
                     </p>
                   </div>
                   <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                      <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                    <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                      <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                     </div>
                   </div>
                 </div>
                 <p class="text-xs text-gray-500 dark:text-gray-400 truncate">No gaps found</p>
               </div>
-              <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+              <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
             </div>
 
             <!-- Gaps Found -->
@@ -251,14 +251,14 @@
                     </p>
                   </div>
                   <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
-                      <ExclamationTriangleIcon class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
+                    <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                      <ExclamationTriangleIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
                     </div>
                   </div>
                 </div>
                 <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all tables</p>
               </div>
-              <div class="h-1 bg-gradient-to-r from-yellow-500 to-yellow-600"></div>
+              <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
             </div>
           </div>
 
@@ -344,13 +344,13 @@
                     <td class="px-6 py-4 whitespace-nowrap">
                       <span
                         v-if="table.gap_count > 0"
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-200"
                       >
                         {{ table.gap_count }} {{ table.gap_count === 1 ? 'gap' : 'gaps' }}
                       </span>
                       <span
                         v-else
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200"
                       >
                         Complete
                       </span>
@@ -359,7 +359,7 @@
                       <button
                         v-if="table.gap_count > 0"
                         @click="showGaps(table)"
-                        class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 transition-colors"
+                        class="text-secondary-600 dark:text-secondary-400 hover:text-secondary-900 dark:hover:text-secondary-300 transition-colors"
                       >
                         View Gaps
                       </button>
@@ -381,27 +381,27 @@
         <div v-show="activeTab === 'database'" @vue:mounted="refreshDBMaintenance">
           <!-- Loading State -->
           <div v-if="dbLoading && !dbHealth" class="flex items-center justify-center py-12">
-            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-secondary-600"></div>
           </div>
 
           <template v-else>
             <!-- Running Operations Banner -->
             <template v-for="(op, opKey) in runningOperations" :key="opKey">
-              <div v-if="op && op.status === 'running'" class="mb-6 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-lg p-4">
+              <div v-if="op && op.status === 'running'" class="mb-6 bg-secondary-50 dark:bg-secondary-900/20 border border-secondary-200 dark:border-secondary-700 rounded-lg p-4">
                 <div class="flex items-center">
                   <div class="flex-shrink-0">
-                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary-600"></div>
                   </div>
                   <div class="ml-4 flex-1">
-                    <h3 class="text-sm font-semibold text-purple-800 dark:text-purple-200">
+                    <h3 class="text-sm font-semibold text-secondary-800 dark:text-secondary-200">
                       {{ operationDisplayNames[opKey] || opKey }} is running in background
                     </h3>
-                    <p class="text-sm text-purple-600 dark:text-purple-400 mt-1">
+                    <p class="text-sm text-secondary-600 dark:text-secondary-400 mt-1">
                       Started {{ formatRelativeTime(op.started_at) }}
                       <span v-if="op.table_name"> on table: {{ op.table_name }}</span>
                       <span v-else> on all tables</span>
                     </p>
-                    <p class="text-xs text-purple-500 dark:text-purple-500 mt-1">
+                    <p class="text-xs text-secondary-500 dark:text-secondary-500 mt-1">
                       This operation may take several minutes. You can leave this page - the operation will continue.
                     </p>
                   </div>
@@ -422,8 +422,8 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                        <CircleStackIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                      <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                        <CircleStackIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                       </div>
                     </div>
                   </div>
@@ -431,7 +431,7 @@
                     {{ dbHealth?.database_name || 'Unknown' }}
                   </p>
                 </div>
-                <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+                <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
               </div>
 
               <!-- Total Tables -->
@@ -445,14 +445,14 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
-                        <TableCellsIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+                      <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                        <TableCellsIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-gray-500 dark:text-gray-400 truncate">User tables in database</p>
                 </div>
-                <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+                <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
               </div>
 
               <!-- Dead Tuples -->
@@ -466,9 +466,9 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-yellow-100 dark:bg-yellow-900/30' : 'bg-green-100 dark:bg-green-900/30'">
-                        <ExclamationTriangleIcon v-if="dbHealth?.total_dead_tuples > 100000" class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
-                        <CheckCircleIcon v-else class="h-7 w-7 text-green-600 dark:text-green-400" />
+                      <div class="p-2.5" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-warning-100 dark:bg-warning-900/30' : 'bg-success-100 dark:bg-success-900/30'">
+                        <ExclamationTriangleIcon v-if="dbHealth?.total_dead_tuples > 100000" class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+                        <CheckCircleIcon v-else class="h-7 w-7 text-success-600 dark:text-success-400" />
                       </div>
                     </div>
                   </div>
@@ -476,7 +476,7 @@
                     {{ dbTablesNeedingAttention }} tables need attention
                   </p>
                 </div>
-                <div class="h-1" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-gradient-to-r from-yellow-500 to-yellow-600' : 'bg-gradient-to-r from-green-500 to-green-600'"></div>
+                <div class="h-1" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-gradient-to-r from-warning-500 to-warning-600' : 'bg-gradient-to-r from-success-500 to-success-600'"></div>
               </div>
 
               <!-- Estimated Bloat -->
@@ -490,9 +490,9 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-red-100 dark:bg-red-900/30' : 'bg-green-100 dark:bg-green-900/30'">
-                        <XCircleIcon v-if="dbHealth?.avg_bloat_percent > 15" class="h-7 w-7 text-red-600 dark:text-red-400" />
-                        <CheckCircleIcon v-else class="h-7 w-7 text-green-600 dark:text-green-400" />
+                      <div class="p-2.5" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-error-100 dark:bg-error-900/30' : 'bg-success-100 dark:bg-success-900/30'">
+                        <XCircleIcon v-if="dbHealth?.avg_bloat_percent > 15" class="h-7 w-7 text-error-600 dark:text-error-400" />
+                        <CheckCircleIcon v-else class="h-7 w-7 text-success-600 dark:text-success-400" />
                       </div>
                     </div>
                   </div>
@@ -500,7 +500,7 @@
                     Avg {{ (dbHealth?.avg_bloat_percent || 0).toFixed(1) }}% bloat
                   </p>
                 </div>
-                <div class="h-1" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-gradient-to-r from-red-500 to-red-600' : 'bg-gradient-to-r from-green-500 to-green-600'"></div>
+                <div class="h-1" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-gradient-to-r from-error-500 to-error-600' : 'bg-gradient-to-r from-success-500 to-success-600'"></div>
               </div>
             </div>
 
@@ -521,7 +521,7 @@
                       <button
                         @click="runQuickVacuum()"
                         :disabled="operationLoading['vacuum']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-secondary-600 text-white text-sm font-medium rounded-lg hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <ArrowPathIcon :class="['h-5 w-5 mr-2', operationLoading['vacuum'] && 'animate-spin']" />
                         {{ operationLoading['vacuum'] ? 'Running...' : 'VACUUM ANALYZE' }}
@@ -538,7 +538,7 @@
                       <button
                         @click="runQuickAnalyze()"
                         :disabled="operationLoading['analyze']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-success-600 text-white text-sm font-medium rounded-lg hover:bg-success-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <ChartBarIcon :class="['h-5 w-5 mr-2', operationLoading['analyze'] && 'animate-spin']" />
                         {{ operationLoading['analyze'] ? 'Running...' : 'ANALYZE' }}
@@ -555,13 +555,13 @@
                       <button
                         @click="confirmOperation('vacuum_full')"
                         :disabled="operationLoading['vacuum_full']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-yellow-600 text-white text-sm font-medium rounded-lg hover:bg-yellow-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-warning-600 text-white text-sm font-medium rounded-lg hover:bg-warning-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <ExclamationTriangleIcon class="h-5 w-5 mr-2" />
                         {{ operationLoading['vacuum_full'] ? 'Running...' : 'VACUUM FULL' }}
                       </button>
                       <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl max-w-xs">
-                        <div class="font-semibold text-yellow-400">Requires exclusive lock</div>
+                        <div class="font-semibold text-warning-400">Requires exclusive lock</div>
                         <div class="text-gray-300">Fully reclaims space by rewriting tables. Blocks ALL operations during execution. Use pg_repack instead.</div>
                         <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                       </div>
@@ -589,13 +589,13 @@
                       <button
                         @click="confirmOperation('repack')"
                         :disabled="operationLoading['repack']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-secondary-600 text-white text-sm font-medium rounded-lg hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <RocketLaunchIcon :class="['h-5 w-5 mr-2', operationLoading['repack'] && 'animate-spin']" />
                         {{ operationLoading['repack'] ? 'Running...' : 'REPACK (Recommended)' }}
                       </button>
                       <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl max-w-xs">
-                        <div class="font-semibold text-green-400">Best option for production</div>
+                        <div class="font-semibold text-success-400">Best option for production</div>
                         <div class="text-gray-300">Online table reorganization without exclusive locks. Fully reclaims space while allowing normal operations.</div>
                         <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                       </div>
@@ -613,8 +613,8 @@
                   <span :class="[
                     'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                     pgRepackStatus?.extension_created
-                      ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200'
-                      : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200'
+                      ? 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200'
+                      : 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-200'
                   ]">
                     {{ pgRepackStatus?.extension_created ? 'Active' : 'Not Installed' }}
                   </span>
@@ -654,7 +654,7 @@
                       <button
                         @click="handleInstallPgRepack"
                         :disabled="operationLoading['install-pgrepack']"
-                        class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-secondary-600 text-white text-sm font-medium rounded-lg hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <ArrowDownTrayIcon :class="['h-4 w-4 mr-2', operationLoading['install-pgrepack'] && 'animate-spin']" />
                         {{ operationLoading['install-pgrepack'] ? 'Creating Extension...' : 'Create Extension in Database' }}
@@ -679,8 +679,8 @@
                   </div>
 
                   <!-- Benefits Info (when installed) -->
-                  <div v-else class="mt-4 bg-green-50 dark:bg-green-900/20 rounded-lg p-3">
-                    <p class="text-xs text-green-800 dark:text-green-200">
+                  <div v-else class="mt-4 bg-success-50 dark:bg-success-900/20 rounded-lg p-3">
+                    <p class="text-xs text-success-800 dark:text-success-200">
                       <span class="font-semibold">pg_repack</span> allows online table reorganization without exclusive locks -
                       the recommended way to reclaim space in production databases.
                     </p>
@@ -698,8 +698,8 @@
                 <span v-if="autovacuumConfig" :class="[
                   'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                   autovacuumConfig.enabled
-                    ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200'
-                    : 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200'
+                    ? 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200'
+                    : 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-200'
                 ]">
                   {{ autovacuumConfig.enabled ? 'Enabled' : 'Disabled' }}
                 </span>
@@ -868,7 +868,7 @@
                           <button
                             @click="runQuickVacuum(table.full_table_name)"
                             :disabled="operationLoading[`vacuum-${table.full_table_name}`]"
-                            class="inline-flex items-center text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors disabled:opacity-50"
+                            class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors disabled:opacity-50"
                           >
                             <ArrowPathIcon :class="['h-4 w-4', operationLoading[`vacuum-${table.full_table_name}`] && 'animate-spin']" />
                           </button>
@@ -882,7 +882,7 @@
                           <button
                             @click="runQuickAnalyze(table.full_table_name)"
                             :disabled="operationLoading[`analyze-${table.full_table_name}`]"
-                            class="inline-flex items-center text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300 transition-colors disabled:opacity-50"
+                            class="inline-flex items-center text-success-600 hover:text-success-900 dark:text-success-400 dark:hover:text-success-300 transition-colors disabled:opacity-50"
                           >
                             <ChartBarIcon :class="['h-4 w-4', operationLoading[`analyze-${table.full_table_name}`] && 'animate-spin']" />
                           </button>
@@ -948,7 +948,7 @@
                       v-if="selectedTable && selectedTable.gaps && selectedTable.gaps.some(g => g.is_backfillable)"
                       @click="backfillAllGaps"
                       :disabled="backfillAllLoading"
-                      class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      class="inline-flex items-center px-4 py-2 bg-secondary-600 text-white text-sm font-medium rounded-md hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       <ArrowPathIcon v-if="backfillAllLoading" class="h-4 w-4 mr-2 animate-spin" />
                       <span v-if="backfillAllLoading">Backfilling Visible Gaps...</span>
@@ -982,14 +982,14 @@
                             <td class="px-4 py-3 whitespace-nowrap">
                               <span
                                 v-if="gap.is_backfillable"
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200"
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200"
                               >
                                 <CheckCircleIcon class="h-3 w-3 mr-1" />
                                 Backfillable
                               </span>
                               <span
                                 v-else
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200"
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-200"
                                 :title="gap.gap_reason"
                               >
                                 <XCircleIcon class="h-3 w-3 mr-1" />
@@ -1001,7 +1001,7 @@
                                 v-if="gap.is_backfillable"
                                 @click="confirmBackfill(selectedTable.table_name, gap, index)"
                                 :disabled="gapBackfillLoading[`${selectedTable.table_name}-${index}`]"
-                                class="inline-flex items-center px-3 py-1.5 bg-indigo-600 text-white text-xs font-medium rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                class="inline-flex items-center px-3 py-1.5 bg-secondary-600 text-white text-xs font-medium rounded-md hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                               >
                                 <span v-if="gapBackfillLoading[`${selectedTable.table_name}-${index}`]">
                                   <ArrowPathIcon class="h-3.5 w-3.5 animate-spin" />
@@ -1065,8 +1065,8 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/30">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-secondary-100 dark:bg-secondary-900/30">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
@@ -1086,7 +1086,7 @@
                   <button
                     type="button"
                     @click="executeBackfill"
-                    class="inline-flex w-full justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:col-start-2"
+                    class="inline-flex w-full justify-center rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-600 sm:col-start-2"
                   >
                     Confirm Backfill
                   </button>
@@ -1133,9 +1133,9 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" :class="confirmOperationModal.operation === 'vacuum_full' ? 'bg-yellow-100 dark:bg-yellow-900/30' : 'bg-indigo-100 dark:bg-indigo-900/30'">
-                    <ExclamationTriangleIcon v-if="confirmOperationModal.operation === 'vacuum_full'" class="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
-                    <CogIcon v-else class="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" :class="confirmOperationModal.operation === 'vacuum_full' ? 'bg-warning-100 dark:bg-warning-900/30' : 'bg-secondary-100 dark:bg-secondary-900/30'">
+                    <ExclamationTriangleIcon v-if="confirmOperationModal.operation === 'vacuum_full'" class="h-6 w-6 text-warning-600 dark:text-warning-400" />
+                    <CogIcon v-else class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
@@ -1145,7 +1145,7 @@
                       <p class="text-sm text-gray-500 dark:text-gray-400">
                         {{ confirmOperationModal.tableName ? `Run operation on table: ${confirmOperationModal.tableName}` : 'Run operation on all tables' }}
                       </p>
-                      <p v-if="confirmOperationModal.warning" class="text-xs text-yellow-600 dark:text-yellow-400 mt-3 bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded">
+                      <p v-if="confirmOperationModal.warning" class="text-xs text-warning-600 dark:text-warning-400 mt-3 bg-warning-50 dark:bg-warning-900/20 p-3 rounded">
                         <InformationCircleIcon class="h-4 w-4 inline mr-1" />
                         {{ confirmOperationModal.warning }}
                       </p>
@@ -1159,8 +1159,8 @@
                     :class="[
                       'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:col-start-2',
                       confirmOperationModal.operation === 'vacuum_full'
-                        ? 'bg-yellow-600 hover:bg-yellow-500 focus-visible:outline-yellow-600'
-                        : 'bg-indigo-600 hover:bg-indigo-500 focus-visible:outline-indigo-600'
+                        ? 'bg-warning-600 hover:bg-warning-500 focus-visible:outline-warning-600'
+                        : 'bg-primary-600 hover:bg-primary-500 focus-visible:outline-secondary-600'
                     ]"
                   >
                     Confirm
@@ -1417,11 +1417,11 @@ const sortBy = (column) => {
 const getHealthBadgeClass = (health) => {
   switch (health) {
     case 'healthy':
-      return 'bg-green-100 dark:bg-green-900/30'
+      return 'bg-success-100 dark:bg-success-900/30'
     case 'degraded':
-      return 'bg-yellow-100 dark:bg-yellow-900/30'
+      return 'bg-warning-100 dark:bg-warning-900/30'
     case 'critical':
-      return 'bg-red-100 dark:bg-red-900/30'
+      return 'bg-error-100 dark:bg-error-900/30'
     default:
       return 'bg-gray-100 dark:bg-gray-700'
   }
@@ -1430,20 +1430,20 @@ const getHealthBadgeClass = (health) => {
 const getHealthGradientClass = (health) => {
   switch (health) {
     case 'healthy':
-      return 'bg-gradient-to-r from-green-500 to-green-600'
+      return 'bg-gradient-to-r from-success-500 to-success-600'
     case 'degraded':
-      return 'bg-gradient-to-r from-yellow-500 to-yellow-600'
+      return 'bg-gradient-to-r from-warning-500 to-warning-600'
     case 'critical':
-      return 'bg-gradient-to-r from-red-500 to-red-600'
+      return 'bg-gradient-to-r from-error-500 to-error-600'
     default:
       return 'bg-gradient-to-r from-gray-400 to-gray-500'
   }
 }
 
 const getCompletenessColor = (percent) => {
-  if (percent >= 95) return 'bg-green-500'
-  if (percent >= 80) return 'bg-yellow-500'
-  return 'bg-red-500'
+  if (percent >= 95) return 'bg-success-500'
+  if (percent >= 80) return 'bg-warning-500'
+  return 'bg-error-500'
 }
 
 const formatTimestamp = (timestamp) => {
@@ -1785,15 +1785,15 @@ const refreshDBMaintenance = async (isInitialLoad = false) => {
 }
 
 const getBloatColor = (percent) => {
-  if (percent < 5) return 'bg-green-500'
-  if (percent < 15) return 'bg-yellow-500'
-  return 'bg-red-500'
+  if (percent < 5) return 'bg-success-500'
+  if (percent < 15) return 'bg-warning-500'
+  return 'bg-error-500'
 }
 
 const getBloatBadgeClass = (percent) => {
-  if (percent < 5) return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200'
-  if (percent < 15) return 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200'
-  return 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200'
+  if (percent < 5) return 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200'
+  if (percent < 15) return 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-200'
+  return 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-200'
 }
 
 const formatRelativeTime = (timestamp) => {

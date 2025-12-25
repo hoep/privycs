@@ -10,7 +10,7 @@
           :class="[
             'px-2 py-1 text-xs font-medium rounded transition-colors',
             selectedRange === range.value
-              ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+              ? 'bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300'
               : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
           ]"
         >
@@ -32,11 +32,12 @@
         <div class="text-gray-400 dark:text-gray-500 text-sm">Loading...</div>
       </div>
       <div v-else-if="error" class="h-full flex items-center justify-center">
-        <div class="text-red-400 text-sm">{{ error }}</div>
+        <div class="text-error-400 text-sm">{{ error }}</div>
       </div>
       <v-chart
         v-else
         :option="chartOption"
+        :theme="currentTheme"
         :autoresize="true"
         class="w-full h-full"
       />
@@ -53,9 +54,13 @@ import { BarChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 import { apiRequest } from '@/config/api.js'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
 use([CanvasRenderer, BarChart, GridComponent, TooltipComponent])
+
+// Use chart theme for consistent theming
+const { currentTheme, themeColors } = useChartTheme()
 
 // Props
 interface Props {
@@ -142,8 +147,8 @@ const chartOption = computed(() => ({
           x2: 0,
           y2: 1,
           colorStops: [
-            { offset: 0, color: '#3b82f6' }, // Blue-500
-            { offset: 1, color: '#1d4ed8' }  // Blue-700
+            { offset: 0, color: themeColors.value[1] },
+            { offset: 1, color: themeColors.value[0] }
           ]
         },
         borderRadius: [1, 1, 0, 0]
@@ -157,8 +162,8 @@ const chartOption = computed(() => ({
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: '#60a5fa' }, // Blue-400
-              { offset: 1, color: '#2563eb' }  // Blue-600
+              { offset: 0, color: themeColors.value[2] },
+              { offset: 1, color: themeColors.value[1] }
             ]
           }
         }

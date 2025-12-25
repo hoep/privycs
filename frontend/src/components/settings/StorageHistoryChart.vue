@@ -10,7 +10,7 @@
       <button
         @click="recordSnapshot"
         :disabled="recording"
-        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <ArrowPathIcon v-if="recording" class="animate-spin -ml-1 mr-2 h-4 w-4" />
         <CameraIcon v-else class="-ml-1 mr-2 h-5 w-5" />
@@ -20,15 +20,15 @@
 
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-info-600"></div>
     </div>
 
     <!-- Error State -->
-    <div v-else-if="error" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+    <div v-else-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
       <div class="flex">
-        <ExclamationTriangleIcon class="h-5 w-5 text-red-400" />
+        <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
         <div class="ml-3">
-          <p class="text-sm text-red-700 dark:text-red-400">{{ error }}</p>
+          <p class="text-sm text-error-700 dark:text-error-400">{{ error }}</p>
         </div>
       </div>
     </div>
@@ -75,12 +75,12 @@
       </div>
 
       <!-- Trend Analysis -->
-      <div v-if="trend" class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
+      <div v-if="trend" class="bg-info-50 dark:bg-info-900/20 rounded-lg p-4">
         <div class="flex">
-          <ChartBarIcon class="h-5 w-5 text-blue-400" />
+          <ChartBarIcon class="h-5 w-5 text-info-400" />
           <div class="ml-3 flex-1">
-            <h4 class="text-sm font-medium text-blue-800 dark:text-blue-300">Growth Trend Analysis</h4>
-            <div class="mt-2 text-sm text-blue-700 dark:text-blue-400 space-y-1">
+            <h4 class="text-sm font-medium text-info-800 dark:text-info-300">Growth Trend Analysis</h4>
+            <div class="mt-2 text-sm text-info-700 dark:text-info-400 space-y-1">
               <p>Growth Rate: <span class="font-semibold">{{ trend.growth_rate_mb_per_day.toFixed(2) }} MB/day</span></p>
               <p>7-Day Projection: <span class="font-semibold">{{ formatSize(trend.projected_size_7days_mb) }}</span></p>
               <p>30-Day Projection: <span class="font-semibold">{{ formatSize(trend.projected_size_30days_mb) }}</span></p>
@@ -94,17 +94,17 @@
       <div v-if="snapshots.length > 1" class="mt-6">
         <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-4">Storage Trend (Last 30 Days)</h4>
         <div class="h-64">
-          <v-chart :option="chartOption" autoresize />
+          <v-chart :option="chartOption" :theme="currentTheme" autoresize />
         </div>
       </div>
 
       <!-- Single Snapshot Message -->
-      <div v-else-if="snapshots.length === 1" class="mt-6 bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
+      <div v-else-if="snapshots.length === 1" class="mt-6 bg-info-50 dark:bg-info-900/20 rounded-lg p-4">
         <div class="flex">
-          <ChartBarIcon class="h-5 w-5 text-blue-400" />
+          <ChartBarIcon class="h-5 w-5 text-info-400" />
           <div class="ml-3">
-            <h4 class="text-sm font-medium text-blue-800 dark:text-blue-300">First Snapshot Recorded</h4>
-            <p class="mt-1 text-sm text-blue-700 dark:text-blue-400">
+            <h4 class="text-sm font-medium text-info-800 dark:text-info-300">First Snapshot Recorded</h4>
+            <p class="mt-1 text-sm text-info-700 dark:text-info-400">
               Record another snapshot tomorrow to see storage trends and growth projections.
               The system tracks one snapshot per day.
             </p>
@@ -127,7 +127,7 @@
         <button
           @click="recordSnapshot"
           type="button"
-          class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+          class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
         >
           <CameraIcon class="-ml-1 mr-2 h-5 w-5" />
           Record First Snapshot
@@ -146,11 +146,11 @@ import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import VChart from 'vue-echarts'
-import { useTheme } from '@/composables/useTheme'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 use([LineChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, CanvasRenderer])
 
-const { isDark } = useTheme()
+const { currentTheme, isDarkMode: isDark, themeColors } = useChartTheme()
 
 const loading = ref(true)
 const recording = ref(false)
@@ -252,14 +252,14 @@ const chartOption = computed(() => {
         type: 'line',
         stack: 'total',
         areaStyle: {
-          color: 'rgba(239, 68, 68, 0.6)'
+          color: themeColors.value[0] + '99' // 60% opacity
         },
         lineStyle: {
-          color: 'rgb(239, 68, 68)',
+          color: themeColors.value[0],
           width: 2
         },
         itemStyle: {
-          color: 'rgb(239, 68, 68)'
+          color: themeColors.value[0]
         },
         smooth: true,
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.raw_size_mb])
@@ -269,14 +269,14 @@ const chartOption = computed(() => {
         type: 'line',
         stack: 'total',
         areaStyle: {
-          color: 'rgba(34, 197, 94, 0.6)'
+          color: themeColors.value[1] + '99' // 60% opacity
         },
         lineStyle: {
-          color: 'rgb(34, 197, 94)',
+          color: themeColors.value[1],
           width: 2
         },
         itemStyle: {
-          color: 'rgb(34, 197, 94)'
+          color: themeColors.value[1]
         },
         smooth: true,
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.one_min_size_mb])
@@ -286,14 +286,14 @@ const chartOption = computed(() => {
         type: 'line',
         stack: 'total',
         areaStyle: {
-          color: 'rgba(59, 130, 246, 0.6)'
+          color: themeColors.value[2] + '99' // 60% opacity
         },
         lineStyle: {
-          color: 'rgb(59, 130, 246)',
+          color: themeColors.value[2],
           width: 2
         },
         itemStyle: {
-          color: 'rgb(59, 130, 246)'
+          color: themeColors.value[2]
         },
         smooth: true,
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.five_min_size_mb])
@@ -303,14 +303,14 @@ const chartOption = computed(() => {
         type: 'line',
         stack: 'total',
         areaStyle: {
-          color: 'rgba(168, 85, 247, 0.6)'
+          color: themeColors.value[3] + '99' // 60% opacity
         },
         lineStyle: {
-          color: 'rgb(168, 85, 247)',
+          color: themeColors.value[3],
           width: 2
         },
         itemStyle: {
-          color: 'rgb(168, 85, 247)'
+          color: themeColors.value[3]
         },
         smooth: true,
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.hourly_size_mb])
@@ -320,14 +320,14 @@ const chartOption = computed(() => {
         type: 'line',
         stack: 'total',
         areaStyle: {
-          color: 'rgba(236, 72, 153, 0.6)'
+          color: themeColors.value[4] + '99' // 60% opacity
         },
         lineStyle: {
-          color: 'rgb(236, 72, 153)',
+          color: themeColors.value[4],
           width: 2
         },
         itemStyle: {
-          color: 'rgb(236, 72, 153)'
+          color: themeColors.value[4]
         },
         smooth: true,
         data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.daily_size_mb || 0])

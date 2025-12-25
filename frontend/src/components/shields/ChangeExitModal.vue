@@ -28,7 +28,7 @@
               <!-- Header -->
               <div class="bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
                 <div class="flex items-center space-x-3">
-                  <div class="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center">
+                  <div class="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-info-500 to-secondary-600 rounded-lg flex items-center justify-center">
                     <ArrowPathRoundedSquareIcon class="w-6 h-6 text-white" />
                   </div>
                   <div>
@@ -48,7 +48,7 @@
                 <div v-if="connection" class="mb-6 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
                   <div class="flex items-start space-x-3">
                     <div class="flex-shrink-0">
-                      <div class="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+                      <div class="h-10 w-10 rounded-full bg-gradient-to-br from-info-500 to-secondary-600 flex items-center justify-center">
                         <span class="text-sm font-medium text-white">
                           {{ getInitials(connection.peer_name) }}
                         </span>
@@ -64,7 +64,7 @@
                       </div>
                       <div class="mt-1 flex items-center space-x-2">
                         <span class="text-xs text-gray-500 dark:text-gray-400">Current Exit:</span>
-                        <span class="text-xs font-medium text-blue-600 dark:text-blue-400">
+                        <span class="text-xs font-medium text-info-600 dark:text-info-400">
                           {{ connection.exit_peer_name }}
                         </span>
                       </div>
@@ -80,7 +80,7 @@
 
                   <!-- Loading State -->
                   <div v-if="loadingExitPoints" class="text-center py-8">
-                    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-blue-400"></div>
+                    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-info-600 dark:border-info-400"></div>
                     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading exit points...</p>
                   </div>
 
@@ -95,30 +95,30 @@
                       >
                         <div :class="[
                           exitPoint.id === connection?.exit_peer_id
-                            ? 'border-green-500 dark:border-green-400 bg-green-50 dark:bg-green-900/20'
+                            ? 'border-success-500 dark:border-success-400 bg-success-50 dark:bg-success-900/20'
                             : checked
-                              ? 'border-blue-600 dark:border-blue-400 bg-blue-50 dark:bg-blue-900/20'
+                              ? 'border-info-600 dark:border-info-400 bg-info-50 dark:bg-info-900/20'
                               : 'border-gray-300 dark:border-gray-600',
-                          active ? 'ring-2 ring-blue-600 dark:ring-blue-400' : '',
-                          exitPoint.id === connection?.exit_peer_id ? 'ring-2 ring-green-500 dark:ring-green-400' : '',
-                          'relative flex flex-col cursor-pointer rounded-lg border p-2 focus:outline-none transition-colors hover:border-blue-400 dark:hover:border-blue-500'
+                          active ? 'ring-2 ring-info-600 dark:ring-info-400' : '',
+                          exitPoint.id === connection?.exit_peer_id ? 'ring-2 ring-success-500 dark:ring-success-400' : '',
+                          'relative flex flex-col cursor-pointer rounded-lg border p-2 focus:outline-none transition-colors hover:border-info-400 dark:hover:border-info-500'
                         ]">
                           <!-- Header: Exit Point Name with Status and Current Badge -->
                           <div class="text-center mb-2 flex items-center justify-center gap-1.5">
                             <!-- Online Status Dot -->
-                            <span v-if="exitPoint.status === 'online'" class="flex-shrink-0 inline-block h-2 w-2 rounded-full bg-green-500"></span>
+                            <span v-if="exitPoint.status === 'online'" class="flex-shrink-0 inline-block h-2 w-2 rounded-full bg-success-500"></span>
 
                             <!-- Current Badge -->
-                            <span v-if="exitPoint.id === connection?.exit_peer_id" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">
+                            <span v-if="exitPoint.id === connection?.exit_peer_id" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/40 dark:text-success-300">
                               Current
                             </span>
 
                             <!-- Exit Point Name -->
                             <span :class="[
                               exitPoint.id === connection?.exit_peer_id
-                                ? 'text-green-900 dark:text-green-100'
+                                ? 'text-success-900 dark:text-success-100'
                                 : checked
-                                  ? 'text-blue-900 dark:text-blue-100'
+                                  ? 'text-info-900 dark:text-info-100'
                                   : 'text-gray-900 dark:text-white',
                               'text-xs font-semibold'
                             ]">
@@ -162,7 +162,7 @@
                           </div>
 
                           <!-- Checkmark (smaller) -->
-                          <div v-if="checked" class="absolute top-1 right-1 text-blue-600 dark:text-blue-400">
+                          <div v-if="checked" class="absolute top-1 right-1 text-info-600 dark:text-info-400">
                             <CheckCircleIcon class="h-4 w-4" />
                           </div>
                         </div>
@@ -178,11 +178,11 @@
                 </div>
 
                 <!-- Warning Message -->
-                <div v-if="selectedExitPoint" class="mt-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                <div v-if="selectedExitPoint" class="mt-4 p-3 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-lg">
                   <div class="flex">
-                    <ExclamationTriangleIcon class="h-5 w-5 text-yellow-600 dark:text-yellow-400 flex-shrink-0" />
+                    <ExclamationTriangleIcon class="h-5 w-5 text-warning-600 dark:text-warning-400 flex-shrink-0" />
                     <div class="ml-3">
-                      <p class="text-sm text-yellow-700 dark:text-yellow-300">
+                      <p class="text-sm text-warning-700 dark:text-warning-300">
                         Changing the exit point will briefly interrupt the peer's connection while routes are updated.
                       </p>
                     </div>
@@ -207,7 +207,7 @@
                     'px-4 py-2 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors',
                     !selectedExitPoint || submitting
                       ? 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed'
-                      : 'bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600'
+                      : 'bg-info-600 hover:bg-info-700 dark:bg-info-500 dark:hover:bg-info-600'
                   ]"
                 >
                   <span v-if="submitting" class="flex items-center">
@@ -365,10 +365,10 @@ function getInitials(peerName) {
 }
 
 function getLatencyClass(latency) {
-  if (latency < 50) return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-  if (latency < 100) return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-  if (latency < 200) return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400'
-  return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+  if (latency < 50) return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
+  if (latency < 100) return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
+  if (latency < 200) return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
+  return 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
 }
 
 async function handleConfirm() {

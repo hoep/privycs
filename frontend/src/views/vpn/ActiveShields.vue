@@ -12,7 +12,7 @@
               <ArrowLeftIcon class="h-6 w-6" />
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-primary-600 to-secondary-600 rounded-lg flex items-center justify-center">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -26,7 +26,7 @@
             </div>
           </div>
           <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
-            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+            <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
             <span>Live</span>
           </div>
         </div>
@@ -45,14 +45,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ connections.length }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                  <ShieldCheckIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                  <ShieldCheckIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Real-time connections</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
 
         <!-- Avg Latency -->
@@ -64,14 +64,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ avgLatency.toFixed(1) }}ms</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <BoltIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <BoltIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Average connection speed</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
 
         <!-- Exit Points -->
@@ -83,14 +83,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ uniqueExitPoints }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Unique exit servers</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
 
         <!-- Geo Routing -->
@@ -102,14 +102,14 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ geoRoutingPercent }}%</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                  <MapPinIcon class="h-7 w-7 text-orange-600 dark:text-orange-400" />
+                <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                  <MapPinIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Using geo-based routing</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
+          <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
         </div>
       </div>
 
@@ -120,7 +120,7 @@
             @click="viewMode = 'both'"
             :class="[
               viewMode === 'both'
-                ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
+                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
@@ -132,7 +132,7 @@
             @click="viewMode = 'map'"
             :class="[
               viewMode === 'map'
-                ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
+                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
@@ -144,7 +144,7 @@
             @click="viewMode = 'list'"
             :class="[
               viewMode === 'list'
-                ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
+                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
                 : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
@@ -160,7 +160,7 @@
         <!-- Loading State -->
         <div v-if="loading" class="flex items-center justify-center h-96 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
           <div class="text-center">
-            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 dark:border-blue-400 mx-auto mb-4"></div>
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 dark:border-info-400 mx-auto mb-4"></div>
             <p class="text-sm text-gray-500 dark:text-gray-400">Loading shields...</p>
           </div>
         </div>
@@ -168,12 +168,12 @@
         <!-- Error State -->
         <div v-else-if="error" class="flex items-center justify-center h-96 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
           <div class="text-center">
-            <ExclamationTriangleIcon class="h-12 w-12 text-red-500 mx-auto mb-4" />
+            <ExclamationTriangleIcon class="h-12 w-12 text-error-500 mx-auto mb-4" />
             <p class="text-sm text-gray-900 dark:text-white font-medium mb-2">Failed to load shields</p>
             <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">{{ error }}</p>
             <button
               @click="loadShields"
-              class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              class="px-4 py-2 bg-info-600 text-white rounded-lg hover:bg-info-700 transition-colors"
             >
               Retry
             </button>
@@ -283,14 +283,14 @@
                         <div class="flex items-center justify-end gap-1">
                           <button
                             @click="handleManageRouting(conn)"
-                            class="p-1 text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded"
+                            class="p-1 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
                             title="Manage VPN Exit Routing"
                           >
                             <GlobeAltIcon class="h-4 w-4" />
                           </button>
                           <button
                             @click="handleChangeExit(conn)"
-                            class="p-1 text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded"
+                            class="p-1 text-info-600 dark:text-info-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
                             title="Change Exit Point"
                           >
                             <ArrowPathIcon class="h-4 w-4" />
@@ -414,14 +414,14 @@
                       <div class="flex items-center justify-end gap-1">
                         <button
                           @click="handleManageRouting(conn)"
-                          class="p-1 text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded"
+                          class="p-1 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
                           title="Manage VPN Exit Routing"
                         >
                           <GlobeAltIcon class="h-4 w-4" />
                         </button>
                         <button
                           @click="handleChangeExit(conn)"
-                          class="p-1 text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded"
+                          class="p-1 text-info-600 dark:text-info-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
                           title="Change Exit Point"
                         >
                           <ArrowPathIcon class="h-4 w-4" />
@@ -716,20 +716,20 @@ function formatRoutingPolicy(policy) {
 
 function getRoutingBadge(policy) {
   const badges = {
-    manual: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 ring-blue-600/20',
-    geo: 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 ring-purple-600/20',
-    lowest_latency: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 ring-green-600/20',
-    round_robin: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 ring-orange-600/20'
+    manual: 'bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400 ring-info-600/20',
+    geo: 'bg-secondary-100 dark:bg-secondary-900/30 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
+    lowest_latency: 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400 ring-success-600/20',
+    round_robin: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20'
   }
   return badges[policy] || 'bg-gray-100 dark:bg-gray-900/30 text-gray-700 dark:text-gray-400 ring-gray-600/20'
 }
 
 function getLatencyBadge(quality) {
   const badges = {
-    excellent: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 ring-green-600/20',
-    good: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 ring-blue-600/20',
-    acceptable: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 ring-yellow-600/20',
-    poor: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 ring-red-600/20'
+    excellent: 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400 ring-success-600/20',
+    good: 'bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400 ring-info-600/20',
+    acceptable: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20',
+    poor: 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-400 ring-error-600/20'
   }
   return badges[quality] || 'bg-gray-100 dark:bg-gray-900/30 text-gray-700 dark:text-gray-400 ring-gray-600/20'
 }

@@ -3,7 +3,7 @@
     <!-- Label -->
     <label v-if="label" class="block text-sm font-medium text-gray-900 dark:text-white">
       {{ label }}
-      <span v-if="required" class="text-red-500">*</span>
+      <span v-if="required" class="text-error-500">*</span>
     </label>
 
     <!-- Help Text -->
@@ -29,7 +29,7 @@
             'bg-white dark:bg-gray-700',
             'border',
             errors[index]
-              ? 'border-red-300 dark:border-red-600 focus:border-red-500 focus:ring-red-500'
+              ? 'border-error-300 dark:border-error-600 focus:border-error-500 focus:ring-error-500'
               : 'border-gray-300 dark:border-gray-600 focus:border-primary-500 focus:ring-primary-500',
             'text-gray-900 dark:text-white',
             'placeholder-gray-400 dark:placeholder-gray-500',
@@ -41,7 +41,7 @@
         <button
           type="button"
           @click="removeNetwork(index)"
-          class="inline-flex items-center justify-center rounded-md p-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+          class="inline-flex items-center justify-center rounded-md p-2 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 hover:bg-error-50 dark:hover:bg-error-900/20 focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
           :title="'Remove network'"
         >
           <XMarkIcon class="h-5 w-5" aria-hidden="true" />
@@ -50,7 +50,7 @@
 
       <!-- Error Messages -->
       <div v-for="(error, index) in errors" :key="`error-${index}`">
-        <p v-if="error" class="text-xs text-red-600 dark:text-red-400 mt-1">
+        <p v-if="error" class="text-xs text-error-600 dark:text-error-400 mt-1">
           {{ error }}
         </p>
       </div>

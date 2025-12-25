@@ -14,7 +14,7 @@
               </svg>
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
                 </svg>
@@ -30,12 +30,12 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <span class="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-900/30 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-300 ring-1 ring-inset ring-indigo-700/10">
+            <span class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2.5 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-primary-700/10">
               OpenVPN
             </span>
             <button
               @click="openCreateModal"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500"
             >
               <PlusIcon class="-ml-0.5 h-5 w-5" />
               Create CA
@@ -56,15 +56,15 @@
                 <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                  <svg class="h-7 w-7 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
                   </svg>
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
 
         <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
@@ -72,18 +72,18 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Certificates Issued</p>
-                <p class="mt-3 text-4xl font-bold text-green-600 dark:text-green-400 tabular-nums leading-tight">{{ stats.issued }}</p>
+                <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.issued }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <svg class="h-7 w-7 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-success-600 dark:text-success-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
 
         <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
@@ -91,18 +91,18 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Revoked</p>
-                <p class="mt-3 text-4xl font-bold text-red-600 dark:text-red-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
+                <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                  <svg class="h-7 w-7 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-error-600 dark:text-error-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                   </svg>
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+          <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
         </div>
       </div>
 
@@ -113,7 +113,7 @@
         </div>
 
         <div v-if="loading" class="p-12 text-center">
-          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-purple-600 border-r-transparent"></div>
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-secondary-600 border-r-transparent"></div>
           <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading CAs...</p>
         </div>
 
@@ -126,7 +126,7 @@
           <div class="mt-6">
             <button
               @click="openCreateModal"
-              class="inline-flex items-center rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
+              class="inline-flex items-center rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500"
             >
               <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" />
               Create CA
@@ -196,7 +196,7 @@
                 <td class="px-6 py-4 whitespace-nowrap">
                   <router-link
                     :to="`/vpn/openvpn/pki/cas/${ca.id}`"
-                    class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 hover:underline"
+                    class="text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-900 hover:underline"
                   >
                     {{ ca.name }}
                   </router-link>
@@ -216,7 +216,7 @@
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
                   <button
                     @click="openCADetail(ca)"
-                    class="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
+                    class="p-1.5 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
                     title="Quick View"
                   >
                     <EyeIcon class="h-5 w-5" />
@@ -245,10 +245,10 @@
           <!-- Agent Selection -->
           <Listbox v-model="selectedAgent" as="div">
             <ListboxLabel class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Agent <span class="text-red-500">*</span>
+              Agent <span class="text-error-500">*</span>
             </ListboxLabel>
             <div class="relative">
-              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 sm:text-sm sm:leading-6">
+              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-secondary-500 sm:text-sm sm:leading-6">
                 <span class="block truncate">{{ selectedAgent || 'Select agent...' }}</span>
                 <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                   <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
@@ -257,9 +257,9 @@
               <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
                 <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                   <ListboxOption v-for="agent in availableAgents" :key="agent" :value="agent" v-slot="{ active, selected }">
-                    <li :class="[active ? 'bg-purple-600 text-white' : 'text-gray-900 dark:text-white', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
+                    <li :class="[active ? 'bg-secondary-600 text-white' : 'text-gray-900 dark:text-white', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
                       <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ agent }}</span>
-                      <span v-if="selected" :class="[active ? 'text-white' : 'text-purple-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                      <span v-if="selected" :class="[active ? 'text-white' : 'text-secondary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
                         <CheckIcon class="h-5 w-5" aria-hidden="true" />
                       </span>
                     </li>
@@ -272,14 +272,14 @@
           <!-- CA Name -->
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              CA Name <span class="text-red-500">*</span>
+              CA Name <span class="text-error-500">*</span>
             </label>
             <input
               v-model="formData.name"
               type="text"
               required
               placeholder="Privycs OpenVPN CA"
-              class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+              class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
             />
           </div>
 
@@ -293,7 +293,7 @@
                 v-model="formData.organization"
                 type="text"
                 placeholder="Privycs Inc"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
               />
             </div>
             <div>
@@ -304,7 +304,7 @@
                 v-model="formData.organizational_unit"
                 type="text"
                 placeholder="IT Security"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
               />
             </div>
           </div>
@@ -320,7 +320,7 @@
                 type="text"
                 maxlength="2"
                 placeholder="US"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
               />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">2-letter code</p>
             </div>
@@ -332,7 +332,7 @@
                 v-model="formData.state"
                 type="text"
                 placeholder="California"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
               />
             </div>
             <div>
@@ -343,7 +343,7 @@
                 v-model="formData.city"
                 type="text"
                 placeholder="San Francisco"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
               />
             </div>
           </div>
@@ -357,7 +357,7 @@
               v-model="formData.email"
               type="email"
               placeholder="admin@privycs.com"
-              class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+              class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
             />
           </div>
 
@@ -365,10 +365,10 @@
           <div class="grid grid-cols-2 gap-4">
             <Listbox v-model="selectedKeySize" as="div">
               <ListboxLabel class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Key Size <span class="text-red-500">*</span>
+                Key Size <span class="text-error-500">*</span>
               </ListboxLabel>
               <div class="relative">
-                <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 sm:text-sm sm:leading-6">
+                <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-secondary-500 sm:text-sm sm:leading-6">
                   <span class="block truncate">{{ selectedKeySize.label }}</span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                     <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
@@ -377,9 +377,9 @@
                 <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
                   <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <ListboxOption v-for="option in keySizeOptions" :key="option.value" :value="option" v-slot="{ active, selected }">
-                      <li :class="[active ? 'bg-purple-600 text-white' : 'text-gray-900 dark:text-white', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
+                      <li :class="[active ? 'bg-secondary-600 text-white' : 'text-gray-900 dark:text-white', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
                         <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ option.label }}</span>
-                        <span v-if="selected" :class="[active ? 'text-white' : 'text-purple-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                        <span v-if="selected" :class="[active ? 'text-white' : 'text-secondary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
                           <CheckIcon class="h-5 w-5" aria-hidden="true" />
                         </span>
                       </li>
@@ -390,7 +390,7 @@
             </Listbox>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Validity (days) <span class="text-red-500">*</span>
+                Validity (days) <span class="text-error-500">*</span>
               </label>
               <input
                 v-model.number="formData.validity_days"
@@ -398,7 +398,7 @@
                 required
                 min="1"
                 placeholder="3650"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
               />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Default: 10 years</p>
             </div>
@@ -416,7 +416,7 @@
             <button
               type="submit"
               :disabled="creating || !formData.name || !formData.agent_id"
-              class="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-md hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="px-4 py-2 text-sm font-medium text-white bg-secondary-600 rounded-md hover:bg-secondary-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {{ creating ? 'Creating CA...' : 'Create CA' }}
             </button>
@@ -497,25 +497,25 @@
                   <div>
                     <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Certificate Statistics</h4>
                     <div v-if="loadingStats" class="flex items-center justify-center py-4">
-                      <div class="h-5 w-5 animate-spin rounded-full border-2 border-purple-600 border-r-transparent"></div>
+                      <div class="h-5 w-5 animate-spin rounded-full border-2 border-secondary-600 border-r-transparent"></div>
                       <span class="ml-2 text-sm text-gray-500 dark:text-gray-400">Loading statistics...</span>
                     </div>
                     <dl v-else class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                      <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-blue-600 dark:text-blue-400">Interfaces</dt>
-                        <dd class="mt-1 text-xl font-semibold text-blue-700 dark:text-blue-300">{{ caStats.interfaces }}</dd>
+                      <div class="bg-info-50 dark:bg-info-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-info-600 dark:text-info-400">Interfaces</dt>
+                        <dd class="mt-1 text-xl font-semibold text-info-700 dark:text-info-300">{{ caStats.interfaces }}</dd>
                       </div>
-                      <div class="bg-green-50 dark:bg-green-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-green-600 dark:text-green-400">Clients Issued</dt>
-                        <dd class="mt-1 text-xl font-semibold text-green-700 dark:text-green-300">{{ caStats.clientsIssued }}</dd>
+                      <div class="bg-success-50 dark:bg-success-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-success-600 dark:text-success-400">Clients Issued</dt>
+                        <dd class="mt-1 text-xl font-semibold text-success-700 dark:text-success-300">{{ caStats.clientsIssued }}</dd>
                       </div>
-                      <div class="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-emerald-600 dark:text-emerald-400">Active</dt>
-                        <dd class="mt-1 text-xl font-semibold text-emerald-700 dark:text-emerald-300">{{ caStats.clientsActive }}</dd>
+                      <div class="bg-success-50 dark:bg-success-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-success-600 dark:text-success-400">Active</dt>
+                        <dd class="mt-1 text-xl font-semibold text-success-700 dark:text-success-300">{{ caStats.clientsActive }}</dd>
                       </div>
-                      <div class="bg-red-50 dark:bg-red-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-red-600 dark:text-red-400">Revoked</dt>
-                        <dd class="mt-1 text-xl font-semibold text-red-700 dark:text-red-300">{{ caStats.clientsRevoked }}</dd>
+                      <div class="bg-error-50 dark:bg-error-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-error-600 dark:text-error-400">Revoked</dt>
+                        <dd class="mt-1 text-xl font-semibold text-error-700 dark:text-error-300">{{ caStats.clientsRevoked }}</dd>
                       </div>
                     </dl>
                   </div>

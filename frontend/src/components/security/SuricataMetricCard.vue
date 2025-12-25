@@ -98,34 +98,34 @@ export default {
     const colorClasses = computed(() => {
       const colors = {
         blue: {
-          bg: 'bg-blue-100 dark:bg-blue-900/20',
-          icon: 'text-blue-600 dark:text-blue-400',
-          gradient: 'bg-gradient-to-r from-blue-500 to-blue-600'
+          bg: 'bg-info-100 dark:bg-info-900/20',
+          icon: 'text-info-600 dark:text-info-400',
+          gradient: 'bg-gradient-to-r from-info-500 to-info-600'
         },
         green: {
-          bg: 'bg-green-100 dark:bg-green-900/20',
-          icon: 'text-green-600 dark:text-green-400',
-          gradient: 'bg-gradient-to-r from-green-500 to-green-600'
+          bg: 'bg-success-100 dark:bg-success-900/20',
+          icon: 'text-success-600 dark:text-success-400',
+          gradient: 'bg-gradient-to-r from-success-500 to-success-600'
         },
         purple: {
-          bg: 'bg-purple-100 dark:bg-purple-900/20',
-          icon: 'text-purple-600 dark:text-purple-400',
-          gradient: 'bg-gradient-to-r from-purple-500 to-purple-600'
+          bg: 'bg-secondary-100 dark:bg-secondary-900/20',
+          icon: 'text-secondary-600 dark:text-secondary-400',
+          gradient: 'bg-gradient-to-r from-secondary-500 to-secondary-600'
         },
         orange: {
-          bg: 'bg-orange-100 dark:bg-orange-900/20',
-          icon: 'text-orange-600 dark:text-orange-400',
-          gradient: 'bg-gradient-to-r from-orange-500 to-orange-600'
+          bg: 'bg-warning-100 dark:bg-warning-900/20',
+          icon: 'text-warning-600 dark:text-warning-400',
+          gradient: 'bg-gradient-to-r from-warning-500 to-warning-600'
         },
         red: {
-          bg: 'bg-red-100 dark:bg-red-900/20',
-          icon: 'text-red-600 dark:text-red-400',
-          gradient: 'bg-gradient-to-r from-red-500 to-red-600'
+          bg: 'bg-error-100 dark:bg-error-900/20',
+          icon: 'text-error-600 dark:text-error-400',
+          gradient: 'bg-gradient-to-r from-error-500 to-error-600'
         },
         yellow: {
-          bg: 'bg-yellow-100 dark:bg-yellow-900/20',
-          icon: 'text-yellow-600 dark:text-yellow-400',
-          gradient: 'bg-gradient-to-r from-yellow-500 to-yellow-600'
+          bg: 'bg-warning-100 dark:bg-warning-900/20',
+          icon: 'text-warning-600 dark:text-warning-400',
+          gradient: 'bg-gradient-to-r from-warning-500 to-warning-600'
         }
       }
       return colors[props.color] || colors.blue
@@ -142,7 +142,7 @@ export default {
 
     const trendColorClass = computed(() => {
       if (props.trend === null) return ''
-      return props.trend > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+      return props.trend > 0 ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'
     })
 
     const formattedValue = computed(() => {

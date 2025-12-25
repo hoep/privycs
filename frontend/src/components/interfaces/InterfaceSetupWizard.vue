@@ -204,14 +204,14 @@
                     </div>
                   </div>
 
-                  <div class="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-4">
+                  <div class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
                     <div class="flex">
-                      <InformationCircleIcon class="h-5 w-5 text-blue-600 dark:text-blue-400 mr-3 flex-shrink-0 mt-0.5" />
+                      <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mr-3 flex-shrink-0 mt-0.5" />
                       <div>
-                        <h5 class="text-sm font-medium text-blue-900 dark:text-blue-300 mb-1">
+                        <h5 class="text-sm font-medium text-info-900 dark:text-info-300 mb-1">
                           What this means:
                         </h5>
-                        <ul class="text-sm text-blue-700 dark:text-blue-400 space-y-1 list-disc list-inside">
+                        <ul class="text-sm text-info-700 dark:text-info-400 space-y-1 list-disc list-inside">
                           <li v-for="point in recommendedConfig.keyPoints" :key="point">
                             {{ point }}
                           </li>
@@ -298,7 +298,7 @@
                         :class="[
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.interfaceName
-                            ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                            ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
                             : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.interfaceName = validateInterfaceName(wizardData.interfaceName)"
@@ -306,7 +306,7 @@
                       <p v-if="!wizardErrors.interfaceName" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ suggestAvailableInterfaceName() ? `Suggested: ${suggestAvailableInterfaceName()}` : 'Example: wg0, wg1, vpn0' }}
                       </p>
-                      <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
+                      <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
                         {{ wizardErrors.interfaceName }}
                       </p>
                     </div>
@@ -327,7 +327,7 @@
                             wizardData.mode === 'client'
                               ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-300 dark:border-gray-600'
                               : wizardErrors.listenPort
-                                ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                                ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
                                 : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                           ]"
                           @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
@@ -352,7 +352,7 @@
                       <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ wizardData.mode === 'client' ? 'Not required for client mode' : `Suggested: ${suggestedPort}` }}
                       </p>
-                      <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
+                      <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
                         {{ wizardErrors.listenPort }}
                       </p>
                     </div>
@@ -369,7 +369,7 @@
                         :class="[
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.ipv4Address
-                            ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                            ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
                             : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.ipv4Address = validateIPv4Address(wizardData.ipv4Address)"
@@ -377,7 +377,7 @@
                       <p v-if="!wizardErrors.ipv4Address" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         Private IPv4 address range for the VPN network
                       </p>
-                      <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
+                      <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
                         {{ wizardErrors.ipv4Address }}
                       </p>
                     </div>
@@ -394,7 +394,7 @@
                         :class="[
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.ipv6Address
-                            ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                            ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
                             : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.ipv6Address = wizardData.ipv6Address ? validateIPv6Address(wizardData.ipv6Address) : ''"
@@ -402,7 +402,7 @@
                       <p v-if="!wizardErrors.ipv6Address" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         Private IPv6 address range for dual-stack VPN (e.g., fd00::/64)
                       </p>
-                      <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
+                      <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
                         {{ wizardErrors.ipv6Address }}
                       </p>
                     </div>
@@ -490,7 +490,7 @@
                         <button
                           type="button"
                           @click="wizardData.overlayProviders = []"
-                          class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 text-sm"
+                          class="text-error-600 hover:text-error-800 dark:text-error-400 dark:hover:text-error-300 text-sm"
                         >
                           Remove
                         </button>
@@ -652,7 +652,7 @@
                         <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
                           <span
                             class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                            :class="recommendedConfig.natEnabled ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 ring-green-600/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20'"
+                            :class="recommendedConfig.natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20'"
                           >
                             {{ recommendedConfig.natStatus }}
                           </span>
@@ -851,7 +851,7 @@ const useCases = [
     description: 'Provide VPN access to remote clients for secure internet browsing',
     icon: GlobeAltIcon,
     badge: 'Most Common',
-    badgeClass: 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 ring-blue-600/20',
+    badgeClass: 'bg-info-50 dark:bg-info-900/20 text-info-700 dark:text-info-400 ring-info-600/20',
     role: 'server',
     mode: 'server'
   },
@@ -861,7 +861,7 @@ const useCases = [
     description: 'Connect two office networks transparently without NAT',
     icon: ArrowsRightLeftIcon,
     badge: 'Enterprise',
-    badgeClass: 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 ring-purple-600/20',
+    badgeClass: 'bg-secondary-50 dark:bg-secondary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
     role: 'routing',
     mode: 'hybrid'
   },
@@ -871,7 +871,7 @@ const useCases = [
     description: 'Join a mesh VPN as a peer node for distributed networking',
     icon: ShareIcon,
     badge: 'Advanced',
-    badgeClass: 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 ring-green-600/20',
+    badgeClass: 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-success-600/20',
     role: 'overlay',
     mode: 'hybrid'
   },
@@ -881,7 +881,7 @@ const useCases = [
     description: 'Route traffic from mesh network to internet as exit point',
     icon: ServerIcon,
     badge: 'Specialized',
-    badgeClass: 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 ring-orange-600/20',
+    badgeClass: 'bg-warning-50 dark:bg-warning-900/20 text-warning-700 dark:text-warning-400 ring-warning-600/20',
     role: 'overlay',
     mode: 'client'
   },
@@ -891,7 +891,7 @@ const useCases = [
     description: 'Multi-hop VPN with automatic provider selection and rotation',
     icon: ShareIcon,
     badge: 'Multi-Hop',
-    badgeClass: 'bg-cyan-50 dark:bg-cyan-900/20 text-cyan-700 dark:text-cyan-400 ring-cyan-600/20',
+    badgeClass: 'bg-secondary-50 dark:bg-secondary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
     role: 'overlay-provider',
     mode: 'client'
   }

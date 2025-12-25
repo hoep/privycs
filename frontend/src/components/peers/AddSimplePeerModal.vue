@@ -73,7 +73,7 @@
                   <!-- Interface Selection -->
                   <div>
                     <label class="block text-sm font-medium text-text">
-                      Interface <span class="text-red-500">*</span>
+                      Interface <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-1">
                       <Menu as="div" class="relative">
@@ -167,7 +167,7 @@
                     <!-- Public Key -->
                     <div>
                       <label class="block text-sm font-medium text-text">
-                        Public Key <span class="text-red-500">*</span>
+                        Public Key <span class="text-error-500">*</span>
                       </label>
                       <div class="mt-1">
                         <textarea
@@ -182,10 +182,10 @@
                     </div>
 
                     <!-- Private Key (shown only when generated) -->
-                    <div v-if="generatedPrivateKey" class="rounded-md bg-yellow-50 dark:bg-yellow-900/20 p-3 border border-yellow-200 dark:border-yellow-800">
+                    <div v-if="generatedPrivateKey" class="rounded-md bg-warning-50 dark:bg-warning-900/20 p-3 border border-warning-200 dark:border-warning-800">
                       <div class="flex items-start justify-between">
                         <div class="flex-1">
-                          <label class="block text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                          <label class="block text-sm font-medium text-warning-800 dark:text-warning-200">
                             Private Key (Client-Side Only)
                           </label>
                           <div class="mt-1">
@@ -193,7 +193,7 @@
                               :value="generatedPrivateKey"
                               readonly
                               rows="2"
-                              class="block w-full rounded-md px-3 py-2 text-yellow-900 dark:text-yellow-100 shadow-sm sm:text-sm font-mono bg-yellow-100 dark:bg-yellow-900/40 border-yellow-300 dark:border-yellow-700"
+                              class="block w-full rounded-md px-3 py-2 text-warning-900 dark:text-warning-100 shadow-sm sm:text-sm font-mono bg-warning-100 dark:bg-warning-900/40 border-warning-300 dark:border-warning-700"
                             ></textarea>
                           </div>
                           <p class="mt-1 text-xs text-text-tertiary">
@@ -203,7 +203,7 @@
                         <button
                           type="button"
                           @click="copyPrivateKey"
-                          class="ml-2 inline-flex items-center gap-1 rounded-md bg-yellow-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-yellow-500 transition-colors"
+                          class="ml-2 inline-flex items-center gap-1 rounded-md bg-warning-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-warning-500 transition-colors"
                         >
                           <ClipboardDocumentIcon class="h-4 w-4" />
                           Copy
@@ -244,7 +244,7 @@
                   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label class="block text-sm font-medium text-text">
-                        Peer IP Address (IPv4) <span class="text-red-500">*</span>
+                        Peer IP Address (IPv4) <span class="text-error-500">*</span>
                       </label>
                       <div class="mt-1">
                         <input
@@ -322,11 +322,11 @@
                   </div>
 
                   <!-- Error Message -->
-                  <div v-if="formError" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                  <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                     <div class="flex">
-                      <ExclamationCircleIcon class="h-5 w-5 text-red-400" aria-hidden="true" />
+                      <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
                       <div class="ml-3">
-                        <p class="text-sm text-red-700 dark:text-red-200">{{ formError }}</p>
+                        <p class="text-sm text-error-700 dark:text-error-200">{{ formError }}</p>
                       </div>
                     </div>
                   </div>

@@ -26,7 +26,7 @@
             v-if="!geolocationStatus.installed"
             @click="deployGeolocation"
             :disabled="isDeploying"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 disabled:opacity-50"
           >
             <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
             {{ isDeploying ? 'Deploying...' : 'Deploy Database' }}
@@ -46,7 +46,7 @@
               v-if="updateInfo.updateAvailable"
               @click="downloadUpdate"
               :disabled="isDownloading"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-yellow-600 hover:bg-yellow-700 disabled:opacity-50"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-warning-600 hover:bg-warning-700 disabled:opacity-50"
             >
               <ArrowDownTrayIcon :class="['h-5 w-5 mr-2', isDownloading && 'animate-spin']" />
               {{ isDownloading ? 'Downloading...' : 'Download Update' }}
@@ -74,7 +74,7 @@
                     <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
                       Status
                     </dt>
-                    <dd class="text-lg font-semibold" :class="geolocationStatus.installed ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-white'">
+                    <dd class="text-lg font-semibold" :class="geolocationStatus.installed ? 'text-success-600 dark:text-success-400' : 'text-gray-900 dark:text-white'">
                       {{ geolocationStatus.installed ? 'Installed' : 'Not Installed' }}
                     </dd>
                   </dl>
@@ -88,7 +88,7 @@
             <div class="p-5">
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <InformationCircleIcon class="h-6 w-6 text-blue-400" />
+                  <InformationCircleIcon class="h-6 w-6 text-info-400" />
                 </div>
                 <div class="ml-5 w-0 flex-1">
                   <dl>
@@ -109,7 +109,7 @@
             <div class="p-5">
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <ArrowPathIcon class="h-6 w-6 text-purple-400" />
+                  <ArrowPathIcon class="h-6 w-6 text-secondary-400" />
                 </div>
                 <div class="ml-5 w-0 flex-1">
                   <dl>
@@ -130,7 +130,7 @@
             <div class="p-5">
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <ArrowDownTrayIcon class="h-6 w-6 text-green-400" />
+                  <ArrowDownTrayIcon class="h-6 w-6 text-success-400" />
                 </div>
                 <div class="ml-5 w-0 flex-1">
                   <dl>
@@ -164,7 +164,7 @@
                     <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
                       Status
                     </dt>
-                    <dd class="text-lg font-semibold" :class="geolocationStatus.asn_installed ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-white'">
+                    <dd class="text-lg font-semibold" :class="geolocationStatus.asn_installed ? 'text-success-600 dark:text-success-400' : 'text-gray-900 dark:text-white'">
                       {{ geolocationStatus.asn_installed ? 'Installed' : 'Not Installed' }}
                     </dd>
                   </dl>
@@ -178,7 +178,7 @@
             <div class="p-5">
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <InformationCircleIcon class="h-6 w-6 text-blue-400" />
+                  <InformationCircleIcon class="h-6 w-6 text-info-400" />
                 </div>
                 <div class="ml-5 w-0 flex-1">
                   <dl>
@@ -199,7 +199,7 @@
             <div class="p-5">
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <ArrowPathIcon class="h-6 w-6 text-purple-400" />
+                  <ArrowPathIcon class="h-6 w-6 text-secondary-400" />
                 </div>
                 <div class="ml-5 w-0 flex-1">
                   <dl>
@@ -220,7 +220,7 @@
             <div class="p-5">
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <ArrowDownTrayIcon class="h-6 w-6 text-green-400" />
+                  <ArrowDownTrayIcon class="h-6 w-6 text-success-400" />
                 </div>
                 <div class="ml-5 w-0 flex-1">
                   <dl>
@@ -273,7 +273,7 @@
               <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Data Source</h4>
               <p class="text-sm text-gray-600 dark:text-gray-400">
                 Databases are downloaded from
-                <a href="https://github.com/P3TERX/GeoLite.mmdb/releases" target="_blank" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 underline">
+                <a href="https://github.com/P3TERX/GeoLite.mmdb/releases" target="_blank" class="text-info-600 hover:text-info-700 dark:text-info-400 dark:hover:text-info-300 underline">
                   P3TERX/GeoLite.mmdb GitHub Releases
                 </a>
                 - a community-maintained mirror of MaxMind GeoLite2 databases.
@@ -305,13 +305,13 @@
                 v-model="lookupIP"
                 type="text"
                 placeholder="e.g., 8.8.8.8"
-                class="flex-1 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                class="flex-1 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-info-500 focus:ring-info-500"
                 @keyup.enter="performLookup"
               />
               <button
                 @click="performLookup"
                 :disabled="isLookingUp || !lookupIP"
-                class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+                class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-info-600 hover:bg-info-700 disabled:opacity-50"
               >
                 <MagnifyingGlassIcon class="h-5 w-5 mr-2" />
                 Lookup
@@ -359,8 +359,8 @@
               </div>
             </div>
 
-            <div v-if="lookupError" class="mt-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-              <p class="text-sm text-red-800 dark:text-red-200">{{ lookupError }}</p>
+            <div v-if="lookupError" class="mt-4 bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 rounded-lg p-4">
+              <p class="text-sm text-error-800 dark:text-error-200">{{ lookupError }}</p>
             </div>
           </div>
         </div>

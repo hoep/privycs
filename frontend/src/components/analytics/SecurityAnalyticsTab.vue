@@ -20,9 +20,9 @@
             <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
               <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                 <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
-                  <li :class="[active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                     <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.hostname || agent.id }}</span>
-                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-600">
+                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
                       <CheckIcon class="h-5 w-5" aria-hidden="true" />
                     </span>
                   </li>
@@ -42,7 +42,7 @@
             @click="timeRange = option.value; loadMetrics()"
             :class="[
               timeRange === option.value
-                ? 'bg-red-600 text-white font-semibold'
+                ? 'bg-error-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
@@ -68,14 +68,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                <ExclamationTriangleIcon class="h-7 w-7 text-red-600 dark:text-red-400" />
+              <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
+                <ExclamationTriangleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Security alerts detected</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+        <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
       </div>
 
       <!-- Events Processed -->
@@ -89,14 +89,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <DocumentTextIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                <DocumentTextIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Total events analyzed</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
 
       <!-- Success Rate -->
@@ -110,14 +110,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Processing efficiency</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
 
       <!-- Active Threats -->
@@ -131,14 +131,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                <ShieldExclamationIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <ShieldExclamationIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently tracked</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
     </div>
 
@@ -151,6 +151,7 @@
         </h3>
         <v-chart
           :option="alertsChartOption"
+          :theme="currentTheme"
           :autoresize="true"
           class="h-80"
         />
@@ -163,6 +164,7 @@
         </h3>
         <v-chart
           :option="eventsChartOption"
+          :theme="currentTheme"
           :autoresize="true"
           class="h-80"
         />
@@ -175,6 +177,7 @@
         </h3>
         <v-chart
           :option="resourceChartOption"
+          :theme="currentTheme"
           :autoresize="true"
           class="h-80"
         />
@@ -187,6 +190,7 @@
         </h3>
         <v-chart
           :option="threatsChartOption"
+          :theme="currentTheme"
           :autoresize="true"
           class="h-80"
         />
@@ -203,6 +207,7 @@
       </p>
       <v-chart
         :option="sourceComparisonChartOption"
+        :theme="currentTheme"
         :autoresize="true"
         class="h-96"
       />
@@ -233,6 +238,7 @@ import {
 import { getLatestMetrics, getBanStatistics, getBanReleaseStatistics } from '@/services/securityMetricsApi'
 import { getAdaptiveSecurityMetricsHistory } from '@/services/adaptiveSecurityMetricsApi'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
 use([
@@ -244,6 +250,9 @@ use([
   LegendComponent,
   GridComponent
 ])
+
+// Use chart theme composable for consistent theming
+const { currentTheme, themeColors, isDarkMode } = useChartTheme()
 
 const props = defineProps({
   agents: {
@@ -649,7 +658,7 @@ const alertsChartOption = computed(() => {
         type: 'bar',
         data: chartData,
         itemStyle: {
-          color: '#ef4444',
+          color: themeColors.value[0],
           borderRadius: [4, 4, 0, 0]
         },
         barMaxWidth: 40
@@ -730,9 +739,9 @@ const eventsChartOption = computed(() => {
         symbolSize: 6,
         lineStyle: {
           width: 3,
-          color: '#3b82f6'
+          color: themeColors.value[0]
         },
-        itemStyle: { color: '#3b82f6' }
+        itemStyle: { color: themeColors.value[0] }
       },
       {
         name: 'Success',
@@ -743,9 +752,9 @@ const eventsChartOption = computed(() => {
         symbolSize: 6,
         lineStyle: {
           width: 3,
-          color: '#10b981'
+          color: themeColors.value[2]
         },
-        itemStyle: { color: '#10b981' }
+        itemStyle: { color: themeColors.value[2] }
       },
       {
         name: 'Failed',
@@ -756,9 +765,9 @@ const eventsChartOption = computed(() => {
         symbolSize: 6,
         lineStyle: {
           width: 3,
-          color: '#ef4444'
+          color: themeColors.value[3]
         },
-        itemStyle: { color: '#ef4444' }
+        itemStyle: { color: themeColors.value[3] }
       }
     ]
   }
@@ -861,9 +870,9 @@ const resourceChartOption = computed(() => {
         symbolSize: 6,
         lineStyle: {
           width: 3,
-          color: '#8b5cf6'
+          color: themeColors.value[0]
         },
-        itemStyle: { color: '#8b5cf6' },
+        itemStyle: { color: themeColors.value[0] },
         yAxisIndex: 0
       },
       {
@@ -875,9 +884,9 @@ const resourceChartOption = computed(() => {
         symbolSize: 6,
         lineStyle: {
           width: 3,
-          color: '#06b6d4'
+          color: themeColors.value[3]
         },
-        itemStyle: { color: '#06b6d4' },
+        itemStyle: { color: themeColors.value[3] },
         yAxisIndex: 1
       }
     ]
@@ -991,14 +1000,14 @@ const threatsChartOption = computed(() => {
         type: 'bar',
         yAxisIndex: 0,
         data: threatsData,
-        itemStyle: { color: '#a855f7' }
+        itemStyle: { color: themeColors.value[0] }
       },
       {
         name: 'Block Decisions (Created)',
         type: 'bar',
         yAxisIndex: 1,
         data: blocksData,
-        itemStyle: { color: '#f59e0b' }
+        itemStyle: { color: themeColors.value[3] }
       }
     ]
   }
@@ -1161,7 +1170,7 @@ const sourceComparisonChartOption = computed(() => {
         stack: 'total', // All series in same stack for vertical alignment
         data: crowdsecBans,
         itemStyle: {
-          color: '#3b82f6', // Blue for CrowdSec created
+          color: themeColors.value[0], // Primary theme color
           opacity: 0.9
         }
       },
@@ -1171,7 +1180,7 @@ const sourceComparisonChartOption = computed(() => {
         stack: 'total', // Same stack - stacks on top of CrowdSec
         data: suricataBans,
         itemStyle: {
-          color: '#f97316', // Orange for Suricata created
+          color: themeColors.value[1], // Second theme color
           opacity: 0.9
         }
       },
@@ -1181,7 +1190,7 @@ const sourceComparisonChartOption = computed(() => {
         stack: 'total', // Same stack - negative values go below
         data: crowdsecReleased,
         itemStyle: {
-          color: '#10b981', // Green for CrowdSec released (distinct contrast)
+          color: themeColors.value[2], // Third theme color
           opacity: 0.8
         }
       },
@@ -1191,7 +1200,7 @@ const sourceComparisonChartOption = computed(() => {
         stack: 'total', // Same stack - stacks below CrowdSec releases
         data: suricataReleased,
         itemStyle: {
-          color: '#8b5cf6', // Purple for Suricata released (distinct contrast)
+          color: themeColors.value[3], // Fourth theme color
           opacity: 0.8
         }
       }

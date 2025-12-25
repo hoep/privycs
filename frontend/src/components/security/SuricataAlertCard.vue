@@ -50,7 +50,7 @@
             <span v-if="alert.dest_port" class="ml-0.5">:{{ alert.dest_port }}</span>
           </div>
           <div v-if="alert.proto" class="flex items-center">
-            <span class="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded text-xs font-medium uppercase">
+            <span class="px-2 py-0.5 bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300 rounded text-xs font-medium uppercase">
               {{ alert.proto }}
             </span>
           </div>
@@ -74,11 +74,11 @@
         </div>
 
         <div v-if="alert.auto_ban_triggered || isIpBanned" class="mt-2 flex items-center space-x-2">
-          <span v-if="alert.auto_ban_triggered" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300">
+          <span v-if="alert.auto_ban_triggered" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300">
             <ShieldExclamationIcon class="h-3 w-3 mr-1" />
             Auto-ban triggered
           </span>
-          <span v-if="isIpBanned" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300">
+          <span v-if="isIpBanned" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-300">
             <CheckBadgeIcon class="h-3 w-3 mr-1" />
             Banned
           </span>
@@ -89,7 +89,7 @@
       <div class="flex items-center space-x-2">
         <button
           @click.stop="$emit('ban', alert)"
-          class="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+          class="p-2 text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
           title="Ban IP"
         >
           <ShieldExclamationIcon class="h-5 w-5" />
@@ -159,22 +159,22 @@ export default {
     const severityMap = {
       critical: {
         label: 'Critical',
-        classes: 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300',
+        classes: 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300',
         icon: ExclamationCircleIcon
       },
       high: {
         label: 'High',
-        classes: 'bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300',
+        classes: 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300',
         icon: ExclamationTriangleIcon
       },
       medium: {
         label: 'Medium',
-        classes: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300',
+        classes: 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300',
         icon: InformationCircleIcon
       },
       low: {
         label: 'Low',
-        classes: 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300',
+        classes: 'bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300',
         icon: InformationCircleIcon
       }
     }

@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-red-600 to-pink-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-error-600 to-error-500 rounded-lg flex items-center justify-center">
                 <BellIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -46,7 +46,7 @@
                 @click="selectTimeRange(range.value)"
                 :class="[
                   selectedTimeRange === range.value
-                    ? 'bg-blue-600 text-white font-semibold'
+                    ? 'bg-info-600 text-white font-semibold'
                     : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
                   'px-2.5 py-1.5 text-xs rounded-md transition-all'
                 ]"
@@ -70,7 +70,7 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Loading State -->
       <div v-if="isLoading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-error-600"></div>
       </div>
 
       <template v-else>
@@ -85,14 +85,14 @@
                   <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalAlerts }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                    <BellIcon class="h-7 w-7 text-red-600 dark:text-red-400" />
+                  <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
+                    <BellIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-gray-500 dark:text-gray-400 truncate">In selected time range</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+            <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
           </div>
 
           <!-- Active Alerts -->
@@ -104,14 +104,14 @@
                   <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ activeAlerts }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
-                    <ExclamationTriangleIcon class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
+                  <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                    <ExclamationTriangleIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Last hour only</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-yellow-500 to-yellow-600"></div>
+            <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
           </div>
 
           <!-- Affected Agents -->
@@ -123,14 +123,14 @@
                   <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ affectedAgents }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                    <ServerIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                  <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                    <ServerIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-gray-500 dark:text-gray-400 truncate">With security events</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+            <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
           </div>
 
           <!-- Total Events -->
@@ -142,14 +142,14 @@
                   <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalEvents }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                    <ShieldCheckIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                  <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                    <ShieldCheckIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all alerts</p>
             </div>
-            <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+            <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
           </div>
         </div>
 
@@ -209,8 +209,8 @@
                 <tr v-for="alert in paginatedAlerts" :key="alert.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
-                      <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                        <ServerIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                      <div class="flex-shrink-0 h-8 w-8 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center">
+                        <ServerIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
                       </div>
                       <div class="ml-3">
                         <div class="text-sm font-medium text-gray-900 dark:text-white">{{ getAgentName(alert.agent_id) }}</div>
@@ -262,7 +262,7 @@
                     </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300">
                       {{ alert.events_count }} events
                     </span>
                   </td>
@@ -270,10 +270,10 @@
                     {{ formatDate(alert.created_at) }}
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <span v-if="alert.simulated" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
+                    <span v-if="alert.simulated" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300">
                       Simulated
                     </span>
-                    <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300">
+                    <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300">
                       Active
                     </span>
                   </td>
@@ -685,21 +685,23 @@ const toggleSeverity = (severity) => {
 }
 
 const getSeverityButtonActiveClass = (severity) => {
+  // Using semantic theme colors for severity levels
   const classes = {
-    critical: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-300 dark:border-red-700',
-    high: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-700',
-    medium: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 border-yellow-300 dark:border-yellow-700',
-    low: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700'
+    critical: 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-300 border-error-300 dark:border-error-700',
+    high: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 border-warning-300 dark:border-warning-700',
+    medium: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 border-warning-300 dark:border-warning-700',
+    low: 'bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-300 border-info-300 dark:border-info-700'
   }
   return classes[severity] || 'bg-gray-100 dark:bg-gray-700'
 }
 
 const getSeverityDotClass = (severity) => {
+  // Using semantic theme colors for severity indicator dots
   const classes = {
-    critical: 'bg-red-600 dark:bg-red-400',
-    high: 'bg-orange-600 dark:bg-orange-400',
-    medium: 'bg-yellow-600 dark:bg-yellow-400',
-    low: 'bg-blue-600 dark:bg-blue-400'
+    critical: 'bg-error-600 dark:bg-error-400',
+    high: 'bg-warning-600 dark:bg-warning-400',
+    medium: 'bg-warning-600 dark:bg-warning-400',
+    low: 'bg-info-600 dark:bg-info-400'
   }
   return classes[severity] || 'bg-gray-400'
 }

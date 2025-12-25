@@ -545,7 +545,7 @@
                           </button>
                           <button
                             @click="deleteProvider(provider.id, provider.name)"
-                            class="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                            class="p-2 text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                             title="Delete Provider"
                           >
                             <TrashIcon class="h-4 w-4" />
@@ -586,8 +586,8 @@
                   :class="[
                     'p-4 rounded-md',
                     oauthMessageType === 'success'
-                      ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200 border border-green-200 dark:border-green-800'
-                      : 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800'
+                      ? 'bg-success-50 dark:bg-success-900/20 text-success-800 dark:text-success-200 border border-success-200 dark:border-success-800'
+                      : 'bg-error-50 dark:bg-error-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
                   ]"
                 >
                   {{ oauthMessage }}
@@ -722,8 +722,8 @@
                         :class="[
                           'p-4 rounded-md',
                           smtpMessageType === 'success'
-                            ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200 border border-green-200 dark:border-green-800'
-                            : 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800'
+                            ? 'bg-success-50 dark:bg-success-900/20 text-success-800 dark:text-success-200 border border-success-200 dark:border-success-800'
+                            : 'bg-error-50 dark:bg-error-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
                         ]"
                       >
                         {{ smtpMessage }}
@@ -1095,11 +1095,11 @@
             </div>
 
             <!-- Redirect URI Configuration -->
-            <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
-              <h4 class="text-sm font-medium text-blue-900 dark:text-blue-200 mb-2">
+            <div class="bg-info-50 dark:bg-info-900/20 rounded-lg p-4 border border-info-200 dark:border-info-800">
+              <h4 class="text-sm font-medium text-info-900 dark:text-info-200 mb-2">
                 OAuth Configuration Instructions
               </h4>
-              <p class="text-sm text-blue-700 dark:text-blue-300 mb-3">
+              <p class="text-sm text-info-700 dark:text-info-300 mb-3">
                 Configure this redirect URI in your OAuth provider settings:
               </p>
               <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-2">
@@ -1107,7 +1107,7 @@
                   {{ window.location.origin }}/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
                 </code>
               </div>
-              <p v-if="!editingProvider && providerForm.id" class="text-xs text-blue-600 dark:text-blue-400 mt-2">
+              <p v-if="!editingProvider && providerForm.id" class="text-xs text-info-600 dark:text-info-400 mt-2">
                 Use this callback URL when configuring your OAuth provider. The ID will be assigned upon saving.
               </p>
             </div>

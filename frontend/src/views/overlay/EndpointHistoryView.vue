@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
                 <ClockIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -80,7 +80,7 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <HeartIcon class="h-8 w-8 text-green-500" />
+              <HeartIcon class="h-8 w-8 text-success-500" />
             </div>
             <div class="ml-4">
               <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Health Changes</p>
@@ -91,7 +91,7 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <ArrowPathRoundedSquareIcon class="h-8 w-8 text-blue-500" />
+              <ArrowPathRoundedSquareIcon class="h-8 w-8 text-info-500" />
             </div>
             <div class="ml-4">
               <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Client Reroutes</p>
@@ -102,7 +102,7 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <UserGroupIcon class="h-8 w-8 text-purple-500" />
+              <UserGroupIcon class="h-8 w-8 text-secondary-500" />
             </div>
             <div class="ml-4">
               <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Assignments</p>
@@ -120,7 +120,7 @@
 
       <!-- Error State -->
       <div v-else-if="error" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
-        <p class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+        <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
         <button
           @click="loadHistory"
           class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500"
@@ -380,19 +380,19 @@ const formatTrigger = (trigger) => {
 
 const getEventBadgeClass = (eventType) => {
   const classes = {
-    'health_change': 'text-amber-700 bg-amber-50 ring-amber-600/20 dark:text-amber-400 dark:bg-amber-400/10',
-    'client_assignment': 'text-blue-700 bg-blue-50 ring-blue-600/20 dark:text-blue-400 dark:bg-blue-400/10',
-    'client_reroute': 'text-purple-700 bg-purple-50 ring-purple-600/20 dark:text-purple-400 dark:bg-purple-400/10'
+    'health_change': 'text-warning-700 bg-warning-50 ring-warning-600/20 dark:text-warning-400 dark:bg-warning-400/10',
+    'client_assignment': 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10',
+    'client_reroute': 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10'
   }
   return classes[eventType] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
 }
 
 const getTriggerBadgeClass = (trigger) => {
   const classes = {
-    'health_check': 'text-green-700 bg-green-50 ring-green-600/20 dark:text-green-400 dark:bg-green-400/10',
-    'unhealthy_exit': 'text-red-700 bg-red-50 ring-red-600/20 dark:text-red-400 dark:bg-red-400/10',
-    'round_robin_rotation': 'text-indigo-700 bg-indigo-50 ring-indigo-600/20 dark:text-indigo-400 dark:bg-indigo-400/10',
-    'manual': 'text-blue-700 bg-blue-50 ring-blue-600/20 dark:text-blue-400 dark:bg-blue-400/10'
+    'health_check': 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
+    'unhealthy_exit': 'text-error-700 bg-error-50 ring-error-600/20 dark:text-error-400 dark:bg-error-400/10',
+    'round_robin_rotation': 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10',
+    'manual': 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10'
   }
   return classes[trigger] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
 }

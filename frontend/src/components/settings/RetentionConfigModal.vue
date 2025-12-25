@@ -66,7 +66,7 @@
                   class="border rounded-lg p-4 cursor-pointer transition-all"
                   :class="[
                     selectedPreset === preset.preset
-                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                      ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
                       : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                   ]"
                 >
@@ -101,20 +101,20 @@
                         </div>
                       </div>
                       <div class="mt-2 text-xs border-t border-gray-200 dark:border-gray-700 pt-2">
-                        <span class="text-purple-600 dark:text-purple-400">Event Logs:</span>
+                        <span class="text-secondary-600 dark:text-secondary-400">Event Logs:</span>
                         <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.non_aggregated_days }}d</span>
                       </div>
                       <div class="mt-2 flex items-center space-x-4 text-xs">
                         <span class="text-gray-500 dark:text-gray-400">
                           Target: <span class="font-medium text-gray-900 dark:text-white">{{ preset.estimated_size_mb }} MB</span>
                         </span>
-                        <span class="text-green-600 dark:text-green-400 font-medium">
+                        <span class="text-success-600 dark:text-success-400 font-medium">
                           {{ preset.estimated_savings_percent }}% savings
                         </span>
                       </div>
                     </div>
                     <div v-if="selectedPreset === preset.name" class="ml-4">
-                      <CheckCircleIcon class="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                      <CheckCircleIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
                     </div>
                   </div>
                 </div>
@@ -132,7 +132,7 @@
                     type="number"
                     min="6"
                     max="48"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
                   />
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 6-48 hours</p>
                 </div>
@@ -147,7 +147,7 @@
                     type="number"
                     min="3"
                     max="14"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
                   />
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 3-14 days</p>
                 </div>
@@ -162,7 +162,7 @@
                     type="number"
                     min="7"
                     max="90"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
                   />
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 7-90 days</p>
                 </div>
@@ -177,7 +177,7 @@
                     type="number"
                     min="0"
                     max="730"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
                   />
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 0-730 days (0 = disabled)</p>
                 </div>
@@ -192,7 +192,7 @@
                     type="number"
                     min="0"
                     max="1825"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
                   />
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
                 </div>
@@ -207,7 +207,7 @@
                     type="number"
                     min="30"
                     max="2555"
-                    class="w-full px-3 py-2 border border-purple-300 dark:border-purple-600 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-secondary-500 focus:border-secondary-500 dark:bg-gray-700 dark:text-white"
                   />
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)
@@ -217,23 +217,23 @@
                 <!-- Change Reason -->
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Reason for Change <span class="text-red-500">*</span>
+                    Reason for Change <span class="text-error-500">*</span>
                   </label>
                   <textarea
                     v-model="changeReason"
                     rows="2"
                     placeholder="e.g., Adjusting retention for compliance requirements"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
                   ></textarea>
                 </div>
               </div>
 
               <!-- Error Display -->
-              <div v-if="error" class="mt-4 rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+              <div v-if="error" class="mt-4 rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                 <div class="flex">
-                  <ExclamationTriangleIcon class="h-5 w-5 text-red-400" />
+                  <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
                   <div class="ml-3">
-                    <p class="text-sm text-red-700 dark:text-red-400">{{ error }}</p>
+                    <p class="text-sm text-error-700 dark:text-error-400">{{ error }}</p>
                   </div>
                 </div>
               </div>
@@ -243,14 +243,14 @@
                 <button
                   @click="$emit('close')"
                   type="button"
-                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                 >
                   Cancel
                 </button>
                 <button
                   @click="applyConfiguration"
                   :disabled="loading || !isValid"
-                  class="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-md hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span v-if="loading" class="flex items-center">
                     <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

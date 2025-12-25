@@ -2,11 +2,11 @@
   <Popover v-slot="{ open }" class="relative inline-block">
     <PopoverButton
       ref="buttonRef"
-      class="inline-flex items-center space-x-1 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 dark:focus:ring-offset-gray-900 rounded"
+      class="inline-flex items-center space-x-1 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-1 dark:focus:ring-offset-gray-900 rounded"
       @click="handleClickWithPosition"
     >
       <!-- IP Address Display -->
-      <span class="font-mono text-sm text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer">
+      <span class="font-mono text-sm text-gray-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 cursor-pointer">
         {{ ip }}
       </span>
 
@@ -82,7 +82,7 @@
 
           <!-- Loading State -->
           <div v-if="isLoading" class="p-6 flex flex-col items-center justify-center">
-            <svg class="animate-spin h-8 w-8 text-blue-500 mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <svg class="animate-spin h-8 w-8 text-primary-500 mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
@@ -91,7 +91,7 @@
 
           <!-- Error State -->
           <div v-else-if="error" class="p-6">
-            <div class="flex items-center text-red-600 dark:text-red-400 mb-2">
+            <div class="flex items-center text-error-600 dark:text-error-400 mb-2">
               <ExclamationCircleIcon class="h-5 w-5 mr-2" />
               <span class="text-sm font-medium">Lookup Failed</span>
             </div>
@@ -100,7 +100,7 @@
 
           <!-- Not Configured State -->
           <div v-else-if="!isConfigured" class="p-6">
-            <div class="flex items-center text-yellow-600 dark:text-yellow-400 mb-2">
+            <div class="flex items-center text-warning-600 dark:text-warning-400 mb-2">
               <InformationCircleIcon class="h-5 w-5 mr-2" />
               <span class="text-sm font-medium">Not Configured</span>
             </div>
@@ -144,7 +144,7 @@
               <div v-if="threatData.otx" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
                 <div :class="[
                   'text-lg font-bold',
-                  (threatData.otx.pulse_count ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'
+                  (threatData.otx.pulse_count ?? 0) > 0 ? 'text-error-600 dark:text-error-400' : 'text-success-600 dark:text-success-400'
                 ]">
                   {{ threatData.otx.pulse_count ?? 0 }}
                 </div>
@@ -167,7 +167,7 @@
               <div v-if="threatData.abuseipdb_queried" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                 <div class="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-900/50">
                   <div class="flex items-center space-x-2">
-                    <div class="w-2 h-2 rounded-full" :class="threatData.abuseipdb ? 'bg-green-500' : 'bg-gray-400'"></div>
+                    <div class="w-2 h-2 rounded-full" :class="threatData.abuseipdb ? 'bg-success-500' : 'bg-gray-400'"></div>
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">AbuseIPDB</span>
                   </div>
                   <span v-if="threatData.abuseipdb" :class="[
@@ -204,7 +204,7 @@
               <div v-if="threatData.greynoise_queried" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                 <div class="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-900/50">
                   <div class="flex items-center space-x-2">
-                    <div class="w-2 h-2 rounded-full" :class="threatData.greynoise ? 'bg-green-500' : 'bg-gray-400'"></div>
+                    <div class="w-2 h-2 rounded-full" :class="threatData.greynoise ? 'bg-success-500' : 'bg-gray-400'"></div>
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">GreyNoise</span>
                   </div>
                   <span v-if="threatData.greynoise" :class="[
@@ -217,13 +217,13 @@
                 <div v-if="threatData.greynoise" class="px-3 py-2 text-xs space-y-1">
                   <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">Internet Noise</span>
-                    <span class="font-medium" :class="threatData.greynoise.noise ? 'text-yellow-600' : 'text-green-600'">
+                    <span class="font-medium" :class="threatData.greynoise.noise ? 'text-warning-600' : 'text-success-600'">
                       {{ threatData.greynoise.noise ? 'Yes' : 'No' }}
                     </span>
                   </div>
                   <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">Known Good (RIOT)</span>
-                    <span class="font-medium" :class="threatData.greynoise.riot ? 'text-green-600' : 'text-gray-600'">
+                    <span class="font-medium" :class="threatData.greynoise.riot ? 'text-success-600' : 'text-gray-600'">
                       {{ threatData.greynoise.riot ? 'Yes' : 'No' }}
                     </span>
                   </div>
@@ -245,14 +245,14 @@
               <div v-if="threatData.otx_queried" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                 <div class="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-900/50">
                   <div class="flex items-center space-x-2">
-                    <div class="w-2 h-2 rounded-full" :class="threatData.otx ? 'bg-green-500' : 'bg-gray-400'"></div>
+                    <div class="w-2 h-2 rounded-full" :class="threatData.otx ? 'bg-success-500' : 'bg-gray-400'"></div>
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">OTX AlienVault</span>
                   </div>
                   <span v-if="threatData.otx" :class="[
                     'text-xs font-bold px-1.5 py-0.5 rounded',
                     (threatData.otx.pulse_count ?? 0) > 0
-                      ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-                      : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                      ? 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
+                      : 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
                   ]">
                     {{ threatData.otx.pulse_count ?? 0 }} pulses
                   </span>
@@ -260,7 +260,7 @@
                 <div v-if="threatData.otx" class="px-3 py-2 text-xs space-y-1">
                   <div class="flex justify-between">
                     <span class="text-gray-500 dark:text-gray-400">Threat Pulses</span>
-                    <span class="font-medium" :class="(threatData.otx.pulse_count ?? 0) > 0 ? 'text-red-600' : 'text-green-600'">
+                    <span class="font-medium" :class="(threatData.otx.pulse_count ?? 0) > 0 ? 'text-error-600' : 'text-success-600'">
                       {{ threatData.otx.pulse_count ?? 0 }}
                     </span>
                   </div>
@@ -278,7 +278,7 @@
                       <span
                         v-for="malware in threatData.otx.malware_families.slice(0, 5)"
                         :key="malware"
-                        class="px-1.5 py-0.5 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400 rounded text-xs"
+                        class="px-1.5 py-0.5 bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-400 rounded text-xs"
                       >
                         {{ malware }}
                       </span>
@@ -448,41 +448,41 @@ const getRiskIcon = (riskLevel: string) => {
 const getRiskHeaderClass = (riskLevel: string | undefined) => {
   switch (riskLevel) {
     case 'critical':
-      return 'bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800/30'
+      return 'bg-error-50 dark:bg-error-900/30 border-error-200 dark:border-error-800/30'
     case 'high':
-      return 'bg-orange-50 dark:bg-orange-900/30 border-orange-200 dark:border-orange-800/30'
+      return 'bg-warning-50 dark:bg-warning-900/30 border-warning-200 dark:border-warning-800/30'
     case 'medium':
-      return 'bg-yellow-50 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800/30'
+      return 'bg-warning-50 dark:bg-warning-900/30 border-warning-200 dark:border-warning-800/30'
     case 'low':
-      return 'bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800/30'
+      return 'bg-success-50 dark:bg-success-900/30 border-success-200 dark:border-success-800/30'
     default:
       return 'bg-gray-50 dark:bg-gray-900/50 border-gray-200 dark:border-gray-700'
   }
 }
 
 const getAbuseConfidenceClass = (score: number) => {
-  if (score >= 80) return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-  if (score >= 50) return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400'
-  if (score >= 25) return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-  return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+  if (score >= 80) return 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
+  if (score >= 50) return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
+  if (score >= 25) return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
+  return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
 }
 
 const getAbuseConfidenceTextClass = (score: number | undefined) => {
   const s = score ?? 0
-  if (s >= 80) return 'text-red-600 dark:text-red-400'
-  if (s >= 50) return 'text-orange-600 dark:text-orange-400'
-  if (s >= 25) return 'text-yellow-600 dark:text-yellow-400'
-  return 'text-green-600 dark:text-green-400'
+  if (s >= 80) return 'text-error-600 dark:text-error-400'
+  if (s >= 50) return 'text-warning-600 dark:text-warning-400'
+  if (s >= 25) return 'text-warning-600 dark:text-warning-400'
+  return 'text-success-600 dark:text-success-400'
 }
 
 const getGreyNoiseClassificationClass = (classification: string) => {
   switch (classification) {
     case 'malicious':
-      return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+      return 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
     case 'unknown':
-      return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
+      return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
     case 'benign':
-      return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+      return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
     default:
       return 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
   }

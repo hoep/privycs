@@ -42,7 +42,7 @@
                       class="flex items-start p-3 border rounded-lg cursor-pointer transition-all"
                       :class="[
                         selectedTier === tier.value
-                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                          ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
                           : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                       ]"
                     >
@@ -50,7 +50,7 @@
                         type="radio"
                         :value="tier.value"
                         v-model="selectedTier"
-                        class="mt-0.5 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                        class="mt-0.5 h-4 w-4 text-info-600 focus:ring-info-500 border-gray-300"
                       />
                       <div class="ml-3 flex-1">
                         <div class="text-sm font-medium text-gray-900 dark:text-white">
@@ -71,7 +71,7 @@
                       id="dry-run"
                       v-model="dryRun"
                       type="checkbox"
-                      class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-gray-300 rounded"
                     />
                   </div>
                   <div class="ml-3">
@@ -85,14 +85,14 @@
                 </div>
 
                 <!-- Warning Box -->
-                <div class="rounded-md bg-yellow-50 dark:bg-yellow-900/20 p-4">
+                <div class="rounded-md bg-warning-50 dark:bg-warning-900/20 p-4">
                   <div class="flex">
-                    <ExclamationTriangleIcon class="h-5 w-5 text-yellow-400" />
+                    <ExclamationTriangleIcon class="h-5 w-5 text-warning-400" />
                     <div class="ml-3">
-                      <h3 class="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                      <h3 class="text-sm font-medium text-warning-800 dark:text-warning-200">
                         Important
                       </h3>
-                      <div class="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
+                      <div class="mt-2 text-sm text-warning-700 dark:text-warning-300">
                         <ul class="list-disc list-inside space-y-1">
                           <li>Aggregation may take several minutes for large datasets</li>
                           <li>Only one aggregation per tier can run at a time</li>
@@ -104,24 +104,24 @@
                 </div>
 
                 <!-- Error Display -->
-                <div v-if="error" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                   <div class="flex">
-                    <ExclamationTriangleIcon class="h-5 w-5 text-red-400" />
+                    <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
                     <div class="ml-3">
-                      <p class="text-sm text-red-700 dark:text-red-400">{{ error }}</p>
+                      <p class="text-sm text-error-700 dark:text-error-400">{{ error }}</p>
                     </div>
                   </div>
                 </div>
 
                 <!-- Success Display -->
-                <div v-if="success" class="rounded-md bg-green-50 dark:bg-green-900/20 p-4">
+                <div v-if="success" class="rounded-md bg-success-50 dark:bg-success-900/20 p-4">
                   <div class="flex">
-                    <CheckCircleIcon class="h-5 w-5 text-green-400" />
+                    <CheckCircleIcon class="h-5 w-5 text-success-400" />
                     <div class="ml-3">
-                      <h3 class="text-sm font-medium text-green-800 dark:text-green-200">
+                      <h3 class="text-sm font-medium text-success-800 dark:text-success-200">
                         Aggregation Started
                       </h3>
-                      <div class="mt-2 text-sm text-green-700 dark:text-green-300">
+                      <div class="mt-2 text-sm text-success-700 dark:text-success-300">
                         <p>Job ID: {{ jobResult?.job_log?.id }}</p>
                         <p v-if="jobResult?.rows_processed">
                           Processed: {{ jobResult.rows_processed.toLocaleString() }} rows
@@ -140,7 +140,7 @@
                 <button
                   @click="$emit('close')"
                   type="button"
-                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                 >
                   {{ success ? 'Close' : 'Cancel' }}
                 </button>
@@ -148,7 +148,7 @@
                   v-if="!success"
                   @click="triggerAggregation"
                   :disabled="loading || !selectedTier"
-                  class="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-md hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span v-if="loading" class="flex items-center">
                     <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

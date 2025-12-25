@@ -4,14 +4,14 @@
       ref="chartRef"
       class="chart"
       :option="chartOption"
-      :theme="isDarkMode ? 'dark' : 'light'"
+      :theme="currentTheme"
       autoresize
     />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
@@ -25,6 +25,7 @@ import {
   MarkPointComponent
 } from 'echarts/components'
 import VChart from 'vue-echarts'
+import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
 use([
@@ -52,9 +53,8 @@ const props = defineProps({
 
 const chartRef = ref(null)
 
-// Dark mode detection
-const isDarkMode = ref(document.documentElement.classList.contains('dark'))
-let darkModeObserver = null
+// Use chart theme composable for theme support
+const { currentTheme, themeColors, isDarkMode } = useChartTheme()
 
 // Prepare chart data
 const chartData = computed(() => {
@@ -85,28 +85,17 @@ const minLatency = computed(() => {
   return Math.min(...latencies.value)
 })
 
-// Chart colors based on theme
+// Chart colors based on theme - using themeColors for consistency
 const getColors = () => {
-  if (isDarkMode.value) {
-    return {
-      latencyLine: '#60a5fa',  // blue-400
-      latencyArea: 'rgba(96, 165, 250, 0.1)',
-      packetLossLine: '#f87171',  // red-400
-      packetLossArea: 'rgba(248, 113, 113, 0.1)',
-      avgLine: '#34d399',  // green-400
-      text: '#e5e7eb',  // gray-200
-      grid: 'rgba(75, 85, 99, 0.3)'  // gray-600/30
-    }
-  } else {
-    return {
-      latencyLine: '#3b82f6',  // blue-600
-      latencyArea: 'rgba(59, 130, 246, 0.1)',
-      packetLossLine: '#ef4444',  // red-600
-      packetLossArea: 'rgba(239, 68, 68, 0.1)',
-      avgLine: '#10b981',  // green-600
-      text: '#1f2937',  // gray-900
-      grid: 'rgba(0, 0, 0, 0.1)'
-    }
+  const dark = isDarkMode.value
+  return {
+    latencyLine: themeColors.value[0],  // Primary theme color
+    latencyArea: themeColors.value[0] + '1A',  // 10% opacity
+    packetLossLine: themeColors.value[3],  // Fourth theme color for contrast
+    packetLossArea: themeColors.value[3] + '1A',  // 10% opacity
+    avgLine: themeColors.value[2],  // Third theme color
+    text: dark ? '#e5e7eb' : '#1f2937',
+    grid: dark ? 'rgba(75, 85, 99, 0.3)' : 'rgba(0, 0, 0, 0.1)'
   }
 }
 
@@ -352,28 +341,6 @@ const chartOption = computed(() => {
   }
 })
 
-// Watch for theme changes
-watch(isDarkMode, () => {
-  // Chart will automatically re-render with new theme
-})
-
-// Setup dark mode observer
-onMounted(() => {
-  darkModeObserver = new MutationObserver(() => {
-    isDarkMode.value = document.documentElement.classList.contains('dark')
-  })
-
-  darkModeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['class']
-  })
-})
-
-onUnmounted(() => {
-  if (darkModeObserver) {
-    darkModeObserver.disconnect()
-  }
-})
 </script>
 
 <style scoped>

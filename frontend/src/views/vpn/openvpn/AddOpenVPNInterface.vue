@@ -14,7 +14,7 @@
               </svg>
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -38,9 +38,9 @@
           <li v-for="(step, index) in steps" :key="step.name" :class="index !== steps.length - 1 ? 'pr-8 sm:pr-20' : ''" class="relative">
             <template v-if="currentStep > index + 1">
               <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                <div class="h-0.5 w-full bg-indigo-600"></div>
+                <div class="h-0.5 w-full bg-primary-600"></div>
               </div>
-              <span class="relative flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600">
+              <span class="relative flex h-8 w-8 items-center justify-center rounded-full bg-primary-600">
                 <CheckIcon class="h-5 w-5 text-white" />
               </span>
             </template>
@@ -48,8 +48,8 @@
               <div class="absolute inset-0 flex items-center" aria-hidden="true">
                 <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700"></div>
               </div>
-              <span class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-indigo-600 bg-white dark:bg-gray-900">
-                <span class="h-2.5 w-2.5 rounded-full bg-indigo-600"></span>
+              <span class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-white dark:bg-gray-900">
+                <span class="h-2.5 w-2.5 rounded-full bg-primary-600"></span>
               </span>
             </template>
             <template v-else>
@@ -60,7 +60,7 @@
                 <span class="h-2.5 w-2.5 rounded-full bg-transparent"></span>
               </span>
             </template>
-            <span class="absolute top-10 left-1/2 transform -translate-x-1/2 w-max text-xs font-medium" :class="currentStep >= index + 1 ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'">
+            <span class="absolute top-10 left-1/2 transform -translate-x-1/2 w-max text-xs font-medium" :class="currentStep >= index + 1 ? 'text-primary-600 dark:text-primary-400' : 'text-gray-500 dark:text-gray-400'">
               {{ step.name }}
             </span>
           </li>
@@ -91,8 +91,8 @@
                 :class="[
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_role === role.id
-                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20'
-                    : 'border-gray-300 dark:border-gray-600 hover:border-indigo-400 dark:hover:border-indigo-500'
+                    ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
+                    : 'border-gray-300 dark:border-gray-600 hover:border-primary-400 dark:hover:border-primary-500'
                 ]"
               >
                 <div class="flex items-start space-x-4">
@@ -120,8 +120,8 @@
                 :class="[
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_mode === mode.id
-                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20'
-                    : 'border-gray-300 dark:border-gray-600 hover:border-indigo-400 dark:hover:border-indigo-500'
+                    ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
+                    : 'border-gray-300 dark:border-gray-600 hover:border-primary-400 dark:hover:border-primary-500'
                 ]"
               >
                 <h3 class="font-semibold text-gray-900 dark:text-white">{{ mode.name }}</h3>
@@ -131,12 +131,12 @@
           </div>
 
           <!-- Role + Mode Combination Info -->
-          <div v-if="formData.interface_role && formData.interface_mode" class="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-4">
+          <div v-if="formData.interface_role && formData.interface_mode" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
             <div class="flex items-start space-x-3">
-              <InformationCircleIcon class="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5" />
+              <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mt-0.5" />
               <div class="flex-1">
-                <h4 class="text-sm font-medium text-blue-900 dark:text-blue-300">Configuration: {{ getRoleModeLabel }}</h4>
-                <p class="text-sm text-blue-700 dark:text-blue-400 mt-1">{{ getRoleModeDescription }}</p>
+                <h4 class="text-sm font-medium text-info-900 dark:text-info-300">Configuration: {{ getRoleModeLabel }}</h4>
+                <p class="text-sm text-info-700 dark:text-info-400 mt-1">{{ getRoleModeDescription }}</p>
               </div>
             </div>
           </div>
@@ -153,7 +153,7 @@
             <!-- Agent Selection -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Target Agent <span class="text-red-500">*</span>
+                Target Agent <span class="text-error-500">*</span>
               </label>
               <Menu as="div" class="relative">
                 <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600">
@@ -179,7 +179,7 @@
                             'flex items-center px-4 py-2 text-sm w-full text-left'
                           ]"
                         >
-                          <span :class="[agent.status === 'connected' ? 'bg-green-500' : 'bg-gray-400', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
+                          <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-gray-400', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
                           {{ agent.name }}
                         </button>
                       </MenuItem>
@@ -187,20 +187,20 @@
                   </MenuItems>
                 </transition>
               </Menu>
-              <p v-if="!formData.agent_id" class="mt-1 text-xs text-red-600 dark:text-red-400">Agent selection required</p>
+              <p v-if="!formData.agent_id" class="mt-1 text-xs text-error-600 dark:text-error-400">Agent selection required</p>
             </div>
 
             <!-- Interface Name -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Interface Name <span class="text-red-500">*</span>
+                Interface Name <span class="text-error-500">*</span>
               </label>
               <input
                 v-model="formData.interface_name"
                 type="text"
                 required
                 placeholder="ovpn0"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">OpenVPN interface name (e.g., ovpn0, ovpn1)</p>
             </div>
@@ -208,7 +208,7 @@
             <!-- Port -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Listen Port <span class="text-red-500">*</span>
+                Listen Port <span class="text-error-500">*</span>
               </label>
               <input
                 v-model.number="formData.port"
@@ -217,7 +217,7 @@
                 max="65535"
                 required
                 placeholder="1194"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Default: 1194 (UDP) or 443 (TCP)</p>
             </div>
@@ -227,7 +227,7 @@
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Protocol</label>
               <select
                 v-model="formData.protocol"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
               >
                 <option value="udp">UDP (Recommended)</option>
                 <option value="tcp">TCP</option>
@@ -237,7 +237,7 @@
             <!-- Server Network with Interface IP -->
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Interface IP / Server Network <span class="text-red-500">*</span>
+                Interface IP / Server Network <span class="text-error-500">*</span>
               </label>
               <input
                 v-model="formData.server_network"
@@ -246,18 +246,18 @@
                 required
                 placeholder="10.8.0.254/24"
                 :class="[
-                  'w-full rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 font-mono',
-                  serverNetworkError ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-600'
+                  'w-full rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono',
+                  serverNetworkError ? 'border-error-500 focus:border-error-500 focus:ring-error-500' : 'border-gray-300 dark:border-gray-600'
                 ]"
               />
-              <p v-if="serverNetworkError" class="mt-1 text-xs text-red-500">{{ serverNetworkError }}</p>
-              <div v-else-if="networkInfo" class="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <p v-if="serverNetworkError" class="mt-1 text-xs text-error-500">{{ serverNetworkError }}</p>
+              <div v-else-if="networkInfo" class="mt-2 p-3 bg-info-50 dark:bg-info-900/20 rounded-lg border border-info-200 dark:border-info-800">
                 <div class="flex items-start space-x-2">
-                  <InformationCircleIcon class="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
-                  <div class="text-xs text-blue-700 dark:text-blue-300 space-y-1">
-                    <p><span class="font-medium">Interface IP:</span> <code class="bg-blue-100 dark:bg-blue-800 px-1 rounded">{{ networkInfo.interfaceIP }}</code></p>
-                    <p><span class="font-medium">Network:</span> <code class="bg-blue-100 dark:bg-blue-800 px-1 rounded">{{ networkInfo.network }}</code></p>
-                    <p><span class="font-medium">Client IP Range:</span> <code class="bg-blue-100 dark:bg-blue-800 px-1 rounded">{{ networkInfo.clientRange }}</code></p>
+                  <InformationCircleIcon class="h-4 w-4 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" />
+                  <div class="text-xs text-info-700 dark:text-info-300 space-y-1">
+                    <p><span class="font-medium">Interface IP:</span> <code class="bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.interfaceIP }}</code></p>
+                    <p><span class="font-medium">Network:</span> <code class="bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.network }}</code></p>
+                    <p><span class="font-medium">Client IP Range:</span> <code class="bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.clientRange }}</code></p>
                     <p><span class="font-medium">Available IPs:</span> {{ networkInfo.availableCount }}</p>
                   </div>
                 </div>
@@ -279,17 +279,17 @@
                 type="text"
                 placeholder="fd00:vpn::1/64"
                 :class="[
-                  'w-full rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 font-mono',
-                  serverNetworkIPv6Error ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-600'
+                  'w-full rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono',
+                  serverNetworkIPv6Error ? 'border-error-500 focus:border-error-500 focus:ring-error-500' : 'border-gray-300 dark:border-gray-600'
                 ]"
               />
-              <p v-if="serverNetworkIPv6Error" class="mt-1 text-xs text-red-500">{{ serverNetworkIPv6Error }}</p>
-              <div v-else-if="networkInfoIPv6" class="mt-2 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+              <p v-if="serverNetworkIPv6Error" class="mt-1 text-xs text-error-500">{{ serverNetworkIPv6Error }}</p>
+              <div v-else-if="networkInfoIPv6" class="mt-2 p-3 bg-secondary-50 dark:bg-secondary-900/20 rounded-lg border border-secondary-200 dark:border-secondary-800">
                 <div class="flex items-start space-x-2">
-                  <InformationCircleIcon class="h-4 w-4 text-purple-600 dark:text-purple-400 mt-0.5 flex-shrink-0" />
-                  <div class="text-xs text-purple-700 dark:text-purple-300 space-y-1">
-                    <p><span class="font-medium">Interface IPv6:</span> <code class="bg-purple-100 dark:bg-purple-800 px-1 rounded">{{ networkInfoIPv6.interfaceIP }}</code></p>
-                    <p><span class="font-medium">Network:</span> <code class="bg-purple-100 dark:bg-purple-800 px-1 rounded">{{ networkInfoIPv6.network }}</code></p>
+                  <InformationCircleIcon class="h-4 w-4 text-secondary-600 dark:text-secondary-400 mt-0.5 flex-shrink-0" />
+                  <div class="text-xs text-secondary-700 dark:text-secondary-300 space-y-1">
+                    <p><span class="font-medium">Interface IPv6:</span> <code class="bg-secondary-100 dark:bg-secondary-800 px-1 rounded">{{ networkInfoIPv6.interfaceIP }}</code></p>
+                    <p><span class="font-medium">Network:</span> <code class="bg-secondary-100 dark:bg-secondary-800 px-1 rounded">{{ networkInfoIPv6.network }}</code></p>
                   </div>
                 </div>
               </div>
@@ -305,7 +305,7 @@
                 v-model="formData.dns_servers"
                 type="text"
                 placeholder="1.1.1.1, 8.8.8.8"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Comma-separated DNS server IPs to push to clients</p>
             </div>
@@ -317,7 +317,7 @@
                 v-model="formData.push_routes"
                 type="text"
                 placeholder="192.168.1.0/24, 10.0.0.0/8"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Comma-separated routes to push to clients</p>
             </div>
@@ -397,7 +397,7 @@
               type="button"
               @click="nextStep"
               :disabled="!canProceed"
-              class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Next
             </button>
@@ -406,7 +406,7 @@
               type="button"
               @click="createInterface"
               :disabled="creating"
-              class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-500 disabled:opacity-50"
+              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50"
             >
               {{ creating ? 'Creating...' : 'Create Interface' }}
             </button>
@@ -613,32 +613,32 @@ const roles = [
     name: 'VPN Server',
     description: 'Standard OpenVPN server for remote client access',
     icon: ServerIcon,
-    iconBg: 'bg-indigo-100 dark:bg-indigo-900/30',
-    iconColor: 'text-indigo-600 dark:text-indigo-400'
+    iconBg: 'bg-primary-100 dark:bg-primary-900/30',
+    iconColor: 'text-primary-600 dark:text-primary-400'
   },
   {
     id: 'routing',
     name: 'Site-to-Site',
     description: 'Connect remote networks and offices with transparent routing',
     icon: ShareIcon,
-    iconBg: 'bg-blue-100 dark:bg-blue-900/30',
-    iconColor: 'text-blue-600 dark:text-blue-400'
+    iconBg: 'bg-info-100 dark:bg-info-900/30',
+    iconColor: 'text-info-600 dark:text-info-400'
   },
   {
     id: 'overlay_providers',
     name: 'Overlay Providers',
     description: 'Interface for external VPN provider connections (Mullvad, NordVPN, etc.). Outgoing connections only.',
     icon: CloudIcon,
-    iconBg: 'bg-purple-100 dark:bg-purple-900/30',
-    iconColor: 'text-purple-600 dark:text-purple-400'
+    iconBg: 'bg-secondary-100 dark:bg-secondary-900/30',
+    iconColor: 'text-secondary-600 dark:text-secondary-400'
   },
   {
     id: 'overlay_clients',
     name: 'Overlay Clients',
     description: 'Server for clients that route through external VPN providers. Link to provider interface.',
     icon: CloudIcon,
-    iconBg: 'bg-orange-100 dark:bg-orange-900/30',
-    iconColor: 'text-orange-600 dark:text-orange-400'
+    iconBg: 'bg-warning-100 dark:bg-warning-900/30',
+    iconColor: 'text-warning-600 dark:text-warning-400'
   }
 ]
 
