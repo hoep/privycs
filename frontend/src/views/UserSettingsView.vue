@@ -968,6 +968,19 @@
                           <CheckIcon class="w-3 h-3 text-white" />
                         </div>
 
+                        <!-- Edit Button for User Themes -->
+                        <button
+                          v-if="theme.isUserCreated"
+                          type="button"
+                          @click.stop="handleEditUITheme(theme)"
+                          class="absolute -top-1.5 left-4 w-5 h-5 bg-info-500 hover:bg-info-600 rounded-full flex items-center justify-center shadow-sm transition-colors"
+                          title="Edit theme"
+                        >
+                          <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                          </svg>
+                        </button>
+
                         <!-- Delete Button for User Themes -->
                         <button
                           v-if="theme.isUserCreated"
@@ -1036,6 +1049,19 @@
                         >
                           <CheckIcon class="w-3 h-3 text-white" />
                         </div>
+
+                        <!-- Edit Button for User Themes -->
+                        <button
+                          v-if="theme.isUserCreated"
+                          type="button"
+                          @click.stop="handleEditUITheme(theme)"
+                          class="absolute -top-1.5 left-4 w-5 h-5 bg-info-500 hover:bg-info-600 rounded-full flex items-center justify-center shadow-sm transition-colors"
+                          title="Edit theme"
+                        >
+                          <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                          </svg>
+                        </button>
 
                         <!-- Delete Button for User Themes -->
                         <button
@@ -1722,6 +1748,253 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Delete UI Theme Confirmation Modal -->
+    <TransitionRoot as="template" :show="showDeleteUIThemeModal">
+      <Dialog class="relative z-50" @close="showDeleteUIThemeModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/60 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6 bg-surface border border-border">
+                <div class="sm:flex sm:items-start">
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-danger-100 dark:bg-danger-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-danger-600 dark:text-danger-400" aria-hidden="true" />
+                  </div>
+                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                    <DialogTitle as="h3" class="text-base font-semibold text-text">
+                      Delete Theme
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-text-secondary">
+                        Are you sure you want to delete the theme "<span class="font-medium text-text">{{ themeToDelete?.name }}</span>"? This action cannot be undone.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
+                  <button
+                    type="button"
+                    class="inline-flex w-full justify-center rounded-lg bg-danger-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-danger-500 sm:w-auto transition-colors"
+                    @click="confirmDeleteUITheme"
+                  >
+                    Delete
+                  </button>
+                  <button
+                    type="button"
+                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:mt-0 sm:w-auto transition-colors"
+                    @click="showDeleteUIThemeModal = false"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- Edit UI Theme Modal -->
+    <TransitionRoot as="template" :show="showEditUIThemeModal">
+      <Dialog class="relative z-50" @close="showEditUIThemeModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/60 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 bg-surface border border-border">
+                <div>
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/30">
+                    <SwatchIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
+                  </div>
+                  <div class="mt-3 text-center sm:mt-5">
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                      Edit Theme
+                    </DialogTitle>
+                    <p class="mt-2 text-sm text-text-tertiary">
+                      Modify your custom theme colors
+                    </p>
+                  </div>
+
+                  <div class="mt-6 space-y-4">
+                    <!-- Theme Name -->
+                    <div>
+                      <label for="edit-ui-theme-name" class="block text-sm font-medium text-text-secondary mb-1">
+                        Theme Name
+                      </label>
+                      <input
+                        type="text"
+                        id="edit-ui-theme-name"
+                        v-model="editUIThemeName"
+                        placeholder="My Custom Theme"
+                        class="block w-full rounded-md bg-surface-secondary px-3 py-2 text-sm text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                      />
+                    </div>
+
+                    <!-- Theme Mode (Read-only) -->
+                    <div>
+                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                        Theme Mode
+                      </label>
+                      <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-secondary border border-border">
+                        <MoonIcon v-if="editUIThemeMode === 'dark'" class="w-4 h-4 text-text-secondary" />
+                        <SunIcon v-else class="w-4 h-4 text-text-secondary" />
+                        <span class="text-sm text-text-secondary">{{ editUIThemeMode === 'dark' ? 'Dark' : 'Light' }}</span>
+                        <span class="text-xs text-text-tertiary ml-auto">(cannot be changed)</span>
+                      </div>
+                    </div>
+
+                    <!-- Color Pickers -->
+                    <div>
+                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                        Colors
+                      </label>
+                      <div class="grid grid-cols-3 gap-3">
+                        <div>
+                          <label class="block text-xs text-text-tertiary mb-1">Sidebar</label>
+                          <input
+                            type="color"
+                            v-model="editUIThemeColors.sidebar"
+                            class="w-full h-8 rounded border border-border cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-xs text-text-tertiary mb-1">Content</label>
+                          <input
+                            type="color"
+                            v-model="editUIThemeColors.content"
+                            class="w-full h-8 rounded border border-border cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-xs text-text-tertiary mb-1">Header</label>
+                          <input
+                            type="color"
+                            v-model="editUIThemeColors.header"
+                            class="w-full h-8 rounded border border-border cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-xs text-text-tertiary mb-1">Card</label>
+                          <input
+                            type="color"
+                            v-model="editUIThemeColors.card"
+                            class="w-full h-8 rounded border border-border cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-xs text-text-tertiary mb-1">Stat Card</label>
+                          <input
+                            type="color"
+                            v-model="editUIThemeColors.statCard"
+                            class="w-full h-8 rounded border border-border cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-xs text-text-tertiary mb-1">Subcard</label>
+                          <input
+                            type="color"
+                            v-model="editUIThemeColors.subcard"
+                            class="w-full h-8 rounded border border-border cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Preview -->
+                    <div>
+                      <label class="block text-sm font-medium text-text-secondary mb-2">
+                        Preview
+                      </label>
+                      <div
+                        class="w-full h-20 rounded-lg overflow-hidden flex border border-border"
+                        :style="{ backgroundColor: editUIThemeColors.content }"
+                      >
+                        <div
+                          class="w-1/4 h-full"
+                          :style="{ backgroundColor: editUIThemeColors.sidebar }"
+                        ></div>
+                        <div class="flex-1 p-2">
+                          <div
+                            class="w-full h-4 rounded-sm mb-2"
+                            :style="{ backgroundColor: editUIThemeColors.header }"
+                          ></div>
+                          <div class="flex gap-2">
+                            <div
+                              class="flex-1 h-8 rounded-sm"
+                              :style="{ backgroundColor: editUIThemeColors.card }"
+                            ></div>
+                            <div
+                              class="w-1/3 h-8 rounded-sm"
+                              :style="{ backgroundColor: editUIThemeColors.statCard }"
+                            ></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+                  <button
+                    type="button"
+                    class="inline-flex w-full justify-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 sm:col-start-2 transition-colors"
+                    @click="confirmEditUITheme"
+                  >
+                    Save Changes
+                  </button>
+                  <button
+                    type="button"
+                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:col-start-1 sm:mt-0 transition-colors"
+                    @click="showEditUIThemeModal = false"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
@@ -1782,6 +2055,7 @@ const {
   setDarkTheme,
   setLightTheme,
   createUITheme,
+  updateUITheme,
   deleteUITheme,
   isUserUITheme,
   UI_THEMES
@@ -1799,6 +2073,24 @@ const newUIThemeColors = ref({
   header: '#1f2937',
   card: '#1f2937',
   cardHover: '#374151',
+  statCard: '#374151',
+  subcard: '#111827'
+})
+
+// UI Theme deletion state
+const showDeleteUIThemeModal = ref(false)
+const themeToDelete = ref<{ id: string; name: string } | null>(null)
+
+// UI Theme editing state
+const showEditUIThemeModal = ref(false)
+const editUIThemeId = ref('')
+const editUIThemeName = ref('')
+const editUIThemeMode = ref('dark')
+const editUIThemeColors = ref({
+  sidebar: '#1f2937',
+  content: '#111827',
+  header: '#1f2937',
+  card: '#1f2937',
   statCard: '#374151',
   subcard: '#111827'
 })
@@ -1868,15 +2160,61 @@ function handleCreateUITheme() {
   })
 }
 
-function handleDeleteUITheme(themeId, themeName) {
-  if (confirm(`Are you sure you want to delete the theme "${themeName}"?`)) {
-    deleteUITheme(themeId)
+function handleDeleteUITheme(themeId: string, themeName: string) {
+  themeToDelete.value = { id: themeId, name: themeName }
+  showDeleteUIThemeModal.value = true
+}
+
+function confirmDeleteUITheme() {
+  if (themeToDelete.value) {
+    const themeName = themeToDelete.value.name
+    deleteUITheme(themeToDelete.value.id)
+    showDeleteUIThemeModal.value = false
+    themeToDelete.value = null
     addToast({
       type: 'success',
       title: 'Theme Deleted',
       message: `UI theme "${themeName}" has been deleted.`
     })
   }
+}
+
+function handleEditUITheme(theme: any) {
+  editUIThemeId.value = theme.id
+  editUIThemeName.value = theme.name
+  editUIThemeMode.value = theme.mode
+  editUIThemeColors.value = {
+    sidebar: theme.colors.sidebar || '#1f2937',
+    content: theme.colors.content || '#111827',
+    header: theme.colors.header || '#1f2937',
+    card: theme.colors.card || '#1f2937',
+    statCard: theme.colors.statCard || '#374151',
+    subcard: theme.colors.subcard || '#111827'
+  }
+  showEditUIThemeModal.value = true
+}
+
+function confirmEditUITheme() {
+  if (!editUIThemeName.value.trim()) {
+    addToast({
+      type: 'error',
+      title: 'Error',
+      message: 'Please enter a theme name'
+    })
+    return
+  }
+
+  updateUITheme(editUIThemeId.value, {
+    name: editUIThemeName.value.trim(),
+    colors: editUIThemeColors.value
+  })
+
+  showEditUIThemeModal.value = false
+  addToast({
+    type: 'success',
+    title: 'Theme Updated',
+    message: `UI theme "${editUIThemeName.value}" has been updated.`
+  })
 }
 
 const user = authStore.user

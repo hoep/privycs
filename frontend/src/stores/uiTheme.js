@@ -23,9 +23,9 @@ export const UI_THEMES = {
   // ============================================================================
   'tailwind-dark': {
     id: 'tailwind-dark',
-    name: 'Tailwind Dark',
+    name: 'Privycs Dark',
     mode: 'dark',
-    description: 'Original Tailwind gray color scheme',
+    description: 'Default dark theme with balanced gray tones',
     colors: {
       sidebar: '#1f2937',      // gray-800
       sidebarHover: '#374151', // gray-700
@@ -313,9 +313,9 @@ export const UI_THEMES = {
   // ============================================================================
   'tailwind-light': {
     id: 'tailwind-light',
-    name: 'Tailwind Light',
+    name: 'Privycs Light',
     mode: 'light',
-    description: 'Original Tailwind gray color scheme',
+    description: 'Default light theme with clean white tones',
     colors: {
       sidebar: '#f3f4f6',      // gray-100
       sidebarHover: '#e5e7eb', // gray-200
