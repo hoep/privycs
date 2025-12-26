@@ -1081,6 +1081,98 @@
 
                 </div>
 
+                <!-- Typography Section -->
+                <div class="mt-8 pt-8 border-t border-border">
+                  <h3 class="text-base font-semibold text-text mb-4">Typography</h3>
+
+                  <!-- Sans-Serif Font Selection -->
+                  <div class="mb-6">
+                    <label class="block text-sm font-medium text-text-secondary mb-3">
+                      Interface Font (Sans-Serif)
+                    </label>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                      <button
+                        v-for="font in FONT_OPTIONS.sans"
+                        :key="font.id"
+                        type="button"
+                        @click="setFontSans(font.id)"
+                        class="group relative p-3 rounded-lg border-2 transition-all duration-200 text-left"
+                        :class="[
+                          font.id === fontSansId
+                            ? 'border-primary-500 dark:border-primary-400 ring-2 ring-primary-500/20'
+                            : 'border-border hover:border-border-hover'
+                        ]"
+                      >
+                        <p
+                          class="text-sm font-medium text-text truncate"
+                          :style="{ fontFamily: font.value }"
+                        >
+                          {{ font.name }}
+                        </p>
+                        <p class="text-xs text-text-tertiary mt-1 truncate">
+                          {{ font.description }}
+                        </p>
+                        <!-- Active Indicator -->
+                        <div
+                          v-if="font.id === fontSansId"
+                          class="absolute -top-1.5 -right-1.5 w-5 h-5 bg-primary-500 rounded-full flex items-center justify-center shadow-sm"
+                        >
+                          <CheckIcon class="w-3 h-3 text-white" />
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Monospace Font Selection -->
+                  <div>
+                    <label class="block text-sm font-medium text-text-secondary mb-3">
+                      Code Font (Monospace)
+                    </label>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                      <button
+                        v-for="font in FONT_OPTIONS.mono"
+                        :key="font.id"
+                        type="button"
+                        @click="setFontMono(font.id)"
+                        class="group relative p-3 rounded-lg border-2 transition-all duration-200 text-left"
+                        :class="[
+                          font.id === fontMonoId
+                            ? 'border-primary-500 dark:border-primary-400 ring-2 ring-primary-500/20'
+                            : 'border-border hover:border-border-hover'
+                        ]"
+                      >
+                        <p
+                          class="text-sm font-medium text-text truncate"
+                          :style="{ fontFamily: font.value }"
+                        >
+                          {{ font.name }}
+                        </p>
+                        <p class="text-xs text-text-tertiary mt-1 truncate">
+                          {{ font.description }}
+                        </p>
+                        <!-- Active Indicator -->
+                        <div
+                          v-if="font.id === fontMonoId"
+                          class="absolute -top-1.5 -right-1.5 w-5 h-5 bg-primary-500 rounded-full flex items-center justify-center shadow-sm"
+                        >
+                          <CheckIcon class="w-3 h-3 text-white" />
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Reset Fonts Button -->
+                  <div class="mt-4 flex justify-end">
+                    <button
+                      type="button"
+                      @click="handleResetFonts"
+                      class="text-sm text-text-tertiary hover:text-text-secondary transition-colors"
+                    >
+                      Reset to default fonts
+                    </button>
+                  </div>
+                </div>
+
               </div>
           </form>
         </div>
@@ -2058,7 +2150,14 @@ const {
   updateUITheme,
   deleteUITheme,
   isUserUITheme,
-  UI_THEMES
+  UI_THEMES,
+  // Font management
+  fontSansId,
+  fontMonoId,
+  setFontSans,
+  setFontMono,
+  resetFonts,
+  FONT_OPTIONS
 } = useUITheme()
 
 // UI Theme creation state
@@ -2214,6 +2313,15 @@ function confirmEditUITheme() {
     type: 'success',
     title: 'Theme Updated',
     message: `UI theme "${editUIThemeName.value}" has been updated.`
+  })
+}
+
+function handleResetFonts() {
+  resetFonts()
+  addToast({
+    type: 'success',
+    title: 'Fonts Reset',
+    message: 'Fonts have been reset to defaults (Inter & Fira Code).'
   })
 }
 

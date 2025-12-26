@@ -127,6 +127,22 @@
     border: 1px solid var(--ui-border-light, #e5e7eb);
   }
 
+  /* Dark mode: Use color-mix to automatically lighten the card color for better visibility */
+  /* This creates a consistent, visible subcard without hardcoding each theme */
+  @supports (background-color: color-mix(in srgb, white, white)) {
+    .dark .subcard {
+      /* Mix card color with 12% white for a subtle but visible lift */
+      background-color: color-mix(in srgb, var(--ui-card, #1f2937) 88%, white 12%);
+    }
+  }
+
+  /* Fallback for browsers without color-mix: use stat-card color as subcard */
+  @supports not (background-color: color-mix(in srgb, white, white)) {
+    .dark .subcard {
+      background-color: var(--ui-stat-card, var(--ui-card, #374151));
+    }
+  }
+
   /* Subcard hover effect: brightness adjustment (works with any color) */
   .dark .subcard:hover {
     filter: brightness(1.1);

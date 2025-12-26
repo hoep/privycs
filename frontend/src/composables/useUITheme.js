@@ -26,7 +26,11 @@ export function useUITheme() {
     darkThemeId,
     lightThemeId,
     darkThemes,
-    lightThemes
+    lightThemes,
+    fontSansId,
+    fontMonoId,
+    fontSansValue,
+    fontMonoValue
   } = storeToRefs(store)
 
   // Setup on mount
@@ -69,6 +73,15 @@ export function useUITheme() {
     isUserUITheme: store.isUserUITheme,
     getUserUIThemes: store.getUserUIThemes,
 
+    // Font management
+    fontSansId,
+    fontMonoId,
+    fontSansValue,
+    fontMonoValue,
+    setFontSans: store.setFontSans,
+    setFontMono: store.setFontMono,
+    resetFonts: store.resetFonts,
+
     // Helpers
     getThemesByMode: store.getThemesByMode,
 
@@ -76,7 +89,8 @@ export function useUITheme() {
     syncFromServer: store.syncFromServer,
 
     // Constants
-    UI_THEMES: store.UI_THEMES
+    UI_THEMES: store.UI_THEMES,
+    FONT_OPTIONS: store.FONT_OPTIONS
   }
 }
 

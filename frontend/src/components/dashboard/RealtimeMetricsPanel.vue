@@ -93,8 +93,8 @@
               <div v-else class="flex items-center justify-center h-[150px] subcard rounded-t-lg">
                 <div class="w-8 h-8 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
               </div>
-              <!-- Used/Total Display -->
-              <div class="subcard rounded-b-lg px-3 py-2 text-center border-t border-border">
+              <!-- Used/Total Display - increased padding for better spacing -->
+              <div class="subcard rounded-b-lg px-4 py-4 mt-3 text-center border-t border-border">
                 <div class="flex items-center justify-center space-x-2">
                   <ServerIcon class="w-4 h-4 text-success-500" />
                   <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">{{ diskUsedFormatted }} / {{ diskTotalFormatted }}</span>

@@ -35,7 +35,7 @@ export const UI_THEMES = {
       card: '#1f2937',          // gray-800
       cardHover: '#374151',     // gray-700
       statCard: '#374151',      // gray-700
-      subcard: '#111827',       // gray-900
+      subcard: '#111827',       // gray-900 (CSS handles visibility via color-mix)
       modal: '#1f2937',         // gray-800
       modalOverlay: 'rgba(0, 0, 0, 0.75)',
       input: '#374151',         // gray-700
@@ -604,6 +604,34 @@ const STORAGE_KEY_LIGHT = 'privycs-ui-theme-light'
 const CUSTOM_COLORS_KEY = 'privycs-ui-custom-colors'
 const USER_UI_THEMES_KEY = 'privycs-user-ui-themes'
 const ACTIVE_MODE_KEY = 'privycs-ui-mode'
+const FONT_SANS_KEY = 'privycs-font-sans'
+const FONT_MONO_KEY = 'privycs-font-mono'
+
+// Available font families
+export const FONT_OPTIONS = {
+  sans: [
+    { id: 'inter', name: 'Inter', value: "'Inter', system-ui, sans-serif", description: 'Modern, clean sans-serif (Default)' },
+    { id: 'system', name: 'System UI', value: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", description: 'Native system font' },
+    { id: 'roboto', name: 'Roboto', value: "'Roboto', 'Helvetica Neue', Arial, sans-serif", description: 'Google Material Design font' },
+    { id: 'opensans', name: 'Open Sans', value: "'Open Sans', 'Helvetica Neue', Arial, sans-serif", description: 'Friendly and readable' },
+    { id: 'lato', name: 'Lato', value: "'Lato', 'Helvetica Neue', Arial, sans-serif", description: 'Elegant humanist font' },
+    { id: 'poppins', name: 'Poppins', value: "'Poppins', system-ui, sans-serif", description: 'Geometric sans-serif' },
+    { id: 'nunito', name: 'Nunito', value: "'Nunito', system-ui, sans-serif", description: 'Rounded sans-serif' },
+    { id: 'sourcesans', name: 'Source Sans Pro', value: "'Source Sans Pro', 'Helvetica Neue', sans-serif", description: 'Adobe open source font' },
+    { id: 'ubuntu', name: 'Ubuntu', value: "'Ubuntu', system-ui, sans-serif", description: 'Ubuntu Linux font' },
+    { id: 'montserrat', name: 'Montserrat', value: "'Montserrat', system-ui, sans-serif", description: 'Urban typography style' }
+  ],
+  mono: [
+    { id: 'firacode', name: 'Fira Code', value: "'Fira Code', 'Cascadia Code', Consolas, monospace", description: 'Ligatures support (Default)' },
+    { id: 'jetbrains', name: 'JetBrains Mono', value: "'JetBrains Mono', 'Fira Code', Consolas, monospace", description: 'Designed for developers' },
+    { id: 'cascadia', name: 'Cascadia Code', value: "'Cascadia Code', 'Fira Code', Consolas, monospace", description: 'Microsoft Terminal font' },
+    { id: 'sourcecodepro', name: 'Source Code Pro', value: "'Source Code Pro', Consolas, Monaco, monospace", description: 'Adobe monospace font' },
+    { id: 'robomono', name: 'Roboto Mono', value: "'Roboto Mono', 'Courier New', monospace", description: 'Google monospace font' },
+    { id: 'ubuntumono', name: 'Ubuntu Mono', value: "'Ubuntu Mono', 'Courier New', monospace", description: 'Ubuntu terminal font' },
+    { id: 'consolas', name: 'Consolas', value: "Consolas, 'Courier New', monospace", description: 'Windows developer font' },
+    { id: 'monaco', name: 'Monaco', value: "Monaco, 'Courier New', monospace", description: 'macOS developer font' }
+  ]
+}
 
 // Load user-created UI themes from localStorage
 function loadUserUIThemes() {
@@ -715,6 +743,23 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     // ignore
   }
 
+  // Font selections
+  const savedFontSans = localStorage.getItem(FONT_SANS_KEY)
+  const savedFontMono = localStorage.getItem(FONT_MONO_KEY)
+  const fontSansId = ref(savedFontSans || 'inter')
+  const fontMonoId = ref(savedFontMono || 'firacode')
+
+  // Get font value by ID
+  function getFontValue(type, id) {
+    const options = FONT_OPTIONS[type]
+    const font = options?.find(f => f.id === id)
+    return font?.value || options?.[0]?.value
+  }
+
+  // Computed font values
+  const fontSansValue = computed(() => getFontValue('sans', fontSansId.value))
+  const fontMonoValue = computed(() => getFontValue('mono', fontMonoId.value))
+
   // Active theme object
   const activeTheme = computed(() => UI_THEMES[activeThemeId.value] || UI_THEMES['tailwind-dark'])
 
@@ -813,6 +858,10 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
       root.style.setProperty('--color-text-inverse', '255 255 255') // white
     }
 
+    // Apply font families
+    root.style.setProperty('--font-sans', fontSansValue.value)
+    root.style.setProperty('--font-mono', fontMonoValue.value)
+
     console.log('[UITheme] Applied UI colors:', activeThemeId.value, 'mode:', mode)
   }
 
@@ -904,6 +953,37 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
 
     const userThemes = getUserUIThemesObject()
     saveUIThemeToServer(darkThemeId.value, lightThemeId.value, activeMode.value, {}, userThemes)
+  }
+
+  // Set sans-serif font
+  function setFontSans(fontId) {
+    const font = FONT_OPTIONS.sans.find(f => f.id === fontId)
+    if (font) {
+      fontSansId.value = fontId
+      localStorage.setItem(FONT_SANS_KEY, fontId)
+      applyUIColors()
+      console.log('[UITheme] Set sans font:', fontId)
+    }
+  }
+
+  // Set monospace font
+  function setFontMono(fontId) {
+    const font = FONT_OPTIONS.mono.find(f => f.id === fontId)
+    if (font) {
+      fontMonoId.value = fontId
+      localStorage.setItem(FONT_MONO_KEY, fontId)
+      applyUIColors()
+      console.log('[UITheme] Set mono font:', fontId)
+    }
+  }
+
+  // Reset fonts to defaults
+  function resetFonts() {
+    fontSansId.value = 'inter'
+    fontMonoId.value = 'firacode'
+    localStorage.removeItem(FONT_SANS_KEY)
+    localStorage.removeItem(FONT_MONO_KEY)
+    applyUIColors()
   }
 
   // Get user UI themes object for server sync
@@ -1122,6 +1202,15 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     isUserUITheme,
     getUserUIThemes,
 
+    // Font management
+    fontSansId,
+    fontMonoId,
+    fontSansValue,
+    fontMonoValue,
+    setFontSans,
+    setFontMono,
+    resetFonts,
+
     // Helpers
     getThemesByMode,
 
@@ -1129,6 +1218,7 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     syncFromServer,
 
     // Constants
-    UI_THEMES
+    UI_THEMES,
+    FONT_OPTIONS
   }
 })
