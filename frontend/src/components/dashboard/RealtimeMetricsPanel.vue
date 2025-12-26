@@ -1,49 +1,13 @@
 <template>
-  <div class="card overflow-hidden">
-    <!-- Connection Status Header -->
-    <div class="flex items-center justify-between p-6 border-b border-border">
-      <div class="flex items-center space-x-3">
-        <div class="flex items-center space-x-2">
-          <div class="p-2 bg-info-600 rounded-lg">
-            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
-            </svg>
-          </div>
-          <h3 class="text-xl font-semibold text-gray-900 dark:text-gray-100">Real-time System Metrics</h3>
-        </div>
-        <div :class="connectionStatusClass" class="flex items-center space-x-2 px-3 py-1 rounded-full">
-          <div :class="statusIndicatorClass" class="w-2 h-2 rounded-full"></div>
-          <span class="text-xs font-medium">{{ connectionStatusText }}</span>
-        </div>
-      </div>
-      <div class="flex items-center space-x-3">
-        <button
-          v-if="!isConnected"
-          @click="connect"
-          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-info-600 hover:bg-info-700 transition-all duration-200"
-        >
-          Connect
-        </button>
-        <button
-          v-else
-          @click="disconnect"
-          class="inline-flex items-center px-4 py-2 border border-border text-sm font-medium rounded-lg text-gray-700 dark:text-gray-300 card hover:bg-surface-tertiary transition-all duration-200"
-        >
-          Disconnect
-        </button>
-        <div v-if="lastUpdate" class="text-xs text-gray-500 dark:text-gray-400 subcard px-2 py-1 rounded min-w-[65px] text-center">
-          {{ timeAgo(lastUpdate) }}
-        </div>
-      </div>
-    </div>
-
+  <div>
     <!-- Metrics Content -->
-    <div v-if="hasMetrics" class="p-6 space-y-8">
+    <div v-if="hasMetrics" class="space-y-8">
 
-      <!-- Enhanced Key Metrics Grid -->
+      <!-- Enhanced Key Metrics Grid - styled like dashboard stat cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <!-- CPU & Memory Usage Combined -->
-        <div class="group stat-card rounded-2xl shadow-sm border border-border p-6 hover:shadow-md transition-all duration-300">
+        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
+          <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-info-600 rounded-xl">
@@ -102,10 +66,12 @@
               </div>
             </div>
           </div>
+          </div>
         </div>
 
         <!-- Harddisk Usage -->
-        <div class="group stat-card rounded-2xl shadow-sm border border-border p-6 hover:shadow-md transition-all duration-300">
+        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
+          <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-success-600 rounded-xl">
@@ -136,10 +102,12 @@
               </div>
             </div>
           </div>
+          </div>
         </div>
 
         <!-- Network Activity -->
-        <div class="group stat-card rounded-2xl shadow-sm border border-border p-6 hover:shadow-md transition-all duration-300">
+        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
+          <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-secondary-600 rounded-xl">
@@ -187,10 +155,12 @@
               </div>
             </div>
           </div>
+          </div>
         </div>
 
         <!-- VPN Status -->
-        <div class="group stat-card rounded-2xl shadow-sm border border-border p-6 hover:shadow-md transition-all duration-300">
+        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
+          <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-secondary-600 rounded-xl">
@@ -240,7 +210,7 @@
                 </div>
               </div>
             </div>
-            <div class="mt-3 subcard rounded-lg p-2">
+            <div class="mt-3">
               <DualMetricChart
                 :throughput-data="vpnThroughputHistory"
                 :latency-data="vpnLatencyHistory"
@@ -252,6 +222,7 @@
                 :latency-unit="vpnLatencyUnit"
               />
             </div>
+          </div>
           </div>
         </div>
 

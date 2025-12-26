@@ -71,6 +71,19 @@ func nilIfEmpty(s string) interface{} {
 	return s
 }
 
+// getInterfaceStatusFromBool converts is_up boolean to interface status string
+func getInterfaceStatusFromBool(data map[string]interface{}, key string, fallback string) string {
+	if value, exists := data[key]; exists && value != nil {
+		if isUp, ok := value.(bool); ok {
+			if isUp {
+				return "up"
+			}
+			return "down"
+		}
+	}
+	return fallback
+}
+
 // parseHandshakeSecondsAgo converts WireGuard handshake strings to seconds
 func parseHandshakeSecondsAgo(handshakeStr string) int {
 	if handshakeStr == "" || handshakeStr == "never" {

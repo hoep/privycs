@@ -1,9 +1,13 @@
 <template>
   <div class="chart-container">
+    <!-- Truncation warning -->
+    <div v-if="isTruncated" class="truncation-warning">
+      Showing top {{ maxInterfaces }} of {{ totalInterfaces }} interfaces (sorted by activity)
+    </div>
     <v-chart
       v-if="hasData"
       ref="chartRef"
-      class="chart"
+      :class="['chart', dynamicHeightClass]"
       :option="chartOption"
       :theme="currentTheme"
       autoresize
@@ -56,8 +60,25 @@ const chartRef = ref(null)
 // Use chart theme composable for dark mode detection
 const { isDarkMode, currentTheme } = useChartTheme()
 
+// Configuration
+const maxInterfaces = 15
+
 // Check if we have data
 const hasData = computed(() => props.data && props.data.length > 0)
+
+// Total interfaces count
+const totalInterfaces = computed(() => props.data?.length || 0)
+
+// Check if data is truncated
+const isTruncated = computed(() => totalInterfaces.value > maxInterfaces)
+
+// Dynamic height class based on number of interfaces
+const dynamicHeightClass = computed(() => {
+  const count = Math.min(totalInterfaces.value, maxInterfaces)
+  if (count <= 5) return 'chart-sm'
+  if (count <= 10) return 'chart-md'
+  return 'chart-lg'
+})
 
 // Generate time slots for the last 24 hours (or whatever data we have)
 const generateTimeSlots = () => {
@@ -74,14 +95,16 @@ const generateTimeSlots = () => {
 const heatmapData = computed(() => {
   if (!hasData.value) return { data: [], interfaces: [], times: [] }
 
-  const interfaces = props.data.map(iface => iface.interface_name || iface.name || 'Unknown')
+  // Limit interfaces to maxInterfaces (take first N, already sorted by API)
+  const limitedData = props.data.slice(0, maxInterfaces)
+  const interfaces = limitedData.map(iface => iface.interface_name || iface.name || 'Unknown')
   const times = generateTimeSlots()
 
   // Create heatmap data: [timeIndex, interfaceIndex, value]
   // Value: 0 = down, 1 = up, 0.5 = partial/unknown
   const data = []
 
-  props.data.forEach((iface, ifaceIdx) => {
+  limitedData.forEach((iface, ifaceIdx) => {
     // For each time slot, determine status
     times.forEach((time, timeIdx) => {
       // Use current status for most recent, simulate history for demo
@@ -147,7 +170,7 @@ const chartOption = computed(() => {
     grid: {
       left: 20,
       right: 20,
-      bottom: 80,
+      bottom: 60,
       top: 20,
       containLabel: true
     },
@@ -197,9 +220,9 @@ const chartOption = computed(() => {
       axisLabel: {
         color: colors.textMuted,
         fontSize: 10,
-        rotate: 45,
+        rotate: 0,
         interval: interval,
-        margin: 12
+        margin: 8
       }
     },
     yAxis: {
@@ -274,9 +297,35 @@ const chartOption = computed(() => {
   width: 100%;
 }
 
+.truncation-warning {
+  font-size: 11px;
+  color: #6b7280;
+  padding: 4px 8px;
+  margin-bottom: 8px;
+  background: #f3f4f6;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.dark .truncation-warning {
+  color: #9ca3af;
+  background: #374151;
+}
+
 .chart {
-  height: 300px;
   width: 100%;
+}
+
+.chart-sm {
+  height: 180px;
+}
+
+.chart-md {
+  height: 250px;
+}
+
+.chart-lg {
+  height: 350px;
 }
 
 .empty-state {
@@ -284,7 +333,7 @@ const chartOption = computed(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 300px;
+  height: 250px;
   gap: 12px;
 }
 

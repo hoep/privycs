@@ -379,16 +379,6 @@
             </p>
           </div>
           </div>
-          <!-- Bottom gradient bar for visual consistency with PeersView -->
-          <div
-            :class="[
-              'h-1 bg-gradient-to-r',
-              index === 0 ? 'from-info-500 to-info-600' : '',
-              index === 1 ? 'from-success-500 to-success-600' : '',
-              index === 2 ? 'from-warning-500 to-warning-600' : '',
-              index === 3 ? 'from-secondary-500 to-secondary-600' : ''
-            ]"
-          ></div>
         </div>
       </div>
 

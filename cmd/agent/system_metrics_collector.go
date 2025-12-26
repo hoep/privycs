@@ -56,6 +56,7 @@ type NetworkMetric struct {
 	ErrorsOut       uint64
 	DropIn          uint64
 	DropOut         uint64
+	IsUp            bool
 }
 
 // saturateUint64ToInt64 safely converts uint64 to int64 with saturation at MaxInt64
@@ -267,6 +268,7 @@ func (c *WSMetricsCollector) collectNetworkMetrics(ctx context.Context) []*Netwo
 			ErrorsOut:       counter.Errout,
 			DropIn:          counter.Dropin,
 			DropOut:         counter.Dropout,
+			IsUp:            isUp,
 		}
 
 		metrics = append(metrics, metric)

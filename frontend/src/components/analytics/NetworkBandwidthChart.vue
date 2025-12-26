@@ -121,7 +121,10 @@ const chartOption = computed(() => {
     legend: {
       data: ['RX (Download)', 'TX (Upload)'],
       top: 10,
-      right: 20
+      right: 20,
+      icon: 'roundRect',
+      itemWidth: 14,
+      itemHeight: 3
     },
     xAxis: {
       type: 'time',

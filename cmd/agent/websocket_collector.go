@@ -275,6 +275,7 @@ func (c *WSMetricsCollector) collectAndSend() {
 				"errors_out":       netMetric.ErrorsOut,
 				"drop_in":          netMetric.DropIn,
 				"drop_out":         netMetric.DropOut,
+				"is_up":            netMetric.IsUp,
 			}
 			networkInterfaces = append(networkInterfaces, networkInterface)
 		}
@@ -359,6 +360,7 @@ func (c *WSMetricsCollector) collectAndSendSystemMetrics() {
 				"errors_out":       netMetric.ErrorsOut,
 				"drop_in":          netMetric.DropIn,
 				"drop_out":         netMetric.DropOut,
+				"is_up":            netMetric.IsUp,
 			}
 			networkInterfaces = append(networkInterfaces, networkInterface)
 		}

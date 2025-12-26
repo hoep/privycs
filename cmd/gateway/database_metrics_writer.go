@@ -193,7 +193,7 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 				getDBInt64Value(ifaceData, "bytes_sent", 0),
 				getDBInt64Value(ifaceData, "packets_received", 0),
 				getDBInt64Value(ifaceData, "packets_sent", 0),
-				getDBStringValue(ifaceData, "status", "unknown"),
+				getInterfaceStatusFromBool(ifaceData, "is_up", "unknown"),
 				getDBIntValue(ifaceData, "speed_mbps", 0),
 				0) // system_uptime_seconds not available in new format
 

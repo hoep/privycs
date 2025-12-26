@@ -1,9 +1,13 @@
 <template>
   <div class="chart-container">
+    <!-- Truncation warning -->
+    <div v-if="isTruncated" class="truncation-warning">
+      Showing top {{ maxPeers }} of {{ totalPeers }} peers (sorted by activity)
+    </div>
     <v-chart
       v-if="hasData"
       ref="chartRef"
-      class="chart"
+      :class="['chart', dynamicHeightClass]"
       :option="chartOption"
       :theme="currentTheme"
       autoresize
@@ -60,8 +64,29 @@ const chartRef = ref(null)
 // Use chart theme composable for dark mode detection
 const { isDarkMode, currentTheme } = useChartTheme()
 
+// Configuration
+const maxPeers = 15
+
 // Check if we have data
 const hasData = computed(() => props.data && props.data.length > 0)
+
+// Total peers count (unique peer_ids)
+const totalPeers = computed(() => {
+  if (!props.data || props.data.length === 0) return 0
+  const peerSet = new Set(props.data.map(p => p.peer_id))
+  return peerSet.size
+})
+
+// Check if data is truncated
+const isTruncated = computed(() => totalPeers.value > maxPeers)
+
+// Dynamic height class based on number of peers
+const dynamicHeightClass = computed(() => {
+  const count = Math.min(totalPeers.value, maxPeers)
+  if (count <= 5) return 'chart-sm'
+  if (count <= 10) return 'chart-md'
+  return 'chart-lg'
+})
 
 // Transform connection history data for heatmap matrix - LOGIC UNCHANGED
 const heatmapData = computed(() => {
@@ -87,8 +112,9 @@ const heatmapData = computed(() => {
     return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
   })
 
-  // Get sorted peer IDs and names
-  const peerIds = Array.from(peerMap.keys()).sort((a, b) => a - b)
+  // Get sorted peer IDs and names, limit to maxPeers
+  const allPeerIds = Array.from(peerMap.keys()).sort((a, b) => a - b)
+  const peerIds = allPeerIds.slice(0, maxPeers)
   const peers = peerIds.map(id => peerMap.get(id))
 
   // Create a lookup map for quick access: timestamp_peerId -> is_connected
@@ -151,7 +177,7 @@ const chartOption = computed(() => {
     grid: {
       left: 20,
       right: 20,
-      bottom: 80,
+      bottom: 60,
       top: 20,
       containLabel: true
     },
@@ -204,9 +230,9 @@ const chartOption = computed(() => {
         color: colors.textMuted,
         fontSize: 10,
         fontWeight: 500,
-        rotate: 45,
+        rotate: 0,
         interval: interval,
-        margin: 12
+        margin: 8
       }
     },
     yAxis: {
@@ -280,9 +306,35 @@ const chartOption = computed(() => {
   width: 100%;
 }
 
+.truncation-warning {
+  font-size: 11px;
+  color: #6b7280;
+  padding: 4px 8px;
+  margin-bottom: 8px;
+  background: #f3f4f6;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.dark .truncation-warning {
+  color: #9ca3af;
+  background: #374151;
+}
+
 .chart {
-  height: 400px;
   width: 100%;
+}
+
+.chart-sm {
+  height: 180px;
+}
+
+.chart-md {
+  height: 280px;
+}
+
+.chart-lg {
+  height: 380px;
 }
 
 .empty-state {
@@ -290,7 +342,7 @@ const chartOption = computed(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 400px;
+  height: 280px;
   gap: 12px;
 }
 
