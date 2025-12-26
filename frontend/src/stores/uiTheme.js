@@ -673,6 +673,10 @@ async function loadUIThemeFromServer() {
 loadUserUIThemes()
 
 export const useUIThemeStore = defineStore('uiTheme', () => {
+  // Reactive trigger for user theme changes
+  // This ref is incremented when themes are created/deleted to force computed recomputation
+  const userThemesVersion = ref(0)
+
   // Load saved themes for each mode from localStorage
   const savedDarkTheme = localStorage.getItem(STORAGE_KEY_DARK)
   const savedLightTheme = localStorage.getItem(STORAGE_KEY_LIGHT)
@@ -728,11 +732,19 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     return Object.values(UI_THEMES).filter(t => t.mode === mode)
   }
 
-  // Get all dark themes
-  const darkThemes = computed(() => getThemesByMode('dark'))
+  // Get all dark themes (depends on userThemesVersion for reactivity when user themes change)
+  const darkThemes = computed(() => {
+    // Access the reactive trigger to force recomputation when themes are added/deleted
+    void userThemesVersion.value
+    return getThemesByMode('dark')
+  })
 
-  // Get all light themes
-  const lightThemes = computed(() => getThemesByMode('light'))
+  // Get all light themes (depends on userThemesVersion for reactivity when user themes change)
+  const lightThemes = computed(() => {
+    // Access the reactive trigger to force recomputation when themes are added/deleted
+    void userThemesVersion.value
+    return getThemesByMode('light')
+  })
 
   // Convert hex color to RGB space-separated values for Tailwind
   function hexToRgb(hex) {
@@ -922,6 +934,9 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
 
     UI_THEMES[id] = newTheme
 
+    // Increment version to trigger reactive updates in computed properties
+    userThemesVersion.value++
+
     const userThemes = getUserUIThemesObject()
     userThemes[id] = newTheme
     saveUserUIThemes(userThemes)
@@ -945,6 +960,9 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     if (updates.description !== undefined) theme.description = updates.description
     if (updates.colors) theme.colors = { ...theme.colors, ...updates.colors }
 
+    // Increment version to trigger reactive updates if theme name/mode changed
+    userThemesVersion.value++
+
     const userThemes = getUserUIThemesObject()
     userThemes[themeId] = theme
     saveUserUIThemes(userThemes)
@@ -966,6 +984,9 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     }
 
     delete UI_THEMES[themeId]
+
+    // Increment version to trigger reactive updates in computed properties
+    userThemesVersion.value++
 
     const userThemes = getUserUIThemesObject()
     delete userThemes[themeId]
@@ -1000,6 +1021,8 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
         Object.entries(userThemes).forEach(([id, theme]) => {
           UI_THEMES[id] = theme
         })
+        // Increment version to trigger reactive updates in computed properties
+        userThemesVersion.value++
         saveUserUIThemes(userThemes)
         console.log('[UITheme] Loaded user themes from server:', Object.keys(userThemes))
       }

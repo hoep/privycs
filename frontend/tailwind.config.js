@@ -182,6 +182,38 @@ export default {
           '&::-webkit-scrollbar': {
             display: 'none'
           }
+        },
+        /* Hover brightness utilities - work with any background color */
+        '.hover-brighten': {
+          'transition': 'filter 0.15s ease-in-out'
+        },
+        /* Dark mode: brighten on hover */
+        '.dark .hover-brighten:hover': {
+          'filter': 'brightness(1.1)'
+        },
+        /* Light mode: darken on hover */
+        ':not(.dark) .hover-brighten:hover': {
+          'filter': 'brightness(0.97)'
+        },
+        /* Stronger brightness effect */
+        '.hover-brighten-strong': {
+          'transition': 'filter 0.15s ease-in-out'
+        },
+        '.dark .hover-brighten-strong:hover': {
+          'filter': 'brightness(1.15)'
+        },
+        ':not(.dark) .hover-brighten-strong:hover': {
+          'filter': 'brightness(0.94)'
+        },
+        /* Subtle brightness effect */
+        '.hover-brighten-subtle': {
+          'transition': 'filter 0.15s ease-in-out'
+        },
+        '.dark .hover-brighten-subtle:hover': {
+          'filter': 'brightness(1.05)'
+        },
+        ':not(.dark) .hover-brighten-subtle:hover': {
+          'filter': 'brightness(0.98)'
         }
       })
     }

@@ -62,10 +62,21 @@
     border: 1px solid var(--ui-border, #e5e7eb);
   }
 
+  /* Hover effect: 3D shadow + brightness adjustment (works with any color) */
   .card:hover {
-    @apply shadow-md;
-    background-color: var(--ui-card-hover, #f3f4f6);
+    @apply shadow-lg;
     border-color: var(--ui-border, #d1d5db);
+    transform: translateY(-1px);
+  }
+
+  /* Dark mode: slightly brighten the card */
+  .dark .card:hover {
+    filter: brightness(1.08);
+  }
+
+  /* Light mode: slightly darken the card */
+  :not(.dark) .card:hover {
+    filter: brightness(0.98);
   }
 
   /* Button base styles */
@@ -111,8 +122,18 @@
   /* Subcard styles - uses CSS variables from uiTheme store */
   .subcard {
     @apply rounded-lg;
+    @apply transition-all duration-200 ease-in-out;
     background-color: var(--ui-subcard, #f9fafb);
     border: 1px solid var(--ui-border-light, #e5e7eb);
+  }
+
+  /* Subcard hover effect: brightness adjustment (works with any color) */
+  .dark .subcard:hover {
+    filter: brightness(1.1);
+  }
+
+  :not(.dark) .subcard:hover {
+    filter: brightness(0.97);
   }
 
   /* Modal styles */
