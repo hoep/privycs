@@ -56,8 +56,8 @@ const props = withDefaults(defineProps<Props>(), {
   height: '60px',
   throughputColor: '#8B5CF6', // Violet-500 (VPN theme color)
   latencyColor: '#F59E0B', // Amber-500
-  backgroundColor: 'rgba(255, 255, 255, 0.6)',
-  backgroundColorDark: 'rgba(51, 65, 85, 0.8)',
+  backgroundColor: 'transparent',
+  backgroundColorDark: 'transparent',
   maxPoints: 60,
   throughputUnit: 'MB/s',
   latencyUnit: 'ms',

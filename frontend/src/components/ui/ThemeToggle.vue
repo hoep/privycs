@@ -4,9 +4,7 @@
     :class="[
       'flex items-center justify-center p-2 rounded-md transition-colors duration-200',
       collapsed ? 'w-10 h-10' : 'w-full px-3 py-2',
-      isDark
-        ? 'text-gray-300 hover:text-white hover:bg-gray-700 focus:bg-gray-700'
-        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:bg-gray-100'
+      'text-text-secondary hover:text-text hover:bg-surface-secondary focus:bg-surface-secondary'
     ]"
     :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
   >

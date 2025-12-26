@@ -5,7 +5,7 @@
     </label>
 
     <Menu as="div" class="relative" @click.stop>
-      <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600" @click.stop>
+      <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-secondary" @click.stop>
         <span class="flex items-center space-x-2">
           <component :is="selectedType.icon" class="h-5 w-5" :class="`text-${selectedType.color}-600 dark:text-${selectedType.color}-400`" />
           <span>{{ selectedType.label }}</span>
@@ -21,7 +21,7 @@
         leave-from-class="transform opacity-100 scale-100"
         leave-to-class="transform opacity-0 scale-95"
       >
-        <MenuItems class="absolute left-0 z-[9999] mt-2 w-full origin-top-left divide-y divide-gray-100 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none" @click.stop>
+        <MenuItems class="absolute left-0 z-[9999] mt-2 w-full origin-top-left divide-y divide-border rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none" @click.stop>
           <div class="py-1" @click.stop>
             <MenuItem v-for="type in peerTypes" :key="type.value" v-slot="{ active, close }">
               <button
@@ -30,8 +30,8 @@
                 @mousedown.stop
                 @mouseup.stop
                 :class="[
-                  active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
-                  modelValue === type.value ? 'bg-gray-50 dark:bg-gray-700/50' : '',
+                  active ? 'bg-surface-secondary text-text' : 'text-text',
+                  modelValue === type.value ? 'bg-surface-tertiary' : '',
                   'flex items-center px-4 py-2 text-sm w-full text-left space-x-3'
                 ]"
               >
@@ -49,7 +49,7 @@
     </Menu>
 
     <!-- Visual Preview -->
-    <div v-if="showPreview" class="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+    <div v-if="showPreview" class="flex items-center space-x-3 p-3 bg-surface-secondary rounded-lg">
       <PeerAvatar :peer-type="modelValue" size="md" />
       <div>
         <p class="text-sm font-medium text-gray-900 dark:text-white">

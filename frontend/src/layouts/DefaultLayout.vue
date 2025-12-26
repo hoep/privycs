@@ -24,7 +24,7 @@
       }"
     >
       <!-- Top Header -->
-      <header class="bg-sidebar border-b border-sidebar-border">
+      <header class="app-header">
         <div class="flex items-center justify-between h-16 px-4 lg:px-6">
           <!-- Left side - Mobile menu toggle and breadcrumbs -->
           <div class="flex items-center gap-4">
@@ -82,7 +82,7 @@
       </header>
 
       <!-- Page Content -->
-      <main class="flex-1 overflow-auto bg-background">
+      <main class="flex-1 overflow-auto main-content">
         <div class="container mx-auto px-6 py-8">
           <slot />
         </div>

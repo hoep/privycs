@@ -67,6 +67,16 @@ export function useChartTheme() {
     getCustomColors: store.getCustomColors,
     resetCustomColors: store.resetCustomColors,
 
+    // User theme management
+    createTheme: store.createTheme,
+    updateUserTheme: store.updateUserTheme,
+    deleteUserTheme: store.deleteUserTheme,
+    isUserTheme: store.isUserTheme,
+    getUserThemes: store.getUserThemes,
+
+    // Server sync
+    syncFromServer: store.syncFromServer,
+
     // Theme constants
     CHART_THEMES: store.CHART_THEMES
   }

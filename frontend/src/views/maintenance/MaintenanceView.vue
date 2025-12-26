@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -10,10 +10,10 @@
                 <WrenchScrewdriverIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   System Maintenance
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Monitor worker health, aggregation completeness, and data gaps
                 </p>
               </div>
@@ -23,7 +23,7 @@
             <button
               @click="backfillAll"
               :disabled="backfillAllLoading || loading || totalGapsCount === 0"
-              class="inline-flex items-center px-3 py-1.5 bg-secondary-600 dark:bg-secondary-600 border border-secondary-600 dark:border-secondary-500 rounded-lg text-xs font-medium text-white hover:bg-secondary-700 dark:hover:bg-secondary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="inline-flex items-center px-3 py-1.5 bg-secondary-600 border border-secondary-600 rounded-lg text-xs font-medium text-white hover:bg-secondary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <RocketLaunchIcon :class="['h-3.5 w-3.5 mr-1.5', backfillAllLoading && 'animate-pulse']" />
               {{ backfillAllLoading ? 'Backfilling...' : `Backfill All (${totalGapsCount})` }}
@@ -31,7 +31,7 @@
             <button
               @click="refreshAll"
               :disabled="loading"
-              class="inline-flex items-center px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+              class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
             >
               <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', loading && 'animate-spin']" />
               Refresh
@@ -49,7 +49,7 @@
               :class="[
                 activeTab === tab.id
                   ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-tertiary hover:text-text-secondary',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
                 activeTab === tab.id && 'bg-secondary-50 dark:bg-secondary-900/20'
               ]"
@@ -75,13 +75,13 @@
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <!-- Worker Health with Tier Status Popover -->
             <Popover class="relative">
-              <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-secondary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 rounded-xl">
-                <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow cursor-pointer">
+              <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-secondary-500 focus:ring-offset-2 dark:focus:ring-offset-surface rounded-xl">
+                <div class="relative overflow-hidden card hover:shadow-md transition-shadow cursor-pointer">
                   <div class="p-6 h-[150px] flex flex-col justify-between">
                     <div class="flex items-start justify-between">
                       <div class="flex-1 min-w-0">
-                        <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Worker Health</p>
-                        <p class="mt-3 text-2xl font-bold text-gray-900 dark:text-white capitalize">
+                        <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Worker Health</p>
+                        <p class="mt-3 text-2xl font-bold text-text capitalize">
                           {{ workerStatus?.overall_health || 'Unknown' }}
                         </p>
                       </div>
@@ -94,7 +94,7 @@
                       </div>
                     </div>
                     <div class="flex items-center justify-between">
-                      <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                      <p class="text-xs text-text-tertiary truncate">
                         {{ workerStatus?.enabled ? 'Worker running' : 'Worker disabled' }}
                       </p>
                       <p v-if="tierWarningsCount > 0" class="text-xs text-warning-600 dark:text-warning-400 font-medium">
@@ -115,28 +115,28 @@
                 leave-to-class="translate-y-1 opacity-0"
               >
                 <PopoverPanel class="absolute left-0 z-50 mt-3 w-96 origin-top-left">
-                  <div class="overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-black/5 dark:ring-white/10">
+                  <div class="overflow-hidden rounded-xl card shadow-xl ring-1 ring-black/5 dark:ring-white/10">
                     <!-- Header -->
-                    <div class="bg-gray-50 dark:bg-gray-700/50 px-4 py-3 border-b border-gray-200 dark:border-gray-600">
-                      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Aggregation Tier Status</h3>
-                      <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Worker runs on configured intervals</p>
+                    <div class="bg-surface-secondary px-4 py-3 border-b border-border">
+                      <h3 class="text-sm font-semibold text-text">Aggregation Tier Status</h3>
+                      <p class="text-xs text-text-tertiary mt-0.5">Worker runs on configured intervals</p>
                     </div>
 
                     <!-- Tier List -->
-                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                    <div class="divide-y divide-border">
                       <div
                         v-for="tier in workerStatus?.tier_statuses"
                         :key="tier.tier_name"
-                        class="px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors"
+                        class="px-4 py-3 hover:bg-surface-tertiary transition-colors"
                       >
                         <div class="flex items-start justify-between">
                           <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                            <p class="text-sm font-medium text-text truncate">
                               {{ tier.tier_name }}
                             </p>
-                            <div class="mt-1 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                            <div class="mt-1 flex items-center gap-3 text-xs text-text-tertiary">
                               <span>Last: {{ tier.time_since_last_run }}</span>
-                              <span class="text-gray-300 dark:text-gray-600">|</span>
+                              <span class="text-text-tertiary">|</span>
                               <span>Expected: {{ tier.expected_interval }}</span>
                             </div>
                           </div>
@@ -147,7 +147,7 @@
                                 tier.status === 'healthy' ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' :
                                 tier.status === 'warning' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400' :
                                 tier.status === 'critical' ? 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400' :
-                                'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
+                                'bg-surface-secondary text-text-secondary'
                               ]"
                             >
                               <span
@@ -156,7 +156,7 @@
                                   tier.status === 'healthy' ? 'bg-success-500' :
                                   tier.status === 'warning' ? 'bg-warning-500' :
                                   tier.status === 'critical' ? 'bg-error-500' :
-                                  'bg-gray-500'
+                                  'bg-text-tertiary'
                                 ]"
                               ></span>
                               {{ tier.status }}
@@ -165,11 +165,11 @@
                         </div>
                         <!-- Progress bar for data completeness -->
                         <div v-if="tier.data_completeness_percent !== undefined" class="mt-2">
-                          <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
+                          <div class="flex items-center justify-between text-xs text-text-tertiary mb-1">
                             <span>Data completeness (24h)</span>
                             <span>{{ Math.min(tier.data_completeness_percent, 100).toFixed(1) }}%</span>
                           </div>
-                          <div class="h-1.5 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
+                          <div class="h-1.5 bg-surface-tertiary rounded-full overflow-hidden">
                             <div
                               class="h-full rounded-full transition-all duration-300"
                               :class="[
@@ -199,12 +199,12 @@
             </Popover>
 
             <!-- Total Tables -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
               <div class="p-6 h-[150px] flex flex-col justify-between">
                 <div class="flex items-start justify-between">
                   <div class="flex-1 min-w-0">
-                    <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Tables</p>
-                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                    <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Total Tables</p>
+                    <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                       {{ totalTablesCount }}
                     </p>
                   </div>
@@ -214,18 +214,18 @@
                     </div>
                   </div>
                 </div>
-                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Aggregation tables</p>
+                <p class="text-xs text-text-tertiary truncate">Aggregation tables</p>
               </div>
               <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
             </div>
 
             <!-- Complete Tables -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
               <div class="p-6 h-[150px] flex flex-col justify-between">
                 <div class="flex items-start justify-between">
                   <div class="flex-1 min-w-0">
-                    <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Complete Tables</p>
-                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                    <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Complete Tables</p>
+                    <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                       {{ completeTablesCount }}
                     </p>
                   </div>
@@ -235,18 +235,18 @@
                     </div>
                   </div>
                 </div>
-                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">No gaps found</p>
+                <p class="text-xs text-text-tertiary truncate">No gaps found</p>
               </div>
               <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
             </div>
 
             <!-- Gaps Found -->
-            <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
               <div class="p-6 h-[150px] flex flex-col justify-between">
                 <div class="flex items-start justify-between">
                   <div class="flex-1 min-w-0">
-                    <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Gaps Found</p>
-                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                    <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Gaps Found</p>
+                    <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                       {{ totalGapsCount }}
                     </p>
                   </div>
@@ -256,27 +256,27 @@
                     </div>
                   </div>
                 </div>
-                <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all tables</p>
+                <p class="text-xs text-text-tertiary truncate">Across all tables</p>
               </div>
               <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
             </div>
           </div>
 
           <!-- Aggregation Completeness Table -->
-          <div class="bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-              <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">
+          <div class="bg-surface shadow-sm border border-border rounded-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-border">
+              <h3 class="text-sm font-semibold text-text uppercase tracking-wider">
                 Aggregation Completeness
               </h3>
             </div>
 
             <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-900">
+              <table class="min-w-full divide-y divide-border">
+                <thead class="bg-surface-secondary">
                   <tr>
                     <th
                       scope="col"
-                      class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                      class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"
                       @click="sortBy('table_name')"
                     >
                       <div class="flex items-center space-x-1">
@@ -287,7 +287,7 @@
                     </th>
                     <th
                       scope="col"
-                      class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                      class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"
                       @click="sortBy('completeness_percent')"
                     >
                       <div class="flex items-center space-x-1">
@@ -296,12 +296,12 @@
                         <ChevronDownIcon v-else-if="sortColumn === 'completeness_percent' && sortDirection === 'desc'" class="h-4 w-4" />
                       </div>
                     </th>
-                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
                       Time Range
                     </th>
                     <th
                       scope="col"
-                      class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                      class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"
                       @click="sortBy('gap_count')"
                     >
                       <div class="flex items-center space-x-1">
@@ -310,35 +310,35 @@
                         <ChevronDownIcon v-else-if="sortColumn === 'gap_count' && sortDirection === 'desc'" class="h-4 w-4" />
                       </div>
                     </th>
-                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-tertiary uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tbody class="bg-surface divide-y divide-border">
                   <tr
                     v-for="table in sortedTables"
                     :key="table.table_name"
-                    class="hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors"
+                    class="hover:bg-surface-hover transition-colors"
                   >
-                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-text">
                       {{ table.table_name }}
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center space-x-2">
-                        <div class="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-2 w-32">
+                        <div class="flex-1 bg-surface-secondary rounded-full h-2 w-32">
                           <div
                             class="h-2 rounded-full transition-all duration-300"
                             :class="getCompletenessColor(table.completeness_percent)"
                             :style="{ width: `${table.completeness_percent}%` }"
                           ></div>
                         </div>
-                        <span class="text-sm font-medium text-gray-900 dark:text-white">
+                        <span class="text-sm font-medium text-text">
                           {{ table.completeness_percent.toFixed(1) }}%
                         </span>
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-text-tertiary">
                       {{ formatTimestamp(table.first_data_point) }} - {{ formatTimestamp(table.last_data_point) }}
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
@@ -363,11 +363,11 @@
                       >
                         View Gaps
                       </button>
-                      <span v-else class="text-gray-400 dark:text-gray-600">-</span>
+                      <span v-else class="text-text-tertiary">-</span>
                     </td>
                   </tr>
                   <tr v-if="!completeness || !completeness.tables || completeness.tables.length === 0">
-                    <td colspan="5" class="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+                    <td colspan="5" class="px-6 py-12 text-center text-sm text-text-tertiary">
                       No aggregation data available
                     </td>
                   </tr>
@@ -412,12 +412,12 @@
             <!-- DB Stats Overview Cards -->
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
               <!-- Database Size -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Database Size</p>
-                      <p class="mt-3 text-2xl font-bold text-gray-900 dark:text-white">
+                      <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Database Size</p>
+                      <p class="mt-3 text-2xl font-bold text-text">
                         {{ dbHealth?.database_size_human || '0 B' }}
                       </p>
                     </div>
@@ -427,7 +427,7 @@
                       </div>
                     </div>
                   </div>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                  <p class="text-xs text-text-tertiary truncate">
                     {{ dbHealth?.database_name || 'Unknown' }}
                   </p>
                 </div>
@@ -435,12 +435,12 @@
               </div>
 
               <!-- Total Tables -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Tables</p>
-                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                      <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Total Tables</p>
+                      <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                         {{ dbHealth?.total_tables || 0 }}
                       </p>
                     </div>
@@ -450,18 +450,18 @@
                       </div>
                     </div>
                   </div>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">User tables in database</p>
+                  <p class="text-xs text-text-tertiary truncate">User tables in database</p>
                 </div>
                 <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
               </div>
 
               <!-- Dead Tuples -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Dead Tuples</p>
-                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                      <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Dead Tuples</p>
+                      <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                         {{ (dbHealth?.total_dead_tuples || 0).toLocaleString() }}
                       </p>
                     </div>
@@ -472,7 +472,7 @@
                       </div>
                     </div>
                   </div>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                  <p class="text-xs text-text-tertiary truncate">
                     {{ dbTablesNeedingAttention }} tables need attention
                   </p>
                 </div>
@@ -480,12 +480,12 @@
               </div>
 
               <!-- Estimated Bloat -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
-                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Est. Bloat</p>
-                      <p class="mt-3 text-2xl font-bold text-gray-900 dark:text-white">
+                      <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Est. Bloat</p>
+                      <p class="mt-3 text-2xl font-bold text-text">
                         {{ dbTotalBloatSize }}
                       </p>
                     </div>
@@ -496,7 +496,7 @@
                       </div>
                     </div>
                   </div>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                  <p class="text-xs text-text-tertiary truncate">
                     Avg {{ (dbHealth?.avg_bloat_percent || 0).toFixed(1) }}% bloat
                   </p>
                 </div>
@@ -507,9 +507,9 @@
             <!-- Quick Actions & pg_repack Status -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
               <!-- Quick Actions Card - Improved Layout -->
-              <div class="bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 rounded-lg">
-                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-                  <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">
+              <div class="bg-surface shadow-sm border border-border rounded-lg">
+                <div class="px-6 py-4 border-b border-border">
+                  <h3 class="text-sm font-semibold text-text uppercase tracking-wider">
                     Quick Actions
                   </h3>
                 </div>
@@ -526,9 +526,9 @@
                         <ArrowPathIcon :class="['h-5 w-5 mr-2', operationLoading['vacuum'] && 'animate-spin']" />
                         {{ operationLoading['vacuum'] ? 'Running...' : 'VACUUM ANALYZE' }}
                       </button>
-                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
+                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                         <div class="font-semibold">Non-blocking maintenance</div>
-                        <div class="text-gray-300">Reclaims dead tuple space and updates query planner statistics. Safe for production.</div>
+                        <div class="text-text-secondary">Reclaims dead tuple space and updates query planner statistics. Safe for production.</div>
                         <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                       </div>
                     </div>
@@ -543,9 +543,9 @@
                         <ChartBarIcon :class="['h-5 w-5 mr-2', operationLoading['analyze'] && 'animate-spin']" />
                         {{ operationLoading['analyze'] ? 'Running...' : 'ANALYZE' }}
                       </button>
-                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
+                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                         <div class="font-semibold">Update statistics only</div>
-                        <div class="text-gray-300">Updates table statistics for better query planning. Very fast, no locks.</div>
+                        <div class="text-text-secondary">Updates table statistics for better query planning. Very fast, no locks.</div>
                         <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                       </div>
                     </div>
@@ -560,9 +560,9 @@
                         <ExclamationTriangleIcon class="h-5 w-5 mr-2" />
                         {{ operationLoading['vacuum_full'] ? 'Running...' : 'VACUUM FULL' }}
                       </button>
-                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl max-w-xs">
+                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl max-w-xs">
                         <div class="font-semibold text-warning-400">Requires exclusive lock</div>
-                        <div class="text-gray-300">Fully reclaims space by rewriting tables. Blocks ALL operations during execution. Use pg_repack instead.</div>
+                        <div class="text-text-secondary">Fully reclaims space by rewriting tables. Blocks ALL operations during execution. Use pg_repack instead.</div>
                         <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                       </div>
                     </div>
@@ -572,14 +572,14 @@
                       <button
                         @click="confirmOperation('reindex')"
                         :disabled="operationLoading['reindex']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-gray-600 text-white text-sm font-medium rounded-lg hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-surface-secondary text-text text-sm font-medium rounded-lg hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <CogIcon :class="['h-5 w-5 mr-2', operationLoading['reindex'] && 'animate-spin']" />
                         {{ operationLoading['reindex'] ? 'Running...' : 'REINDEX' }}
                       </button>
-                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
+                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                         <div class="font-semibold">Rebuild indexes concurrently</div>
-                        <div class="text-gray-300">Rebuilds bloated indexes without blocking reads/writes. Improves query performance.</div>
+                        <div class="text-text-secondary">Rebuilds bloated indexes without blocking reads/writes. Improves query performance.</div>
                         <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                       </div>
                     </div>
@@ -594,9 +594,9 @@
                         <RocketLaunchIcon :class="['h-5 w-5 mr-2', operationLoading['repack'] && 'animate-spin']" />
                         {{ operationLoading['repack'] ? 'Running...' : 'REPACK (Recommended)' }}
                       </button>
-                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl max-w-xs">
+                      <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl max-w-xs">
                         <div class="font-semibold text-success-400">Best option for production</div>
-                        <div class="text-gray-300">Online table reorganization without exclusive locks. Fully reclaims space while allowing normal operations.</div>
+                        <div class="text-text-secondary">Online table reorganization without exclusive locks. Fully reclaims space while allowing normal operations.</div>
                         <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                       </div>
                     </div>
@@ -605,9 +605,9 @@
               </div>
 
               <!-- pg_repack Extension Card - Improved Layout -->
-              <div class="bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-                  <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">
+              <div class="bg-surface shadow-sm border border-border rounded-lg overflow-hidden">
+                <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+                  <h3 class="text-sm font-semibold text-text uppercase tracking-wider">
                     pg_repack Extension
                   </h3>
                   <span :class="[
@@ -622,27 +622,27 @@
                 <div class="p-6">
                   <!-- Status Grid -->
                   <div class="grid grid-cols-2 gap-4 mb-4">
-                    <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
-                      <p class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">Extension</p>
-                      <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                    <div class="bg-surface-secondary/50 rounded-lg p-3">
+                      <p class="text-xs text-text-tertiary uppercase tracking-wider">Extension</p>
+                      <p class="text-sm font-medium text-text mt-1">
                         {{ pgRepackStatus?.extension_created ? 'Installed' : 'Not Installed' }}
                       </p>
                     </div>
-                    <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
-                      <p class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">Version</p>
-                      <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                    <div class="bg-surface-secondary/50 rounded-lg p-3">
+                      <p class="text-xs text-text-tertiary uppercase tracking-wider">Version</p>
+                      <p class="text-sm font-medium text-text mt-1">
                         {{ pgRepackStatus?.version || 'N/A' }}
                       </p>
                     </div>
-                    <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
-                      <p class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">PostgreSQL</p>
-                      <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                    <div class="bg-surface-secondary/50 rounded-lg p-3">
+                      <p class="text-xs text-text-tertiary uppercase tracking-wider">PostgreSQL</p>
+                      <p class="text-sm font-medium text-text mt-1">
                         {{ pgRepackStatus?.postgres_version || 'Unknown' }}
                       </p>
                     </div>
-                    <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
-                      <p class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">Package</p>
-                      <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                    <div class="bg-surface-secondary/50 rounded-lg p-3">
+                      <p class="text-xs text-text-tertiary uppercase tracking-wider">Package</p>
+                      <p class="text-sm font-medium text-text mt-1">
                         {{ pgRepackStatus?.installed ? 'Available' : 'Not Found' }}
                       </p>
                     </div>
@@ -662,14 +662,14 @@
                     </div>
 
                     <div v-else-if="pgRepackStatus?.install_command" class="mt-4">
-                      <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Install the system package first:</p>
-                      <div class="flex items-center space-x-2 bg-gray-100 dark:bg-gray-700 rounded-lg p-2">
-                        <code class="flex-1 text-xs font-mono text-gray-800 dark:text-gray-200 overflow-x-auto">
+                      <p class="text-xs text-text-tertiary mb-2">Install the system package first:</p>
+                      <div class="flex items-center space-x-2 bg-surface-secondary rounded-lg p-2">
+                        <code class="flex-1 text-xs font-mono text-text overflow-x-auto">
                           {{ pgRepackStatus.install_command }}
                         </code>
                         <button
                           @click="copyToClipboard(pgRepackStatus.install_command)"
-                          class="flex-shrink-0 p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                          class="flex-shrink-0 p-1.5 text-text-tertiary hover:text-text-secondary rounded hover:bg-surface-hover transition-colors"
                           title="Copy to clipboard"
                         >
                           <CommandLineIcon class="h-4 w-4" />
@@ -690,9 +690,9 @@
             </div>
 
             <!-- Autovacuum Configuration -->
-            <div class="bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden mb-8">
-              <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">
+            <div class="bg-surface shadow-sm border border-border rounded-lg overflow-hidden mb-8">
+              <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-text uppercase tracking-wider">
                   Autovacuum Configuration
                 </h3>
                 <span v-if="autovacuumConfig" :class="[
@@ -707,53 +707,53 @@
               <div v-if="autovacuumConfig" class="p-6">
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Vacuum Threshold</p>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ autovacuumConfig.vacuum_threshold }}</p>
+                    <p class="text-xs text-text-tertiary">Vacuum Threshold</p>
+                    <p class="text-sm font-medium text-text">{{ autovacuumConfig.vacuum_threshold }}</p>
                   </div>
                   <div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Vacuum Scale Factor</p>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ ((autovacuumConfig?.vacuum_scale_factor || 0) * 100).toFixed(0) }}%</p>
+                    <p class="text-xs text-text-tertiary">Vacuum Scale Factor</p>
+                    <p class="text-sm font-medium text-text">{{ ((autovacuumConfig?.vacuum_scale_factor || 0) * 100).toFixed(0) }}%</p>
                   </div>
                   <div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Analyze Threshold</p>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ autovacuumConfig.analyze_threshold }}</p>
+                    <p class="text-xs text-text-tertiary">Analyze Threshold</p>
+                    <p class="text-sm font-medium text-text">{{ autovacuumConfig.analyze_threshold }}</p>
                   </div>
                   <div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Analyze Scale Factor</p>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ ((autovacuumConfig?.analyze_scale_factor || 0) * 100).toFixed(0) }}%</p>
+                    <p class="text-xs text-text-tertiary">Analyze Scale Factor</p>
+                    <p class="text-sm font-medium text-text">{{ ((autovacuumConfig?.analyze_scale_factor || 0) * 100).toFixed(0) }}%</p>
                   </div>
                   <div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Max Workers</p>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ autovacuumConfig.max_workers }}</p>
+                    <p class="text-xs text-text-tertiary">Max Workers</p>
+                    <p class="text-sm font-medium text-text">{{ autovacuumConfig.max_workers }}</p>
                   </div>
                   <div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Naptime</p>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ autovacuumConfig.naptime_seconds }}s</p>
+                    <p class="text-xs text-text-tertiary">Naptime</p>
+                    <p class="text-sm font-medium text-text">{{ autovacuumConfig.naptime_seconds }}s</p>
                   </div>
                   <div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Cost Delay</p>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ autovacuumConfig.vacuum_cost_delay_ms }}ms</p>
+                    <p class="text-xs text-text-tertiary">Cost Delay</p>
+                    <p class="text-sm font-medium text-text">{{ autovacuumConfig.vacuum_cost_delay_ms }}ms</p>
                   </div>
                   <div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Maintenance Work Mem</p>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ autovacuumConfig.maintenance_work_mem }}</p>
+                    <p class="text-xs text-text-tertiary">Maintenance Work Mem</p>
+                    <p class="text-sm font-medium text-text">{{ autovacuumConfig.maintenance_work_mem }}</p>
                   </div>
                 </div>
               </div>
             </div>
 
             <!-- Table Statistics - UsersView Style -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-              <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="bg-surface rounded-xl shadow-sm border border-border">
+              <div class="p-6 border-b border-border">
                 <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Table Statistics</h3>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ dbHealth?.tables?.length || 0 }} table(s) in database</p>
+                    <h3 class="text-lg font-semibold text-text">Table Statistics</h3>
+                    <p class="mt-1 text-sm text-text-tertiary">{{ dbHealth?.tables?.length || 0 }} table(s) in database</p>
                   </div>
                   <button
                     @click="refreshDBMaintenance"
                     :disabled="dbLoading"
-                    class="inline-flex items-center px-3 py-1.5 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
+                    class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-hover transition-colors disabled:opacity-50"
                   >
                     <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', dbLoading && 'animate-spin']" />
                     Refresh
@@ -762,93 +762,93 @@
               </div>
 
               <div class="overflow-x-auto overflow-y-visible">
-                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                  <thead class="bg-gray-50 dark:bg-gray-900/50">
+                <table class="min-w-full divide-y divide-border">
+                  <thead class="bg-surface-secondary/50">
                     <tr>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('table_name')" class="group inline-flex">
                           Table
-                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="dbSortColumn === 'table_name' && dbSortOrder === 'desc'" class="h-5 w-5" />
                             <ChevronUpIcon v-else-if="dbSortColumn === 'table_name' && dbSortOrder === 'asc'" class="h-5 w-5" />
                             <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('total_size_bytes')" class="group inline-flex">
                           Size
-                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="dbSortColumn === 'total_size_bytes' && dbSortOrder === 'desc'" class="h-5 w-5" />
                             <ChevronUpIcon v-else-if="dbSortColumn === 'total_size_bytes' && dbSortOrder === 'asc'" class="h-5 w-5" />
                             <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('dead_tuples')" class="group inline-flex">
                           Live / Dead
-                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="dbSortColumn === 'dead_tuples' && dbSortOrder === 'desc'" class="h-5 w-5" />
                             <ChevronUpIcon v-else-if="dbSortColumn === 'dead_tuples' && dbSortOrder === 'asc'" class="h-5 w-5" />
                             <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('bloat_percent')" class="group inline-flex">
                           Bloat
-                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="dbSortColumn === 'bloat_percent' && dbSortOrder === 'desc'" class="h-5 w-5" />
                             <ChevronUpIcon v-else-if="dbSortColumn === 'bloat_percent' && dbSortOrder === 'asc'" class="h-5 w-5" />
                             <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('last_vacuum')" class="group inline-flex">
                           Last Vacuum
-                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="dbSortColumn === 'last_vacuum' && dbSortOrder === 'desc'" class="h-5 w-5" />
                             <ChevronUpIcon v-else-if="dbSortColumn === 'last_vacuum' && dbSortOrder === 'asc'" class="h-5 w-5" />
                             <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                  <tbody class="bg-surface divide-y divide-border">
                     <tr
                       v-for="table in sortedDbTables"
                       :key="table.full_table_name"
-                      class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                      class="hover:bg-surface-hover/50 transition-colors"
                     >
                       <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="text-sm font-medium text-gray-900 dark:text-white">{{ table.table_name }}</div>
-                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ table.schema_name }}</div>
+                        <div class="text-sm font-medium text-text">{{ table.table_name }}</div>
+                        <div class="text-xs text-text-tertiary">{{ table.schema_name }}</div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="text-sm text-gray-900 dark:text-white">{{ table.total_size_human }}</div>
-                        <div class="text-xs text-gray-500 dark:text-gray-400">
+                        <div class="text-sm text-text">{{ table.total_size_human }}</div>
+                        <div class="text-xs text-text-tertiary">
                           Data: {{ table.table_size_human }} / Idx: {{ table.index_size_human }}
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="text-sm text-gray-900 dark:text-white">
+                        <div class="text-sm text-text">
                           {{ (table.live_tuples || 0).toLocaleString() }} / {{ (table.dead_tuples || 0).toLocaleString() }}
                         </div>
                         <div class="flex items-center space-x-2 mt-1">
-                          <div class="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 w-20">
+                          <div class="flex-1 bg-surface-secondary rounded-full h-1.5 w-20">
                             <div
                               class="h-1.5 rounded-full transition-all duration-300"
                               :class="getBloatColor(table.dead_tuple_ratio || 0)"
                               :style="{ width: `${Math.min(table.dead_tuple_ratio || 0, 100)}%` }"
                             ></div>
                           </div>
-                          <span class="text-xs text-gray-500 dark:text-gray-400">{{ (table.dead_tuple_ratio || 0).toFixed(1) }}%</span>
+                          <span class="text-xs text-text-tertiary">{{ (table.dead_tuple_ratio || 0).toFixed(1) }}%</span>
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
@@ -856,7 +856,7 @@
                           {{ (table.bloat_percent || 0).toFixed(1) }}%
                         </span>
                       </td>
-                      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                      <td class="px-6 py-4 whitespace-nowrap text-sm text-text-tertiary">
                         <div>{{ formatRelativeTime(table.last_autovacuum || table.last_vacuum) }}</div>
                         <div class="text-xs">
                           {{ (table.autovacuum_count || 0) + (table.vacuum_count || 0) }} total
@@ -872,7 +872,7 @@
                           >
                             <ArrowPathIcon :class="['h-4 w-4', operationLoading[`vacuum-${table.full_table_name}`] && 'animate-spin']" />
                           </button>
-                          <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
+                          <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-surface-secondary text-text text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                             VACUUM ANALYZE
                             <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                           </div>
@@ -886,7 +886,7 @@
                           >
                             <ChartBarIcon :class="['h-4 w-4', operationLoading[`analyze-${table.full_table_name}`] && 'animate-spin']" />
                           </button>
-                          <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
+                          <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-surface-secondary text-text text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                             ANALYZE only
                             <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                           </div>
@@ -894,7 +894,7 @@
                       </td>
                     </tr>
                     <tr v-if="!sortedDbTables || sortedDbTables.length === 0">
-                      <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+                      <td colspan="6" class="px-6 py-12 text-center text-sm text-text-tertiary">
                         No table data available
                       </td>
                     </tr>
@@ -933,14 +933,14 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
                 <div class="w-full">
                   <div class="flex items-center justify-between mb-4">
                     <div>
-                      <DialogTitle class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                      <DialogTitle class="text-lg font-semibold leading-6 text-text">
                         Gaps in {{ selectedTable?.table_name }}
                       </DialogTitle>
-                      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                      <p class="text-sm text-text-tertiary mt-1">
                         Showing {{ selectedTable?.gaps?.length || 0 }} gaps (limited to 100 most recent)
                       </p>
                     </div>
@@ -958,25 +958,25 @@
 
                   <div v-if="selectedTable && selectedTable.gaps && selectedTable.gaps.length > 0" class="mt-4">
                     <div class="overflow-x-auto">
-                      <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                        <thead class="bg-gray-50 dark:bg-gray-900">
+                      <table class="min-w-full divide-y divide-border">
+                        <thead class="bg-surface-secondary">
                           <tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Start Time</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">End Time</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Duration</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
-                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Action</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-text-tertiary uppercase">Start Time</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-text-tertiary uppercase">End Time</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-text-tertiary uppercase">Duration</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-text-tertiary uppercase">Status</th>
+                            <th class="px-4 py-3 text-right text-xs font-medium text-text-tertiary uppercase">Action</th>
                           </tr>
                         </thead>
-                        <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                          <tr v-for="(gap, index) in selectedTable.gaps" :key="index" class="hover:bg-gray-50 dark:hover:bg-gray-900">
-                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                        <tbody class="bg-surface divide-y divide-border">
+                          <tr v-for="(gap, index) in selectedTable.gaps" :key="index" class="hover:bg-surface-hover">
+                            <td class="px-4 py-3 whitespace-nowrap text-sm text-text">
                               {{ formatTimestamp(gap.start_time) }}
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                            <td class="px-4 py-3 whitespace-nowrap text-sm text-text">
                               {{ formatTimestamp(gap.end_time) }}
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                            <td class="px-4 py-3 whitespace-nowrap text-sm text-text-tertiary">
                               {{ gap.duration }}
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap">
@@ -1008,7 +1008,7 @@
                                 </span>
                                 <span v-else>Backfill This Gap</span>
                               </button>
-                              <span v-else class="text-gray-400 dark:text-gray-600">-</span>
+                              <span v-else class="text-text-tertiary">-</span>
                             </td>
                           </tr>
                         </tbody>
@@ -1016,7 +1016,7 @@
                     </div>
                   </div>
 
-                  <div v-else class="mt-4 text-center text-sm text-gray-500 dark:text-gray-400 py-8">
+                  <div v-else class="mt-4 text-center text-sm text-text-tertiary py-8">
                     No gaps found for this table
                   </div>
                 </div>
@@ -1025,7 +1025,7 @@
                   <button
                     type="button"
                     @click="selectedTable = null"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:mt-0 sm:w-auto"
                   >
                     Close
                   </button>
@@ -1063,20 +1063,20 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
                   <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-secondary-100 dark:bg-secondary-900/30">
                     <ExclamationTriangleIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle class="text-base font-semibold leading-6 text-text">
                       Confirm Gap Backfill
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                      <p class="text-sm text-text-tertiary">
                         Backfill gap from <strong>{{ formatTimestamp(confirmBackfillModal.gap?.start_time) }}</strong> to <strong>{{ formatTimestamp(confirmBackfillModal.gap?.end_time) }}</strong>?
                       </p>
-                      <p class="text-xs text-gray-400 dark:text-gray-500 mt-2">
+                      <p class="text-xs text-text-tertiary mt-2">
                         This operation may take several seconds to complete.
                       </p>
                     </div>
@@ -1093,7 +1093,7 @@
                   <button
                     type="button"
                     @click="confirmBackfillModal.show = false"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:col-start-1 sm:mt-0"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
                   >
                     Cancel
                   </button>
@@ -1131,18 +1131,18 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
                   <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" :class="confirmOperationModal.operation === 'vacuum_full' ? 'bg-warning-100 dark:bg-warning-900/30' : 'bg-secondary-100 dark:bg-secondary-900/30'">
                     <ExclamationTriangleIcon v-if="confirmOperationModal.operation === 'vacuum_full'" class="h-6 w-6 text-warning-600 dark:text-warning-400" />
                     <CogIcon v-else class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle class="text-base font-semibold leading-6 text-text">
                       Confirm {{ confirmOperationModal.operation?.replace('_', ' ').toUpperCase() }}
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                      <p class="text-sm text-text-tertiary">
                         {{ confirmOperationModal.tableName ? `Run operation on table: ${confirmOperationModal.tableName}` : 'Run operation on all tables' }}
                       </p>
                       <p v-if="confirmOperationModal.warning" class="text-xs text-warning-600 dark:text-warning-400 mt-3 bg-warning-50 dark:bg-warning-900/20 p-3 rounded">
@@ -1168,7 +1168,7 @@
                   <button
                     type="button"
                     @click="confirmOperationModal.show = false"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:col-start-1 sm:mt-0"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
                   >
                     Cancel
                   </button>
@@ -1423,7 +1423,7 @@ const getHealthBadgeClass = (health) => {
     case 'critical':
       return 'bg-error-100 dark:bg-error-900/30'
     default:
-      return 'bg-gray-100 dark:bg-gray-700'
+      return 'bg-surface-secondary'
   }
 }
 

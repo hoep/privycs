@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900 py-8 px-4 sm:px-6 lg:px-8">
+  <div class="min-h-screen bg-surface-secondary py-8 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto">
       <!-- Header -->
       <div class="mb-8">
@@ -83,7 +83,7 @@
           </h2>
 
           <!-- Empty State -->
-          <div v-if="availableInterfaces.length === 0" class="text-center py-12 bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600">
+          <div v-if="availableInterfaces.length === 0" class="text-center py-12 card">
             <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
             </svg>
@@ -107,10 +107,10 @@
               v-for="iface in availableInterfaces"
               :key="iface.id"
               @click="toggleSelection(iface.id)"
-              class="relative rounded-lg border-2 bg-white dark:bg-gray-800 p-4 cursor-pointer transition-all duration-200"
+              class="relative rounded-lg border-2 bg-surface p-4 cursor-pointer transition-all duration-200"
               :class="selectedInterfaces.includes(iface.id)
                 ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20'
-                : 'border-gray-300 dark:border-gray-600 hover:border-primary-300 dark:hover:border-primary-600'"
+                : 'border-border hover:border-primary-300 dark:hover:border-primary-600'"
             >
               <div class="flex items-start">
                 <div class="flex items-center h-5">
@@ -154,7 +154,7 @@
         </div>
 
         <!-- Link Configuration -->
-        <div v-if="selectedInterfaces.length > 0" class="bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 p-6">
+        <div v-if="selectedInterfaces.length > 0" class="card p-6">
           <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
             Link Configuration
           </h3>
@@ -166,7 +166,7 @@
               </label>
               <Listbox v-model="routingStrategy">
                 <div class="relative">
-                  <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                  <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                     <span class="block truncate text-gray-900 dark:text-white">{{ strategyLabels[routingStrategy] }}</span>
                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                       <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
@@ -179,7 +179,7 @@
                     leave-from="opacity-100"
                     leave-to="opacity-0"
                   >
-                    <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                       <ListboxOption
                         v-for="strategy in strategies"
                         :key="strategy.value"
@@ -209,7 +209,7 @@
               </Listbox>
             </div>
 
-            <div class="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-600">
+            <div class="flex items-center justify-between pt-4 border-t border-border">
               <p class="text-sm text-gray-600 dark:text-gray-400">
                 {{ selectedInterfaces.length }} interface{{ selectedInterfaces.length !== 1 ? 's' : '' }} selected
               </p>

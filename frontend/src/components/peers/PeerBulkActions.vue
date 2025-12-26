@@ -14,7 +14,7 @@
         class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50"
       >
         <div
-          class="bg-white dark:bg-gray-800 rounded-lg shadow-2xl border border-gray-200 dark:border-gray-700 px-6 py-4 flex items-center space-x-4 max-w-4xl"
+          class="card rounded-lg shadow-2xl px-6 py-4 flex items-center space-x-4 max-w-4xl"
         >
           <!-- Selection Info -->
           <div class="flex items-center space-x-3">
@@ -32,7 +32,7 @@
           </div>
 
           <!-- Divider -->
-          <div class="h-12 w-px bg-gray-200 dark:bg-gray-700"></div>
+          <div class="h-12 w-px bg-border"></div>
 
           <!-- Action Buttons -->
           <div class="flex items-center space-x-2">
@@ -50,7 +50,7 @@
             <!-- More Actions Menu -->
             <Menu as="div" class="relative">
               <MenuButton
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary transition-colors"
                 :disabled="processing"
               >
                 More Actions
@@ -65,15 +65,15 @@
                 leave-to-class="transform opacity-0 scale-95"
               >
                 <MenuItems
-                  class="absolute right-0 bottom-full mb-2 w-56 origin-bottom-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
+                  class="absolute right-0 bottom-full mb-2 w-56 origin-bottom-right rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
                 >
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
                       <button
                         @click="exportSelectedConfigs"
                         :class="[
-                          active ? 'bg-gray-100 dark:bg-gray-700' : '',
-                          'group flex items-center w-full px-4 py-2 text-sm text-gray-700 dark:text-gray-300'
+                          active ? 'bg-surface-secondary' : '',
+                          'group flex items-center w-full px-4 py-2 text-sm text-text'
                         ]"
                       >
                         <ArrowDownTrayIcon class="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
@@ -84,8 +84,8 @@
                       <button
                         @click="updateKeepAlive"
                         :class="[
-                          active ? 'bg-gray-100 dark:bg-gray-700' : '',
-                          'group flex items-center w-full px-4 py-2 text-sm text-gray-700 dark:text-gray-300'
+                          active ? 'bg-surface-secondary' : '',
+                          'group flex items-center w-full px-4 py-2 text-sm text-text'
                         ]"
                       >
                         <ClockIcon class="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
@@ -101,7 +101,7 @@
             <button
               @click="clearSelection"
               type="button"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary transition-colors"
             >
               <XMarkIcon class="h-4 w-4" />
               Clear
@@ -138,7 +138,7 @@
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
               <DialogPanel
-                class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6"
+                class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6"
               >
                 <div class="sm:flex sm:items-start">
                   <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
@@ -160,9 +160,9 @@
                             {{ bulkProgress.processed }} / {{ bulkProgress.total }}
                           </span>
                         </div>
-                        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                        <div class="w-full bg-surface-secondary rounded-full h-2">
                           <div
-                            class="bg-primary-600 dark:bg-primary-500 h-2 rounded-full transition-all duration-300"
+                            class="bg-primary-600 h-2 rounded-full transition-all duration-300"
                             :style="{ width: `${(bulkProgress.processed / bulkProgress.total) * 100}%` }"
                           ></div>
                         </div>
@@ -182,7 +182,7 @@
                   <button
                     @click="showDeleteConfirmation = false"
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:mt-0 sm:w-auto"
                     :disabled="processing"
                   >
                     Cancel
@@ -207,7 +207,7 @@
       leave-to="opacity-0"
     >
       <div class="fixed bottom-6 right-6 z-50 w-96">
-        <div class="bg-white dark:bg-gray-800 shadow-lg rounded-lg ring-1 ring-black ring-opacity-5 overflow-hidden">
+        <div class="card shadow-lg rounded-lg ring-1 ring-black ring-opacity-5 overflow-hidden">
           <div class="p-4">
             <div class="flex items-start">
               <div class="flex-shrink-0">

@@ -1,8 +1,8 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">SSL/TLS Configuration</h2>
-      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text">SSL/TLS Configuration</h2>
+      <p class="mt-2 text-sm text-text-secondary">
         Configure SSL certificates, domain settings, and automatic renewal for secure connections.
       </p>
     </div>
@@ -255,7 +255,7 @@
 
     <!-- Live Output Section -->
     <div v-if="showLiveOutput" class="mt-6">
-      <div class="bg-gray-50 dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700">
+      <div class="bg-surface rounded-lg shadow border border-border">
         <div class="px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <h3 class="text-lg font-medium text-text">SSL Operation Output</h3>
@@ -280,7 +280,7 @@
 
     <!-- Recent Activity Section -->
     <div class="mt-6">
-      <div class="bg-gray-50 dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700">
+      <div class="bg-surface rounded-lg shadow border border-border">
         <div class="px-6 py-4 border-b border-border">
           <h3 class="text-lg font-medium text-text">Recent Activity</h3>
           <p class="mt-1 text-sm text-text-secondary">SSL certificate operations history</p>
@@ -424,7 +424,7 @@ const certificateStatusClass = computed(() => {
     case 'Expired':
       return 'bg-error-100 text-error-800 dark:bg-error-900/20 dark:text-error-400'
     default:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300'
+      return 'bg-surface-secondary text-text-secondary'
   }
 })
 
@@ -437,7 +437,7 @@ const certificateStatusDot = computed(() => {
     case 'Expired':
       return 'bg-error-500'
     default:
-      return 'bg-gray-400'
+      return 'bg-text-tertiary'
   }
 })
 

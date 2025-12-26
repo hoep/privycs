@@ -1,0 +1,799 @@
+/**
+ * UI Theme Store
+ *
+ * Manages UI background colors and appearance settings.
+ * Separate from chart color themes - controls layout element backgrounds.
+ * Supports both light and dark mode presets with custom overrides.
+ */
+
+import { defineStore } from 'pinia'
+import { ref, computed, watch } from 'vue'
+import { apiRequest } from '@/config/api'
+
+// UI Theme Presets - organized by mode
+// Tailwind CSS Standard Gray Palette Reference:
+// https://tailwindcss.com/docs/colors
+// gray-50:  #f9fafb | gray-100: #f3f4f6 | gray-200: #e5e7eb | gray-300: #d1d5db
+// gray-400: #9ca3af | gray-500: #6b7280 | gray-600: #4b5563 | gray-700: #374151
+// gray-800: #1f2937 | gray-900: #111827 | gray-950: #030712
+
+export const UI_THEMES = {
+  // ============================================================================
+  // Dark Mode Themes - Using Tailwind CSS Standard Gray Palette
+  // ============================================================================
+  'tailwind-dark': {
+    id: 'tailwind-dark',
+    name: 'Tailwind Dark',
+    mode: 'dark',
+    description: 'Original Tailwind gray color scheme',
+    colors: {
+      sidebar: '#1f2937',      // gray-800
+      sidebarHover: '#374151', // gray-700
+      sidebarActive: '#4b5563', // gray-600
+      content: '#111827',       // gray-900
+      header: '#1f2937',        // gray-800
+      card: '#1f2937',          // gray-800
+      cardHover: '#374151',     // gray-700
+      statCard: '#374151',      // gray-700
+      subcard: '#111827',       // gray-900
+      modal: '#1f2937',         // gray-800
+      modalOverlay: 'rgba(0, 0, 0, 0.75)',
+      input: '#374151',         // gray-700
+      inputFocus: '#4b5563',    // gray-600
+      border: '#4b5563',        // gray-600
+      borderLight: '#374151',   // gray-700
+      dropdown: '#1f2937',      // gray-800
+      tooltip: '#374151',       // gray-700
+      skeleton: '#374151'       // gray-700
+    }
+  },
+  'dark-slate': {
+    id: 'dark-slate',
+    name: 'Slate Dark',
+    mode: 'dark',
+    description: 'Blue-gray tones for a cooler look',
+    colors: {
+      sidebar: '#1e293b',
+      sidebarHover: '#334155',
+      sidebarActive: '#475569',
+      content: '#0f172a',
+      header: '#1e293b',
+      card: '#1e293b',
+      cardHover: '#334155',
+      statCard: '#334155',
+      subcard: '#0f172a',
+      modal: '#1e293b',
+      modalOverlay: 'rgba(0, 0, 0, 0.75)',
+      input: '#334155',
+      inputFocus: '#475569',
+      border: '#475569',
+      borderLight: '#334155',
+      dropdown: '#1e293b',
+      tooltip: '#334155',
+      skeleton: '#334155'
+    }
+  },
+  'dark-charcoal': {
+    id: 'dark-charcoal',
+    name: 'Charcoal Dark',
+    mode: 'dark',
+    description: 'Deep charcoal tones for reduced eye strain',
+    colors: {
+      sidebar: '#18181b',
+      sidebarHover: '#27272a',
+      sidebarActive: '#3f3f46',
+      content: '#09090b',
+      header: '#18181b',
+      card: '#18181b',
+      cardHover: '#27272a',
+      statCard: '#27272a',
+      subcard: '#09090b',
+      modal: '#18181b',
+      modalOverlay: 'rgba(0, 0, 0, 0.8)',
+      input: '#27272a',
+      inputFocus: '#3f3f46',
+      border: '#3f3f46',
+      borderLight: '#27272a',
+      dropdown: '#18181b',
+      tooltip: '#27272a',
+      skeleton: '#27272a'
+    }
+  },
+  'dark-navy': {
+    id: 'dark-navy',
+    name: 'Navy Dark',
+    mode: 'dark',
+    description: 'Deep navy blue accents',
+    colors: {
+      sidebar: '#1e1b4b',
+      sidebarHover: '#312e81',
+      sidebarActive: '#3730a3',
+      content: '#0c0a1d',
+      header: '#1e1b4b',
+      card: '#1e1b4b',
+      cardHover: '#312e81',
+      statCard: '#312e81',
+      subcard: '#0c0a1d',
+      modal: '#1e1b4b',
+      modalOverlay: 'rgba(0, 0, 0, 0.75)',
+      input: '#312e81',
+      inputFocus: '#3730a3',
+      border: '#3730a3',
+      borderLight: '#312e81',
+      dropdown: '#1e1b4b',
+      tooltip: '#312e81',
+      skeleton: '#312e81'
+    }
+  },
+  'dark-forest': {
+    id: 'dark-forest',
+    name: 'Forest Dark',
+    mode: 'dark',
+    description: 'Deep green forest tones',
+    colors: {
+      sidebar: '#14532d',
+      sidebarHover: '#166534',
+      sidebarActive: '#15803d',
+      content: '#052e16',
+      header: '#14532d',
+      card: '#14532d',
+      cardHover: '#166534',
+      statCard: '#166534',
+      subcard: '#052e16',
+      modal: '#14532d',
+      modalOverlay: 'rgba(0, 0, 0, 0.75)',
+      input: '#166534',
+      inputFocus: '#15803d',
+      border: '#15803d',
+      borderLight: '#166534',
+      dropdown: '#14532d',
+      tooltip: '#166534',
+      skeleton: '#166534'
+    }
+  },
+
+  // ============================================================================
+  // Light Mode Themes - Using Tailwind CSS Standard Gray Palette
+  // ============================================================================
+  'tailwind-light': {
+    id: 'tailwind-light',
+    name: 'Tailwind Light',
+    mode: 'light',
+    description: 'Original Tailwind gray color scheme',
+    colors: {
+      sidebar: '#f3f4f6',      // gray-100
+      sidebarHover: '#e5e7eb', // gray-200
+      sidebarActive: '#d1d5db', // gray-300
+      content: '#ffffff',       // white
+      header: '#ffffff',        // white
+      card: '#ffffff',          // white
+      cardHover: '#f9fafb',     // gray-50
+      statCard: '#f9fafb',      // gray-50
+      subcard: '#f3f4f6',       // gray-100
+      modal: '#ffffff',         // white
+      modalOverlay: 'rgba(0, 0, 0, 0.5)',
+      input: '#f3f4f6',         // gray-100
+      inputFocus: '#e5e7eb',    // gray-200
+      border: '#e5e7eb',        // gray-200
+      borderLight: '#f3f4f6',   // gray-100
+      dropdown: '#ffffff',      // white
+      tooltip: '#1f2937',       // gray-800
+      skeleton: '#e5e7eb'       // gray-200
+    }
+  },
+  'light-warm': {
+    id: 'light-warm',
+    name: 'Warm Light',
+    mode: 'light',
+    description: 'Creamy warm white tones',
+    colors: {
+      sidebar: '#fef3c7',
+      sidebarHover: '#fde68a',
+      sidebarActive: '#fcd34d',
+      content: '#fffbeb',
+      header: '#fffbeb',
+      card: '#fffbeb',
+      cardHover: '#fef3c7',
+      statCard: '#fef3c7',
+      subcard: '#fef3c7',
+      modal: '#fffbeb',
+      modalOverlay: 'rgba(0, 0, 0, 0.5)',
+      input: '#fef3c7',
+      inputFocus: '#fde68a',
+      border: '#fde68a',
+      borderLight: '#fef3c7',
+      dropdown: '#fffbeb',
+      tooltip: '#78350f',
+      skeleton: '#fde68a'
+    }
+  },
+  'light-cool': {
+    id: 'light-cool',
+    name: 'Cool Light',
+    mode: 'light',
+    description: 'Cool blue-tinted whites',
+    colors: {
+      sidebar: '#e0f2fe',
+      sidebarHover: '#bae6fd',
+      sidebarActive: '#7dd3fc',
+      content: '#f0f9ff',
+      header: '#f0f9ff',
+      card: '#f0f9ff',
+      cardHover: '#e0f2fe',
+      statCard: '#e0f2fe',
+      subcard: '#e0f2fe',
+      modal: '#f0f9ff',
+      modalOverlay: 'rgba(0, 0, 0, 0.5)',
+      input: '#e0f2fe',
+      inputFocus: '#bae6fd',
+      border: '#bae6fd',
+      borderLight: '#e0f2fe',
+      dropdown: '#f0f9ff',
+      tooltip: '#0c4a6e',
+      skeleton: '#bae6fd'
+    }
+  },
+  'light-clean': {
+    id: 'light-clean',
+    name: 'Clean Light',
+    mode: 'light',
+    description: 'Pure white, high contrast',
+    colors: {
+      sidebar: '#ffffff',
+      sidebarHover: '#f9fafb',
+      sidebarActive: '#f3f4f6',
+      content: '#ffffff',
+      header: '#ffffff',
+      card: '#ffffff',
+      cardHover: '#f9fafb',
+      statCard: '#f9fafb',
+      subcard: '#ffffff',
+      modal: '#ffffff',
+      modalOverlay: 'rgba(0, 0, 0, 0.5)',
+      input: '#ffffff',
+      inputFocus: '#f9fafb',
+      border: '#d1d5db',
+      borderLight: '#e5e7eb',
+      dropdown: '#ffffff',
+      tooltip: '#111827',
+      skeleton: '#e5e7eb'
+    }
+  },
+  'light-mint': {
+    id: 'light-mint',
+    name: 'Mint Light',
+    mode: 'light',
+    description: 'Fresh mint green tones',
+    colors: {
+      sidebar: '#d1fae5',
+      sidebarHover: '#a7f3d0',
+      sidebarActive: '#6ee7b7',
+      content: '#ecfdf5',
+      header: '#ecfdf5',
+      card: '#ecfdf5',
+      cardHover: '#d1fae5',
+      statCard: '#d1fae5',
+      subcard: '#d1fae5',
+      modal: '#ecfdf5',
+      modalOverlay: 'rgba(0, 0, 0, 0.5)',
+      input: '#d1fae5',
+      inputFocus: '#a7f3d0',
+      border: '#a7f3d0',
+      borderLight: '#d1fae5',
+      dropdown: '#ecfdf5',
+      tooltip: '#065f46',
+      skeleton: '#a7f3d0'
+    }
+  }
+}
+
+const STORAGE_KEY_DARK = 'privycs-ui-theme-dark'
+const STORAGE_KEY_LIGHT = 'privycs-ui-theme-light'
+const CUSTOM_COLORS_KEY = 'privycs-ui-custom-colors'
+const USER_UI_THEMES_KEY = 'privycs-user-ui-themes'
+const ACTIVE_MODE_KEY = 'privycs-ui-mode'
+
+// Load user-created UI themes from localStorage
+function loadUserUIThemes() {
+  try {
+    const saved = localStorage.getItem(USER_UI_THEMES_KEY)
+    if (saved) {
+      const userThemes = JSON.parse(saved)
+      Object.entries(userThemes).forEach(([id, theme]) => {
+        UI_THEMES[id] = theme
+      })
+      return userThemes
+    }
+  } catch (e) {
+    console.warn('[UITheme] Failed to load user themes:', e)
+  }
+  return {}
+}
+
+// Save user UI themes to localStorage
+function saveUserUIThemes(userThemes) {
+  try {
+    localStorage.setItem(USER_UI_THEMES_KEY, JSON.stringify(userThemes))
+  } catch (e) {
+    console.warn('[UITheme] Failed to save user themes:', e)
+  }
+}
+
+// Save UI theme settings to server
+async function saveUIThemeToServer(darkTheme, lightTheme, activeMode, customColors, userThemes) {
+  try {
+    await apiRequest('/api/v1/user/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        ui_theme_dark: darkTheme,
+        ui_theme_light: lightTheme,
+        ui_mode: activeMode,
+        ui_custom_colors: customColors,
+        user_ui_themes: userThemes
+      })
+    })
+    console.log('[UITheme] Saved to server - dark:', darkTheme, 'light:', lightTheme, 'mode:', activeMode)
+  } catch (e) {
+    console.warn('[UITheme] Failed to save to server:', e)
+  }
+}
+
+// Load UI theme settings from server
+async function loadUIThemeFromServer() {
+  try {
+    const data = await apiRequest('/api/v1/user/settings')
+    if (data.success && data.settings) {
+      return {
+        darkTheme: data.settings.ui_theme_dark || null,
+        lightTheme: data.settings.ui_theme_light || null,
+        activeMode: data.settings.ui_mode || null,
+        customColors: data.settings.ui_custom_colors || null,
+        userThemes: data.settings.user_ui_themes || null
+      }
+    }
+  } catch (e) {
+    console.warn('[UITheme] Failed to load from server:', e)
+  }
+  return { darkTheme: null, lightTheme: null, activeMode: null, customColors: null, userThemes: null }
+}
+
+// Initialize user themes on module load
+loadUserUIThemes()
+
+export const useUIThemeStore = defineStore('uiTheme', () => {
+  // Load saved themes for each mode from localStorage
+  const savedDarkTheme = localStorage.getItem(STORAGE_KEY_DARK)
+  const savedLightTheme = localStorage.getItem(STORAGE_KEY_LIGHT)
+  const savedMode = localStorage.getItem(ACTIVE_MODE_KEY)
+
+  // Separate theme IDs for dark and light mode
+  const darkThemeId = ref(savedDarkTheme && UI_THEMES[savedDarkTheme] ? savedDarkTheme : 'tailwind-dark')
+  const lightThemeId = ref(savedLightTheme && UI_THEMES[savedLightTheme] ? savedLightTheme : 'tailwind-light')
+
+  // Current active mode (dark/light/system)
+  const activeMode = ref(savedMode || 'dark')
+
+  // Computed: actual mode based on system preference if mode is 'system'
+  const effectiveMode = computed(() => {
+    if (activeMode.value === 'system') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    }
+    return activeMode.value
+  })
+
+  // Active theme ID based on current mode
+  const activeThemeId = computed(() => {
+    return effectiveMode.value === 'dark' ? darkThemeId.value : lightThemeId.value
+  })
+
+  // Custom color overrides
+  const customColors = ref({})
+
+  // Load custom colors from localStorage
+  try {
+    const savedCustom = localStorage.getItem(CUSTOM_COLORS_KEY)
+    if (savedCustom) {
+      customColors.value = JSON.parse(savedCustom)
+    }
+  } catch (e) {
+    // ignore
+  }
+
+  // Active theme object
+  const activeTheme = computed(() => UI_THEMES[activeThemeId.value] || UI_THEMES['tailwind-dark'])
+
+  // Current mode (light/dark) - effective mode after system preference resolution
+  const currentMode = computed(() => effectiveMode.value)
+
+  // Effective colors (theme colors with custom overrides applied)
+  const effectiveColors = computed(() => {
+    const baseColors = activeTheme.value?.colors || UI_THEMES['tailwind-dark'].colors
+    return { ...baseColors, ...customColors.value }
+  })
+
+  // Get all themes for a specific mode
+  function getThemesByMode(mode) {
+    return Object.values(UI_THEMES).filter(t => t.mode === mode)
+  }
+
+  // Get all dark themes
+  const darkThemes = computed(() => getThemesByMode('dark'))
+
+  // Get all light themes
+  const lightThemes = computed(() => getThemesByMode('light'))
+
+  // Convert hex color to RGB space-separated values for Tailwind
+  function hexToRgb(hex) {
+    // Remove # if present
+    hex = hex.replace(/^#/, '')
+
+    // Parse hex values
+    const r = parseInt(hex.substring(0, 2), 16)
+    const g = parseInt(hex.substring(2, 4), 16)
+    const b = parseInt(hex.substring(4, 6), 16)
+
+    return `${r} ${g} ${b}`
+  }
+
+  // Apply theme colors to CSS variables
+  function applyUIColors() {
+    if (typeof document === 'undefined') return
+
+    const colors = effectiveColors.value
+    const mode = effectiveMode.value
+    const root = document.documentElement
+
+    // Apply all UI color variables (hex format)
+    Object.entries(colors).forEach(([key, value]) => {
+      // Convert camelCase to kebab-case for CSS
+      const cssKey = key.replace(/([A-Z])/g, '-$1').toLowerCase()
+      root.style.setProperty(`--ui-${cssKey}`, value)
+    })
+
+    // Tailwind semantic color variables (RGB format)
+    // These control bg-surface, bg-background, border-border, etc.
+    const tailwindMappings = {
+      // Surface colors
+      '--color-surface': colors.card,
+      '--color-surface-secondary': colors.statCard || colors.subcard,
+      '--color-surface-tertiary': colors.subcard,
+      '--color-surface-hover': colors.cardHover,
+      // Background colors
+      '--color-background': colors.content,
+      '--color-background-secondary': colors.subcard,
+      '--color-background-tertiary': colors.sidebarActive,
+      // Border colors
+      '--color-border': colors.border,
+      '--color-border-secondary': colors.borderLight,
+      // Muted color (for headers)
+      '--color-muted': colors.subcard
+    }
+
+    Object.entries(tailwindMappings).forEach(([cssVar, hexValue]) => {
+      if (hexValue && !hexValue.startsWith('rgba')) {
+        const rgbValue = hexToRgb(hexValue)
+        root.style.setProperty(cssVar, rgbValue)
+      }
+    })
+
+    // Set text colors based on mode (light = dark text, dark = light text)
+    if (mode === 'dark') {
+      root.style.setProperty('--color-text', '243 244 246') // gray-100
+      root.style.setProperty('--color-text-secondary', '209 213 219') // gray-300
+      root.style.setProperty('--color-text-tertiary', '156 163 175') // gray-400
+      root.style.setProperty('--color-text-inverse', '17 24 39') // gray-900
+    } else {
+      root.style.setProperty('--color-text', '17 24 39') // gray-900
+      root.style.setProperty('--color-text-secondary', '55 65 81') // gray-700
+      root.style.setProperty('--color-text-tertiary', '107 114 128') // gray-500
+      root.style.setProperty('--color-text-inverse', '255 255 255') // white
+    }
+
+    console.log('[UITheme] Applied UI colors:', activeThemeId.value, 'mode:', mode)
+  }
+
+  // Set mode (dark/light/system)
+  function setMode(mode, skipServerSync = false) {
+    if (['dark', 'light', 'system'].includes(mode)) {
+      activeMode.value = mode
+      localStorage.setItem(ACTIVE_MODE_KEY, mode)
+
+      // The effectiveMode watcher will handle updateDocumentClass() and applyUIColors()
+
+      if (!skipServerSync) {
+        const userThemes = getUserUIThemesObject()
+        saveUIThemeToServer(darkThemeId.value, lightThemeId.value, mode, customColors.value, userThemes)
+      }
+    }
+  }
+
+  // Update document class for Tailwind dark mode compatibility
+  function updateDocumentClass() {
+    if (effectiveMode.value === 'dark') {
+      document.documentElement.classList.add('dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+    }
+  }
+
+  // Set theme for current mode (or specify mode explicitly)
+  function setTheme(themeId, mode = null, skipServerSync = false) {
+    if (!UI_THEMES[themeId]) return
+
+    const theme = UI_THEMES[themeId]
+    const targetMode = mode || theme.mode
+
+    if (targetMode === 'dark') {
+      darkThemeId.value = themeId
+      localStorage.setItem(STORAGE_KEY_DARK, themeId)
+    } else {
+      lightThemeId.value = themeId
+      localStorage.setItem(STORAGE_KEY_LIGHT, themeId)
+    }
+
+    // Clear custom colors when switching to a preset theme
+    customColors.value = {}
+    localStorage.removeItem(CUSTOM_COLORS_KEY)
+
+    applyUIColors()
+
+    if (!skipServerSync) {
+      const userThemes = getUserUIThemesObject()
+      saveUIThemeToServer(darkThemeId.value, lightThemeId.value, activeMode.value, {}, userThemes)
+    }
+  }
+
+  // Set dark theme specifically
+  function setDarkTheme(themeId, skipServerSync = false) {
+    setTheme(themeId, 'dark', skipServerSync)
+  }
+
+  // Set light theme specifically
+  function setLightTheme(themeId, skipServerSync = false) {
+    setTheme(themeId, 'light', skipServerSync)
+  }
+
+  // Set a single custom color override
+  function setCustomColor(colorKey, value) {
+    customColors.value[colorKey] = value
+    localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(customColors.value))
+    applyUIColors()
+  }
+
+  // Set multiple custom colors at once
+  function setCustomColors(colors, skipServerSync = false) {
+    customColors.value = { ...customColors.value, ...colors }
+    localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(customColors.value))
+    applyUIColors()
+
+    if (!skipServerSync) {
+      const userThemes = getUserUIThemesObject()
+      saveUIThemeToServer(darkThemeId.value, lightThemeId.value, activeMode.value, customColors.value, userThemes)
+    }
+  }
+
+  // Reset custom colors to theme defaults
+  function resetCustomColors() {
+    customColors.value = {}
+    localStorage.removeItem(CUSTOM_COLORS_KEY)
+    applyUIColors()
+
+    const userThemes = getUserUIThemesObject()
+    saveUIThemeToServer(darkThemeId.value, lightThemeId.value, activeMode.value, {}, userThemes)
+  }
+
+  // Get user UI themes object for server sync
+  function getUserUIThemesObject() {
+    try {
+      const saved = localStorage.getItem(USER_UI_THEMES_KEY)
+      if (saved) {
+        return JSON.parse(saved)
+      }
+    } catch (e) {
+      // ignore
+    }
+    return {}
+  }
+
+  // Create a new user UI theme
+  function createUITheme(name, mode, colors, description = '') {
+    const id = 'user_ui_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now()
+
+    const newTheme = {
+      id,
+      name,
+      mode,
+      description: description || `Custom UI theme: ${name}`,
+      colors: { ...UI_THEMES[mode === 'dark' ? 'tailwind-dark' : 'tailwind-light'].colors, ...colors },
+      isUserCreated: true
+    }
+
+    UI_THEMES[id] = newTheme
+
+    const userThemes = getUserUIThemesObject()
+    userThemes[id] = newTheme
+    saveUserUIThemes(userThemes)
+
+    // Activate the new theme
+    setTheme(id)
+
+    return newTheme
+  }
+
+  // Update an existing user UI theme
+  function updateUITheme(themeId, updates) {
+    if (!UI_THEMES[themeId]?.isUserCreated) {
+      console.warn('[UITheme] Cannot update built-in theme:', themeId)
+      return false
+    }
+
+    const theme = UI_THEMES[themeId]
+
+    if (updates.name) theme.name = updates.name
+    if (updates.description !== undefined) theme.description = updates.description
+    if (updates.colors) theme.colors = { ...theme.colors, ...updates.colors }
+
+    const userThemes = getUserUIThemesObject()
+    userThemes[themeId] = theme
+    saveUserUIThemes(userThemes)
+
+    saveUIThemeToServer(activeThemeId.value, customColors.value, userThemes)
+
+    if (activeThemeId.value === themeId) {
+      applyUIColors()
+    }
+
+    return true
+  }
+
+  // Delete a user-created UI theme
+  function deleteUITheme(themeId) {
+    if (!UI_THEMES[themeId]?.isUserCreated) {
+      console.warn('[UITheme] Cannot delete built-in theme:', themeId)
+      return false
+    }
+
+    delete UI_THEMES[themeId]
+
+    const userThemes = getUserUIThemesObject()
+    delete userThemes[themeId]
+    saveUserUIThemes(userThemes)
+
+    if (activeThemeId.value === themeId) {
+      setTheme('tailwind-dark')
+    } else {
+      saveUIThemeToServer(activeThemeId.value, customColors.value, userThemes)
+    }
+
+    return true
+  }
+
+  // Check if a theme is user-created
+  function isUserUITheme(themeId) {
+    return UI_THEMES[themeId]?.isUserCreated === true
+  }
+
+  // Get all user-created UI themes
+  function getUserUIThemes() {
+    return Object.values(UI_THEMES).filter(t => t.isUserCreated)
+  }
+
+  // Sync from server (call after login)
+  async function syncFromServer() {
+    try {
+      const { darkTheme, lightTheme, activeMode: serverMode, customColors: serverCustomColors, userThemes } = await loadUIThemeFromServer()
+
+      // Load user themes from server
+      if (userThemes && Object.keys(userThemes).length > 0) {
+        Object.entries(userThemes).forEach(([id, theme]) => {
+          UI_THEMES[id] = theme
+        })
+        saveUserUIThemes(userThemes)
+        console.log('[UITheme] Loaded user themes from server:', Object.keys(userThemes))
+      }
+
+      // Apply custom colors from server
+      if (serverCustomColors && Object.keys(serverCustomColors).length > 0) {
+        customColors.value = serverCustomColors
+        localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify(serverCustomColors))
+      }
+
+      // Apply dark theme from server
+      if (darkTheme && UI_THEMES[darkTheme]) {
+        darkThemeId.value = darkTheme
+        localStorage.setItem(STORAGE_KEY_DARK, darkTheme)
+        console.log('[UITheme] Applied dark theme from server:', darkTheme)
+      }
+
+      // Apply light theme from server
+      if (lightTheme && UI_THEMES[lightTheme]) {
+        lightThemeId.value = lightTheme
+        localStorage.setItem(STORAGE_KEY_LIGHT, lightTheme)
+        console.log('[UITheme] Applied light theme from server:', lightTheme)
+      }
+
+      // Apply mode from server
+      if (serverMode && ['dark', 'light', 'system'].includes(serverMode)) {
+        activeMode.value = serverMode
+        localStorage.setItem(ACTIVE_MODE_KEY, serverMode)
+        updateDocumentClass()
+        console.log('[UITheme] Applied mode from server:', serverMode)
+      }
+
+      applyUIColors()
+    } catch (e) {
+      console.warn('[UITheme] Failed to sync from server:', e)
+    }
+  }
+
+  // Watch for theme changes and apply
+  watch(activeThemeId, () => {
+    applyUIColors()
+  })
+
+  // Watch for mode changes explicitly
+  watch(effectiveMode, () => {
+    updateDocumentClass()
+    applyUIColors()
+  })
+
+  // Watch for system preference changes when in system mode
+  if (typeof window !== 'undefined') {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (activeMode.value === 'system') {
+        updateDocumentClass()
+        applyUIColors()
+      }
+    })
+  }
+
+  // Initialize on store creation - synchronous to avoid flash
+  if (typeof document !== 'undefined') {
+    updateDocumentClass()
+    applyUIColors()
+  }
+
+  return {
+    // State
+    activeThemeId,
+    activeTheme,
+    activeMode,
+    effectiveMode,
+    currentMode,
+    effectiveColors,
+    customColors,
+    darkThemeId,
+    lightThemeId,
+    darkThemes,
+    lightThemes,
+
+    // Mode actions
+    setMode,
+
+    // Theme actions
+    setTheme,
+    setDarkTheme,
+    setLightTheme,
+    setCustomColor,
+    setCustomColors,
+    resetCustomColors,
+    applyUIColors,
+    updateDocumentClass,
+
+    // User theme management
+    createUITheme,
+    updateUITheme,
+    deleteUITheme,
+    isUserUITheme,
+    getUserUIThemes,
+
+    // Helpers
+    getThemesByMode,
+
+    // Server sync
+    syncFromServer,
+
+    // Constants
+    UI_THEMES
+  }
+})

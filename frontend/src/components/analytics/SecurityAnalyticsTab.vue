@@ -9,7 +9,7 @@
         </label>
         <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
           <div class="relative min-w-[200px]">
-            <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <ListboxButton class="relative w-full cursor-pointer rounded-lg card py-2 pl-3 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
                 {{ agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent }}
               </span>
@@ -18,7 +18,7 @@
               </span>
             </ListboxButton>
             <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto dropdown py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                 <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
                   <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                     <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.hostname || agent.id }}</span>
@@ -35,7 +35,7 @@
 
       <!-- Time Range Selector & Adaptive Badge -->
       <div class="flex items-center gap-4">
-        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+        <div class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="option in timeRangeOptions"
             :key="option.value"
@@ -58,7 +58,7 @@
     <!-- Key Metrics Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       <!-- Alerts Generated -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -79,7 +79,7 @@
       </div>
 
       <!-- Events Processed -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -100,7 +100,7 @@
       </div>
 
       <!-- Success Rate -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -121,7 +121,7 @@
       </div>
 
       <!-- Active Threats -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -145,7 +145,7 @@
     <!-- Charts Section -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Alerts Over Time -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Alerts over time
         </h3>
@@ -158,7 +158,7 @@
       </div>
 
       <!-- Events Processing Rate -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Events processing rate
         </h3>
@@ -171,7 +171,7 @@
       </div>
 
       <!-- Resource Usage (CPU & Memory) -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Resource usage
         </h3>
@@ -184,7 +184,7 @@
       </div>
 
       <!-- Active Threats Trend -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Active threats trend
         </h3>
@@ -198,7 +198,7 @@
     </div>
 
     <!-- Source Comparison -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
         Bans created and released per time period
       </h3>

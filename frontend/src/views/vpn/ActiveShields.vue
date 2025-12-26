@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="card border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -37,7 +37,7 @@
     <div class="max-w-7xl mx-auto px-6 py-6">
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Active Shields -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="stat-card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -56,7 +56,7 @@
         </div>
 
         <!-- Avg Latency -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="stat-card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -75,7 +75,7 @@
         </div>
 
         <!-- Exit Points -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="stat-card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -94,7 +94,7 @@
         </div>
 
         <!-- Geo Routing -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="stat-card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -158,7 +158,7 @@
       <!-- Main Content -->
       <div class="relative">
         <!-- Loading State -->
-        <div v-if="loading" class="flex items-center justify-center h-96 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+        <div v-if="loading" class="flex items-center justify-center h-96 card">
           <div class="text-center">
             <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 dark:border-info-400 mx-auto mb-4"></div>
             <p class="text-sm text-gray-500 dark:text-gray-400">Loading shields...</p>
@@ -166,7 +166,7 @@
         </div>
 
         <!-- Error State -->
-        <div v-else-if="error" class="flex items-center justify-center h-96 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+        <div v-else-if="error" class="flex items-center justify-center h-96 card">
           <div class="text-center">
             <ExclamationTriangleIcon class="h-12 w-12 text-error-500 mx-auto mb-4" />
             <p class="text-sm text-gray-900 dark:text-white font-medium mb-2">Failed to load shields</p>
@@ -193,10 +193,10 @@
             </div>
             <div class="lg:col-span-2 h-[600px] overflow-auto">
               <!-- Connections Table (Access Control Style) -->
-              <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+              <div class="card overflow-hidden">
                 <div class="overflow-x-auto">
                   <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                  <thead class="bg-gray-50 dark:bg-gray-900/50 sticky top-0">
+                  <thead class="bg-surface-secondary sticky top-0">
                     <tr>
                       <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
                         <button @click="sortBy('peer_name')" class="group inline-flex">
@@ -324,10 +324,10 @@
           <!-- List Only View -->
           <div v-else>
             <!-- Connections Table (Access Control Style) -->
-            <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+            <div class="card overflow-hidden">
               <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-900/50">
+                <thead class="bg-surface-secondary">
                   <tr>
                     <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
                       <button @click="sortBy('peer_name')" class="group inline-flex">

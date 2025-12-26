@@ -1,11 +1,11 @@
 <template>
   <div class="space-y-6">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Security Configuration</h2>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h2 class="text-2xl font-bold text-text">Security Configuration</h2>
+          <p class="mt-1 text-sm text-text-tertiary">
             Manage advanced security features, intrusion detection, and threat prevention
           </p>
         </div>
@@ -14,8 +14,8 @@
     </div>
 
     <!-- Security Tabs -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-      <div class="border-b border-gray-200 dark:border-gray-700">
+    <div class="card">
+      <div class="border-b border-border">
         <nav class="flex -mb-px space-x-8 px-6" aria-label="Security sections">
           <button
             v-for="tab in securityTabs"
@@ -24,7 +24,7 @@
             :class="[
               activeTab === tab.id
                 ? 'border-info-500 text-info-600 dark:text-info-400'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300',
+                : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border',
               'group inline-flex items-center py-4 px-1 border-b-2 font-medium text-sm'
             ]"
           >
@@ -39,7 +39,7 @@
             <span
               v-if="tab.badge"
               :class="[
-                activeTab === tab.id ? 'bg-info-100 text-info-600 dark:bg-info-900 dark:text-info-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
+                activeTab === tab.id ? 'bg-info-100 text-info-600 dark:bg-info-900 dark:text-info-300' : 'bg-surface-secondary text-text-tertiary',
                 'ml-2 py-0.5 px-2 rounded text-xs font-medium'
               ]"
             >

@@ -9,7 +9,7 @@
         </label>
         <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
           <div class="relative min-w-[200px]">
-            <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <ListboxButton class="relative w-full cursor-pointer rounded-lg card py-2 pl-3 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-primary-500">
               <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
                 {{ localSelectedAgent === 'all' ? 'All Agents' : (agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent) }}
               </span>
@@ -18,7 +18,7 @@
               </span>
             </ListboxButton>
             <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto dropdown py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                 <!-- All Agents Option -->
                 <ListboxOption v-slot="{ active, selected }" :value="'all'" as="template">
                   <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
@@ -46,7 +46,7 @@
       <!-- Time Range Selector & Controls (RIGHT) -->
       <div class="flex items-center gap-4">
         <!-- Time Range Buttons -->
-        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+        <div class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="option in timeRangeOptions"
             :key="option.value"
@@ -68,8 +68,8 @@
           :disabled="isLoading"
           :class="[
             'p-2 rounded-lg transition-all duration-200',
-            'bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600',
-            'hover:bg-gray-50 dark:hover:bg-gray-700',
+            'card',
+            'hover:bg-surface-secondary',
             'disabled:opacity-50 disabled:cursor-not-allowed'
           ]"
           title="Refresh data"
@@ -90,7 +90,7 @@
     <!-- Key Metrics Cards (exact Security Analytics pattern) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       <!-- Total VPN Traffic -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -109,7 +109,7 @@
       </div>
 
       <!-- AVG Bandwidth -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -128,7 +128,7 @@
       </div>
 
       <!-- Avg Latency -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -147,7 +147,7 @@
       </div>
 
       <!-- Connection Stability -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -167,8 +167,8 @@
     </div>
 
     <!-- VPN Peers Table (styled like /peers table view) -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="card">
+      <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Peer Statistics</h3>
@@ -178,10 +178,10 @@
       </div>
 
       <div v-if="!isLoading && sortedPeers && sortedPeers.length > 0" class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-          <thead class="bg-gray-50 dark:bg-gray-900/50">
+        <table class="min-w-full divide-y divide-border">
+          <thead class="bg-surface-secondary">
             <tr>
-              <th @click="toggleSort('name')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <th @click="toggleSort('name')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
                 <div class="flex items-center space-x-1">
                   <span class="text-xs">Peer Name</span>
                   <ChevronUpIcon v-if="sortColumn === 'name' && sortDirection === 'asc'" class="h-3 w-3" />
@@ -189,7 +189,7 @@
                   <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
                 </div>
               </th>
-              <th @click="toggleSort('endpoint')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <th @click="toggleSort('endpoint')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
                 <div class="flex items-center space-x-1">
                   <span class="text-xs">Endpoint</span>
                   <ChevronUpIcon v-if="sortColumn === 'endpoint' && sortDirection === 'asc'" class="h-3 w-3" />
@@ -197,7 +197,7 @@
                   <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
                 </div>
               </th>
-              <th @click="toggleSort('traffic')" class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <th @click="toggleSort('traffic')" class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
                 <div class="flex items-center justify-end space-x-1">
                   <span class="text-xs">Total Traffic</span>
                   <ChevronUpIcon v-if="sortColumn === 'traffic' && sortDirection === 'asc'" class="h-3 w-3" />
@@ -208,7 +208,7 @@
               <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 <span class="text-xs">RX / TX</span>
               </th>
-              <th @click="toggleSort('latency')" class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <th @click="toggleSort('latency')" class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
                 <div class="flex items-center justify-end space-x-1">
                   <span class="text-xs">Avg Latency</span>
                   <ChevronUpIcon v-if="sortColumn === 'latency' && sortDirection === 'asc'" class="h-3 w-3" />
@@ -216,7 +216,7 @@
                   <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
                 </div>
               </th>
-              <th @click="toggleSort('status')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <th @click="toggleSort('status')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-surface-secondary transition-colors">
                 <div class="flex items-center space-x-1">
                   <span class="text-xs">Status</span>
                   <ChevronUpIcon v-if="sortColumn === 'status' && sortDirection === 'asc'" class="h-3 w-3" />
@@ -226,8 +226,8 @@
               </th>
             </tr>
           </thead>
-          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-            <tr v-for="peer in sortedPeers" :key="peer.peer_public_key" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+          <tbody class="card divide-y divide-border">
+            <tr v-for="peer in sortedPeers" :key="peer.peer_public_key" class="hover:bg-surface-secondary transition-colors">
               <!-- Peer Name with Avatar -->
               <td class="px-4 py-3 whitespace-nowrap">
                 <div class="flex items-center space-x-3">
@@ -242,7 +242,7 @@
               <td class="px-4 py-3 whitespace-nowrap">
                 <div
                   v-if="peer.endpoint"
-                  class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                  class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-surface-secondary"
                   @mouseenter="showTooltip($event, peer.endpoint)"
                   @mouseleave="hideTooltip"
                 >
@@ -299,7 +299,7 @@
       </div>
 
       <!-- Bottom Info -->
-      <div v-if="sortedPeers && sortedPeers.length > 0" class="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+      <div v-if="sortedPeers && sortedPeers.length > 0" class="px-6 py-4 border-t border-border">
         <div class="text-sm text-gray-500 dark:text-gray-400">
           Showing {{ sortedPeers.length }} peer(s) for selected time range
         </div>

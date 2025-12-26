@@ -1,12 +1,12 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-info-600 to-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-info-500 to-info-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -93,8 +93,8 @@
     <div class="max-w-7xl mx-auto px-6 py-8 space-y-6">
 
     <!-- Networks Table -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="card">
+      <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Networks</h3>
@@ -188,7 +188,7 @@
               </th>
             </tr>
           </thead>
-          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+          <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
             <tr v-if="sortedNetworks.length === 0 && !isLoading">
               <td colspan="6" class="px-6 py-12 text-center">
                 <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
@@ -252,7 +252,7 @@
         </table>
       </div>
 
-      <div v-if="sortedNetworks.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+      <div v-if="sortedNetworks.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-border">
         <div class="flex items-center justify-between">
           <span class="text-sm text-gray-500 dark:text-gray-400">
             Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedNetworks.length) }} of {{ sortedNetworks.length }} network(s)
@@ -287,7 +287,7 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-surface p-6 text-left align-middle shadow-xl transition-all">
                 <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
                   {{ isEditMode ? 'Edit Network' : 'Create Network' }}
                 </DialogTitle>
@@ -334,7 +334,7 @@
                     </label>
                     <Listbox v-model="formData.network_type">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-info-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
                           <span :class="formData.network_type ? '' : 'text-gray-500 dark:text-gray-400'">
                             {{ getNetworkTypeLabel }}
                           </span>
@@ -348,7 +348,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg max-h-60 overflow-auto focus:outline-none">
+                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
                             <ListboxOption
                               v-for="type in networkTypes"
                               :key="type.value"

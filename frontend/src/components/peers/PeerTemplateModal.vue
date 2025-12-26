@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+            <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
               <!-- Header -->
               <div class="sm:flex sm:items-start mb-6">
                 <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/20 sm:mx-0 sm:h-10 sm:w-10">
@@ -60,7 +60,7 @@
                         required
                         maxlength="100"
                         placeholder="e.g., Mobile Device Template"
-                        class="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                       />
                       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         Descriptive name for this template (max 100 characters)
@@ -74,7 +74,7 @@
                         <span class="text-error-500">*</span>
                       </label>
                       <Menu as="div" class="relative">
-                        <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
                           <span class="truncate">{{ selectedInterfaceName || 'Select an interface' }}</span>
                           <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
                         </MenuButton>
@@ -86,14 +86,14 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg focus:outline-none">
+                          <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg focus:outline-none">
                             <div class="py-1">
                               <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
                                 <button
                                   type="button"
                                   @click="formData.interface_id = iface.id"
                                   :class="[
-                                    active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                                    active ? 'bg-surface-secondary text-text' : 'text-text',
                                     formData.interface_id === iface.id ? 'font-semibold' : 'font-normal',
                                     'flex items-center px-4 py-2 text-sm w-full text-left'
                                   ]"

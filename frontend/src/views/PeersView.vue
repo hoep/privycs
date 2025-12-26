@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -40,13 +40,13 @@
                 leave-from-class="transform opacity-100 scale-100"
                 leave-to-class="transform opacity-0 scale-95"
               >
-                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
                       <button
                         @click="openSimpleAddModal"
                         :class="[
-                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          active ? 'bg-surface-secondary text-text' : 'text-text',
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
@@ -58,7 +58,7 @@
                       <button
                         @click="openAddModal"
                         :class="[
-                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          active ? 'bg-surface-secondary text-text' : 'text-text',
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
@@ -70,7 +70,7 @@
                       <button
                         @click="openAddModalWithTemplate"
                         :class="[
-                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          active ? 'bg-surface-secondary text-text' : 'text-text',
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
@@ -89,7 +89,7 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Tab Navigation -->
-      <div class="border-b border-gray-200 dark:border-gray-700 mb-6">
+      <div class="border-b border-border mb-6">
         <nav class="-mb-px flex space-x-8" aria-label="Tabs">
           <button
             @click="activeTab = 'clients'"
@@ -145,7 +145,7 @@
       <!-- Enhanced Stats Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Total Peers -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -172,7 +172,7 @@
         </div>
 
         <!-- Connected Peers -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -191,7 +191,7 @@
         </div>
 
         <!-- Disconnected Peers -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -210,7 +210,7 @@
         </div>
 
         <!-- Active Interfaces -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -274,21 +274,21 @@
 
           <!-- Interface Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ filters.interface !== 'all' ? filters.interface : 'All Interfaces' }}
               <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.interface = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <button @click="filters.interface = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                       <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       All Interfaces
                     </button>
                   </MenuItem>
                   <MenuItem v-for="iface in availableInterfaces" :key="iface" v-slot="{ active }">
-                    <button @click="filters.interface = iface" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <button @click="filters.interface = iface" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                       <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       {{ iface }}
                     </button>
@@ -300,27 +300,27 @@
 
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
               <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                       <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       All Status
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'connected'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <button @click="filters.status = 'connected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                       <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       Connected
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'disconnected'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <button @click="filters.status = 'disconnected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                       <XCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       Disconnected
                     </button>
@@ -337,7 +337,7 @@
             v-model="filters.search"
             type="text"
             placeholder="Search peers..."
-            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
           />
         </div>
       </div>
@@ -370,8 +370,8 @@
 
       <!-- Table View -->
       <div v-else-if="viewMode === 'table' && filteredPeers.length > 0" class="mt-8 pb-12">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="card rounded-xl shadow-sm">
+          <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Peers</h3>
@@ -401,8 +401,8 @@
           </div>
 
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-              <thead class="bg-gray-50 dark:bg-gray-900/50">
+            <table class="min-w-full divide-y divide-border">
+              <thead class="bg-surface-secondary">
                 <tr>
                   <!-- Checkbox Column -->
                   <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
@@ -455,8 +455,8 @@
                   </th>
                 </tr>
               </thead>
-              <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                <tr v-for="peer in paginatedPeers" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+              <tbody class="bg-surface divide-y divide-border">
+                <tr v-for="peer in paginatedPeers" :key="peer.id" class="hover:bg-surface-secondary transition-colors">
                   <!-- Checkbox Cell -->
                   <td class="relative px-7 sm:w-12 sm:px-6">
                     <input
@@ -545,7 +545,7 @@
           </div>
 
           <!-- Bottom Pagination Info -->
-          <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+          <div class="px-6 py-4 border-t border-border">
             <div class="text-sm text-gray-500 dark:text-gray-400">
               Showing {{ ((peersPage - 1) * peersPerPage) + 1 }} to {{ Math.min(peersPage * peersPerPage, sortedPeers.length) }} of {{ sortedPeers.length }} peer(s)
             </div>
@@ -559,7 +559,7 @@
           <li
             v-for="peer in filteredPeers"
             :key="peer.id"
-            class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center shadow-xl border border-white/20 dark:border-gray-700/20 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+            class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
           >
             <div class="flex flex-1 flex-col p-6">
               <!-- Icon -->
@@ -688,7 +688,7 @@
         <!-- Exit Points Stats -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <!-- Total Exit Points -->
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -715,7 +715,7 @@
           </div>
 
           <!-- Connected Exit Points -->
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -736,7 +736,7 @@
           </div>
 
           <!-- Countries -->
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -810,12 +810,12 @@
 
           <!-- Interface Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ exitPointsFilters.interface !== 'all' ? exitPointsFilters.interface : 'All Interfaces' }}
               <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="exitPointsFilters.interface = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -836,12 +836,12 @@
 
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ exitPointsFilters.status !== 'all' ? exitPointsFilters.status.charAt(0).toUpperCase() + exitPointsFilters.status.slice(1) : 'All Status' }}
               <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="exitPointsFilters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -874,15 +874,15 @@
             @input="() => console.log('[PeersView] exitPointSearch changed:', exitPointSearch)"
             type="text"
             placeholder="Search exit points..."
-            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
           />
         </div>
       </div>
 
         <!-- Exit Points Table View -->
         <div v-if="exitPointsViewMode === 'table' && sortedExitPoints.length > 0" class="mt-8 pb-12">
-          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+          <div class="card">
+            <div class="p-6 border-b border-border">
               <div class="flex items-center justify-between">
                 <div>
                   <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Exit Points</h3>
@@ -986,7 +986,7 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
                   <tr v-for="peer in paginatedExitPoints" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                     <!-- Checkbox Cell -->
                     <td class="relative px-7 sm:w-12 sm:px-6">
@@ -1100,7 +1100,7 @@
             <li
               v-for="peer in paginatedExitPoints"
               :key="peer.id"
-              class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center shadow-xl border border-white/20 dark:border-gray-700/20 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+              class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
             >
               <div class="flex flex-1 flex-col p-6">
                 <!-- Icon -->
@@ -1238,12 +1238,12 @@
 
             <!-- Event Type Filter - Headless UI Dropdown -->
             <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
                 {{ historyFilters.eventType ? historyEventTypeLabels[historyFilters.eventType] : 'All Events' }}
                 <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
+                <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-surface border border-border shadow-lg">
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
                       <button @click="historyFilters.eventType = ''; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -1320,7 +1320,7 @@
             <!-- Health Changes Card -->
             <button
               @click="filterByEventType('health_change')"
-              class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 text-left transition-all hover:shadow-md hover:border-success-300 dark:hover:border-success-600 cursor-pointer group"
+              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-success-300 dark:hover:border-success-600 cursor-pointer group"
               :class="{ 'ring-2 ring-success-500 border-success-500': historyFilters.eventType === 'health_change' }"
               title="Exit-Point Status Changes (healthy/unhealthy/offline)"
             >
@@ -1339,7 +1339,7 @@
             <!-- Client Reroutes Card -->
             <button
               @click="filterByEventType('client_reroute')"
-              class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-info-600 cursor-pointer group"
+              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-info-600 cursor-pointer group"
               :class="{ 'ring-2 ring-info-500 border-info-500': historyFilters.eventType === 'client_reroute' }"
               title="Clients rerouted to different exit (when old exit became unhealthy)"
             >
@@ -1358,7 +1358,7 @@
             <!-- Client Assignments Card -->
             <button
               @click="filterByEventType('client_assignment')"
-              class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 text-left transition-all hover:shadow-md hover:border-secondary-300 dark:hover:border-secondary-600 cursor-pointer group"
+              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-secondary-300 dark:hover:border-secondary-600 cursor-pointer group"
               :class="{ 'ring-2 ring-secondary-500 border-secondary-500': historyFilters.eventType === 'client_assignment' }"
               title="First-time client assignments to an exit point"
             >
@@ -1376,13 +1376,13 @@
           </div>
 
           <!-- Loading State -->
-          <div v-if="historyLoading" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <div v-if="historyLoading" class="card p-12 text-center">
             <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading history...</p>
           </div>
 
           <!-- Error State -->
-          <div v-else-if="historyError" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <div v-else-if="historyError" class="card p-12 text-center">
             <p class="text-sm text-error-600 dark:text-error-400">{{ historyError }}</p>
             <button
               @click="loadEndpointHistory()"
@@ -1394,8 +1394,8 @@
           </div>
 
           <!-- History Table -->
-          <div v-else-if="historyData.length > 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+          <div v-else-if="historyData.length > 0" class="card">
+            <div class="p-6 border-b border-border">
               <div class="flex items-center justify-between">
                 <div>
                   <h3 class="text-lg font-semibold text-gray-900 dark:text-white">History Entries</h3>
@@ -1460,7 +1460,7 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
                   <tr
                     v-for="entry in sortedHistoryData"
                     :key="entry.id"
@@ -1512,7 +1512,7 @@
             </div>
 
             <!-- Pagination -->
-            <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <div class="px-6 py-4 border-t border-border flex items-center justify-between">
               <div class="text-sm text-gray-500 dark:text-gray-400">
                 Showing {{ ((historyCurrentPage - 1) * historyPageSize) + 1 }} to {{ Math.min(historyCurrentPage * historyPageSize, historyTotalCount) }} of {{ historyTotalCount }} entries
               </div>
@@ -1538,7 +1538,7 @@
           </div>
 
           <!-- Empty State -->
-          <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <div v-else class="card p-12 text-center">
             <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
             <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No history entries</h3>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -2341,7 +2341,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div>
                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/20">
                   <ExclamationCircleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />

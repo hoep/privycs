@@ -3,7 +3,7 @@
     <!-- Stats Overview Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
       <!-- Total Grants -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -22,7 +22,7 @@
       </div>
 
       <!-- Active Grants -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -41,7 +41,7 @@
       </div>
 
       <!-- Expiring Soon -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -60,7 +60,7 @@
       </div>
 
       <!-- Protected Networks -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -209,7 +209,7 @@
 
     <!-- Access Grants Table -->
     <div v-else-if="filteredGrants.length === 0" class="mt-8 pb-12">
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card rounded-xl shadow-sm">
         <div class="px-4 py-12 text-center">
           <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
           <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No access grants</h3>
@@ -228,8 +228,8 @@
     </div>
 
     <!-- Table View -->
-    <div v-else class="mt-8 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div v-else class="mt-8 card rounded-xl shadow-sm">
+      <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Access Control Matrix</h3>
@@ -240,7 +240,7 @@
 
       <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-          <thead class="bg-gray-50 dark:bg-gray-900/50">
+          <thead class="bg-surface-tertiary">
             <tr>
               <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 <button @click="sortBy('subject')" class="group inline-flex">
@@ -286,7 +286,7 @@
               <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
             </tr>
           </thead>
-          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+          <tbody class="card divide-y divide-border">
                 <tr v-for="grant in filteredGrants" :key="grant.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
@@ -354,7 +354,7 @@
     <div v-if="showGrantModal" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
         <div class="fixed inset-0 bg-black bg-opacity-50" @click="closeGrantModal"></div>
-        <div class="relative bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-md shadow-xl">
+        <div class="relative modal rounded-lg p-6 w-full max-w-md shadow-xl">
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Grant Network Access</h3>
 
           <form @submit.prevent="saveGrant" class="space-y-4">

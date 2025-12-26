@@ -8,7 +8,7 @@
     <div v-else>
       <!-- Summary Cards -->
       <div v-if="summary" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+        <div class="card p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <div class="w-10 h-10 bg-info-100 dark:bg-info-900 rounded-lg flex items-center justify-center">
@@ -22,7 +22,7 @@
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+        <div class="card p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <div class="w-10 h-10 bg-secondary-100 dark:bg-secondary-900 rounded-lg flex items-center justify-center">
@@ -36,7 +36,7 @@
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+        <div class="card p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center">
@@ -50,7 +50,7 @@
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+        <div class="card p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <div class="w-10 h-10 bg-success-100 dark:bg-success-900 rounded-lg flex items-center justify-center">
@@ -75,7 +75,7 @@
               'px-3 py-1.5 text-sm font-medium rounded-lg',
               filterProtocol === 'all'
                 ? 'bg-primary-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
+                : 'bg-surface-secondary text-text hover:bg-surface-tertiary'
             ]"
           >
             All
@@ -86,7 +86,7 @@
               'px-3 py-1.5 text-sm font-medium rounded-lg',
               filterProtocol === 'wireguard'
                 ? 'bg-secondary-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
+                : 'bg-surface-secondary text-text hover:bg-surface-tertiary'
             ]"
           >
             WireGuard
@@ -97,7 +97,7 @@
               'px-3 py-1.5 text-sm font-medium rounded-lg',
               filterProtocol === 'openvpn'
                 ? 'bg-primary-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'
+                : 'bg-surface-secondary text-text hover:bg-surface-tertiary'
             ]"
           >
             OpenVPN
@@ -119,7 +119,7 @@
         <div
           v-for="exit in filteredExits"
           :key="`${exit.protocol}-${exit.id}`"
-          class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 hover:shadow-md transition-shadow"
+          class="card p-4"
         >
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">

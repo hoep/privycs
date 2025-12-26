@@ -1,18 +1,18 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
               to="/vpn"
-              class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              class="p-2 hover:bg-surface-hover rounded-lg transition-colors"
             >
               <ArrowLeftIcon class="h-5 w-5 text-gray-400" />
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-info-500 to-info-600 rounded-lg flex items-center justify-center">
                 <UsersIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -47,7 +47,7 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Tab Navigation -->
-      <div class="border-b border-gray-200 dark:border-gray-700 mb-6">
+      <div class="border-b border-border mb-6">
         <nav class="-mb-px flex space-x-8" aria-label="Tabs">
           <button
             @click="activeTab = 'clients'"
@@ -94,7 +94,7 @@
       <div v-if="activeTab === 'clients'">
         <!-- Stats Cards -->
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -111,7 +111,7 @@
           <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
 
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -128,7 +128,7 @@
           <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
 
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -145,7 +145,7 @@
           <div class="h-1 bg-gradient-to-r from-gray-400 to-gray-500"></div>
         </div>
 
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -220,13 +220,13 @@
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+      <div v-if="loading" class="card p-12 text-center">
         <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-info-600 border-r-transparent"></div>
         <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading clients...</p>
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="clients.length === 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+      <div v-else-if="clients.length === 0" class="card p-12 text-center">
         <UsersIcon class="mx-auto h-12 w-12 text-gray-400" />
         <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No clients</h3>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">OpenVPN clients will appear here once created on an interface.</p>
@@ -240,8 +240,8 @@
       </div>
 
       <!-- Table View -->
-      <div v-else-if="clientsView === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+      <div v-else-if="clientsView === 'table'" class="card">
+        <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-lg font-semibold text-gray-900 dark:text-white">OpenVPN Clients</h3>
@@ -300,7 +300,7 @@
         </div>
 
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <table class="min-w-full divide-y divide-border">
             <thead class="bg-gray-50 dark:bg-gray-900/50">
               <tr>
                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -347,7 +347,7 @@
                 </th>
               </tr>
             </thead>
-            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody class="bg-surface divide-y divide-border">
               <tr v-for="client in paginatedClients" :key="client.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                 <!-- Client Name with Avatar -->
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -455,7 +455,7 @@
         </div>
 
         <!-- Bottom Pagination Info -->
-        <div v-if="sortedClients.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+        <div v-if="sortedClients.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-border">
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-500 dark:text-gray-400">
               Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedClients.length) }} of {{ sortedClients.length }} client(s)
@@ -470,7 +470,7 @@
           <li
             v-for="client in sortedClients"
             :key="client.id"
-            class="col-span-1 flex flex-col divide-y divide-gray-200/20 dark:divide-gray-700/20 rounded-lg bg-white dark:bg-gray-800 text-center shadow-lg border border-gray-200 dark:border-gray-700 hover:shadow-xl hover:scale-[1.02] transition-all duration-300"
+            class="col-span-1 flex flex-col divide-y divide-gray-200/20 dark:divide-gray-700/20 rounded-lg bg-surface text-center shadow-lg border border-border hover:shadow-xl hover:scale-[1.02] transition-all duration-300"
           >
             <div class="flex flex-1 flex-col p-6">
               <!-- Avatar -->
@@ -590,8 +590,8 @@
           @interface-click="handleGeoInterfaceClick"
         />
         <!-- Connected Clients List -->
-        <div v-if="connectedClientsWithGeo.length > 0" class="mt-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <div v-if="connectedClientsWithGeo.length > 0" class="mt-6 card overflow-hidden">
+          <div class="px-6 py-4 border-b border-border">
             <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Connected Clients by Location</h4>
           </div>
           <div class="p-6">
@@ -599,7 +599,7 @@
               <div
                 v-for="client in connectedClientsWithGeo"
                 :key="client.id"
-                class="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700"
+                class="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-border"
               >
                 <span
                   v-if="getGeoData(client.real_address)"
@@ -633,7 +633,7 @@
       <div v-if="activeTab === 'exit-points'">
         <!-- Exit Points Stats -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
             <div class="p-6 h-[130px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -650,7 +650,7 @@
             <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
           </div>
 
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
             <div class="p-6 h-[130px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -667,7 +667,7 @@
             <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
           </div>
 
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
             <div class="p-6 h-[130px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -741,21 +741,21 @@
         </div>
 
         <!-- Exit Points Loading -->
-        <div v-if="loadingExitPoints" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+        <div v-if="loadingExitPoints" class="card p-12 text-center">
           <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-warning-600 border-r-transparent"></div>
           <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading exit points...</p>
         </div>
 
         <!-- Exit Points Empty State -->
-        <div v-else-if="exitPoints.length === 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+        <div v-else-if="exitPoints.length === 0" class="card p-12 text-center">
           <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
           <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No exit points configured</h3>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Configure overlay exit points in the Overlay Configuration settings.</p>
         </div>
 
         <!-- Exit Points Table View -->
-        <div v-else-if="exitPointsView === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+        <div v-else-if="exitPointsView === 'table'" class="card overflow-hidden">
+          <table class="min-w-full divide-y divide-border">
             <thead class="bg-gray-50 dark:bg-gray-900/50">
               <tr>
                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Exit Point</th>
@@ -766,7 +766,7 @@
                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody class="bg-surface divide-y divide-border">
               <tr v-for="exit in exitPoints" :key="exit.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
@@ -829,7 +829,7 @@
           <div
             v-for="exit in exitPoints"
             :key="exit.id"
-            class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow overflow-hidden"
+            class="card hover:shadow-md transition-shadow overflow-hidden"
           >
             <div class="p-6">
               <div class="flex items-start justify-between">
@@ -866,7 +866,7 @@
                 </div>
               </div>
             </div>
-            <div class="px-6 py-3 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3">
+            <div class="px-6 py-3 bg-gray-50 dark:bg-gray-900/50 border-t border-border flex justify-end space-x-3">
               <button
                 @click="editExitPoint(exit)"
                 class="text-sm text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 font-medium"
@@ -921,8 +921,8 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-2xl transition-all">
-                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
+                <div class="px-6 py-4 border-b border-border">
                   <div class="flex items-center justify-between">
                     <DialogTitle class="text-lg font-medium text-gray-900 dark:text-white">
                       Create OpenVPN Client
@@ -957,7 +957,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
                             <ListboxOption
                               v-for="iface in interfaces"
                               :key="iface.id"
@@ -1033,7 +1033,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
                             <ListboxOption
                               v-for="type in peerTypes"
                               :key="type.value"
@@ -1094,7 +1094,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
                             <ListboxOption
                               :value="''"
                               v-slot="{ active, selected }"
@@ -1226,7 +1226,7 @@
                   </div>
 
                   <!-- Actions -->
-                  <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <div class="flex justify-end space-x-3 pt-4 border-t border-border">
                     <button
                       type="button"
                       @click="closeCreateModal"
@@ -1276,8 +1276,8 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-2xl transition-all">
-                <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
+                <div class="px-6 py-4 border-b border-border">
                   <div class="flex items-center justify-between">
                     <DialogTitle class="text-lg font-medium text-gray-900 dark:text-white">
                       Edit Client: {{ editFormData.client_name }}
@@ -1313,7 +1313,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
                             <ListboxOption
                               v-for="type in peerTypes"
                               :key="type.value"
@@ -1373,7 +1373,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
                             <ListboxOption
                               :value="''"
                               v-slot="{ active, selected }"
@@ -1468,7 +1468,7 @@
                   </div>
 
                   <!-- Actions -->
-                  <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <div class="flex justify-end space-x-3 pt-4 border-t border-border">
                     <button
                       type="button"
                       @click="closeEditModal"
@@ -1518,7 +1518,7 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-2xl transition-all">
+              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
                 <div class="p-6">
                   <div class="flex items-center justify-center w-12 h-12 mx-auto bg-error-100 dark:bg-error-900/30 rounded-full">
                     <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
@@ -1582,9 +1582,9 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-4xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow-2xl transition-all">
+              <DialogPanel class="w-full max-w-4xl transform overflow-hidden rounded-2xl bg-surface shadow-2xl transition-all">
                 <!-- Header -->
-                <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-border">
                   <div>
                     <DialogTitle class="text-lg font-semibold text-gray-900 dark:text-white">
                       OpenVPN Configuration

@@ -1,7 +1,9 @@
 /**
  * Chart Theme Store
  *
- * Manages ECharts theme selection with persistence to localStorage.
+ * Manages ECharts theme selection with persistence to:
+ * - Server (user profile) for cross-device sync
+ * - localStorage as fallback/cache
  * Supports multiple themes and automatic dark mode adaptation.
  * Provides semantic color mappings for global UI theming.
  */
@@ -9,6 +11,8 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { generatePalette, applyPaletteToCssVars } from '@/utils/colorPalette'
+import { apiRequest } from '@/config/api'
+import { registerDynamicTheme } from '@/utils/echarts-theme'
 
 // Available chart themes with semantic color mappings
 // Each theme defines which of its 6 colors maps to semantic roles
@@ -199,20 +203,6 @@ export const CHART_THEMES = {
       info: 5
     }
   },
-  azul: {
-    id: 'azul',
-    name: 'Azul',
-    description: 'Ocean blue palette',
-    colors: ['#0D47A1', '#1565C0', '#1976D2', '#1E88E5', '#42A5F5', '#64B5F6'],
-    semantic: {
-      primary: 0,
-      secondary: 2,
-      success: 4,
-      error: 0,
-      warning: 3,
-      info: 1
-    }
-  },
   techBlue: {
     id: 'techBlue',
     name: 'Tech Blue',
@@ -225,48 +215,6 @@ export const CHART_THEMES = {
       error: 3,
       warning: 2,
       info: 0
-    }
-  },
-  greenland: {
-    id: 'greenland',
-    name: 'Greenland',
-    description: 'Fresh green tones',
-    colors: ['#2E7D32', '#388E3C', '#43A047', '#4CAF50', '#66BB6A', '#81C784'],
-    semantic: {
-      primary: 0,
-      secondary: 3,
-      success: 4,
-      error: 0,
-      warning: 2,
-      info: 1
-    }
-  },
-  sunset: {
-    id: 'sunset',
-    name: 'Sunset',
-    description: 'Warm sunset gradients',
-    colors: ['#FF5722', '#FF7043', '#FF8A65', '#FFAB91', '#FFC107', '#FFD54F'],
-    semantic: {
-      primary: 0,
-      secondary: 4,
-      success: 5,
-      error: 0,
-      warning: 4,
-      info: 2
-    }
-  },
-  sakura: {
-    id: 'sakura',
-    name: 'Sakura',
-    description: 'Japanese cherry blossom',
-    colors: ['#E91E63', '#F06292', '#F48FB1', '#F8BBD9', '#FCE4EC', '#AD1457'],
-    semantic: {
-      primary: 1,
-      secondary: 0,
-      success: 2,
-      error: 5,
-      warning: 3,
-      info: 1
     }
   },
   monochrome: {
@@ -283,38 +231,87 @@ export const CHART_THEMES = {
       info: 1
     }
   },
-  royal: {
-    id: 'royal',
-    name: 'Royal',
-    description: 'Regal purple and gold',
-    colors: ['#4A148C', '#6A1B9A', '#7B1FA2', '#8E24AA', '#FFD700', '#FFC107'],
-    semantic: {
-      primary: 2,
-      secondary: 4,
-      success: 5,
-      error: 0,
-      warning: 4,
-      info: 2
-    }
-  },
-  ocean: {
-    id: 'ocean',
-    name: 'Ocean',
-    description: 'Deep sea colors',
-    colors: ['#006064', '#00838F', '#0097A7', '#00ACC1', '#00BCD4', '#26C6DA'],
-    semantic: {
-      primary: 0,
-      secondary: 3,
-      success: 5,
-      error: 0,
-      warning: 2,
-      info: 1
-    }
-  }
 }
 
 const STORAGE_KEY = 'privycs-chart-theme'
 const CUSTOM_COLORS_KEY = 'privycs-custom-colors'
+const USER_THEMES_KEY = 'privycs-user-themes'
+
+// Load user-created themes from localStorage
+function loadUserThemes() {
+  try {
+    const saved = localStorage.getItem(USER_THEMES_KEY)
+    if (saved) {
+      const userThemes = JSON.parse(saved)
+      // Merge user themes into CHART_THEMES and register with ECharts
+      Object.entries(userThemes).forEach(([id, theme]) => {
+        CHART_THEMES[id] = theme
+        // Register with ECharts so charts can use this theme
+        if (theme.colors) {
+          registerDynamicTheme(id, theme.colors)
+        }
+      })
+      return userThemes
+    }
+  } catch (e) {
+    console.warn('Failed to load user themes:', e)
+  }
+  return {}
+}
+
+// Save user themes to localStorage
+function saveUserThemes(userThemes) {
+  try {
+    localStorage.setItem(USER_THEMES_KEY, JSON.stringify(userThemes))
+  } catch (e) {
+    console.warn('Failed to save user themes:', e)
+  }
+}
+
+// Save theme settings to server (user profile)
+async function saveThemeToServer(themeId, userThemes) {
+  try {
+    await apiRequest('/api/v1/user/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        color_theme: themeId,
+        user_color_themes: userThemes
+      })
+    })
+    console.log('[ChartTheme] Saved to server:', themeId)
+  } catch (e) {
+    console.warn('[ChartTheme] Failed to save to server (using localStorage):', e)
+  }
+}
+
+// Load theme settings from server
+async function loadThemeFromServer() {
+  try {
+    const data = await apiRequest('/api/v1/user/settings')
+    if (data.success && data.settings) {
+      return {
+        themeId: data.settings.color_theme || null,
+        userThemes: data.settings.user_color_themes || null
+      }
+    }
+  } catch (e) {
+    console.warn('[ChartTheme] Failed to load from server (using localStorage):', e)
+  }
+  return { themeId: null, userThemes: null }
+}
+
+// Get all user-created theme IDs
+function getUserThemeIds() {
+  try {
+    const saved = localStorage.getItem(USER_THEMES_KEY)
+    if (saved) {
+      return Object.keys(JSON.parse(saved))
+    }
+  } catch (e) {
+    // ignore
+  }
+  return []
+}
 
 // Load custom colors from localStorage
 function loadCustomColors() {
@@ -339,8 +336,9 @@ function loadCustomColors() {
   return null
 }
 
-// Initialize custom colors on module load
+// Initialize custom colors and user themes on module load
 loadCustomColors()
+loadUserThemes()
 
 export const useChartThemeStore = defineStore('chartTheme', () => {
   // Load saved theme from localStorage, default to privycs
@@ -416,11 +414,32 @@ export const useChartThemeStore = defineStore('chartTheme', () => {
   }
 
   // Set active theme
-  function setTheme(themeId) {
+  function setTheme(themeId, skipServerSync = false) {
     if (CHART_THEMES[themeId]) {
       activeThemeId.value = themeId
       localStorage.setItem(STORAGE_KEY, themeId)
+      // Force apply colors immediately
+      applyThemeColors()
+
+      // Sync to server (unless skipServerSync is true, used during initial load)
+      if (!skipServerSync) {
+        const userThemes = getUserThemesObject()
+        saveThemeToServer(themeId, userThemes)
+      }
     }
+  }
+
+  // Get user themes as object for server sync
+  function getUserThemesObject() {
+    try {
+      const saved = localStorage.getItem(USER_THEMES_KEY)
+      if (saved) {
+        return JSON.parse(saved)
+      }
+    } catch (e) {
+      // ignore
+    }
+    return {}
   }
 
   // Toggle to next theme
@@ -502,6 +521,167 @@ export const useChartThemeStore = defineStore('chartTheme', () => {
     setCustomColors(defaults)
   }
 
+  // Create a new user theme
+  function createTheme(name, colors, description = '') {
+    // Generate a unique ID from the name
+    const id = 'user_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now()
+
+    const themeColors = [
+      colors.primary || '#6366f1',
+      colors.secondary || '#8b5cf6',
+      colors.success || '#22c55e',
+      colors.error || '#ef4444',
+      colors.warning || '#f59e0b',
+      colors.info || '#3b82f6'
+    ]
+
+    const newTheme = {
+      id,
+      name,
+      description: description || `Custom theme: ${name}`,
+      colors: themeColors,
+      semantic: {
+        primary: 0,
+        secondary: 1,
+        success: 2,
+        error: 3,
+        warning: 4,
+        info: 5
+      },
+      isUserCreated: true
+    }
+
+    // Add to CHART_THEMES
+    CHART_THEMES[id] = newTheme
+
+    // Register with ECharts so charts can use this theme immediately
+    registerDynamicTheme(id, themeColors)
+
+    // Get existing user themes and add the new one
+    const userThemes = {}
+    try {
+      const saved = localStorage.getItem(USER_THEMES_KEY)
+      if (saved) {
+        Object.assign(userThemes, JSON.parse(saved))
+      }
+    } catch (e) {
+      // ignore
+    }
+    userThemes[id] = newTheme
+    saveUserThemes(userThemes)
+
+    // Activate the new theme (this also syncs to server)
+    setTheme(id)
+
+    // Force apply colors immediately (CHART_THEMES is not reactive)
+    setTimeout(() => {
+      applyThemeColors()
+    }, 0)
+
+    return newTheme
+  }
+
+  // Update an existing user theme
+  function updateUserTheme(themeId, updates) {
+    if (!CHART_THEMES[themeId]?.isUserCreated) {
+      console.warn('Cannot update built-in theme:', themeId)
+      return false
+    }
+
+    const theme = CHART_THEMES[themeId]
+
+    // Update name if provided
+    if (updates.name) {
+      theme.name = updates.name
+    }
+
+    // Update description if provided
+    if (updates.description !== undefined) {
+      theme.description = updates.description
+    }
+
+    // Update colors if provided
+    if (updates.colors) {
+      theme.colors = [
+        updates.colors.primary || theme.colors[0],
+        updates.colors.secondary || theme.colors[1],
+        updates.colors.success || theme.colors[2],
+        updates.colors.error || theme.colors[3],
+        updates.colors.warning || theme.colors[4],
+        updates.colors.info || theme.colors[5]
+      ]
+      // Re-register with ECharts to update chart colors
+      registerDynamicTheme(themeId, theme.colors)
+    }
+
+    // Save to localStorage
+    const userThemes = {}
+    try {
+      const saved = localStorage.getItem(USER_THEMES_KEY)
+      if (saved) {
+        Object.assign(userThemes, JSON.parse(saved))
+      }
+    } catch (e) {
+      // ignore
+    }
+    userThemes[themeId] = theme
+    saveUserThemes(userThemes)
+
+    // Sync to server
+    saveThemeToServer(activeThemeId.value, userThemes)
+
+    // Reapply if this theme is active
+    if (activeThemeId.value === themeId) {
+      applyThemeColors()
+    }
+
+    return true
+  }
+
+  // Delete a user-created theme
+  function deleteUserTheme(themeId) {
+    if (!CHART_THEMES[themeId]?.isUserCreated) {
+      console.warn('Cannot delete built-in theme:', themeId)
+      return false
+    }
+
+    // Remove from CHART_THEMES
+    delete CHART_THEMES[themeId]
+
+    // Remove from localStorage
+    const userThemes = {}
+    try {
+      const saved = localStorage.getItem(USER_THEMES_KEY)
+      if (saved) {
+        Object.assign(userThemes, JSON.parse(saved))
+      }
+    } catch (e) {
+      // ignore
+    }
+    delete userThemes[themeId]
+    saveUserThemes(userThemes)
+
+    // If this was the active theme, switch to default (this also syncs to server)
+    if (activeThemeId.value === themeId) {
+      setTheme('privycs')
+    } else {
+      // Sync deletion to server
+      saveThemeToServer(activeThemeId.value, userThemes)
+    }
+
+    return true
+  }
+
+  // Check if a theme is user-created
+  function isUserTheme(themeId) {
+    return CHART_THEMES[themeId]?.isUserCreated === true
+  }
+
+  // Get all user-created themes
+  function getUserThemes() {
+    return Object.values(CHART_THEMES).filter(t => t.isUserCreated)
+  }
+
   // Update dark mode state
   function updateDarkMode() {
     isDarkMode.value = document.documentElement.classList.contains('dark')
@@ -546,6 +726,35 @@ export const useChartThemeStore = defineStore('chartTheme', () => {
     setTimeout(applyThemeColors, 0)
   }
 
+  // Sync themes from server (call this after user login)
+  async function syncFromServer() {
+    try {
+      const { themeId, userThemes } = await loadThemeFromServer()
+
+      // If server has user themes, merge them and register with ECharts
+      if (userThemes && Object.keys(userThemes).length > 0) {
+        Object.entries(userThemes).forEach(([id, theme]) => {
+          CHART_THEMES[id] = theme
+          // Register with ECharts so charts can use this theme
+          if (theme.colors) {
+            registerDynamicTheme(id, theme.colors)
+          }
+        })
+        // Also save to localStorage for offline access
+        saveUserThemes(userThemes)
+        console.log('[ChartTheme] Loaded and registered user themes from server:', Object.keys(userThemes))
+      }
+
+      // If server has a theme preference, apply it
+      if (themeId && CHART_THEMES[themeId]) {
+        setTheme(themeId, true) // skipServerSync = true to avoid loop
+        console.log('[ChartTheme] Applied theme from server:', themeId)
+      }
+    } catch (e) {
+      console.warn('[ChartTheme] Failed to sync from server:', e)
+    }
+  }
+
   return {
     activeThemeId,
     activeTheme,
@@ -562,10 +771,16 @@ export const useChartThemeStore = defineStore('chartTheme', () => {
     setCustomColors,
     getCustomColors,
     resetCustomColors,
+    createTheme,
+    updateUserTheme,
+    deleteUserTheme,
+    isUserTheme,
+    getUserThemes,
     updateDarkMode,
     setupDarkModeObserver,
     cleanupDarkModeObserver,
     applyThemeColors,
+    syncFromServer,
     CHART_THEMES
   }
 })

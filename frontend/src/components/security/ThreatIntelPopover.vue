@@ -52,10 +52,10 @@
         class="fixed z-[9999] w-96 max-h-[80vh] overflow-y-auto"
         :style="popoverStyle"
       >
-        <div class="overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-black/5 dark:ring-white/10">
+        <div class="overflow-hidden rounded-xl modal shadow-xl ring-1 ring-black/5 dark:ring-white/10">
           <!-- Header with Risk Score -->
           <div :class="[
-            'px-4 py-3 border-b',
+            'px-4 py-3 border-b border-border',
             getRiskHeaderClass(threatData?.risk_level)
           ]">
             <div class="flex items-center justify-between">
@@ -114,7 +114,7 @@
             <!-- Quick Facts Summary -->
             <div class="grid grid-cols-3 gap-2">
               <!-- AbuseIPDB Quick Stat -->
-              <div v-if="threatData.abuseipdb" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+              <div v-if="threatData.abuseipdb" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div :class="[
                   'text-lg font-bold',
                   getAbuseConfidenceTextClass(threatData.abuseipdb.abuse_confidence_score)
@@ -123,25 +123,25 @@
                 </div>
                 <div class="text-xs text-gray-500 dark:text-gray-400">Abuse Score</div>
               </div>
-              <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+              <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div class="text-lg font-bold text-gray-400">-</div>
                 <div class="text-xs text-gray-500 dark:text-gray-400">Abuse Score</div>
               </div>
 
               <!-- Reports Quick Stat -->
-              <div v-if="threatData.abuseipdb" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+              <div v-if="threatData.abuseipdb" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div class="text-lg font-bold text-gray-900 dark:text-white">
                   {{ threatData.abuseipdb.total_reports ?? 0 }}
                 </div>
                 <div class="text-xs text-gray-500 dark:text-gray-400">Reports</div>
               </div>
-              <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+              <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div class="text-lg font-bold text-gray-400">-</div>
                 <div class="text-xs text-gray-500 dark:text-gray-400">Reports</div>
               </div>
 
               <!-- OTX Pulses Quick Stat -->
-              <div v-if="threatData.otx" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+              <div v-if="threatData.otx" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div :class="[
                   'text-lg font-bold',
                   (threatData.otx.pulse_count ?? 0) > 0 ? 'text-error-600 dark:text-error-400' : 'text-success-600 dark:text-success-400'
@@ -150,22 +150,22 @@
                 </div>
                 <div class="text-xs text-gray-500 dark:text-gray-400">Threat Feeds</div>
               </div>
-              <div v-else-if="threatData.otx_queried" class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+              <div v-else-if="threatData.otx_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div class="text-lg font-bold text-gray-400">-</div>
                 <div class="text-xs text-gray-500 dark:text-gray-400">Threat Feeds</div>
               </div>
             </div>
 
             <!-- Threat Summary Text -->
-            <div v-if="threatData.threat_summary" class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+            <div v-if="threatData.threat_summary" class="bg-surface-tertiary rounded-lg p-3">
               <p class="text-sm text-gray-700 dark:text-gray-300 break-words whitespace-normal">{{ threatData.threat_summary }}</p>
             </div>
 
             <!-- Service Results -->
             <div class="space-y-3">
               <!-- AbuseIPDB -->
-              <div v-if="threatData.abuseipdb_queried" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                <div class="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-900/50">
+              <div v-if="threatData.abuseipdb_queried" class="border border-border rounded-lg overflow-hidden">
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
                     <div class="w-2 h-2 rounded-full" :class="threatData.abuseipdb ? 'bg-success-500' : 'bg-gray-400'"></div>
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">AbuseIPDB</span>
@@ -201,8 +201,8 @@
               </div>
 
               <!-- GreyNoise -->
-              <div v-if="threatData.greynoise_queried" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                <div class="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-900/50">
+              <div v-if="threatData.greynoise_queried" class="border border-border rounded-lg overflow-hidden">
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
                     <div class="w-2 h-2 rounded-full" :class="threatData.greynoise ? 'bg-success-500' : 'bg-gray-400'"></div>
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">GreyNoise</span>
@@ -242,8 +242,8 @@
               </div>
 
               <!-- OTX AlienVault -->
-              <div v-if="threatData.otx_queried" class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                <div class="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-900/50">
+              <div v-if="threatData.otx_queried" class="border border-border rounded-lg overflow-hidden">
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
                     <div class="w-2 h-2 rounded-full" :class="threatData.otx ? 'bg-success-500' : 'bg-gray-400'"></div>
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">OTX AlienVault</span>
@@ -292,7 +292,7 @@
             </div>
 
             <!-- Cache Info Footer -->
-            <div class="flex items-center justify-between pt-3 border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400">
+            <div class="flex items-center justify-between pt-3 border-t border-border text-xs text-gray-500 dark:text-gray-400">
               <span v-if="threatData.cached" class="flex items-center">
                 <ClockIcon class="h-3 w-3 mr-1" />
                 Cached data

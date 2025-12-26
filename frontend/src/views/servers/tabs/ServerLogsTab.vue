@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <!-- Header with Time Filter -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center space-x-4">
           <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Agent Logs</h2>
@@ -13,7 +13,7 @@
               <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-gray-200 dark:border-gray-700">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="selectedLevel = ''; loadLogs()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -86,7 +86,7 @@
     </div>
 
     <!-- Log Viewer -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="card overflow-hidden">
       <!-- Loading State -->
       <div v-if="loading && logs.length === 0" class="flex items-center justify-center h-96">
         <div class="flex flex-col items-center space-y-3">

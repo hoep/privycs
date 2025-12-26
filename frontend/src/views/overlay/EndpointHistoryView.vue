@@ -77,7 +77,7 @@
 
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+        <div class="stat-card p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <HeartIcon class="h-8 w-8 text-success-500" />
@@ -88,7 +88,7 @@
             </div>
           </div>
         </div>
-        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+        <div class="stat-card p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <ArrowPathRoundedSquareIcon class="h-8 w-8 text-info-500" />
@@ -99,7 +99,7 @@
             </div>
           </div>
         </div>
-        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+        <div class="stat-card p-4">
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <UserGroupIcon class="h-8 w-8 text-secondary-500" />
@@ -113,13 +113,13 @@
       </div>
 
       <!-- Loading State -->
-      <div v-if="loading" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+      <div v-if="loading" class="card p-12 text-center">
         <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading history...</p>
       </div>
 
       <!-- Error State -->
-      <div v-else-if="error" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+      <div v-else-if="error" class="card p-12 text-center">
         <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
         <button
           @click="loadHistory"
@@ -131,8 +131,8 @@
       </div>
 
       <!-- History Table -->
-      <div v-else-if="history.length > 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+      <div v-else-if="history.length > 0" class="card">
+        <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-lg font-semibold text-gray-900 dark:text-white">History Entries</h3>
@@ -142,8 +142,8 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-900/50">
+          <table class="min-w-full divide-y divide-border">
+            <thead class="bg-surface-secondary">
               <tr>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                   Timestamp
@@ -162,7 +162,7 @@
                 </th>
               </tr>
             </thead>
-            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody class="bg-surface divide-y divide-border">
               <tr
                 v-for="entry in history"
                 :key="entry.id"
@@ -203,7 +203,7 @@
         </div>
 
         <!-- Pagination -->
-        <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+        <div class="px-6 py-4 border-t border-border flex items-center justify-between">
           <div class="text-sm text-gray-500 dark:text-gray-400">
             Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalCount) }} of {{ totalCount }} entries
           </div>
@@ -229,7 +229,7 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+      <div v-else class="card p-12 text-center">
         <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
         <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No history entries</h3>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">

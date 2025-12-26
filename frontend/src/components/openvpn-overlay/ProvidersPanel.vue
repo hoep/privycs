@@ -19,7 +19,7 @@
       <div
         v-for="provider in providers"
         :key="provider.id"
-        class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 hover:shadow-md transition-shadow cursor-pointer"
+        class="card p-4 cursor-pointer"
         :class="{ 'ring-2 ring-primary-500': selectedId === provider.id }"
         @click="$emit('select', provider)"
       >

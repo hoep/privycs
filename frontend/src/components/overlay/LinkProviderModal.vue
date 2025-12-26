@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-gray-900 dark:bg-opacity-75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/80 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+            <DialogPanel class="modal px-4 pb-4 pt-5 sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div>
                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
                   <LinkIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
@@ -49,7 +49,7 @@
                   </label>
                   <Listbox v-model="selectedInterface">
                     <div class="relative mt-1">
-                      <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                      <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                         <span v-if="selectedInterface" class="block truncate text-gray-900 dark:text-white">
                           {{ selectedInterface.interface_name }}
                         </span>
@@ -65,7 +65,7 @@
                         leave-from-class="opacity-100"
                         leave-to-class="opacity-0"
                       >
-                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                           <ListboxOption
                             v-for="iface in interfaces"
                             :key="iface.id"
@@ -101,7 +101,7 @@
                   </label>
                   <Listbox v-model="routingStrategy">
                     <div class="relative mt-1">
-                      <ListboxButton class="relative w-full cursor-default rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                      <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                         <span class="block truncate text-gray-900 dark:text-white">
                           {{ strategyLabels[routingStrategy] }}
                         </span>
@@ -114,7 +114,7 @@
                         leave-from-class="opacity-100"
                         leave-to-class="opacity-0"
                       >
-                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                           <ListboxOption
                             v-for="strategy in strategies"
                             :key="strategy.value"
@@ -177,7 +177,7 @@
                 <button
                   type="button"
                   @click="$emit('close')"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:col-start-1 sm:mt-0"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary sm:col-start-1 sm:mt-0"
                 >
                   Cancel
                 </button>

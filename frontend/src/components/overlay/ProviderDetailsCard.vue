@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-md transition-shadow">
+  <div class="card overflow-hidden hover:shadow-md transition-shadow">
     <!-- Card Header -->
-    <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-r from-secondary-50 to-primary-50 dark:from-secondary-900/20 dark:to-primary-900/20">
+    <div class="px-6 py-4 border-b border-border bg-gradient-to-r from-secondary-50 to-primary-50 dark:from-secondary-900/20 dark:to-primary-900/20">
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-3">
           <div class="flex-shrink-0">
@@ -95,7 +95,7 @@
               <span
                 v-for="(ip, index) in provider.allowed_ips"
                 :key="index"
-                class="inline-flex items-center rounded-md bg-gray-100 dark:bg-gray-700 px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-300"
+                class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-300"
               >
                 {{ ip }}
               </span>
@@ -106,7 +106,7 @@
     </div>
 
     <!-- Card Footer - Actions -->
-    <div class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+    <div class="px-6 py-4 bg-surface-secondary border-t border-border">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2">
           <button

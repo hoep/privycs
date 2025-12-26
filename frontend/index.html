@@ -126,34 +126,30 @@
       });
 
       // Initialize theme from localStorage or system preference
+      // MUST use 'privycs-ui-mode' to match uiTheme.js store
       (function initTheme() {
         try {
-          // Check if user has saved theme preference
-          const storedTheme = localStorage.getItem('privycs-theme');
+          // Check if user has saved mode preference (dark/light/system)
+          const savedMode = localStorage.getItem('privycs-ui-mode');
 
-          if (storedTheme) {
-            // Handle both JSON object format and plain string format
-            let isDark = false;
-            try {
-              // Try parsing as JSON object
-              const theme = JSON.parse(storedTheme);
-              isDark = theme.currentMode === 'dark';
-            } catch {
-              // If JSON parsing fails, treat as plain string
-              isDark = storedTheme === 'dark';
-            }
-
-            if (isDark) {
+          if (savedMode) {
+            // Direct mode value: 'dark', 'light', or 'system'
+            if (savedMode === 'dark') {
               document.documentElement.classList.add('dark');
+            } else if (savedMode === 'system') {
+              // System mode: check system preference
+              if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+              }
             }
+            // 'light' mode: do nothing (no .dark class)
           } else {
-            // No stored preference - use system preference
-            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-              document.documentElement.classList.add('dark');
-            }
+            // No stored preference - default to dark mode for consistency
+            document.documentElement.classList.add('dark');
           }
         } catch (error) {
-          // Fallback: remove dark class for light mode
+          // Fallback: default to dark mode
+          document.documentElement.classList.add('dark');
           console.error('Theme initialization error:', error);
         }
       })();

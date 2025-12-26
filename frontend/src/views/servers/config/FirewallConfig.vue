@@ -1,8 +1,8 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="card p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">Firewall Configuration</h2>
-      <p class="text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text mb-2">Firewall Configuration</h2>
+      <p class="text-text-secondary">
         Configure firewall security rules for this server
       </p>
     </div>
@@ -73,15 +73,15 @@
           </svg>
         </button>
 
-        <div v-if="showActiveRules" class="p-4 border-t border-success-200 dark:border-success-800 bg-white dark:bg-gray-900">
+        <div v-if="showActiveRules" class="p-4 border-t border-success-200 dark:border-success-800 bg-surface-primary">
           <!-- Active IPv4 Rules -->
           <div v-if="activeRulesData.ipv4_rules.length > 0" class="mb-6">
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Active IPv4 Rules</h4>
+            <h4 class="text-sm font-semibold text-text mb-3">Active IPv4 Rules</h4>
             <div class="space-y-2">
               <div
                 v-for="(rule, index) in activeRulesData.ipv4_rules"
                 :key="index"
-                class="p-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded"
+                class="p-3 bg-surface-secondary border border-border rounded"
               >
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex-1">
@@ -97,17 +97,17 @@
                       ]">
                         {{ rule.action }}
                       </span>
-                      <span v-if="rule.protocol" class="text-xs text-gray-600 dark:text-gray-400">
+                      <span v-if="rule.protocol" class="text-xs text-text-secondary">
                         {{ rule.protocol }}
                       </span>
-                      <span v-if="rule.destination_port" class="text-xs text-gray-600 dark:text-gray-400">
+                      <span v-if="rule.destination_port" class="text-xs text-text-secondary">
                         port {{ rule.destination_port }}
                       </span>
                     </div>
-                    <code class="text-xs text-gray-900 dark:text-gray-100 font-mono block mt-1">
+                    <code class="text-xs text-text font-mono block mt-1">
                       {{ rule.rule || generateRulePreview(rule, 'iptables') }}
                     </code>
-                    <p v-if="rule.comment" class="text-xs text-gray-500 dark:text-gray-400 mt-1 italic">
+                    <p v-if="rule.comment" class="text-xs text-text-tertiary mt-1 italic">
                       {{ rule.comment }}
                     </p>
                   </div>
@@ -134,12 +134,12 @@
 
           <!-- Active IPv6 Rules -->
           <div v-if="activeRulesData.ipv6_rules.length > 0">
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Active IPv6 Rules</h4>
+            <h4 class="text-sm font-semibold text-text mb-3">Active IPv6 Rules</h4>
             <div class="space-y-2">
               <div
                 v-for="(rule, index) in activeRulesData.ipv6_rules"
                 :key="index"
-                class="p-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded"
+                class="p-3 bg-surface-secondary border border-border rounded"
               >
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex-1">
@@ -155,17 +155,17 @@
                       ]">
                         {{ rule.action }}
                       </span>
-                      <span v-if="rule.protocol" class="text-xs text-gray-600 dark:text-gray-400">
+                      <span v-if="rule.protocol" class="text-xs text-text-secondary">
                         {{ rule.protocol }}
                       </span>
-                      <span v-if="rule.destination_port" class="text-xs text-gray-600 dark:text-gray-400">
+                      <span v-if="rule.destination_port" class="text-xs text-text-secondary">
                         port {{ rule.destination_port }}
                       </span>
                     </div>
-                    <code class="text-xs text-gray-900 dark:text-gray-100 font-mono block mt-1">
+                    <code class="text-xs text-text font-mono block mt-1">
                       {{ rule.rule || generateRulePreview(rule, 'ip6tables') }}
                     </code>
-                    <p v-if="rule.comment" class="text-xs text-gray-500 dark:text-gray-400 mt-1 italic">
+                    <p v-if="rule.comment" class="text-xs text-text-tertiary mt-1 italic">
                       {{ rule.comment }}
                     </p>
                   </div>
@@ -192,7 +192,7 @@
 
           <!-- No Active Rules -->
           <div v-if="activeRulesData.ipv4_rules.length === 0 && activeRulesData.ipv6_rules.length === 0" class="text-center py-8">
-            <p class="text-sm text-gray-500 dark:text-gray-400">
+            <p class="text-sm text-text-tertiary">
               No active firewall rules detected. Configure and save rules below to apply them.
             </p>
           </div>
@@ -215,12 +215,12 @@
           </div>
         </div>
 
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Firewall Rules</h3>
+        <h3 class="text-lg font-semibold text-text mb-4">Firewall Rules</h3>
 
         <!-- iptables IPv4 Rules -->
         <div class="mb-6">
           <div class="flex items-center justify-between mb-3">
-            <label class="block text-sm font-medium text-gray-900 dark:text-white">
+            <label class="block text-sm font-medium text-text">
               IPv4 Rules
             </label>
             <button
@@ -235,16 +235,16 @@
             <div
               v-for="(rule, index) in firewallConfigData.iptables.ipv4_rules"
               :key="index"
-              class="p-4 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg"
+              class="p-4 bg-surface-secondary border border-border rounded-lg"
             >
               <div class="space-y-3">
                 <!-- Row 1: Chain, Action, Protocol -->
                 <div class="grid grid-cols-3 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Chain</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Chain</label>
                     <select
                       v-model="rule.chain"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     >
                       <option value="INPUT">INPUT</option>
                       <option value="FORWARD">FORWARD</option>
@@ -252,10 +252,10 @@
                     </select>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Action</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Action</label>
                     <select
                       v-model="rule.action"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     >
                       <option value="ACCEPT">ACCEPT</option>
                       <option value="DROP">DROP</option>
@@ -263,10 +263,10 @@
                     </select>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Protocol</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
                     <select
                       v-model="rule.protocol"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     >
                       <option value="">All</option>
                       <option value="tcp">TCP</option>
@@ -279,21 +279,21 @@
                 <!-- Row 2: Source, Destination -->
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Source IP/Subnet</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Source IP/Subnet</label>
                     <input
                       v-model="rule.source"
                       type="text"
                       placeholder="0.0.0.0/0 (any)"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Destination IP/Subnet</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Destination IP/Subnet</label>
                     <input
                       v-model="rule.destination"
                       type="text"
                       placeholder="0.0.0.0/0 (any)"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                 </div>
@@ -301,21 +301,21 @@
                 <!-- Row 3: Ports -->
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Source Port</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Source Port</label>
                     <input
                       v-model="rule.source_port"
                       type="text"
                       placeholder="e.g. 1024:65535"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Destination Port</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Destination Port</label>
                     <input
                       v-model="rule.destination_port"
                       type="text"
                       placeholder="e.g. 22 or 8000:9000"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                 </div>
@@ -323,21 +323,21 @@
                 <!-- Row 4: Interfaces (optional) -->
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">In-Interface (optional)</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">In-Interface (optional)</label>
                     <input
                       v-model="rule.in_interface"
                       type="text"
                       placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Out-Interface (optional)</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Out-Interface (optional)</label>
                     <input
                       v-model="rule.out_interface"
                       type="text"
                       placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                 </div>
@@ -345,12 +345,12 @@
                 <!-- Row 5: Comment and Delete Button -->
                 <div class="flex items-end space-x-2">
                   <div class="flex-1">
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Comment (optional)</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Comment (optional)</label>
                     <input
                       v-model="rule.comment"
                       type="text"
                       placeholder="Rule description"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                   <button
@@ -363,13 +363,13 @@
                 </div>
 
                 <!-- Generated Rule Preview -->
-                <div class="mt-2 p-2 bg-gray-100 dark:bg-gray-800 rounded border border-gray-300 dark:border-gray-600">
-                  <p class="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Generated Rule:</p>
-                  <code class="text-xs text-gray-900 dark:text-white font-mono">{{ generateRulePreview(rule, 'iptables') }}</code>
+                <div class="mt-2 p-2 bg-surface-secondary rounded border border-border">
+                  <p class="text-xs font-medium text-text-secondary mb-1">Generated Rule:</p>
+                  <code class="text-xs text-text font-mono">{{ generateRulePreview(rule, 'iptables') }}</code>
                 </div>
               </div>
             </div>
-            <p v-if="firewallConfigData.iptables.ipv4_rules.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic">
+            <p v-if="firewallConfigData.iptables.ipv4_rules.length === 0" class="text-sm text-text-tertiary italic">
               No IPv4 firewall rules configured
             </p>
           </div>
@@ -378,7 +378,7 @@
         <!-- iptables IPv6 Rules -->
         <div>
           <div class="flex items-center justify-between mb-3">
-            <label class="block text-sm font-medium text-gray-900 dark:text-white">
+            <label class="block text-sm font-medium text-text">
               IPv6 Rules
             </label>
             <button
@@ -393,16 +393,16 @@
             <div
               v-for="(rule, index) in firewallConfigData.iptables.ipv6_rules"
               :key="index"
-              class="p-4 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg"
+              class="p-4 bg-surface-secondary border border-border rounded-lg"
             >
               <div class="space-y-3">
                 <!-- Row 1: Chain, Action, Protocol -->
                 <div class="grid grid-cols-3 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Chain</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Chain</label>
                     <select
                       v-model="rule.chain"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     >
                       <option value="INPUT">INPUT</option>
                       <option value="FORWARD">FORWARD</option>
@@ -410,10 +410,10 @@
                     </select>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Action</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Action</label>
                     <select
                       v-model="rule.action"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     >
                       <option value="ACCEPT">ACCEPT</option>
                       <option value="DROP">DROP</option>
@@ -421,10 +421,10 @@
                     </select>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Protocol</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
                     <select
                       v-model="rule.protocol"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     >
                       <option value="">All</option>
                       <option value="tcp">TCP</option>
@@ -437,21 +437,21 @@
                 <!-- Row 2: Source, Destination -->
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Source IP/Subnet</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Source IP/Subnet</label>
                     <input
                       v-model="rule.source"
                       type="text"
                       placeholder="::/0 (any)"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Destination IP/Subnet</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Destination IP/Subnet</label>
                     <input
                       v-model="rule.destination"
                       type="text"
                       placeholder="::/0 (any)"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                 </div>
@@ -459,21 +459,21 @@
                 <!-- Row 3: Ports -->
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Source Port</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Source Port</label>
                     <input
                       v-model="rule.source_port"
                       type="text"
                       placeholder="e.g. 1024:65535"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Destination Port</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Destination Port</label>
                     <input
                       v-model="rule.destination_port"
                       type="text"
                       placeholder="e.g. 22 or 8000:9000"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                 </div>
@@ -481,21 +481,21 @@
                 <!-- Row 4: Interfaces (optional) -->
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">In-Interface (optional)</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">In-Interface (optional)</label>
                     <input
                       v-model="rule.in_interface"
                       type="text"
                       placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Out-Interface (optional)</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Out-Interface (optional)</label>
                     <input
                       v-model="rule.out_interface"
                       type="text"
                       placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                 </div>
@@ -503,12 +503,12 @@
                 <!-- Row 5: Comment and Delete Button -->
                 <div class="flex items-end space-x-2">
                   <div class="flex-1">
-                    <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Comment (optional)</label>
+                    <label class="block text-xs font-medium text-text-secondary mb-1">Comment (optional)</label>
                     <input
                       v-model="rule.comment"
                       type="text"
                       placeholder="Rule description"
-                      class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                     />
                   </div>
                   <button
@@ -521,13 +521,13 @@
                 </div>
 
                 <!-- Generated Rule Preview -->
-                <div class="mt-2 p-2 bg-gray-100 dark:bg-gray-800 rounded border border-gray-300 dark:border-gray-600">
-                  <p class="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Generated Rule:</p>
-                  <code class="text-xs text-gray-900 dark:text-white font-mono">{{ generateRulePreview(rule, 'ip6tables') }}</code>
+                <div class="mt-2 p-2 bg-surface-secondary rounded border border-border">
+                  <p class="text-xs font-medium text-text-secondary mb-1">Generated Rule:</p>
+                  <code class="text-xs text-text font-mono">{{ generateRulePreview(rule, 'ip6tables') }}</code>
                 </div>
               </div>
             </div>
-            <p v-if="firewallConfigData.iptables.ipv6_rules.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic">
+            <p v-if="firewallConfigData.iptables.ipv6_rules.length === 0" class="text-sm text-text-tertiary italic">
               No IPv6 firewall rules configured
             </p>
           </div>
@@ -535,11 +535,11 @@
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div class="flex justify-end space-x-3 pt-4 border-t border-border">
         <button
           @click="validateConfiguration"
           type="button"
-          class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 transition-colors"
+          class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 transition-colors"
         >
           <CheckCircleIcon class="h-5 w-5 mr-2" />
           Validate

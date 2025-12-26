@@ -4,9 +4,9 @@
     class="fixed z-50 pointer-events-none"
     :style="tooltipPosition"
   >
-    <div class="bg-white dark:bg-gray-900 rounded-lg shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700" style="width: 480px;">
+    <div class="card overflow-hidden shadow-2xl" style="width: 480px;">
       <!-- Header with Country -->
-      <div class="bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 px-3 py-2 border-b border-gray-200 dark:border-gray-700">
+      <div class="bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 px-3 py-2 border-b border-border">
         <div class="flex items-center space-x-2">
           <FlagIcon :country-code="geoData.country_code" size="md" />
           <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ geoData.country }}</h3>
@@ -16,7 +16,7 @@
       <!-- Content -->
       <div class="flex">
         <!-- Left Side - Data -->
-        <div class="flex-1 h-56 p-4 flex flex-col justify-between bg-white dark:bg-gray-900">
+        <div class="flex-1 h-56 p-4 flex flex-col justify-between bg-surface">
           <div class="space-y-3">
             <!-- IP Address -->
             <div class="flex items-start space-x-2">
@@ -72,7 +72,7 @@
           </div>
 
           <!-- Coordinates at Bottom -->
-          <div class="flex items-start space-x-2 pt-3 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex items-start space-x-2 pt-3 border-t border-border">
             <div class="flex-shrink-0 mt-0.5">
               <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -89,9 +89,9 @@
         </div>
 
         <!-- Right Side - Map -->
-        <div class="flex-shrink-0 w-56 h-56 bg-gray-100 dark:bg-gray-800 relative border-l border-gray-200 dark:border-gray-700">
+        <div class="flex-shrink-0 w-56 h-56 bg-surface-secondary relative border-l border-border">
           <div ref="mapContainer" :key="mapKey" class="w-full h-full"></div>
-          <div class="absolute bottom-1.5 left-1.5 right-1.5 text-xs text-gray-600 dark:text-gray-400 bg-white/90 dark:bg-gray-900/80 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700">
+          <div class="absolute bottom-1.5 left-1.5 right-1.5 text-xs text-gray-600 dark:text-gray-400 bg-white/90 dark:bg-gray-900/80 px-1.5 py-0.5 rounded border border-border">
             <div class="flex items-center justify-center space-x-1">
               <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>

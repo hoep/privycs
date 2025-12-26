@@ -1,8 +1,8 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Threat Intelligence Services</h2>
-      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text">Threat Intelligence Services</h2>
+      <p class="mt-2 text-sm text-text-secondary">
         Configure external threat intelligence APIs for IP reputation lookups
       </p>
     </div>
@@ -17,16 +17,16 @@
 
     <div v-else class="space-y-8">
       <!-- AbuseIPDB Section -->
-      <div class="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-        <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="border border-border rounded-xl overflow-hidden">
+        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
               <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
                 <ShieldCheckIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
               </div>
               <div>
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">AbuseIPDB</h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400">IP abuse reports and confidence scores</p>
+                <h3 class="text-lg font-semibold text-text">AbuseIPDB</h3>
+                <p class="text-sm text-text-tertiary">IP abuse reports and confidence scores</p>
               </div>
             </div>
             <div class="flex items-center space-x-2">
@@ -38,31 +38,31 @@
                   :disabled="!config.abuseipdb_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-gray-200 dark:bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
         </div>
         <div class="px-6 py-4 space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">API Key</label>
+            <label class="block text-sm font-medium text-text mb-2">API Key</label>
             <div class="flex space-x-3">
               <input
                 :type="showAbuseIPDBKey ? 'text' : 'password'"
                 v-model="config.abuseipdb_api_key"
                 placeholder="Enter your AbuseIPDB API key"
-                class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500 font-mono text-sm"
+                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500 font-mono text-sm"
               />
               <button
                 type="button"
                 @click="showAbuseIPDBKey = !showAbuseIPDBKey"
-                class="px-3 py-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                class="px-3 py-2 text-text-tertiary hover:bg-surface-hover"
               >
                 <EyeIcon v-if="!showAbuseIPDBKey" class="h-5 w-5" />
                 <EyeSlashIcon v-else class="h-5 w-5" />
               </button>
             </div>
-            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-2 text-xs text-text-tertiary">
               Get your free API key at <a href="https://www.abuseipdb.com/account/api" target="_blank" class="text-info-600 hover:underline">abuseipdb.com</a>
               <span class="text-gray-400 mx-1">|</span>
               <span>1,000 requests/day (free tier)</span>
@@ -72,16 +72,16 @@
       </div>
 
       <!-- GreyNoise Section -->
-      <div class="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-        <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="border border-border rounded-xl overflow-hidden">
+        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
               <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
                 <SignalIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
               </div>
               <div>
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">GreyNoise</h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400">Internet background noise classification</p>
+                <h3 class="text-lg font-semibold text-text">GreyNoise</h3>
+                <p class="text-sm text-text-tertiary">Internet background noise classification</p>
               </div>
             </div>
             <div class="flex items-center space-x-2">
@@ -93,31 +93,31 @@
                   :disabled="!config.greynoise_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-gray-200 dark:bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-secondary-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-secondary-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
         </div>
         <div class="px-6 py-4 space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">API Key</label>
+            <label class="block text-sm font-medium text-text mb-2">API Key</label>
             <div class="flex space-x-3">
               <input
                 :type="showGreyNoiseKey ? 'text' : 'password'"
                 v-model="config.greynoise_api_key"
                 placeholder="Enter your GreyNoise API key"
-                class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-secondary-500/20 focus:border-secondary-500 font-mono text-sm"
+                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-secondary-500/20 focus:border-secondary-500 font-mono text-sm"
               />
               <button
                 type="button"
                 @click="showGreyNoiseKey = !showGreyNoiseKey"
-                class="px-3 py-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                class="px-3 py-2 text-text-tertiary hover:bg-surface-hover"
               >
                 <EyeIcon v-if="!showGreyNoiseKey" class="h-5 w-5" />
                 <EyeSlashIcon v-else class="h-5 w-5" />
               </button>
             </div>
-            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-2 text-xs text-text-tertiary">
               Get your free API key at <a href="https://viz.greynoise.io/account/api-key" target="_blank" class="text-secondary-600 hover:underline">greynoise.io</a>
               <span class="text-gray-400 mx-1">|</span>
               <span class="text-warning-600">50 requests/day (Community API - very limited!)</span>
@@ -127,16 +127,16 @@
       </div>
 
       <!-- OTX AlienVault Section -->
-      <div class="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-        <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="border border-border rounded-xl overflow-hidden">
+        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
               <div class="p-2 bg-success-100 dark:bg-success-900/30 rounded-lg">
                 <GlobeAltIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
               </div>
               <div>
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">OTX AlienVault</h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400">Open Threat Exchange pulse data</p>
+                <h3 class="text-lg font-semibold text-text">OTX AlienVault</h3>
+                <p class="text-sm text-text-tertiary">Open Threat Exchange pulse data</p>
               </div>
             </div>
             <div class="flex items-center space-x-2">
@@ -148,31 +148,31 @@
                   :disabled="!config.otx_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-gray-200 dark:bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-success-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-success-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
         </div>
         <div class="px-6 py-4 space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">API Key</label>
+            <label class="block text-sm font-medium text-text mb-2">API Key</label>
             <div class="flex space-x-3">
               <input
                 :type="showOTXKey ? 'text' : 'password'"
                 v-model="config.otx_api_key"
                 placeholder="Enter your OTX AlienVault API key"
-                class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 font-mono text-sm"
+                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 font-mono text-sm"
               />
               <button
                 type="button"
                 @click="showOTXKey = !showOTXKey"
-                class="px-3 py-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                class="px-3 py-2 text-text-tertiary hover:bg-surface-hover"
               >
                 <EyeIcon v-if="!showOTXKey" class="h-5 w-5" />
                 <EyeSlashIcon v-else class="h-5 w-5" />
               </button>
             </div>
-            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-2 text-xs text-text-tertiary">
               Get your free API key at <a href="https://otx.alienvault.com/api" target="_blank" class="text-success-600 hover:underline">otx.alienvault.com</a>
               <span class="text-gray-400 mx-1">|</span>
               <span>Unlimited requests (free)</span>
@@ -182,41 +182,41 @@
       </div>
 
       <!-- Cache Settings -->
-      <div class="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-        <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="border border-border rounded-xl overflow-hidden">
+        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
-              <ClockIcon class="h-5 w-5 text-gray-600 dark:text-gray-400" />
+            <div class="p-2 bg-surface-secondary rounded-lg">
+              <ClockIcon class="h-5 w-5 text-text-secondary" />
             </div>
             <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Cache Settings</h3>
-              <p class="text-sm text-gray-500 dark:text-gray-400">Configure result caching to reduce API calls</p>
+              <h3 class="text-lg font-semibold text-text">Cache Settings</h3>
+              <p class="text-sm text-text-tertiary">Configure result caching to reduce API calls</p>
             </div>
           </div>
         </div>
         <div class="px-6 py-4 space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">Cache TTL (Hours)</label>
+            <label class="block text-sm font-medium text-text mb-2">Cache TTL (Hours)</label>
             <div class="flex items-center space-x-4">
               <input
                 type="range"
                 v-model="config.cache_ttl_hours"
                 min="1"
                 max="168"
-                class="w-64 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
+                class="w-64 h-2 bg-surface-secondary rounded-lg appearance-none cursor-pointer"
               />
-              <span class="text-sm font-mono text-gray-900 dark:text-white w-16">{{ config.cache_ttl_hours }}h</span>
+              <span class="text-sm font-mono text-text w-16">{{ config.cache_ttl_hours }}h</span>
             </div>
-            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-2 text-xs text-text-tertiary">
               How long to cache lookup results (1-168 hours). Longer = fewer API calls, less fresh data.
             </p>
           </div>
 
           <!-- Cache Status -->
-          <div v-if="status" class="flex items-center justify-between py-3 border-t border-gray-200 dark:border-gray-700">
+          <div v-if="status" class="flex items-center justify-between py-3 border-t border-border">
             <div class="flex items-center space-x-2">
-              <span class="text-sm text-gray-600 dark:text-gray-400">Cached entries:</span>
-              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ status.cache_size }}</span>
+              <span class="text-sm text-text-secondary">Cached entries:</span>
+              <span class="text-sm font-medium text-text">{{ status.cache_size }}</span>
             </div>
             <button
               @click="clearCache"
@@ -240,7 +240,7 @@
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div class="flex items-center justify-between pt-4 border-t border-border">
         <button
           @click="testConnection"
           :disabled="isTesting || !hasAnyEnabled"
@@ -261,15 +261,15 @@
       </div>
 
       <!-- Test Results -->
-      <div v-if="testResults" class="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-        <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Test Results</h3>
-          <p class="text-sm text-gray-500 dark:text-gray-400">Test IP: {{ testResults.test_ip }}</p>
+      <div v-if="testResults" class="border border-border rounded-xl overflow-hidden">
+        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
+          <h3 class="text-lg font-semibold text-text">Test Results</h3>
+          <p class="text-sm text-text-tertiary">Test IP: {{ testResults.test_ip }}</p>
         </div>
         <div class="px-6 py-4 space-y-3">
           <div v-if="testResults.success" class="space-y-3">
             <div class="flex items-center justify-between">
-              <span class="text-sm text-gray-600 dark:text-gray-400">Risk Score</span>
+              <span class="text-sm text-text-secondary">Risk Score</span>
               <span :class="[
                 'px-2 py-1 rounded text-sm font-medium',
                 getRiskLevelClass(testResults.risk_level)
@@ -279,8 +279,8 @@
             </div>
 
             <!-- Service Results -->
-            <div v-for="(result, service) in testResults.service_results" :key="service" class="flex items-center justify-between py-2 border-t border-gray-200 dark:border-gray-700">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ formatServiceName(service) }}</span>
+            <div v-for="(result, service) in testResults.service_results" :key="service" class="flex items-center justify-between py-2 border-t border-border">
+              <span class="text-sm font-medium text-text-secondary">{{ formatServiceName(service) }}</span>
               <span :class="[
                 'px-2 py-0.5 rounded text-xs font-medium',
                 result.success ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' : 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'

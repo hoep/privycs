@@ -2,8 +2,8 @@
   <div class="space-y-6">
     <!-- Header -->
     <div>
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Monitoring Intervals</h2>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text">Monitoring Intervals</h2>
+      <p class="mt-1 text-sm text-text-tertiary">
         Configure data collection and monitoring intervals for this agent
       </p>
     </div>
@@ -14,17 +14,17 @@
     </div>
 
     <!-- Configuration Form -->
-    <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+    <div v-else class="card">
       <div class="p-6 space-y-6">
 
         <!-- System Metrics Collection -->
-        <div class="pb-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="pb-6 border-b border-border">
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <label class="block text-sm font-semibold text-gray-900 dark:text-white mb-1">
+              <label class="block text-sm font-semibold text-text mb-1">
                 System Metrics Collection Interval
               </label>
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+              <p class="text-sm text-text-tertiary mb-4">
                 How often to collect CPU, RAM, disk, and network metrics
               </p>
               <div class="flex items-center space-x-4">
@@ -32,9 +32,9 @@
                   v-model="config.metrics_collection_interval"
                   type="text"
                   placeholder="e.g., 2s, 5s, 10s"
-                  class="flex-1 max-w-xs px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                 />
-                <span class="text-sm text-gray-500 dark:text-gray-400">
+                <span class="text-sm text-text-tertiary">
                   Recommended: 2s-10s
                 </span>
               </div>
@@ -43,13 +43,13 @@
         </div>
 
         <!-- WireGuard Monitor -->
-        <div class="pb-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="pb-6 border-b border-border">
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <label class="block text-sm font-semibold text-gray-900 dark:text-white mb-1">
+              <label class="block text-sm font-semibold text-text mb-1">
                 WireGuard Monitor Interval
               </label>
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+              <p class="text-sm text-text-tertiary mb-4">
                 How often to check WireGuard configuration changes
               </p>
               <div class="flex items-center space-x-4">
@@ -57,9 +57,9 @@
                   v-model="config.wireguard_monitor_interval"
                   type="text"
                   placeholder="e.g., 2s, 5s, 10s"
-                  class="flex-1 max-w-xs px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                 />
-                <span class="text-sm text-gray-500 dark:text-gray-400">
+                <span class="text-sm text-text-tertiary">
                   Recommended: 2s-10s
                 </span>
               </div>
@@ -68,13 +68,13 @@
         </div>
 
         <!-- CrowdSec Reporting -->
-        <div class="pb-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="pb-6 border-b border-border">
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <label class="block text-sm font-semibold text-gray-900 dark:text-white mb-1">
+              <label class="block text-sm font-semibold text-text mb-1">
                 CrowdSec Report Interval
               </label>
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+              <p class="text-sm text-text-tertiary mb-4">
                 How often to send CrowdSec alerts and decisions to gateway
               </p>
               <div class="flex items-center space-x-4">
@@ -82,9 +82,9 @@
                   v-model="config.crowdsec_report_interval"
                   type="text"
                   placeholder="e.g., 1m, 5m, 10m"
-                  class="flex-1 max-w-xs px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                 />
-                <span class="text-sm text-gray-500 dark:text-gray-400">
+                <span class="text-sm text-text-tertiary">
                   Recommended: 1m-10m
                 </span>
               </div>
@@ -96,10 +96,10 @@
         <div>
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <label class="block text-sm font-semibold text-gray-900 dark:text-white mb-1">
+              <label class="block text-sm font-semibold text-text mb-1">
                 Firewall Drift Check Interval
               </label>
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+              <p class="text-sm text-text-tertiary mb-4">
                 How often to check for firewall configuration drift
               </p>
               <div class="flex items-center space-x-4">
@@ -107,9 +107,9 @@
                   v-model="config.firewall_drift_check_interval"
                   type="text"
                   placeholder="e.g., 30s, 1m, 5m"
-                  class="flex-1 max-w-xs px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                 />
-                <span class="text-sm text-gray-500 dark:text-gray-400">
+                <span class="text-sm text-text-tertiary">
                   Recommended: 30s-5m
                 </span>
               </div>
@@ -140,11 +140,11 @@
       </div>
 
       <!-- Actions -->
-      <div class="bg-gray-50 dark:bg-gray-900/50 px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center">
+      <div class="bg-surface-secondary px-6 py-4 border-t border-border flex justify-between items-center">
         <button
           @click="resetToDefaults"
           :disabled="isSaving"
-          class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           Reset to Defaults
         </button>
@@ -152,7 +152,7 @@
           <button
             @click="loadConfig"
             :disabled="isSaving"
-            class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="px-4 py-2 text-sm font-medium text-text-secondary bg-surface border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             Cancel
           </button>

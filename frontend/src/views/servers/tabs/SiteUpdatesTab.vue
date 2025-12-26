@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="card p-6">
     <!-- Header with Refresh Button -->
     <div class="flex items-center justify-between mb-6">
       <div>
@@ -33,7 +33,7 @@
     <!-- Status Cards -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <!-- Last Check -->
-      <div class="bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+      <div class="bg-surface-secondary rounded-xl border border-border p-4">
         <div class="flex items-center gap-3">
           <div class="p-2 bg-gray-100 dark:bg-gray-700 rounded-lg">
             <ClockIcon class="h-5 w-5 text-gray-600 dark:text-gray-400" />
@@ -48,7 +48,7 @@
       </div>
 
       <!-- Available Updates -->
-      <div class="bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+      <div class="bg-surface-secondary rounded-xl border border-border p-4">
         <div class="flex items-center gap-3">
           <div :class="[
             'p-2 rounded-lg',
@@ -73,7 +73,7 @@
       </div>
 
       <!-- OS Version -->
-      <div class="bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+      <div class="bg-surface-secondary rounded-xl border border-border p-4">
         <div class="flex items-center gap-3">
           <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
             <ServerIcon class="h-5 w-5 text-info-600 dark:text-info-400" />

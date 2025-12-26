@@ -1,20 +1,20 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
               to="/vpn"
-              class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              class="p-2 hover:bg-surface-hover rounded-lg transition-colors"
             >
               <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
               </svg>
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -56,7 +56,7 @@
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Total Interfaces -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -75,7 +75,7 @@
         </div>
 
         <!-- Active -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -94,7 +94,7 @@
         </div>
 
         <!-- Connected Clients -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -113,7 +113,7 @@
         </div>
 
         <!-- Total Clients -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -169,7 +169,7 @@
               type="text"
               v-model="filters.search"
               placeholder="Search interfaces..."
-              class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+              class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
             />
             <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
               <MagnifyingGlassIcon class="h-5 w-5 text-gray-400" />
@@ -178,12 +178,12 @@
 
           <!-- Agent Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
               {{ filters.agent !== 'all' ? filters.agent : 'All Agents' }}
               <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface border border-border shadow-lg">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.agent = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -204,12 +204,12 @@
 
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
               {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
               <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface border border-border shadow-lg">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'text-gray-700 dark:text-gray-300 flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -234,8 +234,8 @@
       </div>
 
       <!-- Table View -->
-      <div v-if="viewMode === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+      <div v-if="viewMode === 'table'" class="card">
+        <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Interfaces</h3>
@@ -341,7 +341,7 @@
                 <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
               <tr v-for="iface in sortedInterfaces" :key="iface.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                 <td class="relative px-7 sm:w-12 sm:px-6">
                   <input
@@ -482,7 +482,7 @@
         <div
           v-for="iface in filteredInterfaces"
           :key="iface.id"
-          class="col-span-1 flex flex-col divide-y divide-gray-200 dark:divide-gray-700 rounded-lg bg-white dark:bg-gray-800 shadow border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow"
+          class="col-span-1 flex flex-col divide-y divide-gray-200 dark:divide-gray-700 rounded-lg bg-surface shadow border border-border hover:shadow-lg transition-shadow"
         >
           <div class="flex flex-1 flex-col p-6">
             <!-- Icon -->
@@ -592,7 +592,7 @@
       </div>
 
       <!-- Empty State -->
-      <div v-if="!loading && filteredInterfaces.length === 0" class="mt-8 text-center py-12 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div v-if="!loading && filteredInterfaces.length === 0" class="mt-8 text-center py-12 card">
         <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
         <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No interfaces found</h3>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -603,9 +603,9 @@
 
     <!-- Create Interface Modal -->
     <div v-if="showCreateModal" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
-      <div class="bg-white dark:bg-gray-800 rounded-lg max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+      <div class="bg-surface rounded-lg max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <!-- Modal Header -->
-        <div class="sticky top-0 bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700 z-10">
+        <div class="sticky top-0 bg-surface px-6 py-4 border-b border-border z-10">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-lg font-medium text-gray-900 dark:text-white">Create OpenVPN Interface</h3>
@@ -697,7 +697,7 @@
           </div>
 
           <!-- Actions Step 1 -->
-          <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex justify-end space-x-3 pt-4 border-t border-border">
             <button
               type="button"
               @click="closeCreateModal"
@@ -731,12 +731,12 @@
                   Agent <span class="text-error-500">*</span>
                 </label>
                 <Menu as="div" class="relative">
-                  <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+                  <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
                     {{ selectedAgent ? selectedAgent.name : 'Select Agent' }}
                     <ChevronUpIcon class="-mr-1 h-5 w-5 text-gray-400 rotate-180" aria-hidden="true" />
                   </MenuButton>
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60 overflow-auto">
+                    <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60 overflow-auto">
                       <div class="py-1">
                         <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
                           <button type="button" @click="selectAgent(agent)" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
@@ -950,7 +950,7 @@
           </Disclosure>
 
           <!-- Actions Step 2 -->
-          <div class="flex justify-between space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex justify-between space-x-3 pt-4 border-t border-border">
             <button
               type="button"
               @click="wizardStep = 1"
@@ -982,9 +982,9 @@
 
   <!-- Edit Interface Modal (reuses same structure as create) -->
   <div v-if="showEditModal && editingInterface" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+    <div class="bg-surface rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
       <!-- Modal Header -->
-      <div class="sticky top-0 bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700 z-10">
+      <div class="sticky top-0 bg-surface px-6 py-4 border-b border-border z-10">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-lg font-medium text-gray-900 dark:text-white">Edit OpenVPN Interface</h3>
@@ -1081,7 +1081,7 @@
         </div>
 
         <!-- Actions -->
-        <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+        <div class="flex justify-end space-x-3 pt-4 border-t border-border">
           <button
             type="button"
             @click="closeEditModal"

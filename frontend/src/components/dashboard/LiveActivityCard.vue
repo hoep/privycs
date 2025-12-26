@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
+  <div class="card overflow-hidden">
     <!-- Header -->
-    <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
+    <div class="p-6 border-b border-border">
       <div class="flex items-center justify-between">
         <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
           <component :is="ClockIcon" class="h-6 w-6 text-secondary-600" />
@@ -17,7 +17,7 @@
               'px-3 py-1 text-sm font-medium rounded-lg transition-colors',
               selectedRange === range.value
                 ? 'bg-secondary-600 text-white'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                : 'subcard text-gray-700 dark:text-gray-300 hover:bg-surface-tertiary'
             ]"
           >
             {{ range.label }}
@@ -45,7 +45,7 @@
         <div
           v-for="activity in activities"
           :key="activity.id"
-          class="flex items-start space-x-3 p-3 rounded-xl bg-gray-50/80 dark:bg-gray-700/50 hover:bg-white dark:hover:bg-gray-700 transition-all duration-200 border border-transparent hover:border-gray-200 dark:hover:border-gray-600"
+          class="flex items-start space-x-3 p-3 rounded-xl subcard hover:bg-card transition-all duration-200 border border-transparent hover:border-border"
         >
           <!-- Icon - Health change events get HeartIcon, peer events get PeerAvatar, OpenVPN clients get orange icon, others get default icon -->
           <div v-if="activity.type === 'peer' && activity.event_type === 'exit_health_change'" class="flex-shrink-0">
@@ -97,7 +97,7 @@
               </p>
               <span class="text-xs text-gray-400">•</span>
               <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ formatIP(activity.interface_name) }}
+                {{ getInterfaceDisplay(activity) }}
               </p>
               <span v-if="activity.peer_endpoint" class="text-xs text-gray-400">•</span>
               <p v-if="activity.peer_endpoint" class="text-xs text-gray-500 dark:text-gray-400">
@@ -507,6 +507,27 @@ const handleSuricataActivityUpdate = (data) => {
 }
 
 // Activity helpers
+
+// Get display name for interface, with fallback for OpenVPN events
+const getInterfaceDisplay = (activity) => {
+  const interfaceName = activity.interface_name
+
+  // If we have a valid interface name, format and return it
+  if (interfaceName && interfaceName !== '' && interfaceName !== 'unknown') {
+    return formatIP(interfaceName)
+  }
+
+  // For OpenVPN client events, show "OpenVPN" as fallback
+  if (activity.type === 'openvpn_client' ||
+      activity.event_type === 'openvpn_client_connected' ||
+      activity.event_type === 'openvpn_client_disconnected') {
+    return 'OpenVPN'
+  }
+
+  // For other events, return the interface name as-is (may be empty)
+  return interfaceName || ''
+}
+
 const getActivityIcon = (type, eventType) => {
   // Suricata security events
   if (type === 'security_suricata' || eventType === 'suricata_alert' || eventType === 'suricata_alert_banned') {

@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-lg bg-white dark:bg-gray-900 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+            <DialogPanel class="modal relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
               <div>
                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
                   <CalculatorIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
@@ -113,34 +113,34 @@
                       </button>
                       <div
                         v-if="showExclusionMenu"
-                        class="absolute right-0 z-[9999] mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
+                        class="absolute right-0 z-[9999] mt-2 w-56 origin-top-right rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
                       >
                         <div class="py-1">
                           <button
                             type="button"
                             @click="addExclusionAndClose('privateNetworks')"
-                            class="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
                           >
                             Private Networks (RFC1918)
                           </button>
                           <button
                             type="button"
                             @click="addExclusionAndClose('loopback')"
-                            class="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
                           >
                             Loopback
                           </button>
                           <button
                             type="button"
                             @click="addExclusionAndClose('linkLocal')"
-                            class="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
                           >
                             Link-Local
                           </button>
                           <button
                             type="button"
                             @click="addExclusionAndClose('multicast')"
-                            class="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
                           >
                             Multicast
                           </button>
@@ -225,7 +225,7 @@
                 <button
                   type="button"
                   @click="handleClose"
-                  class="rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                  class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary"
                 >
                   Cancel
                 </button>

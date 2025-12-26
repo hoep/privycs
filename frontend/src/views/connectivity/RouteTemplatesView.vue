@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -99,8 +99,8 @@
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Route Templates Table -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+      <div class="card">
+        <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Templates</h3>
@@ -111,7 +111,7 @@
             <button
               @click="loadTemplates"
               :disabled="loading"
-              class="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50"
+              class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-surface hover:bg-surface-tertiary disabled:opacity-50"
             >
               <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
               Refresh
@@ -145,8 +145,8 @@
 
         <!-- Templates Table -->
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-900/50">
+          <table class="min-w-full divide-y divide-border">
+            <thead class="bg-surface-secondary">
               <tr>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Template Name
@@ -174,11 +174,11 @@
                 </th>
               </tr>
             </thead>
-            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody class="bg-surface divide-y divide-border">
               <tr
                 v-for="template in templates"
                 :key="template.id"
-                class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                class="hover:bg-surface-tertiary transition-colors"
               >
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="text-sm font-medium text-gray-900 dark:text-white">
@@ -266,7 +266,7 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
                 <div class="flex items-start space-x-3">
                   <div class="flex-shrink-0">
                     <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
@@ -325,7 +325,7 @@
               leave-from="opacity-100 scale-100"
               leave-to="opacity-0 scale-95"
             >
-              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
                 <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
                   {{ isEditMode ? 'Edit Route Template' : 'Create Route Template' }}
                 </DialogTitle>
@@ -340,7 +340,7 @@
                       v-model="formData.template_name"
                       type="text"
                       required
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="e.g., Corporate Network Route"
                     />
                   </div>
@@ -353,7 +353,7 @@
                     <textarea
                       v-model="formData.description"
                       rows="2"
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="Optional description for this route template"
                     ></textarea>
                   </div>
@@ -381,8 +381,8 @@
                       v-model="formData.gateway"
                       type="text"
                       :class="[
-                        'w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:border-transparent',
-                        gatewayError ? 'border-error-500 dark:border-error-500 focus:ring-error-500' : 'border-gray-300 dark:border-gray-600 focus:ring-info-500'
+                        'w-full px-3 py-2 border rounded-lg bg-surface text-gray-900 dark:text-white font-mono focus:ring-2 focus:border-transparent',
+                        gatewayError ? 'border-error-500 dark:border-error-500 focus:ring-error-500' : 'border-border focus:ring-info-500'
                       ]"
                       placeholder="e.g., 192.168.1.1 or 2001:db8::1"
                     />
@@ -398,7 +398,7 @@
                     <input
                       v-model="formData.interface_name"
                       type="text"
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="e.g., eth0, wg0"
                     />
                   </div>
@@ -414,21 +414,21 @@
                         type="number"
                         min="0"
                         max="999"
-                        class="w-full px-3 py-2 pr-8 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        class="w-full px-3 py-2 pr-8 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         placeholder="0"
                       />
                       <div class="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col">
                         <button
                           type="button"
                           @click="formData.metric = Math.min((formData.metric || 0) + 1, 999)"
-                          class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded"
+                          class="p-0.5 hover:bg-surface-tertiary rounded"
                         >
                           <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
                         </button>
                         <button
                           type="button"
                           @click="formData.metric = Math.max((formData.metric || 0) - 1, 0)"
-                          class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded"
+                          class="p-0.5 hover:bg-surface-tertiary rounded"
                         >
                           <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
                         </button>
@@ -444,7 +444,7 @@
                     </label>
                     <Listbox v-model="formData.destination_network_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-info-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
                           <span :class="formData.destination_network_id ? '' : 'text-gray-500 dark:text-gray-400'">
                             {{ getNetworkLabel }}
                           </span>
@@ -458,9 +458,9 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg max-h-60 overflow-auto focus:outline-none">
+                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
                             <ListboxOption :value="null" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
+                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-gray-500 dark:text-gray-400']">
                                   None
                                 </span>
@@ -468,7 +468,7 @@
                               </div>
                             </ListboxOption>
                             <ListboxOption v-for="network in networks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
-                              <div :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
+                              <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                                   {{ network.network_name }} ({{ network.network_cidr }})
                                 </span>
@@ -487,7 +487,7 @@
                     <button
                       type="button"
                       @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                     >
                       Cancel
                     </button>

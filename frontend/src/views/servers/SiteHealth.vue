@@ -48,7 +48,7 @@
               </MenuItem>
 
               <!-- Divider -->
-              <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+              <div class="border-t border-border my-1"></div>
 
               <!-- Individual Agents -->
               <MenuItem v-for="agent in agents" :key="agent.agent_id" v-slot="{ active }">

@@ -132,7 +132,7 @@ export function getPeerTypeAvatarClasses(type, size = 'md') {
     orange: 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300',
     cyan: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300',
     emerald: 'bg-success-100 text-success-600 dark:bg-success-900 dark:text-success-300',
-    gray: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
+    gray: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300'
   }
 
   return `${sizeClasses[size]} ${colorClasses[color]} rounded-full flex items-center justify-center flex-shrink-0`

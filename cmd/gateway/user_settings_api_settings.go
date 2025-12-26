@@ -61,6 +61,13 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 			us.kill_switch,
 			us.telemetry_enabled,
 			us.analytics_enabled,
+			COALESCE(us.color_theme, 'privycs'),
+			COALESCE(us.user_color_themes, '{}'::jsonb),
+			COALESCE(us.ui_theme_dark, 'dark-default'),
+			COALESCE(us.ui_theme_light, 'light-default'),
+			COALESCE(us.ui_mode, 'dark'),
+			COALESCE(us.ui_custom_colors, '{}'::jsonb),
+			COALESCE(us.user_ui_themes, '{}'::jsonb),
 			us.created_at,
 			us.updated_at
 		FROM user_settings us
@@ -69,6 +76,9 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 
 	var settings UserSettings
 	var emailNotificationsJSON []byte
+	var userColorThemesJSON []byte
+	var uiCustomColorsJSON []byte
+	var userUIThemesJSON []byte
 	var sessionTimeout sql.NullInt32
 	var sessionTimeoutIsCustom sql.NullBool
 
@@ -97,6 +107,13 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		&settings.KillSwitch,
 		&settings.TelemetryEnabled,
 		&settings.AnalyticsEnabled,
+		&settings.ColorTheme,
+		&userColorThemesJSON,
+		&settings.UIThemeDark,
+		&settings.UIThemeLight,
+		&settings.UIMode,
+		&uiCustomColorsJSON,
+		&userUIThemesJSON,
 		&settings.CreatedAt,
 		&settings.UpdatedAt,
 	)
@@ -138,6 +155,13 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		settings.DefaultVPNProtocol = "wireguard"
 		settings.LoginNotifications = true
 		settings.DesktopNotifications = true
+		settings.ColorTheme = "privycs"
+		settings.UserColorThemes = make(map[string]interface{})
+		settings.UIThemeDark = "dark-default"
+		settings.UIThemeLight = "light-default"
+		settings.UIMode = "dark"
+		settings.UICustomColors = make(map[string]interface{})
+		settings.UserUIThemes = make(map[string]interface{})
 	} else if err != nil {
 		log.Printf("ERROR: Failed to query settings: %v", err)
 		http.Error(w, "Failed to retrieve settings", http.StatusInternalServerError)
@@ -149,6 +173,33 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 			if err != nil {
 				log.Printf("ERROR: Failed to parse email_notifications: %v", err)
 				settings.EmailNotifications = make(map[string]interface{})
+			}
+		}
+
+		// Parse user color themes JSON
+		if len(userColorThemesJSON) > 0 {
+			err = json.Unmarshal(userColorThemesJSON, &settings.UserColorThemes)
+			if err != nil {
+				log.Printf("ERROR: Failed to parse user_color_themes: %v", err)
+				settings.UserColorThemes = make(map[string]interface{})
+			}
+		}
+
+		// Parse UI custom colors JSON
+		if len(uiCustomColorsJSON) > 0 {
+			err = json.Unmarshal(uiCustomColorsJSON, &settings.UICustomColors)
+			if err != nil {
+				log.Printf("ERROR: Failed to parse ui_custom_colors: %v", err)
+				settings.UICustomColors = make(map[string]interface{})
+			}
+		}
+
+		// Parse user UI themes JSON
+		if len(userUIThemesJSON) > 0 {
+			err = json.Unmarshal(userUIThemesJSON, &settings.UserUIThemes)
+			if err != nil {
+				log.Printf("ERROR: Failed to parse user_ui_themes: %v", err)
+				settings.UserUIThemes = make(map[string]interface{})
 			}
 		}
 

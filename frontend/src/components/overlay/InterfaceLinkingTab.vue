@@ -13,7 +13,7 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="interfaces.length === 0" class="text-center py-12 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+    <div v-else-if="interfaces.length === 0" class="text-center py-12 card">
       <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
       <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No interfaces</h3>
       <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Create an interface with overlay_clients role to get started.</p>
@@ -24,7 +24,7 @@
       <div
         v-for="iface in interfaces"
         :key="iface.id"
-        class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4"
+        class="card p-4"
       >
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-4">
@@ -65,13 +65,13 @@
         </div>
 
         <!-- Routing Policy -->
-        <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+        <div class="mt-4 pt-4 border-t border-border">
           <div class="flex items-center gap-4">
             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Routing Policy:</label>
             <select
               v-model="iface.routing_policy"
               @change="updateRoutingPolicy(iface)"
-              class="rounded-md border-0 py-1 text-sm text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 bg-white dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+              class="rounded-md border-0 py-1 text-sm text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 bg-surface dark:text-white"
             >
               <option value="lowest_latency">Lowest Latency</option>
               <option value="round_robin">Round Robin</option>

@@ -12,7 +12,7 @@
       </div>
       <div class="flex items-center space-x-2 flex-wrap gap-1.5">
         <!-- Data Type Filter -->
-        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+        <div class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="type in dataTypes"
             :key="type.value"
@@ -30,7 +30,7 @@
         </div>
 
         <!-- Time Range Filter -->
-        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+        <div class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="range in timeRanges"
             :key="range.value"
@@ -48,7 +48,7 @@
         </div>
 
         <!-- Vectors Toggle (only for Alerts) -->
-        <div v-if="selectedDataType === 'alerts'" class="flex items-center bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1.5">
+        <div v-if="selectedDataType === 'alerts'" class="flex items-center card px-2.5 py-1.5">
           <label class="flex items-center cursor-pointer">
             <input
               type="checkbox"
@@ -63,7 +63,7 @@
         </div>
 
         <!-- Attack Vector Time Range (only when enabled) -->
-        <div v-if="selectedDataType === 'alerts' && showAttackVectors" class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+        <div v-if="selectedDataType === 'alerts' && showAttackVectors" class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="range in attackVectorTimeRanges"
             :key="range.value"
@@ -85,7 +85,7 @@
     <!-- Statistics Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
       <!-- Total Bans/Alerts -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -108,7 +108,7 @@
       </div>
 
       <!-- Countries -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -129,7 +129,7 @@
       </div>
 
       <!-- Top Aggressor -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -148,7 +148,7 @@
       </div>
 
       <!-- Unique IPs -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -170,7 +170,7 @@
     </div>
 
     <!-- Map Container -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <div v-if="isLoading" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
         <div class="text-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-error-600 mx-auto"></div>
@@ -189,7 +189,7 @@
     </div>
 
     <!-- Top Countries List -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
         {{ selectedDataType === 'bans' ? 'Top 10 Countries by Bans' : 'Top 10 Countries by Alerts' }}
       </h3>

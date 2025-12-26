@@ -474,42 +474,42 @@ export function formatStatus(status) {
     active: {
       label: 'Active',
       color: 'success',
-      bgColor: 'bg-success-500/10',
+      bgColor: 'bg-success/10',
       textColor: 'text-success-600 dark:text-success-400',
-      badgeColor: 'bg-success-500',
-      ringColor: 'ring-success-500/20'
+      badgeColor: 'bg-success',
+      ringColor: 'ring-success/20'
     },
     inactive: {
       label: 'Inactive',
-      color: 'gray',
-      bgColor: 'bg-gray-500/10',
-      textColor: 'text-gray-600 dark:text-gray-400',
-      badgeColor: 'bg-gray-500',
-      ringColor: 'ring-gray-500/20'
+      color: 'secondary',
+      bgColor: 'bg-secondary/10',
+      textColor: 'text-secondary-600 dark:text-secondary-400',
+      badgeColor: 'bg-secondary',
+      ringColor: 'ring-secondary/20'
     },
     error: {
       label: 'Error',
       color: 'error',
-      bgColor: 'bg-error-500/10',
+      bgColor: 'bg-error/10',
       textColor: 'text-error-600 dark:text-error-400',
-      badgeColor: 'bg-error-500',
-      ringColor: 'ring-error-500/20'
+      badgeColor: 'bg-error',
+      ringColor: 'ring-error/20'
     },
     starting: {
       label: 'Starting',
       color: 'warning',
-      bgColor: 'bg-warning-500/10',
+      bgColor: 'bg-warning/10',
       textColor: 'text-warning-600 dark:text-warning-400',
-      badgeColor: 'bg-warning-500',
-      ringColor: 'ring-warning-500/20'
+      badgeColor: 'bg-warning',
+      ringColor: 'ring-warning/20'
     },
     stopping: {
       label: 'Stopping',
       color: 'warning',
-      bgColor: 'bg-warning-500/10',
+      bgColor: 'bg-warning/10',
       textColor: 'text-warning-600 dark:text-warning-400',
-      badgeColor: 'bg-warning-500',
-      ringColor: 'ring-warning-500/20'
+      badgeColor: 'bg-warning',
+      ringColor: 'ring-warning/20'
     }
   }
 

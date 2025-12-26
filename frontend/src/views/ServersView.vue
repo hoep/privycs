@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -57,11 +57,11 @@
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-1">
         <div
           @click="activeTab = 'health'"
-          class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer"
+          class="card p-4 hover:shadow-md transition-all cursor-pointer"
         >
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-info-500 to-info-600 text-white">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-info-600 text-white">
                 <ServerIcon class="h-5 w-5" />
               </div>
               <div>
@@ -124,10 +124,10 @@
           </div>
         </div>
         <!-- VPN Endpoints Card -->
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+        <div class="card p-4 hover:shadow-md transition-all">
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-secondary-500 to-secondary-600 text-white">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-secondary-600 text-white">
                 <SignalIcon class="h-5 w-5" />
               </div>
               <div>
@@ -216,10 +216,10 @@
           </div>
         </div>
         <!-- Connected Clients Card with Chart -->
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+        <div class="card p-4 hover:shadow-md transition-all">
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-success-500 to-success-600 text-white">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-success-600 text-white">
                 <UsersIcon class="h-5 w-5" />
               </div>
               <div>
@@ -247,10 +247,10 @@
             />
           </div>
         </div>
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+        <div class="card p-4 hover:shadow-md transition-all">
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-warning-500 to-warning-600 text-white">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-warning-600 text-white">
                 <ChartBarIcon class="h-5 w-5" />
               </div>
               <div>
@@ -289,7 +289,7 @@
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
           <router-link
             to="/sites/add"
-            class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
+            class="card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
           >
             <!-- Animated background gradient -->
             <div class="absolute inset-0 bg-gradient-to-br from-info-500/10 to-secondary-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
@@ -311,7 +311,7 @@
             </div>
           </router-link>
 
-          <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
+          <button class="card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative">
             <div class="absolute inset-0 bg-gradient-to-br from-secondary-500/10 to-secondary-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
             <div class="relative z-10">
@@ -331,7 +331,7 @@
             </div>
           </button>
 
-          <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
+          <button class="card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative">
             <div class="absolute inset-0 bg-gradient-to-br from-success-500/10 to-success-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
             <div class="relative z-10">
@@ -351,7 +351,7 @@
             </div>
           </button>
 
-          <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
+          <button class="card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative">
             <div class="absolute inset-0 bg-gradient-to-br from-warning-500/10 to-warning-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
             <div class="relative z-10">
@@ -376,7 +376,7 @@
       <!-- Active Agents/Servers List -->
       <div class="mb-1">
         <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Active Sites</h3>
-        <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6">
+        <div class="card p-6">
           <div v-if="servers.length === 0" class="text-center py-12">
             <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
             <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">No active agents</h3>

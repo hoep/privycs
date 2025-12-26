@@ -1,8 +1,8 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="card p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Overlay Network Configuration</h2>
-      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text">Overlay Network Configuration</h2>
+      <p class="mt-2 text-sm text-text-secondary">
         Configure the internal veth subnet used for VPN exit namespace communication
       </p>
     </div>
@@ -24,43 +24,43 @@
 
     <!-- Agent Selection -->
     <div class="mb-6">
-      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">Select Agent</label>
+      <label class="block text-sm font-medium text-text mb-2">Select Agent</label>
       <select
         v-model="selectedAgentId"
         @change="loadConfig"
-        class="w-full md:w-96 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+        class="input w-full md:w-96"
       >
         <option value="" disabled>Select an agent...</option>
         <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
           {{ agent.agent_id }} ({{ agent.agent_hostname || 'Unknown' }})
         </option>
       </select>
-      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Choose the agent to configure overlay network settings for</p>
+      <p class="mt-1 text-xs text-text-tertiary">Choose the agent to configure overlay network settings for</p>
     </div>
 
     <div v-if="selectedAgentId" class="space-y-6">
       <!-- Veth Base Subnet -->
       <div>
-        <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">Veth Base Subnet</label>
+        <label class="block text-sm font-medium text-text mb-2">Veth Base Subnet</label>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <div class="relative">
               <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <GlobeAltIcon class="h-5 w-5 text-gray-400" />
+                <GlobeAltIcon class="h-5 w-5 text-text-tertiary" />
               </div>
               <input
                 type="text"
                 v-model="config.overlay_veth_base_subnet"
                 placeholder="10.200.0.0/16"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-10 pr-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="input w-full pl-10"
               />
             </div>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</p>
+            <p class="mt-1 text-xs text-text-tertiary">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</p>
           </div>
           <div>
             <div class="relative">
               <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <HashtagIcon class="h-5 w-5 text-gray-400" />
+                <HashtagIcon class="h-5 w-5 text-text-tertiary" />
               </div>
               <input
                 type="number"
@@ -68,25 +68,25 @@
                 min="24"
                 max="32"
                 placeholder="30"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-10 pr-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="input w-full pl-10"
               />
             </div>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</p>
+            <p class="mt-1 text-xs text-text-tertiary">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</p>
           </div>
         </div>
       </div>
 
       <!-- Calculated Values -->
-      <div class="p-4 rounded-lg bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700">
-        <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">Calculated Values</h4>
+      <div class="subcard p-4">
+        <h4 class="text-sm font-medium text-text mb-3">Calculated Values</h4>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="flex items-center space-x-2">
-            <span class="text-sm text-gray-500 dark:text-gray-400">Available Subnets:</span>
-            <span class="text-sm font-medium text-gray-900 dark:text-white">{{ calculatedSubnets }}</span>
+            <span class="text-sm text-text-secondary">Available Subnets:</span>
+            <span class="text-sm font-medium text-text">{{ calculatedSubnets }}</span>
           </div>
           <div class="flex items-center space-x-2">
-            <span class="text-sm text-gray-500 dark:text-gray-400">Example Veth IPs:</span>
-            <span class="text-sm font-medium text-gray-900 dark:text-white font-mono">{{ exampleVethIPs }}</span>
+            <span class="text-sm text-text-secondary">Example Veth IPs:</span>
+            <span class="text-sm font-medium text-text font-mono">{{ exampleVethIPs }}</span>
           </div>
         </div>
       </div>
@@ -105,11 +105,11 @@
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex items-center space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div class="flex items-center space-x-3 pt-4 border-t border-border">
         <button
           @click="resetConfig"
           :disabled="isLoading"
-          class="inline-flex items-center px-4 py-2.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center px-4 py-2.5 bg-surface-secondary hover:bg-surface-tertiary text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <ArrowPathIcon class="h-4 w-4 mr-2" />
           Reset to Defaults
@@ -136,9 +136,9 @@
 
     <!-- No Agent Selected State -->
     <div v-else class="text-center py-8">
-      <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No Agent Selected</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+      <h3 class="mt-2 text-sm font-medium text-text">No Agent Selected</h3>
+      <p class="mt-1 text-sm text-text-secondary">
         Select an agent from the dropdown above to configure overlay network settings.
       </p>
     </div>

@@ -45,7 +45,7 @@
       </nav>
 
       <!-- Wizard Content -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card">
         <div class="p-6">
           <!-- Step 1: Select Interface -->
           <div v-if="currentStep === 0">
@@ -78,7 +78,7 @@
                 class="relative flex cursor-pointer rounded-lg border p-4 focus:outline-none"
                 :class="form.selectionStrategy === strategy.value
                   ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20 ring-2 ring-primary-600'
-                  : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'"
+                  : 'border-border hover:border-gray-400 dark:hover:border-gray-500'"
               >
                 <div class="flex flex-col flex-1">
                   <div class="flex items-center gap-2 mb-2">
@@ -196,19 +196,19 @@
               Review your multi-hop configuration before applying.
             </p>
             <dl class="space-y-4">
-              <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
+              <div class="bg-surface-secondary rounded-lg p-4">
                 <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Interface</dt>
                 <dd class="mt-1 text-sm text-gray-900 dark:text-white font-medium">
                   {{ getInterfaceName(form.interfaceId) }}
                 </dd>
               </div>
-              <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
+              <div class="bg-surface-secondary rounded-lg p-4">
                 <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Selection Strategy</dt>
                 <dd class="mt-1 text-sm text-gray-900 dark:text-white font-medium">
                   {{ getStrategyLabel(form.selectionStrategy) }}
                 </dd>
               </div>
-              <div v-if="form.selectionStrategy === 'country_preference' && form.preferredCountries.length > 0" class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
+              <div v-if="form.selectionStrategy === 'country_preference' && form.preferredCountries.length > 0" class="bg-surface-secondary rounded-lg p-4">
                 <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Preferred Countries</dt>
                 <dd class="mt-1 flex flex-wrap gap-2">
                   <span
@@ -221,7 +221,7 @@
                   </span>
                 </dd>
               </div>
-              <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
+              <div class="bg-surface-secondary rounded-lg p-4">
                 <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Auto-Rotation</dt>
                 <dd class="mt-1 text-sm text-gray-900 dark:text-white font-medium">
                   {{ form.rotationIntervalMinutes === 0 ? 'Disabled' : `Every ${form.rotationIntervalMinutes} minutes` }}
@@ -242,7 +242,7 @@
         </div>
 
         <!-- Navigation Buttons -->
-        <div class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+        <div class="px-6 py-4 bg-surface-secondary border-t border-border flex items-center justify-between">
           <button
             v-if="currentStep > 0"
             @click="previousStep"

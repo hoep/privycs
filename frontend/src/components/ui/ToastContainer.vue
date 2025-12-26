@@ -16,7 +16,7 @@
         <div
           v-for="toast in toasts"
           :key="toast.id"
-          class="pointer-events-auto w-full max-w-sm rounded-lg bg-white dark:bg-gray-800 shadow-lg border border-gray-200 dark:border-gray-700"
+          class="card pointer-events-auto w-full max-w-sm"
         >
           <div class="p-4">
             <div class="flex items-start">

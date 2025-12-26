@@ -24,9 +24,9 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+            <DialogPanel class="relative transform overflow-hidden modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
               <!-- Header -->
-              <div class="bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-center space-x-3">
                   <div class="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-info-500 to-secondary-600 rounded-lg flex items-center justify-center">
                     <ArrowPathRoundedSquareIcon class="w-6 h-6 text-white" />
@@ -43,9 +43,9 @@
               </div>
 
               <!-- Body -->
-              <div class="bg-white dark:bg-gray-800 px-6 py-4">
+              <div class="px-6 py-4">
                 <!-- Current Connection Info -->
-                <div v-if="connection" class="mb-6 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
+                <div v-if="connection" class="mb-6 p-4 bg-surface-secondary rounded-lg border border-border">
                   <div class="flex items-start space-x-3">
                     <div class="flex-shrink-0">
                       <div class="h-10 w-10 rounded-full bg-gradient-to-br from-info-500 to-secondary-600 flex items-center justify-center">
@@ -98,7 +98,7 @@
                             ? 'border-success-500 dark:border-success-400 bg-success-50 dark:bg-success-900/20'
                             : checked
                               ? 'border-info-600 dark:border-info-400 bg-info-50 dark:bg-info-900/20'
-                              : 'border-gray-300 dark:border-gray-600',
+                              : 'border-border',
                           active ? 'ring-2 ring-info-600 dark:ring-info-400' : '',
                           exitPoint.id === connection?.exit_peer_id ? 'ring-2 ring-success-500 dark:ring-success-400' : '',
                           'relative flex flex-col cursor-pointer rounded-lg border p-2 focus:outline-none transition-colors hover:border-info-400 dark:hover:border-info-500'
@@ -191,11 +191,11 @@
               </div>
 
               <!-- Footer -->
-              <div class="bg-gray-50 dark:bg-gray-900 px-6 py-4 flex items-center justify-end space-x-3 border-t border-gray-200 dark:border-gray-700">
+              <div class="bg-surface-secondary px-6 py-4 flex items-center justify-end space-x-3 border-t border-border">
                 <button
                   type="button"
                   @click="$emit('close')"
-                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors"
+                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 card hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors"
                 >
                   Cancel
                 </button>

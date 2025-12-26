@@ -25,7 +25,7 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
       <!-- Low Traffic -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+      <div class="card p-6">
         <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
           Low Traffic
         </h3>
@@ -39,7 +39,7 @@
       </div>
 
       <!-- Medium Traffic -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+      <div class="card p-6">
         <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
           Medium Traffic
         </h3>
@@ -53,7 +53,7 @@
       </div>
 
       <!-- High Traffic -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+      <div class="card p-6">
         <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
           High Traffic
         </h3>
@@ -67,7 +67,7 @@
       </div>
 
       <!-- Real-time Simulation -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+      <div class="card p-6">
         <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
           Real-time Simulation
         </h3>
@@ -81,7 +81,7 @@
       </div>
 
       <!-- Asymmetric Traffic -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+      <div class="card p-6">
         <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
           Asymmetric Traffic
         </h3>
@@ -95,7 +95,7 @@
       </div>
 
       <!-- Custom Size -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+      <div class="card p-6">
         <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
           Large Size
         </h3>

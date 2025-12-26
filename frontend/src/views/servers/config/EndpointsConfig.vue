@@ -1,8 +1,8 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="card p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Public Endpoints Configuration</h2>
-      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text">Public Endpoints Configuration</h2>
+      <p class="mt-2 text-sm text-text-secondary">
         Configure public endpoints for WireGuard peer configuration generation
       </p>
     </div>
@@ -12,7 +12,7 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Public IPv4 -->
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label class="block text-sm font-medium text-text-secondary mb-2">
             Public IPv4 Address
           </label>
           <input
@@ -21,8 +21,8 @@
             placeholder="203.0.113.42"
             @blur="validateIPv4"
             :class="[
-              'w-full rounded-lg border px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20',
-              ipv4Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-gray-300 dark:border-gray-600 focus:border-info-500'
+              'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20',
+              ipv4Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-border focus:border-info-500'
             ]"
           />
           <p v-if="ipv4Error" class="mt-1 text-sm text-error-600 dark:text-error-400">{{ ipv4Error }}</p>
@@ -30,7 +30,7 @@
 
         <!-- Public IPv6 -->
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label class="block text-sm font-medium text-text-secondary mb-2">
             Public IPv6 Address
           </label>
           <input
@@ -39,8 +39,8 @@
             placeholder="2001:db8::1"
             @blur="validateIPv6"
             :class="[
-              'w-full rounded-lg border px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20',
-              ipv6Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-gray-300 dark:border-gray-600 focus:border-info-500'
+              'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20',
+              ipv6Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-border focus:border-info-500'
             ]"
           />
           <p v-if="ipv6Error" class="mt-1 text-sm text-error-600 dark:text-error-400">{{ ipv6Error }}</p>
@@ -48,7 +48,7 @@
 
         <!-- Public FQDN -->
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label class="block text-sm font-medium text-text-secondary mb-2">
             Public FQDN (Domain Name)
           </label>
           <div class="relative">
@@ -59,8 +59,8 @@
               @blur="handleFQDNBlur"
               @input="dnsLookupFailed = false"
               :class="[
-                'w-full rounded-lg border px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20',
-                fqdnError || dnsLookupFailed ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-gray-300 dark:border-gray-600 focus:border-info-500'
+                'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20',
+                fqdnError || dnsLookupFailed ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-border focus:border-info-500'
               ]"
             />
             <div v-if="isCheckingDNS" class="absolute right-3 top-3">
@@ -77,41 +77,41 @@
 
         <!-- Endpoint Preference -->
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label class="block text-sm font-medium text-text-secondary mb-2">
             Preferred Endpoint
           </label>
           <Menu as="div" class="relative inline-block w-full">
-            <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2.5 text-sm font-medium text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-info-500/20">
+            <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-info-500/20">
               <span class="flex items-center space-x-2">
-                <component :is="getPreferenceIcon(endpoints.preference)" class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                <component :is="getPreferenceIcon(endpoints.preference)" class="h-5 w-5 text-text-tertiary" />
                 <span>{{ getPreferenceLabel(endpoints.preference) }}</span>
               </span>
-              <ChevronDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+              <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute left-0 right-0 z-10 mt-2 origin-top-left divide-y divide-gray-100 dark:divide-gray-700 rounded-lg bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+              <MenuItems class="absolute left-0 right-0 z-10 mt-2 origin-top-left divide-y divide-border rounded-lg bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="endpoints.preference = 'auto'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <SparklesIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                    <button @click="endpoints.preference = 'auto'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <SparklesIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
                       Auto (Prefer FQDN → IPv4 → IPv6)
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="endpoints.preference = 'fqdn'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                    <button @click="endpoints.preference = 'fqdn'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
                       FQDN Only
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="endpoints.preference = 'ipv4'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <HashtagIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                    <button @click="endpoints.preference = 'ipv4'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <HashtagIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
                       IPv4 Only
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="endpoints.preference = 'ipv6'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <Square3Stack3DIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                    <button @click="endpoints.preference = 'ipv6'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <Square3Stack3DIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
                       IPv6 Only
                     </button>
                   </MenuItem>
@@ -137,11 +137,11 @@
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div class="flex justify-end space-x-3 pt-4 border-t border-border">
         <button
           @click="resetToDefaults"
           :disabled="isDetecting"
-          class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="px-4 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span v-if="isDetecting">Detecting IP...</span>
           <span v-else>Reset to Agent Values</span>
@@ -167,19 +167,19 @@
         <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
                   <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-warning-100 dark:bg-warning-900/20">
                     <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
                       DNS Lookup Mismatch Detected
                     </DialogTitle>
                     <div class="mt-4 text-left">
-                      <div class="rounded-lg bg-gray-50 dark:bg-gray-900/50 p-4 text-sm">
-                        <p class="font-medium text-gray-900 dark:text-white mb-2">DNS Resolution Results:</p>
-                        <div class="space-y-1 text-gray-600 dark:text-gray-400">
+                      <div class="rounded-lg bg-surface-secondary p-4 text-sm">
+                        <p class="font-medium text-text mb-2">DNS Resolution Results:</p>
+                        <div class="space-y-1 text-text-secondary">
                           <p v-if="dnsLookupResult?.ipv4">
                             <span class="font-medium">IPv4:</span> {{ dnsLookupResult.ipv4 }}
                             <span v-if="endpoints.ipv4 && dnsLookupResult.ipv4 !== endpoints.ipv4" class="ml-2 text-warning-600 dark:text-warning-400">
@@ -194,7 +194,7 @@
                           </p>
                         </div>
                       </div>
-                      <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
+                      <p class="mt-4 text-sm text-text-tertiary">
                         The DNS lookup results do not match the configured IP addresses. Do you want to continue saving with the current values, or update them to match the DNS lookup?
                       </p>
                     </div>
@@ -218,7 +218,7 @@
                   <button
                     type="button"
                     @click="showDNSMismatchModal = false"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:col-start-1 sm:mt-0"
+                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
                   >
                     Cancel
                   </button>

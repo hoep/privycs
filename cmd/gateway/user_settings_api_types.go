@@ -31,6 +31,13 @@ type UserSettings struct {
 	KillSwitch             bool                   `json:"kill_switch"`
 	TelemetryEnabled       bool                   `json:"telemetry_enabled"`
 	AnalyticsEnabled       bool                   `json:"analytics_enabled"`
+	ColorTheme             string                 `json:"color_theme"`
+	UserColorThemes        map[string]interface{} `json:"user_color_themes"`
+	UIThemeDark            string                 `json:"ui_theme_dark"`
+	UIThemeLight           string                 `json:"ui_theme_light"`
+	UIMode                 string                 `json:"ui_mode"`
+	UICustomColors         map[string]interface{} `json:"ui_custom_colors"`
+	UserUIThemes           map[string]interface{} `json:"user_ui_themes"`
 	CreatedAt              time.Time              `json:"created_at"`
 	UpdatedAt              time.Time              `json:"updated_at"`
 }

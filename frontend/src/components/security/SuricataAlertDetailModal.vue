@@ -24,9 +24,9 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl border border-gray-200 dark:border-gray-700">
+            <DialogPanel class="relative transform overflow-hidden rounded-lg modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
               <!-- Header -->
-              <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+              <div class="px-6 py-5 border-b border-border">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center space-x-4">
                     <div :class="[
@@ -54,7 +54,7 @@
                   <div>
                     <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Alert Information</h4>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Severity</label>
                         <span :class="severityBadgeClass" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold">
                           {{ alert.severity ? alert.severity.charAt(0).toUpperCase() + alert.severity.slice(1) : 'Unknown' }}
@@ -73,31 +73,31 @@
                       </div>
                       <div v-else class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Category</label>
-                        <span class="inline-flex items-center px-2 py-0.5 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-300 rounded text-xs font-medium">
+                        <span class="inline-flex items-center px-2 py-0.5 bg-surface-tertiary text-gray-800 dark:text-gray-300 rounded text-xs font-medium">
                           {{ formatCategory(alert.category) }}
                         </span>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Alert ID</label>
                         <p class="text-sm font-mono text-gray-600 dark:text-gray-400 truncate">{{ alert.id }}</p>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Timestamp</label>
                         <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatTimestamp(alert.timestamp) }}</p>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Signature ID</label>
                         <p class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ alert.signature_id || 'N/A' }}</p>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Action</label>
                         <p class="text-sm font-medium text-gray-900 dark:text-white capitalize">{{ alert.action || 'N/A' }}</p>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Interface</label>
                         <p class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ alert.in_iface || 'N/A' }}</p>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Flow ID</label>
                         <p class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ alert.flow_id || 'N/A' }}</p>
                       </div>
@@ -135,7 +135,7 @@
                   <div>
                     <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">Network Information</h4>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Source IP:Port</label>
                         <div class="flex items-center space-x-2">
                           <p class="text-sm font-mono font-semibold text-gray-900 dark:text-white">
@@ -146,7 +146,7 @@
                           </button>
                         </div>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Destination IP:Port</label>
                         <div class="flex items-center space-x-2">
                           <p class="text-sm font-mono font-semibold text-gray-900 dark:text-white">
@@ -157,11 +157,11 @@
                           </button>
                         </div>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Protocol</label>
                         <p class="text-sm font-medium text-gray-900 dark:text-white uppercase">{{ alert.proto || 'N/A' }}</p>
                       </div>
-                      <div class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-3">
+                      <div class="bg-surface-tertiary rounded-lg p-3">
                         <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Event Type</label>
                         <p class="text-sm font-medium text-gray-900 dark:text-white">{{ alert.event_type || 'N/A' }}</p>
                       </div>

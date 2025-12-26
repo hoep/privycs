@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="card border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -21,7 +21,7 @@
           </div>
           <div class="flex items-center space-x-2">
             <!-- Severity Filter -->
-            <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+            <div class="flex items-center space-x-1 card border border-border rounded-lg p-0.5">
               <button
                 v-for="severity in ['critical', 'high', 'medium', 'low']"
                 :key="severity"
@@ -39,7 +39,7 @@
             </div>
 
             <!-- Time Range Selector -->
-            <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+            <div class="flex items-center space-x-1 card border border-border rounded-lg p-0.5">
               <button
                 v-for="range in timeRanges"
                 :key="range.value"
@@ -57,7 +57,7 @@
             <button
               @click="refreshAlerts"
               :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="inline-flex items-center px-3 py-1.5 card border border-border rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-surface-tertiary transition-colors"
             >
               <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
               Refresh
@@ -77,7 +77,7 @@
         <!-- Stats Summary -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <!-- Total Alerts -->
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -96,7 +96,7 @@
           </div>
 
           <!-- Active Alerts -->
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -115,7 +115,7 @@
           </div>
 
           <!-- Affected Agents -->
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -134,7 +134,7 @@
           </div>
 
           <!-- Total Events -->
-          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -154,9 +154,9 @@
         </div>
 
         <!-- Alerts Table -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="card rounded-xl shadow-sm overflow-hidden">
           <!-- Table Header with Pagination -->
-          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+          <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Security Alerts</h3>
@@ -187,7 +187,7 @@
 
           <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-              <thead class="bg-gray-50 dark:bg-gray-900/50">
+              <thead class="bg-surface-tertiary">
                 <tr>
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
@@ -198,7 +198,7 @@
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
                 </tr>
               </thead>
-              <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody class="card divide-y divide-border">
                 <tr v-if="alerts.length === 0">
                   <td colspan="7" class="px-6 py-12 text-center">
                     <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
@@ -283,7 +283,7 @@
           </div>
 
           <!-- Footer with entries info -->
-          <div v-if="alerts.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+          <div v-if="alerts.length > 0" class="px-6 py-4 bg-surface-tertiary border-t border-border">
             <div class="flex items-center justify-between">
               <span class="text-sm text-gray-500 dark:text-gray-400">
                 Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, alerts.length) }} of {{ alerts.length }} alert(s)

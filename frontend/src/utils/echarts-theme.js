@@ -306,6 +306,29 @@ export function registerAllThemes() {
   })
 }
 
+/**
+ * Register a single theme dynamically with ECharts
+ * Used for user-created themes that need to be registered after initial load
+ * @param {string} themeId - Unique theme identifier
+ * @param {string[]} colors - Array of 6 color hex values
+ */
+export function registerDynamicTheme(themeId, colors) {
+  if (!themeId || !colors || !Array.isArray(colors)) {
+    console.warn('[ECharts] Invalid theme registration:', themeId, colors)
+    return false
+  }
+
+  // Add to THEME_COLORS for future reference
+  THEME_COLORS[themeId] = colors
+
+  // Register both light and dark variants
+  echarts.registerTheme(themeId, createLightTheme(colors))
+  echarts.registerTheme(`${themeId}-dark`, createDarkTheme(colors))
+
+  console.log('[ECharts] Registered dynamic theme:', themeId)
+  return true
+}
+
 // Legacy function name for backward compatibility
 export function registerWonderlandThemes() {
   registerAllThemes()
@@ -313,12 +336,12 @@ export function registerWonderlandThemes() {
 
 /**
  * Get theme name for ECharts based on theme ID and dark mode
- * @param {string} themeId - Theme identifier (e.g., 'wonderland', 'macarons')
+ * @param {string} themeId - Theme identifier (e.g., 'privycs', 'wonderland', 'macarons')
  * @param {boolean} isDark - Whether dark mode is active
  * @returns {string} Full theme name for ECharts
  */
 export function getThemeName(themeId, isDark) {
-  const validThemeId = THEME_COLORS[themeId] ? themeId : 'wonderland'
+  const validThemeId = THEME_COLORS[themeId] ? themeId : 'privycs'
   return isDark ? `${validThemeId}-dark` : validThemeId
 }
 
@@ -333,7 +356,7 @@ export function getWonderlandTheme(isDark) {
  * @returns {string[]} Array of color hex values
  */
 export function getThemeColors(themeId) {
-  return THEME_COLORS[themeId] || THEME_COLORS.wonderland
+  return THEME_COLORS[themeId] || THEME_COLORS.privycs
 }
 
 // ============================================================================
@@ -362,6 +385,7 @@ export const chartColors = THEME_COLORS.wonderland
 
 export default {
   registerAllThemes,
+  registerDynamicTheme,
   registerWonderlandThemes,
   getThemeName,
   getWonderlandTheme,

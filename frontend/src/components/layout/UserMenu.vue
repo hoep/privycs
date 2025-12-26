@@ -1,7 +1,7 @@
 <template>
   <Menu as="div" class="relative" v-slot="{ close }">
     <MenuButton
-      class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary/80 dark:hover:bg-white/10 transition-colors"
+      class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary transition-colors"
     >
       <UserAvatar
         :first-name="authStore.user?.firstName || authStore.user?.first_name || ''"
@@ -21,7 +21,7 @@
       leave-to-class="transform opacity-0 scale-95"
     >
       <MenuItems
-        class="absolute right-0 z-50 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface shadow-lg ring-1 ring-border dark:ring-white/10 focus:outline-none"
+        class="dropdown absolute right-0 z-50 mt-2 w-56 origin-top-right divide-y divide-border rounded-md focus:outline-none"
       >
         <div class="px-4 py-3">
           <p class="text-sm font-medium text-text">{{ userName }}</p>
@@ -33,7 +33,7 @@
             <button
               @click="() => { close(); $router.push('/user-settings'); }"
               :class="[
-                active ? 'bg-surface-secondary/80 dark:bg-white/5 text-text' : 'text-text-secondary',
+                active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
                 'flex items-center w-full px-4 py-2 text-sm text-left'
               ]"
             >
@@ -46,7 +46,7 @@
             <button
               @click="() => { toggleTheme(); close(); }"
               :class="[
-                active ? 'bg-surface-secondary/80 dark:bg-white/5 text-text' : 'text-text-secondary',
+                active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
                 'flex items-center w-full px-4 py-2 text-sm text-left'
               ]"
             >

@@ -24,9 +24,9 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
+            <DialogPanel class="relative transform overflow-hidden modal text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
               <!-- Progress Bar -->
-              <div class="bg-white dark:bg-gray-800 px-4 py-5 border-b border-gray-200 dark:border-gray-700 sm:px-6">
+              <div class="px-4 py-5 border-b border-border sm:px-6">
                 <nav aria-label="Progress">
                   <ol role="list" class="flex items-center">
                     <li v-for="(step, stepIdx) in steps" :key="step.id" :class="[stepIdx !== steps.length - 1 ? 'pr-8 sm:pr-20' : '', 'relative']">
@@ -52,7 +52,7 @@
                         <div class="absolute inset-0 flex items-center" aria-hidden="true">
                           <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700" />
                         </div>
-                        <div class="group relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:border-gray-400">
+                        <div class="group relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-white dark:bg-gray-800 hover:border-gray-400">
                           <span class="h-2.5 w-2.5 rounded-full bg-transparent group-hover:bg-gray-300" aria-hidden="true" />
                           <span class="sr-only">{{ step.name }}</span>
                         </div>
@@ -82,11 +82,11 @@
                     <div
                       v-for="useCase in useCases"
                       :key="useCase.id"
-                      class="relative flex cursor-pointer rounded-lg border p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                      class="relative flex cursor-pointer rounded-lg border p-4 hover:bg-surface-secondary/50 transition-colors"
                       :class="[
                         wizardData.useCase === useCase.id
                           ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-gray-300 dark:border-gray-600'
+                          : 'border-border'
                       ]"
                       @click="selectUseCase(useCase.id)"
                     >
@@ -132,11 +132,11 @@
                       <div
                         v-for="role in roles"
                         :key="role.id"
-                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-surface-secondary/50 transition-colors"
                         :class="[
                           wizardData.role === role.id
                             ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600'
+                            : 'border-border'
                         ]"
                         @click="wizardData.role = role.id"
                       >
@@ -161,11 +161,11 @@
                       <div
                         v-for="mode in modes"
                         :key="mode.id"
-                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-surface-secondary/50 transition-colors"
                         :class="[
                           wizardData.mode === mode.id
                             ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600'
+                            : 'border-border'
                         ]"
                         @click="selectMode(mode.id)"
                       >
@@ -239,7 +239,7 @@
                         Target Agent
                       </label>
                       <Menu as="div" class="relative mt-1">
-                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-gray-300 dark:border-gray-600 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-border focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                           <span class="block truncate text-gray-900 dark:text-white">
                             {{ wizardData.agentId || 'Select an agent' }}
                           </span>
@@ -299,7 +299,7 @@
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.interfaceName
                             ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                            : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.interfaceName = validateInterfaceName(wizardData.interfaceName)"
                       />
@@ -325,14 +325,14 @@
                           :class="[
                             'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                             wizardData.mode === 'client'
-                              ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-300 dark:border-gray-600'
+                              ? 'bg-surface-secondary text-gray-500 border-border'
                               : wizardErrors.listenPort
                                 ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
-                                : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                                : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                           ]"
                           @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
                         />
-                        <div v-if="wizardData.mode !== 'client'" class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                        <div v-if="wizardData.mode !== 'client'" class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
                           <button
                             type="button"
                             @click="wizardData.listenPort = Math.min(65535, (wizardData.listenPort || 0) + 1)"
@@ -343,7 +343,7 @@
                           <button
                             type="button"
                             @click="wizardData.listenPort = Math.max(0, (wizardData.listenPort || 0) - 1)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-gray-300 dark:border-gray-600"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-border"
                           >
                             <ChevronDownIcon class="h-3 w-3 text-gray-400" />
                           </button>
@@ -370,7 +370,7 @@
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.ipv4Address
                             ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                            : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.ipv4Address = validateIPv4Address(wizardData.ipv4Address)"
                       />
@@ -395,7 +395,7 @@
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.ipv6Address
                             ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                            : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.ipv6Address = wizardData.ipv6Address ? validateIPv6Address(wizardData.ipv6Address) : ''"
                       />
@@ -419,9 +419,9 @@
                           min="1280"
                           max="9000"
                           placeholder="1420"
-                          class="block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          class="block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
                           <button
                             type="button"
                             @click="wizardData.mtu = Math.min(9000, (wizardData.mtu || 1420) + 10)"
@@ -432,7 +432,7 @@
                           <button
                             type="button"
                             @click="wizardData.mtu = Math.max(1280, (wizardData.mtu || 1420) - 10)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-gray-300 dark:border-gray-600"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-border"
                           >
                             <ChevronDownIcon class="h-3 w-3 text-gray-400" />
                           </button>
@@ -457,7 +457,7 @@
                   </div>
 
                   <!-- Provider List Placeholder -->
-                  <div class="rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 p-6 text-center">
+                  <div class="rounded-lg border-2 border-dashed border-border p-6 text-center">
                     <ShareIcon class="mx-auto h-12 w-12 text-gray-400" />
                     <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No providers configured</h3>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -481,7 +481,7 @@
                       <div
                         v-for="provider in wizardData.overlayProviders"
                         :key="provider.id"
-                        class="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 p-3"
+                        class="flex items-center justify-between rounded-lg border border-border p-3"
                       >
                         <div>
                           <p class="text-sm font-medium text-gray-900 dark:text-white">{{ provider.name }}</p>
@@ -519,11 +519,11 @@
                       <div
                         v-for="strategy in ['manual', 'lowest_latency', 'country_preference', 'round_robin', 'random']"
                         :key="strategy"
-                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-surface-secondary/50 transition-colors"
                         :class="[
                           wizardData.routingPolicy.selectionStrategy === strategy
                             ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600'
+                            : 'border-border'
                         ]"
                         @click="wizardData.routingPolicy.selectionStrategy = strategy"
                       >
@@ -552,7 +552,7 @@
                       min="0"
                       max="1440"
                       placeholder="0"
-                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      class="mt-1 block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                     />
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       Automatically rotate providers every N minutes (0 to disable)
@@ -571,9 +571,9 @@
                     </p>
                   </div>
 
-                  <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    <dl class="divide-y divide-gray-200 dark:divide-gray-700">
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                  <div class="rounded-lg border border-border overflow-hidden">
+                    <dl class="divide-y divide-border">
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
                           Use Case
                         </dt>
@@ -589,7 +589,7 @@
                           {{ wizardData.agentId }}
                         </dd>
                       </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
                           Interface Role
                         </dt>
@@ -597,7 +597,7 @@
                           {{ recommendedConfig.roleName }}
                         </dd>
                       </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
                           Interface Mode
                         </dt>
@@ -613,7 +613,7 @@
                           {{ wizardData.interfaceName }}
                         </dd>
                       </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
                           Listen Port
                         </dt>
@@ -629,7 +629,7 @@
                           {{ wizardData.ipv4Address }}
                         </dd>
                       </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50" v-if="wizardData.ipv6Address">
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50" v-if="wizardData.ipv6Address">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
                           IPv6 Address
                         </dt>
@@ -637,7 +637,7 @@
                           {{ wizardData.ipv6Address }}
                         </dd>
                       </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6" :class="wizardData.ipv6Address ? '' : 'bg-gray-50 dark:bg-gray-700/50'">
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6" :class="wizardData.ipv6Address ? '' : 'bg-surface-secondary/50'">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
                           MTU
                         </dt>
@@ -645,14 +645,14 @@
                           {{ wizardData.mtu }} bytes
                         </dd>
                       </div>
-                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
                           NAT Status
                         </dt>
                         <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
                           <span
                             class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                            :class="recommendedConfig.natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20'"
+                            :class="recommendedConfig.natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-gray-700 dark:text-gray-300 ring-gray-600/20'"
                           >
                             {{ recommendedConfig.natStatus }}
                           </span>
@@ -664,7 +664,7 @@
               </div>
 
               <!-- Action Buttons -->
-              <div class="bg-gray-50 dark:bg-gray-700/50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-3">
+              <div class="bg-surface-secondary/50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-3">
                 <button
                   v-if="currentStep < steps.length - 1"
                   type="button"

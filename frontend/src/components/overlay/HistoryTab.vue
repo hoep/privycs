@@ -11,7 +11,7 @@
         <select
           v-model="dateRange"
           @change="loadHistory"
-          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 sm:text-sm bg-white dark:bg-gray-800 dark:text-white dark:ring-gray-600"
+          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
         >
           <option value="1h">Last Hour</option>
           <option value="24h">Last 24 Hours</option>
@@ -21,7 +21,7 @@
         <button
           @click="loadHistory"
           :disabled="loading"
-          class="inline-flex items-center px-3 py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+          class="inline-flex items-center px-3 py-1.5 text-sm rounded-md border border-border bg-surface text-gray-700 dark:text-gray-300 hover:bg-surface-secondary"
         >
           <ArrowPathIcon :class="['h-4 w-4', loading ? 'animate-spin' : '']" />
         </button>
@@ -34,7 +34,7 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="events.length === 0" class="text-center py-12 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+    <div v-else-if="events.length === 0" class="text-center py-12 card">
       <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
       <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No events</h3>
       <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Events will appear here as providers change status.</p>
@@ -47,19 +47,19 @@
           <div class="relative pb-8">
             <span
               v-if="index !== events.length - 1"
-              class="absolute left-5 top-5 -ml-px h-full w-0.5 bg-gray-200 dark:bg-gray-700"
+              class="absolute left-5 top-5 -ml-px h-full w-0.5 bg-border"
             ></span>
             <div class="relative flex items-start space-x-3">
               <div
                 :class="[
-                  'relative flex h-10 w-10 items-center justify-center rounded-full ring-8 ring-white dark:ring-gray-900',
+                  'relative flex h-10 w-10 items-center justify-center rounded-full ring-8 ring-surface',
                   getEventIconClass(event.event_type)
                 ]"
               >
                 <component :is="getEventIcon(event.event_type)" class="h-5 w-5 text-white" />
               </div>
               <div class="flex-1 min-w-0">
-                <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+                <div class="card p-4">
                   <div class="flex items-center justify-between mb-2">
                     <span
                       :class="[

@@ -2,8 +2,8 @@
   <div class="flex space-x-6">
     <!-- Side Navigation -->
     <div class="w-64 flex-shrink-0">
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sticky top-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4 px-2">Settings</h3>
+      <div class="card p-4 sticky top-6">
+        <h3 class="text-sm font-semibold text-text mb-4 px-2">Settings</h3>
         <nav class="space-y-1">
           <router-link
             v-for="section in sections"
@@ -13,7 +13,7 @@
             :class="[
               $route.path.includes(section.id)
                 ? 'bg-info-50 dark:bg-info-900/30 text-info-700 dark:text-info-300'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                : 'text-text-secondary hover:bg-surface-hover'
             ]"
           >
             <component :is="section.icon" class="h-5 w-5" />

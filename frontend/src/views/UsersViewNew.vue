@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div class="min-h-screen bg-surface-secondary">
     <div class="sm:flex sm:items-center">
       <div class="sm:flex-auto">
         <h1 class="text-2xl font-semibold text-text">Users</h1>
@@ -20,10 +20,10 @@
 
     <!-- Enhanced Stats Overview Cards -->
     <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+      <div class="stat-card p-4 hover:shadow-md transition-all">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-indigo-500 to-indigo-600 text-white">
+            <div class="p-2 rounded-lg bg-primary-600 text-white">
               <UserGroupIcon class="h-5 w-5" />
             </div>
             <div>
@@ -43,10 +43,10 @@
         </div>
       </div>
 
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+      <div class="stat-card p-4 hover:shadow-md transition-all">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-success-500 to-success-600 text-white">
+            <div class="p-2 rounded-lg bg-success-600 text-white">
               <CheckCircleIcon class="h-5 w-5" />
             </div>
             <div>
@@ -66,10 +66,10 @@
         </div>
       </div>
 
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+      <div class="stat-card p-4 hover:shadow-md transition-all">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-info-500 to-info-600 text-white">
+            <div class="p-2 rounded-lg bg-info-600 text-white">
               <SignalIcon class="h-5 w-5" />
             </div>
             <div>
@@ -89,10 +89,10 @@
         </div>
       </div>
 
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+      <div class="stat-card p-4 hover:shadow-md transition-all">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-warning-500 to-warning-600 text-white">
+            <div class="p-2 rounded-lg bg-warning-600 text-white">
               <ShieldCheckIcon class="h-5 w-5" />
             </div>
             <div>

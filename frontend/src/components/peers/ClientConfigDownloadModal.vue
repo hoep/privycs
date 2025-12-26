@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+            <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
               <!-- Header -->
               <div class="flex items-start justify-between mb-6">
                 <div class="flex items-center space-x-3">
@@ -79,14 +79,14 @@
                 <div class="space-y-4">
                   <h4 class="text-sm font-medium text-gray-900 dark:text-white">Setup Options:</h4>
 
-                  <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md p-4">
+                  <div class="bg-surface-secondary border border-border rounded-md p-4">
                     <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 1: Use Existing Client Configuration</h5>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
                       If you have the original client configuration file, use it to connect.
                     </p>
                   </div>
 
-                  <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md p-4">
+                  <div class="bg-surface-secondary border border-border rounded-md p-4">
                     <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 2: Import Private Key</h5>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">
                       If you have the private key, you can import it to enable config downloads.
@@ -99,7 +99,7 @@
                     </button>
                   </div>
 
-                  <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md p-4">
+                  <div class="bg-surface-secondary border border-border rounded-md p-4">
                     <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 3: Create New Peer</h5>
                     <p class="text-sm text-gray-600 dark:text-gray-400">
                       Create a new peer with server-generated keys to enable automatic config downloads.
@@ -108,7 +108,7 @@
                 </div>
 
                 <!-- Import Key Form -->
-                <div v-if="showImportKeyForm" class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md p-4">
+                <div v-if="showImportKeyForm" class="bg-surface border border-border rounded-md p-4">
                   <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Import Private Key</h5>
                   <div class="space-y-3">
                     <div>
@@ -119,7 +119,7 @@
                         v-model="importPrivateKey"
                         type="text"
                         placeholder="e.g., oC5kRh8Ajqf5CVO9Ua66KaYxol+KxBPYB/H6V6XX3nA="
-                        class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        class="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       />
                     </div>
                     <div>
@@ -130,13 +130,13 @@
                         v-model="importPresharedKey"
                         type="text"
                         placeholder="e.g., SDyespGQHXPNirp0SuvKrjtwMO1uiTglQXmgB1DeceI="
-                        class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        class="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       />
                     </div>
                     <div class="flex justify-end gap-2">
                       <button
                         @click="showImportKeyForm = false; importPrivateKey = ''; importPresharedKey = ''"
-                        class="px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+                        class="px-3 py-1.5 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-secondary"
                       >
                         Cancel
                       </button>
@@ -199,7 +199,7 @@
                     <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">
                       QR Code (Mobile Import)
                     </h4>
-                    <div class="bg-white dark:bg-gray-700 rounded-lg p-4 flex items-center justify-center h-64">
+                    <div class="bg-surface rounded-lg p-4 flex items-center justify-center h-64">
                       <canvas ref="qrCanvas" class="max-w-full max-h-full"></canvas>
                     </div>
                   </div>
@@ -222,14 +222,14 @@
                   <button
                     @click="$emit('close')"
                     type="button"
-                    class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+                    class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-secondary"
                   >
                     Cancel
                   </button>
                   <button
                     @click="copyToClipboard"
                     type="button"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-secondary"
                   >
                     <ClipboardDocumentIcon class="-ml-1 mr-2 h-5 w-5" />
                     Copy Config
@@ -245,7 +245,7 @@
                   <button
                     @click="deleteKeys"
                     type="button"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-error-600 dark:text-error-400 bg-white dark:bg-gray-700 border border-error-300 dark:border-error-600 rounded-md hover:bg-error-50 dark:hover:bg-error-900/20"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-error-600 bg-surface border border-error-300 rounded-md hover:bg-error-50 dark:hover:bg-error-900/20"
                     title="Delete imported private and preshared keys"
                   >
                     <TrashIcon class="-ml-1 mr-2 h-5 w-5" />
@@ -286,7 +286,7 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+            <DialogPanel class="modal w-full max-w-md transform overflow-hidden p-6 text-left align-middle shadow-xl transition-all">
               <div class="flex items-center gap-4">
                 <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/20">
                   <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
@@ -309,7 +309,7 @@
               <div class="mt-6 flex gap-3 justify-end">
                 <button
                   type="button"
-                  class="inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+                  class="inline-flex justify-center rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                   @click="showDeleteConfirmDialog = false"
                 >
                   Cancel

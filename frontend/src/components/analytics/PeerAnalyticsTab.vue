@@ -8,7 +8,7 @@
           Peer:
         </label>
         <Menu as="div" class="relative min-w-[250px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
+          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
             <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
               {{ selectedPeerId === 'all' ? 'All Peers' : (peers.find(p => p.id === selectedPeerId)?.peer_name || selectedPeerId) }}
             </span>
@@ -77,7 +77,7 @@
       <!-- Time Range Selector & Controls -->
       <div class="flex items-center gap-4">
         <!-- Time Range Buttons -->
-        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+        <div class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="option in timeRangeOptions"
             :key="option.value"
@@ -85,7 +85,7 @@
             :class="[
               timeRange === option.value
                 ? 'bg-primary-600 text-white font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                : 'text-gray-700 dark:text-gray-300 hover:bg-surface-secondary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
           >
@@ -99,8 +99,8 @@
           :disabled="isLoading"
           :class="[
             'p-2 rounded-lg transition-all duration-200',
-            'bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600',
-            'hover:bg-gray-50 dark:hover:bg-gray-700',
+            'card',
+            'hover:bg-surface-secondary',
             'disabled:opacity-50 disabled:cursor-not-allowed'
           ]"
           title="Refresh data"
@@ -121,7 +121,7 @@
     <!-- Key Metrics Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       <!-- Total Peer Traffic -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -142,7 +142,7 @@
       </div>
 
       <!-- Active Connections -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -163,7 +163,7 @@
       </div>
 
       <!-- Avg Handshake Time -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -184,7 +184,7 @@
       </div>
 
       <!-- Connection Stability -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -208,7 +208,7 @@
     <!-- Traffic Details Row -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <!-- Total RX -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -229,7 +229,7 @@
       </div>
 
       <!-- Total TX -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -253,7 +253,7 @@
     <!-- Traffic & Bandwidth Charts -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Peer Traffic Over Time -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Peer traffic over time
         </h3>
@@ -271,7 +271,7 @@
       </div>
 
       <!-- Peer Bandwidth Over Time -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Peer bandwidth over time
         </h3>
@@ -292,7 +292,7 @@
     <!-- Additional Analytics Charts -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Connection Uptime Timeline -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Connection uptime timeline
         </h3>
@@ -310,7 +310,7 @@
       </div>
 
       <!-- Last Handshake Distribution -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Last handshake distribution
         </h3>
@@ -328,16 +328,16 @@
     </div>
 
     <!-- Peer Comparison Table -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-      <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+    <div class="card">
+      <div class="px-6 py-4 border-b border-border">
         <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
           Peer comparison statistics
         </h3>
       </div>
       <div v-if="!isLoading && peersData && peersData.length > 0">
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-900/50">
+          <table class="min-w-full divide-y divide-border">
+            <thead class="bg-surface-secondary/50">
               <tr>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
                   <button @click="sortBy('peer_name')" class="group inline-flex">
@@ -401,8 +401,8 @@
                 </th>
               </tr>
             </thead>
-            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-              <tr v-for="peer in sortedPeers" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+            <tbody class="bg-white dark:bg-gray-800 divide-y divide-border">
+              <tr v-for="peer in sortedPeers" :key="peer.id" class="hover:bg-surface-secondary/50 transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="text-sm font-medium text-gray-900 dark:text-white">
                     {{ peer.peer_name || 'Unnamed Peer' }}

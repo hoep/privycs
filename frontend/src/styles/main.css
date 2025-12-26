@@ -54,10 +54,17 @@
 
 /* Component layer */
 @layer components {
-  /* Card component */
+  /* Card component - explicit dark mode for reliability */
   .card {
-    @apply bg-surface border border-border rounded-lg shadow-sm;
+    @apply rounded-xl shadow-sm;
     @apply transition-shadow duration-200 ease-in-out;
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+  }
+
+  .dark .card {
+    background-color: #1f2937;
+    border-color: #374151;
   }
 
   .card:hover {
@@ -93,10 +100,52 @@
   /* Input styles */
   .input {
     @apply w-full px-3 py-2 rounded-md;
-    @apply bg-surface border border-border;
     @apply text-text placeholder-text-tertiary;
     @apply focus:border-primary-500 focus:ring-1 focus:ring-primary-500;
     @apply transition-colors duration-200;
+    background-color: var(--ui-input);
+    border: 1px solid var(--ui-border);
+  }
+
+  .input:focus {
+    background-color: var(--ui-input-focus);
+  }
+
+  /* Subcard styles - explicit dark mode for reliability */
+  /* Light: gray-50, Dark: gray-700 (same as stat-card for consistency) */
+  .subcard {
+    @apply rounded-lg;
+    background-color: #f9fafb;
+    border: 1px solid #e5e7eb;
+  }
+
+  .dark .subcard {
+    background-color: #374151;
+    border-color: #4b5563;
+  }
+
+  /* Modal styles */
+  .modal {
+    @apply rounded-lg shadow-xl;
+    background-color: var(--ui-modal);
+  }
+
+  /* Dropdown styles */
+  .dropdown {
+    @apply rounded-lg shadow-lg;
+    background-color: var(--ui-dropdown);
+    border: 1px solid var(--ui-border);
+  }
+
+  /* Header styles */
+  .app-header {
+    background-color: var(--ui-header);
+    border-bottom: 1px solid var(--ui-border);
+  }
+
+  /* Content area */
+  .main-content {
+    background-color: var(--ui-content);
   }
 
   /* Badge styles */
@@ -166,14 +215,8 @@
     @apply fixed inset-y-0 left-0 z-50;
     @apply flex flex-col w-64;
     @apply transition-all duration-300 ease-in-out;
-  }
-
-  .sidebar {
-    @apply bg-slate-100 border-r border-slate-300;
-  }
-
-  .dark .sidebar {
-    @apply bg-slate-900 border-slate-700;
+    background-color: var(--ui-sidebar);
+    border-right: 1px solid var(--ui-border);
   }
 
   /* Mobile sidebar positioning */
@@ -189,19 +232,11 @@
 
   /* Sidebar theme colors for header */
   .bg-sidebar {
-    @apply bg-slate-100;
-  }
-
-  .dark .bg-sidebar {
-    @apply bg-slate-900;
+    background-color: var(--ui-sidebar);
   }
 
   .border-sidebar-border {
-    @apply border-slate-300;
-  }
-
-  .dark .border-sidebar-border {
-    @apply border-slate-700;
+    border-color: var(--ui-border);
   }
 
   .sidebar.collapsed {
@@ -210,24 +245,17 @@
 
   .sidebar-item {
     @apply flex items-center px-3 py-2 mx-2 rounded-md;
-    @apply text-slate-600 hover:text-slate-900 dark:text-text-secondary dark:hover:text-text;
+    @apply text-text-secondary hover:text-text;
     @apply transition-colors duration-200;
   }
 
   .sidebar-item:hover {
-    @apply bg-slate-200;
-  }
-
-  .dark .sidebar-item:hover {
-    @apply bg-slate-800;
+    background-color: var(--ui-sidebar-hover);
   }
 
   .sidebar-item.active {
-    @apply bg-primary-50 text-primary-600 border-l-4 border-primary-500;
-  }
-
-  .dark .sidebar-item.active {
-    @apply bg-primary-900 text-primary-400 border-l-4 border-primary-500;
+    background-color: var(--ui-sidebar-active);
+    @apply text-primary-500 border-l-4 border-primary-500;
   }
 
   /* Page heading styles */
@@ -262,9 +290,16 @@
     @apply hover:bg-surface-secondary transition-colors duration-150;
   }
 
-  /* Stat card styles */
+  /* Stat card styles - explicit dark mode for reliability */
   .stat-card {
-    @apply card p-6;
+    @apply rounded-xl shadow-sm;
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+  }
+
+  .dark .stat-card {
+    background-color: #1f2937;
+    border-color: #374151;
   }
 
   .stat-icon {
@@ -293,6 +328,13 @@
     @apply text-danger-600 dark:text-danger-400;
   }
 }
+
+/* =================================================================
+   UI Theme Integration
+   The uiTheme.js store now controls all theme colors via inline styles.
+   Components should use semantic classes (bg-surface, border-border, etc.)
+   or inline styles with var(--ui-*) for dynamic theming.
+   ================================================================= */
 
 /* Utility layer */
 @layer utilities {

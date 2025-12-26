@@ -40,7 +40,7 @@
       <!-- Stats Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Total Providers -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -59,7 +59,7 @@
         </div>
 
         <!-- Active Providers -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -78,7 +78,7 @@
         </div>
 
         <!-- Healthy Providers -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -97,7 +97,7 @@
         </div>
 
         <!-- Countries -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -139,7 +139,7 @@
               <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.country = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
@@ -165,7 +165,7 @@
               <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
@@ -200,8 +200,8 @@
 
       <!-- Loading State -->
       <div v-if="loading" class="mt-8 pb-12">
-        <div class="shadow ring-1 ring-gray-200 dark:ring-gray-700 rounded-lg overflow-hidden">
-          <div class="px-4 py-12 text-center bg-white dark:bg-gray-800">
+        <div class="shadow ring-1 ring-border rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
             <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading providers...</p>
           </div>
@@ -210,8 +210,8 @@
 
       <!-- Error State -->
       <div v-else-if="error" class="mt-8 pb-12">
-        <div class="shadow ring-1 ring-gray-200 dark:ring-gray-700 rounded-lg overflow-hidden">
-          <div class="px-4 py-12 text-center bg-white dark:bg-gray-800">
+        <div class="shadow ring-1 ring-border rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
             <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
             <button
               @click="loadProviders"
@@ -226,8 +226,8 @@
 
       <!-- Table View -->
       <div v-else-if="filteredProviders.length > 0" class="mt-8 pb-12">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="card">
+          <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Providers</h3>
@@ -236,8 +236,8 @@
             </div>
           </div>
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-              <thead class="bg-gray-50 dark:bg-gray-900/50">
+            <table class="min-w-full divide-y divide-border">
+              <thead class="bg-surface-secondary">
                 <tr>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
                     Provider
@@ -262,7 +262,7 @@
                   </th>
                 </tr>
               </thead>
-              <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody class="bg-surface divide-y divide-border">
                 <tr
                   v-for="provider in filteredProviders"
                   :key="provider.id"
@@ -348,8 +348,8 @@
 
       <!-- Empty State -->
       <div v-else class="mt-8 pb-12">
-        <div class="shadow ring-1 ring-gray-200 dark:ring-gray-700 rounded-lg overflow-hidden">
-          <div class="px-4 py-12 text-center bg-white dark:bg-gray-800">
+        <div class="shadow ring-1 ring-border rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
             <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
             <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No providers</h3>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Get started by importing a VPN provider configuration.</p>

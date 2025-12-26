@@ -93,25 +93,26 @@
   --color-info-900: 30 58 138;
   --color-info-950: 23 37 84;
 
-  /* Light Theme Colors */
-  --color-background: 249 250 251; /* gray-50 */
-  --color-background-secondary: 243 244 246; /* gray-100 */
-  --color-background-tertiary: 229 231 235; /* gray-200 */
+  /* Light Theme Colors - Tailwind CSS Standard Gray Palette */
+  /* Source: https://tailwindcss.com/docs/colors */
+  --color-background: 249 250 251; /* gray-50 #f9fafb */
+  --color-background-secondary: 243 244 246; /* gray-100 #f3f4f6 */
+  --color-background-tertiary: 229 231 235; /* gray-200 #e5e7eb */
 
-  --color-surface: 255 255 255; /* white */
-  --color-surface-secondary: 249 250 251; /* gray-50 */
-  --color-surface-tertiary: 243 244 246; /* gray-100 */
-  --color-surface-hover: 243 244 246; /* gray-100 - hover state */
+  --color-surface: 255 255 255; /* white #ffffff */
+  --color-surface-secondary: 249 250 251; /* gray-50 #f9fafb */
+  --color-surface-tertiary: 243 244 246; /* gray-100 #f3f4f6 */
+  --color-surface-hover: 243 244 246; /* gray-100 #f3f4f6 - hover state */
 
-  --color-muted: 229 231 235; /* gray-200 - for headers */
+  --color-muted: 229 231 235; /* gray-200 #e5e7eb - for headers */
 
-  --color-text: 17 24 39; /* gray-900 - dark enough for readability */
-  --color-text-secondary: 55 65 81; /* gray-700 - darker for better readability */
-  --color-text-tertiary: 107 114 128; /* gray-500 - darker than gray-400 */
-  --color-text-inverse: 255 255 255; /* white */
+  --color-text: 17 24 39; /* gray-900 #111827 */
+  --color-text-secondary: 55 65 81; /* gray-700 #374151 */
+  --color-text-tertiary: 107 114 128; /* gray-500 #6b7280 */
+  --color-text-inverse: 255 255 255; /* white #ffffff */
 
-  --color-border: 229 231 235; /* gray-200 */
-  --color-border-secondary: 209 213 219; /* gray-300 */
+  --color-border: 229 231 235; /* gray-200 #e5e7eb */
+  --color-border-secondary: 209 213 219; /* gray-300 #d1d5db */
 
   /* Typography */
   --font-sans: 'Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial';
@@ -128,24 +129,62 @@
   --text-5xl: 3rem;
 }
 
-/* Dark Theme */
+/* Dark Theme - Text colors only (background colors controlled by uiTheme.js) */
+/* Source: https://tailwindcss.com/docs/colors */
 .dark {
-  --color-background: 17 24 39; /* gray-900 */
-  --color-background-secondary: 31 41 55; /* gray-800 */
-  --color-background-tertiary: 55 65 81; /* gray-700 */
+  --color-text: 243 244 246; /* gray-100 #f3f4f6 */
+  --color-text-secondary: 209 213 219; /* gray-300 #d1d5db */
+  --color-text-tertiary: 156 163 175; /* gray-400 #9ca3af */
+  --color-text-inverse: 17 24 39; /* gray-900 #111827 */
+}
 
-  --color-surface: 31 41 55; /* gray-800 */
-  --color-surface-secondary: 55 65 81; /* gray-700 */
-  --color-surface-tertiary: 75 85 99; /* gray-600 */
-  --color-surface-hover: 55 65 81; /* gray-700 - hover state */
+/* =================================================================
+   UI Theme CSS Variables
+   These are dynamically overridden by the uiTheme store
+   ================================================================= */
 
-  --color-muted: 17 24 39; /* gray-900 - for headers in dark mode */
+:root {
+  /* UI Theme Defaults - Light Mode */
+  /* Tailwind CSS Standard Gray Palette: https://tailwindcss.com/docs/colors */
+  --ui-sidebar: #f3f4f6; /* gray-100 */
+  --ui-sidebar-hover: #e5e7eb; /* gray-200 */
+  --ui-sidebar-active: #d1d5db; /* gray-300 */
+  --ui-content: #ffffff; /* white */
+  --ui-header: #ffffff; /* white */
+  --ui-card: #ffffff; /* white */
+  --ui-card-hover: #f9fafb; /* gray-50 */
+  --ui-stat-card: #f9fafb; /* gray-50 */
+  --ui-subcard: #f3f4f6; /* gray-100 */
+  --ui-modal: #ffffff; /* white */
+  --ui-modal-overlay: rgba(0, 0, 0, 0.5);
+  --ui-input: #f3f4f6; /* gray-100 */
+  --ui-input-focus: #e5e7eb; /* gray-200 */
+  --ui-border: #e5e7eb; /* gray-200 */
+  --ui-border-light: #f3f4f6; /* gray-100 */
+  --ui-dropdown: #ffffff; /* white */
+  --ui-tooltip: #1f2937; /* gray-800 */
+  --ui-skeleton: #e5e7eb; /* gray-200 */
+}
 
-  --color-text: 243 244 246; /* gray-100 */
-  --color-text-secondary: 209 213 219; /* gray-300 */
-  --color-text-tertiary: 156 163 175; /* gray-400 */
-  --color-text-inverse: 17 24 39; /* gray-900 */
-
-  --color-border: 55 65 81; /* gray-700 */
-  --color-border-secondary: 75 85 99; /* gray-600 */
+.dark {
+  /* UI Theme Defaults - Dark Mode */
+  /* Tailwind CSS Standard Gray Palette: https://tailwindcss.com/docs/colors */
+  --ui-sidebar: #1f2937; /* gray-800 */
+  --ui-sidebar-hover: #374151; /* gray-700 */
+  --ui-sidebar-active: #4b5563; /* gray-600 */
+  --ui-content: #111827; /* gray-900 */
+  --ui-header: #1f2937; /* gray-800 */
+  --ui-card: #1f2937; /* gray-800 */
+  --ui-card-hover: #374151; /* gray-700 */
+  --ui-stat-card: #374151; /* gray-700 */
+  --ui-subcard: #111827; /* gray-900 */
+  --ui-modal: #1f2937; /* gray-800 */
+  --ui-modal-overlay: rgba(0, 0, 0, 0.75);
+  --ui-input: #374151; /* gray-700 */
+  --ui-input-focus: #4b5563; /* gray-600 */
+  --ui-border: #4b5563; /* gray-600 */
+  --ui-border-light: #374151; /* gray-700 */
+  --ui-dropdown: #1f2937; /* gray-800 */
+  --ui-tooltip: #374151; /* gray-700 */
+  --ui-skeleton: #374151; /* gray-700 */
 }

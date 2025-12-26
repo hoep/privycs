@@ -22,19 +22,19 @@
 
     <!-- Stats Cards -->
     <div class="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 py-5 shadow sm:p-6">
+      <div class="stat-card px-4 py-5 sm:p-6">
         <dt class="truncate text-sm font-medium text-gray-500 dark:text-gray-400">Total Peers</dt>
         <dd class="mt-1 text-3xl font-semibold tracking-tight text-gray-900 dark:text-white">{{ stats.total }}</dd>
       </div>
-      <div class="overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 py-5 shadow sm:p-6">
+      <div class="stat-card px-4 py-5 sm:p-6">
         <dt class="truncate text-sm font-medium text-gray-500 dark:text-gray-400">Active Namespaces</dt>
         <dd class="mt-1 text-3xl font-semibold tracking-tight text-success-600 dark:text-success-400">{{ stats.active }}</dd>
       </div>
-      <div class="overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 py-5 shadow sm:p-6">
+      <div class="stat-card px-4 py-5 sm:p-6">
         <dt class="truncate text-sm font-medium text-gray-500 dark:text-gray-400">Inactive Peers</dt>
         <dd class="mt-1 text-3xl font-semibold tracking-tight text-gray-600 dark:text-gray-400">{{ stats.inactive }}</dd>
       </div>
-      <div class="overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 py-5 shadow sm:p-6">
+      <div class="stat-card px-4 py-5 sm:p-6">
         <dt class="truncate text-sm font-medium text-gray-500 dark:text-gray-400">Countries</dt>
         <dd class="mt-1 text-3xl font-semibold tracking-tight text-primary-600 dark:text-primary-400">{{ stats.countries }}</dd>
       </div>

@@ -2,7 +2,7 @@
   <div>
     <!-- Stats Overview Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card">
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -15,7 +15,7 @@
           </div>
         </div>
       </div>
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card">
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -28,7 +28,7 @@
           </div>
         </div>
       </div>
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card">
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -41,7 +41,7 @@
           </div>
         </div>
       </div>
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card">
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -64,13 +64,13 @@
             v-model="filters.search"
             type="text"
             placeholder="Search providers..."
-            class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm bg-white dark:bg-gray-800 dark:text-white dark:ring-gray-600"
+            class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
           />
           <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
         </div>
         <select
           v-model="filters.protocol"
-          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 sm:text-sm bg-white dark:bg-gray-800 dark:text-white dark:ring-gray-600"
+          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
         >
           <option value="all">All Protocols</option>
           <option value="wireguard">WireGuard</option>
@@ -78,7 +78,7 @@
         </select>
         <select
           v-model="filters.status"
-          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary-600 sm:text-sm bg-white dark:bg-gray-800 dark:text-white dark:ring-gray-600"
+          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
         >
           <option value="all">All Status</option>
           <option value="healthy">Healthy</option>
@@ -89,7 +89,7 @@
       <button
         @click="loadProviders"
         :disabled="loading"
-        class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
+        class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 bg-surface border border-border hover:bg-surface-secondary"
       >
         <ArrowPathIcon :class="['h-4 w-4 mr-1.5', loading ? 'animate-spin' : '']" />
         Refresh
@@ -102,16 +102,16 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="filteredProviders.length === 0" class="text-center py-12 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+    <div v-else-if="filteredProviders.length === 0" class="text-center py-12 card">
       <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
       <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No providers</h3>
       <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Import a VPN provider configuration to get started.</p>
     </div>
 
     <!-- Provider Table -->
-    <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-      <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-        <thead class="bg-gray-50 dark:bg-gray-900/50">
+    <div v-else class="card overflow-hidden">
+      <table class="min-w-full divide-y divide-border">
+        <thead class="bg-surface-secondary">
           <tr>
             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Provider</th>
             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Protocol</th>
@@ -122,8 +122,8 @@
             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-          <tr v-for="provider in filteredProviders" :key="provider.id + '-' + provider.type" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+        <tbody class="divide-y divide-border">
+          <tr v-for="provider in filteredProviders" :key="provider.id + '-' + provider.type" class="hover:bg-surface-secondary">
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex items-center gap-2">
                 <span v-if="provider.type === 'wireguard'" class="text-xs font-bold text-info-600 dark:text-info-400 bg-info-100 dark:bg-info-900/30 px-2 py-0.5 rounded">WG</span>

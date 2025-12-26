@@ -7,16 +7,16 @@
 
     <template v-else>
       <!-- Suricata Status Header -->
-      <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+      <div class="card overflow-hidden">
+        <div class="px-6 py-5 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
               <div class="p-3 bg-secondary-50 dark:bg-secondary-900/30 rounded-lg">
                 <ShieldExclamationIcon class="h-8 w-8 text-secondary-600 dark:text-secondary-400" />
               </div>
               <div>
-                <h3 class="text-xl font-bold text-gray-900 dark:text-white">Suricata IDS/IPS</h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400">Deep packet inspection with signature-based threat detection</p>
+                <h3 class="text-xl font-bold text-text">Suricata IDS/IPS</h3>
+                <p class="text-sm text-text-tertiary">Deep packet inspection with signature-based threat detection</p>
               </div>
             </div>
             <div class="flex items-center space-x-3">
@@ -25,11 +25,11 @@
                 :class="[
                   status.service_running
                     ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300 ring-2 ring-success-500 dark:ring-success-600'
-                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 ring-2 ring-gray-400 dark:ring-gray-600',
+                    : 'bg-surface-secondary text-text ring-2 ring-border',
                   'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold'
                 ]"
               >
-                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="status.service_running ? 'bg-success-600 dark:bg-success-400' : 'bg-gray-500 dark:bg-gray-400'"></span>
+                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="status.service_running ? 'bg-success-600 dark:bg-success-400' : 'bg-text-tertiary'"></span>
                 {{ status.service_running ? 'Service Active' : 'Service Inactive' }}
               </span>
 
@@ -81,25 +81,25 @@
         </div>
 
         <!-- Service Info -->
-        <div class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+        <div class="px-6 py-4 bg-surface-secondary border-t border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-8">
               <!-- Mode -->
               <div class="text-sm">
-                <span class="text-gray-500 dark:text-gray-400">Mode:</span>
-                <span class="ml-2 font-semibold text-gray-900 dark:text-white uppercase">{{ status.mode || 'N/A' }}</span>
+                <span class="text-text-tertiary">Mode:</span>
+                <span class="ml-2 font-semibold text-text uppercase">{{ status.mode || 'N/A' }}</span>
               </div>
 
               <!-- Version Info Stack -->
               <div class="flex items-center space-x-3">
                 <div class="space-y-1">
                   <div class="flex items-center text-sm">
-                    <span class="text-gray-500 dark:text-gray-400">Engine:</span>
-                    <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.version || 'Unknown' }}</span>
+                    <span class="text-text-tertiary">Engine:</span>
+                    <span class="ml-2 font-semibold text-text">{{ status.version || 'Unknown' }}</span>
                   </div>
                   <div class="flex items-center text-sm">
-                    <span class="text-gray-500 dark:text-gray-400">Ruleset:</span>
-                    <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.ruleset_version || 'Unknown' }}</span>
+                    <span class="text-text-tertiary">Ruleset:</span>
+                    <span class="ml-2 font-semibold text-text">{{ status.ruleset_version || 'Unknown' }}</span>
                   </div>
                 </div>
 
@@ -132,7 +132,7 @@
               <button
                 @click="checkEngineUpdates"
                 :disabled="isCheckingEngineUpdates"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
                 title="Check for Suricata engine updates"
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingEngineUpdates && 'animate-spin']" />
@@ -141,7 +141,7 @@
               <button
                 @click="checkRulesetUpdates"
                 :disabled="isCheckingRulesetUpdates"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
                 title="Check for ruleset updates"
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingRulesetUpdates && 'animate-spin']" />
@@ -150,7 +150,7 @@
               <button
                 @click="refreshStatus"
                 :disabled="isRefreshing"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 rounded-lg transition-colors"
+                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary bg-surface border border-border hover:bg-surface-hover disabled:opacity-50 rounded-lg transition-colors"
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-1.5', isRefreshing && 'animate-spin']" />
                 Refresh
@@ -161,22 +161,22 @@
       </div>
 
       <!-- Configuration Section -->
-      <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Auto-Ban Configuration</h4>
-          <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Configure automatic IP banning based on alert severity</p>
+      <div class="card">
+        <div class="px-6 py-4 border-b border-border">
+          <h4 class="text-lg font-semibold text-text">Auto-Ban Configuration</h4>
+          <p class="text-sm text-text-tertiary mt-1">Configure automatic IP banning based on alert severity</p>
         </div>
         <div class="p-6 space-y-6">
           <!-- Auto-Ban Enable -->
           <div class="flex items-center justify-between">
             <div>
-              <label class="text-sm font-medium text-gray-900 dark:text-white">Enable Auto-Ban</label>
-              <p class="text-sm text-gray-500 dark:text-gray-400">Automatically ban IPs triggering alerts</p>
+              <label class="text-sm font-medium text-text">Enable Auto-Ban</label>
+              <p class="text-sm text-text-tertiary">Automatically ban IPs triggering alerts</p>
             </div>
             <button
               @click="config.auto_ban_enabled = !config.auto_ban_enabled"
               :class="[
-                config.auto_ban_enabled ? 'bg-secondary-600' : 'bg-gray-200 dark:bg-gray-700',
+                config.auto_ban_enabled ? 'bg-secondary-600' : 'bg-surface-secondary',
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-secondary-600 focus:ring-offset-2'
               ]"
             >
@@ -193,56 +193,56 @@
           <div v-if="config.auto_ban_enabled" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <!-- Critical -->
-              <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+              <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
                 <div>
-                  <span class="text-sm font-medium text-gray-900 dark:text-white">Critical Alerts</span>
+                  <span class="text-sm font-medium text-text">Critical Alerts</span>
                   <input
                     v-model="config.ban_duration_critical"
                     type="text"
                     placeholder="168h"
-                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                    class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
                 <input type="checkbox" v-model="config.auto_ban_critical" class="h-4 w-4 text-secondary-600 rounded" />
               </div>
 
               <!-- High -->
-              <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+              <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
                 <div>
-                  <span class="text-sm font-medium text-gray-900 dark:text-white">High Severity</span>
+                  <span class="text-sm font-medium text-text">High Severity</span>
                   <input
                     v-model="config.ban_duration_high"
                     type="text"
                     placeholder="24h"
-                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                    class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
                 <input type="checkbox" v-model="config.auto_ban_high" class="h-4 w-4 text-secondary-600 rounded" />
               </div>
 
               <!-- Medium -->
-              <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+              <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
                 <div>
-                  <span class="text-sm font-medium text-gray-900 dark:text-white">Medium Severity</span>
+                  <span class="text-sm font-medium text-text">Medium Severity</span>
                   <input
                     v-model="config.ban_duration_medium"
                     type="text"
                     placeholder="4h"
-                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                    class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
                 <input type="checkbox" v-model="config.auto_ban_medium" class="h-4 w-4 text-secondary-600 rounded" />
               </div>
 
               <!-- Low -->
-              <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+              <div class="flex items-center justify-between p-4 bg-surface-secondary rounded-lg">
                 <div>
-                  <span class="text-sm font-medium text-gray-900 dark:text-white">Low Severity</span>
+                  <span class="text-sm font-medium text-text">Low Severity</span>
                   <input
                     v-model="config.ban_duration_low"
                     type="text"
                     placeholder="1h"
-                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                    class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
                 <input type="checkbox" v-model="config.auto_ban_low" class="h-4 w-4 text-secondary-600 rounded" />
@@ -254,47 +254,47 @@
               <div class="flex items-start space-x-3">
                 <ExclamationTriangleIcon class="h-5 w-5 text-warning-600 dark:text-warning-400 flex-shrink-0 mt-0.5" />
                 <div class="flex-1">
-                  <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Alert Threshold Settings</h5>
-                  <p class="text-xs text-gray-600 dark:text-gray-400 mb-3">Ban IP after reaching alert threshold within time window</p>
+                  <h5 class="text-sm font-semibold text-text mb-2">Alert Threshold Settings</h5>
+                  <p class="text-xs text-text-secondary mb-3">Ban IP after reaching alert threshold within time window</p>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Alert Count</label>
+                      <label class="block text-xs font-medium text-text-secondary mb-1">Alert Count</label>
                       <div class="relative">
                         <input
                           v-model.number="config.threshold_count"
                           type="text"
                           placeholder="3"
-                          class="block w-full pr-12 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-secondary-500 focus:border-secondary-500"
+                          class="block w-full pr-12 rounded-md border-border bg-surface text-sm focus:ring-2 focus:ring-secondary-500 focus:border-secondary-500"
                           @input="validateThresholdCount"
                         />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
                           <button
                             type="button"
                             @click="incrementThresholdCount"
-                            class="flex-1 px-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors rounded-tr-md"
+                            class="flex-1 px-2 hover:bg-surface-hover transition-colors rounded-tr-md"
                           >
-                            <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                            <ChevronUpIcon class="h-3 w-3 text-text-tertiary" />
                           </button>
                           <button
                             type="button"
                             @click="decrementThresholdCount"
-                            class="flex-1 px-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors rounded-br-md border-t border-gray-300 dark:border-gray-600"
+                            class="flex-1 px-2 hover:bg-surface-hover transition-colors rounded-br-md border-t border-border"
                           >
-                            <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                            <ChevronDownIcon class="h-3 w-3 text-text-tertiary" />
                           </button>
                         </div>
                       </div>
-                      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Number of alerts to trigger ban</p>
+                      <p class="text-xs text-text-tertiary mt-1">Number of alerts to trigger ban</p>
                     </div>
                     <div>
-                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Time Window</label>
+                      <label class="block text-xs font-medium text-text-secondary mb-1">Time Window</label>
                       <input
                         v-model="config.threshold_window"
                         type="text"
                         placeholder="5m"
-                        class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                        class="block w-full rounded-md border-border bg-surface text-sm"
                       />
-                      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Time window for counting alerts (e.g., 5m, 1h)</p>
+                      <p class="text-xs text-text-tertiary mt-1">Time window for counting alerts (e.g., 5m, 1h)</p>
                     </div>
                   </div>
                 </div>
@@ -304,8 +304,8 @@
             <!-- Whitelist Respect -->
             <div class="flex items-center justify-between p-4 bg-info-50 dark:bg-info-900/20 rounded-lg">
               <div>
-                <label class="text-sm font-medium text-gray-900 dark:text-white">Respect CrowdSec Whitelist</label>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Skip auto-ban for whitelisted IPs</p>
+                <label class="text-sm font-medium text-text">Respect CrowdSec Whitelist</label>
+                <p class="text-xs text-text-tertiary mt-0.5">Skip auto-ban for whitelisted IPs</p>
               </div>
               <input type="checkbox" v-model="config.respect_crowdsec_whitelist" class="h-4 w-4 text-secondary-600 rounded" />
             </div>

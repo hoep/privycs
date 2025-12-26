@@ -1,8 +1,8 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="card p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">Drift Detection</h2>
-      <p class="text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text mb-2">Drift Detection</h2>
+      <p class="text-text-secondary">
         Monitor and manage configuration drift between desired and actual state
       </p>
     </div>
@@ -16,16 +16,16 @@
     <!-- No Drift State -->
     <div v-else-if="driftItems.length === 0" class="text-center py-12">
       <CheckCircleIcon class="mx-auto h-16 w-16 text-success-500" />
-      <h3 class="mt-4 text-xl font-medium text-gray-900 dark:text-white">No Configuration Drift Detected</h3>
+      <h3 class="mt-4 text-xl font-medium text-text">No Configuration Drift Detected</h3>
       <p class="mt-2 text-text-secondary">
         Agent configuration is in sync with desired state
       </p>
-      <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
+      <p class="mt-4 text-sm text-text-tertiary">
         Last checked: {{ lastChecked || 'Never' }}
       </p>
       <button
         @click="refreshDriftItems"
-        class="mt-6 inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+        class="mt-6 inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover transition-colors"
       >
         <ArrowPathIcon class="h-5 w-5 mr-2" />
         Refresh
@@ -60,7 +60,7 @@
         <div
           v-for="drift in driftItems"
           :key="drift.id"
-          class="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700"
+          class="p-4 bg-surface-secondary rounded-lg border border-border"
         >
           <div class="flex items-start justify-between">
             <div class="flex-1">
@@ -76,18 +76,18 @@
                 >
                   {{ drift.drift_type.toUpperCase() }}
                 </span>
-                <span class="text-sm font-medium text-gray-900 dark:text-white">
+                <span class="text-sm font-medium text-text">
                   {{ drift.resource_type }}
                 </span>
               </div>
 
               <!-- Resource Path -->
-              <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">
+              <p class="text-sm text-text-secondary mb-3">
                 <span class="font-medium">Resource Path:</span> {{ drift.resource_path }}
               </p>
 
               <!-- Detected At -->
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
+              <p class="text-xs text-text-tertiary mb-4">
                 <span class="font-medium">Detected:</span> {{ formatDate(drift.detected_at) }}
               </p>
 
@@ -96,23 +96,23 @@
                 <!-- Expected Value -->
                 <div>
                   <div class="flex items-center space-x-2 mb-2">
-                    <span class="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase">Expected Value</span>
+                    <span class="text-xs font-semibold text-text-secondary uppercase">Expected Value</span>
                   </div>
-                  <div v-if="drift.expected_value === null" class="text-xs text-gray-500 dark:text-gray-400 italic">
+                  <div v-if="drift.expected_value === null" class="text-xs text-text-tertiary italic">
                     (none - rule should not exist)
                   </div>
-                  <pre v-else class="text-xs p-3 bg-white dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 overflow-x-auto">{{ formatJSON(drift.expected_value) }}</pre>
+                  <pre v-else class="text-xs p-3 bg-surface rounded border border-border overflow-x-auto">{{ formatJSON(drift.expected_value) }}</pre>
                 </div>
 
                 <!-- Actual Value -->
                 <div>
                   <div class="flex items-center space-x-2 mb-2">
-                    <span class="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase">Actual Value</span>
+                    <span class="text-xs font-semibold text-text-secondary uppercase">Actual Value</span>
                   </div>
-                  <div v-if="drift.actual_value === null" class="text-xs text-gray-500 dark:text-gray-400 italic">
+                  <div v-if="drift.actual_value === null" class="text-xs text-text-tertiary italic">
                     (none - rule does not exist)
                   </div>
-                  <pre v-else class="text-xs p-3 bg-white dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700 overflow-x-auto">{{ formatJSON(drift.actual_value) }}</pre>
+                  <pre v-else class="text-xs p-3 bg-surface rounded border border-border overflow-x-auto">{{ formatJSON(drift.actual_value) }}</pre>
                 </div>
               </div>
             </div>
@@ -138,7 +138,7 @@
               <button
                 @click="resolveDrift(drift.id, 'ignored')"
                 :disabled="isResolving === drift.id"
-                class="px-3 py-2 text-xs font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900/20 rounded-md transition-colors border border-gray-200 dark:border-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="px-3 py-2 text-xs font-medium text-text-tertiary hover:bg-surface-hover rounded-md transition-colors border border-border disabled:opacity-50 disabled:cursor-not-allowed"
                 title="Ignore this drift"
               >
                 {{ isResolving === drift.id ? 'Ignoring...' : 'Ignore' }}

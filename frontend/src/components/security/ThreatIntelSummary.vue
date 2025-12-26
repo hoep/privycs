@@ -83,7 +83,7 @@
     </div>
 
     <!-- Expanded Info (when configured) -->
-    <div v-if="isConfigured && !isLoading && status" class="mt-4 pt-4 border-t border-primary-200/50 dark:border-primary-800/30">
+    <div v-if="isConfigured && !isLoading && status" class="mt-4 pt-4 border-t border-border">
       <div class="grid grid-cols-3 gap-4">
         <!-- AbuseIPDB Status -->
         <div class="flex items-center space-x-2">

@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="card border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -31,8 +31,8 @@
       <!-- Protocol Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <!-- WireGuard Card -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="card">
+          <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-4">
                 <div class="p-3 bg-gradient-to-br from-info-500 to-info-600 rounded-xl shadow-lg">
@@ -51,7 +51,7 @@
 
           <div class="p-6 bg-gradient-to-br from-info-50 to-primary-50 dark:from-info-900/10 dark:to-primary-900/10">
             <div class="grid grid-cols-2 gap-4 mb-4">
-              <div class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-info-200 dark:border-info-800/30 hover:shadow-md transition-shadow">
+              <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
                   <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Interfaces</span>
                   <div class="p-1.5 bg-info-100 dark:bg-info-900/30 rounded-md">
@@ -62,7 +62,7 @@
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Active tunnels</p>
               </div>
 
-              <div class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-success-200 dark:border-success-800/30 hover:shadow-md transition-shadow">
+              <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
                   <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Peers</span>
                   <div class="p-1.5 bg-success-100 dark:bg-success-900/30 rounded-md">
@@ -87,8 +87,8 @@
         </div>
 
         <!-- OpenVPN Card -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="card">
+          <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-4">
                 <div class="p-3 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl shadow-lg">
@@ -107,7 +107,7 @@
 
           <div class="p-6 bg-gradient-to-br from-primary-50 to-secondary-50 dark:from-primary-900/10 dark:to-secondary-900/10">
             <div class="grid grid-cols-2 gap-4 mb-4">
-              <div class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-primary-200 dark:border-primary-800/30 hover:shadow-md transition-shadow">
+              <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
                   <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Interfaces</span>
                   <div class="p-1.5 bg-primary-100 dark:bg-primary-900/30 rounded-md">
@@ -118,7 +118,7 @@
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Active tunnels</p>
               </div>
 
-              <div class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-success-200 dark:border-success-800/30 hover:shadow-md transition-shadow">
+              <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
                   <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Clients</span>
                   <div class="p-1.5 bg-success-100 dark:bg-success-900/30 rounded-md">
@@ -144,15 +144,15 @@
       </div>
 
       <!-- Quick Actions -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mb-8">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="card mb-8">
+        <div class="px-6 py-4 border-b border-border">
           <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Quick Actions</h2>
         </div>
         <div class="p-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <router-link
               to="/vpn/wireguard/interfaces"
-              class="flex items-center p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
             >
               <GlobeAltIcon class="h-8 w-8 text-info-600 dark:text-info-400" />
               <div class="ml-3">
@@ -163,7 +163,7 @@
 
             <router-link
               to="/vpn/wireguard/peers"
-              class="flex items-center p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
             >
               <UsersIcon class="h-8 w-8 text-info-600 dark:text-info-400" />
               <div class="ml-3">
@@ -174,7 +174,7 @@
 
             <router-link
               to="/vpn/active-shields"
-              class="flex items-center p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
             >
               <ShieldCheckIcon class="h-8 w-8 text-secondary-600 dark:text-secondary-400" />
               <div class="ml-3">
@@ -185,7 +185,7 @@
 
             <router-link
               to="/vpn/openvpn/interfaces"
-              class="flex items-center p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
             >
               <GlobeAltIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               <div class="ml-3">
@@ -196,7 +196,7 @@
 
             <router-link
               to="/vpn/openvpn/clients"
-              class="flex items-center p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
             >
               <UsersIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               <div class="ml-3">
@@ -211,7 +211,7 @@
       <!-- Combined Statistics -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <!-- Total Connections -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="stat-card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -230,7 +230,7 @@
         </div>
 
         <!-- Total Interfaces -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="stat-card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
@@ -249,7 +249,7 @@
         </div>
 
         <!-- Total Traffic -->
-        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="stat-card">
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">

@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+  <div class="card rounded-xl shadow-sm overflow-hidden">
     <div class="p-6 h-[150px] flex flex-col justify-between">
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-3">

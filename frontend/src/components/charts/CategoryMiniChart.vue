@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4 hover:shadow-md transition-shadow">
+  <div class="card p-4">
     <!-- Category Header -->
     <div class="flex items-center justify-between mb-3">
       <div class="flex-1 min-w-0">

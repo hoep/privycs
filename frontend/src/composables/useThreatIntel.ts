@@ -449,7 +449,7 @@ export function useThreatIntel() {
       case 'low':
         return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
       default:
-        return 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
+        return 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400'
     }
   }
 

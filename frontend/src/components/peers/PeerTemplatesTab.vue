@@ -3,7 +3,7 @@
     <!-- Stats Cards -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
       <!-- Total Templates -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card relative overflow-hidden rounded-xl shadow-sm">
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1">
@@ -19,7 +19,7 @@
       </div>
 
       <!-- System Templates -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card relative overflow-hidden rounded-xl shadow-sm">
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1">
@@ -35,7 +35,7 @@
       </div>
 
       <!-- User Templates -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="card relative overflow-hidden rounded-xl shadow-sm">
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1">
@@ -150,7 +150,7 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="filteredTemplates.length === 0" class="py-12 text-center bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+    <div v-else-if="filteredTemplates.length === 0" class="card py-12 text-center rounded-xl">
       <DocumentDuplicateIcon class="mx-auto h-12 w-12 text-gray-400" />
       <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No templates found</h3>
       <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -168,10 +168,10 @@
     </div>
 
     <!-- Table View -->
-    <div v-else-if="viewMode === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div v-else-if="viewMode === 'table'" class="card rounded-xl shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-          <thead class="bg-gray-50 dark:bg-gray-900/50">
+          <thead class="bg-surface-secondary">
             <tr>
               <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 Template Name
@@ -196,8 +196,8 @@
               </th>
             </tr>
           </thead>
-          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-            <tr v-for="template in filteredTemplates" :key="template.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <tbody class="bg-surface divide-y divide-border">
+            <tr v-for="template in filteredTemplates" :key="template.id" class="hover:bg-surface-secondary">
               <td class="px-6 py-4 whitespace-nowrap">
                 <div class="flex items-center">
                   <div>
@@ -278,12 +278,12 @@
         <li
           v-for="template in filteredTemplates"
           :key="template.id"
-          class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center shadow-xl border border-white/20 dark:border-gray-700/20 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+          class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
         >
           <div class="flex flex-1 flex-col p-6">
             <!-- Icon -->
             <div class="mx-auto flex-shrink-0">
-              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-info-500 to-secondary-600">
+              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-info-600">
                 <DocumentDuplicateIcon class="h-10 w-10 text-white" />
               </div>
             </div>

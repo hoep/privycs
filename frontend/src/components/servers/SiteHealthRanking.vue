@@ -1,6 +1,6 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-    <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+  <div class="card">
+    <div class="px-6 py-4 border-b border-border">
       <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Agent Health Ranking</h3>
       <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
         VPN Agents ranked by weighted health score (lower is better)
@@ -8,8 +8,8 @@
     </div>
 
     <div class="overflow-x-auto">
-      <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-        <thead class="bg-gray-50 dark:bg-gray-900/50">
+      <table class="min-w-full divide-y divide-border">
+        <thead class="bg-surface-secondary/50">
           <tr>
             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
               Rank
@@ -82,13 +82,13 @@
             </th>
           </tr>
         </thead>
-        <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+        <tbody class="bg-white dark:bg-gray-800 divide-y divide-border">
           <tr
             v-for="server in sortedServers"
             :key="server.agent_id"
             :class="[
               server.rank === 1 ? 'bg-success-50 dark:bg-success-900/10' : '',
-              'hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors'
+              'hover:bg-surface-secondary/50 transition-colors'
             ]"
           >
             <!-- Rank -->
@@ -249,7 +249,7 @@
     </div>
 
     <!-- Scoring Model Info -->
-    <div class="px-6 py-3 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+    <div class="px-6 py-3 bg-surface-secondary/50 border-t border-border">
       <div class="flex items-center justify-between text-xs">
         <div class="text-gray-500 dark:text-gray-400">
           <span class="font-medium">Health Score Interpretation:</span>

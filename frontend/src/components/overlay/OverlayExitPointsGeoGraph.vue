@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700" ref="containerRef">
+  <div class="card" ref="containerRef">
     <!-- Card Header with Title and Legend -->
-    <div v-if="title" class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div v-if="title" class="p-6 border-b border-border">
       <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ title }}</h3>
@@ -9,11 +9,11 @@
         </div>
         <!-- Legend -->
         <div class="flex flex-wrap gap-3">
-          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-gray-50 dark:bg-gray-700/50">
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-secondary">
             <span class="w-3 h-3 rounded-full flex-shrink-0 bg-success-500"></span>
             <span class="text-xs font-medium text-gray-700 dark:text-gray-300">Active</span>
           </div>
-          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-gray-50 dark:bg-gray-700/50">
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-secondary">
             <span class="w-3 h-3 rounded-full flex-shrink-0 bg-gray-500"></span>
             <span class="text-xs font-medium text-gray-700 dark:text-gray-300">Inactive</span>
           </div>

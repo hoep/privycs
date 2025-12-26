@@ -1,65 +1,52 @@
-import { ref, computed, watch } from 'vue'
+/**
+ * useTheme Composable (Legacy Compatibility Layer)
+ *
+ * This composable now delegates to the uiTheme.js store for unified theme management.
+ * Kept for backward compatibility with components that still import from useTheme.
+ *
+ * For new code, use useUITheme from @/composables/useUITheme instead.
+ */
 
-// Theme state
-const isDark = ref(false)
-
-// Initialize theme from localStorage or system preference
-const initializeTheme = () => {
-  const savedTheme = localStorage.getItem('privycs-theme')
-
-  if (savedTheme) {
-    isDark.value = savedTheme === 'dark'
-  } else {
-    // Check system preference
-    isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches
-  }
-
-  // Apply theme to document
-  applyTheme()
-}
-
-// Apply theme classes to document
-const applyTheme = () => {
-  const root = document.documentElement
-
-  if (isDark.value) {
-    root.classList.add('dark')
-    root.classList.remove('light')
-  } else {
-    root.classList.add('light')
-    root.classList.remove('dark')
-  }
-}
-
-// Watch for theme changes and persist to localStorage
-watch(isDark, (newValue) => {
-  localStorage.setItem('privycs-theme', newValue ? 'dark' : 'light')
-  applyTheme()
-})
-
-// Listen for system theme changes
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-  if (!localStorage.getItem('privycs-theme')) {
-    isDark.value = e.matches
-  }
-})
+import { computed } from 'vue'
+import { useUIThemeStore } from '@/stores/uiTheme'
 
 export function useTheme() {
+  const store = useUIThemeStore()
+
+  // Computed: is dark mode active
+  const isDark = computed(() => store.effectiveMode === 'dark')
+
+  // Current theme as string ('dark' or 'light')
+  const currentTheme = computed(() => store.effectiveMode)
+
+  // Toggle between dark and light mode
   const toggleTheme = () => {
-    isDark.value = !isDark.value
+    const newMode = store.effectiveMode === 'dark' ? 'light' : 'dark'
+    store.setMode(newMode)
   }
 
+  // Set theme explicitly ('dark' or 'light')
   const setTheme = (theme) => {
-    isDark.value = theme === 'dark'
+    if (theme === 'dark' || theme === 'light') {
+      store.setMode(theme)
+    }
   }
 
-  const currentTheme = computed(() => isDark.value ? 'dark' : 'light')
+  // Initialize theme (now a no-op since uiTheme.js handles initialization)
+  const initializeTheme = () => {
+    // uiTheme.js store initializes itself on creation
+    // This function is kept for backward compatibility but does nothing
+    store.updateDocumentClass()
+    store.applyUIColors()
+  }
 
   return {
-    isDark: computed(() => isDark.value),
+    isDark,
     currentTheme,
     toggleTheme,
     setTheme,
     initializeTheme
   }
 }
+
+export default useTheme

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <!-- Live Metrics Section -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Live Metrics</h3>
 
       <div v-if="loading" class="text-center py-12">
@@ -11,7 +11,7 @@
 
       <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- CPU/Memory Chart Card -->
-        <div class="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+        <div class="subcard p-4">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-2">
               <CpuChipIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
@@ -45,7 +45,7 @@
         </div>
 
         <!-- Network RX/TX Chart Card -->
-        <div class="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+        <div class="subcard p-4">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-2">
               <ArrowDownTrayIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
@@ -80,7 +80,7 @@
     </div>
 
     <!-- System Information -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <div class="flex items-center space-x-3 mb-6">
         <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
           <svg class="h-5 w-5 text-info-600 dark:text-info-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

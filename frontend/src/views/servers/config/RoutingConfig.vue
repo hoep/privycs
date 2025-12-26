@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-4">Routing Configuration</h2>
-    <p class="text-gray-600 dark:text-gray-400">Routing configuration will be implemented here.</p>
+  <div class="card p-6">
+    <h2 class="text-2xl font-bold text-text mb-4">Routing Configuration</h2>
+    <p class="text-text-secondary">Routing configuration will be implemented here.</p>
     <p class="mt-4 text-sm text-info-600 dark:text-info-400">Coming from Agent Configuration Modal...</p>
   </div>
 </template>

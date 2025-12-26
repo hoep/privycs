@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -23,7 +23,7 @@
             <button
               @click="refreshAll"
               :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="inline-flex items-center px-3 py-1.5 bg-surface border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
             >
               <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
               Refresh
@@ -68,7 +68,7 @@
             <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">Security Metrics (All Agents)</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               <!-- Active Bans -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
@@ -87,7 +87,7 @@
               </div>
 
               <!-- Protected Agents -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
@@ -106,7 +106,7 @@
               </div>
 
               <!-- Total Alerts -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
@@ -125,7 +125,7 @@
               </div>
 
               <!-- Blocked IPs -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
@@ -150,7 +150,7 @@
             <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">Blocklist Details</h3>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <!-- IPv4 Blocklist -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border-2 border-info-200 dark:border-info-800 overflow-hidden">
+              <div class="bg-surface rounded-xl shadow-sm border-2 border-info-200 dark:border-info-800 overflow-hidden">
                 <div class="bg-gradient-to-r from-info-50 to-info-100 dark:from-info-900/30 dark:to-info-800/30 px-6 py-4 border-b border-info-200 dark:border-info-700">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
@@ -170,7 +170,7 @@
                   <div class="text-center">
                     <p class="text-6xl font-extrabold text-info-600 dark:text-info-400">{{ formatNumber(stats.ipv4Count) }}</p>
                     <p class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Blocked IPv4 Addresses</p>
-                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                    <div class="mt-6 pt-6 border-t border-border">
                       <div class="flex items-center justify-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
                         <span class="inline-flex items-center px-3 py-1 rounded-full bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300 font-medium">
                           {{ ((stats.ipv4Count / (stats.ipv4Count + stats.ipv6Count || 1)) * 100).toFixed(1) }}% of total
@@ -182,7 +182,7 @@
               </div>
 
               <!-- IPv6 Blocklist -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border-2 border-secondary-200 dark:border-secondary-800 overflow-hidden">
+              <div class="bg-surface rounded-xl shadow-sm border-2 border-secondary-200 dark:border-secondary-800 overflow-hidden">
                 <div class="bg-gradient-to-r from-secondary-50 to-secondary-100 dark:from-secondary-900/30 dark:to-secondary-800/30 px-6 py-4 border-b border-secondary-200 dark:border-secondary-700">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
@@ -202,7 +202,7 @@
                   <div class="text-center">
                     <p class="text-6xl font-extrabold text-secondary-600 dark:text-secondary-400">{{ formatNumber(stats.ipv6Count) }}</p>
                     <p class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Blocked IPv6 Addresses</p>
-                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                    <div class="mt-6 pt-6 border-t border-border">
                       <div class="flex items-center justify-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
                         <span class="inline-flex items-center px-3 py-1 rounded-full bg-secondary-100 dark:bg-secondary-900/30 text-secondary-800 dark:text-secondary-300 font-medium">
                           {{ ((stats.ipv6Count / (stats.ipv4Count + stats.ipv6Count || 1)) * 100).toFixed(1) }}% of total
@@ -220,7 +220,7 @@
             <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">Banlist Details</h3>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <!-- IPv4 Banlist -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border-2 border-error-200 dark:border-error-800 overflow-hidden">
+              <div class="bg-surface rounded-xl shadow-sm border-2 border-error-200 dark:border-error-800 overflow-hidden">
                 <div class="bg-gradient-to-r from-error-50 to-error-100 dark:from-error-900/30 dark:to-error-800/30 px-6 py-4 border-b border-error-200 dark:border-error-700">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
@@ -240,7 +240,7 @@
                   <div class="text-center">
                     <p class="text-6xl font-extrabold text-error-600 dark:text-error-400">{{ formatNumber(stats.ipv4BanCount) }}</p>
                     <p class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Banned IPv4 Addresses</p>
-                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                    <div class="mt-6 pt-6 border-t border-border">
                       <div class="flex items-center justify-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
                         <span class="inline-flex items-center px-3 py-1 rounded-full bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300 font-medium">
                           {{ ((stats.ipv4BanCount / (stats.ipv4BanCount + stats.ipv6BanCount || 1)) * 100).toFixed(1) }}% of total bans
@@ -252,7 +252,7 @@
               </div>
 
               <!-- IPv6 Banlist -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border-2 border-warning-200 dark:border-warning-800 overflow-hidden">
+              <div class="bg-surface rounded-xl shadow-sm border-2 border-warning-200 dark:border-warning-800 overflow-hidden">
                 <div class="bg-gradient-to-r from-warning-50 to-warning-100 dark:from-warning-900/30 dark:to-warning-800/30 px-6 py-4 border-b border-warning-200 dark:border-warning-700">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
@@ -272,7 +272,7 @@
                   <div class="text-center">
                     <p class="text-6xl font-extrabold text-warning-600 dark:text-warning-400">{{ formatNumber(stats.ipv6BanCount) }}</p>
                     <p class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Banned IPv6 Addresses</p>
-                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                    <div class="mt-6 pt-6 border-t border-border">
                       <div class="flex items-center justify-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
                         <span class="inline-flex items-center px-3 py-1 rounded-full bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300 font-medium">
                           {{ ((stats.ipv6BanCount / (stats.ipv4BanCount + stats.ipv6BanCount || 1)) * 100).toFixed(1) }}% of total bans
@@ -293,8 +293,8 @@
 
           <!-- Active Decisions (Manual Bans Only) -->
           <div class="mb-8">
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-              <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="card">
+              <div class="p-6 border-b border-border">
                 <div class="flex items-center justify-between">
                   <div>
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Decisions (Manual Bans)</h3>
@@ -412,7 +412,7 @@
                       </th>
                     </tr>
                   </thead>
-                  <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                  <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
                     <tr v-if="sortedManualBans.length === 0">
                       <td colspan="7" class="px-6 py-12 text-center">
                         <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
@@ -475,7 +475,7 @@
                 </table>
               </div>
 
-              <div v-if="sortedManualBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+              <div v-if="sortedManualBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-border">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-gray-500 dark:text-gray-400">
                     Showing {{ ((manualBansPage - 1) * manualBansPerPage) + 1 }} to {{ Math.min(manualBansPage * manualBansPerPage, sortedManualBans.length) }} of {{ sortedManualBans.length }} manual ban(s)
@@ -487,8 +487,8 @@
 
           <!-- Active Decisions (CrowdSec Automatic Bans) -->
           <div class="mb-8">
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-              <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="card">
+              <div class="p-6 border-b border-border">
                 <div class="flex items-center justify-between">
                   <div>
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Decisions (CrowdSec)</h3>
@@ -586,7 +586,7 @@
                       </th>
                     </tr>
                   </thead>
-                  <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                  <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
                     <tr v-if="sortedCrowdsecBans.length === 0">
                       <td colspan="7" class="px-6 py-12 text-center">
                         <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
@@ -655,7 +655,7 @@
                 </table>
               </div>
 
-              <div v-if="sortedCrowdsecBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+              <div v-if="sortedCrowdsecBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-border">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-gray-500 dark:text-gray-400">
                     Showing {{ ((crowdsecBansPage - 1) * crowdsecBansPerPage) + 1 }} to {{ Math.min(crowdsecBansPage * crowdsecBansPerPage, sortedCrowdsecBans.length) }} of {{ sortedCrowdsecBans.length }} automatic ban(s)
@@ -679,7 +679,7 @@
               <!-- Filters: Severity + Time Range -->
               <div class="flex items-center space-x-2">
                 <!-- Severity Filter -->
-                <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+                <div class="flex items-center space-x-1 bg-surface border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
                   <button
                     v-for="severity in ['critical', 'high', 'medium', 'low']"
                     :key="severity"
@@ -697,7 +697,7 @@
                 </div>
 
                 <!-- Time Range Filter -->
-                <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+                <div class="flex items-center space-x-1 bg-surface border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
                   <button
                     v-for="range in timeRanges"
                     :key="range.value"
@@ -717,7 +717,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               <!-- Critical Alerts -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
@@ -738,7 +738,7 @@
               </div>
 
               <!-- High Severity Alerts -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
@@ -759,7 +759,7 @@
               </div>
 
               <!-- Medium Severity Alerts -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
@@ -780,7 +780,7 @@
               </div>
 
               <!-- Low Severity Alerts -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-6 h-[150px] flex flex-col justify-between">
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
@@ -803,8 +803,8 @@
           </div>
 
           <!-- Recent Alerts Stream -->
-          <div v-if="filteredSuricataAlerts.length > 0" class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
-            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+          <div v-if="filteredSuricataAlerts.length > 0" class="bg-surface shadow-sm rounded-xl border border-border">
+            <div class="px-6 py-4 border-b border-border">
               <div class="flex items-center justify-between">
                 <div>
                   <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Recent Alerts</h4>
@@ -851,7 +851,7 @@
             </div>
 
             <!-- Pagination Footer -->
-            <div v-if="filteredSuricataAlerts.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+            <div v-if="filteredSuricataAlerts.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-border">
               <div class="flex items-center justify-between">
                 <span class="text-sm text-gray-500 dark:text-gray-400">
                   Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalAlerts) }} of {{ totalAlerts }} alert(s)
@@ -861,7 +861,7 @@
                   <button
                     @click="currentPage = Math.max(1, currentPage - 1)"
                     :disabled="currentPage === 1"
-                    class="px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    class="px-3 py-1.5 text-sm bg-surface border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
                     Previous
                   </button>
@@ -871,7 +871,7 @@
                   <button
                     @click="currentPage = Math.min(totalPages, currentPage + 1)"
                     :disabled="currentPage === totalPages"
-                    class="px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    class="px-3 py-1.5 text-sm bg-surface border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
                     Next
                   </button>
@@ -881,7 +881,7 @@
           </div>
 
           <!-- Empty State -->
-          <div v-else class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 p-12">
+          <div v-else class="bg-surface shadow-sm rounded-xl border border-border p-12">
             <div class="text-center">
               <ShieldExclamationIcon class="mx-auto h-16 w-16 text-gray-400" />
               <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">No Alerts Detected</h3>
@@ -909,7 +909,7 @@
               <!-- Filter Boxes - Data Source and Time Range side by side -->
               <div class="flex items-center space-x-3">
                 <!-- Data Source Filter -->
-                <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+                <div class="flex items-center space-x-1 bg-surface border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
                   <button
                     @click="selectedDataSource = 'consolidated'"
                     :class="[
@@ -946,7 +946,7 @@
                 </div>
 
                 <!-- Time Range Filter -->
-                <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+                <div class="flex items-center space-x-1 bg-surface border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
                   <button
                     v-for="range in timeRanges"
                     :key="range.value"
@@ -973,7 +973,7 @@
             </div>
 
             <!-- Total Bans Chart - Full Width -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="card p-6">
               <div class="flex items-start justify-between mb-4">
                 <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Total Bans Over Time (CrowdSec + Suricata)</h4>
               </div>
@@ -1008,7 +1008,7 @@
             <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <!-- RECONNAISSANCE -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Reconnaissance</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1024,7 +1024,7 @@
               </div>
 
               <!-- UNAUTHORIZED ACCESS -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Unauthorized Access</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1040,7 +1040,7 @@
               </div>
 
               <!-- EXECUTION & EXPLOITATION -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Execution & Exploitation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1056,7 +1056,7 @@
               </div>
 
               <!-- COMMAND & CONTROL -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Command & Control</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1072,7 +1072,7 @@
               </div>
 
               <!-- EXFILTRATION & IMPACT -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Exfiltration & Impact</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1088,7 +1088,7 @@
               </div>
 
               <!-- POLICY & REPUTATION -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Policy & Reputation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1113,7 +1113,7 @@
             </div>
 
             <!-- Active Bans Chart - Full Width Card -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="card p-6">
               <div class="flex items-start justify-between mb-4">
                 <h4 class="text-lg font-semibold text-gray-900 dark:text-white">CrowdSec: Active Bans Over Time</h4>
               </div>
@@ -1148,7 +1148,7 @@
             <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <!-- RECONNAISSANCE -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Reconnaissance</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1164,7 +1164,7 @@
               </div>
 
               <!-- UNAUTHORIZED ACCESS -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Unauthorized Access</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1180,7 +1180,7 @@
               </div>
 
               <!-- EXECUTION & EXPLOITATION -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Execution & Exploitation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1196,7 +1196,7 @@
               </div>
 
               <!-- COMMAND & CONTROL -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Command & Control</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1212,7 +1212,7 @@
               </div>
 
               <!-- EXFILTRATION & IMPACT -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Exfiltration & Impact</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1228,7 +1228,7 @@
               </div>
 
               <!-- POLICY & REPUTATION -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Policy & Reputation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1253,7 +1253,7 @@
             </div>
 
             <!-- Active Bans Chart - Full Width Card -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="card p-6">
               <div class="flex items-start justify-between mb-4">
                 <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Suricata: Active Auto-Bans Over Time</h4>
               </div>
@@ -1288,7 +1288,7 @@
             <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <!-- RECONNAISSANCE -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Reconnaissance</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1304,7 +1304,7 @@
               </div>
 
               <!-- UNAUTHORIZED ACCESS -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Unauthorized Access</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1320,7 +1320,7 @@
               </div>
 
               <!-- EXECUTION & EXPLOITATION -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Execution & Exploitation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1336,7 +1336,7 @@
               </div>
 
               <!-- COMMAND & CONTROL -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Command & Control</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1352,7 +1352,7 @@
               </div>
 
               <!-- EXFILTRATION & IMPACT -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Exfiltration & Impact</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1368,7 +1368,7 @@
               </div>
 
               <!-- POLICY & REPUTATION -->
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="card p-6">
                 <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Policy & Reputation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
@@ -1386,7 +1386,7 @@
           </div>
 
           <!-- Empty State -->
-          <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && historyData.length === 0) || (selectedDataSource === 'consolidated' && historyData.length === 0)" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && historyData.length === 0) || (selectedDataSource === 'consolidated' && historyData.length === 0)" class="card p-12 text-center">
             <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
             </svg>
@@ -1398,7 +1398,7 @@
 
           <!-- Ban Domain Distribution -->
           <div class="mt-8">
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+            <div class="card p-8">
               <div class="mb-6">
                 <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
                   Ban Domain Distribution
@@ -1460,7 +1460,7 @@
 
           <!-- Overall Score Card -->
           <div class="mb-8">
-            <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
+            <div class="relative overflow-hidden bg-surface rounded-2xl shadow-sm border border-border">
               <div class="p-8">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center space-x-8">
@@ -1548,7 +1548,7 @@
               <!-- Detection Score with Popover Details -->
               <Popover class="relative">
                 <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 rounded-xl">
-                  <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow cursor-pointer">
+                  <div class="relative overflow-hidden card hover:shadow-md transition-shadow cursor-pointer">
                     <div class="p-5">
                       <div class="flex items-center justify-between mb-3">
                         <div class="flex items-center space-x-2">
@@ -1585,7 +1585,7 @@
                   leave-to-class="translate-y-1 opacity-0"
                 >
                   <PopoverPanel class="absolute left-0 z-20 mt-2 w-80 origin-top-left">
-                    <div class="overflow-hidden rounded-xl bg-white dark:bg-gray-800 shadow-xl ring-1 ring-black/5 dark:ring-white/10">
+                    <div class="overflow-hidden rounded-xl bg-surface shadow-xl ring-1 ring-black/5 dark:ring-white/10">
                       <!-- Header -->
                       <div class="bg-info-50 dark:bg-info-900/30 px-4 py-3 border-b border-info-100 dark:border-info-800/30">
                         <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Detection Score Breakdown</h3>
@@ -1684,7 +1684,7 @@
               </Popover>
 
               <!-- Prevention Score -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-5">
                   <div class="flex items-center justify-between mb-3">
                     <div class="flex items-center space-x-2">
@@ -1708,7 +1708,7 @@
               </div>
 
               <!-- Correlation Score -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-5">
                   <div class="flex items-center justify-between mb-3">
                     <div class="flex items-center space-x-2">
@@ -1732,7 +1732,7 @@
               </div>
 
               <!-- System Health Score -->
-              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+              <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
                 <div class="p-5">
                   <div class="flex items-center justify-between mb-3">
                     <div class="flex items-center space-x-2">
@@ -1760,8 +1760,8 @@
           <!-- Audit Findings -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <!-- Action Items -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-              <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+            <div class="card">
+              <div class="px-6 py-4 border-b border-border">
                 <h4 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">Action Items</h4>
               </div>
               <div class="divide-y divide-gray-200 dark:divide-gray-700">
@@ -1795,8 +1795,8 @@
             </div>
 
             <!-- Audit Summary -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-              <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+            <div class="card">
+              <div class="px-6 py-4 border-b border-border">
                 <h4 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">Audit Summary</h4>
               </div>
               <div class="p-6 space-y-4">
@@ -1926,12 +1926,12 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="absolute right-0 top-0 pr-4 pt-4">
                   <button
                     type="button"
                     @click="showAddBanModal = false"
-                    class="rounded-md bg-white dark:bg-gray-800 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2"
+                    class="rounded-md bg-surface text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2"
                   >
                     <span class="sr-only">Close</span>
                     <XMarkIcon class="h-6 w-6" aria-hidden="true" />
@@ -2181,7 +2181,7 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="sm:flex sm:items-start">
                   <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
                     <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />

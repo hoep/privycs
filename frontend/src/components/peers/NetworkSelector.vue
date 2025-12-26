@@ -56,7 +56,7 @@
               :key="network.id"
               @click="addServerNetwork(network)"
               type="button"
-              class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-tertiary text-left"
+              class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-secondary text-left"
             >
               <div class="flex items-center gap-2">
                 <GlobeAltIcon class="h-4 w-4 text-text-tertiary" />
@@ -129,7 +129,7 @@
               :key="network.id"
               @click="addPeerNetwork(network)"
               type="button"
-              class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-tertiary text-left"
+              class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-secondary text-left"
             >
               <div class="flex items-center gap-2">
                 <GlobeAltIcon class="h-4 w-4 text-text-tertiary" />

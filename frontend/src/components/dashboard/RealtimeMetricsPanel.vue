@@ -1,15 +1,15 @@
 <template>
-  <div class="bg-white/80 dark:bg-slate-800/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-slate-600/30 overflow-hidden">
+  <div class="card overflow-hidden">
     <!-- Connection Status Header -->
-    <div class="flex items-center justify-between p-6 border-b border-gray-100 dark:border-slate-700/50 bg-gradient-to-r from-info-50 to-secondary-50 dark:from-slate-800 dark:to-slate-900">
+    <div class="flex items-center justify-between p-6 border-b border-border">
       <div class="flex items-center space-x-3">
         <div class="flex items-center space-x-2">
-          <div class="p-2 bg-gradient-to-br from-info-500 to-info-600 rounded-lg">
+          <div class="p-2 bg-info-600 rounded-lg">
             <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
             </svg>
           </div>
-          <h3 class="text-xl font-semibold text-gray-900 dark:text-slate-100">Real-time System Metrics</h3>
+          <h3 class="text-xl font-semibold text-gray-900 dark:text-gray-100">Real-time System Metrics</h3>
         </div>
         <div :class="connectionStatusClass" class="flex items-center space-x-2 px-3 py-1 rounded-full">
           <div :class="statusIndicatorClass" class="w-2 h-2 rounded-full"></div>
@@ -20,18 +20,18 @@
         <button
           v-if="!isConnected"
           @click="connect"
-          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-info-600 to-info-700 hover:from-info-700 hover:to-info-800 transition-all duration-200"
+          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-info-600 hover:bg-info-700 transition-all duration-200"
         >
           Connect
         </button>
         <button
           v-else
           @click="disconnect"
-          class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-slate-600 text-sm font-medium rounded-lg text-gray-700 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 transition-all duration-200"
+          class="inline-flex items-center px-4 py-2 border border-border text-sm font-medium rounded-lg text-gray-700 dark:text-gray-300 card hover:bg-surface-tertiary transition-all duration-200"
         >
           Disconnect
         </button>
-        <div v-if="lastUpdate" class="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded min-w-[65px] text-center">
+        <div v-if="lastUpdate" class="text-xs text-gray-500 dark:text-gray-400 subcard px-2 py-1 rounded min-w-[65px] text-center">
           {{ timeAgo(lastUpdate) }}
         </div>
       </div>
@@ -43,39 +43,39 @@
       <!-- Enhanced Key Metrics Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <!-- CPU & Memory Usage Combined -->
-        <div class="group bg-gradient-to-br from-info-50 to-info-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-info-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group stat-card rounded-2xl shadow-sm border border-border p-6 hover:shadow-md transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-info-500 to-info-600 rounded-xl shadow-lg">
+              <div class="p-3 bg-info-600 rounded-xl">
                 <CpuChipIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">CPU & Memory</span>
+              <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">CPU & Memory</span>
             </div>
           </div>
           <div>
             <!-- CPU & Memory Values Row -->
             <div class="grid grid-cols-2 gap-3 mb-3">
               <!-- CPU Value -->
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium mb-1">CPU</div>
+              <div class="subcard rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium mb-1">CPU</div>
                 <div v-if="currentCpuValue > 0" class="flex items-end space-x-1">
-                  <span :class="['text-2xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-gray-900 dark:text-slate-100']">
+                  <span :class="['text-2xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-gray-900 dark:text-gray-100']">
                     {{ currentCpuValue.toFixed(1) }}
                   </span>
-                  <span class="text-sm text-gray-500 dark:text-slate-400 mb-0.5">%</span>
+                  <span class="text-sm text-gray-500 dark:text-gray-400 mb-0.5">%</span>
                 </div>
                 <div v-else class="flex items-center justify-center h-8">
                   <div class="w-4 h-4 border-2 border-info-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
               </div>
               <!-- Memory Value -->
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium mb-1">Memory</div>
+              <div class="subcard rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium mb-1">Memory</div>
                 <div v-if="currentMemoryValue > 0" class="flex items-end space-x-1">
-                  <span :class="['text-2xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-gray-900 dark:text-slate-100']">
+                  <span :class="['text-2xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-gray-900 dark:text-gray-100']">
                     {{ currentMemoryValue.toFixed(1) }}
                   </span>
-                  <span class="text-sm text-gray-500 dark:text-slate-400 mb-0.5">%</span>
+                  <span class="text-sm text-gray-500 dark:text-gray-400 mb-0.5">%</span>
                 </div>
                 <div v-else class="flex items-center justify-center h-8">
                   <div class="w-4 h-4 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
@@ -90,28 +90,28 @@
                 :latency-data="memoryHistory"
                 :throughput-original="cpuHistory.map(v => v.toFixed(1) + '%')"
                 height="100px"
-                background-color="rgba(255, 255, 255, 0.6)"
-                background-color-dark="rgba(51, 65, 85, 0.8)"
+                background-color="transparent"
+                background-color-dark="transparent"
                 throughput-unit="%"
                 latency-unit="%"
                 throughput-label="CPU"
                 latency-label="Memory"
               />
-              <div v-else class="flex items-center justify-center h-[100px] bg-white/60 dark:bg-slate-700/80 rounded-lg">
-                <span class="text-sm text-gray-500 dark:text-slate-400">Waiting for data...</span>
+              <div v-else class="flex items-center justify-center h-[100px] subcard rounded-lg">
+                <span class="text-sm text-gray-500 dark:text-gray-400">Waiting for data...</span>
               </div>
             </div>
           </div>
         </div>
 
         <!-- Harddisk Usage -->
-        <div class="group bg-gradient-to-br from-success-50 to-success-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-success-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group stat-card rounded-2xl shadow-sm border border-border p-6 hover:shadow-md transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-success-500 to-success-600 rounded-xl shadow-lg">
+              <div class="p-3 bg-success-600 rounded-xl">
                 <ServerIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Harddisk Usage</span>
+              <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">Harddisk Usage</span>
             </div>
           </div>
           <div>
@@ -122,16 +122,16 @@
                 :theme="currentTheme"
                 :autoresize="true"
                 style="height: 150px;"
-                class="bg-white/60 dark:bg-slate-700/80 rounded-t-lg"
+                class="subcard rounded-t-lg"
               />
-              <div v-else class="flex items-center justify-center h-[150px] bg-white/60 dark:bg-slate-700/80 rounded-t-lg">
+              <div v-else class="flex items-center justify-center h-[150px] subcard rounded-t-lg">
                 <div class="w-8 h-8 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
               </div>
               <!-- Used/Total Display -->
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-b-lg px-3 py-2 text-center border-t border-gray-200/50 dark:border-slate-600/50">
+              <div class="subcard rounded-b-lg px-3 py-2 text-center border-t border-border">
                 <div class="flex items-center justify-center space-x-2">
                   <ServerIcon class="w-4 h-4 text-success-500" />
-                  <span class="text-sm font-semibold text-gray-700 dark:text-slate-200">{{ diskUsedFormatted }} / {{ diskTotalFormatted }}</span>
+                  <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">{{ diskUsedFormatted }} / {{ diskTotalFormatted }}</span>
                 </div>
               </div>
             </div>
@@ -139,13 +139,13 @@
         </div>
 
         <!-- Network Activity -->
-        <div class="group bg-gradient-to-br from-secondary-50 to-secondary-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-secondary-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group stat-card rounded-2xl shadow-sm border border-border p-6 hover:shadow-md transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-secondary-500 to-secondary-600 rounded-xl shadow-lg">
+              <div class="p-3 bg-secondary-600 rounded-xl">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Network</span>
+              <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">Network</span>
             </div>
             <!-- Network Trend Badge -->
             <div v-if="networkTrendBadge"
@@ -165,38 +165,38 @@
               <div class="text-2xl font-bold text-gray-900 dark:text-white">{{ performanceMetrics?.network?.totalTraffic || '0 B' }}</div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
+              <div class="subcard rounded-lg px-3 py-3">
                 <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowDownIcon class="w-3 h-3 text-info-500" />
-                  <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">RX</span>
+                  <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">RX</span>
                 </div>
-                <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkRxValue }}</div>
+                <div class="text-center text-sm font-bold text-gray-900 dark:text-gray-100">{{ networkRxValue }}</div>
               </div>
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
+              <div class="subcard rounded-lg px-3 py-3">
                 <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowUpIcon class="w-3 h-3 text-success-500" />
-                  <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">TX</span>
+                  <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">TX</span>
                 </div>
-                <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkTxValue }}</div>
+                <div class="text-center text-sm font-bold text-gray-900 dark:text-gray-100">{{ networkTxValue }}</div>
               </div>
             </div>
             <div class="mt-2">
-              <div class="flex justify-between items-center bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
-                <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">Connections</span>
-                <span class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics?.network?.connections || 0 }}</span>
+              <div class="flex justify-between items-center subcard rounded-lg px-3 py-2">
+                <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">Connections</span>
+                <span class="text-sm font-bold text-gray-900 dark:text-gray-100">{{ performanceMetrics?.network?.connections || 0 }}</span>
               </div>
             </div>
           </div>
         </div>
 
         <!-- VPN Status -->
-        <div class="group bg-gradient-to-br from-secondary-50 to-secondary-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-secondary-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group stat-card rounded-2xl shadow-sm border border-border p-6 hover:shadow-md transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-secondary-500 to-secondary-600 rounded-xl shadow-lg">
+              <div class="p-3 bg-secondary-600 rounded-xl">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">VPN Status</span>
+              <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">VPN Status</span>
             </div>
             <div v-if="agentSummary?.connected_peers > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200">
               ACTIVE
@@ -207,17 +207,17 @@
           </div>
           <div>
             <div class="grid grid-cols-2 gap-3">
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Connections</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', agentSummary?.connected_peers || 0) || 'text-gray-900 dark:text-slate-100']">{{ agentSummary?.connected_peers || 0 }}/{{ agentSummary?.total_peers || 0 }}</div>
+              <div class="subcard rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Connections</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', agentSummary?.connected_peers || 0) || 'text-gray-900 dark:text-gray-100']">{{ agentSummary?.connected_peers || 0 }}/{{ agentSummary?.total_peers || 0 }}</div>
               </div>
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Packet Loss</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', vpnAggregated?.avg_packet_loss || 0) || 'text-gray-900 dark:text-slate-100']">{{ vpnAggregated?.formatted?.packet_loss || '0.0%' }}</div>
+              <div class="subcard rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Packet Loss</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', vpnAggregated?.avg_packet_loss || 0) || 'text-gray-900 dark:text-gray-100']">{{ vpnAggregated?.formatted?.packet_loss || '0.0%' }}</div>
               </div>
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
-                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Throughput</div>
-                <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
+              <div class="subcard rounded-lg px-3 py-2 relative">
+                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Throughput</div>
+                <div class="text-sm font-bold text-gray-900 dark:text-gray-100">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
                 <div v-if="vpnThroughputTrend"
                   :class="[
                     'absolute top-1 right-1',
@@ -227,9 +227,9 @@
                   <ArrowDownIcon v-else class="h-4 w-4" />
                 </div>
               </div>
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
-                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Latency</div>
-                <div :class="['text-sm font-bold', getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || 'text-gray-900 dark:text-slate-100']">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</div>
+              <div class="subcard rounded-lg px-3 py-2 relative">
+                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Latency</div>
+                <div :class="['text-sm font-bold', getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || 'text-gray-900 dark:text-gray-100']">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</div>
                 <div v-if="vpnLatencyTrend"
                   :class="[
                     'absolute top-1 right-1',
@@ -240,7 +240,7 @@
                 </div>
               </div>
             </div>
-            <div class="mt-3 bg-white/60 dark:bg-slate-700/80 rounded-lg p-2">
+            <div class="mt-3 subcard rounded-lg p-2">
               <DualMetricChart
                 :throughput-data="vpnThroughputHistory"
                 :latency-data="vpnLatencyHistory"
@@ -258,7 +258,7 @@
       </div>
 
       <!-- Network Interfaces - Only show if available -->
-      <div v-if="metrics?.system?.network?.interfaces?.length > 0" class="bg-white/50 dark:bg-gray-800/50 rounded-2xl p-6 border border-gray-200/50 dark:border-gray-700/30">
+      <div v-if="metrics?.system?.network?.interfaces?.length > 0" class="subcard rounded-2xl p-6 border border-border">
         <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
           <GlobeAltIcon class="w-5 h-5 text-info-600" />
           <span>Network Interfaces</span>
@@ -267,7 +267,7 @@
           <div
             v-for="networkInterface in metrics.system.network.interfaces"
             :key="networkInterface.name"
-            class="flex items-center justify-between p-4 bg-white/80 dark:bg-gray-800/80 rounded-xl border border-gray-200/50 dark:border-gray-700/30 hover:shadow-md transition-all duration-200"
+            class="flex items-center justify-between p-4 card rounded-xl border border-border hover:shadow-md transition-all duration-200"
           >
             <div class="flex items-center space-x-3">
               <div
@@ -296,7 +296,7 @@
       </div>
 
       <!-- VPN Interfaces - Only show if available -->
-      <div v-if="metrics?.system?.vpn?.interfaces?.length > 0" class="bg-gradient-to-br from-secondary-50 to-secondary-50 dark:from-secondary-900/30 dark:to-secondary-900/30 rounded-2xl p-6 border border-secondary-200/50 dark:border-secondary-700/30">
+      <div v-if="metrics?.system?.vpn?.interfaces?.length > 0" class="subcard rounded-2xl p-6 border border-border">
         <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
           <ShieldCheckIcon class="w-5 h-5 text-secondary-600" />
           <span>VPN Interfaces</span>
@@ -305,7 +305,7 @@
           <div
             v-for="vpnInterface in metrics.system.vpn.interfaces"
             :key="vpnInterface.name"
-            class="flex items-center justify-between p-4 bg-white/80 dark:bg-gray-800/80 rounded-xl border border-secondary-200/50 dark:border-secondary-700/30 hover:shadow-md transition-all duration-200"
+            class="flex items-center justify-between p-4 card rounded-xl border border-border hover:shadow-md transition-all duration-200"
           >
             <div class="flex items-center space-x-3">
               <ShieldCheckIcon class="w-5 h-5 text-secondary-500" />
@@ -635,7 +635,7 @@ const connectionStatusClass = computed(() => {
   if (isConnected.value) return 'bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200'
   if (isConnecting.value) return 'bg-warning-100 text-warning-800 dark:bg-warning-800/80 dark:text-warning-200'
   if (connectionError.value) return 'bg-error-100 text-error-800 dark:bg-error-800/80 dark:text-error-200'
-  return 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-slate-300'
+  return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
 })
 
 const statusIndicatorClass = computed(() => {

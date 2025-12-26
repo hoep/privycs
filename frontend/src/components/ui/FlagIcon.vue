@@ -15,7 +15,7 @@
     <!-- Tooltip with ASN/ISP information -->
     <div
       v-if="showTooltip && (countryName || organization || asn)"
-      class="absolute z-50 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-opacity duration-200 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 text-sm bg-gray-900 dark:bg-gray-700 text-white rounded-lg shadow-lg whitespace-nowrap pointer-events-none"
+      class="dropdown absolute z-50 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-opacity duration-200 bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 text-sm text-white rounded-lg whitespace-nowrap pointer-events-none"
     >
       <div class="space-y-1">
         <div v-if="countryName" class="font-semibold">{{ countryName }}</div>

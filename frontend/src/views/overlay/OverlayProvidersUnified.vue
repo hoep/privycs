@@ -81,7 +81,7 @@
         <!-- Tab Navigation -->
         <div class="mt-6">
           <TabGroup @change="handleTabChange">
-            <TabList class="flex space-x-1 rounded-xl bg-gray-100 dark:bg-gray-800 p-1">
+            <TabList class="flex space-x-1 rounded-xl bg-surface-tertiary p-1">
               <Tab v-slot="{ selected }" class="w-full">
                 <button
                   :class="[

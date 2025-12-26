@@ -1,7 +1,7 @@
 <template>
-  <div class="realtime-alerts-panel bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
+  <div class="realtime-alerts-panel card overflow-hidden">
     <!-- Header -->
-    <div class="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-700/50">
+    <div class="flex items-center justify-between p-6 border-b border-border">
       <div class="flex items-center space-x-3">
         <div class="p-3 bg-gradient-to-br from-error-500 to-warning-600 rounded-xl text-white">
           <ExclamationTriangleIcon class="h-6 w-6" />
@@ -27,12 +27,12 @@
           </button>
           <div
             v-if="showAlertMenu"
-            class="absolute right-0 top-8 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10"
+            class="absolute right-0 top-8 w-48 card rounded-lg shadow-lg border border-border z-10"
           >
             <div class="p-2">
               <button
                 @click="clearResolvedAlerts"
-                class="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+                class="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-surface-tertiary rounded"
               >
                 Clear Resolved
               </button>
@@ -49,31 +49,31 @@
     </div>
 
     <!-- Alert Statistics -->
-    <div class="p-6 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-700/30 border-b border-gray-100 dark:border-gray-700/50">
+    <div class="p-6 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-700/30 border-b border-border">
       <div class="grid grid-cols-4 gap-3">
         <!-- Critical Mini Card -->
-        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-error-200 dark:border-error-800/30">
+        <div class="p-3 subcard rounded-lg border border-error-200 dark:border-error-800/30">
           <div class="text-center">
             <div class="text-xs text-error-600 dark:text-error-400 font-medium mb-1">Critical</div>
             <div class="text-xl font-bold text-gray-900 dark:text-white">{{ criticalAlertCount }}</div>
           </div>
         </div>
         <!-- Warning Mini Card -->
-        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-warning-200 dark:border-warning-800/30">
+        <div class="p-3 subcard rounded-lg border border-warning-200 dark:border-warning-800/30">
           <div class="text-center">
             <div class="text-xs text-warning-600 dark:text-warning-400 font-medium mb-1">Warning</div>
             <div class="text-xl font-bold text-gray-900 dark:text-white">{{ warningAlertCount }}</div>
           </div>
         </div>
         <!-- Last Hour Mini Card -->
-        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-info-200 dark:border-info-800/30">
+        <div class="p-3 subcard rounded-lg border border-info-200 dark:border-info-800/30">
           <div class="text-center">
             <div class="text-xs text-info-600 dark:text-info-400 font-medium mb-1">Last Hour</div>
             <div class="text-xl font-bold text-gray-900 dark:text-white">{{ alertStats.lastHour }}</div>
           </div>
         </div>
         <!-- Resolved Mini Card -->
-        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-success-200 dark:border-success-800/30">
+        <div class="p-3 subcard rounded-lg border border-success-200 dark:border-success-800/30">
           <div class="text-center">
             <div class="text-xs text-success-600 dark:text-success-400 font-medium mb-1">Resolved</div>
             <div class="text-xl font-bold text-gray-900 dark:text-white">{{ alertStats.resolved }}</div>
@@ -84,7 +84,7 @@
 
     <!-- Active Alerts -->
     <div class="active-alerts-section p-6">
-      <div v-if="hasActiveAlerts" class="divide-y divide-gray-100 dark:divide-gray-700/50">
+      <div v-if="hasActiveAlerts" class="divide-y divide-border">
         <div
           v-for="alert in activeAlerts"
           :key="alert.id"
@@ -167,7 +167,7 @@
     </div>
 
     <!-- Recent Resolved Alerts -->
-    <div v-if="recentResolvedAlerts.length > 0" class="border-t border-gray-100 dark:border-gray-700/50">
+    <div v-if="recentResolvedAlerts.length > 0" class="border-t border-border">
       <div class="p-6">
         <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">Recently Resolved</h4>
         <div class="space-y-2">

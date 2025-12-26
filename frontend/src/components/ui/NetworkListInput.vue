@@ -26,13 +26,13 @@
           @blur="validateNetwork(index)"
           :class="[
             'flex-1 rounded-md shadow-sm sm:text-sm',
-            'bg-white dark:bg-gray-700',
+            'bg-surface',
             'border',
             errors[index]
               ? 'border-error-300 dark:border-error-600 focus:border-error-500 focus:ring-error-500'
-              : 'border-gray-300 dark:border-gray-600 focus:border-primary-500 focus:ring-primary-500',
-            'text-gray-900 dark:text-white',
-            'placeholder-gray-400 dark:placeholder-gray-500',
+              : 'border-border focus:border-primary-500 focus:ring-primary-500',
+            'text-text',
+            'placeholder-text-tertiary',
             'focus:outline-none focus:ring-1'
           ]"
         />
@@ -60,7 +60,7 @@
     <button
       type="button"
       @click="addNetwork"
-      class="inline-flex items-center gap-2 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+      class="inline-flex items-center gap-2 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm border border-border hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
     >
       <PlusIcon class="h-4 w-4" aria-hidden="true" />
       Add Network

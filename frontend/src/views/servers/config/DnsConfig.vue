@@ -1,11 +1,11 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="card p-6">
     <!-- Header -->
     <div class="mb-6">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">DNS Configuration</h2>
-          <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          <h2 class="text-2xl font-bold text-text">DNS Configuration</h2>
+          <p class="mt-2 text-sm text-text-secondary">
             Configure CoreDNS resolver settings for this site. Changes are automatically synced to the agent.
           </p>
         </div>
@@ -27,7 +27,7 @@
               }"></span>
               {{ config.sync_status === 'synced' ? 'Synced' : config.sync_status === 'pending' ? 'Pending Sync' : 'Sync Failed' }}
             </span>
-            <span class="text-xs text-gray-500 dark:text-gray-400">v{{ config.config_version }}</span>
+            <span class="text-xs text-text-tertiary">v{{ config.config_version }}</span>
           </div>
           <!-- Sync Button -->
           <button
@@ -51,14 +51,14 @@
     <div v-else class="space-y-8">
       <!-- IPv4 Upstream DNS Servers -->
       <div class="bg-gradient-to-br from-info-50 to-primary-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-gray-900/50">
+        <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-surface/50">
           <div class="flex items-center space-x-3">
             <div class="p-2 bg-gradient-to-br from-info-500 to-primary-600 rounded-lg">
               <ServerStackIcon class="h-5 w-5 text-white" />
             </div>
             <div>
-              <h4 class="text-base font-semibold text-gray-900 dark:text-white">IPv4 Upstream DNS Servers</h4>
-              <p class="text-xs text-gray-600 dark:text-gray-400">IPv4 DNS servers to forward queries to (site-specific)</p>
+              <h4 class="text-base font-semibold text-text">IPv4 Upstream DNS Servers</h4>
+              <p class="text-xs text-text-secondary">IPv4 DNS servers to forward queries to (site-specific)</p>
             </div>
           </div>
         </div>
@@ -68,7 +68,7 @@
               v-model="config.upstream_servers[index]"
               type="text"
               placeholder="10.100.10.8"
-              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+              class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
             />
             <button
               @click="removeUpstreamServer(index)"
@@ -89,19 +89,19 @@
 
       <!-- IPv6 Upstream DNS Servers -->
       <div class="bg-gradient-to-br from-secondary-50 to-secondary-50 dark:from-secondary-900/30 dark:to-secondary-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-white/50 dark:bg-gray-900/50">
+        <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-surface/50">
           <div class="flex items-center space-x-3">
             <div class="p-2 bg-gradient-to-br from-secondary-500 to-secondary-600 rounded-lg">
               <ServerStackIcon class="h-5 w-5 text-white" />
             </div>
             <div>
-              <h4 class="text-base font-semibold text-gray-900 dark:text-white">IPv6 Upstream DNS Servers</h4>
-              <p class="text-xs text-gray-600 dark:text-gray-400">IPv6 DNS servers for dual-stack DNS resolution</p>
+              <h4 class="text-base font-semibold text-text">IPv6 Upstream DNS Servers</h4>
+              <p class="text-xs text-text-secondary">IPv6 DNS servers for dual-stack DNS resolution</p>
             </div>
           </div>
         </div>
         <div class="px-6 py-5 space-y-4">
-          <div v-if="config.upstream_servers_ipv6.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic">
+          <div v-if="config.upstream_servers_ipv6.length === 0" class="text-sm text-text-tertiary italic">
             No IPv6 upstream servers configured. Add servers for dual-stack DNS support.
           </div>
           <div v-for="(server, index) in config.upstream_servers_ipv6" :key="'ipv6-' + index" class="flex items-center space-x-3">
@@ -109,7 +109,7 @@
               v-model="config.upstream_servers_ipv6[index]"
               type="text"
               placeholder="2001:4860:4860::8888"
-              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-secondary-500/20 focus:border-secondary-500"
+              class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-secondary-500/20 focus:border-secondary-500"
             />
             <button
               @click="removeUpstreamServerIPv6(index)"
@@ -130,20 +130,20 @@
 
       <!-- Cache Settings -->
       <div class="bg-gradient-to-br from-success-50 to-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-success-200 dark:border-success-800 bg-white/50 dark:bg-gray-900/50">
+        <div class="px-6 py-4 border-b border-success-200 dark:border-success-800 bg-surface/50">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
               <div class="p-2 bg-gradient-to-br from-success-500 to-success-600 rounded-lg">
                 <CircleStackIcon class="h-5 w-5 text-white" />
               </div>
               <div>
-                <h4 class="text-base font-semibold text-gray-900 dark:text-white">DNS Cache</h4>
-                <p class="text-xs text-gray-600 dark:text-gray-400">Cache DNS responses for faster lookups</p>
+                <h4 class="text-base font-semibold text-text">DNS Cache</h4>
+                <p class="text-xs text-text-secondary">Cache DNS responses for faster lookups</p>
               </div>
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.cache_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-success-600"></div>
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer bg-surface-secondary peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-success-600"></div>
             </label>
           </div>
         </div>
@@ -151,27 +151,27 @@
           <div class="grid grid-cols-2 gap-6">
             <!-- Cache TTL -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cache TTL (seconds)</label>
+              <label class="block text-sm font-medium text-text-secondary mb-2">Cache TTL (seconds)</label>
               <div class="relative flex items-center">
                 <input
                   v-model.number="config.cache_ttl_seconds"
                   type="number"
                   min="60"
                   max="86400"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
                   <button
                     type="button"
                     @click="incrementCacheTTL"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
                   >
                     <ChevronUpIcon class="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     @click="decrementCacheTTL"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
                   >
                     <ChevronDownIcon class="h-3 w-3" />
                   </button>
@@ -180,27 +180,27 @@
             </div>
             <!-- Max Cache Size -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Max Cache Size</label>
+              <label class="block text-sm font-medium text-text-secondary mb-2">Max Cache Size</label>
               <div class="relative flex items-center">
                 <input
                   v-model.number="config.cache_max_size"
                   type="number"
                   min="1000"
                   max="100000"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
                   <button
                     type="button"
                     @click="incrementCacheSize"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
                   >
                     <ChevronUpIcon class="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     @click="decrementCacheSize"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
                   >
                     <ChevronDownIcon class="h-3 w-3" />
                   </button>
@@ -213,51 +213,51 @@
 
       <!-- Security Settings -->
       <div class="bg-gradient-to-br from-secondary-50 to-pink-50 dark:from-secondary-900/30 dark:to-pink-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-white/50 dark:bg-gray-900/50">
+        <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-surface/50">
           <div class="flex items-center space-x-3">
             <div class="p-2 bg-gradient-to-br from-secondary-500 to-pink-600 rounded-lg">
               <ShieldCheckIcon class="h-5 w-5 text-white" />
             </div>
             <div>
-              <h4 class="text-base font-semibold text-gray-900 dark:text-white">Security & Validation</h4>
-              <p class="text-xs text-gray-600 dark:text-gray-400">DNSSEC validation and query logging</p>
+              <h4 class="text-base font-semibold text-text">Security & Validation</h4>
+              <p class="text-xs text-text-secondary">DNSSEC validation and query logging</p>
             </div>
           </div>
         </div>
         <div class="px-6 py-5 space-y-4">
-          <div class="flex items-center justify-between p-4 bg-white dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between p-4 bg-surface-primary rounded-lg border border-border">
             <div>
-              <div class="text-sm font-medium text-gray-900 dark:text-white">DNSSEC Validation</div>
-              <div class="text-xs text-gray-500 dark:text-gray-400">Validate DNS responses using DNSSEC</div>
+              <div class="text-sm font-medium text-text">DNSSEC Validation</div>
+              <div class="text-xs text-text-tertiary">Validate DNS responses using DNSSEC</div>
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.dnssec_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-secondary-600"></div>
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer bg-surface-secondary peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-secondary-600"></div>
             </label>
           </div>
-          <div class="flex items-center justify-between p-4 bg-white dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between p-4 bg-surface-primary rounded-lg border border-border">
             <div>
-              <div class="text-sm font-medium text-gray-900 dark:text-white">Query Logging</div>
-              <div class="text-xs text-gray-500 dark:text-gray-400">Log DNS queries (denial and errors)</div>
+              <div class="text-sm font-medium text-text">Query Logging</div>
+              <div class="text-xs text-text-tertiary">Log DNS queries (denial and errors)</div>
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.logging_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-secondary-600"></div>
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer bg-surface-secondary peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-secondary-600"></div>
             </label>
           </div>
         </div>
       </div>
 
       <!-- Advanced Settings -->
-      <div class="bg-gradient-to-br from-gray-50 to-slate-50 dark:from-gray-900/30 dark:to-slate-900/30 border border-gray-200 dark:border-gray-700 rounded-xl overflow-visible">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-white/50 dark:bg-gray-900/50">
+      <div class="bg-gradient-to-br from-gray-50 to-slate-50 dark:from-gray-900/30 dark:to-slate-900/30 border border-border rounded-xl overflow-visible">
+        <div class="px-6 py-4 border-b border-border bg-surface/50">
           <div class="flex items-center space-x-3">
             <div class="p-2 bg-gradient-to-br from-gray-500 to-slate-600 rounded-lg">
               <CogIcon class="h-5 w-5 text-white" />
             </div>
             <div>
-              <h4 class="text-base font-semibold text-gray-900 dark:text-white">Advanced Settings</h4>
-              <p class="text-xs text-gray-600 dark:text-gray-400">Port configuration and bind mode</p>
+              <h4 class="text-base font-semibold text-text">Advanced Settings</h4>
+              <p class="text-xs text-text-secondary">Port configuration and bind mode</p>
             </div>
           </div>
         </div>
@@ -265,27 +265,27 @@
           <div class="grid grid-cols-3 gap-6">
             <!-- CoreDNS Port -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">CoreDNS Port</label>
+              <label class="block text-sm font-medium text-text-secondary mb-2">CoreDNS Port</label>
               <div class="relative flex items-center">
                 <input
                   v-model.number="config.coredns_port"
                   type="number"
                   min="1"
                   max="65535"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
                   <button
                     type="button"
                     @click="incrementPort('coredns_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
                   >
                     <ChevronUpIcon class="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     @click="decrementPort('coredns_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
                   >
                     <ChevronDownIcon class="h-3 w-3" />
                   </button>
@@ -294,27 +294,27 @@
             </div>
             <!-- Prometheus Port -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Prometheus Port</label>
+              <label class="block text-sm font-medium text-text-secondary mb-2">Prometheus Port</label>
               <div class="relative flex items-center">
                 <input
                   v-model.number="config.prometheus_port"
                   type="number"
                   min="1"
                   max="65535"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
                   <button
                     type="button"
                     @click="incrementPort('prometheus_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
                   >
                     <ChevronUpIcon class="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     @click="decrementPort('prometheus_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
                   >
                     <ChevronDownIcon class="h-3 w-3" />
                   </button>
@@ -323,27 +323,27 @@
             </div>
             <!-- Health Port -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Health Port</label>
+              <label class="block text-sm font-medium text-text-secondary mb-2">Health Port</label>
               <div class="relative flex items-center">
                 <input
                   v-model.number="config.health_port"
                   type="number"
                   min="1"
                   max="65535"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-4 pr-10 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
                   <button
                     type="button"
                     @click="incrementPort('health_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-tr-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
                   >
                     <ChevronUpIcon class="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     @click="decrementPort('health_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-br-md transition-colors"
+                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
                   >
                     <ChevronDownIcon class="h-3 w-3" />
                   </button>
@@ -353,15 +353,15 @@
           </div>
           <!-- Bind Mode Dropdown -->
           <div class="mt-4">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bind Mode</label>
+            <label class="block text-sm font-medium text-text-secondary mb-2">Bind Mode</label>
             <Menu as="div" class="relative">
-              <MenuButton class="relative w-full cursor-default rounded-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-600 py-2.5 pl-4 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-gray-500/20 focus:border-gray-500">
+              <MenuButton class="relative w-full cursor-default rounded-lg bg-surface border border-border py-2.5 pl-4 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500">
                 <span class="flex items-center">
-                  <span class="block truncate text-gray-900 dark:text-white">{{ selectedBindModeLabel }}</span>
-                  <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">({{ selectedBindModeDescription }})</span>
+                  <span class="block truncate text-text">{{ selectedBindModeLabel }}</span>
+                  <span class="ml-2 text-xs text-text-tertiary">({{ selectedBindModeDescription }})</span>
                 </span>
                 <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                  <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
                 </span>
               </MenuButton>
               <transition
@@ -372,21 +372,21 @@
                 leave-from-class="transform scale-100 opacity-100"
                 leave-to-class="transform scale-95 opacity-0"
               >
-                <MenuItems class="absolute z-50 mt-1 w-full overflow-auto rounded-lg bg-white dark:bg-gray-800 py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-gray-200 dark:border-gray-700">
+                <MenuItems class="absolute z-50 mt-1 w-full overflow-auto rounded-lg bg-surface py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-border">
                   <MenuItem v-for="option in bindModeOptions" :key="option.value" v-slot="{ active }">
                     <button
                       type="button"
                       @click="config.bind_mode = option.value"
                       :class="[
-                        active ? 'bg-gray-100 dark:bg-gray-700' : '',
-                        config.bind_mode === option.value ? 'bg-gray-50 dark:bg-gray-700/50' : '',
+                        active ? 'bg-surface-secondary' : '',
+                        config.bind_mode === option.value ? 'bg-surface-secondary/50' : '',
                         'w-full text-left px-4 py-2.5 text-sm cursor-pointer'
                       ]"
                     >
                       <div class="flex items-center justify-between">
                         <div>
-                          <span class="font-medium text-gray-900 dark:text-white">{{ option.label }}</span>
-                          <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">({{ option.description }})</span>
+                          <span class="font-medium text-text">{{ option.label }}</span>
+                          <span class="ml-2 text-xs text-text-tertiary">({{ option.description }})</span>
                         </div>
                         <CheckIcon v-if="config.bind_mode === option.value" class="h-4 w-4 text-info-600 dark:text-info-400" />
                       </div>
@@ -400,7 +400,7 @@
       </div>
 
       <!-- Save Button -->
-      <div class="flex justify-end pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div class="flex justify-end pt-4 border-t border-border">
         <button
           @click="saveConfig"
           :disabled="isSaving"

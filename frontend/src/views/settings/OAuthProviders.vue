@@ -1,9 +1,9 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
     <!-- Header -->
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">OAuth Identity Providers</h2>
-      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text">OAuth Identity Providers</h2>
+      <p class="mt-2 text-sm text-text-secondary">
         Configure external OAuth providers for user authentication (Google, Microsoft, GitHub, etc.)
       </p>
     </div>
@@ -23,11 +23,11 @@
       </div>
 
       <!-- Providers List -->
-      <div v-if="providers.length > 0" class="divide-y divide-gray-200 dark:divide-gray-700">
+      <div v-if="providers.length > 0" class="divide-y divide-border">
         <div
           v-for="provider in providers"
           :key="provider.id"
-          class="py-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50 px-2 rounded-lg transition-colors"
+          class="py-4 flex items-center justify-between hover:bg-surface-hover/50 px-2 rounded-lg transition-colors"
         >
           <!-- Left Side: Icon + Info -->
           <div class="flex items-center space-x-4 flex-1 min-w-0">
@@ -115,7 +115,7 @@
             <!-- Provider Info -->
             <div class="flex-1 min-w-0">
               <div class="flex items-center space-x-2">
-                <h3 class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                <h3 class="text-sm font-medium text-text truncate">
                   {{ provider.name }}
                 </h3>
                 <span
@@ -123,13 +123,13 @@
                     'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
                     provider.enabled
                       ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/20'
-                      : 'bg-gray-50 text-gray-600 ring-gray-500/10 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20'
+                      : 'bg-surface-secondary text-text-secondary ring-border/10 dark:bg-surface-secondary dark:text-text-tertiary dark:ring-border/20'
                   ]"
                 >
                   {{ provider.enabled ? 'Enabled' : 'Disabled' }}
                 </span>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 capitalize">
+              <p class="text-xs text-text-tertiary mt-1 capitalize">
                 {{ provider.provider_type }} • Order: {{ provider.display_order }}
               </p>
             </div>
@@ -139,7 +139,7 @@
           <div class="flex items-center space-x-2">
             <button
               @click="editProvider(provider)"
-              class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+              class="inline-flex items-center px-3 py-2 text-sm font-medium text-text-secondary hover:text-text dark:hover:text-text"
               title="Edit provider"
             >
               <PencilIcon class="h-5 w-5" />
@@ -157,9 +157,9 @@
 
       <!-- Empty State -->
       <div v-else class="text-center py-12">
-        <UserGroupIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No OAuth providers</h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <UserGroupIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+        <h3 class="mt-2 text-sm font-semibold text-text">No OAuth providers</h3>
+        <p class="mt-1 text-sm text-text-tertiary">
           Get started by adding your first OAuth provider.
         </p>
         <div class="mt-6">
@@ -187,7 +187,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -201,18 +201,18 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pt-5 pb-4 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
                 <form @submit.prevent="saveProvider">
                   <div>
                     <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                      <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                      <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                         {{ isEditMode ? 'Edit OAuth Provider' : 'Add OAuth Provider' }}
                       </DialogTitle>
 
                       <div class="mt-6 space-y-6">
                         <!-- Provider Type -->
                         <div>
-                          <label for="provider-type" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white mb-2">
+                          <label for="provider-type" class="block text-sm font-medium leading-6 text-text mb-2">
                             Provider Type
                           </label>
                           <Menu as="div" class="relative w-full">
@@ -221,16 +221,16 @@
                               :class="[
                                 'inline-flex w-full justify-between items-center gap-x-1.5 rounded-md px-3 py-2 text-sm font-semibold shadow-sm ring-1 ring-inset',
                                 isEditMode
-                                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-500 ring-gray-300 dark:ring-gray-700 cursor-not-allowed'
-                                  : 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
+                                  ? 'bg-surface-secondary dark:bg-surface text-text-tertiary ring-border dark:ring-border cursor-not-allowed'
+                                  : 'bg-surface dark:bg-surface text-text ring-border dark:ring-border hover:bg-surface-hover dark:hover:bg-surface-hover'
                               ]"
                             >
                               <span class="flex items-center gap-x-2">
                                 <span v-if="providerForm.provider_type" v-html="getProviderIconSVG(providerForm.provider_type)" class="flex-shrink-0"></span>
-                                <GlobeAltIcon v-else class="h-5 w-5 flex-shrink-0 text-gray-400" />
+                                <GlobeAltIcon v-else class="h-5 w-5 flex-shrink-0 text-text-tertiary" />
                                 {{ selectedProviderLabel }}
                               </span>
-                              <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                              <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
                             </MenuButton>
                             <transition
                               enter-active-class="transition ease-out duration-100"
@@ -240,20 +240,20 @@
                               leave-from-class="transform opacity-100 scale-100"
                               leave-to-class="transform opacity-0 scale-95"
                             >
-                              <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                              <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left divide-y divide-border rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
                                 <div class="py-1">
                                   <MenuItem v-for="option in providerOptions" :key="option.value" v-slot="{ active }">
                                     <button
                                       @click="providerForm.provider_type = option.value"
                                       :class="[
-                                        active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                                        active ? 'bg-surface-secondary text-text' : 'text-text-secondary',
                                         'flex items-center px-4 py-2 text-sm w-full text-left'
                                       ]"
                                     >
                                       <span
                                         v-html="getProviderIconSVG(option.value)"
                                         :class="[
-                                          active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400',
+                                          active ? 'text-text' : 'text-text-tertiary',
                                           'mr-3 flex-shrink-0'
                                         ]"
                                       ></span>
@@ -268,7 +268,7 @@
 
                         <!-- Provider Name -->
                         <div>
-                          <label for="provider-name" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                          <label for="provider-name" class="block text-sm font-medium leading-6 text-text">
                             Provider Name
                           </label>
                           <input
@@ -277,14 +277,14 @@
                             type="text"
                             required
                             placeholder="e.g., Company Google SSO"
-                            class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                            class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border dark:placeholder:text-text-tertiary"
                           />
                         </div>
 
                         <!-- OAuth Credentials -->
                         <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                           <div>
-                            <label for="client-id" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                            <label for="client-id" class="block text-sm font-medium leading-6 text-text">
                               Client ID
                             </label>
                             <input
@@ -292,12 +292,12 @@
                               v-model="providerForm.client_id"
                               type="text"
                               required
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
                             />
                           </div>
 
                           <div>
-                            <label for="client-secret" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                            <label for="client-secret" class="block text-sm font-medium leading-6 text-text">
                               Client Secret
                             </label>
                             <div class="mt-2 relative">
@@ -307,15 +307,15 @@
                                 :type="showClientSecret ? 'text' : 'password'"
                                 :required="!isEditMode"
                                 :placeholder="isEditMode ? 'Leave empty to keep current secret' : ''"
-                                class="block w-full rounded-md border-0 py-1.5 pr-10 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                                class="block w-full rounded-md border-0 py-1.5 pr-10 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border dark:placeholder:text-text-tertiary"
                               />
                               <button
                                 type="button"
                                 @click="showClientSecret = !showClientSecret"
                                 class="absolute inset-y-0 right-0 flex items-center pr-3"
                               >
-                                <EyeIcon v-if="!showClientSecret" class="h-4 w-4 text-gray-400" />
-                                <EyeSlashIcon v-else class="h-4 w-4 text-gray-400" />
+                                <EyeIcon v-if="!showClientSecret" class="h-4 w-4 text-text-tertiary" />
+                                <EyeSlashIcon v-else class="h-4 w-4 text-text-tertiary" />
                               </button>
                             </div>
                           </div>
@@ -329,8 +329,8 @@
                           <p class="text-sm text-info-700 dark:text-info-300 mb-3">
                             Configure this redirect URI in your OAuth provider settings:
                           </p>
-                          <div class="bg-white dark:bg-gray-800 rounded border border-info-300 dark:border-info-700 p-2">
-                            <code class="text-sm text-gray-900 dark:text-gray-100 break-all">
+                          <div class="bg-surface rounded border border-info-300 dark:border-info-700 p-2">
+                            <code class="text-sm text-text dark:text-text break-all">
                               {{ isEditMode && providerForm.id
                                 ? `${locationOrigin}/api/v1/oauth/callback/${providerForm.id}`
                                 : `${locationOrigin}/api/v1/oauth/callback/{provider_id}` }}
@@ -344,7 +344,7 @@
                         <!-- OAuth URLs (for custom providers) -->
                         <div v-if="providerForm.provider_type === 'custom'" class="space-y-4">
                           <div>
-                            <label for="auth-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                            <label for="auth-url" class="block text-sm font-medium leading-6 text-text">
                               Authorization URL
                             </label>
                             <input
@@ -353,12 +353,12 @@
                               type="url"
                               required
                               placeholder="https://example.com/oauth/authorize"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border dark:placeholder:text-text-tertiary"
                             />
                           </div>
 
                           <div>
-                            <label for="token-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                            <label for="token-url" class="block text-sm font-medium leading-6 text-text">
                               Token URL
                             </label>
                             <input
@@ -367,12 +367,12 @@
                               type="url"
                               required
                               placeholder="https://example.com/oauth/token"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border dark:placeholder:text-text-tertiary"
                             />
                           </div>
 
                           <div>
-                            <label for="user-info-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                            <label for="user-info-url" class="block text-sm font-medium leading-6 text-text">
                               User Info URL
                             </label>
                             <input
@@ -381,12 +381,12 @@
                               type="url"
                               required
                               placeholder="https://example.com/api/user"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border dark:placeholder:text-text-tertiary"
                             />
                           </div>
 
                           <div>
-                            <label for="scopes" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                            <label for="scopes" class="block text-sm font-medium leading-6 text-text">
                               OAuth Scopes
                             </label>
                             <input
@@ -394,9 +394,9 @@
                               v-model="scopesString"
                               type="text"
                               placeholder="openid email profile"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border dark:placeholder:text-text-tertiary"
                             />
-                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            <p class="mt-1 text-xs text-text-tertiary">
                               Space-separated list of OAuth scopes to request
                             </p>
                           </div>
@@ -405,7 +405,7 @@
                         <!-- UI Configuration -->
                         <div class="space-y-4">
                           <div>
-                            <label for="button-text" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                            <label for="button-text" class="block text-sm font-medium leading-6 text-text">
                               Button Text
                             </label>
                             <input
@@ -413,18 +413,18 @@
                               v-model="providerForm.button_text"
                               type="text"
                               placeholder="Sign in with Provider"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border dark:placeholder:text-text-tertiary"
                             />
                           </div>
 
                           <div class="space-y-4">
                             <div class="flex items-center justify-between">
-                              <h4 class="text-sm font-medium text-gray-900 dark:text-white">Button Appearance</h4>
+                              <h4 class="text-sm font-medium text-text">Button Appearance</h4>
                               <button
                                 v-if="providerForm.provider_type && providerForm.provider_type !== 'custom'"
                                 @click="applyDefaultColors"
                                 type="button"
-                                class="inline-flex items-center px-3 py-1.5 border border-gray-300 dark:border-gray-600 shadow-sm text-xs font-medium rounded-md text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                                class="inline-flex items-center px-3 py-1.5 border border-border dark:border-border shadow-sm text-xs font-medium rounded-md text-text-secondary dark:text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                               >
                                 <svg class="h-4 w-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -435,19 +435,19 @@
 
                             <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                               <div>
-                                <label for="button-color" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                <label for="button-color" class="block text-sm font-medium leading-6 text-text">
                                   Button Color
                                 </label>
                                 <input
                                   id="button-color"
                                   v-model="providerForm.button_color"
                                   type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
                                 />
                               </div>
 
                               <div>
-                                <label for="button-opacity" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                <label for="button-opacity" class="block text-sm font-medium leading-6 text-text">
                                   Button Opacity ({{ providerForm.button_opacity }}%)
                                 </label>
                                 <input
@@ -459,42 +459,42 @@
                                   step="5"
                                   class="mt-2 block w-full h-10 rounded-md"
                                 />
-                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Transparency: 0% = transparent, 100% = opaque</p>
+                                <p class="mt-1 text-xs text-text-tertiary">Transparency: 0% = transparent, 100% = opaque</p>
                               </div>
                             </div>
 
                             <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 mt-4">
                               <div>
-                                <label for="button-text-color" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                <label for="button-text-color" class="block text-sm font-medium leading-6 text-text">
                                   Text Color (Light Mode)
                                 </label>
                                 <input
                                   id="button-text-color"
                                   v-model="providerForm.button_text_color"
                                   type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
                                 />
-                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Text color for light theme</p>
+                                <p class="mt-1 text-xs text-text-tertiary">Text color for light theme</p>
                               </div>
 
                               <div>
-                                <label for="button-text-color-dark" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                <label for="button-text-color-dark" class="block text-sm font-medium leading-6 text-text">
                                   Text Color (Dark Mode)
                                 </label>
                                 <input
                                   id="button-text-color-dark"
                                   v-model="providerForm.button_text_color_dark"
                                   type="color"
-                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
                                 />
-                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Text color for dark theme</p>
+                                <p class="mt-1 text-xs text-text-tertiary">Text color for dark theme</p>
                               </div>
                             </div>
                           </div>
 
                           <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                             <div>
-                              <label for="icon-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                              <label for="icon-url" class="block text-sm font-medium leading-6 text-text">
                                 Icon URL (Light Mode)
                               </label>
                               <input
@@ -502,13 +502,13 @@
                                 v-model="providerForm.icon_url"
                                 type="text"
                                 placeholder="https://example.com/icon-light.svg"
-                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
                               />
-                              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">URL to provider logo (recommended: SVG, 48x48px)</p>
+                              <p class="mt-1 text-xs text-text-tertiary">URL to provider logo (recommended: SVG, 48x48px)</p>
                             </div>
 
                             <div>
-                              <label for="icon-dark-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                              <label for="icon-dark-url" class="block text-sm font-medium leading-6 text-text">
                                 Icon URL (Dark Mode)
                               </label>
                               <input
@@ -516,14 +516,14 @@
                                 v-model="providerForm.icon_dark_url"
                                 type="text"
                                 placeholder="https://example.com/icon-dark.svg"
-                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
                               />
-                              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Different icon for dark mode</p>
+                              <p class="mt-1 text-xs text-text-tertiary">Optional: Different icon for dark mode</p>
                             </div>
                           </div>
 
                           <div>
-                            <label for="display-order" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                            <label for="display-order" class="block text-sm font-medium leading-6 text-text">
                               Display Order
                             </label>
                             <input
@@ -531,23 +531,23 @@
                               v-model.number="providerForm.display_order"
                               type="number"
                               min="0"
-                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-secondary-600 sm:text-sm sm:leading-6 dark:bg-surface dark:text-text dark:ring-border"
                             />
                           </div>
                         </div>
 
                         <!-- Settings -->
                         <fieldset>
-                          <legend class="text-sm font-semibold leading-6 text-gray-900 dark:text-white">Settings</legend>
+                          <legend class="text-sm font-semibold leading-6 text-text">Settings</legend>
                           <div class="mt-4 space-y-4">
                             <div class="flex items-center">
                               <input
                                 id="enabled"
                                 v-model="providerForm.enabled"
                                 type="checkbox"
-                                class="h-4 w-4 rounded border-gray-300 text-secondary-600 focus:ring-secondary-600 dark:border-gray-600 dark:bg-gray-700"
+                                class="h-4 w-4 rounded border-border text-secondary-600 focus:ring-secondary-600 dark:border-border dark:bg-surface"
                               />
-                              <label for="enabled" class="ml-3 text-sm leading-6 text-gray-900 dark:text-white">
+                              <label for="enabled" class="ml-3 text-sm leading-6 text-text">
                                 Enabled
                               </label>
                             </div>
@@ -557,9 +557,9 @@
                                 id="allow-registration"
                                 v-model="providerForm.allow_registration"
                                 type="checkbox"
-                                class="h-4 w-4 rounded border-gray-300 text-secondary-600 focus:ring-secondary-600 dark:border-gray-600 dark:bg-gray-700"
+                                class="h-4 w-4 rounded border-border text-secondary-600 focus:ring-secondary-600 dark:border-border dark:bg-surface"
                               />
-                              <label for="allow-registration" class="ml-3 text-sm leading-6 text-gray-900 dark:text-white">
+                              <label for="allow-registration" class="ml-3 text-sm leading-6 text-text">
                                 Allow new user registration
                               </label>
                             </div>
@@ -569,9 +569,9 @@
                                 id="auto-link"
                                 v-model="providerForm.auto_link_accounts"
                                 type="checkbox"
-                                class="h-4 w-4 rounded border-gray-300 text-secondary-600 focus:ring-secondary-600 dark:border-gray-600 dark:bg-gray-700"
+                                class="h-4 w-4 rounded border-border text-secondary-600 focus:ring-secondary-600 dark:border-border dark:bg-surface"
                               />
-                              <label for="auto-link" class="ml-3 text-sm leading-6 text-gray-900 dark:text-white">
+                              <label for="auto-link" class="ml-3 text-sm leading-6 text-text">
                                 Auto-link accounts with same email
                               </label>
                             </div>
@@ -581,9 +581,9 @@
                                 id="pkce-enabled"
                                 v-model="providerForm.pkce_enabled"
                                 type="checkbox"
-                                class="h-4 w-4 rounded border-gray-300 text-secondary-600 focus:ring-secondary-600 dark:border-gray-600 dark:bg-gray-700"
+                                class="h-4 w-4 rounded border-border text-secondary-600 focus:ring-secondary-600 dark:border-border dark:bg-surface"
                               />
-                              <label for="pkce-enabled" class="ml-3 text-sm leading-6 text-gray-900 dark:text-white">
+                              <label for="pkce-enabled" class="ml-3 text-sm leading-6 text-text">
                                 Use PKCE for enhanced security
                               </label>
                             </div>
@@ -606,7 +606,7 @@
                     <button
                       type="button"
                       @click="closeModal"
-                      class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:col-start-1 sm:mt-0 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:hover:bg-gray-600"
+                      class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0 dark:bg-surface dark:text-text dark:ring-border dark:hover:bg-surface-hover"
                     >
                       Cancel
                     </button>
@@ -631,7 +631,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -645,17 +645,17 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pt-5 pb-4 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="sm:flex sm:items-start">
                   <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 sm:mx-0 sm:h-10 sm:w-10 dark:bg-error-900/20">
                     <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
                       Delete OAuth Provider
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                      <p class="text-sm text-text-tertiary">
                         Are you sure you want to delete "{{ providerToDelete?.name }}"? This action cannot be undone and may affect users who rely on this provider for authentication.
                       </p>
                     </div>
@@ -674,7 +674,7 @@
                   <button
                     type="button"
                     @click="showDeleteModal = false"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:hover:bg-gray-600"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:mt-0 sm:w-auto dark:bg-surface dark:text-text dark:ring-border dark:hover:bg-surface-hover"
                   >
                     Cancel
                   </button>

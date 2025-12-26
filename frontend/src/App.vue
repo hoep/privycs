@@ -22,19 +22,36 @@ import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
 import DialogContainer from '@/components/ui/DialogContainer.vue'
-import { useTheme } from '@/composables/useTheme'
 import { useInactivityDetector } from '@/composables/useInactivityDetector'
 import { useWebSocket } from '@/composables/useWebSocket'
+import { useChartTheme } from '@/composables/useChartTheme'
+import { useUITheme } from '@/composables/useUITheme'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
-const { initializeTheme } = useTheme()
 const authStore = useAuthStore()
-const { connect, disconnect } = useWebSocket()
+const { connect, disconnect, on } = useWebSocket()
+const { syncFromServer: syncChartThemeFromServer } = useChartTheme()
+const { syncFromServer: syncUIThemeFromServer, applyUIColors, updateDocumentClass } = useUITheme()
 
-// Initialize theme, inactivity detector, and WebSocket on app mount
+// Global OpenVPN event handlers (registered here so they work even when LiveActivityCard is not mounted)
+// These handlers just log the events - the actual activity tracking happens in LiveActivityCard
+const registerGlobalOpenVPNHandlers = () => {
+  // These handlers ensure events are always processed, preventing "No handlers registered" warnings
+  on('openvpn_client_connected', (data) => {
+    console.log('[App] Global handler: OpenVPN client connected:', data.client_name || data.common_name)
+  })
+  on('openvpn_client_disconnected', (data) => {
+    console.log('[App] Global handler: OpenVPN client disconnected:', data.client_name)
+  })
+}
+
+// Initialize UI theme, inactivity detector, and WebSocket on app mount
 onMounted(() => {
-  initializeTheme()
+  // Initialize UI theme (applies CSS variables and document class)
+  // Note: useUITheme.js is the single source of truth for dark/light mode
+  updateDocumentClass()
+  applyUIColors()
 
   // Initialize inactivity detector if user is authenticated
   if (authStore.isAuthenticated) {
@@ -44,6 +61,10 @@ onMounted(() => {
   // Initialize persistent WebSocket connection for entire app
   if (authStore.isAuthenticated) {
     connect()
+    registerGlobalOpenVPNHandlers()
+    // Sync themes from server
+    syncChartThemeFromServer()
+    syncUIThemeFromServer()
   }
 })
 
@@ -60,6 +81,10 @@ watch(
       // User logged in, start monitoring and WebSocket
       useInactivityDetector()
       connect()
+      registerGlobalOpenVPNHandlers()
+      // Sync themes from server
+      syncChartThemeFromServer()
+      syncUIThemeFromServer()
     } else {
       // User logged out, disconnect WebSocket
       disconnect()

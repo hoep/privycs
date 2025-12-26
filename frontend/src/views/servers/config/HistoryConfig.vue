@@ -1,8 +1,8 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="card p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">Configuration Drift History</h2>
-      <p class="text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text mb-2">Configuration Drift History</h2>
+      <p class="text-text-secondary">
         Complete audit trail of all configuration drifts including resolved items
       </p>
     </div>
@@ -15,8 +15,8 @@
 
     <!-- No History State -->
     <div v-else-if="driftHistory.length === 0" class="text-center py-12">
-      <ClockIcon class="mx-auto h-16 w-16 text-gray-400" />
-      <h3 class="mt-4 text-xl font-medium text-gray-900 dark:text-white">No Drift History</h3>
+      <ClockIcon class="mx-auto h-16 w-16 text-text-tertiary" />
+      <h3 class="mt-4 text-xl font-medium text-text">No Drift History</h3>
       <p class="mt-2 text-text-secondary">
         No configuration drifts have been detected yet
       </p>
@@ -53,20 +53,20 @@
               v-model="showResolved"
               class="rounded border-gray-300 text-info-600 focus:ring-info-500"
             />
-            <span class="text-sm text-gray-700 dark:text-gray-300">Show Resolved</span>
+            <span class="text-sm text-text-secondary">Show Resolved</span>
           </label>
           <label class="flex items-center space-x-2">
             <input
               type="checkbox"
               v-model="showActive"
-              class="rounded border-gray-300 text-info-600 focus:ring-info-500"
+              class="rounded border-border text-info-600 focus:ring-info-500"
             />
-            <span class="text-sm text-gray-700 dark:text-gray-300">Show Active</span>
+            <span class="text-sm text-text-secondary">Show Active</span>
           </label>
         </div>
         <button
           @click="refreshHistory"
-          class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+          class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover transition-colors"
         >
           <ArrowPathIcon class="h-5 w-5 mr-2" />
           Refresh
@@ -74,41 +74,41 @@
       </div>
 
       <!-- History Table -->
-      <div class="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-          <thead class="bg-gray-50 dark:bg-gray-900">
+      <div class="overflow-x-auto border border-border rounded-lg">
+        <table class="min-w-full divide-y divide-border">
+          <thead class="bg-surface-secondary">
             <tr>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Status
               </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Type
               </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Resource
               </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Path
               </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Detected
               </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Resolved
               </th>
-              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Resolution
               </th>
-              <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+              <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+          <tbody class="bg-surface-primary divide-y divide-border">
             <tr
               v-for="drift in filteredDriftHistory"
               :key="drift.id"
-              class="hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors"
+              class="hover:bg-surface-hover transition-colors"
             >
               <!-- Status Badge -->
               <td class="px-4 py-3 whitespace-nowrap">
@@ -139,31 +139,31 @@
               </td>
 
               <!-- Resource Type -->
-              <td class="px-4 py-3 text-sm text-gray-900 dark:text-white whitespace-nowrap">
+              <td class="px-4 py-3 text-sm text-text whitespace-nowrap">
                 {{ drift.resource_type }}
               </td>
 
               <!-- Resource Path -->
-              <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 max-w-xs truncate">
+              <td class="px-4 py-3 text-sm text-text-secondary max-w-xs truncate">
                 {{ drift.resource_path }}
               </td>
 
               <!-- Detected At -->
-              <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+              <td class="px-4 py-3 text-sm text-text-secondary whitespace-nowrap">
                 {{ formatDate(drift.detected_at) }}
               </td>
 
               <!-- Resolved At -->
-              <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+              <td class="px-4 py-3 text-sm text-text-secondary whitespace-nowrap">
                 {{ drift.resolved_at ? formatDate(drift.resolved_at) : '-' }}
               </td>
 
               <!-- Resolution -->
-              <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+              <td class="px-4 py-3 text-sm text-text-secondary whitespace-nowrap">
                 <span v-if="drift.resolution" :class="getResolutionClass(drift.resolution)">
                   {{ formatResolution(drift.resolution) }}
                 </span>
-                <span v-else class="text-gray-400 dark:text-gray-500">-</span>
+                <span v-else class="text-text-tertiary">-</span>
               </td>
 
               <!-- Actions -->
@@ -183,14 +183,14 @@
 
     <!-- Drift Details Modal -->
     <div v-if="selectedDrift" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" @click.self="selectedDrift = null">
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+      <div class="bg-surface rounded-xl shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <div class="p-6">
           <!-- Modal Header -->
           <div class="flex items-center justify-between mb-6">
-            <h3 class="text-xl font-bold text-gray-900 dark:text-white">Drift Details</h3>
+            <h3 class="text-xl font-bold text-text">Drift Details</h3>
             <button
               @click="selectedDrift = null"
-              class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
+              class="text-text-tertiary hover:text-text-secondary"
             >
               <XMarkIcon class="h-6 w-6" />
             </button>
@@ -199,7 +199,7 @@
           <!-- Drift Metadata -->
           <div class="grid grid-cols-2 gap-4 mb-6">
             <div>
-              <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Status</div>
+              <div class="text-sm font-medium text-text-tertiary mb-1">Status</div>
               <span
                 :class="[
                   'inline-flex items-center px-2.5 py-1 rounded text-sm font-semibold',
@@ -212,7 +212,7 @@
               </span>
             </div>
             <div>
-              <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Drift Type</div>
+              <div class="text-sm font-medium text-text-tertiary mb-1">Drift Type</div>
               <span
                 :class="[
                   'inline-flex items-center px-2.5 py-1 rounded text-sm font-semibold',
@@ -225,24 +225,24 @@
               </span>
             </div>
             <div>
-              <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Resource Type</div>
-              <div class="text-sm text-gray-900 dark:text-white">{{ selectedDrift.resource_type }}</div>
+              <div class="text-sm font-medium text-text-tertiary mb-1">Resource Type</div>
+              <div class="text-sm text-text">{{ selectedDrift.resource_type }}</div>
             </div>
             <div>
-              <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Resource Path</div>
-              <div class="text-sm text-gray-900 dark:text-white">{{ selectedDrift.resource_path }}</div>
+              <div class="text-sm font-medium text-text-tertiary mb-1">Resource Path</div>
+              <div class="text-sm text-text">{{ selectedDrift.resource_path }}</div>
             </div>
             <div>
-              <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Detected At</div>
-              <div class="text-sm text-gray-900 dark:text-white">{{ formatDate(selectedDrift.detected_at) }}</div>
+              <div class="text-sm font-medium text-text-tertiary mb-1">Detected At</div>
+              <div class="text-sm text-text">{{ formatDate(selectedDrift.detected_at) }}</div>
             </div>
             <div>
-              <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Resolved At</div>
-              <div class="text-sm text-gray-900 dark:text-white">{{ selectedDrift.resolved_at ? formatDate(selectedDrift.resolved_at) : '-' }}</div>
+              <div class="text-sm font-medium text-text-tertiary mb-1">Resolved At</div>
+              <div class="text-sm text-text">{{ selectedDrift.resolved_at ? formatDate(selectedDrift.resolved_at) : '-' }}</div>
             </div>
             <div v-if="selectedDrift.resolution" class="col-span-2">
-              <div class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Resolution</div>
-              <div class="text-sm text-gray-900 dark:text-white">{{ formatResolution(selectedDrift.resolution) }}</div>
+              <div class="text-sm font-medium text-text-tertiary mb-1">Resolution</div>
+              <div class="text-sm text-text">{{ formatResolution(selectedDrift.resolution) }}</div>
             </div>
           </div>
 
@@ -250,20 +250,20 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Expected Value -->
             <div>
-              <div class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase mb-2">Expected Value</div>
-              <div v-if="selectedDrift.expected_value === null" class="text-sm text-gray-500 dark:text-gray-400 italic p-4 bg-gray-50 dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700">
+              <div class="text-sm font-semibold text-text-secondary uppercase mb-2">Expected Value</div>
+              <div v-if="selectedDrift.expected_value === null" class="text-sm text-text-tertiary italic p-4 bg-surface-secondary rounded border border-border">
                 (none - rule should not exist)
               </div>
-              <pre v-else class="text-xs p-4 bg-gray-50 dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700 overflow-x-auto">{{ formatJSON(selectedDrift.expected_value) }}</pre>
+              <pre v-else class="text-xs p-4 bg-surface-secondary rounded border border-border overflow-x-auto">{{ formatJSON(selectedDrift.expected_value) }}</pre>
             </div>
 
             <!-- Actual Value -->
             <div>
-              <div class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase mb-2">Actual Value</div>
-              <div v-if="selectedDrift.actual_value === null" class="text-sm text-gray-500 dark:text-gray-400 italic p-4 bg-gray-50 dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700">
+              <div class="text-sm font-semibold text-text-secondary uppercase mb-2">Actual Value</div>
+              <div v-if="selectedDrift.actual_value === null" class="text-sm text-text-tertiary italic p-4 bg-surface-secondary rounded border border-border">
                 (none - rule does not exist)
               </div>
-              <pre v-else class="text-xs p-4 bg-gray-50 dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700 overflow-x-auto">{{ formatJSON(selectedDrift.actual_value) }}</pre>
+              <pre v-else class="text-xs p-4 bg-surface-secondary rounded border border-border overflow-x-auto">{{ formatJSON(selectedDrift.actual_value) }}</pre>
             </div>
           </div>
         </div>
@@ -373,10 +373,10 @@ const getResolutionClass = (resolution: string): string => {
     'auto_resolved': 'text-secondary-600 dark:text-secondary-400',
     'reverted': 'text-primary-600 dark:text-primary-400',
     'accepted_update_desired': 'text-success-600 dark:text-success-400',
-    'ignored': 'text-gray-600 dark:text-gray-400',
+    'ignored': 'text-text-tertiary',
     'manual': 'text-primary-600 dark:text-primary-400'
   }
-  return classMap[resolution] || 'text-gray-600 dark:text-gray-400'
+  return classMap[resolution] || 'text-text-tertiary'
 }
 
 // Load drift history on mount

@@ -1,10 +1,10 @@
 <template>
   <div class="space-y-6">
     <!-- Overlay Network Settings -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <div class="mb-6">
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Overlay Network Configuration</h2>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        <h2 class="text-2xl font-bold text-text">Overlay Network Configuration</h2>
+        <p class="mt-2 text-sm text-text-secondary">
           Configure the internal veth subnet used for VPN exit namespace communication
         </p>
       </div>
@@ -27,7 +27,7 @@
       <div class="space-y-6">
         <!-- Veth Base Subnet -->
         <div>
-          <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">Veth Base Subnet</label>
+          <label class="block text-sm font-medium text-text mb-2">Veth Base Subnet</label>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <div class="relative">
@@ -38,10 +38,10 @@
                   type="text"
                   v-model="config.overlay_veth_base_subnet"
                   placeholder="10.200.0.0/16"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-10 pr-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                  class="w-full rounded-lg border border-border pl-10 pr-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
                 />
               </div>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</p>
+              <p class="mt-1 text-xs text-text-tertiary">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</p>
             </div>
             <div>
               <div class="relative">
@@ -54,25 +54,25 @@
                   min="24"
                   max="32"
                   placeholder="30"
-                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-10 pr-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                  class="w-full rounded-lg border border-border pl-10 pr-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
                 />
               </div>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</p>
+              <p class="mt-1 text-xs text-text-tertiary">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</p>
             </div>
           </div>
         </div>
 
         <!-- Calculated Values -->
-        <div class="p-4 rounded-lg bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700">
-          <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">Calculated Values</h4>
+        <div class="p-4 rounded-lg bg-surface-secondary border border-border">
+          <h4 class="text-sm font-medium text-text mb-3">Calculated Values</h4>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="flex items-center space-x-2">
-              <span class="text-sm text-gray-500 dark:text-gray-400">Available Subnets:</span>
-              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ calculatedSubnets }}</span>
+              <span class="text-sm text-text-tertiary">Available Subnets:</span>
+              <span class="text-sm font-medium text-text">{{ calculatedSubnets }}</span>
             </div>
             <div class="flex items-center space-x-2">
-              <span class="text-sm text-gray-500 dark:text-gray-400">Example Veth IPs:</span>
-              <span class="text-sm font-medium text-gray-900 dark:text-white font-mono">{{ exampleVethIPs }}</span>
+              <span class="text-sm text-text-tertiary">Example Veth IPs:</span>
+              <span class="text-sm font-medium text-text font-mono">{{ exampleVethIPs }}</span>
             </div>
           </div>
         </div>
@@ -91,11 +91,11 @@
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex items-center space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+        <div class="flex items-center space-x-3 pt-4 border-t border-border">
           <button
             @click="resetConfig"
             :disabled="isLoading"
-            class="inline-flex items-center px-4 py-2.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="inline-flex items-center px-4 py-2.5 bg-surface-secondary hover:bg-surface-hover text-text-secondary text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <ArrowPathIcon class="h-4 w-4 mr-2" />
             Reset to Defaults

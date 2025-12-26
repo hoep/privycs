@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="card border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -29,7 +29,7 @@
             <button
               @click="refreshAllData"
               :disabled="isRefreshing"
-              class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-surface-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               :title="isRefreshing ? 'Refreshing...' : 'Refresh all data'"
             >
               <svg
@@ -54,7 +54,7 @@
           :key="stat.name"
           @click="handleStatCardClick(stat, index)"
           :class="[
-            'group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 relative',
+            'group stat-card p-6 hover:shadow-md transition-all relative',
             (index === 0 || stat.name === 'VPN Status') ? 'cursor-pointer' : '',
             stat.name === 'VPN Status' ? 'overflow-visible z-10' : ''
           ]"
@@ -65,10 +65,10 @@
               <div
                 :class="[
                   'p-3 rounded-xl transition-all duration-300 group-hover:scale-110',
-                  index === 0 ? 'bg-gradient-to-br from-info-500 to-info-600 text-white' :
-                  index === 1 ? 'bg-gradient-to-br from-success-500 to-success-600 text-white' :
-                  index === 2 ? 'bg-gradient-to-br from-warning-500 to-warning-600 text-white' :
-                  index === 3 ? 'bg-gradient-to-br from-secondary-500 to-secondary-600 text-white' :
+                  index === 0 ? 'bg-info-600 text-white' :
+                  index === 1 ? 'bg-success-600 text-white' :
+                  index === 2 ? 'bg-warning-600 text-white' :
+                  index === 3 ? 'bg-secondary-600 text-white' :
                   'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
                 ]"
               >
@@ -117,7 +117,7 @@
               <!-- Healthy/Degraded Breakdown -->
               <div v-if="recentServers.length > 0" class="grid grid-cols-2 gap-3">
                 <!-- Healthy -->
-                <div class="flex items-center space-x-2 p-2 bg-success-50 dark:bg-success-900/20 rounded-lg">
+                <div class="flex items-center space-x-2 p-2 subcard rounded-lg bg-success-50 dark:bg-success-900/20">
                   <div class="w-2 h-2 bg-success-500 rounded-full"></div>
                   <div class="flex-1 min-w-0">
                     <p class="text-xs font-medium text-success-700 dark:text-success-300">Healthy</p>
@@ -125,7 +125,7 @@
                   </div>
                 </div>
                 <!-- Degraded -->
-                <div class="flex items-center space-x-2 p-2 bg-warning-50 dark:bg-warning-900/20 rounded-lg">
+                <div class="flex items-center space-x-2 p-2 subcard rounded-lg bg-warning-50 dark:bg-warning-900/20">
                   <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
                   <div class="flex-1 min-w-0">
                     <p class="text-xs font-medium text-warning-700 dark:text-warning-300">Degraded</p>
@@ -134,7 +134,7 @@
                 </div>
               </div>
               <!-- Key Metrics Row -->
-              <div v-if="healthRankingData.length > 0" class="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+              <div v-if="healthRankingData.length > 0" class="flex items-center justify-between pt-2 border-t border-border">
                 <div class="flex items-center space-x-1" title="Avg Latency">
                   <BoltIcon class="h-4 w-4 text-success-500" />
                   <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
@@ -205,7 +205,7 @@
             <!-- Split Data (RX/TX) -->
             <div v-else-if="stat.splitData" class="grid grid-cols-2 gap-3">
               <!-- RX (Down) - Mini Card -->
-              <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg">
+              <div class="p-3 subcard rounded-lg">
                 <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowDownIcon class="w-3.5 h-3.5 text-info-500" />
                   <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">RX</span>
@@ -215,7 +215,7 @@
                 </p>
               </div>
               <!-- TX (Up) - Mini Card -->
-              <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg">
+              <div class="p-3 subcard rounded-lg">
                 <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowUpIcon class="w-3.5 h-3.5 text-success-500" />
                   <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">TX</span>
@@ -239,7 +239,7 @@
               <!-- WireGuard/OpenVPN Mini Cards directly under VPN Endpoints -->
               <div v-if="stat.vpnBreakdown && stat.vpnBreakdown.total > 0" class="grid grid-cols-2 gap-2">
                 <!-- WireGuard -->
-                <div class="flex items-center space-x-2 p-1.5 bg-error-50 dark:bg-error-900/20 rounded-lg">
+                <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-error-50 dark:bg-error-900/20">
                   <div class="w-2 h-2 bg-error-500 rounded-full"></div>
                   <div class="flex-1 min-w-0">
                     <p class="text-xs font-medium text-error-700 dark:text-error-300">WireGuard</p>
@@ -248,7 +248,7 @@
                 </div>
 
                 <!-- OpenVPN -->
-                <div class="flex items-center space-x-2 p-1.5 bg-warning-50 dark:bg-warning-900/20 rounded-lg">
+                <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-warning-50 dark:bg-warning-900/20">
                   <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
                   <div class="flex-1 min-w-0">
                     <p class="text-xs font-medium text-warning-700 dark:text-warning-300">OpenVPN</p>
@@ -286,7 +286,7 @@
               </div>
 
               <!-- OpenVPN Stats Row: Clients | Exit Points (WARNING) -->
-              <div class="flex items-center justify-between py-0.5 border-t border-gray-200 dark:border-gray-700 pt-1.5">
+              <div class="flex items-center justify-between py-0.5 border-t border-border pt-1.5">
                 <!-- OpenVPN Clients -->
                 <div
                   class="flex items-center space-x-1.5 cursor-pointer hover:bg-warning-50 dark:hover:bg-warning-900/20 rounded-lg px-1.5 py-0.5 transition-colors"
@@ -325,7 +325,7 @@
               <div
                 v-for="provider in stat.latencyProviders"
                 :key="provider.name"
-                class="flex flex-col items-center p-2 bg-gray-50/80 dark:bg-gray-700/50 rounded-lg"
+                class="flex flex-col items-center p-2 subcard rounded-lg"
               >
                 <!-- Provider Icon -->
                 <div class="w-5 h-5 mb-1">
@@ -361,7 +361,7 @@
 
           <!-- Progress bar at bottom spanning full width (skip VPN Status card and Sites card) -->
           <div v-if="stat.progress !== undefined && stat.name !== 'VPN Status' && index !== 0">
-            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+            <div class="w-full bg-surface-tertiary rounded-full h-2">
               <div
                 :class="[
                   'h-2 rounded-full transition-all duration-700',
@@ -395,12 +395,11 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <router-link
             to="/sites/add"
-            class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
+            class="group stat-card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
           >
-            <div class="absolute inset-0 bg-gradient-to-br from-info-600/10 to-info-700/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
             <div class="relative">
               <div class="flex items-center space-x-4">
-                <div class="p-3 bg-gradient-to-br from-info-500 to-info-600 rounded-xl text-white group-hover:scale-110 transition-transform duration-300">
+                <div class="p-3 bg-info-600 rounded-xl text-white">
                   <PlusIcon class="h-6 w-6" />
                 </div>
                 <div>
@@ -413,12 +412,11 @@
 
           <router-link
             to="/users"
-            class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
+            class="group stat-card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
           >
-            <div class="absolute inset-0 bg-gradient-to-br from-success-600/10 to-success-700/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
             <div class="relative">
               <div class="flex items-center space-x-4">
-                <div class="p-3 bg-gradient-to-br from-success-500 to-success-600 rounded-xl text-white group-hover:scale-110 transition-transform duration-300">
+                <div class="p-3 bg-success-600 rounded-xl text-white">
                   <UserPlusIcon class="h-6 w-6" />
                 </div>
                 <div>
@@ -431,12 +429,11 @@
 
           <router-link
             :to="{ path: '/security', query: { tab: 'audit' } }"
-            class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
+            class="group stat-card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
           >
-            <div class="absolute inset-0 bg-gradient-to-br from-warning-600/10 to-warning-700/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
             <div class="relative">
               <div class="flex items-center space-x-4">
-                <div class="p-3 bg-gradient-to-br from-warning-500 to-warning-600 rounded-xl text-white group-hover:scale-110 transition-transform duration-300">
+                <div class="p-3 bg-warning-600 rounded-xl text-white">
                   <ShieldCheckIcon class="h-6 w-6" />
                 </div>
                 <div>

@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-gray-900 dark:bg-opacity-80 transition-opacity" />
+        <div class="fixed inset-0 bg-black/80 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,12 +24,12 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
+            <DialogPanel class="modal px-4 pb-4 pt-5 sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
               <!-- Close Button -->
               <div class="absolute right-0 top-0 pr-4 pt-4">
                 <button
                   type="button"
-                  class="rounded-md bg-white dark:bg-gray-800 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
+                  class="rounded-md bg-surface text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
                   @click="handleClose"
                 >
                   <span class="sr-only">Close</span>
@@ -69,17 +69,17 @@
                       </template>
                       <template v-else-if="step === index + 1">
                         <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700" />
+                          <div class="h-0.5 w-full bg-border" />
                         </div>
-                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-white dark:bg-gray-800">
+                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-surface">
                           <span class="text-primary-600 font-medium text-sm">{{ index + 1 }}</span>
                         </div>
                       </template>
                       <template v-else>
                         <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700" />
+                          <div class="h-0.5 w-full bg-border" />
                         </div>
-                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800">
+                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-surface">
                           <span class="text-gray-500 dark:text-gray-400 text-sm">{{ index + 1 }}</span>
                         </div>
                       </template>
@@ -94,7 +94,7 @@
               <!-- Step 1: File Upload -->
               <div v-if="step === 1" class="mt-8">
                 <div
-                  class="relative rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 p-6 hover:border-primary-400 dark:hover:border-primary-500 transition-colors"
+                  class="relative rounded-lg border-2 border-dashed border-border p-6 hover:border-primary-400 dark:hover:border-primary-500 transition-colors"
                   :class="{ 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20': isDragging }"
                   @drop.prevent="handleDrop"
                   @dragover.prevent="isDragging = true"
@@ -319,7 +319,7 @@
                       type="text"
                       v-model="form.providerName"
                       placeholder="e.g., Mullvad Vienna"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
@@ -331,7 +331,7 @@
                       type="text"
                       v-model="form.description"
                       placeholder="Optional description"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
@@ -344,7 +344,7 @@
                       v-model="form.countryCode"
                       maxlength="2"
                       placeholder="DE, US, AT..."
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700 uppercase"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
                     />
                   </div>
 
@@ -356,7 +356,7 @@
                       type="text"
                       v-model="form.city"
                       placeholder="Vienna, Frankfurt..."
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
@@ -366,7 +366,7 @@
                     </label>
                     <select
                       v-model="form.agentId"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     >
                       <option value="">Select agent...</option>
                       <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
@@ -418,7 +418,7 @@
                   v-if="step > 1"
                   type="button"
                   @click="step--"
-                  class="inline-flex items-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                  class="inline-flex items-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary"
                 >
                   <ArrowLeftIcon class="h-4 w-4 mr-1" />
                   Back
@@ -430,7 +430,7 @@
                     type="button"
                     :disabled="importing"
                     @click="handleClose"
-                    class="inline-flex justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50"
+                    class="inline-flex justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary disabled:opacity-50"
                   >
                     Cancel
                   </button>

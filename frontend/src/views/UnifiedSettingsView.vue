@@ -78,10 +78,10 @@
           <div class="space-y-6">
 
             <!-- General System Settings -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="card p-6">
               <div class="mb-6">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">General Settings</h2>
-                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Configure basic system settings and preferences from privycs.json configuration file.</p>
+                <h2 class="text-2xl font-bold text-text">General Settings</h2>
+                <p class="mt-2 text-sm text-text-secondary">Configure basic system settings and preferences from privycs.json configuration file.</p>
               </div>
 
               <form @submit.prevent="saveSystemSettings" class="space-y-6">
@@ -162,10 +162,10 @@
             </div>
 
             <!-- Database Configuration -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="card p-6">
               <div class="mb-6">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Database Configuration</h2>
-                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Configure PostgreSQL database connection settings.</p>
+                <h2 class="text-2xl font-bold text-text">Database Configuration</h2>
+                <p class="mt-2 text-sm text-text-secondary">Configure PostgreSQL database connection settings.</p>
               </div>
 
               <form @submit.prevent="saveDatabaseSettings" class="space-y-6">
@@ -297,10 +297,10 @@
             </div>
 
             <!-- Network Configuration -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="card p-6">
               <div class="mb-6">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Network Configuration</h2>
-                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Configure network ports, hosts, and API endpoints.</p>
+                <h2 class="text-2xl font-bold text-text">Network Configuration</h2>
+                <p class="mt-2 text-sm text-text-secondary">Configure network ports, hosts, and API endpoints.</p>
               </div>
 
               <form @submit.prevent="saveNetworkSettings" class="space-y-6">
@@ -415,10 +415,10 @@
           <div class="space-y-12">
 
             <!-- OAuth Providers List -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="card p-6">
               <div class="mb-6">
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">OAuth Providers</h2>
-                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Manage OAuth authentication providers for user login. Configure external services like Google, GitHub, or custom OAuth providers.</p>
+                <h2 class="text-2xl font-bold text-text">OAuth Providers</h2>
+                <p class="mt-2 text-sm text-text-secondary">Manage OAuth authentication providers for user login. Configure external services like Google, GitHub, or custom OAuth providers.</p>
               </div>
 
               <div class="space-y-6">
@@ -799,10 +799,10 @@
           </div>
 
           <!-- Notification preferences -->
-          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <div class="card p-6">
             <div class="mb-6">
-              <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Notification Settings</h2>
-              <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Configure how and when you receive notifications.</p>
+              <h2 class="text-2xl font-bold text-text">Notification Settings</h2>
+              <p class="mt-2 text-sm text-text-secondary">Configure how and when you receive notifications.</p>
             </div>
 
             <div class="space-y-6">
@@ -1102,8 +1102,8 @@
               <p class="text-sm text-info-700 dark:text-info-300 mb-3">
                 Configure this redirect URI in your OAuth provider settings:
               </p>
-              <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-2">
-                <code class="text-sm text-gray-900 dark:text-gray-100 break-all">
+              <div class="bg-surface rounded border border-blue-300 dark:border-blue-700 p-2">
+                <code class="text-sm text-text break-all">
                   {{ window.location.origin }}/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
                 </code>
               </div>

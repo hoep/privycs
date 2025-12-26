@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
     <!-- Breadcrumb Navigation -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-white dark:bg-gray-900 border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-4">
         <nav class="flex items-center space-x-2 text-sm">
           <router-link
@@ -17,7 +17,7 @@
     </div>
 
     <!-- Server Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-white dark:bg-gray-900 border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -50,25 +50,25 @@
 
         <!-- Quick Stats Bar -->
         <div v-if="!loading" class="grid grid-cols-4 gap-4 mt-6">
-          <div class="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4">
+          <div class="bg-surface-secondary rounded-lg p-4">
             <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Public IPv4</p>
             <p class="text-sm font-semibold text-gray-900 dark:text-white">
               {{ serverData.public_ipv4 || 'N/A' }}
             </p>
           </div>
-          <div class="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4">
+          <div class="bg-surface-secondary rounded-lg p-4">
             <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Public IPv6</p>
             <p class="text-sm font-semibold text-gray-900 dark:text-white">
               {{ serverData.public_ipv6 || 'N/A' }}
             </p>
           </div>
-          <div class="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4">
+          <div class="bg-surface-secondary rounded-lg p-4">
             <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">FQDN</p>
             <p class="text-sm font-semibold text-gray-900 dark:text-white">
               {{ serverData.public_fqdn || 'N/A' }}
             </p>
           </div>
-          <div class="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4">
+          <div class="bg-surface-secondary rounded-lg p-4">
             <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Endpoint</p>
             <p class="text-sm font-semibold text-gray-900 dark:text-white capitalize">
               {{ serverData.endpoint_preference || 'auto' }}
@@ -79,7 +79,7 @@
     </div>
 
     <!-- Tab Navigation -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-white dark:bg-gray-900 border-b border-border">
       <div class="max-w-7xl mx-auto px-6">
         <nav class="flex space-x-8">
           <router-link

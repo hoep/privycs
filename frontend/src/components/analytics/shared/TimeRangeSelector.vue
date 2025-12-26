@@ -1,6 +1,6 @@
 <template>
   <div class="flex items-center gap-3">
-    <div class="flex rounded-lg bg-gray-100 dark:bg-gray-700 p-1">
+    <div class="flex rounded-lg bg-surface-secondary p-1">
       <button
         v-for="range in timeRanges"
         :key="range.value"
@@ -22,8 +22,8 @@
       :disabled="isRefreshing"
       :class="[
         'p-2 rounded-lg transition-all duration-200',
-        'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700',
-        'hover:bg-gray-50 dark:hover:bg-gray-700',
+        'card',
+        'hover:bg-surface-secondary',
         'disabled:opacity-50 disabled:cursor-not-allowed'
       ]"
       :title="autoRefresh ? `Auto-refresh: ${autoRefresh}s` : 'Refresh'"

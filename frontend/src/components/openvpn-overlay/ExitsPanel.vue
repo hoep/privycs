@@ -26,7 +26,7 @@
     <!-- Exits Table -->
     <div v-else class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 rounded-lg">
       <table class="min-w-full divide-y divide-gray-300 dark:divide-gray-700">
-        <thead class="bg-gray-50 dark:bg-gray-800">
+        <thead class="bg-surface-secondary">
           <tr>
             <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 dark:text-white sm:pl-6">
               Exit Name
@@ -48,7 +48,7 @@
             </th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
+        <tbody class="divide-y divide-gray-200 dark:divide-gray-700 bg-surface">
           <tr v-for="exit in exits" :key="exit.id">
             <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
               <div class="flex items-center">

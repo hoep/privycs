@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
     <!-- Active Routes Section -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="card">
+      <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Routes</h3>
@@ -56,8 +56,8 @@
 
       <!-- Routes Table -->
       <div v-else class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-          <thead class="bg-gray-50 dark:bg-gray-900/50">
+        <table class="min-w-full divide-y divide-border">
+          <thead class="bg-surface-secondary">
             <tr>
               <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 Destination
@@ -82,7 +82,7 @@
               </th>
             </tr>
           </thead>
-          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+          <tbody class="bg-surface-primary divide-y divide-border">
             <tr
               v-for="route in routes"
               :key="route.id"

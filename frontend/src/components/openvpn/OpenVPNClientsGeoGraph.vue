@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700" ref="containerRef">
+  <div class="card" ref="containerRef">
     <!-- Card Header with Title and Legend -->
-    <div v-if="title" class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div v-if="title" class="p-6 border-b border-border">
       <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ title }}</h3>
@@ -12,7 +12,7 @@
           <div
             v-for="item in legendItems"
             :key="item.name"
-            class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-gray-50 dark:bg-gray-700/50"
+            class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-secondary/50"
           >
             <span
               class="w-3 h-3 rounded-full flex-shrink-0"

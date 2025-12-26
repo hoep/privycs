@@ -25,7 +25,7 @@
 
     <div class="max-w-4xl mx-auto px-6 py-8">
       <!-- Interface Selection -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 mb-6">
+      <div class="card p-6 mb-6">
         <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Select Interface</h3>
         <select
           v-model="selectedInterfaceId"
@@ -40,8 +40,8 @@
       </div>
 
       <!-- Policy Configuration Form -->
-      <div v-if="selectedInterfaceId" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+      <div v-if="selectedInterfaceId" class="card">
+        <div class="p-6 border-b border-border">
           <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Policy Configuration</h3>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Choose how overlay providers are selected</p>
         </div>
@@ -60,7 +60,7 @@
                 class="relative flex cursor-pointer rounded-lg border px-4 py-3 focus:outline-none"
                 :class="form.selectionStrategy === strategy.value
                   ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20 ring-2 ring-primary-600'
-                  : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'"
+                  : 'border-border hover:border-gray-400 dark:hover:border-gray-500'"
               >
                 <div class="flex w-full items-center justify-between">
                   <div class="flex items-center">
@@ -114,7 +114,7 @@
           </div>
 
           <!-- Strategy Explanation -->
-          <div class="rounded-lg bg-gray-50 dark:bg-gray-700/50 p-4">
+          <div class="rounded-lg bg-surface-secondary p-4">
             <div class="flex">
               <div class="flex-shrink-0">
                 <InformationCircleIcon class="h-5 w-5 text-gray-400" />
@@ -127,7 +127,7 @@
           </div>
 
           <!-- Save/Cancel Actions -->
-          <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-end gap-3 pt-4 border-t border-border">
             <button
               type="button"
               @click="resetForm"
@@ -180,7 +180,7 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+      <div v-else class="card p-12 text-center">
         <Cog6ToothIcon class="mx-auto h-12 w-12 text-gray-400" />
         <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No interface selected</h3>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Select an overlay interface to configure its routing policy.</p>

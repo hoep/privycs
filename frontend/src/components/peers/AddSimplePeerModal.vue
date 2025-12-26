@@ -24,7 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+            <DialogPanel class="modal relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
               <div>
                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
                   <BoltIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
@@ -151,7 +151,7 @@
                   </div>
 
                   <!-- WireGuard Keys Section -->
-                  <div class="space-y-4 rounded-lg bg-surface-secondary p-4 dark:bg-surface-secondary/50">
+                  <div class="space-y-4 rounded-lg bg-surface-secondary p-4">
                     <div class="flex items-center justify-between">
                       <h4 class="text-sm font-semibold text-text">WireGuard Keys</h4>
                       <button
@@ -337,7 +337,7 @@
                   <button
                     type="button"
                     @click="$emit('close')"
-                    class="rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary"
                   >
                     Cancel
                   </button>

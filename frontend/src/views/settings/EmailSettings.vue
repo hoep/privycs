@@ -1,18 +1,18 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+  <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Email & SMTP Configuration</h2>
-      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+      <h2 class="text-2xl font-bold text-text">Email & SMTP Configuration</h2>
+      <p class="mt-2 text-sm text-text-secondary">
         Configure SMTP settings for system notifications and email delivery
       </p>
     </div>
 
     <div class="space-y-6">
       <!-- Enable Email -->
-      <div class="flex items-center justify-between py-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="flex items-center justify-between py-4 border-b border-border">
         <div>
-          <label class="block text-sm font-medium text-gray-900 dark:text-white">Enable Email Notifications</label>
-          <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Send system notifications via email</p>
+          <label class="block text-sm font-medium text-text">Enable Email Notifications</label>
+          <p class="mt-1 text-sm text-text-secondary">Send system notifications via email</p>
         </div>
         <label class="relative inline-flex items-center cursor-pointer">
           <input
@@ -20,96 +20,96 @@
             v-model="config.enabled"
             class="sr-only peer"
           />
-          <div class="w-11 h-6 bg-gray-200 dark:bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600"></div>
+          <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600"></div>
         </label>
       </div>
 
       <div v-if="config.enabled" class="space-y-6">
         <!-- SMTP Server -->
         <div>
-          <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">SMTP Server</label>
+          <label class="block text-sm font-medium text-text mb-2">SMTP Server</label>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="md:col-span-2">
               <input
                 type="text"
                 v-model="config.host"
                 placeholder="smtp.gmail.com"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">SMTP server hostname</p>
+              <p class="mt-1 text-xs text-text-tertiary">SMTP server hostname</p>
             </div>
             <div>
               <input
                 type="number"
                 v-model="config.port"
                 placeholder="587"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Port (587, 465, 25)</p>
+              <p class="mt-1 text-xs text-text-tertiary">Port (587, 465, 25)</p>
             </div>
           </div>
         </div>
 
         <!-- Authentication -->
         <div>
-          <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">Authentication</label>
+          <label class="block text-sm font-medium text-text mb-2">Authentication</label>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <input
                 type="text"
                 v-model="config.username"
                 placeholder="your-email@gmail.com"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Username/Email</p>
+              <p class="mt-1 text-xs text-text-tertiary">Username/Email</p>
             </div>
             <div>
               <input
                 type="password"
                 v-model="config.password"
                 placeholder="••••••••••••••••"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Password/App Password</p>
+              <p class="mt-1 text-xs text-text-tertiary">Password/App Password</p>
             </div>
           </div>
         </div>
 
         <!-- Encryption -->
         <div>
-          <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">Encryption</label>
+          <label class="block text-sm font-medium text-text mb-2">Encryption</label>
           <select
             v-model="config.encryption"
-            class="w-40 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+            class="w-40 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
           >
             <option value="TLS">TLS</option>
             <option value="SSL">SSL</option>
             <option value="NONE">None</option>
           </select>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Connection encryption method</p>
+          <p class="mt-1 text-xs text-text-tertiary">Connection encryption method</p>
         </div>
 
         <!-- From Address -->
         <div>
-          <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">From Address</label>
+          <label class="block text-sm font-medium text-text mb-2">From Address</label>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <input
                 type="email"
                 v-model="config.fromEmail"
                 placeholder="noreply@privycs.com"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">From email address</p>
+              <p class="mt-1 text-xs text-text-tertiary">From email address</p>
             </div>
             <div>
               <input
                 type="text"
                 v-model="config.fromName"
                 placeholder="Privycs System"
-                class="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">From display name</p>
+              <p class="mt-1 text-xs text-text-tertiary">From display name</p>
             </div>
           </div>
         </div>

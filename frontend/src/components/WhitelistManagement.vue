@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
     <!-- Header with Actions -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="card">
+      <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">IP Whitelist</h3>
@@ -19,7 +19,7 @@
             <button
               @click="refreshData"
               :disabled="loading"
-              class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+              class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-700 border border-border text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
             >
               <ArrowPathIcon :class="['h-5 w-5 mr-2', loading && 'animate-spin']" />
               Refresh
@@ -30,8 +30,8 @@
 
       <!-- Table -->
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-          <thead class="bg-gray-50 dark:bg-gray-900/50">
+        <table class="min-w-full divide-y divide-border text-sm">
+          <thead class="bg-surface-secondary/50">
             <tr>
               <th v-if="showAgentColumn" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 <button @click="sortBy('agent_id')" class="group inline-flex">
@@ -78,7 +78,7 @@
               </th>
             </tr>
           </thead>
-          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+          <tbody class="bg-white dark:bg-gray-800 divide-y divide-border">
             <tr v-if="sortedEntries.length === 0">
               <td :colspan="showAgentColumn ? 5 : 4" class="px-6 py-12 text-center">
                 <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
@@ -86,7 +86,7 @@
                 <p class="text-xs text-gray-400">All whitelist entries will appear here</p>
               </td>
             </tr>
-            <tr v-for="entry in sortedEntries" :key="entry.id + '-' + entry.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+            <tr v-for="entry in sortedEntries" :key="entry.id + '-' + entry.agent_id" class="hover:bg-surface-secondary/50">
               <td v-if="showAgentColumn" class="px-6 py-4 whitespace-nowrap">
                 <div class="flex items-center">
                   <div class="flex-shrink-0 h-8 w-8 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center">
@@ -129,7 +129,7 @@
         </table>
       </div>
 
-      <div v-if="sortedEntries.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+      <div v-if="sortedEntries.length > 0" class="px-6 py-4 bg-surface-secondary/50 border-t border-border">
         <div class="flex items-center justify-between">
           <span class="text-sm text-gray-500 dark:text-gray-400">
             Showing {{ sortedEntries.length }} whitelist {{ sortedEntries.length === 1 ? 'entry' : 'entries' }}

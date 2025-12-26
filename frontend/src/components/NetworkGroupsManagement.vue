@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
     <!-- Network Groups List -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+    <div class="card">
+      <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Network Groups</h2>
@@ -37,7 +37,7 @@
           <div
             v-for="group in networkGroups"
             :key="group.id"
-            class="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-4 border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow"
+            class="bg-surface-secondary/50 rounded-lg p-4 border border-border hover:shadow-md transition-shadow"
           >
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
@@ -115,7 +115,7 @@
                         <input
                           v-model="newGroup.group_name"
                           type="text"
-                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
+                          class="w-full px-3 py-2 border border-border rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                           placeholder="e.g., Cloud Networks"
                         />
                       </div>
@@ -127,7 +127,7 @@
                         <textarea
                           v-model="newGroup.description"
                           rows="3"
-                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
+                          class="w-full px-3 py-2 border border-border rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                           placeholder="Optional description"
                         ></textarea>
                       </div>
@@ -150,7 +150,7 @@
                           </label>
                           <select
                             v-model="newGroup.icon"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                           >
                             <option value="CloudIcon">Cloud</option>
                             <option value="ServerIcon">Server</option>
@@ -227,7 +227,7 @@
                         <div
                           v-for="member in groupMembers"
                           :key="member.network_id"
-                          class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg"
+                          class="flex items-center justify-between p-3 bg-surface-secondary/50 rounded-lg"
                         >
                           <div>
                             <p class="font-medium text-gray-900 dark:text-white">{{ member.network_name }}</p>

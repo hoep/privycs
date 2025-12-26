@@ -9,7 +9,7 @@
         </label>
         <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
           <div class="relative min-w-[200px]">
-            <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <ListboxButton class="relative w-full cursor-pointer rounded-lg card py-2 pl-3 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-primary-500">
               <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
                 {{ agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent }}
               </span>
@@ -18,7 +18,7 @@
               </span>
             </ListboxButton>
             <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto dropdown py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                 <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
                   <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                     <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.hostname || agent.id }}</span>
@@ -36,7 +36,7 @@
       <!-- Time Range Selector & Controls -->
       <div class="flex items-center gap-4">
         <!-- Time Range Buttons -->
-        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+        <div class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="option in timeRangeOptions"
             :key="option.value"
@@ -58,8 +58,8 @@
           :disabled="isLoading"
           :class="[
             'p-2 rounded-lg transition-all duration-200',
-            'bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600',
-            'hover:bg-gray-50 dark:hover:bg-gray-700',
+            'card',
+            'hover:bg-surface-secondary',
             'disabled:opacity-50 disabled:cursor-not-allowed'
           ]"
           title="Refresh data"
@@ -80,7 +80,7 @@
     <!-- Key Metrics Cards (exact Security Analytics pattern) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       <!-- Total Traffic -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -100,7 +100,7 @@
       </div>
 
       <!-- Avg Bandwidth -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -120,7 +120,7 @@
       </div>
 
       <!-- Active Interfaces -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -140,7 +140,7 @@
       </div>
 
       <!-- Network Efficiency -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -163,7 +163,7 @@
     <!-- Traffic Details Row -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <!-- Total RX -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -183,7 +183,7 @@
       </div>
 
       <!-- Total TX -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
@@ -206,7 +206,7 @@
     <!-- Traffic & Bandwidth Charts -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Traffic Over Time -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Network traffic over time
         </h3>
@@ -224,7 +224,7 @@
       </div>
 
       <!-- Bandwidth Over Time -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Network bandwidth over time
         </h3>
@@ -246,7 +246,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
       <!-- Interface Status -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Interface availability
         </h3>
@@ -263,7 +263,7 @@
       </div>
 
       <!-- Interface Comparison -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="card p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Interface statistics
         </h3>

@@ -1,5 +1,5 @@
 <template>
-  <div class="relative h-full w-full rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+  <div class="relative h-full w-full rounded-lg overflow-hidden border border-border bg-white dark:bg-gray-800">
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center h-full">
       <div class="text-center">
@@ -22,7 +22,7 @@
     <div v-show="!loading && !error" ref="chartRef" class="w-full h-full"></div>
 
     <!-- Connection Count Badge -->
-    <div class="absolute top-4 left-4 z-[1000] bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 px-4 py-2">
+    <div class="absolute top-4 left-4 z-[1000] card-lg border border-border px-4 py-2">
       <div class="flex items-center space-x-2">
         <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
         <span class="text-sm font-medium text-gray-900 dark:text-white">

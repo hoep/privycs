@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-900/80 transition-opacity" />
+        <div class="fixed inset-0 bg-black/80 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,9 +24,9 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+            <DialogPanel class="modal px-4 pb-4 pt-5 sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
               <!-- Header -->
-              <div class="flex items-center gap-3 border-b border-gray-700 pb-4 mb-4">
+              <div class="flex items-center gap-3 border-b border-border pb-4 mb-4">
                 <div class="flex h-10 w-10 items-center justify-center rounded-full bg-secondary-500/10">
                   <GlobeAltIcon class="h-6 w-6 text-secondary-400" />
                 </div>
@@ -58,7 +58,7 @@
                       >
                         <div
                           :class="[
-                            checked ? 'border-primary-500 bg-primary-500/10' : 'border-gray-700 bg-gray-800/50',
+                            checked ? 'border-primary-500 bg-primary-500/10' : 'border-border bg-surface-tertiary',
                             'relative flex cursor-pointer rounded-lg border p-4 focus:outline-none'
                           ]"
                         >
@@ -85,7 +85,7 @@
                   <label class="text-sm font-medium text-gray-300 block">Select VPN Exit</label>
                   <Listbox v-model="selectedExit">
                     <div class="relative">
-                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface-tertiary py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
                         <span v-if="selectedExit" class="flex items-center gap-2">
                           <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
                           <span class="text-white">{{ selectedExit.exit_peer_name }}</span>
@@ -96,7 +96,7 @@
                           <ChevronUpDownIconMini class="h-5 w-5 text-gray-400" aria-hidden="true" />
                         </span>
                       </ListboxButton>
-                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-gray-700 py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface-tertiary py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
                         <ListboxOption
                           v-for="exit in availableExits"
                           :key="exit.exit_peer_id"
@@ -133,13 +133,13 @@
                     <label class="text-sm font-medium text-gray-300 block mb-2">Region</label>
                     <Listbox v-model="roundRobinRegion">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface-tertiary py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
                           <span class="text-white">{{ getRegionName(roundRobinRegion) }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
                             <ChevronUpDownIconMini class="h-5 w-5 text-gray-400" aria-hidden="true" />
                           </span>
                         </ListboxButton>
-                        <ListboxOptions class="absolute z-10 mt-1 w-full overflow-auto rounded-lg bg-gray-700 py-1 shadow-lg">
+                        <ListboxOptions class="absolute z-10 mt-1 w-full overflow-auto rounded-lg bg-surface-tertiary py-1 shadow-lg">
                           <ListboxOption
                             v-for="region in availableRegions"
                             :key="region.region_code"
@@ -173,7 +173,7 @@
                           type="number"
                           min="60"
                           max="86400"
-                          class="w-28 rounded-lg bg-gray-700 ring-1 ring-inset ring-gray-600 text-white pl-3 pr-8 py-2 focus:ring-2 focus:ring-primary-500 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          class="w-28 rounded-lg bg-surface-tertiary ring-1 ring-inset border-border text-white pl-3 pr-8 py-2 focus:ring-2 focus:ring-primary-500 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
                         <div class="absolute inset-y-0 right-0 flex flex-col justify-center pr-2">
                           <button type="button" @click="roundRobinInterval = Math.min(86400, roundRobinInterval + 60)" class="text-gray-400 hover:text-white">
@@ -191,7 +191,7 @@
                 </div>
 
                 <!-- Current Assignment Info -->
-                <div v-if="currentRouting?.configured" class="rounded-lg bg-gray-700/50 p-4">
+                <div v-if="currentRouting?.configured" class="rounded-lg bg-surface-tertiary p-4">
                   <h4 class="text-sm font-medium text-gray-300 mb-2">Current Configuration</h4>
                   <div class="grid grid-cols-2 gap-2 text-sm">
                     <div class="text-gray-400">Policy:</div>
@@ -232,7 +232,7 @@
                   </div>
 
                   <!-- Available networks to add -->
-                  <div class="border-t border-gray-700 pt-3">
+                  <div class="border-t border-border pt-3">
                     <button
                       @click="showNetworkPicker = !showNetworkPicker"
                       class="text-sm text-secondary-400 hover:text-secondary-300 flex items-center gap-1"
@@ -243,7 +243,7 @@
                   </div>
 
                   <!-- Network Picker -->
-                  <div v-if="showNetworkPicker" class="bg-gray-700/50 rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
+                  <div v-if="showNetworkPicker" class="bg-surface-tertiary rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
                     <div v-if="loadingNetworks" class="text-center py-2">
                       <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-500 mx-auto"></div>
                     </div>
@@ -255,7 +255,7 @@
                         v-for="network in availableNetworksToAdd"
                         :key="network.id"
                         @click="addBypassNetworkFromPicker(network)"
-                        class="w-full flex items-center justify-between p-2 rounded hover:bg-gray-600 text-left"
+                        class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-secondary text-left"
                       >
                         <div>
                           <p class="text-sm text-white">{{ network.network_name }}</p>
@@ -266,14 +266,14 @@
                     </div>
 
                     <!-- Manual input -->
-                    <div class="border-t border-gray-600 pt-2 mt-2">
+                    <div class="border-t border-border pt-2 mt-2">
                       <p class="text-xs text-gray-500 mb-2">Or enter custom CIDR:</p>
                       <div class="flex gap-2">
                         <input
                           v-model="newBypassNetwork"
                           type="text"
                           placeholder="192.168.1.0/24"
-                          class="flex-1 rounded bg-gray-800 border-gray-600 text-white px-2 py-1 text-sm font-mono focus:ring-primary-500 focus:border-primary-500"
+                          class="flex-1 rounded bg-surface-tertiary border-border text-white px-2 py-1 text-sm font-mono focus:ring-primary-500 focus:border-primary-500"
                           @keyup.enter="addBypassNetwork"
                         />
                         <button
@@ -298,7 +298,7 @@
               <div class="mt-6 flex justify-end gap-3">
                 <button
                   @click="close"
-                  class="rounded-lg bg-gray-700 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-600"
+                  class="rounded-lg bg-surface-tertiary px-4 py-2 text-sm font-medium text-gray-300 hover:bg-surface-secondary"
                 >
                   Cancel
                 </button>

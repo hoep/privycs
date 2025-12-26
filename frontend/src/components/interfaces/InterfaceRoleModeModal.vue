@@ -54,7 +54,7 @@
                         Target Agent
                       </label>
                       <Menu as="div" class="relative mt-1">
-                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-gray-300 dark:border-gray-600 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-border focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                           <span class="block truncate text-gray-900 dark:text-white">
                             {{ formData.agentId || 'Select an agent' }}
                           </span>
@@ -116,7 +116,7 @@
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           errors.interfaceName
                             ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
-                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                            : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                         ]"
                         placeholder="wg0"
                         @blur="errors.interfaceName = validateInterfaceName(formData.interfaceName)"
@@ -145,12 +145,12 @@
                             'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                             errors.listenPort
                               ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 focus:border-error-500'
-                              : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                              : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                           ]"
                           placeholder="51820"
                           @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort, props.initialData.interfaceName)"
                         />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
                           <button
                             type="button"
                             @click="formData.listenPort = Math.min(65535, (formData.listenPort || 0) + 1)"
@@ -161,7 +161,7 @@
                           <button
                             type="button"
                             @click="formData.listenPort = Math.max(0, (formData.listenPort || 0) - 1)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-gray-300 dark:border-gray-600"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-border"
                           >
                             <ChevronDownIcon class="h-3 w-3 text-gray-400" />
                           </button>
@@ -191,12 +191,12 @@
                             'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                             errors.mtu
                               ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 focus:border-error-500'
-                              : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                              : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                           ]"
                           placeholder="1420"
                           @blur="errors.mtu = validateMTU(formData.mtu)"
                         />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
                           <button
                             type="button"
                             @click="formData.mtu = Math.min(9000, (formData.mtu || 1420) + 10)"
@@ -207,7 +207,7 @@
                           <button
                             type="button"
                             @click="formData.mtu = Math.max(1280, (formData.mtu || 1420) - 10)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-gray-300 dark:border-gray-600"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-border"
                           >
                             <ChevronDownIcon class="h-3 w-3 text-gray-400" />
                           </button>
@@ -234,11 +234,11 @@
                       <div
                         v-for="role in roles"
                         :key="role.id"
-                        class="relative flex items-start rounded-lg border p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                        class="relative flex items-start rounded-lg border p-4 cursor-pointer hover:bg-surface-secondary/50 transition-colors"
                         :class="[
                           formData.role === role.id
                             ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600'
+                            : 'border-border'
                         ]"
                         @click="formData.role = role.id"
                       >
@@ -269,7 +269,7 @@
                             </span>
                             <span
                               v-else-if="role.natBehavior === 'never'"
-                              class="inline-flex items-center rounded-md bg-gray-50 dark:bg-gray-700 px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-600/20 dark:ring-gray-500/20"
+                              class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-600/20 dark:ring-gray-500/20"
                             >
                               <XCircleIcon class="h-3 w-3 mr-1" />
                               No NAT
@@ -302,7 +302,7 @@
                       <select
                         id="overlay-provider-interface"
                         v-model="formData.overlayProviderInterfaceId"
-                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                       >
                         <option :value="null">Select provider interface...</option>
                         <option v-for="iface in overlayProviderInterfaces" :key="iface.id" :value="iface.id">
@@ -322,7 +322,7 @@
                       <select
                         id="overlay-routing-policy"
                         v-model="formData.overlayRoutingPolicy"
-                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                       >
                         <option v-for="policy in overlayRoutingPolicies" :key="policy.id" :value="policy.id">
                           {{ policy.name }}
@@ -352,11 +352,11 @@
                       <div
                         v-for="mode in modes"
                         :key="mode.id"
-                        class="relative flex items-start rounded-lg border p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                        class="relative flex items-start rounded-lg border p-4 cursor-pointer hover:bg-surface-secondary/50 transition-colors"
                         :class="[
                           formData.mode === mode.id
                             ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600'
+                            : 'border-border'
                         ]"
                         @click="formData.mode = mode.id"
                       >
@@ -383,7 +383,7 @@
                   </fieldset>
 
                     <!-- NAT Configuration -->
-                    <div class="rounded-lg border border-gray-300 dark:border-gray-600 p-4 bg-gray-50 dark:bg-gray-700/50">
+                    <div class="rounded-lg border border-border p-4 bg-surface-secondary/50">
                       <div class="flex items-center justify-between mb-3">
                         <div>
                           <h4 class="text-sm font-medium text-gray-900 dark:text-white">NAT Configuration</h4>
@@ -393,7 +393,7 @@
                         </div>
                         <span
                           class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                          :class="natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20 dark:ring-gray-500/20'"
+                          :class="natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-surface-secondary text-gray-700 dark:text-gray-300 ring-gray-600/20 dark:ring-gray-500/20'"
                         >
                           {{ natEnabled ? 'Enabled' : 'Disabled' }}
                         </span>
@@ -454,7 +454,7 @@
                 <!-- End Column 3 -->
 
                 <!-- Bottom Section: Network Configuration (Full Width) -->
-                <div class="space-y-4 border-t border-gray-300 dark:border-gray-600 pt-6">
+                <div class="space-y-4 border-t border-border pt-6">
                   <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Network Addresses</h4>
                   <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
@@ -472,7 +472,7 @@
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.address
                           ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
-                          : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                       ]"
                       placeholder="10.8.0.1/24"
                       @blur="errors.address = validateIPv4Address(formData.address)"
@@ -498,7 +498,7 @@
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.ipv6Address
                           ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
-                          : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                       ]"
                       placeholder="fd00:cafe::/64"
                       @blur="errors.ipv6Address = formData.ipv6Address ? validateIPv6Address(formData.ipv6Address) : ''"
@@ -524,7 +524,7 @@
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.dns
                           ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
-                          : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                       ]"
                       placeholder="1.1.1.1, 8.8.8.8"
                       @blur="errors.dns = validateDNS(formData.dns)"
@@ -540,7 +540,7 @@
                 </div>
 
                 <!-- Action Buttons -->
-                <div class="mt-6 flex gap-3 justify-end border-t border-gray-300 dark:border-gray-600 pt-6">
+                <div class="mt-6 flex gap-3 justify-end border-t border-border pt-6">
                   <button
                     type="button"
                     class="rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
