@@ -140,6 +140,58 @@
               </div>
             </div>
           </div>
+
+          <!-- Overlay Provider Configuration (shown when overlay_clients role is selected) -->
+          <div v-if="formData.interface_role === 'overlay_clients'" class="space-y-4 p-4 rounded-lg border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20">
+            <h4 class="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+              <AdjustmentsHorizontalIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
+              Overlay Provider Configuration
+            </h4>
+
+            <!-- Provider Interface Selection -->
+            <div>
+              <label for="overlay-provider-interface" class="block text-sm font-medium text-gray-900 dark:text-white">
+                Provider Interface
+              </label>
+              <select
+                id="overlay-provider-interface"
+                v-model="formData.overlay_provider_interface_id"
+                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+              >
+                <option :value="null">Select provider interface...</option>
+                <option v-for="iface in overlayProviderInterfaces" :key="`${iface.vpn_type}-${iface.id}`" :value="iface.id">
+                  {{ iface.display_name }}
+                </option>
+              </select>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Link to any overlay_providers interface (WireGuard or OpenVPN)
+              </p>
+            </div>
+
+            <!-- Routing Policy Selection -->
+            <div>
+              <label for="overlay-routing-policy" class="block text-sm font-medium text-gray-900 dark:text-white">
+                Routing Policy
+              </label>
+              <select
+                id="overlay-routing-policy"
+                v-model="formData.overlay_routing_policy"
+                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+              >
+                <option v-for="policy in overlayRoutingPolicies" :key="policy.id" :value="policy.id">
+                  {{ policy.name }}
+                </option>
+              </select>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {{ overlayRoutingPolicies.find(p => p.id === formData.overlay_routing_policy)?.description }}
+              </p>
+            </div>
+
+            <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-warning-600 dark:text-warning-400 flex items-center gap-2">
+              <XCircleIcon class="h-4 w-4" />
+              No overlay provider interfaces found. Create a WireGuard or OpenVPN interface with overlay_providers role first.
+            </div>
+          </div>
         </div>
 
         <!-- Step 2: Basic Configuration -->
@@ -370,6 +422,21 @@
               <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Push Routes</dt>
               <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ formData.push_routes }}</dd>
             </div>
+            <!-- Overlay Configuration (only shown for overlay_clients role) -->
+            <template v-if="formData.interface_role === 'overlay_clients'">
+              <div class="py-4">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Provider Interface</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-white">
+                  {{ overlayProviderInterfaces.find(i => i.id === formData.overlay_provider_interface_id)?.display_name || 'Not selected' }}
+                </dd>
+              </div>
+              <div class="py-4">
+                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Routing Policy</dt>
+                <dd class="mt-1 text-sm text-gray-900 dark:text-white">
+                  {{ overlayRoutingPolicies.find(p => p.id === formData.overlay_routing_policy)?.name || formData.overlay_routing_policy }}
+                </dd>
+              </div>
+            </template>
           </dl>
         </div>
 
@@ -428,7 +495,9 @@ import {
   ChevronDownIcon,
   ServerIcon,
   ShareIcon,
-  CloudIcon
+  CloudIcon,
+  AdjustmentsHorizontalIcon,
+  XCircleIcon
 } from '@heroicons/vue/24/outline'
 import { createOpenVPNInterface } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
@@ -458,8 +527,65 @@ const formData = ref({
   server_network: '10.8.0.254/24',
   server_network_ipv6: '',
   dns_servers: '',
-  push_routes: ''
+  push_routes: '',
+  // Overlay client settings (when role is overlay_clients)
+  overlay_provider_interface_id: null,
+  overlay_routing_policy: 'lowest_latency'
 })
+
+// Overlay provider interfaces (OpenVPN type)
+const overlayProviderInterfaces = ref([])
+
+// Overlay routing policies (same as WireGuard for consistency)
+const overlayRoutingPolicies = [
+  { id: 'lowest_latency', name: 'Lowest Latency', description: 'Route through provider with lowest latency' },
+  { id: 'round_robin', name: 'Round Robin', description: 'Rotate between healthy providers' },
+  { id: 'geo_nearest', name: 'Geo Nearest', description: 'Route based on client country' },
+  { id: 'manual', name: 'Manual', description: 'Use specific provider peer' }
+]
+
+// Fetch ALL overlay provider interfaces (both WireGuard and OpenVPN)
+const fetchOverlayProviderInterfaces = async () => {
+  try {
+    const allProviders = []
+
+    // Fetch WireGuard overlay provider interfaces
+    try {
+      const { getProviderInterfaces } = await import('@/services/overlayApi.js')
+      const wgData = await getProviderInterfaces()
+      const wgInterfaces = (wgData.interfaces || []).map(iface => ({
+        ...iface,
+        vpn_type: 'wireguard',
+        display_name: `${iface.interface_name} (${iface.agent_id}) [WireGuard]`
+      }))
+      allProviders.push(...wgInterfaces)
+    } catch (err) {
+      console.warn('Failed to fetch WireGuard overlay providers:', err)
+    }
+
+    // Fetch OpenVPN overlay provider interfaces
+    try {
+      const ovpnResponse = await apiRequest('/api/v1/openvpn/interfaces')
+      if (ovpnResponse && Array.isArray(ovpnResponse)) {
+        const ovpnInterfaces = ovpnResponse
+          .filter(iface => iface.interface_role === 'overlay_providers')
+          .map(iface => ({
+            ...iface,
+            vpn_type: 'openvpn',
+            display_name: `${iface.interface_name} (${iface.agent_id}) [OpenVPN]`
+          }))
+        allProviders.push(...ovpnInterfaces)
+      }
+    } catch (err) {
+      console.warn('Failed to fetch OpenVPN overlay providers:', err)
+    }
+
+    overlayProviderInterfaces.value = allProviders
+  } catch (err) {
+    console.error('Failed to fetch overlay provider interfaces:', err)
+    overlayProviderInterfaces.value = []
+  }
+}
 
 // Network validation state
 const serverNetworkError = ref('')
@@ -758,6 +884,16 @@ const createInterface = async () => {
       topology: 'subnet'
     }
 
+    // Add overlay provider configuration if overlay_clients role
+    if (formData.value.interface_role === 'overlay_clients') {
+      const selectedProvider = overlayProviderInterfaces.value.find(
+        i => i.id === formData.value.overlay_provider_interface_id
+      )
+      payload.overlay_provider_interface_id = formData.value.overlay_provider_interface_id
+      payload.overlay_provider_vpn_type = selectedProvider?.vpn_type || null
+      payload.overlay_routing_policy = formData.value.overlay_routing_policy
+    }
+
     const response = await createOpenVPNInterface(payload)
 
     // Redirect to interface list
@@ -774,6 +910,9 @@ const createInterface = async () => {
 onMounted(async () => {
   // Initialize network info for default value
   initNetworkInfo()
+
+  // Fetch overlay provider interfaces for linking
+  fetchOverlayProviderInterfaces()
 
   try {
     const response = await apiRequest('/api/v1/agents')

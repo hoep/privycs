@@ -98,6 +98,8 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 			log.Printf("INFO: OpenVPN client connected: %s (found via common_name search)", clientName)
 			// Broadcast to frontend even without specific interface info
 			g.broadcastOpenVPNClientConnected(0, "unknown", clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
+			// Trigger auto-routing (will need to discover interface from DB)
+			go g.processOpenVPNAutoRoutingByCommonName(agent.ID, clientName, realAddress, connectEvent.VirtualAddress)
 		}
 		return
 	}
@@ -114,6 +116,8 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 			log.Printf("INFO: OpenVPN client connected: %s (found via fallback search)", clientName)
 			// Broadcast to frontend with the interface name we received
 			g.broadcastOpenVPNClientConnected(0, connectEvent.InterfaceName, clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
+			// Trigger auto-routing (will need to discover interface from DB)
+			go g.processOpenVPNAutoRoutingByCommonName(agent.ID, clientName, realAddress, connectEvent.VirtualAddress)
 		}
 		return
 	}
@@ -126,6 +130,10 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 
 	// Broadcast client connected event to frontend
 	g.broadcastOpenVPNClientConnected(iface.ID, connectEvent.InterfaceName, clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
+
+	// Trigger cross-protocol auto-routing for overlay clients (Phase 7.2)
+	// This uses the UnifiedRoutingEngine to select and apply optimal exit routing
+	go g.processOpenVPNAutoRouting(agent.ID, connectEvent.InterfaceName, clientName, realAddress, connectEvent.VirtualAddress)
 }
 
 // handleOpenVPNClientDisconnect processes client disconnection events

@@ -305,12 +305,12 @@
                         class="mt-1 block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                       >
                         <option :value="null">Select provider interface...</option>
-                        <option v-for="iface in overlayProviderInterfaces" :key="iface.id" :value="iface.id">
-                          {{ iface.interface_name }} ({{ iface.agent_id }})
+                        <option v-for="iface in overlayProviderInterfaces" :key="`${iface.vpn_type}-${iface.id}`" :value="iface.id">
+                          {{ iface.display_name }}
                         </option>
                       </select>
                       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Link to an interface with overlay_providers role
+                        Link to any overlay_providers interface (WireGuard or OpenVPN)
                       </p>
                     </div>
 
@@ -335,7 +335,7 @@
 
                     <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-warning-600 dark:text-warning-400 flex items-center gap-2">
                       <XCircleIcon class="h-4 w-4" />
-                      No overlay provider interfaces found. Create one first.
+                      No overlay provider interfaces found. Create a WireGuard or OpenVPN interface with overlay_providers role first.
                     </div>
                   </div>
                   </div>
@@ -740,12 +740,44 @@ const overlayRoutingPolicies = [
   { id: 'manual', name: 'Manual', description: 'Use specific provider peer' }
 ]
 
-// Fetch overlay provider interfaces
+// Fetch ALL overlay provider interfaces (both WireGuard and OpenVPN)
 const fetchOverlayProviderInterfaces = async () => {
   try {
-    const { getProviderInterfaces } = await import('@/services/overlayApi.js')
-    const data = await getProviderInterfaces()
-    overlayProviderInterfaces.value = data.interfaces || []
+    const allProviders = []
+
+    // Fetch WireGuard overlay provider interfaces
+    try {
+      const { getProviderInterfaces } = await import('@/services/overlayApi.js')
+      const wgData = await getProviderInterfaces()
+      const wgInterfaces = (wgData.interfaces || []).map(iface => ({
+        ...iface,
+        vpn_type: 'wireguard',
+        display_name: `${iface.interface_name} (${iface.agent_id}) [WireGuard]`
+      }))
+      allProviders.push(...wgInterfaces)
+    } catch (err) {
+      console.warn('Failed to fetch WireGuard overlay providers:', err)
+    }
+
+    // Fetch OpenVPN overlay provider interfaces
+    try {
+      const { apiRequest } = await import('@/config/api')
+      const ovpnResponse = await apiRequest('/api/v1/openvpn/interfaces')
+      if (ovpnResponse && Array.isArray(ovpnResponse)) {
+        const ovpnInterfaces = ovpnResponse
+          .filter(iface => iface.interface_role === 'overlay_providers')
+          .map(iface => ({
+            ...iface,
+            vpn_type: 'openvpn',
+            display_name: `${iface.interface_name} (${iface.agent_id}) [OpenVPN]`
+          }))
+        allProviders.push(...ovpnInterfaces)
+      }
+    } catch (err) {
+      console.warn('Failed to fetch OpenVPN overlay providers:', err)
+    }
+
+    overlayProviderInterfaces.value = allProviders
   } catch (err) {
     console.error('Failed to fetch overlay provider interfaces:', err)
   }
@@ -944,7 +976,11 @@ const handleSubmit = () => {
 
   // Add overlay provider configuration if overlay_clients role
   if (formData.value.role === 'overlay_clients') {
+    const selectedProvider = overlayProviderInterfaces.value.find(
+      i => i.id === formData.value.overlayProviderInterfaceId
+    )
     submitData.overlay_provider_interface_id = formData.value.overlayProviderInterfaceId
+    submitData.overlay_provider_vpn_type = selectedProvider?.vpn_type || null
     submitData.overlay_routing_policy = formData.value.overlayRoutingPolicy
   }
 

@@ -119,6 +119,15 @@ type OVPNInterfaceMetadata struct {
 	AgentName   *string   `json:"agent_name,omitempty"`
 }
 
+// OVPNInterfaceOverlay contains overlay routing configuration
+// Used when interface_role = 'overlay_clients' to specify routing through a provider
+type OVPNInterfaceOverlay struct {
+	// Provider interface reference (can be WireGuard or OpenVPN)
+	OverlayProviderInterfaceID *int    `json:"overlay_provider_interface_id,omitempty"`
+	OverlayProviderVPNType     *string `json:"overlay_provider_vpn_type,omitempty"` // 'wireguard' or 'openvpn'
+	OverlayRoutingPolicy       string  `json:"overlay_routing_policy"`              // 'manual', 'geo', 'lowest_latency', 'round_robin'
+}
+
 // ============================================================================
 // OpenVPN Interface Main Types
 // ============================================================================
@@ -135,6 +144,7 @@ type OpenVPNInterface struct {
 	OVPNInterfaceManagement
 	OVPNInterfaceScripts
 	OVPNInterfaceStatus
+	OVPNInterfaceOverlay
 	OVPNInterfaceMetadata
 }
 
@@ -156,6 +166,7 @@ type CreateOpenVPNInterfaceRequest struct {
 	OVPNInterfaceLogging
 	OVPNInterfaceManagement
 	OVPNInterfaceScripts
+	OVPNInterfaceOverlay
 
 	// Service config (not embedded to keep flat)
 	Autostart bool `json:"autostart"`

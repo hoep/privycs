@@ -24,6 +24,7 @@ import (
 // - Overlay Namespace (WireGuard): (see websocket_agent_overlay_namespace.go) - WireGuard provider peers in isolated namespaces
 // - Overlay Namespace (OpenVPN): (see websocket_agent_ovpn_overlay_namespace.go) - OpenVPN provider exits in isolated namespaces
 // - Overlay Client Routing: (see websocket_agent_overlay_client_routing.go) - Policy-based routing through VPN exits
+// - Cross-Protocol Routing: (see websocket_agent_cross_protocol_routing.go) - WireGuard/OpenVPN client to any exit
 // - CrowdSec Integration: (see crowdsec_commands.go)
 // - Suricata IDS/IPS: (see suricata_commands.go)
 
@@ -178,6 +179,11 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	// Round-Robin Rotation Command (automatic exit rotation for round-robin policy)
 	case "rotate_round_robin_exit":
 		return w.rotateRoundRobinExitCommand(args)
+	// Cross-Protocol Routing Commands (Phase 7.2 - WireGuard/OpenVPN client to any exit)
+	case "apply_cross_protocol_routing":
+		return w.applyCrossProtocolRoutingCommand(args)
+	case "remove_cross_protocol_routing":
+		return w.removeCrossProtocolRoutingCommand(args)
 	// OpenVPN Interface Management Commands (Phase 4.1)
 	case "openvpn_create_interface":
 		return w.createOpenVPNInterfaceCommand(args)

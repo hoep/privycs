@@ -1100,12 +1100,94 @@
       </form>
     </div>
   </div>
+
+  <!-- Delete Blocked Modal (when interface has clients) -->
+  <TransitionRoot as="template" :show="deleteBlockedModalOpen">
+    <Dialog as="div" class="relative z-50" @close="closeDeleteBlockedModal">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <div class="sm:flex sm:items-start">
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-warning-100 dark:bg-warning-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                  <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" aria-hidden="true" />
+                </div>
+                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    Cannot Delete Interface
+                  </DialogTitle>
+                  <div class="mt-2">
+                    <!-- Single interface blocked -->
+                    <template v-if="blockedInterface">
+                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                        The interface <strong class="text-gray-900 dark:text-white">{{ blockedInterface.interface_name }}</strong>
+                        cannot be deleted because it has
+                        <strong class="text-warning-600 dark:text-warning-400">{{ blockedClientCount }} {{ blockedClientCount === 1 ? 'client' : 'clients' }}</strong>
+                        configured.
+                      </p>
+                      <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                        Please remove all clients from this interface before attempting to delete it.
+                      </p>
+                    </template>
+                    <!-- Multiple interfaces blocked (bulk delete) -->
+                    <template v-else-if="blockedInterfacesList.length > 0">
+                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                        The following interfaces cannot be deleted because they have clients configured:
+                      </p>
+                      <ul class="mt-2 space-y-1">
+                        <li v-for="iface in blockedInterfacesList" :key="iface.id" class="text-sm">
+                          <strong class="text-gray-900 dark:text-white">{{ iface.interface_name }}</strong>
+                          <span class="text-warning-600 dark:text-warning-400"> ({{ iface.client_count }} {{ iface.client_count === 1 ? 'client' : 'clients' }})</span>
+                        </li>
+                      </ul>
+                      <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                        Please remove all clients from these interfaces before attempting to delete them.
+                      </p>
+                    </template>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+                <button
+                  type="button"
+                  @click="closeDeleteBlockedModal"
+                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:w-auto"
+                >
+                  OK
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
-import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
+import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
 import { apiRequest } from '@/config/api'
@@ -1167,6 +1249,12 @@ const filters = ref({
   status: 'all',
   protocol: 'all'
 })
+
+// Delete blocked modal state (when interface has clients)
+const deleteBlockedModalOpen = ref(false)
+const blockedInterface = ref(null)
+const blockedClientCount = ref(0)
+const blockedInterfacesList = ref([]) // For bulk delete
 
 // Computed: Available agents from interfaces
 const availableAgents = computed(() => {
@@ -1674,6 +1762,15 @@ const updateInterface = async () => {
 }
 
 const confirmDeleteInterface = async (iface) => {
+  // Check if interface has clients - block deletion if so
+  if (iface.client_count > 0) {
+    blockedInterface.value = iface
+    blockedClientCount.value = iface.client_count
+    blockedInterfacesList.value = []
+    deleteBlockedModalOpen.value = true
+    return
+  }
+
   const confirmed = await showConfirm({
     title: 'Interface löschen?',
     message: `Möchten Sie das Interface "${iface.interface_name}" wirklich löschen?\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,
@@ -1696,6 +1793,13 @@ const confirmDeleteInterface = async (iface) => {
       type: 'error'
     })
   }
+}
+
+const closeDeleteBlockedModal = () => {
+  deleteBlockedModalOpen.value = false
+  blockedInterface.value = null
+  blockedClientCount.value = 0
+  blockedInterfacesList.value = []
 }
 
 // Selection Management
@@ -1723,6 +1827,17 @@ const isSelected = (iface) => {
 // Bulk Delete
 const confirmBulkDelete = async () => {
   const count = selectedInterfaces.value.length
+
+  // Check if any selected interface has clients
+  const interfacesWithClients = selectedInterfaces.value.filter(i => i.client_count > 0)
+  if (interfacesWithClients.length > 0) {
+    blockedInterface.value = null
+    blockedClientCount.value = 0
+    blockedInterfacesList.value = interfacesWithClients
+    deleteBlockedModalOpen.value = true
+    return
+  }
+
   const confirmed = await showConfirm({
     title: `${count} Interface${count > 1 ? 's' : ''} löschen?`,
     message: `Möchten Sie wirklich ${count} ausgewählte${count > 1 ? '' : 's'} Interface${count > 1 ? 's' : ''} löschen?\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,

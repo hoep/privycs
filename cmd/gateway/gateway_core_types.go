@@ -94,6 +94,8 @@ type Gateway struct {
 	metricsBatcher   *MetricsBatcher   // All metrics (network, system, VPN, health)
 	// Round-Robin Rotation Worker
 	roundRobinWorker *RoundRobinRotationWorker
+	// Unified Routing Engine for cross-protocol overlay routing
+	unifiedRoutingEngine *UnifiedRoutingEngine
 	// Startup grace period - suppress peer connect events during initial sync
 	startupTime        time.Time
 	startupGracePeriod time.Duration // 60 seconds default
