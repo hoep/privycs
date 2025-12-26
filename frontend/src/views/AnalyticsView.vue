@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-secondary-600 to-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <ChartBarIcon class="w-6 h-6 text-white" />
               </div>
               <div>

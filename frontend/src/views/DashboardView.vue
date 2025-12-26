@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="card border-b border-border">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -54,11 +54,13 @@
           :key="stat.name"
           @click="handleStatCardClick(stat, index)"
           :class="[
-            'group stat-card p-6 hover:shadow-md transition-all relative',
+            'group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all',
             (index === 0 || stat.name === 'VPN Status') ? 'cursor-pointer' : '',
             stat.name === 'VPN Status' ? 'overflow-visible z-10' : ''
           ]"
         >
+          <!-- Card Content Container with consistent padding -->
+          <div class="p-6">
           <!-- Header with icon, title and trend badge -->
           <div class="flex items-start justify-between mb-4">
             <div class="flex items-center space-x-3">
@@ -376,6 +378,17 @@
               {{ stat.progressLabel }}
             </p>
           </div>
+          </div>
+          <!-- Bottom gradient bar for visual consistency with PeersView -->
+          <div
+            :class="[
+              'h-1 bg-gradient-to-r',
+              index === 0 ? 'from-info-500 to-info-600' : '',
+              index === 1 ? 'from-success-500 to-success-600' : '',
+              index === 2 ? 'from-warning-500 to-warning-600' : '',
+              index === 3 ? 'from-secondary-500 to-secondary-600' : ''
+            ]"
+          ></div>
         </div>
       </div>
 
@@ -395,9 +408,9 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <router-link
             to="/sites/add"
-            class="group stat-card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
           >
-            <div class="relative">
+            <div class="p-6">
               <div class="flex items-center space-x-4">
                 <div class="p-3 bg-info-600 rounded-xl text-white">
                   <PlusIcon class="h-6 w-6" />
@@ -408,13 +421,14 @@
                 </div>
               </div>
             </div>
+            <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
           </router-link>
 
           <router-link
             to="/users"
-            class="group stat-card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
           >
-            <div class="relative">
+            <div class="p-6">
               <div class="flex items-center space-x-4">
                 <div class="p-3 bg-success-600 rounded-xl text-white">
                   <UserPlusIcon class="h-6 w-6" />
@@ -425,13 +439,14 @@
                 </div>
               </div>
             </div>
+            <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
           </router-link>
 
           <router-link
             :to="{ path: '/security', query: { tab: 'audit' } }"
-            class="group stat-card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
           >
-            <div class="relative">
+            <div class="p-6">
               <div class="flex items-center space-x-4">
                 <div class="p-3 bg-warning-600 rounded-xl text-white">
                   <ShieldCheckIcon class="h-6 w-6" />
@@ -442,6 +457,7 @@
                 </div>
               </div>
             </div>
+            <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
           </router-link>
         </div>
       </div>

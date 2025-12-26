@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between p-6 border-b border-border">
       <div class="flex items-center space-x-3">
-        <div class="p-3 bg-gradient-to-br from-error-500 to-warning-600 rounded-xl text-white">
+        <div class="p-3 bg-error-600 rounded-xl text-white">
           <ExclamationTriangleIcon class="h-6 w-6" />
         </div>
         <div>

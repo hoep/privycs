@@ -1,12 +1,12 @@
 <template>
   <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="card border-b border-border">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-success-600 to-success-700 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-success-600 rounded-lg flex items-center justify-center">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <div>

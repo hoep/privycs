@@ -1,12 +1,12 @@
 <template>
   <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="card border-b border-border">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-info-600 to-primary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -28,6 +28,68 @@
     </div>
 
     <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Combined Statistics - Moved to top for consistency with PeersView -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        <!-- Total Connections -->
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Connections</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalConnections }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active VPN peer connections</p>
+          </div>
+          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+        </div>
+
+        <!-- Total Interfaces -->
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Interfaces</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalInterfaces }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">WireGuard + OpenVPN interfaces</p>
+          </div>
+          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+        </div>
+
+        <!-- Total Traffic -->
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Traffic</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalTraffic }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Combined data transfer</p>
+          </div>
+          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        </div>
+      </div>
+
       <!-- Protocol Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <!-- WireGuard Card -->
@@ -35,7 +97,7 @@
           <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-4">
-                <div class="p-3 bg-gradient-to-br from-info-500 to-info-600 rounded-xl shadow-lg">
+                <div class="p-3 bg-info-600 rounded-xl shadow-lg">
                   <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
                   </svg>
@@ -49,7 +111,7 @@
             </div>
           </div>
 
-          <div class="p-6 bg-gradient-to-br from-info-50 to-primary-50 dark:from-info-900/10 dark:to-primary-900/10">
+          <div class="p-6 bg-gray-50 dark:bg-gray-800/50 rounded-b-xl">
             <div class="grid grid-cols-2 gap-4 mb-4">
               <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
@@ -91,7 +153,7 @@
           <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-4">
-                <div class="p-3 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl shadow-lg">
+                <div class="p-3 bg-primary-600 rounded-xl shadow-lg">
                   <svg class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                   </svg>
@@ -105,7 +167,7 @@
             </div>
           </div>
 
-          <div class="p-6 bg-gradient-to-br from-primary-50 to-secondary-50 dark:from-primary-900/10 dark:to-secondary-900/10">
+          <div class="p-6 bg-gray-50 dark:bg-gray-800/50 rounded-b-xl">
             <div class="grid grid-cols-2 gap-4 mb-4">
               <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
@@ -205,68 +267,6 @@
               </div>
             </router-link>
           </div>
-        </div>
-      </div>
-
-      <!-- Combined Statistics -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <!-- Total Connections -->
-        <div class="stat-card">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Connections</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalConnections }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active VPN peer connections</p>
-          </div>
-          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
-        </div>
-
-        <!-- Total Interfaces -->
-        <div class="stat-card">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalInterfaces }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">WireGuard + OpenVPN interfaces</p>
-          </div>
-          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
-        </div>
-
-        <!-- Total Traffic -->
-        <div class="stat-card">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Traffic</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalTraffic }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Combined data transfer</p>
-          </div>
-          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
       </div>
     </div>

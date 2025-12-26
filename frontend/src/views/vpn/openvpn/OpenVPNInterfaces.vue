@@ -14,7 +14,7 @@
               </svg>
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -486,7 +486,7 @@
         >
           <div class="flex flex-1 flex-col p-6">
             <!-- Icon -->
-            <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center">
+            <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-primary-600 flex items-center justify-center">
               <GlobeAltIcon class="h-8 w-8 text-white" />
             </div>
 

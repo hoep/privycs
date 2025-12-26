@@ -261,7 +261,7 @@
         <div
           v-for="iface in interfaces"
           :key="iface.name"
-          class="group relative bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-700/50 dark:to-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600 hover:border-secondary-300 dark:hover:border-secondary-600 transition-all duration-200"
+          class="group relative bg-gray-50 dark:from-gray-700/50 dark:to-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600 hover:border-secondary-300 dark:hover:border-secondary-600 transition-all duration-200"
         >
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center space-x-3">

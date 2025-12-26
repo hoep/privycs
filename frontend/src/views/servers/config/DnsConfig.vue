@@ -50,10 +50,10 @@
     <!-- Content -->
     <div v-else class="space-y-8">
       <!-- IPv4 Upstream DNS Servers -->
-      <div class="bg-gradient-to-br from-info-50 to-primary-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl overflow-hidden">
+      <div class="bg-info-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-surface/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-info-500 to-primary-600 rounded-lg">
+            <div class="p-2 bg-info-600 rounded-lg">
               <ServerStackIcon class="h-5 w-5 text-white" />
             </div>
             <div>
@@ -88,10 +88,10 @@
       </div>
 
       <!-- IPv6 Upstream DNS Servers -->
-      <div class="bg-gradient-to-br from-secondary-50 to-secondary-50 dark:from-secondary-900/30 dark:to-secondary-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
+      <div class="bg-secondary-50 dark:from-secondary-900/30 dark:to-secondary-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-surface/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-secondary-500 to-secondary-600 rounded-lg">
+            <div class="p-2 bg-secondary-600 rounded-lg">
               <ServerStackIcon class="h-5 w-5 text-white" />
             </div>
             <div>
@@ -129,11 +129,11 @@
       </div>
 
       <!-- Cache Settings -->
-      <div class="bg-gradient-to-br from-success-50 to-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl overflow-hidden">
+      <div class="bg-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-success-200 dark:border-success-800 bg-surface/50">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 bg-gradient-to-br from-success-500 to-success-600 rounded-lg">
+              <div class="p-2 bg-success-600 rounded-lg">
                 <CircleStackIcon class="h-5 w-5 text-white" />
               </div>
               <div>
@@ -212,10 +212,10 @@
       </div>
 
       <!-- Security Settings -->
-      <div class="bg-gradient-to-br from-secondary-50 to-pink-50 dark:from-secondary-900/30 dark:to-pink-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
+      <div class="bg-secondary-50 dark:from-secondary-900/30 dark:to-pink-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-surface/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-secondary-500 to-pink-600 rounded-lg">
+            <div class="p-2 bg-secondary-600 rounded-lg">
               <ShieldCheckIcon class="h-5 w-5 text-white" />
             </div>
             <div>
@@ -249,10 +249,10 @@
       </div>
 
       <!-- Advanced Settings -->
-      <div class="bg-gradient-to-br from-gray-50 to-slate-50 dark:from-gray-900/30 dark:to-slate-900/30 border border-border rounded-xl overflow-visible">
+      <div class="card overflow-visible">
         <div class="px-6 py-4 border-b border-border bg-surface/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-gray-500 to-slate-600 rounded-lg">
+            <div class="p-2 bg-gray-600 rounded-lg">
               <CogIcon class="h-5 w-5 text-white" />
             </div>
             <div>

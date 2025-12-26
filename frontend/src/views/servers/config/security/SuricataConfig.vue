@@ -40,7 +40,7 @@
                   v-if="!status.installed"
                   @click="openDeploymentModal"
                   :disabled="isDeploying"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-secondary-600 to-pink-600 hover:from-secondary-700 hover:to-pink-700 disabled:from-gray-600 disabled:to-gray-600 rounded-lg shadow-lg transition-all transform hover:scale-105"
+                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:bg-gray-600 rounded-lg shadow-md transition-all"
                 >
                   <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
                   {{ isDeploying ? 'Deploying...' : 'Deploy Suricata' }}

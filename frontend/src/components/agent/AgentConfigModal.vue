@@ -92,11 +92,11 @@
                   <!-- Public Endpoints Tab -->
                   <div v-show="activeTab === 'endpoints'" class="space-y-6">
                     <!-- Public Endpoint Configuration -->
-                    <div class="bg-gradient-to-br from-info-50 to-secondary-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="bg-info-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
                       <!-- Header -->
                       <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-gray-900/50">
                         <div class="flex items-center space-x-3">
-                          <div class="p-2 bg-gradient-to-br from-info-500 to-secondary-600 rounded-lg">
+                          <div class="p-2 bg-info-600 rounded-lg">
                             <GlobeAltIcon class="h-5 w-5 text-white" />
                           </div>
                           <div>
@@ -182,11 +182,11 @@
                   <!-- System Configuration Tab -->
                   <div v-show="activeTab === 'system'" class="space-y-6">
                     <!-- Performance Profile Selector - Modern Cards -->
-                    <div class="bg-gradient-to-br from-info-50 to-secondary-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="bg-info-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
                       <!-- Header -->
                       <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-gray-900/50">
                         <div class="flex items-center space-x-3">
-                          <div class="p-2 bg-gradient-to-br from-info-500 to-secondary-600 rounded-lg">
+                          <div class="p-2 bg-info-600 rounded-lg">
                             <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
                             </svg>

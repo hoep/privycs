@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-info-500 to-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
                 <UserCircleIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -156,6 +156,185 @@
               </button>
             </div>
           </form>
+        </div>
+
+        <!-- Appearance Settings -->
+        <div v-if="activeTab === 'appearance'" class="space-y-6">
+          <!-- Mode Selection -->
+          <div class="card">
+            <div class="px-6 py-5 border-b border-border">
+              <h2 class="text-lg font-semibold text-text">Color Mode</h2>
+              <p class="mt-1 text-sm text-text-secondary">Choose your preferred color mode</p>
+            </div>
+            <div class="px-6 py-6">
+              <div class="grid grid-cols-3 gap-4">
+                <button
+                  @click="setUIMode('light')"
+                  :class="[
+                    'relative flex flex-col items-center p-4 rounded-xl border-2 transition-all',
+                    uiMode === 'light'
+                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                  ]"
+                >
+                  <div class="w-16 h-12 rounded-lg bg-white border border-gray-200 shadow-sm mb-3 flex items-center justify-center">
+                    <SunIcon class="w-6 h-6 text-amber-500" />
+                  </div>
+                  <span class="text-sm font-medium text-text">Light</span>
+                  <div v-if="uiMode === 'light'" class="absolute top-2 right-2">
+                    <CheckCircleIcon class="w-5 h-5 text-primary-500" />
+                  </div>
+                </button>
+
+                <button
+                  @click="setUIMode('dark')"
+                  :class="[
+                    'relative flex flex-col items-center p-4 rounded-xl border-2 transition-all',
+                    uiMode === 'dark'
+                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                  ]"
+                >
+                  <div class="w-16 h-12 rounded-lg bg-gray-900 border border-gray-700 shadow-sm mb-3 flex items-center justify-center">
+                    <MoonIcon class="w-6 h-6 text-indigo-400" />
+                  </div>
+                  <span class="text-sm font-medium text-text">Dark</span>
+                  <div v-if="uiMode === 'dark'" class="absolute top-2 right-2">
+                    <CheckCircleIcon class="w-5 h-5 text-primary-500" />
+                  </div>
+                </button>
+
+                <button
+                  @click="setUIMode('system')"
+                  :class="[
+                    'relative flex flex-col items-center p-4 rounded-xl border-2 transition-all',
+                    uiMode === 'system'
+                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                  ]"
+                >
+                  <div class="w-16 h-12 rounded-lg bg-gradient-to-r from-white to-gray-900 border border-gray-300 shadow-sm mb-3 flex items-center justify-center">
+                    <ComputerDesktopIcon class="w-6 h-6 text-gray-600" />
+                  </div>
+                  <span class="text-sm font-medium text-text">System</span>
+                  <div v-if="uiMode === 'system'" class="absolute top-2 right-2">
+                    <CheckCircleIcon class="w-5 h-5 text-primary-500" />
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dark Theme Selection -->
+          <div class="card">
+            <div class="px-6 py-5 border-b border-border">
+              <div class="flex items-center space-x-2">
+                <MoonIcon class="w-5 h-5 text-indigo-400" />
+                <h2 class="text-lg font-semibold text-text">Dark Themes</h2>
+              </div>
+              <p class="mt-1 text-sm text-text-secondary">Select a theme for dark mode</p>
+            </div>
+            <div class="px-6 py-6">
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                <button
+                  v-for="theme in darkThemes"
+                  :key="theme.id"
+                  @click="setDarkTheme(theme.id)"
+                  :class="[
+                    'group relative flex flex-col rounded-xl border-2 overflow-hidden transition-all',
+                    darkThemeId === theme.id
+                      ? 'border-primary-500 ring-2 ring-primary-500/20'
+                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                  ]"
+                >
+                  <!-- Theme Preview -->
+                  <div class="h-20 p-2" :style="{ backgroundColor: theme.colors.content }">
+                    <div class="flex h-full rounded-lg overflow-hidden" :style="{ border: '1px solid ' + theme.colors.border }">
+                      <div class="w-1/4" :style="{ backgroundColor: theme.colors.sidebar }"></div>
+                      <div class="flex-1 p-1.5" :style="{ backgroundColor: theme.colors.content }">
+                        <div class="h-2 w-3/4 rounded mb-1" :style="{ backgroundColor: theme.colors.card }"></div>
+                        <div class="h-2 w-1/2 rounded" :style="{ backgroundColor: theme.colors.subcard }"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- Theme Info -->
+                  <div class="px-3 py-2 bg-surface-secondary">
+                    <p class="text-sm font-medium text-text truncate">{{ theme.name }}</p>
+                    <p class="text-xs text-text-tertiary truncate">{{ theme.description }}</p>
+                  </div>
+                  <!-- Selected Indicator -->
+                  <div v-if="darkThemeId === theme.id" class="absolute top-2 right-2">
+                    <CheckCircleIcon class="w-5 h-5 text-primary-500" />
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Light Theme Selection -->
+          <div class="card">
+            <div class="px-6 py-5 border-b border-border">
+              <div class="flex items-center space-x-2">
+                <SunIcon class="w-5 h-5 text-amber-500" />
+                <h2 class="text-lg font-semibold text-text">Light Themes</h2>
+              </div>
+              <p class="mt-1 text-sm text-text-secondary">Select a theme for light mode</p>
+            </div>
+            <div class="px-6 py-6">
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                <button
+                  v-for="theme in lightThemes"
+                  :key="theme.id"
+                  @click="setLightTheme(theme.id)"
+                  :class="[
+                    'group relative flex flex-col rounded-xl border-2 overflow-hidden transition-all',
+                    lightThemeId === theme.id
+                      ? 'border-primary-500 ring-2 ring-primary-500/20'
+                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                  ]"
+                >
+                  <!-- Theme Preview -->
+                  <div class="h-20 p-2" :style="{ backgroundColor: theme.colors.content }">
+                    <div class="flex h-full rounded-lg overflow-hidden" :style="{ border: '1px solid ' + theme.colors.border }">
+                      <div class="w-1/4" :style="{ backgroundColor: theme.colors.sidebar }"></div>
+                      <div class="flex-1 p-1.5" :style="{ backgroundColor: theme.colors.content }">
+                        <div class="h-2 w-3/4 rounded mb-1" :style="{ backgroundColor: theme.colors.card }"></div>
+                        <div class="h-2 w-1/2 rounded" :style="{ backgroundColor: theme.colors.subcard }"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- Theme Info -->
+                  <div class="px-3 py-2" :style="{ backgroundColor: theme.colors.sidebar }">
+                    <p class="text-sm font-medium truncate" :style="{ color: theme.colors.tooltip }">{{ theme.name }}</p>
+                    <p class="text-xs truncate" style="opacity: 0.7" :style="{ color: theme.colors.tooltip }">{{ theme.description }}</p>
+                  </div>
+                  <!-- Selected Indicator -->
+                  <div v-if="lightThemeId === theme.id" class="absolute top-2 right-2">
+                    <CheckCircleIcon class="w-5 h-5 text-primary-500" />
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Current Theme Info -->
+          <div class="card">
+            <div class="px-6 py-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-sm text-text-secondary">
+                    Currently using <span class="font-medium text-text">{{ uiEffectiveMode === 'dark' ? UI_THEMES[darkThemeId]?.name : UI_THEMES[lightThemeId]?.name }}</span> theme
+                    <span v-if="uiMode === 'system'" class="text-text-tertiary">(System preference: {{ uiEffectiveMode }})</span>
+                  </p>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <div class="w-4 h-4 rounded" :style="{ backgroundColor: uiEffectiveMode === 'dark' ? UI_THEMES[darkThemeId]?.colors.sidebar : UI_THEMES[lightThemeId]?.colors.sidebar }"></div>
+                  <div class="w-4 h-4 rounded" :style="{ backgroundColor: uiEffectiveMode === 'dark' ? UI_THEMES[darkThemeId]?.colors.card : UI_THEMES[lightThemeId]?.colors.card }"></div>
+                  <div class="w-4 h-4 rounded" :style="{ backgroundColor: uiEffectiveMode === 'dark' ? UI_THEMES[darkThemeId]?.colors.content : UI_THEMES[lightThemeId]?.colors.content }"></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Security Settings -->
@@ -887,7 +1066,7 @@
             <div class="px-6 py-5 border-b" >
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-3">
-                  <div class="w-10 h-10 bg-gradient-to-br from-cyan-500 to-info-600 rounded-lg flex items-center justify-center">
+                  <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
                     <DevicePhoneMobileIcon class="w-5 h-5 text-white" />
                   </div>
                   <div>
@@ -1167,7 +1346,7 @@
           <div class="card">
             <div class="px-6 py-5 border-b" >
               <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 bg-gradient-to-br from-warning-500 to-orange-600 rounded-lg flex items-center justify-center">
+                <div class="w-10 h-10 bg-warning-600 rounded-lg flex items-center justify-center">
                   <EnvelopeIcon class="w-5 h-5 text-white" />
                 </div>
                 <div>
@@ -2668,6 +2847,11 @@ const userTabs = [
     id: 'profile',
     name: 'Profile',
     icon: UserIcon
+  },
+  {
+    id: 'appearance',
+    name: 'Appearance',
+    icon: SwatchIcon
   },
   {
     id: 'security',

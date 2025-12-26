@@ -40,7 +40,7 @@
                   v-if="!isCrowdSecInstalled"
                   @click="deployCrowdSec"
                   :disabled="isDeploying"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-info-600 to-primary-600 hover:from-info-700 hover:to-primary-700 disabled:from-gray-600 disabled:to-gray-600 rounded-lg shadow-lg transition-all transform hover:scale-105"
+                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-info-600 hover:bg-info-700 disabled:bg-gray-600 rounded-lg shadow-md transition-all"
                   title="Install and configure CrowdSec with ipset mode"
                 >
                   <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
@@ -381,7 +381,7 @@
           <!-- Collections -->
           <div
             @click="openCollectionsModal"
-            class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md hover:scale-105 transition-all cursor-pointer">
+            class="card overflow-hidden cursor-pointer">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
@@ -402,7 +402,7 @@
           <!-- Scenarios -->
           <div
             @click="openScenariosModal"
-            class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md hover:scale-105 transition-all cursor-pointer">
+            class="card overflow-hidden cursor-pointer">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">

@@ -21,7 +21,7 @@
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
-            <div class="w-16 h-16 bg-gradient-to-br from-info-500 to-secondary-600 rounded-xl flex items-center justify-center shadow-lg">
+            <div class="w-16 h-16 bg-info-600 rounded-xl flex items-center justify-center shadow-lg">
               <ServerIcon class="w-8 h-8 text-white" />
             </div>
             <div>

@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="card border-b border-border">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -12,7 +12,7 @@
               <ArrowLeftIcon class="h-6 w-6" />
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-primary-600 to-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <div>

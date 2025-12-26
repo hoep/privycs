@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-gradient-to-br from-secondary-600 to-pink-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <UserGroupIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -737,7 +737,7 @@
           <div class="card p-4 hover:shadow-md transition-all">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-success-500 to-success-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-success-600 text-white">
                   <UserGroupIcon class="h-5 w-5" />
                 </div>
                 <div>
@@ -754,7 +754,7 @@
           <div class="card p-4 hover:shadow-md transition-all">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-info-500 to-info-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-info-600 text-white">
                   <UsersIcon class="h-5 w-5" />
                 </div>
                 <div>
@@ -771,7 +771,7 @@
           <div class="card p-4 hover:shadow-md transition-all">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-secondary-500 to-secondary-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-secondary-600 text-white">
                   <CheckCircleIcon class="h-5 w-5" />
                 </div>
                 <div>

@@ -28,7 +28,7 @@
               <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-center space-x-3">
-                  <div class="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-info-500 to-secondary-600 rounded-lg flex items-center justify-center">
+                  <div class="flex-shrink-0 w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
                     <ArrowPathRoundedSquareIcon class="w-6 h-6 text-white" />
                   </div>
                   <div>
@@ -48,7 +48,7 @@
                 <div v-if="connection" class="mb-6 p-4 bg-surface-secondary rounded-lg border border-border">
                   <div class="flex items-start space-x-3">
                     <div class="flex-shrink-0">
-                      <div class="h-10 w-10 rounded-full bg-gradient-to-br from-info-500 to-secondary-600 flex items-center justify-center">
+                      <div class="h-10 w-10 rounded-full bg-info-600 flex items-center justify-center">
                         <span class="text-sm font-medium text-white">
                           {{ getInitials(connection.peer_name) }}
                         </span>

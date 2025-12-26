@@ -27,11 +27,11 @@
 
     <div class="space-y-8">
       <!-- Security Metrics Configuration -->
-      <div class="bg-gradient-to-br from-success-50 to-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl shadow-sm overflow-hidden">
+      <div class="bg-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl shadow-sm overflow-hidden">
         <!-- Header -->
         <div class="px-6 py-4 border-b border-success-200 dark:border-success-800 bg-surface/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-success-500 to-success-600 rounded-lg">
+            <div class="p-2 bg-success-600 rounded-lg">
               <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
@@ -236,11 +236,11 @@
       </div>
 
       <!-- Performance Profile Templates -->
-      <div class="bg-gradient-to-br from-info-50 to-primary-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
+      <div class="bg-info-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
         <!-- Header -->
         <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-surface/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gradient-to-br from-info-500 to-primary-600 rounded-lg">
+            <div class="p-2 bg-info-600 rounded-lg">
               <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>

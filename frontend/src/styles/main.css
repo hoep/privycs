@@ -54,21 +54,18 @@
 
 /* Component layer */
 @layer components {
-  /* Card component - explicit dark mode for reliability */
+  /* Card component - uses CSS variables from uiTheme store */
   .card {
     @apply rounded-xl shadow-sm;
-    @apply transition-shadow duration-200 ease-in-out;
-    background-color: #ffffff;
-    border: 1px solid #e5e7eb;
-  }
-
-  .dark .card {
-    background-color: #1f2937;
-    border-color: #374151;
+    @apply transition-all duration-200 ease-in-out;
+    background-color: var(--ui-card, #ffffff);
+    border: 1px solid var(--ui-border, #e5e7eb);
   }
 
   .card:hover {
     @apply shadow-md;
+    background-color: var(--ui-card-hover, #f3f4f6);
+    border-color: var(--ui-border, #d1d5db);
   }
 
   /* Button base styles */
@@ -111,17 +108,11 @@
     background-color: var(--ui-input-focus);
   }
 
-  /* Subcard styles - explicit dark mode for reliability */
-  /* Light: gray-50, Dark: gray-700 (same as stat-card for consistency) */
+  /* Subcard styles - uses CSS variables from uiTheme store */
   .subcard {
     @apply rounded-lg;
-    background-color: #f9fafb;
-    border: 1px solid #e5e7eb;
-  }
-
-  .dark .subcard {
-    background-color: #374151;
-    border-color: #4b5563;
+    background-color: var(--ui-subcard, #f9fafb);
+    border: 1px solid var(--ui-border-light, #e5e7eb);
   }
 
   /* Modal styles */
@@ -290,16 +281,18 @@
     @apply hover:bg-surface-secondary transition-colors duration-150;
   }
 
-  /* Stat card styles - explicit dark mode for reliability */
+  /* Stat card styles - uses CSS variables from uiTheme store */
   .stat-card {
     @apply rounded-xl shadow-sm;
-    background-color: #ffffff;
-    border: 1px solid #e5e7eb;
+    @apply transition-all duration-200 ease-in-out;
+    background-color: var(--ui-stat-card, var(--ui-card, #ffffff));
+    border: 1px solid var(--ui-border, #e5e7eb);
   }
 
-  .dark .stat-card {
-    background-color: #1f2937;
-    border-color: #374151;
+  .stat-card:hover {
+    @apply shadow-md;
+    background-color: var(--ui-card-hover, #f3f4f6);
+    border-color: var(--ui-border, #d1d5db);
   }
 
   .stat-icon {
