@@ -393,25 +393,18 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 		args = []interface{}{limit}
 
 	case "1d":
-		// Hourly aggregation for last 24 hours (SUM of MAX per interface)
+		// Hourly aggregation for last 24 hours using pre-aggregated hourly table (FAST)
+		// The hourly table already contains per-interface aggregated data
 		limit = 24
 		query = `
 			SELECT
-				hour as time,
-				SUM(max_per_interface)::int as total_connected_clients
-			FROM (
-				SELECT
-					date_trunc('hour', time) as hour,
-					interface_name,
-					MAX(connected_peers) as max_per_interface
-				FROM wireguard_metrics_timeseries
-				WHERE time >= NOW() - INTERVAL '1 day'
-				  AND peer_public_key IS NULL
-				  AND connected_peers > 0
-				GROUP BY hour, interface_name
-			) per_interface
-			GROUP BY hour
-			ORDER BY hour DESC
+				date_trunc('hour', time) as time,
+				SUM(connected_peers)::int as total_connected_clients
+			FROM wireguard_metrics_hourly
+			WHERE time >= NOW() - INTERVAL '1 day'
+			  AND connected_peers > 0
+			GROUP BY date_trunc('hour', time)
+			ORDER BY time DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 

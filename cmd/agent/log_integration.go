@@ -9,31 +9,52 @@ import (
 // InitializeStructuredLogging initializes the global structured logger for the agent
 // CLAUDE.md Compliance: WebSocket-only communication, proper logger configuration
 // Note: Structured logs are sent via WebSocket to Gateway and stored in PostgreSQL.
-// File-based structured logging was removed to avoid duplicate storage.
+// Remote logging level is configurable to avoid database bloat.
 func (a *Agent) InitializeStructuredLogging() error {
-	// Create console output
+	// Load logging configuration
+	cfg, _ := loadPrivycsConfig()
+
+	// Determine remote logging settings from config
+	enableRemoteLogging := true // Default: enabled
+	remoteLogLevel := "WARNING" // Default: only WARNING and ERROR to DB (saves 99%+ space)
+
+	if cfg != nil && cfg.Logging.RemoteLogLevel != "" {
+		remoteLogLevel = cfg.Logging.RemoteLogLevel
+	}
+	if cfg != nil {
+		// If explicitly set to false, disable remote logging
+		// Note: EnableRemoteLogging defaults to false in Go, so we check if config was loaded
+		if cfg.Logging.RemoteLogLevel != "" || cfg.Logging.EnableDebug {
+			enableRemoteLogging = cfg.Logging.EnableRemoteLogging
+		}
+	}
+
+	// Create console output (always enabled for local troubleshooting)
 	consoleOutput := logger.NewConsoleOutput()
 
-	// Create WebSocket output with batcher
-	// Logs are sent to Gateway via WebSocket and stored in PostgreSQL agent_logs table
-	logBatcher := NewAgentLogBatcher(a.wsAgent, 50, 5*time.Second)
-	logBatcher.Start()
-	wsOutput := logger.NewWebSocketOutput(logBatcher)
+	// Build outputs list
+	outputs := []logger.LogOutput{consoleOutput}
 
-	// Store batcher reference for shutdown
-	a.logBatcher = logBatcher
+	// Only add WebSocket output if remote logging is enabled
+	if enableRemoteLogging {
+		logBatcher := NewAgentLogBatcher(a.wsAgent, 50, 5*time.Second)
+		logBatcher.Start()
+		wsOutput := logger.NewWebSocketOutput(logBatcher)
+		outputs = append(outputs, wsOutput)
+		a.logBatcher = logBatcher
+	}
 
-	// Build outputs list (Console for local viewing, WebSocket for persistence in DB)
-	outputs := []logger.LogOutput{consoleOutput, wsOutput}
+	// Parse the configured log level
+	logLevel := logger.ParseLogLevel(remoteLogLevel)
 
 	// Configure structured logger
 	config := logger.LoggerConfig{
 		Component:    "agent",
 		AgentID:      a.serverID,
-		Level:        logger.DEBUG, // Default level - include DEBUG logs
+		Level:        logLevel,
 		Outputs:      outputs,
 		EnableLocal:  true,
-		EnableRemote: true,
+		EnableRemote: enableRemoteLogging,
 	}
 
 	// Create and set global logger
@@ -43,10 +64,11 @@ func (a *Agent) InitializeStructuredLogging() error {
 	// Store reference for dynamic updates
 	a.structuredLogger = structuredLogger
 
-	logger.Info("Structured logging initialized with Console and WebSocket outputs")
-
-	// NOTE: Do not send test logs here - wait for WebSocket authentication to complete first
-	// Test logs will be sent after authentication is confirmed
+	if enableRemoteLogging {
+		logger.Info("Structured logging initialized: remote_level=%s (Console + WebSocket)", remoteLogLevel)
+	} else {
+		logger.Info("Structured logging initialized: remote logging DISABLED (Console only)")
+	}
 
 	return nil
 }

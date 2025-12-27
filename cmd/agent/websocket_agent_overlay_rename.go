@@ -361,8 +361,13 @@ func extractEndpointFromConfig(configPath string) string {
 
 // calculateSubnetIndexFromPeerID calculates the encoded subnet index from peer ID
 // This matches the gateway's calculation in overlay_namespace_manager.go
+// Uses hash-based approach to avoid modulo collisions with large peer IDs
 func calculateSubnetIndexFromPeerID(peerID int) int {
-	uniqueIndex := peerID % 9984
+	// Use Knuth's multiplicative hash to spread peer IDs evenly
+	const primeMult uint64 = 2654435761
+	hash := uint64(peerID) * primeMult
+	hash ^= (hash >> 16)
+	uniqueIndex := int(hash % 9984)
 	thirdOctet := 100 + (uniqueIndex / 64)
 	fourthOctet := (uniqueIndex % 64) * 4
 	return thirdOctet*256 + fourthOctet

@@ -15,19 +15,21 @@ import (
 // ARCHITECTURE: Gateway sends commands to Agent via WebSocket - Agent executes system commands
 // Frontend -> Gateway (API/DB) -> WebSocket -> Agent (System Commands)
 type OverlayNamespaceManager struct {
-	getDB           func() *sql.DB
-	gateway         *Gateway
-	configGenerator *WireGuardConfigGenerator
-	policyRouter    *PolicyRoutingManager
+	getDB            func() *sql.DB
+	gateway          *Gateway
+	configGenerator  *WireGuardConfigGenerator
+	policyRouter     *PolicyRoutingManager
+	subnetAllocator  *OverlaySubnetAllocator
 }
 
 // NewOverlayNamespaceManager creates a new namespace manager
 func NewOverlayNamespaceManager(getDB func() *sql.DB, gateway *Gateway) *OverlayNamespaceManager {
 	return &OverlayNamespaceManager{
-		getDB:           getDB,
-		gateway:         gateway,
-		configGenerator: NewWireGuardConfigGenerator(getDB),
-		policyRouter:    NewPolicyRoutingManager(getDB),
+		getDB:            getDB,
+		gateway:          gateway,
+		configGenerator:  NewWireGuardConfigGenerator(getDB),
+		policyRouter:     NewPolicyRoutingManager(getDB),
+		subnetAllocator:  NewOverlaySubnetAllocator(getDB),
 	}
 }
 
@@ -249,19 +251,20 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 		return fmt.Errorf("failed to create namespace: %w", err)
 	}
 
-	// Step 2: Setup veth routing via agent
-	// Calculate unique subnet using both third and fourth octets
-	// Format: 10.ThirdOctet.FourthOctet.0/30
-	// We use peerID to index into 156 * 64 = 9,984 unique /30 subnets
-	// Third octet: 100-255 (156 values)
-	// Fourth octet: 0,4,8,...,252 (64 values per /24)
-	// peerID maps to: (peerID % 9984) -> thirdOffset + fourthOffset
-	uniqueIndex := peerID % 9984 // Wrap around for large peer IDs
-	subnetThirdOctet := 100 + (uniqueIndex / 64)
-	subnetFourthOctet := (uniqueIndex % 64) * 4
-	// Combine into single index for agent (agent will decode)
-	// Encoding: thirdOctet * 256 + fourthOctet
-	subnetIndex := subnetThirdOctet*256 + subnetFourthOctet
+	// Step 2: Allocate unique veth subnet with collision avoidance
+	// Uses OverlaySubnetAllocator which:
+	// - Loads prefix length from agent_configurations (e.g., /28 for 14 usable IPs)
+	// - Checks database for existing allocations to avoid collisions
+	// - Persists allocation in wireguard_peers.overlay_veth_subnet
+	subnet, subnetIndex, err := m.subnetAllocator.AllocateSubnetForAgent(peerID, agentID)
+	if err != nil {
+		logger.Error("Failed to allocate subnet for peer %d: %v", peerID, err)
+		// Continue with fallback - agent will handle
+	} else {
+		logger.Debug("Allocated subnet %s (index: %d) for peer %s", subnet, subnetIndex, peerNameStr)
+	}
+
+	// Setup veth routing via agent
 	if endpointStr != "" {
 		if err := m.SetupRoutingViaAgent(ctx, agentID, peerNameStr, peerID, subnetIndex, endpointStr); err != nil {
 			logger.Error("Failed to setup veth routing: %v", err)

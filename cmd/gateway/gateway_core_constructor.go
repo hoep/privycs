@@ -78,6 +78,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	firewallCacheRepo := NewFirewallRulesCacheRepository(db)
 	firewallService := NewFirewallService(db, firewallGenerator, firewallCacheRepo)
 
+	// Initialize overlay subnet allocator for collision-free veth subnet allocation
+	subnetAllocator := NewOverlaySubnetAllocator(func() *sql.DB { return connectionPool.GetDB() })
+
 	gateway := &Gateway{
 		agents:    make(map[string]*AgentConnection),
 		dbManager: dbManager,
@@ -110,6 +113,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		startupTime:                time.Now(),
 		startupGracePeriod:         StartupGracePeriodDuration,
 		pendingPeerStateChanges:    make(map[string]*PendingPeerStateChange),
+		subnetAllocator:            subnetAllocator,
 	}
 
 	// Initialize system agent manager for local/hybrid deployment support

@@ -31,6 +31,7 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 		peerName, _ := peerMap["peer_name"].(string)
 		interfaceID, _ := peerMap["interface_id"].(float64)
 		autostart, _ := peerMap["autostart"].(bool)
+		vethSubnet, _ := peerMap["veth_subnet"].(string) // Allocated subnet from Gateway
 
 		if peerName == "" || peerID == 0 {
 			logger.Warning("Invalid peer data: peer_name or peer_id missing, skipping")
@@ -44,13 +45,14 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 			InterfaceID: int(interfaceID),
 			Autostart:   autostart,
 			Status:      "inactive", // Will be updated by startup sequence
+			VethSubnet:  vethSubnet, // Use Gateway-allocated subnet to avoid collisions
 		}
 
 		w.overlayState.SetNamespace(entry)
 		updatedCount++
 
-		logger.Debug("Updated overlay state for peer %s (ID: %d, autostart: %t)",
-			peerName, int(peerID), autostart)
+		logger.Debug("Updated overlay state for peer %s (ID: %d, autostart: %t, subnet: %s)",
+			peerName, int(peerID), autostart, vethSubnet)
 	}
 
 	// Save updated state to disk

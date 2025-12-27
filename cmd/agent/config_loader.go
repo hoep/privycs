@@ -71,9 +71,11 @@ type FrontendConf struct {
 }
 
 type LoggingConf struct {
-	Level       string `json:"level"`
-	Format      string `json:"format"`
-	EnableDebug bool   `json:"enable_debug"`
+	Level               string `json:"level"`
+	Format              string `json:"format"`
+	EnableDebug         bool   `json:"enable_debug"`
+	RemoteLogLevel      string `json:"remote_log_level"`       // Log level for DB storage: DEBUG, INFO, WARNING, ERROR
+	EnableRemoteLogging bool   `json:"enable_remote_logging"`  // Enable/disable sending logs to Gateway/DB
 }
 
 type SecurityConf struct {

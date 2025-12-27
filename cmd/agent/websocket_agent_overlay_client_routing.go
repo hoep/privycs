@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -808,43 +809,60 @@ func (w *WebSocketAgent) ensureBypassMarkRule() {
 	}
 }
 
-// removeBypassRulesForClient removes all bypass rules for a client
+// removeBypassRulesForClient removes all bypass rules for a client (both IPv4 and IPv6)
 func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 	if clientIP == "" {
 		return nil
 	}
 
-	// List all rules and filter for bypass priority with this client
-	listCmd := execCommand("sudo", "ip", "rule", "list") // #nosec G204
-	output, err := listCmd.Output()
-	if err != nil {
-		return err
-	}
-
 	bypassPriority := strconv.Itoa(bypassNetworkRulePriority)
-	for _, line := range strings.Split(string(output), "\n") {
-		if strings.Contains(line, bypassPriority) && strings.Contains(line, clientIP) {
-			// Extract rule details and delete
-			// Format: "500: from X.X.X.X to Y.Y.Y.Y/Y lookup main"
-			parts := strings.Fields(line)
-			if len(parts) >= 6 {
-				var from, to string
-				for i, p := range parts {
-					if p == "from" && i+1 < len(parts) {
-						from = parts[i+1]
+
+	// Helper function to remove rules for a given IP version
+	removeRulesForVersion := func(useIPv6 bool) {
+		var listCmd, delCmd *exec.Cmd
+		if useIPv6 {
+			listCmd = execCommand("sudo", "ip", "-6", "rule", "list") // #nosec G204
+		} else {
+			listCmd = execCommand("sudo", "ip", "rule", "list") // #nosec G204
+		}
+		output, err := listCmd.Output()
+		if err != nil {
+			return
+		}
+
+		for _, line := range strings.Split(string(output), "\n") {
+			if strings.Contains(line, bypassPriority) && strings.Contains(line, clientIP) {
+				// Extract rule details and delete
+				// Format: "500: from X.X.X.X to Y.Y.Y.Y/Y lookup main"
+				parts := strings.Fields(line)
+				if len(parts) >= 6 {
+					var from, to string
+					for i, p := range parts {
+						if p == "from" && i+1 < len(parts) {
+							from = parts[i+1]
+						}
+						if p == "to" && i+1 < len(parts) {
+							to = parts[i+1]
+						}
 					}
-					if p == "to" && i+1 < len(parts) {
-						to = parts[i+1]
+					if from != "" && to != "" {
+						if useIPv6 {
+							delCmd = execCommand("sudo", "ip", "-6", "rule", "del", "from", from, "to", to,
+								"priority", bypassPriority) // #nosec G204
+						} else {
+							delCmd = execCommand("sudo", "ip", "rule", "del", "from", from, "to", to,
+								"priority", bypassPriority) // #nosec G204
+						}
+						_ = delCmd.Run()
 					}
-				}
-				if from != "" && to != "" {
-					delCmd := execCommand("sudo", "ip", "rule", "del", "from", from, "to", to,
-						"priority", bypassPriority) // #nosec G204
-					_ = delCmd.Run()
 				}
 			}
 		}
 	}
+
+	// Remove both IPv4 and IPv6 rules
+	removeRulesForVersion(false) // IPv4
+	removeRulesForVersion(true)  // IPv6
 
 	return nil
 }
@@ -1033,17 +1051,30 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 		logger.Warning("Failed to initialize bypass routing table: %v", err)
 	}
 
+	// Detect if network is IPv6 (contains :)
+	isIPv6 := strings.Contains(network, ":")
+
 	// Add rule to use bypass table (not main!) for traffic to bypass network
 	// Bypass table contains ONLY local network routes, NO default route
 	// Priority is lower (checked first) than the default overlay routing rule
 	bypassTable := strconv.Itoa(bypassRoutingTable)
-	addCmd := execCommand("sudo", "ip", "rule", "add", "from", clientIP+"/32",
-		"to", network, "lookup", bypassTable, "priority", priority) // #nosec G204
+
+	var addCmd *exec.Cmd
+	if isIPv6 {
+		// IPv6: use ip -6 rule and /128 prefix for single host
+		addCmd = execCommand("sudo", "ip", "-6", "rule", "add", "from", clientIP+"/128",
+			"to", network, "lookup", bypassTable, "priority", priority) // #nosec G204
+	} else {
+		// IPv4: use standard ip rule and /32 prefix
+		addCmd = execCommand("sudo", "ip", "rule", "add", "from", clientIP+"/32",
+			"to", network, "lookup", bypassTable, "priority", priority) // #nosec G204
+	}
+
 	if output, err := addCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip rule add bypass failed: %w (%s)", err, string(output))
 	}
 
-	logger.Debug("Added bypass rule: from %s to %s lookup table %s priority %s", clientIP, network, bypassTable, priority)
+	logger.Debug("Added bypass rule: from %s to %s lookup table %s priority %s (ipv6=%v)", clientIP, network, bypassTable, priority, isIPv6)
 	return nil
 }
 

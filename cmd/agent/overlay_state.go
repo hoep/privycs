@@ -24,6 +24,7 @@ type OverlayNamespaceEntry struct {
 	LastStart   time.Time `json:"last_start,omitempty"`
 	LastError   string    `json:"last_error,omitempty"`
 	RetryCount  int       `json:"retry_count"`
+	VethSubnet  string    `json:"veth_subnet,omitempty"` // Allocated subnet from Gateway (e.g., "10.156.248.0/28")
 }
 
 // OverlayState manages the local state of overlay namespaces

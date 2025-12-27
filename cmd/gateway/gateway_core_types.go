@@ -114,6 +114,8 @@ type Gateway struct {
 	updateListeners      map[string]map[string]*websocket.Conn
 	updateListenersMutex sync.RWMutex
 	agentUpdatesHandler  *AgentUpdatesAPIHandler
+	// Overlay subnet allocator for collision-free veth subnet allocation
+	subnetAllocator *OverlaySubnetAllocator
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

@@ -200,7 +200,8 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 	rows, err := db.Query(`
 		SELECT p.id, p.peer_name, p.interface_id, COALESCE(p.overlay_autostart, true),
 		       p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
-		       p.preshared_key_encrypted, p.private_key_encrypted
+		       p.preshared_key_encrypted, p.private_key_encrypted,
+		       p.overlay_veth_subnet::text
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.agent_id = $1
@@ -221,15 +222,29 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 		var autostart bool
 		var publicKey, endpoint, allowedIPs string
 		var keepalive sql.NullInt64
-		var presharedKey, privateKey sql.NullString
+		var presharedKey, privateKey, vethSubnet sql.NullString
 
 		err := rows.Scan(&peerID, &peerName, &interfaceID, &autostart,
 			&publicKey, &endpoint, &allowedIPs, &keepalive,
-			&presharedKey, &privateKey)
+			&presharedKey, &privateKey, &vethSubnet)
 
 		if err != nil {
 			logger.Error("Failed to scan overlay peer row: %v", err)
 			continue
+		}
+
+		// Allocate subnet if not already assigned (collision-free allocation)
+		if !vethSubnet.Valid || vethSubnet.String == "" {
+			if g.subnetAllocator != nil {
+				allocatedSubnet, _, allocErr := g.subnetAllocator.AllocateSubnetForAgent(peerID, agent.ID)
+				if allocErr != nil {
+					logger.Error("Failed to allocate subnet for peer %d: %v", peerID, allocErr)
+				} else {
+					vethSubnet.Valid = true
+					vethSubnet.String = allocatedSubnet
+					logger.Info("Allocated subnet %s for peer %s (ID: %d)", allocatedSubnet, peerName, peerID)
+				}
+			}
 		}
 
 		peer := map[string]interface{}{
@@ -250,6 +265,9 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 		}
 		if privateKey.Valid && privateKey.String != "" {
 			peer["private_key"] = privateKey.String
+		}
+		if vethSubnet.Valid && vethSubnet.String != "" {
+			peer["veth_subnet"] = vethSubnet.String
 		}
 
 		peers = append(peers, peer)

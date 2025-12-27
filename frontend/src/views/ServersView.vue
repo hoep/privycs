@@ -10,17 +10,17 @@
                 <ServerIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Site Management
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage your VPN sites and their configurations
                 </p>
               </div>
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+            <div class="flex items-center space-x-2 text-sm text-text-tertiary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
@@ -37,7 +37,7 @@
               :class="[
                 activeTab === tab.id
                   ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-tertiary hover:text-text-secondary',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
                 activeTab === tab.id && 'bg-secondary-50 dark:bg-secondary-900/20'
               ]"
@@ -65,16 +65,16 @@
                 <ServerIcon class="h-5 w-5" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                <p class="text-sm font-medium text-text-secondary leading-tight">
                   Site
                 </p>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                <p class="text-sm font-medium text-text-secondary leading-tight">
                   Health
                 </p>
               </div>
             </div>
             <div class="text-right">
-              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+              <p class="text-2xl font-bold text-text">
                 {{ healthyServers }}/{{ servers.length }}
               </p>
             </div>
@@ -99,25 +99,25 @@
             </div>
           </div>
           <!-- Key Metrics Row: Latency, CPU, Memory -->
-          <div v-if="healthRankingData.length > 0" class="flex items-center justify-between mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+          <div v-if="healthRankingData.length > 0" class="flex items-center justify-between mt-2 pt-2 border-t border-border">
             <!-- Latency -->
             <div class="flex items-center space-x-1.5" :title="'Average gateway latency across all agents'">
               <BoltIcon class="h-4 w-4 text-success-500" />
-              <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+              <span class="text-sm font-semibold text-text tabular-nums">
                 {{ healthMetricsAvg.latency !== null ? healthMetricsAvg.latency.toFixed(1) + 'ms' : '--' }}
               </span>
             </div>
             <!-- CPU -->
             <div class="flex items-center space-x-1.5" :title="'Average CPU usage across all agents'">
               <CpuChipIcon class="h-4 w-4 text-info-500" />
-              <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+              <span class="text-sm font-semibold text-text tabular-nums">
                 {{ healthMetricsAvg.cpu !== null ? healthMetricsAvg.cpu.toFixed(0) + '%' : '--' }}
               </span>
             </div>
             <!-- Memory -->
             <div class="flex items-center space-x-1.5" :title="'Average memory usage across all agents'">
               <CircleStackIcon class="h-4 w-4 text-secondary-500" />
-              <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+              <span class="text-sm font-semibold text-text tabular-nums">
                 {{ healthMetricsAvg.memory !== null ? healthMetricsAvg.memory.toFixed(0) + '%' : '--' }}
               </span>
             </div>
@@ -131,17 +131,17 @@
                 <SignalIcon class="h-5 w-5" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                <p class="text-sm font-medium text-text-secondary leading-tight">
                   VPN
                 </p>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                <p class="text-sm font-medium text-text-secondary leading-tight">
                   Endpoints
                 </p>
               </div>
             </div>
             <div class="text-right">
-              <p class="text-2xl font-bold text-gray-900 dark:text-white">
-                <span v-if="agentLoading && !hasAgentData" class="text-gray-400">...</span>
+              <p class="text-2xl font-bold text-text">
+                <span v-if="agentLoading && !hasAgentData" class="text-text-tertiary">...</span>
                 <span v-else-if="agentError" class="text-error-500">!</span>
                 <span v-else>{{ vpnEndpoints }}</span>
               </p>
@@ -167,22 +167,22 @@
             </div>
           </div>
           <!-- Users | Exit Points Stats Row -->
-          <div class="flex items-center justify-between group/tooltip relative mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between group/tooltip relative mt-2 pt-2 border-t border-border">
             <!-- Users Section: connected/total -->
             <div class="flex items-center space-x-2">
               <UsersIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
-              <span class="text-lg font-bold text-gray-900 dark:text-white">
-                {{ vpnProviderStats.users }}<span class="text-gray-400 dark:text-gray-500">/{{ vpnProviderStats.totalUsers }}</span>
+              <span class="text-lg font-bold text-text">
+                {{ vpnProviderStats.users }}<span class="text-text-tertiary">/{{ vpnProviderStats.totalUsers }}</span>
               </span>
             </div>
 
             <!-- Exit Points Section: connected/healthy/total -->
             <div class="flex items-center space-x-2">
               <GlobeAltIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
-              <span class="text-lg font-bold text-gray-900 dark:text-white">
-                {{ vpnProviderStats.connected }}/<span class="text-success-600 dark:text-success-400">{{ vpnProviderStats.healthy }}</span><span class="text-gray-400 dark:text-gray-500">/{{ vpnProviderStats.total }}</span>
+              <span class="text-lg font-bold text-text">
+                {{ vpnProviderStats.connected }}/<span class="text-success-600 dark:text-success-400">{{ vpnProviderStats.healthy }}</span><span class="text-text-tertiary">/{{ vpnProviderStats.total }}</span>
               </span>
-              <QuestionMarkCircleIcon class="h-4 w-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-help" />
+              <QuestionMarkCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary cursor-help" />
             </div>
 
             <!-- Hover Tooltip with Absolute Positioning -->
@@ -223,16 +223,16 @@
                 <UsersIcon class="h-5 w-5" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                <p class="text-sm font-medium text-text-secondary leading-tight">
                   Connected
                 </p>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                <p class="text-sm font-medium text-text-secondary leading-tight">
                   Clients
                 </p>
               </div>
             </div>
             <div class="text-right">
-              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+              <p class="text-2xl font-bold text-text">
                 {{ connectedClients }}
               </p>
             </div>
@@ -254,16 +254,16 @@
                 <ChartBarIcon class="h-5 w-5" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                <p class="text-sm font-medium text-text-secondary leading-tight">
                   Bandwidth
                 </p>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                <p class="text-sm font-medium text-text-secondary leading-tight">
                   Usage
                 </p>
               </div>
             </div>
             <div class="text-right">
-              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+              <p class="text-2xl font-bold text-text">
                 {{ combinedBandwidth }}
               </p>
             </div>
@@ -285,7 +285,7 @@
 
       <!-- Enhanced Quick Actions -->
       <div class="mb-1">
-        <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Quick Actions</h3>
+        <h3 class="text-2xl font-bold text-text mb-6">Quick Actions</h3>
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
           <router-link
             to="/sites/add"
@@ -300,10 +300,10 @@
                   <PlusIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-info-600 dark:group-hover:text-info-400 transition-colors">
+                  <h4 class="font-semibold text-text group-hover:text-info-600 dark:group-hover:text-info-400 transition-colors">
                     Deploy New Site
                   </h4>
-                  <p class="text-sm text-gray-600 dark:text-gray-400">
+                  <p class="text-sm text-text-secondary">
                     Add a new VPN site
                   </p>
                 </div>
@@ -320,10 +320,10 @@
                   <Cog6ToothIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-secondary-600 dark:group-hover:text-secondary-400 transition-colors">
+                  <h4 class="font-semibold text-text group-hover:text-secondary-600 dark:group-hover:text-secondary-400 transition-colors">
                     Site Settings
                   </h4>
-                  <p class="text-sm text-gray-600 dark:text-gray-400">
+                  <p class="text-sm text-text-secondary">
                     Configure sites
                   </p>
                 </div>
@@ -340,10 +340,10 @@
                   <ChartBarIcon class="h-6 w-6 text-success-600 dark:text-success-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors">
+                  <h4 class="font-semibold text-text group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors">
                     View Analytics
                   </h4>
-                  <p class="text-sm text-gray-600 dark:text-gray-400">
+                  <p class="text-sm text-text-secondary">
                     Performance metrics
                   </p>
                 </div>
@@ -360,10 +360,10 @@
                   <DocumentIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-warning-600 dark:group-hover:text-warning-400 transition-colors">
+                  <h4 class="font-semibold text-text group-hover:text-warning-600 dark:group-hover:text-warning-400 transition-colors">
                     Export Logs
                   </h4>
-                  <p class="text-sm text-gray-600 dark:text-gray-400">
+                  <p class="text-sm text-text-secondary">
                     Download server logs
                   </p>
                 </div>
@@ -375,12 +375,12 @@
 
       <!-- Active Agents/Servers List -->
       <div class="mb-1">
-        <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Active Sites</h3>
+        <h3 class="text-2xl font-bold text-text mb-6">Active Sites</h3>
         <div class="card p-6">
           <div v-if="servers.length === 0" class="text-center py-12">
-            <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-            <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">No active agents</h3>
-            <p class="mt-2 text-gray-500 dark:text-gray-400">Start by deploying your first VPN site agent.</p>
+            <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+            <h3 class="mt-4 text-lg font-medium text-text">No active agents</h3>
+            <p class="mt-2 text-text-tertiary">Start by deploying your first VPN site agent.</p>
             <router-link
               to="/sites/add"
               class="mt-6 inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 transition-colors"
@@ -395,7 +395,7 @@
               v-for="server in servers"
               :key="server.id"
               @click="navigateToServer(server.id)"
-              class="group p-4 bg-gray-50/50 dark:bg-gray-700/30 rounded-xl border border-gray-200/50 dark:border-gray-600/30 hover:shadow-lg hover:bg-white dark:hover:bg-gray-700/50 transition-all duration-200 cursor-pointer"
+              class="group p-4 bg-surface-secondary rounded-xl border border-border hover:shadow-lg hover:bg-surface-hover transition-all duration-200 cursor-pointer"
             >
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-4">
@@ -403,7 +403,7 @@
                   <div class="relative">
                     <div
                       :class="[
-                        'w-4 h-4 rounded-full border-2 border-white dark:border-gray-800',
+                        'w-4 h-4 rounded-full border-2 border-surface',
                         server.status === 'online' ? 'bg-success-500' : 'bg-error-500'
                       ]"
                     ></div>
@@ -426,7 +426,7 @@
                             : 'text-info-600 dark:text-info-400'
                         ]"
                       />
-                      <h4 class="text-lg font-semibold text-gray-900 dark:text-white">
+                      <h4 class="text-lg font-semibold text-text">
                         {{ server.name }}
                       </h4>
                       <!-- System Agent "Local" Badge -->
@@ -448,7 +448,7 @@
                         {{ server.status }}
                       </span>
                     </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                    <p class="text-sm text-text-secondary mt-1">
                       Location: {{ server.location }}
                     </p>
                     <!-- Health Status -->
@@ -461,14 +461,14 @@
                             server.health.health_percentage >= 80 ? 'bg-warning-500' : 'bg-error-500'
                           ]"
                         ></div>
-                        <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                        <span class="text-xs font-medium text-text-secondary">
                           {{ server.health.healthy_services }}/{{ server.health.total_services }} services
                         </span>
                       </div>
-                      <span class="text-xs text-gray-500 dark:text-gray-400">
+                      <span class="text-xs text-text-tertiary">
                         ({{ Math.round(server.health.health_percentage) }}%)
                       </span>
-                      <span v-if="server.version || server.build_number" class="text-xs text-gray-500 dark:text-gray-400">
+                      <span v-if="server.version || server.build_number" class="text-xs text-text-tertiary">
                         <template v-if="server.version && server.build_number">
                           v{{ server.version }} (Build #{{ server.build_number }})
                         </template>
@@ -487,30 +487,30 @@
                 <div class="flex items-center space-x-6">
                   <!-- Connected Clients -->
                   <div class="text-center">
-                    <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                    <div class="text-2xl font-bold text-text">
                       {{ connectedClients }}
                     </div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                    <div class="text-xs text-text-tertiary">
                       Clients
                     </div>
                   </div>
 
                   <!-- VPN Interfaces -->
                   <div class="text-center">
-                    <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                    <div class="text-2xl font-bold text-text">
                       {{ vpnEndpoints }}
                     </div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                    <div class="text-xs text-text-tertiary">
                       Interfaces
                     </div>
                   </div>
 
                   <!-- Bandwidth -->
                   <div class="text-center">
-                    <div class="text-lg font-bold text-gray-900 dark:text-white">
+                    <div class="text-lg font-bold text-text">
                       {{ totalBandwidth }}
                     </div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                    <div class="text-xs text-text-tertiary">
                       Bandwidth
                     </div>
                   </div>
@@ -518,13 +518,13 @@
                   <!-- Action Buttons -->
                   <div class="flex space-x-2">
                     <button
-                      @click="openConfigModal(server.id)"
-                      class="p-2 text-gray-400 hover:text-info-600 dark:hover:text-info-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
+                      @click.stop="openConfigModal(server.id)"
+                      class="p-2 text-text-tertiary hover:text-info-600 rounded-lg hover:bg-surface-hover transition-colors"
                       title="Configure Agent"
                     >
                       <Cog6ToothIcon class="h-5 w-5" />
                     </button>
-                    <button class="p-2 text-gray-400 hover:text-success-600 dark:hover:text-success-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
+                    <button class="p-2 text-text-tertiary hover:text-success-600 rounded-lg hover:bg-surface-hover transition-colors">
                       <ChartBarIcon class="h-5 w-5" />
                     </button>
                   </div>
