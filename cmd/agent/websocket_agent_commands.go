@@ -238,6 +238,11 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.systemCheckUpdates(args)
 	case "system_upgrade":
 		return w.systemUpgrade(args)
+	// Shield-Provider Link Commands (universal routing for WG/OVPN shield to WG/OVPN provider)
+	case "shield_provider_link_activate":
+		return w.shieldProviderLinkActivateCommand(args)
+	case "shield_provider_link_deactivate":
+		return w.shieldProviderLinkDeactivateCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

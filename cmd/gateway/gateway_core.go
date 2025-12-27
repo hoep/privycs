@@ -117,6 +117,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// OpenVPN Overlay API (v0.7.4 - OpenVPN exits for unified overlay routing)
 	RegisterOpenVPNOverlayRoutes(router, g, authMiddleware)
 
+	// Shield-Provider Link API (v0.7.5 - Universal shield-to-provider routing)
+	g.RegisterShieldProviderLinkRoutes(router)
+
 	// Unified Routing API (v0.7.4 - Cross-protocol routing engine)
 	g.RegisterUnifiedRoutingRoutes(router, authMiddleware)
 }
@@ -138,5 +141,6 @@ func logRegisteredEndpoints() {
 	log.Println("Overlay Client Routing API endpoints registered (Policy-Based Routing)")
 	log.Println("OpenVPN API endpoints registered (37 endpoints - Interface/Client/PKI/Analytics)")
 	log.Println("Active Shields API endpoints registered (Overlay Client Visualization)")
+	log.Println("Shield-Provider Link API endpoints registered (Universal Shield-to-Provider Routing)")
 	log.Println("Unified Routing API endpoints registered (Cross-Protocol Routing)")
 }
