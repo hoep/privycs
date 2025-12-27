@@ -8,17 +8,14 @@ import (
 
 // InitializeStructuredLogging initializes the global structured logger for the agent
 // CLAUDE.md Compliance: WebSocket-only communication, proper logger configuration
+// Note: Structured logs are sent via WebSocket to Gateway and stored in PostgreSQL.
+// File-based structured logging was removed to avoid duplicate storage.
 func (a *Agent) InitializeStructuredLogging() error {
 	// Create console output
 	consoleOutput := logger.NewConsoleOutput()
 
-	// Create file output for persistent local logs
-	fileOutput, err := logger.NewFileOutput("logs/agent-structured.log")
-	if err != nil {
-		logger.Warning("Failed to create file output: %v, continuing without file logging", err)
-	}
-
 	// Create WebSocket output with batcher
+	// Logs are sent to Gateway via WebSocket and stored in PostgreSQL agent_logs table
 	logBatcher := NewAgentLogBatcher(a.wsAgent, 50, 5*time.Second)
 	logBatcher.Start()
 	wsOutput := logger.NewWebSocketOutput(logBatcher)
@@ -26,11 +23,8 @@ func (a *Agent) InitializeStructuredLogging() error {
 	// Store batcher reference for shutdown
 	a.logBatcher = logBatcher
 
-	// Build outputs list
+	// Build outputs list (Console for local viewing, WebSocket for persistence in DB)
 	outputs := []logger.LogOutput{consoleOutput, wsOutput}
-	if fileOutput != nil {
-		outputs = append(outputs, fileOutput)
-	}
 
 	// Configure structured logger
 	config := logger.LoggerConfig{
@@ -49,7 +43,7 @@ func (a *Agent) InitializeStructuredLogging() error {
 	// Store reference for dynamic updates
 	a.structuredLogger = structuredLogger
 
-	logger.Info("Structured logging initialized with Console, File, and WebSocket outputs")
+	logger.Info("Structured logging initialized with Console and WebSocket outputs")
 
 	// NOTE: Do not send test logs here - wait for WebSocket authentication to complete first
 	// Test logs will be sent after authentication is confirmed

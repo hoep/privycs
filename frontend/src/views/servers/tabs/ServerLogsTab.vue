@@ -4,24 +4,24 @@
     <div class="card p-6">
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center space-x-4">
-          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Agent Logs</h2>
+          <h2 class="text-2xl font-bold text-text">Agent Logs</h2>
 
           <!-- Level Filter (Headless UI) -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-lg bg-white dark:bg-gray-900 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-lg bg-surface px-4 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ selectedLevel ? levelOptions.find(l => l.value === selectedLevel)?.label : 'All Levels' }}
-              <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+              <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-border">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="selectedLevel = ''; loadLogs()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <button @click="selectedLevel = ''; loadLogs()" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                       All Levels
                     </button>
                   </MenuItem>
                   <MenuItem v-for="option in levelOptions" :key="option.value" v-slot="{ active }">
-                    <button @click="selectedLevel = option.value; loadLogs()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <button @click="selectedLevel = option.value; loadLogs()" :class="[active ? 'bg-surface-secondary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                       <span :class="[option.colorClass, 'w-2 h-2 rounded-full mr-3']"></span>
                       {{ option.label }}
                     </button>
@@ -35,7 +35,7 @@
         <!-- Time Filter and Actions -->
         <div class="flex items-center space-x-3">
           <!-- Time Range Selector -->
-          <div class="flex items-center space-x-2 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+          <div class="flex items-center space-x-2 bg-surface-secondary rounded-lg p-1">
             <button
               v-for="range in timeRanges"
               :key="range.value"
@@ -43,8 +43,8 @@
               :class="[
                 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
                 selectedTimeRange === range.value
-                  ? 'bg-white dark:bg-gray-800 text-info-600 dark:text-info-400 shadow-sm'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                  ? 'bg-surface text-info-600 dark:text-info-400 shadow-sm'
+                  : 'text-text-tertiary hover:text-text'
               ]"
             >
               {{ range.label }}
@@ -55,7 +55,7 @@
           <button
             @click="loadLogs"
             :disabled="loading"
-            class="p-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
+            class="p-2 bg-surface-secondary text-text-tertiary rounded-lg hover:bg-surface-tertiary transition-colors disabled:opacity-50"
             :title="'Refresh logs'"
           >
             <ArrowPathIcon :class="['w-5 h-5', loading && 'animate-spin']" />
@@ -74,13 +74,13 @@
 
       <!-- Search Bar -->
       <div class="relative">
-        <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+        <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-tertiary" />
         <input
           v-model="searchQuery"
           @input="filterLogs"
           type="text"
           placeholder="Search logs..."
-          class="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-info-500"
+          class="w-full pl-10 pr-4 py-2 rounded-lg border border-border bg-surface text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-info-500"
         />
       </div>
     </div>
@@ -91,31 +91,31 @@
       <div v-if="loading && logs.length === 0" class="flex items-center justify-center h-96">
         <div class="flex flex-col items-center space-y-3">
           <div class="w-12 h-12 border-4 border-info-600 border-t-transparent rounded-full animate-spin"></div>
-          <p class="text-sm text-gray-500 dark:text-gray-400">Loading logs...</p>
+          <p class="text-sm text-text-tertiary">Loading logs...</p>
         </div>
       </div>
 
       <!-- Empty State -->
       <div v-else-if="filteredLogs.length === 0" class="flex items-center justify-center h-96">
         <div class="text-center">
-          <DocumentTextIcon class="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-          <p class="text-lg font-medium text-gray-900 dark:text-white mb-2">No logs found</p>
-          <p class="text-sm text-gray-500 dark:text-gray-400">
+          <DocumentTextIcon class="w-16 h-16 text-text-tertiary mx-auto mb-4" />
+          <p class="text-lg font-medium text-text mb-2">No logs found</p>
+          <p class="text-sm text-text-tertiary">
             {{ searchQuery || selectedLevel ? 'Try adjusting your filters' : 'No logs available for the selected time range' }}
           </p>
         </div>
       </div>
 
       <!-- Log Entries -->
-      <div v-else class="bg-gray-900 p-4 h-[600px] overflow-y-auto font-mono text-sm">
+      <div v-else class="bg-surface-inverse p-4 h-[600px] overflow-y-auto font-mono text-sm">
         <div
           v-for="(log, index) in paginatedLogs"
           :key="index"
-          class="mb-2 hover:bg-gray-800 p-2 rounded transition-colors"
+          class="mb-2 hover:bg-white/5 p-2 rounded transition-colors"
         >
           <div class="flex items-start space-x-3">
             <!-- Timestamp -->
-            <span class="text-gray-500 flex-shrink-0 w-[180px]">
+            <span class="text-text-tertiary flex-shrink-0 w-[180px]">
               {{ formatTimestamp(log.timestamp) }}
             </span>
 
@@ -135,7 +135,7 @@
             </span>
 
             <!-- Message -->
-            <span class="text-gray-300 flex-1">
+            <span class="text-white/80 flex-1">
               {{ log.message }}
             </span>
 
@@ -158,14 +158,14 @@
       </div>
 
       <!-- Pagination Controls -->
-      <div class="bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 py-3">
+      <div class="bg-surface-secondary border-t border-border px-4 py-3">
         <div class="flex items-center justify-between">
           <!-- Stats -->
           <div class="flex items-center space-x-6">
-            <div class="text-sm text-gray-600 dark:text-gray-400">
+            <div class="text-sm text-text-tertiary">
               Showing {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, filteredLogs.length) }} of {{ filteredLogs.length }} logs
             </div>
-            <div class="flex items-center space-x-4 text-xs text-gray-600 dark:text-gray-400">
+            <div class="flex items-center space-x-4 text-xs text-text-tertiary">
               <div class="flex items-center space-x-1.5">
                 <div class="w-2 h-2 bg-error-500 rounded-full"></div>
                 <span>{{ getLogCountByLevel('ERROR') }} Errors</span>
@@ -179,7 +179,7 @@
                 <span>{{ getLogCountByLevel('INFO') }} Info</span>
               </div>
               <div class="flex items-center space-x-1.5">
-                <div class="w-2 h-2 bg-gray-500 rounded-full"></div>
+                <div class="w-2 h-2 bg-text-tertiary rounded-full"></div>
                 <span>{{ getLogCountByLevel('DEBUG') }} Debug</span>
               </div>
             </div>
@@ -190,7 +190,7 @@
             <button
               @click="prevPage"
               :disabled="currentPage === 1"
-              class="px-3 py-1.5 text-sm font-medium rounded-md bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="px-3 py-1.5 text-sm font-medium rounded-md bg-surface text-text-secondary border border-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               Previous
             </button>
@@ -205,7 +205,7 @@
                     'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
                     currentPage === page
                       ? 'bg-info-600 text-white'
-                      : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                      : 'bg-surface text-text-secondary border border-border hover:bg-surface-secondary'
                   ]"
                 >
                   {{ page }}
@@ -222,8 +222,8 @@
                     currentPage === page
                       ? 'bg-info-600 text-white'
                       : page === '...'
-                      ? 'bg-white dark:bg-gray-800 text-gray-400 border border-gray-300 dark:border-gray-600 cursor-default'
-                      : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                      ? 'bg-surface text-text-tertiary border border-border cursor-default'
+                      : 'bg-surface text-text-secondary border border-border hover:bg-surface-secondary'
                   ]"
                 >
                   {{ page }}
@@ -234,7 +234,7 @@
             <button
               @click="nextPage"
               :disabled="currentPage === totalPages"
-              class="px-3 py-1.5 text-sm font-medium rounded-md bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="px-3 py-1.5 text-sm font-medium rounded-md bg-surface text-text-secondary border border-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               Next
             </button>
@@ -286,7 +286,7 @@ const timeRanges = [
 
 // Level filter options (using semantic theme colors)
 const levelOptions = [
-  { value: 'DEBUG', label: 'Debug', colorClass: 'bg-gray-500' },
+  { value: 'DEBUG', label: 'Debug', colorClass: 'bg-text-tertiary' },
   { value: 'INFO', label: 'Info', colorClass: 'bg-info-500' },
   { value: 'WARN', label: 'Warning', colorClass: 'bg-warning-500' },
   { value: 'ERROR', label: 'Error', colorClass: 'bg-error-500' }
@@ -452,7 +452,7 @@ const formatTimestamp = (timestamp: string) => {
 const getLevelClass = (level: string) => {
   switch (level) {
     case 'DEBUG':
-      return 'bg-gray-700 text-gray-300'
+      return 'bg-surface-tertiary text-text-secondary'
     case 'INFO':
       return 'bg-info-900 text-info-300'
     case 'WARN':
@@ -460,7 +460,7 @@ const getLevelClass = (level: string) => {
     case 'ERROR':
       return 'bg-error-900 text-error-300'
     default:
-      return 'bg-gray-700 text-gray-300'
+      return 'bg-surface-tertiary text-text-secondary'
   }
 }
 

@@ -27,7 +27,7 @@
 
     <div class="space-y-8">
       <!-- Security Metrics Configuration -->
-      <div class="bg-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl shadow-sm overflow-hidden">
+      <div class="bg-success-50 dark:bg-success-900/30 border border-success-200 dark:border-success-800 rounded-xl shadow-sm overflow-hidden">
         <!-- Header -->
         <div class="px-6 py-4 border-b border-success-200 dark:border-success-800 bg-surface/50">
           <div class="flex items-center space-x-3">
@@ -54,7 +54,7 @@
             <div class="flex items-center space-x-3">
               <div class="flex-shrink-0">
                 <div class="w-3 h-3 rounded-full animate-pulse"
-                     :class="securityMetricsConfig.enabled ? 'bg-success-500' : 'bg-gray-400'">
+                     :class="securityMetricsConfig.enabled ? 'bg-success-500' : 'bg-text-tertiary'">
                 </div>
               </div>
               <div>
@@ -236,7 +236,7 @@
       </div>
 
       <!-- Performance Profile Templates -->
-      <div class="bg-info-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
+      <div class="bg-info-50 dark:bg-info-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
         <!-- Header -->
         <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-surface/50">
           <div class="flex items-center space-x-3">
@@ -303,9 +303,9 @@
                   :style="tooltipPosition.small"
                   class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                 >
-                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
                     <div class="font-semibold mb-2 text-info-400">Small Scale Parameters (50+)</div>
-                    <div class="space-y-1 text-gray-300">
+                    <div class="space-y-1 text-white/70">
                       <div class="font-medium text-xs text-info-300 mt-2">Network:</div>
                       <div>• rmem_max: 32MB, wmem_max: 32MB</div>
                       <div>• backlog: 4096, BBR congestion</div>
@@ -320,11 +320,11 @@
                       <div>• syncookies, dmesg_restrict</div>
                       <div>• kptr_restrict, rp_filter</div>
                     </div>
-                    <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                    <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
                       Memory-friendly settings
                     </div>
                   </div>
-                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                 </div>
               </Teleport>
             </div>
@@ -372,9 +372,9 @@
                   :style="tooltipPosition.medium"
                   class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                 >
-                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
                     <div class="font-semibold mb-2 text-primary-400">Medium Scale Parameters (50+)</div>
-                    <div class="space-y-1 text-gray-300">
+                    <div class="space-y-1 text-white/70">
                       <div class="font-medium text-xs text-primary-300 mt-2">Network:</div>
                       <div>• rmem_max: 64MB, wmem_max: 64MB</div>
                       <div>• backlog: 8192, BBR congestion</div>
@@ -389,11 +389,11 @@
                       <div>• fin_timeout: 15s (faster)</div>
                       <div>• keepalive: 1h, synack: 3</div>
                     </div>
-                    <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                    <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
                       Balanced performance
                     </div>
                   </div>
-                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                 </div>
               </Teleport>
             </div>
@@ -441,9 +441,9 @@
                   :style="tooltipPosition.large"
                   class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                 >
-                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                  <div class="bg-surface-inverse text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
                     <div class="font-semibold mb-2 text-secondary-400">Large Scale Parameters (50+)</div>
-                    <div class="space-y-1 text-gray-300">
+                    <div class="space-y-1 text-white/70">
                       <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
                       <div>• rmem_max: 128MB, wmem_max: 128MB</div>
                       <div>• backlog: 16384, BBR congestion</div>
@@ -459,11 +459,11 @@
                       <div>• fin_timeout: 10s (fastest)</div>
                       <div>• keepalive: 30min, synack: 2</div>
                     </div>
-                    <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                    <div class="mt-2 pt-2 border-t border-border text-center text-white/50">
                       Maximum throughput
                     </div>
                   </div>
-                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                  <div class="w-3 h-3 bg-surface-inverse border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                 </div>
               </Teleport>
             </div>
@@ -526,7 +526,7 @@
         <!-- Header -->
         <button
           @click="sysctlExpanded = !sysctlExpanded"
-          class="w-full px-6 py-4 bg-surface-secondary flex items-center justify-between hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          class="w-full px-6 py-4 bg-surface-secondary flex items-center justify-between hover:bg-surface-hover transition-colors"
         >
           <div class="flex items-center space-x-3">
             <component :is="sysctlExpanded ? ChevronDownIcon : ChevronRightIcon" class="h-5 w-5 text-text-tertiary" />
@@ -600,7 +600,7 @@
                 </div>
                 <!-- Error Tooltip -->
                 <div v-if="errorTooltipVisible[param.key] && parameterStatus[param.key].error"
-                     class="absolute right-0 bottom-full mb-2 z-[9999] w-80 px-3 py-2.5 text-xs text-white bg-surface-inverse rounded-lg shadow-xl border border-gray-700 pointer-events-none">
+                     class="absolute right-0 bottom-full mb-2 z-[9999] w-80 px-3 py-2.5 text-xs text-white bg-surface-inverse rounded-lg shadow-xl border border-border pointer-events-none">
                   <div class="font-semibold mb-1.5 text-error-400 flex items-center gap-1.5">
                     <!-- Lock Icon -->
                     <svg v-if="parameterStatus[param.key].icon === 'lock'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -620,8 +620,8 @@
                     </svg>
                     <span>Failed to apply parameter</span>
                   </div>
-                  <div class="text-gray-300 leading-relaxed">{{ parameterStatus[param.key].error }}</div>
-                  <div class="absolute right-6 top-full w-2 h-2 bg-surface-inverse border-r border-b border-gray-700 transform rotate-45"></div>
+                  <div class="text-white/70 leading-relaxed">{{ parameterStatus[param.key].error }}</div>
+                  <div class="absolute right-6 top-full w-2 h-2 bg-surface-inverse border-r border-b border-border transform rotate-45"></div>
                 </div>
               </div>
             </div>

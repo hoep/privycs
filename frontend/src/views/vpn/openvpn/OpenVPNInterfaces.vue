@@ -5,16 +5,8 @@
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
-            <router-link
-              to="/vpn"
-              class="p-2 hover:bg-surface-hover rounded-lg transition-colors"
-            >
-              <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-              </svg>
-            </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -28,18 +20,10 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <span class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2.5 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-primary-700/10">
-              OpenVPN
-            </span>
-            <!-- Delete Selected Button (only visible when interfaces are selected) -->
-            <button
-              v-if="selectedInterfaces.length > 0"
-              @click="confirmBulkDelete"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500"
-            >
-              <TrashIcon class="-ml-0.5 h-5 w-5" />
-              Delete Selected ({{ selectedInterfaces.length }})
-            </button>
+            <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
+              <span>Live</span>
+            </div>
             <router-link
               to="/vpn/openvpn/interfaces/add"
               class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
@@ -268,14 +252,15 @@
           <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead class="bg-gray-50 dark:bg-gray-900/50">
               <tr>
-                <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
-                  <input
-                    type="checkbox"
-                    :checked="selectedInterfaces.length === interfaces.length && interfaces.length > 0"
-                    :indeterminate="selectedInterfaces.length > 0 && selectedInterfaces.length < interfaces.length"
-                    @change="selectedInterfaces.length === interfaces.length ? clearSelection() : selectAll()"
-                    class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
-                  />
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('agent_id')" class="group inline-flex">
+                    Agent
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
                 </th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('interface_name')" class="group inline-flex">
@@ -288,35 +273,27 @@
                   </button>
                 </th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  <button @click="sortBy('agent_id')" class="group inline-flex">
-                    Agent
+                  <button @click="sortBy('interface_role')" class="group inline-flex">
+                    Role
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                      <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronDownIcon v-if="sortColumn === 'interface_role' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_role' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  <button @click="sortBy('interface_type')" class="group inline-flex">
-                    Type
+                  <button @click="sortBy('interface_mode')" class="group inline-flex">
+                    Mode
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                      <ChevronDownIcon v-if="sortColumn === 'interface_type' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'interface_type' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronDownIcon v-if="sortColumn === 'interface_mode' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_mode' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  <button @click="sortBy('listen_port')" class="group inline-flex">
-                    Port
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                      <ChevronDownIcon v-if="sortColumn === 'listen_port' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'listen_port' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                    </span>
-                  </button>
-                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Port</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Address</th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('client_count')" class="group inline-flex">
                     Clients
@@ -343,41 +320,61 @@
             </thead>
             <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
               <tr v-for="iface in sortedInterfaces" :key="iface.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                <td class="relative px-7 sm:w-12 sm:px-6">
-                  <input
-                    type="checkbox"
-                    :checked="isSelected(iface)"
-                    @change="toggleSelection(iface)"
-                    class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
-                  />
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <router-link :to="`/vpn/openvpn/interfaces/${iface.id}`" class="text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-900">
-                    {{ iface.interface_name }}
-                  </router-link>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
+                <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 dark:text-white sm:pl-6">
                   {{ iface.agent_id }}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span :class="[
-                    'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
-                    iface.interface_type === 'server'
-                      ? 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-900/30 dark:text-info-400 dark:ring-info-400/30'
-                      : 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/30 dark:text-secondary-400 dark:ring-secondary-400/30'
-                  ]">
-                    {{ iface.interface_type }}
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-900 dark:text-white">
+                  <div class="flex items-center gap-2">
+                    <component :is="getRoleIcon(iface)" class="h-5 w-5" :class="getRoleIconColor(iface)" />
+                    <span class="text-sm font-medium text-gray-900 dark:text-white">{{ iface.interface_name }}</span>
+                  </div>
+                </td>
+                <td class="whitespace-nowrap px-3 py-4 text-sm">
+                  <div class="flex items-center gap-2">
+                    <component :is="getRoleIcon(iface)" class="h-4 w-4" :class="getRoleIconColor(iface)" />
+                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getRoleBadgeClass(iface)">
+                      {{ getRoleDisplay(iface) }}
+                    </span>
+                  </div>
+                </td>
+                <td class="whitespace-nowrap px-3 py-4 text-sm">
+                  <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getModeBadgeClass(iface)">
+                    {{ getModeDisplay(iface) }}
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                  {{ iface.protocol }}:{{ iface.listen_port }}
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-900 dark:text-white">
+                  {{ iface.listen_port || 'N/A' }}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-300">
-                  {{ iface.connected_clients || 0 }} / {{ iface.client_count || 0 }}
+                <td class="px-3 py-4 text-sm text-gray-900 dark:text-white">
+                  <div class="flex flex-col gap-0.5">
+                    <div>{{ iface.subnet || 'N/A' }}</div>
+                    <div v-if="iface.subnet_ipv6" class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ iface.subnet_ipv6 }}
+                    </div>
+                  </div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span :class="getStatusClass(iface.status)" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium">
-                    <span v-if="iface.status === 'active'" class="w-1.5 h-1.5 rounded-full bg-success-600 dark:bg-success-400"></span>
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-900 dark:text-white">
+                  <span class="inline-flex items-center gap-x-1.5">
+                    <span class="font-medium">{{ iface.connected_clients || 0 }}</span>
+                    <span class="text-gray-500 dark:text-gray-400">/</span>
+                    <span>{{ iface.client_count || 0 }}</span>
+                  </span>
+                </td>
+                <td class="whitespace-nowrap px-3 py-4 text-sm">
+                  <span
+                    :class="[
+                      'inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium',
+                      iface.status === 'active'
+                        ? 'bg-success-50 text-success-700 dark:bg-success-900/20 dark:text-success-400'
+                        : 'bg-gray-50 text-gray-600 dark:bg-gray-900/20 dark:text-gray-400'
+                    ]"
+                  >
+                    <span
+                      :class="[
+                        'h-1.5 w-1.5 rounded-full',
+                        iface.status === 'active' ? 'bg-success-500' : 'bg-gray-400'
+                      ]"
+                    ></span>
                     {{ iface.status }}
                   </span>
                 </td>
@@ -406,8 +403,8 @@
                     </div>
                   </SwitchGroup>
                 </td>
-                <td class="whitespace-nowrap px-3 py-4 text-sm">
-                  <div class="flex items-center gap-0.5">
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-right">
+                  <div class="flex items-center justify-end gap-0.5">
                     <!-- Start Button -->
                     <button
                       type="button"
@@ -1186,7 +1183,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
@@ -1874,6 +1871,79 @@ const confirmBulkDelete = async () => {
 const getStatusClass = (status) => {
   const statusInfo = formatStatus(status)
   return `${statusInfo.bgColor} ${statusInfo.textColor} ring-1 ring-inset ${statusInfo.ringColor}`
+}
+
+// Role display helper functions (matching WireGuard UI)
+const getRoleIcon = (iface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return ServerIcon
+    case 'routing':
+      return MapIcon
+    case 'overlay':
+      return ShareIcon
+    case 'overlay_providers':
+      return GlobeAltIcon
+    default:
+      return ServerIcon
+  }
+}
+
+const getRoleIconColor = (iface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return 'text-info-600 dark:text-info-400'
+    case 'routing':
+      return 'text-secondary-600 dark:text-secondary-400'
+    case 'overlay':
+      return 'text-success-600 dark:text-success-400'
+    case 'overlay_providers':
+      return 'text-warning-600 dark:text-warning-400'
+    default:
+      return 'text-gray-600 dark:text-gray-400'
+  }
+}
+
+const getRoleBadgeClass = (iface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-900/20 dark:text-info-400 dark:ring-info-400/30'
+    case 'routing':
+      return 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30'
+    case 'overlay':
+      return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-400 dark:ring-success-400/30'
+    case 'overlay_providers':
+      return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400 dark:ring-warning-400/30'
+    default:
+      return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
+  }
+}
+
+const getRoleDisplay = (iface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  return role.charAt(0).toUpperCase() + role.slice(1)
+}
+
+const getModeBadgeClass = (iface) => {
+  const mode = iface.interface_mode || iface.interface_type || 'server'
+  switch (mode.toLowerCase()) {
+    case 'server':
+      return 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30'
+    case 'client':
+      return 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30'
+    case 'hybrid':
+      return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400 dark:ring-warning-400/30'
+    default:
+      return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
+  }
+}
+
+const getModeDisplay = (iface) => {
+  const mode = iface.interface_mode || iface.interface_type || 'server'
+  return mode.charAt(0).toUpperCase() + mode.slice(1)
 }
 
 const selectRole = (role) => {

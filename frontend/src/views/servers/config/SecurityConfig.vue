@@ -31,7 +31,7 @@
             <component
               :is="tab.icon"
               :class="[
-                activeTab === tab.id ? 'text-info-500' : 'text-gray-400 group-hover:text-gray-500',
+                activeTab === tab.id ? 'text-info-500' : 'text-text-tertiary group-hover:text-text-secondary',
                 '-ml-0.5 mr-2 h-5 w-5'
               ]"
             />
@@ -64,6 +64,11 @@
         <div v-else-if="activeTab === 'whitelist'">
           <WhitelistConfig :server-id="serverId" />
         </div>
+
+        <!-- Log Rotation Tab -->
+        <div v-else-if="activeTab === 'log-rotation'">
+          <LogRotationConfig :server-id="serverId" />
+        </div>
       </div>
     </div>
   </div>
@@ -74,11 +79,13 @@ import { ref } from 'vue'
 import {
   ShieldCheckIcon,
   EyeIcon,
-  CheckCircleIcon
+  CheckCircleIcon,
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import CrowdSecConfig from './security/CrowdSecConfig.vue'
 import SuricataConfig from './security/SuricataConfig.vue'
 import WhitelistConfig from './security/WhitelistConfig.vue'
+import LogRotationConfig from './security/LogRotationConfig.vue'
 
 const props = defineProps<{
   serverId: string
@@ -103,6 +110,12 @@ const securityTabs = [
     id: 'whitelist',
     name: 'Manage Whitelist',
     icon: CheckCircleIcon,
+    badge: null
+  },
+  {
+    id: 'log-rotation',
+    name: 'Log Rotation',
+    icon: ArrowPathIcon,
     badge: null
   }
 ]

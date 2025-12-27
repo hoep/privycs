@@ -1,0 +1,221 @@
+package main
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// LogRotationServiceConfig represents log rotation settings for a single service
+type LogRotationServiceConfig struct {
+	Enabled         bool     `json:"enabled"`
+	Frequency       string   `json:"frequency"`         // daily, weekly, monthly
+	RetentionDays   int      `json:"retention_days"`    // rotate N
+	MaxSizeMB       int      `json:"max_size_mb"`       // maxsize NM
+	Compress        bool     `json:"compress"`          // compress
+	DelayCompress   bool     `json:"delay_compress"`    // delaycompress
+	Missingok       bool     `json:"missingok"`         // missingok
+	Notifempty      bool     `json:"notifempty"`        // notifempty
+	CreateMode      string   `json:"create_mode"`       // file mode (e.g., "0640")
+	CreateOwner     string   `json:"create_owner"`      // file owner
+	CreateGroup     string   `json:"create_group"`      // file group
+	PostrotateCmd   string   `json:"postrotate_command"` // postrotate script
+	LogPaths        []string `json:"log_paths"`         // paths to rotate
+}
+
+// LogRotationFullConfig represents the complete log rotation configuration
+type LogRotationFullConfig struct {
+	Version   int                       `json:"version"`
+	CrowdSec  *LogRotationServiceConfig `json:"crowdsec,omitempty"`
+	Suricata  *LogRotationServiceConfig `json:"suricata,omitempty"`
+	UpdatedAt time.Time                 `json:"updated_at"`
+	UpdatedBy string                    `json:"updated_by,omitempty"`
+}
+
+// LogRotationRequest represents an API update request
+type LogRotationRequest struct {
+	CrowdSec *LogRotationServiceConfig `json:"crowdsec,omitempty"`
+	Suricata *LogRotationServiceConfig `json:"suricata,omitempty"`
+}
+
+// LogRotationResponse represents an API response
+type LogRotationResponse struct {
+	Success bool                   `json:"success"`
+	Message string                 `json:"message,omitempty"`
+	Config  *LogRotationFullConfig `json:"config,omitempty"`
+	Error   string                 `json:"error,omitempty"`
+}
+
+// LogRotationServiceStatus represents rotation status for a single service
+type LogRotationServiceStatus struct {
+	ServiceName         string     `json:"service_name"`
+	ConfigFile          string     `json:"config_file"`
+	ConfigExists        bool       `json:"config_exists"`
+	LastRotation        *time.Time `json:"last_rotation,omitempty"`
+	NextRotation        *time.Time `json:"next_rotation,omitempty"`
+	CurrentLogSizeBytes int64      `json:"current_log_size_bytes"`
+	RotationCount       int        `json:"rotation_count"`
+	Status              string     `json:"status"` // healthy, warning, error, unknown
+	LastError           string     `json:"last_error,omitempty"`
+}
+
+// LogRotationStatusResponse represents a status API response
+type LogRotationStatusResponse struct {
+	Success bool                                `json:"success"`
+	Status  map[string]*LogRotationServiceStatus `json:"status"`
+	Error   string                               `json:"error,omitempty"`
+}
+
+// LogRotationSyncMessage represents the WebSocket sync message to agent
+type LogRotationSyncMessage struct {
+	Type          string                    `json:"type"`
+	AgentID       string                    `json:"agent_id"`
+	Timestamp     time.Time                 `json:"timestamp"`
+	RequestID     string                    `json:"request_id,omitempty"`
+	PendingID     string                    `json:"pending_id,omitempty"`
+	ConfigVersion int                       `json:"config_version"`
+	CrowdSec      *LogRotationServiceConfig `json:"crowdsec,omitempty"`
+	Suricata      *LogRotationServiceConfig `json:"suricata,omitempty"`
+}
+
+// LogRotationAckMessage represents the WebSocket acknowledgment from agent
+type LogRotationAckMessage struct {
+	Type              string    `json:"type"`
+	AgentID           string    `json:"agent_id"`
+	Timestamp         time.Time `json:"timestamp"`
+	Success           bool      `json:"success"`
+	ConfigVersion     int       `json:"config_version"`
+	PendingID         string    `json:"pending_id,omitempty"`
+	CrowdSecApplied   bool      `json:"crowdsec_applied"`
+	SuricataApplied   bool      `json:"suricata_applied"`
+	CrowdSecConfigFile string   `json:"crowdsec_config_file,omitempty"`
+	SuricataConfigFile string   `json:"suricata_config_file,omitempty"`
+	Error             string    `json:"error,omitempty"`
+}
+
+// ToMap converts LogRotationFullConfig to map for WebSocket message
+func (c *LogRotationFullConfig) ToMap() map[string]interface{} {
+	result := map[string]interface{}{
+		"config_version": c.Version,
+		"updated_at":     c.UpdatedAt.Format(time.RFC3339),
+	}
+
+	if c.CrowdSec != nil {
+		result["crowdsec"] = c.CrowdSec
+	}
+	if c.Suricata != nil {
+		result["suricata"] = c.Suricata
+	}
+	if c.UpdatedBy != "" {
+		result["updated_by"] = c.UpdatedBy
+	}
+
+	return result
+}
+
+// ToJSON converts LogRotationFullConfig to JSON for database storage
+func (c *LogRotationFullConfig) ToJSON() (json.RawMessage, error) {
+	return json.Marshal(c)
+}
+
+// DefaultCrowdSecConfig returns default CrowdSec log rotation settings
+func DefaultCrowdSecConfig() *LogRotationServiceConfig {
+	return &LogRotationServiceConfig{
+		Enabled:       true,
+		Frequency:     "daily",
+		RetentionDays: 30,
+		MaxSizeMB:     100,
+		Compress:      true,
+		DelayCompress: true,
+		Missingok:     true,
+		Notifempty:    true,
+		CreateMode:    "0640",
+		CreateOwner:   "root",
+		CreateGroup:   "adm",
+		PostrotateCmd: "systemctl reload crowdsec 2>/dev/null || true",
+		LogPaths: []string{
+			"/var/log/crowdsec.log",
+			"/var/log/crowdsec_api.log",
+		},
+	}
+}
+
+// DefaultSuricataConfig returns default Suricata log rotation settings
+func DefaultSuricataConfig() *LogRotationServiceConfig {
+	return &LogRotationServiceConfig{
+		Enabled:       true,
+		Frequency:     "daily",
+		RetentionDays: 14,
+		MaxSizeMB:     500,
+		Compress:      true,
+		DelayCompress: true,
+		Missingok:     true,
+		Notifempty:    true,
+		CreateMode:    "0640",
+		CreateOwner:   "suricata",
+		CreateGroup:   "suricata",
+		PostrotateCmd: "systemctl reload suricata 2>/dev/null || true",
+		LogPaths: []string{
+			"/var/log/suricata/eve.json",
+			"/var/log/suricata/fast.log",
+			"/var/log/suricata/suricata.log",
+		},
+	}
+}
+
+// DefaultLogRotationConfig returns default full config with both services
+func DefaultLogRotationConfig() *LogRotationFullConfig {
+	return &LogRotationFullConfig{
+		Version:   1,
+		CrowdSec:  DefaultCrowdSecConfig(),
+		Suricata:  DefaultSuricataConfig(),
+		UpdatedAt: time.Now(),
+	}
+}
+
+// ValidFrequencies contains valid logrotate frequency values
+var ValidFrequencies = []string{"daily", "weekly", "monthly"}
+
+// IsValidFrequency checks if frequency is valid
+func IsValidFrequency(freq string) bool {
+	for _, v := range ValidFrequencies {
+		if v == freq {
+			return true
+		}
+	}
+	return false
+}
+
+// Validate validates the service configuration
+func (c *LogRotationServiceConfig) Validate() error {
+	if !c.Enabled {
+		return nil // disabled config doesn't need validation
+	}
+
+	if !IsValidFrequency(c.Frequency) {
+		return &LogRotationValidationError{Field: "frequency", Message: "must be daily, weekly, or monthly"}
+	}
+
+	if c.RetentionDays < 1 || c.RetentionDays > 365 {
+		return &LogRotationValidationError{Field: "retention_days", Message: "must be between 1 and 365"}
+	}
+
+	if c.MaxSizeMB < 1 || c.MaxSizeMB > 10240 {
+		return &LogRotationValidationError{Field: "max_size_mb", Message: "must be between 1 and 10240"}
+	}
+
+	if len(c.LogPaths) == 0 {
+		return &LogRotationValidationError{Field: "log_paths", Message: "at least one log path is required"}
+	}
+
+	return nil
+}
+
+// LogRotationValidationError represents a log rotation validation error
+type LogRotationValidationError struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+func (e *LogRotationValidationError) Error() string {
+	return e.Field + ": " + e.Message
+}

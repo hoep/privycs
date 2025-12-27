@@ -1,23 +1,23 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Breadcrumb Navigation -->
-    <div class="bg-white dark:bg-gray-900 border-b border-border">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-4">
         <nav class="flex items-center space-x-2 text-sm">
           <router-link
             to="/sites"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+            class="text-text-tertiary hover:text-text-secondary transition-colors"
           >
             Sites
           </router-link>
-          <ChevronRightIcon class="h-4 w-4 text-gray-400" />
-          <span class="text-gray-900 dark:text-white font-medium">{{ serverId }}</span>
+          <ChevronRightIcon class="h-4 w-4 text-text-tertiary" />
+          <span class="text-text font-medium">{{ serverId }}</span>
         </nav>
       </div>
     </div>
 
     <!-- Server Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-border">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -25,10 +25,10 @@
               <ServerIcon class="w-8 h-8 text-white" />
             </div>
             <div>
-              <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
+              <h1 class="text-2xl font-bold text-text">
                 {{ serverData.agent_hostname || serverId }}
               </h1>
-              <p class="text-sm text-gray-500 dark:text-gray-400">{{ serverId }}</p>
+              <p class="text-sm text-text-tertiary">{{ serverId }}</p>
             </div>
           </div>
           <div class="flex items-center space-x-4">
@@ -36,11 +36,11 @@
               'flex items-center space-x-2 px-3 py-1 rounded-full',
               serverData.status === 'active'
                 ? 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300'
-                : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+                : 'bg-surface-tertiary text-text-secondary'
             ]">
               <div :class="[
                 'w-2 h-2 rounded-full',
-                serverData.status === 'active' ? 'bg-success-500 animate-pulse' : 'bg-gray-400'
+                serverData.status === 'active' ? 'bg-success-500 animate-pulse' : 'bg-text-tertiary'
               ]"></div>
               <span class="text-sm font-medium capitalize">{{ serverData.status || 'Unknown' }}</span>
             </div>
@@ -51,26 +51,26 @@
         <!-- Quick Stats Bar -->
         <div v-if="!loading" class="grid grid-cols-4 gap-4 mt-6">
           <div class="bg-surface-secondary rounded-lg p-4">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Public IPv4</p>
-            <p class="text-sm font-semibold text-gray-900 dark:text-white">
+            <p class="text-xs text-text-tertiary mb-1">Public IPv4</p>
+            <p class="text-sm font-semibold text-text">
               {{ serverData.public_ipv4 || 'N/A' }}
             </p>
           </div>
           <div class="bg-surface-secondary rounded-lg p-4">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Public IPv6</p>
-            <p class="text-sm font-semibold text-gray-900 dark:text-white">
+            <p class="text-xs text-text-tertiary mb-1">Public IPv6</p>
+            <p class="text-sm font-semibold text-text">
               {{ serverData.public_ipv6 || 'N/A' }}
             </p>
           </div>
           <div class="bg-surface-secondary rounded-lg p-4">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">FQDN</p>
-            <p class="text-sm font-semibold text-gray-900 dark:text-white">
+            <p class="text-xs text-text-tertiary mb-1">FQDN</p>
+            <p class="text-sm font-semibold text-text">
               {{ serverData.public_fqdn || 'N/A' }}
             </p>
           </div>
           <div class="bg-surface-secondary rounded-lg p-4">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Endpoint</p>
-            <p class="text-sm font-semibold text-gray-900 dark:text-white capitalize">
+            <p class="text-xs text-text-tertiary mb-1">Endpoint</p>
+            <p class="text-sm font-semibold text-text capitalize">
               {{ serverData.endpoint_preference || 'auto' }}
             </p>
           </div>
@@ -79,7 +79,7 @@
     </div>
 
     <!-- Tab Navigation -->
-    <div class="bg-white dark:bg-gray-900 border-b border-border">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6">
         <nav class="flex space-x-8">
           <router-link
@@ -90,7 +90,7 @@
             :class="[
               $route.path.includes(tab.id)
                 ? 'border-info-500 text-info-600 dark:text-info-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
+                : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border'
             ]"
           >
             <component :is="tab.icon" class="h-5 w-5" />

@@ -16,16 +16,18 @@
               class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
               :class="{
                 'bg-success-100 text-success-800 dark:bg-success-900/40 dark:text-success-300': config.sync_status === 'synced',
+                'bg-info-100 text-info-800 dark:bg-info-900/40 dark:text-info-300': config.sync_status === 'syncing',
                 'bg-warning-100 text-warning-800 dark:bg-warning-900/40 dark:text-warning-300': config.sync_status === 'pending',
                 'bg-error-100 text-error-800 dark:bg-error-900/40 dark:text-error-300': config.sync_status === 'failed'
               }"
             >
               <span class="w-1.5 h-1.5 rounded-full mr-1.5" :class="{
                 'bg-success-500': config.sync_status === 'synced',
+                'bg-info-500 animate-pulse': config.sync_status === 'syncing',
                 'bg-warning-500': config.sync_status === 'pending',
                 'bg-error-500': config.sync_status === 'failed'
               }"></span>
-              {{ config.sync_status === 'synced' ? 'Synced' : config.sync_status === 'pending' ? 'Pending Sync' : 'Sync Failed' }}
+              {{ getSyncStatusLabel(config.sync_status) }}
             </span>
             <span class="text-xs text-text-tertiary">v{{ config.config_version }}</span>
           </div>
@@ -50,7 +52,7 @@
     <!-- Content -->
     <div v-else class="space-y-8">
       <!-- IPv4 Upstream DNS Servers -->
-      <div class="bg-info-50 dark:from-info-900/30 dark:to-primary-900/30 border border-info-200 dark:border-info-800 rounded-xl overflow-hidden">
+      <div class="bg-info-50 dark:bg-info-900/30 border border-info-200 dark:border-info-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-surface/50">
           <div class="flex items-center space-x-3">
             <div class="p-2 bg-info-600 rounded-lg">
@@ -88,7 +90,7 @@
       </div>
 
       <!-- IPv6 Upstream DNS Servers -->
-      <div class="bg-secondary-50 dark:from-secondary-900/30 dark:to-secondary-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
+      <div class="bg-secondary-50 dark:bg-secondary-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-surface/50">
           <div class="flex items-center space-x-3">
             <div class="p-2 bg-secondary-600 rounded-lg">
@@ -129,7 +131,7 @@
       </div>
 
       <!-- Cache Settings -->
-      <div class="bg-success-50 dark:from-success-900/30 dark:to-success-900/30 border border-success-200 dark:border-success-800 rounded-xl overflow-hidden">
+      <div class="bg-success-50 dark:bg-success-900/30 border border-success-200 dark:border-success-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-success-200 dark:border-success-800 bg-surface/50">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
@@ -143,7 +145,7 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.cache_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer bg-surface-secondary peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-success-600"></div>
+              <div class="w-11 h-6 bg-surface-tertiary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-success-600"></div>
             </label>
           </div>
         </div>
@@ -212,7 +214,7 @@
       </div>
 
       <!-- Security Settings -->
-      <div class="bg-secondary-50 dark:from-secondary-900/30 dark:to-pink-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
+      <div class="bg-secondary-50 dark:bg-secondary-900/30 border border-secondary-200 dark:border-secondary-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-secondary-200 dark:border-secondary-800 bg-surface/50">
           <div class="flex items-center space-x-3">
             <div class="p-2 bg-secondary-600 rounded-lg">
@@ -232,7 +234,7 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.dnssec_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer bg-surface-secondary peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-secondary-600"></div>
+              <div class="w-11 h-6 bg-surface-tertiary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-secondary-600"></div>
             </label>
           </div>
           <div class="flex items-center justify-between p-4 bg-surface-primary rounded-lg border border-border">
@@ -242,7 +244,7 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input v-model="config.logging_enabled" type="checkbox" class="sr-only peer" />
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer bg-surface-secondary peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-secondary-600"></div>
+              <div class="w-11 h-6 bg-surface-tertiary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all border-border-secondary peer-checked:bg-secondary-600"></div>
             </label>
           </div>
         </div>
@@ -252,8 +254,8 @@
       <div class="card overflow-visible">
         <div class="px-6 py-4 border-b border-border bg-surface/50">
           <div class="flex items-center space-x-3">
-            <div class="p-2 bg-gray-600 rounded-lg">
-              <CogIcon class="h-5 w-5 text-white" />
+            <div class="p-2 bg-surface-tertiary rounded-lg">
+              <CogIcon class="h-5 w-5 text-text-secondary" />
             </div>
             <div>
               <h4 class="text-base font-semibold text-text">Advanced Settings</h4>
@@ -480,7 +482,7 @@ async function loadConfig() {
   isLoading.value = true
   try {
     const serverId = route.params.serverId
-    const response = await apiRequest(`/sites/${serverId}/dns`)
+    const response = await apiRequest(`/api/v1/sites/${serverId}/dns`)
     if (response && response.config) {
       config.value = {
         ...config.value,
@@ -499,7 +501,7 @@ async function saveConfig() {
   isSaving.value = true
   try {
     const serverId = route.params.serverId
-    await apiRequest(`/sites/${serverId}/dns`, {
+    await apiRequest(`/api/v1/sites/${serverId}/dns`, {
       method: 'PUT',
       body: JSON.stringify(config.value)
     })
@@ -512,16 +514,36 @@ async function saveConfig() {
   }
 }
 
+// Get sync status label
+function getSyncStatusLabel(status: string): string {
+  switch (status) {
+    case 'synced': return 'Synced'
+    case 'syncing': return 'Syncing...'
+    case 'pending': return 'Pending Sync'
+    case 'failed': return 'Sync Failed'
+    default: return 'Unknown'
+  }
+}
+
 // Force sync to agent
 async function forceSync() {
   isSyncing.value = true
   try {
     const serverId = route.params.serverId
-    await apiRequest(`/sites/${serverId}/dns/sync`, {
+    await apiRequest(`/api/v1/sites/${serverId}/dns/sync`, {
       method: 'POST'
     })
-    // Reload to get updated status
-    await loadConfig()
+    // Poll for sync completion (agent needs time to acknowledge)
+    let attempts = 0
+    const maxAttempts = 10
+    while (attempts < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, 500))
+      await loadConfig()
+      if (config.value.sync_status === 'synced' || config.value.sync_status === 'failed') {
+        break
+      }
+      attempts++
+    }
   } catch (error) {
     console.error('Failed to sync DNS config:', error)
   } finally {

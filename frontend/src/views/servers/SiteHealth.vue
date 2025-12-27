@@ -4,16 +4,16 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <!-- Agent Selector -->
       <div class="flex items-center gap-3">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+        <label class="text-sm font-medium text-text-secondary whitespace-nowrap">
           VPN Agent:
         </label>
         <Menu as="div" class="relative min-w-[300px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
+          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-info-500">
+            <span class="block truncate text-sm text-text">
               {{ selectedAgent === 'all' ? 'All Agents (Consolidated)' : (selectedAgent ? agents.find(a => a.agent_id === selectedAgent)?.hostname || selectedAgent : 'Select Agent...') }}
             </span>
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
             </span>
           </MenuButton>
           <transition
@@ -21,13 +21,13 @@
             leave-from-class="opacity-100"
             leave-to-class="opacity-0"
           >
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
               <!-- All Agents Option -->
               <MenuItem v-slot="{ active }">
                 <button
                   @click="selectAgent('all')"
                   :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    active ? 'bg-primary-600 text-white' : 'text-text',
                     selectedAgent === 'all' ? 'font-bold' : 'font-normal',
                     'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
                   ]"
@@ -55,7 +55,7 @@
                 <button
                   @click="selectAgent(agent.agent_id)"
                   :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    active ? 'bg-primary-600 text-white' : 'text-text',
                     selectedAgent === agent.agent_id ? 'font-bold' : 'font-normal',
                     'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
                   ]"
@@ -87,7 +87,7 @@
       <!-- Time Range & Controls (exact match with Analytics) -->
       <div class="flex items-center gap-4">
         <!-- Time Range Buttons -->
-        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+        <div class="flex items-center space-x-1 bg-surface border border-border rounded-lg p-0.5">
           <button
             v-for="option in timeRangeOptions"
             :key="option.value"
@@ -95,7 +95,7 @@
             :class="[
               timeRange === option.value
                 ? 'bg-secondary-600 text-white font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                : 'text-text-secondary hover:bg-surface-tertiary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
           >
@@ -109,15 +109,15 @@
           :disabled="isLoading"
           :class="[
             'p-2 rounded-lg transition-all duration-200',
-            'bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600',
-            'hover:bg-gray-50 dark:hover:bg-gray-700',
+            'bg-surface border border-border',
+            'hover:bg-surface-secondary',
             'disabled:opacity-50 disabled:cursor-not-allowed'
           ]"
           title="Refresh data"
         >
           <ArrowPathIcon
             :class="[
-              'h-4 w-4 text-gray-600 dark:text-gray-400',
+              'h-4 w-4 text-text-tertiary',
               { 'animate-spin': isLoading }
             ]"
           />
@@ -131,12 +131,12 @@
     <!-- Key Metrics Cards for Selected Agent (only show for individual agent, not for "all") -->
     <div v-if="selectedAgent && selectedAgent !== 'all' && agentStats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       <!-- Agent Latency to Gateway -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Gateway Latency</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Gateway Latency</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatLatency(agentStats.latency_ms) }}
               </p>
             </div>
@@ -146,18 +146,18 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">To gateway server</p>
+          <p class="text-xs text-text-tertiary truncate">To gateway server</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
 
       <!-- CPU Usage -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">CPU Usage</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">CPU Usage</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatPercent(agentStats.cpu_usage_percent) }}
               </p>
             </div>
@@ -167,18 +167,18 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">System load</p>
+          <p class="text-xs text-text-tertiary truncate">System load</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
 
       <!-- Memory Usage -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Memory Usage</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Memory Usage</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatPercent(agentStats.memory_usage_percent) }}
               </p>
             </div>
@@ -188,18 +188,18 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">RAM usage</p>
+          <p class="text-xs text-text-tertiary truncate">RAM usage</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
 
       <!-- VPN Connections -->
-      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+      <div class="relative overflow-hidden bg-surface rounded-xl shadow-sm border border-border hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">VPN Connections</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">VPN Connections</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ agentStats.vpn_active_connections || 0 }}
               </p>
             </div>
@@ -209,7 +209,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active / {{ agentStats.vpn_total_peers || 0 }} peers</p>
+          <p class="text-xs text-text-tertiary truncate">Active / {{ agentStats.vpn_total_peers || 0 }} peers</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
@@ -218,14 +218,14 @@
     <!-- Charts Section -->
     <div class="grid grid-cols-1 gap-6">
       <!-- All Agents Health Ranking Table -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">All Agents Health Ranking</h3>
+      <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
+        <h3 class="text-lg font-semibold text-text mb-4">All Agents Health Ranking</h3>
         <SiteHealthRanking :rankings="allAgentsRanking" :is-loading="isLoading" />
       </div>
 
       <!-- Latency Over Time Chart for Selected Agent (only show for individual agent, not for "all") -->
-      <div v-if="selectedAgent && selectedAgent !== 'all'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+      <div v-if="selectedAgent && selectedAgent !== 'all'" class="bg-surface rounded-xl shadow-sm border border-border p-6">
+        <h3 class="text-lg font-semibold text-text mb-4">
           {{ agents.find(a => a.agent_id === selectedAgent)?.hostname || 'Agent' }} → Gateway Latency Over Time
         </h3>
         <SiteLatencyChart
@@ -233,9 +233,9 @@
           :history="latencyHistory"
           :time-range="timeRange"
         />
-        <div v-else class="flex items-center justify-center h-64 text-gray-500 dark:text-gray-400">
+        <div v-else class="flex items-center justify-center h-64 text-text-tertiary">
           <div class="text-center">
-            <ChartBarIcon class="mx-auto h-12 w-12 text-gray-400" />
+            <ChartBarIcon class="mx-auto h-12 w-12 text-text-tertiary" />
             <p class="mt-2 text-sm">No latency data available for this agent</p>
           </div>
         </div>
@@ -243,14 +243,14 @@
     </div>
 
     <!-- Loading State -->
-    <div v-if="isLoading" class="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
-      <div class="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-xl">
+    <div v-if="isLoading" class="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+      <div class="bg-surface rounded-lg p-6 shadow-xl">
         <div class="flex items-center space-x-3">
           <svg class="animate-spin h-6 w-6 text-primary-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          <span class="text-gray-700 dark:text-gray-300">Loading site health data...</span>
+          <span class="text-text-secondary">Loading site health data...</span>
         </div>
       </div>
     </div>
@@ -352,7 +352,7 @@ function getStatusBadgeColor(status) {
     degraded: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
     unavailable: 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
   }
-  return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
+  return colors[status] || 'bg-surface-tertiary text-text-tertiary'
 }
 
 // Load health ranking for ALL agents - this also populates the agents dropdown

@@ -51,7 +51,7 @@
             <input
               type="checkbox"
               v-model="showResolved"
-              class="rounded border-gray-300 text-info-600 focus:ring-info-500"
+              class="rounded border-border text-info-600 focus:ring-info-500"
             />
             <span class="text-sm text-text-secondary">Show Resolved</span>
           </label>

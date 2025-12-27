@@ -39,15 +39,17 @@ import (
 
 // DNSAPIHandler provides HTTP handlers for DNS configuration endpoints
 type DNSAPIHandler struct {
-	getDB func() *sql.DB
-	repo  *DNSRepository
+	getDB   func() *sql.DB
+	repo    *DNSRepository
+	gateway *Gateway
 }
 
 // NewDNSAPIHandler creates a new DNS API handler
-func NewDNSAPIHandler(getDB func() *sql.DB) *DNSAPIHandler {
+func NewDNSAPIHandler(getDB func() *sql.DB, gateway *Gateway) *DNSAPIHandler {
 	return &DNSAPIHandler{
-		getDB: getDB,
-		repo:  NewDNSRepository(getDB()),
+		getDB:   getDB,
+		repo:    NewDNSRepository(getDB()),
+		gateway: gateway,
 	}
 }
 
@@ -249,8 +251,26 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 		log.Printf("[WARN] Failed to mark sync started for agent %s: %v", agentID, err)
 	}
 
-	// TODO: Send via WebSocket to agent (will be implemented in Phase 2)
-	log.Printf("[INFO] DNS sync triggered for agent %s (config version %d)", agentID, config.ConfigVersion)
+	// Push config to agent via WebSocket
+	if h.gateway != nil {
+		if err := h.gateway.PushDNSConfigToAgent(agentID); err != nil {
+			log.Printf("[ERROR] Failed to push DNS config to agent %s: %v", agentID, err)
+			// Mark sync as failed
+			if markErr := h.repo.MarkSyncFailed(ctx, agentID, err.Error()); markErr != nil {
+				log.Printf("[WARN] Failed to mark sync failed for agent %s: %v", agentID, markErr)
+			}
+			h.writeJSON(w, &DNSSyncResponse{
+				Success:       false,
+				SyncStatus:    "failed",
+				ConfigVersion: config.ConfigVersion,
+				Message:       fmt.Sprintf("Failed to push config to agent: %v", err),
+			})
+			return
+		}
+		log.Printf("[INFO] DNS config pushed to agent %s (config version %d)", agentID, config.ConfigVersion)
+	} else {
+		log.Printf("[WARN] Gateway not available, cannot push DNS config to agent %s", agentID)
+	}
 
 	h.writeJSON(w, &DNSSyncResponse{
 		Success:       true,

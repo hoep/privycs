@@ -46,23 +46,38 @@ func AddEndpointRouteToConfig(configContent string, peerID int, peerName string)
 
 	// Insert the endpoint route commands into the config
 	// Strategy: Find the [Interface] section and add after Table = off (if exists) or before [Peer]
+	// FIXED: Previous bug placed PreDown after [Peer] when PreDown was immediately before [Peer]
 	lines := strings.Split(configContent, "\n")
 	var result []string
 	var insertedPostUp bool
-	var preDownLines []string
+	var insertedPreDowns bool
 	var otherPreDowns []string
 
-	for i, line := range lines {
+	for _, line := range lines {
 		trimmedLine := strings.TrimSpace(line)
 
-		// Check if this is the start of [Peer] section - insert PostUp before it if not done
-		if strings.HasPrefix(trimmedLine, "[Peer]") && !insertedPostUp {
-			// Insert endpoint PostUp before [Peer]
-			result = append(result, endpointPostUp)
-			insertedPostUp = true
+		// Check if this is the start of [Peer] section
+		if strings.HasPrefix(trimmedLine, "[Peer]") {
+			// Insert PostUp before [Peer] if not done
+			if !insertedPostUp {
+				result = append(result, endpointPostUp)
+				insertedPostUp = true
+			}
+			// Insert all collected PreDowns before [Peer]
+			if len(otherPreDowns) > 0 && !insertedPreDowns {
+				// Add our endpoint PreDown first (should execute last when stopping)
+				result = append(result, endpointPreDown)
+				// Then add other PreDowns
+				result = append(result, otherPreDowns...)
+				insertedPreDowns = true
+			} else if !insertedPreDowns && !strings.Contains(configContent, "PreDown") {
+				// No existing PreDowns - add our endpoint PreDown
+				result = append(result, endpointPreDown)
+				insertedPreDowns = true
+			}
 		}
 
-		// Collect PreDown lines to reorder them
+		// Collect PreDown lines to reorder them (don't add to result yet)
 		if strings.HasPrefix(trimmedLine, "PreDown") {
 			otherPreDowns = append(otherPreDowns, line)
 			continue
@@ -75,49 +90,32 @@ func AddEndpointRouteToConfig(configContent string, peerID int, peerName string)
 			result = append(result, endpointPostUp)
 			insertedPostUp = true
 		}
-
-		// Check if next line is [Peer] - need to insert PreDowns before it
-		if i+1 < len(lines) {
-			nextLine := strings.TrimSpace(lines[i+1])
-			if strings.HasPrefix(nextLine, "[Peer]") && len(otherPreDowns) > 0 {
-				// Add our endpoint PreDown first (should execute last when stopping)
-				preDownLines = append(preDownLines, endpointPreDown)
-				// Then add other PreDowns
-				preDownLines = append(preDownLines, otherPreDowns...)
-				result = append(result, preDownLines...)
-				preDownLines = nil
-				otherPreDowns = nil
-			}
-		}
 	}
 
-	// If we collected PreDowns but haven't output them (config ended without [Peer])
-	if len(otherPreDowns) > 0 {
+	// If we collected PreDowns but haven't output them (config without [Peer] section - edge case)
+	if len(otherPreDowns) > 0 && !insertedPreDowns {
 		result = append(result, endpointPreDown)
 		result = append(result, otherPreDowns...)
-	} else if !strings.Contains(configContent, "PreDown") {
-		// No existing PreDowns - find where to insert ours
-		// Insert before [Peer] section
-		var finalResult []string
-		for _, line := range result {
-			if strings.HasPrefix(strings.TrimSpace(line), "[Peer]") {
-				finalResult = append(finalResult, endpointPreDown)
-			}
-			finalResult = append(finalResult, line)
-		}
-		result = finalResult
 	}
 
-	// If PostUp still not inserted (edge case), add before [Peer]
+	// If PostUp still not inserted (edge case - no Table=off and no [Peer])
 	if !insertedPostUp {
+		// Insert before first [Peer] if exists
 		var finalResult []string
+		inserted := false
 		for _, line := range result {
-			if strings.HasPrefix(strings.TrimSpace(line), "[Peer]") {
+			if strings.HasPrefix(strings.TrimSpace(line), "[Peer]") && !inserted {
 				finalResult = append(finalResult, endpointPostUp)
+				inserted = true
 			}
 			finalResult = append(finalResult, line)
 		}
-		result = finalResult
+		if inserted {
+			result = finalResult
+		} else {
+			// No [Peer] found, append at end
+			result = append(result, endpointPostUp)
+		}
 	}
 
 	modifiedConfig := strings.Join(result, "\n")

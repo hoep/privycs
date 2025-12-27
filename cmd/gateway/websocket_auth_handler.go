@@ -89,6 +89,10 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			// DNS Configuration Sync: Push CoreDNS config to agent on connect
 			time.Sleep(50 * time.Millisecond)
 			g.SyncDNSConfigOnAgentConnect(agent.ID)
+
+			// Log Rotation Configuration Sync: Push logrotate config on connect
+			time.Sleep(50 * time.Millisecond)
+			g.SyncLogRotationOnAgentConnect(agent.ID)
 		}()
 	}
 }

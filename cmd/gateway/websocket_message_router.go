@@ -170,6 +170,16 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Received dns_metrics from agent %s", agent.ID)
 		g.handleDNSMetricsReport(agent, msg)
 
+	// Log Rotation Configuration Messages (v0.7.4)
+	case MessageTypeLogRotationConfigAck:
+		// Agent acknowledges log rotation configuration sync
+		logger.Debug("Received log_rotation_config_ack from agent %s", agent.ID)
+		g.HandleLogRotationConfigAck(agent, msg)
+	case MessageTypeLogRotationStatus:
+		// Agent reports log rotation status
+		logger.Debug("Received log_rotation_status from agent %s", agent.ID)
+		g.HandleLogRotationStatus(agent, msg)
+
 	// OpenVPN Overlay Namespace Messages (v0.7.4)
 	case "ovpn_overlay_status_update":
 		// Agent sends OpenVPN overlay exit status update

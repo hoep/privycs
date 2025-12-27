@@ -40,7 +40,7 @@
                   v-if="!status.installed"
                   @click="openDeploymentModal"
                   :disabled="isDeploying"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:bg-gray-600 rounded-lg shadow-md transition-all"
+                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-md transition-all"
                 >
                   <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
                   {{ isDeploying ? 'Deploying...' : 'Deploy Suricata' }}
@@ -52,7 +52,7 @@
                     v-if="!status.service_running"
                     @click="serviceControl('start')"
                     :disabled="isControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-success-600 hover:bg-success-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-success-600 hover:bg-success-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
                   >
                     <PlayIcon class="h-4 w-4 mr-1" />
                     Start
@@ -61,7 +61,7 @@
                     v-if="status.service_running"
                     @click="serviceControl('stop')"
                     :disabled="isControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-error-600 hover:bg-error-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-error-600 hover:bg-error-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
                   >
                     <StopIcon class="h-4 w-4 mr-1" />
                     Stop
@@ -69,7 +69,7 @@
                   <button
                     @click="serviceControl('restart')"
                     :disabled="isControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-warning-600 hover:bg-warning-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-warning-600 hover:bg-warning-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
                   >
                     <ArrowPathIcon :class="['h-4 w-4 mr-1', isControlling && 'animate-spin']" />
                     Restart
@@ -109,7 +109,7 @@
                     v-if="updateInfo.engine.updateAvailable"
                     @click="performEngineUpdate"
                     :disabled="isUpdatingEngine"
-                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-info-600 hover:bg-info-700 disabled:bg-gray-600 rounded transition-colors"
+                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-info-600 hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
                   >
                     <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingEngine && 'animate-spin']" />
                     Update to {{ updateInfo.engine.availableVersion }}
@@ -118,7 +118,7 @@
                     v-if="updateInfo.ruleset.updateAvailable"
                     @click="performRulesetUpdate"
                     :disabled="isUpdatingRuleset"
-                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-secondary-600 hover:bg-secondary-700 disabled:bg-gray-600 rounded transition-colors"
+                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
                   >
                     <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingRuleset && 'animate-spin']" />
                     Update Available
@@ -315,7 +315,7 @@
               <button
                 @click="saveConfiguration"
                 :disabled="isSaving"
-                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
               >
                 <CheckIcon class="h-4 w-4 mr-2" />
                 {{ isSaving ? 'Saving...' : 'Save Configuration' }}

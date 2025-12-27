@@ -2,11 +2,11 @@
   <div class="space-y-6">
     <!-- Live Metrics Section -->
     <div class="card p-6">
-      <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Live Metrics</h3>
+      <h3 class="text-lg font-semibold text-text mb-4">Live Metrics</h3>
 
       <div v-if="loading" class="text-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
-        <p class="mt-4 text-gray-500 dark:text-gray-400">Loading metrics...</p>
+        <p class="mt-4 text-text-tertiary">Loading metrics...</p>
       </div>
 
       <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -15,18 +15,18 @@
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-2">
               <CpuChipIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">System Performance</span>
+              <span class="text-sm font-medium text-text-secondary">System Performance</span>
             </div>
           </div>
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-4">
               <div>
                 <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatNumber(cpuHistory[cpuHistory.length - 1] || 0) }}%</span>
-                <p class="text-xs text-gray-500 dark:text-gray-400">CPU</p>
+                <p class="text-xs text-text-tertiary">CPU</p>
               </div>
               <div>
                 <span class="text-2xl font-bold text-secondary-600 dark:text-secondary-400">{{ formatNumber(memoryHistory[memoryHistory.length - 1] || 0) }}%</span>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Memory</p>
+                <p class="text-xs text-text-tertiary">Memory</p>
               </div>
             </div>
           </div>
@@ -49,18 +49,18 @@
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-2">
               <ArrowDownTrayIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Network Traffic</span>
+              <span class="text-sm font-medium text-text-secondary">Network Traffic</span>
             </div>
           </div>
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-4">
               <div>
                 <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatBytesPerSec(rxHistory[rxHistory.length - 1] || 0) }}</span>
-                <p class="text-xs text-gray-500 dark:text-gray-400">RX</p>
+                <p class="text-xs text-text-tertiary">RX</p>
               </div>
               <div>
                 <span class="text-2xl font-bold text-warning-600 dark:text-warning-400">{{ formatBytesPerSec(txHistory[txHistory.length - 1] || 0) }}</span>
-                <p class="text-xs text-gray-500 dark:text-gray-400">TX</p>
+                <p class="text-xs text-text-tertiary">TX</p>
               </div>
             </div>
           </div>
@@ -88,28 +88,28 @@
           </svg>
         </div>
         <div>
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">System Information</h3>
-          <p class="text-sm text-gray-500 dark:text-gray-400">Server configuration and status</p>
+          <h3 class="text-lg font-semibold text-text">System Information</h3>
+          <p class="text-sm text-text-tertiary">Server configuration and status</p>
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <!-- Agent Details -->
         <div class="space-y-4">
-          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Agent Details</h4>
+          <h4 class="text-sm font-semibold text-text-secondary uppercase tracking-wider">Agent Details</h4>
           <div class="space-y-3">
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Agent ID</span>
-              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">{{ serverId }}</p>
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Agent ID</span>
+              <p class="text-sm font-mono text-text mt-1 bg-surface-tertiary px-2 py-1 rounded">{{ serverId }}</p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Hostname</span>
-              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Hostname</span>
+              <p class="text-sm font-medium text-text mt-1">
                 {{ serverData.agent_hostname || 'N/A' }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Status</span>
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Status</span>
               <div class="mt-1">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300">
                   <div class="w-1.5 h-1.5 bg-success-500 rounded-full mr-1.5"></div>
@@ -122,35 +122,35 @@
 
         <!-- Hardware & Software -->
         <div class="space-y-4">
-          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Hardware & Software</h4>
+          <h4 class="text-sm font-semibold text-text-secondary uppercase tracking-wider">Hardware & Software</h4>
           <div class="space-y-3">
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Operating System</span>
-              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Operating System</span>
+              <p class="text-sm font-medium text-text mt-1">
                 {{ systemMetrics.os_name || 'N/A' }}
               </p>
-              <p v-if="systemMetrics.os_version" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p v-if="systemMetrics.os_version" class="text-xs text-text-tertiary mt-0.5">
                 {{ systemMetrics.os_version }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Kernel</span>
-              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Kernel</span>
+              <p class="text-sm font-mono text-text mt-1">
                 {{ systemMetrics.kernel_version || 'N/A' }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Architecture</span>
-              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Architecture</span>
+              <p class="text-sm font-medium text-text mt-1">
                 {{ systemMetrics.architecture || 'N/A' }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">CPU</span>
-              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1 truncate" :title="systemMetrics.cpu_model">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">CPU</span>
+              <p class="text-sm font-medium text-text mt-1 truncate" :title="systemMetrics.cpu_model">
                 {{ systemMetrics.cpu_model || 'N/A' }}
               </p>
-              <p v-if="systemMetrics.cpu_cores || systemMetrics.cpu_threads" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p v-if="systemMetrics.cpu_cores || systemMetrics.cpu_threads" class="text-xs text-text-tertiary mt-0.5">
                 {{ systemMetrics.cpu_cores || 0 }} cores / {{ systemMetrics.cpu_threads || 0 }} threads
               </p>
             </div>
@@ -159,29 +159,29 @@
 
         <!-- Network Configuration -->
         <div class="space-y-4">
-          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Network</h4>
+          <h4 class="text-sm font-semibold text-text-secondary uppercase tracking-wider">Network</h4>
           <div class="space-y-3">
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Public IPv4</span>
-              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Public IPv4</span>
+              <p class="text-sm font-mono text-text mt-1">
                 {{ serverData.public_ipv4 || 'N/A' }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Public IPv6</span>
-              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1 truncate" :title="serverData.public_ipv6">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Public IPv6</span>
+              <p class="text-sm font-mono text-text mt-1 truncate" :title="serverData.public_ipv6">
                 {{ serverData.public_ipv6 || 'N/A' }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">FQDN</span>
-              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1 truncate" :title="serverData.public_fqdn">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">FQDN</span>
+              <p class="text-sm font-mono text-text mt-1 truncate" :title="serverData.public_fqdn">
                 {{ serverData.public_fqdn || 'N/A' }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Primary Interface</span>
-              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Primary Interface</span>
+              <p class="text-sm font-mono text-text mt-1">
                 {{ systemMetrics.primary_interface || 'N/A' }}
               </p>
             </div>
@@ -190,32 +190,32 @@
 
         <!-- System Resources -->
         <div class="space-y-4">
-          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">System Resources</h4>
+          <h4 class="text-sm font-semibold text-text-secondary uppercase tracking-wider">System Resources</h4>
           <div class="space-y-3">
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Uptime</span>
-              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Uptime</span>
+              <p class="text-sm font-medium text-text mt-1">
                 {{ formatUptime(systemMetrics.uptime_seconds) }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Load Average</span>
-              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Load Average</span>
+              <p class="text-sm font-mono text-text mt-1">
                 {{ formatNumber(systemMetrics.load_avg_1m) }} / {{ formatNumber(systemMetrics.load_avg_5m) }} / {{ formatNumber(systemMetrics.load_avg_15m) }}
               </p>
             </div>
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Processes</span>
-              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Processes</span>
+              <p class="text-sm font-medium text-text mt-1">
                 {{ systemMetrics.processes || '0' }} running
               </p>
             </div>
             <div v-if="systemMetrics.root_disk_total_gb">
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Root Disk</span>
-              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Root Disk</span>
+              <p class="text-sm font-medium text-text mt-1">
                 {{ formatNumber(systemMetrics.root_disk_usage_gb) }} GB / {{ formatNumber(systemMetrics.root_disk_total_gb) }} GB
               </p>
-              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p class="text-xs text-text-tertiary mt-0.5">
                 {{ formatNumber((systemMetrics.root_disk_usage_gb / systemMetrics.root_disk_total_gb) * 100) }}% used
               </p>
             </div>
@@ -225,15 +225,15 @@
     </div>
 
     <!-- Active Interfaces Section -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="card p-6">
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center space-x-3">
           <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
             <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
           </div>
           <div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Interfaces</h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ interfaces.length }} interface(s) total</p>
+            <h3 class="text-lg font-semibold text-text">VPN Interfaces</h3>
+            <p class="mt-1 text-sm text-text-tertiary">{{ interfaces.length }} interface(s) total</p>
           </div>
         </div>
         <router-link
@@ -248,11 +248,11 @@
       </div>
 
       <div v-if="interfaces.length === 0" class="text-center py-12">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-700 mb-4">
-          <GlobeAltIcon class="h-8 w-8 text-gray-400" />
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-surface-secondary mb-4">
+          <GlobeAltIcon class="h-8 w-8 text-text-tertiary" />
         </div>
-        <h4 class="text-sm font-medium text-gray-900 dark:text-white">No active interfaces</h4>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+        <h4 class="text-sm font-medium text-text">No active interfaces</h4>
+        <p class="mt-2 text-sm text-text-tertiary">
           Configure VPN interfaces in the Configuration tab
         </p>
       </div>
@@ -261,7 +261,7 @@
         <div
           v-for="iface in interfaces"
           :key="iface.name"
-          class="group relative bg-gray-50 dark:from-gray-700/50 dark:to-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600 hover:border-secondary-300 dark:hover:border-secondary-600 transition-all duration-200"
+          class="group relative bg-surface-secondary rounded-lg p-4 border border-border hover:border-secondary-300 dark:hover:border-secondary-600 transition-all duration-200"
         >
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center space-x-3">
@@ -269,10 +269,10 @@
                 <div class="w-10 h-10 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg flex items-center justify-center">
                   <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
                 </div>
-                <div class="absolute -top-1 -right-1 w-3 h-3 bg-success-500 rounded-full animate-pulse border-2 border-white dark:border-gray-800"></div>
+                <div class="absolute -top-1 -right-1 w-3 h-3 bg-success-500 rounded-full animate-pulse border-2 border-surface"></div>
               </div>
               <div>
-                <h4 class="font-semibold text-gray-900 dark:text-white">{{ iface.name }}</h4>
+                <h4 class="font-semibold text-text">{{ iface.name }}</h4>
                 <span class="text-xs px-2 py-0.5 rounded-full bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-300">
                   {{ iface.type || 'WireGuard' }}
                 </span>
@@ -281,27 +281,27 @@
           </div>
           <div class="space-y-3">
             <div>
-              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Addresses</span>
+              <span class="text-xs text-text-tertiary uppercase tracking-wide">Addresses</span>
               <div class="mt-1.5 space-y-1">
                 <template v-if="Array.isArray(iface.address)">
                   <div v-for="(addr, idx) in iface.address" :key="idx"
-                    class="text-xs font-mono text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded inline-block mr-1 mb-1">
+                    class="text-xs font-mono text-text bg-surface-tertiary px-2 py-1 rounded inline-block mr-1 mb-1">
                     {{ addr }}
                   </div>
                 </template>
-                <div v-else class="text-xs font-mono text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded inline-block">
+                <div v-else class="text-xs font-mono text-text bg-surface-tertiary px-2 py-1 rounded inline-block">
                   {{ iface.address }}
                 </div>
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-gray-200 dark:border-gray-600">
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-border">
               <div>
-                <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Port</span>
-                <p class="text-sm font-semibold text-gray-900 dark:text-white mt-1">{{ iface.listen_port }}</p>
+                <span class="text-xs text-text-tertiary uppercase tracking-wide">Port</span>
+                <p class="text-sm font-semibold text-text mt-1">{{ iface.listen_port }}</p>
               </div>
               <div>
-                <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Peers</span>
-                <p class="text-sm font-semibold text-gray-900 dark:text-white mt-1">{{ iface.peer_count || 0 }}</p>
+                <span class="text-xs text-text-tertiary uppercase tracking-wide">Peers</span>
+                <p class="text-sm font-semibold text-text mt-1">{{ iface.peer_count || 0 }}</p>
               </div>
             </div>
           </div>

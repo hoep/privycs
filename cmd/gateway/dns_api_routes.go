@@ -25,8 +25,8 @@ import (
 // GET    /api/v1/sites/{agent_id}/dns/audit   - Get agent audit log
 
 // RegisterDNSAPIRoutes registers all DNS configuration API routes
-func RegisterDNSAPIRoutes(router *mux.Router, getDB func() *sql.DB, authMiddleware *AuthMiddleware) {
-	handler := NewDNSAPIHandler(getDB)
+func RegisterDNSAPIRoutes(router *mux.Router, getDB func() *sql.DB, authMiddleware *AuthMiddleware, gateway *Gateway) {
+	handler := NewDNSAPIHandler(getDB, gateway)
 
 	// Per-Agent DNS configuration endpoints
 	// GET /api/v1/sites/{agent_id}/dns

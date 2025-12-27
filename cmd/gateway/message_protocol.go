@@ -24,6 +24,11 @@ const (
 	MessageTypeDNSConfigSync = "dns_config_sync" // Gateway -> Agent: Push DNS configuration
 	MessageTypeDNSConfigAck  = "dns_config_ack"  // Agent -> Gateway: Acknowledge config sync
 	MessageTypeDNSMetrics    = "dns_metrics"     // Agent -> Gateway: Report DNS metrics
+
+	// Log Rotation Configuration Messages (CrowdSec/Suricata Management)
+	MessageTypeLogRotationConfigSync = "log_rotation_config_sync" // Gateway -> Agent: Push log rotation configuration
+	MessageTypeLogRotationConfigAck  = "log_rotation_config_ack"  // Agent -> Gateway: Acknowledge config sync
+	MessageTypeLogRotationStatus     = "log_rotation_status"      // Agent -> Gateway: Report rotation status
 )
 
 // GatewayMessage represents all WebSocket messages
