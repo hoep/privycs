@@ -89,6 +89,12 @@
                 {{ healthyServers }}/{{ recentServers.length }}
               </span>
             </div>
+            <!-- VPN Status interfaces count (index 3) - top right -->
+            <div v-else-if="stat.name === 'VPN Status'" class="flex-shrink-0">
+              <span class="text-2xl font-bold text-gray-900 dark:text-white">
+                {{ stat.interfacesRunning }}/{{ stat.vpnEndpoints }}
+              </span>
+            </div>
             <!-- Trend indicator moved to top right (other cards) -->
             <div v-else-if="stat.change" class="flex-shrink-0">
               <div
@@ -108,14 +114,6 @@
           <div class="mb-4">
             <!-- Sites Card (index 0) - Custom Layout -->
             <div v-if="index === 0" class="space-y-4">
-              <!-- Active Sites Row -->
-              <div class="flex items-center space-x-3">
-                <BuildingOffice2Icon class="h-6 w-6 text-info-600 dark:text-info-400" />
-                <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Active Sites</span>
-                <p class="text-2xl font-bold text-gray-900 dark:text-white ml-auto">
-                  {{ recentServers.length }}
-                </p>
-              </div>
               <!-- Healthy/Degraded Breakdown -->
               <div v-if="recentServers.length > 0" class="grid grid-cols-2 gap-3">
                 <!-- Healthy -->
@@ -229,16 +227,7 @@
             </div>
             <!-- VPN Status Card - Combined VPN Endpoints and Connected Users -->
             <div v-else-if="stat.name === 'VPN Status'" class="space-y-2">
-              <!-- VPN Endpoints Row -->
-              <div class="flex items-center space-x-3">
-                <SignalIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
-                <span class="text-sm font-medium text-gray-600 dark:text-gray-300">VPN Endpoints</span>
-                <p class="text-xl font-bold text-gray-900 dark:text-white ml-auto">
-                  {{ stat.vpnEndpoints }}
-                </p>
-              </div>
-
-              <!-- WireGuard/OpenVPN Mini Cards directly under VPN Endpoints -->
+              <!-- WireGuard/OpenVPN Mini Cards -->
               <div v-if="stat.vpnBreakdown && stat.vpnBreakdown.total > 0" class="grid grid-cols-2 gap-2">
                 <!-- WireGuard -->
                 <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-error-50 dark:bg-error-900/20">
@@ -636,6 +625,18 @@ const stats = ref([
         return agentSummary.total_interfaces
       }
 
+      // Fallback to Gateway WebSocket data
+      const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+      return gatewayVpnInterfaces.length
+    }),
+    // Running/active interfaces count (for top-right display)
+    interfacesRunning: computed(() => {
+      // Use same data source as vpnEndpoints for consistency
+      const agentSummary = agentMetrics.value?.summary?.value
+      if (agentSummary?.total_interfaces !== undefined) {
+        // All configured interfaces are considered running
+        return agentSummary.total_interfaces
+      }
       // Fallback to Gateway WebSocket data
       const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
       return gatewayVpnInterfaces.length

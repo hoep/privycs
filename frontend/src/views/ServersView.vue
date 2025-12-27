@@ -123,8 +123,8 @@
             </div>
           </div>
         </div>
-        <!-- VPN Endpoints Card -->
-        <div class="card p-4 hover:shadow-md transition-all">
+        <!-- VPN Status Card (same as Dashboard) -->
+        <div class="card p-4 hover:shadow-md transition-all cursor-pointer" @click="router.push('/interfaces')">
           <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
               <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-secondary-600 text-white">
@@ -135,83 +135,88 @@
                   VPN
                 </p>
                 <p class="text-sm font-medium text-text-secondary leading-tight">
-                  Endpoints
+                  Status
                 </p>
               </div>
             </div>
+            <!-- Interfaces count top-right (like Sites card) -->
             <div class="text-right">
               <p class="text-2xl font-bold text-text">
                 <span v-if="agentLoading && !hasAgentData" class="text-text-tertiary">...</span>
                 <span v-else-if="agentError" class="text-error-500">!</span>
-                <span v-else>{{ vpnEndpoints }}</span>
+                <span v-else>{{ interfacesRunning }}/{{ vpnEndpoints }}</span>
               </p>
             </div>
           </div>
-          <!-- WireGuard/OpenVPN breakdown -->
-          <div v-if="vpnBreakdown.total > 0 && !agentLoading" class="grid grid-cols-2 gap-1 mt-1">
+          <!-- WireGuard/OpenVPN Mini Cards -->
+          <div v-if="vpnBreakdown.total > 0 && !agentLoading" class="grid grid-cols-2 gap-2 mt-2">
             <!-- WireGuard -->
-            <div class="flex items-center space-x-2 p-2 bg-info-50 dark:bg-info-900/20 rounded-lg">
-              <div class="w-2 h-2 bg-info-500 rounded-full"></div>
+            <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-error-50 dark:bg-error-900/20">
+              <div class="w-2 h-2 bg-error-500 rounded-full"></div>
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-medium text-info-700 dark:text-info-300">WireGuard</p>
-                <p class="text-sm font-bold text-info-900 dark:text-info-100">{{ vpnBreakdown.wireguard }}</p>
+                <p class="text-xs font-medium text-error-700 dark:text-error-300">WireGuard</p>
+                <p class="text-sm font-bold text-error-900 dark:text-error-100">{{ vpnBreakdown.wireguard }}</p>
               </div>
             </div>
             <!-- OpenVPN -->
-            <div class="flex items-center space-x-2 p-2 bg-success-50 dark:bg-success-900/20 rounded-lg">
-              <div class="w-2 h-2 bg-success-500 rounded-full"></div>
+            <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-warning-50 dark:bg-warning-900/20">
+              <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-medium text-success-700 dark:text-success-300">OpenVPN</p>
-                <p class="text-sm font-bold text-success-900 dark:text-success-100">{{ vpnBreakdown.openvpn }}</p>
+                <p class="text-xs font-medium text-warning-700 dark:text-warning-300">OpenVPN</p>
+                <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ vpnBreakdown.openvpn }}</p>
               </div>
             </div>
           </div>
-          <!-- Users | Exit Points Stats Row -->
-          <div class="flex items-center justify-between group/tooltip relative mt-2 pt-2 border-t border-border">
-            <!-- Users Section: connected/total -->
-            <div class="flex items-center space-x-2">
-              <UsersIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
-              <span class="text-lg font-bold text-text">
-                {{ vpnProviderStats.users }}<span class="text-text-tertiary">/{{ vpnProviderStats.totalUsers }}</span>
+          <!-- WireGuard Stats Row: Users | Exit Points -->
+          <div class="flex items-center justify-between py-0.5 mt-2">
+            <!-- WireGuard Users -->
+            <div
+              class="flex items-center space-x-1.5 cursor-pointer hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg px-1.5 py-0.5 transition-colors"
+              @click.stop="router.push('/vpn/wireguard/peers?tab=clients')"
+            >
+              <!-- WireGuard Official Logo -->
+              <svg class="h-5 w-5 text-error-600 dark:text-error-400" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956z"/>
+              </svg>
+              <span class="text-base font-bold text-text">
+                {{ vpnProviderStats.users }}<span class="text-text-tertiary text-sm">/{{ vpnProviderStats.totalUsers }}</span>
               </span>
             </div>
-
-            <!-- Exit Points Section: connected/healthy/total -->
-            <div class="flex items-center space-x-2">
-              <GlobeAltIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
-              <span class="text-lg font-bold text-text">
-                {{ vpnProviderStats.connected }}/<span class="text-success-600 dark:text-success-400">{{ vpnProviderStats.healthy }}</span><span class="text-text-tertiary">/{{ vpnProviderStats.total }}</span>
+            <!-- WireGuard Exit Points -->
+            <div
+              class="flex items-center space-x-1.5 cursor-pointer hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg px-1.5 py-0.5 transition-colors"
+              @click.stop="router.push('/vpn/wireguard/peers?tab=exitpoints')"
+            >
+              <GlobeAltIcon class="h-4 w-4 text-error-600 dark:text-error-400" />
+              <span class="text-base font-bold text-text">
+                {{ vpnProviderStats.connected }}/<span class="text-success-600 dark:text-success-400">{{ vpnProviderStats.healthy }}</span><span class="text-text-tertiary text-sm">/{{ vpnProviderStats.total }}</span>
               </span>
-              <QuestionMarkCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary cursor-help" />
             </div>
-
-            <!-- Hover Tooltip with Absolute Positioning -->
-            <div class="absolute right-0 top-full mt-2 w-64 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-2xl opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all duration-200 pointer-events-none" style="z-index: 99999;">
-              <div class="space-y-1">
-                <div class="flex justify-between">
-                  <span class="text-gray-300">Users connected:</span>
-                  <span class="font-semibold">{{ vpnProviderStats.users }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-300">Users total:</span>
-                  <span class="font-semibold text-gray-400">{{ vpnProviderStats.totalUsers }}</span>
-                </div>
-                <div class="border-t border-gray-700 my-1"></div>
-                <div class="flex justify-between">
-                  <span class="text-gray-300">Exit Points connected:</span>
-                  <span class="font-semibold">{{ vpnProviderStats.connected }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-300">Exit Points healthy:</span>
-                  <span class="font-semibold text-success-400">{{ vpnProviderStats.healthy }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-300">Exit Points total:</span>
-                  <span class="font-semibold text-gray-400">{{ vpnProviderStats.total }}</span>
-                </div>
-              </div>
-              <!-- Tooltip Arrow -->
-              <div class="absolute -top-1 right-4 w-2 h-2 bg-gray-900 transform rotate-45"></div>
+          </div>
+          <!-- OpenVPN Stats Row: Clients | Exit Points -->
+          <div class="flex items-center justify-between py-0.5 border-t border-border pt-1.5">
+            <!-- OpenVPN Clients -->
+            <div
+              class="flex items-center space-x-1.5 cursor-pointer hover:bg-warning-50 dark:hover:bg-warning-900/20 rounded-lg px-1.5 py-0.5 transition-colors"
+              @click.stop="router.push('/vpn/openvpn/clients')"
+            >
+              <!-- OpenVPN Official Logo -->
+              <svg class="h-5 w-5 text-warning-600 dark:text-warning-400" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+              </svg>
+              <span class="text-base font-bold text-text">
+                {{ openvpnProviderStats.clients }}<span class="text-text-tertiary text-sm">/{{ openvpnProviderStats.totalClients }}</span>
+              </span>
+            </div>
+            <!-- OpenVPN Exit Points -->
+            <div
+              class="flex items-center space-x-1.5 cursor-pointer hover:bg-warning-50 dark:hover:bg-warning-900/20 rounded-lg px-1.5 py-0.5 transition-colors"
+              @click.stop="router.push('/vpn/openvpn/clients?tab=exitpoints')"
+            >
+              <GlobeAltIcon class="h-4 w-4 text-warning-600 dark:text-warning-400" />
+              <span class="text-base font-bold text-text">
+                {{ openvpnProviderStats.connected }}/<span class="text-success-600 dark:text-success-400">{{ openvpnProviderStats.healthy }}</span><span class="text-text-tertiary text-sm">/{{ openvpnProviderStats.total }}</span>
+              </span>
             </div>
           </div>
         </div>
@@ -672,6 +677,13 @@ const vpnEndpoints = computed(() => {
   return agentSummary.value?.total_interfaces || 0
 })
 
+// Running/active interfaces count (for top-right display like Dashboard)
+const interfacesRunning = computed(() => {
+  // All configured interfaces are considered running
+  // In future, filter by status if interface status tracking is added
+  return vpnEndpoints.value
+})
+
 const connectedClients = computed(() => {
   // Keep previous value during loading to prevent flickering
   if (!hasAgentData.value && !agentSummary.value) return 0
@@ -712,6 +724,26 @@ const vpnProviderStats = computed(() => {
     connected: vpnProviderConnected,
     healthy: vpnProviderHealthy,
     total: vpnProviderTotal
+  }
+})
+
+// OpenVPN Provider Stats (separate from WireGuard) - same as Dashboard
+const openvpnProviderStats = computed(() => {
+  // OpenVPN clients
+  const openvpnClientsConnected = agentSummary.value?.openvpn_clients_connected || 0
+  const openvpnClientsTotal = agentSummary.value?.openvpn_clients_total || 0
+
+  // OpenVPN overlay exit points
+  const openvpnExitsConnected = agentSummary.value?.openvpn_exits_connected || 0
+  const openvpnExitsHealthy = agentSummary.value?.openvpn_exits_healthy || 0
+  const openvpnExitsTotal = agentSummary.value?.openvpn_exits_total || 0
+
+  return {
+    clients: openvpnClientsConnected,
+    totalClients: openvpnClientsTotal,
+    connected: openvpnExitsConnected,
+    healthy: openvpnExitsHealthy,
+    total: openvpnExitsTotal
   }
 })
 
