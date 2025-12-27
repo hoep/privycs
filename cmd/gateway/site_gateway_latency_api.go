@@ -38,12 +38,14 @@ func (g *Gateway) RegisterSiteGatewayLatencyRoutes(router *mux.Router) {
 		authMiddleware.RequireAuthentication(g.handleGetLatestSiteGatewayLatency)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/latency/history",
 		authMiddleware.RequireAuthentication(g.handleGetSiteGatewayLatencyHistory)).Methods("GET")
+	router.HandleFunc("/api/v1/sites/latency/summary",
+		authMiddleware.RequireAuthentication(g.handleGetLatencySummary)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/health/ranking",
 		authMiddleware.RequireAuthentication(g.handleGetServerHealthRanking)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/health/ranking/all",
 		authMiddleware.RequireAuthentication(g.handleGetAllAgentsHealthRanking)).Methods("GET")
 
-	log.Printf("[INFO] Registered site gateway latency API routes (4 endpoints with authentication)")
+	log.Printf("[INFO] Registered site gateway latency API routes (5 endpoints with authentication)")
 }
 
 // ============================================================================
@@ -291,6 +293,71 @@ func (g *Gateway) handleGetAllAgentsHealthRanking(w http.ResponseWriter, r *http
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("[ERROR] Failed to encode all agents health ranking response: %v", err)
+	}
+}
+
+// handleGetLatencySummary returns aggregated latency data for mini chart visualization
+// No required params - returns last 20 data points aggregated per minute
+// GET /api/v1/sites/latency/summary
+func (g *Gateway) handleGetLatencySummary(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+
+	// Query last 20 minutes of aggregated latency data (1 point per minute)
+	query := `
+		SELECT
+			date_trunc('minute', timestamp) as minute,
+			AVG(latency_ms) as avg_latency
+		FROM site_gateway_latency
+		WHERE timestamp >= NOW() - INTERVAL '20 minutes'
+			AND measurement_success = true
+		GROUP BY date_trunc('minute', timestamp)
+		ORDER BY minute ASC
+		LIMIT 20
+	`
+
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get latency summary: %v", err)
+		http.Error(w, "Failed to retrieve latency summary", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	type LatencyPoint struct {
+		Timestamp time.Time `json:"timestamp"`
+		LatencyMS float64   `json:"latency_ms"`
+	}
+
+	var dataPoints []LatencyPoint
+	for rows.Next() {
+		var point LatencyPoint
+		if err := rows.Scan(&point.Timestamp, &point.LatencyMS); err != nil {
+			log.Printf("[WARNING] Failed to scan latency summary row: %v", err)
+			continue
+		}
+		dataPoints = append(dataPoints, point)
+	}
+
+	// Handle context cancellation
+	select {
+	case <-ctx.Done():
+		http.Error(w, "Request timeout", http.StatusRequestTimeout)
+		return
+	default:
+	}
+
+	response := map[string]interface{}{
+		"timestamp":   time.Now(),
+		"data_points": dataPoints,
+		"count":       len(dataPoints),
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Printf("[ERROR] Failed to encode latency summary response: %v", err)
 	}
 }
 

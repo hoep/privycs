@@ -98,6 +98,10 @@
               </div>
             </div>
           </div>
+          <!-- Latency Mini Chart -->
+          <div v-if="sitesLatencyHistory.length > 0" class="mt-2">
+            <SitesLatencyMiniChart :data="sitesLatencyHistory" height="40px" />
+          </div>
           <!-- Key Metrics Row: Latency, CPU, Memory -->
           <div v-if="healthRankingData.length > 0" class="flex items-center justify-between mt-2 pt-2 border-t border-border">
             <!-- Latency -->
@@ -584,6 +588,7 @@ const router = useRouter()
 import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
 import AgentConfigModal from '@/components/agent/AgentConfigModal.vue'
 import SiteHealth from './servers/SiteHealth.vue'
+import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
 
 // Tab management
 const activeTab = ref('overview')
@@ -644,6 +649,9 @@ const servers = ref([])
 // Health ranking data from API
 const healthRankingData = ref([])
 const healthRankingLoading = ref(false)
+
+// Latency history for mini chart in Sites card
+const sitesLatencyHistory = ref([])
 
 // Load real server data from API
 const loadServersData = async () => {
@@ -798,6 +806,18 @@ const loadHealthRankingData = async () => {
   }
 }
 
+// Load latency data for Sites card mini chart
+const loadSitesLatencyHistory = async () => {
+  try {
+    const response = await apiRequest('/api/v1/sites/latency/summary')
+    if (response?.data_points && response.data_points.length > 0) {
+      sitesLatencyHistory.value = response.data_points
+    }
+  } catch (error) {
+    console.warn('Failed to load latency summary:', error)
+  }
+}
+
 // Format bandwidth using same function as chart
 const formatBandwidth = (bytes) => {
   if (bytes === 0) return '0 B/s'
@@ -900,14 +920,24 @@ const stopBandwidthRefresh = () => {
   }
 }
 
+// Auto-refresh latency data every 5 minutes
+let latencyInterval = null
+
 onMounted(() => {
   loadServersData()
   loadHealthRankingData() // Load health ranking for metrics summary
+  loadSitesLatencyHistory() // Load latency summary for mini chart
   startBandwidthRefresh() // Start fetching same API as chart
   // Note: useAgentMetrics automatically starts fetching data on mount
+
+  // Refresh latency chart data every 30 seconds
+  latencyInterval = setInterval(loadSitesLatencyHistory, 30000)
 })
 
 onUnmounted(() => {
   stopBandwidthRefresh()
+  if (latencyInterval) {
+    clearInterval(latencyInterval)
+  }
 })
 </script>

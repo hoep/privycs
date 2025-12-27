@@ -133,6 +133,10 @@
                   </div>
                 </div>
               </div>
+              <!-- Latency Mini Chart -->
+              <div v-if="sitesLatencyHistory.length > 0" class="mt-2">
+                <SitesLatencyMiniChart :data="sitesLatencyHistory" height="40px" />
+              </div>
               <!-- Key Metrics Row -->
               <div v-if="healthRankingData.length > 0" class="flex items-center justify-between pt-2 border-t border-border">
                 <div class="flex items-center space-x-1" title="Avg Latency">
@@ -474,6 +478,7 @@ import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vu
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import LiveActivityCard from '@/components/dashboard/LiveActivityCard.vue'
 import SystemHealthGauge from '@/components/charts/SystemHealthGauge.vue'
+import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'
 import { useTheme } from '@/composables/useTheme'
 import { API_ENDPOINTS, buildApiUrl, getAPIBaseURL } from '@/config/api'
@@ -1048,8 +1053,11 @@ onMounted(() => {
   // Initial fetch of latency data
   updateLatencyData()
 
-  // Update every 60 seconds
-  const latencyInterval = setInterval(updateLatencyData, 300000) // 5 minutes to match backend
+  // Update every 30 seconds (includes sites latency chart)
+  const latencyInterval = setInterval(() => {
+    updateLatencyData()
+    loadSitesLatencyHistory()
+  }, 30000)
 
   // Cleanup on unmount
   onUnmounted(() => {
@@ -1242,6 +1250,9 @@ const recentServers = ref([])
 const healthRankingData = ref([])
 const healthRankingLoading = ref(false)
 
+// Latency history for mini chart in Sites card
+const sitesLatencyHistory = ref([])
+
 // Health metrics averages from health ranking data
 const healthMetricsAvg = computed(() => {
   if (!healthRankingData.value || healthRankingData.value.length === 0) {
@@ -1286,6 +1297,18 @@ const loadHealthRankingData = async () => {
     healthRankingData.value = []
   } finally {
     healthRankingLoading.value = false
+  }
+}
+
+// Load latency data for Sites card mini chart
+const loadSitesLatencyHistory = async () => {
+  try {
+    const response = await apiRequest('/api/v1/sites/latency/summary')
+    if (response?.data_points && response.data_points.length > 0) {
+      sitesLatencyHistory.value = response.data_points
+    }
+  } catch (error) {
+    console.warn('Failed to load latency summary:', error)
   }
 }
 
@@ -1369,6 +1392,7 @@ onMounted(() => {
   loadDashboardStats()
   loadServersData()
   loadHealthRankingData() // Load health ranking for Site Health card
+  loadSitesLatencyHistory() // Load latency summary for mini chart
 
   // Load SSL health status
   loadSSLHealth()
