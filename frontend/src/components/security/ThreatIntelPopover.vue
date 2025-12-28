@@ -2,11 +2,11 @@
   <Popover v-slot="{ open }" class="relative inline-block">
     <PopoverButton
       ref="buttonRef"
-      class="inline-flex items-center space-x-1 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-1 dark:focus:ring-offset-gray-900 rounded"
+      class="inline-flex items-center space-x-1 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-1 dark:focus:ring-offset-surface rounded"
       @click="handleClickWithPosition"
     >
       <!-- IP Address Display -->
-      <span class="font-mono text-sm text-gray-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 cursor-pointer">
+      <span class="font-mono text-sm text-text hover:text-primary-600 dark:hover:text-primary-400 cursor-pointer">
         {{ ip }}
       </span>
 
@@ -60,11 +60,11 @@
           ]">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white flex items-center">
+                <h3 class="text-sm font-semibold text-text flex items-center">
                   <ShieldExclamationIcon class="h-4 w-4 mr-1.5" />
                   Threat Intelligence
                 </h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-mono">{{ ip }}</p>
+                <p class="text-xs text-text-secondary mt-0.5 font-mono">{{ ip }}</p>
               </div>
               <div v-if="threatData" class="text-right">
                 <div :class="[
@@ -73,7 +73,7 @@
                 ]">
                   {{ threatData.risk_score }}%
                 </div>
-                <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                <div class="text-xs text-text-secondary mt-0.5">
                   {{ getRiskLevelLabel(threatData.risk_level) }}
                 </div>
               </div>
@@ -86,7 +86,7 @@
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            <span class="text-sm text-gray-500 dark:text-gray-400">Querying threat intelligence...</span>
+            <span class="text-sm text-text-secondary">Querying threat intelligence...</span>
           </div>
 
           <!-- Error State -->
@@ -95,7 +95,7 @@
               <ExclamationCircleIcon class="h-5 w-5 mr-2" />
               <span class="text-sm font-medium">Lookup Failed</span>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ error }}</p>
+            <p class="text-xs text-text-secondary">{{ error }}</p>
           </div>
 
           <!-- Not Configured State -->
@@ -104,7 +104,7 @@
               <InformationCircleIcon class="h-5 w-5 mr-2" />
               <span class="text-sm font-medium">Not Configured</span>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
+            <p class="text-xs text-text-secondary">
               Threat intelligence services are not configured. Go to Settings to add API keys.
             </p>
           </div>
@@ -121,23 +121,23 @@
                 ]">
                   {{ threatData.abuseipdb.abuse_confidence_score ?? 0 }}%
                 </div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">Abuse Score</div>
+                <div class="text-xs text-text-secondary">Abuse Score</div>
               </div>
               <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div class="text-lg font-bold text-gray-400">-</div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">Abuse Score</div>
+                <div class="text-xs text-text-secondary">Abuse Score</div>
               </div>
 
               <!-- Reports Quick Stat -->
               <div v-if="threatData.abuseipdb" class="text-center p-2 rounded-lg bg-surface-tertiary">
-                <div class="text-lg font-bold text-gray-900 dark:text-white">
+                <div class="text-lg font-bold text-text">
                   {{ threatData.abuseipdb.total_reports ?? 0 }}
                 </div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">Reports</div>
+                <div class="text-xs text-text-secondary">Reports</div>
               </div>
               <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div class="text-lg font-bold text-gray-400">-</div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">Reports</div>
+                <div class="text-xs text-text-secondary">Reports</div>
               </div>
 
               <!-- OTX Pulses Quick Stat -->
@@ -148,17 +148,17 @@
                 ]">
                   {{ threatData.otx.pulse_count ?? 0 }}
                 </div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">Threat Feeds</div>
+                <div class="text-xs text-text-secondary">Threat Feeds</div>
               </div>
               <div v-else-if="threatData.otx_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div class="text-lg font-bold text-gray-400">-</div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">Threat Feeds</div>
+                <div class="text-xs text-text-secondary">Threat Feeds</div>
               </div>
             </div>
 
             <!-- Threat Summary Text -->
             <div v-if="threatData.threat_summary" class="bg-surface-tertiary rounded-lg p-3">
-              <p class="text-sm text-gray-700 dark:text-gray-300 break-words whitespace-normal">{{ threatData.threat_summary }}</p>
+              <p class="text-sm text-text break-words whitespace-normal">{{ threatData.threat_summary }}</p>
             </div>
 
             <!-- Service Results -->
@@ -168,7 +168,7 @@
                 <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
                     <div class="w-2 h-2 rounded-full" :class="threatData.abuseipdb ? 'bg-success-500' : 'bg-gray-400'"></div>
-                    <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">AbuseIPDB</span>
+                    <span class="text-xs font-semibold text-text">AbuseIPDB</span>
                   </div>
                   <span v-if="threatData.abuseipdb" :class="[
                     'text-xs font-bold px-1.5 py-0.5 rounded',
@@ -179,23 +179,23 @@
                 </div>
                 <div v-if="threatData.abuseipdb" class="px-3 py-2 text-xs space-y-1">
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Reports</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.total_reports ?? 0 }}</span>
+                    <span class="text-text-secondary">Reports</span>
+                    <span class="font-medium text-text">{{ threatData.abuseipdb.total_reports ?? 0 }}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Reporters</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.num_distinct_users ?? 0 }}</span>
+                    <span class="text-text-secondary">Reporters</span>
+                    <span class="font-medium text-text">{{ threatData.abuseipdb.num_distinct_users ?? 0 }}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">ISP</span>
-                    <span class="font-medium text-gray-900 dark:text-white truncate max-w-[180px]">{{ threatData.abuseipdb.isp || 'Unknown' }}</span>
+                    <span class="text-text-secondary">ISP</span>
+                    <span class="font-medium text-text truncate max-w-[180px]">{{ threatData.abuseipdb.isp || 'Unknown' }}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Location</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.abuseipdb.country_name || 'Unknown' }}</span>
+                    <span class="text-text-secondary">Location</span>
+                    <span class="font-medium text-text">{{ threatData.abuseipdb.country_name || 'Unknown' }}</span>
                   </div>
                 </div>
-                <div v-else class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400 italic">
+                <div v-else class="px-3 py-2 text-xs text-text-secondary italic">
                   No data available
                 </div>
               </div>
@@ -205,7 +205,7 @@
                 <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
                     <div class="w-2 h-2 rounded-full" :class="threatData.greynoise ? 'bg-success-500' : 'bg-gray-400'"></div>
-                    <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">GreyNoise</span>
+                    <span class="text-xs font-semibold text-text">GreyNoise</span>
                   </div>
                   <span v-if="threatData.greynoise" :class="[
                     'text-xs font-bold px-1.5 py-0.5 rounded',
@@ -216,27 +216,27 @@
                 </div>
                 <div v-if="threatData.greynoise" class="px-3 py-2 text-xs space-y-1">
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Internet Noise</span>
+                    <span class="text-text-secondary">Internet Noise</span>
                     <span class="font-medium" :class="threatData.greynoise.noise ? 'text-warning-600' : 'text-success-600'">
                       {{ threatData.greynoise.noise ? 'Yes' : 'No' }}
                     </span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Known Good (RIOT)</span>
+                    <span class="text-text-secondary">Known Good (RIOT)</span>
                     <span class="font-medium" :class="threatData.greynoise.riot ? 'text-success-600' : 'text-gray-600'">
                       {{ threatData.greynoise.riot ? 'Yes' : 'No' }}
                     </span>
                   </div>
                   <div v-if="threatData.greynoise.name" class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Actor</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.greynoise.name }}</span>
+                    <span class="text-text-secondary">Actor</span>
+                    <span class="font-medium text-text">{{ threatData.greynoise.name }}</span>
                   </div>
                   <div v-if="threatData.greynoise.last_seen" class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Last Seen</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ formatDate(threatData.greynoise.last_seen) }}</span>
+                    <span class="text-text-secondary">Last Seen</span>
+                    <span class="font-medium text-text">{{ formatDate(threatData.greynoise.last_seen) }}</span>
                   </div>
                 </div>
-                <div v-else class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400 italic">
+                <div v-else class="px-3 py-2 text-xs text-text-secondary italic">
                   No data available
                 </div>
               </div>
@@ -246,7 +246,7 @@
                 <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
                     <div class="w-2 h-2 rounded-full" :class="threatData.otx ? 'bg-success-500' : 'bg-gray-400'"></div>
-                    <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">OTX AlienVault</span>
+                    <span class="text-xs font-semibold text-text">OTX AlienVault</span>
                   </div>
                   <span v-if="threatData.otx" :class="[
                     'text-xs font-bold px-1.5 py-0.5 rounded',
@@ -259,21 +259,21 @@
                 </div>
                 <div v-if="threatData.otx" class="px-3 py-2 text-xs space-y-1">
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Threat Pulses</span>
+                    <span class="text-text-secondary">Threat Pulses</span>
                     <span class="font-medium" :class="(threatData.otx.pulse_count ?? 0) > 0 ? 'text-error-600' : 'text-success-600'">
                       {{ threatData.otx.pulse_count ?? 0 }}
                     </span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">Reputation</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.otx.reputation ?? 0 }}</span>
+                    <span class="text-text-secondary">Reputation</span>
+                    <span class="font-medium text-text">{{ threatData.otx.reputation ?? 0 }}</span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">ASN</span>
-                    <span class="font-medium text-gray-900 dark:text-white">{{ threatData.otx.asn || 'Unknown' }}</span>
+                    <span class="text-text-secondary">ASN</span>
+                    <span class="font-medium text-text">{{ threatData.otx.asn || 'Unknown' }}</span>
                   </div>
                   <div v-if="threatData.otx.malware_families?.length" class="mt-2">
-                    <span class="text-gray-500 dark:text-gray-400 block mb-1">Malware Families</span>
+                    <span class="text-text-secondary block mb-1">Malware Families</span>
                     <div class="flex flex-wrap gap-1">
                       <span
                         v-for="malware in threatData.otx.malware_families.slice(0, 5)"
@@ -285,14 +285,14 @@
                     </div>
                   </div>
                 </div>
-                <div v-else class="px-3 py-2 text-xs text-gray-500 dark:text-gray-400 italic">
+                <div v-else class="px-3 py-2 text-xs text-text-secondary italic">
                   No data available
                 </div>
               </div>
             </div>
 
             <!-- Cache Info Footer -->
-            <div class="flex items-center justify-between pt-3 border-t border-border text-xs text-gray-500 dark:text-gray-400">
+            <div class="flex items-center justify-between pt-3 border-t border-border text-xs text-text-secondary">
               <span v-if="threatData.cached" class="flex items-center">
                 <ClockIcon class="h-3 w-3 mr-1" />
                 Cached data
@@ -456,7 +456,7 @@ const getRiskHeaderClass = (riskLevel: string | undefined) => {
     case 'low':
       return 'bg-success-50 dark:bg-success-900/30 border-success-200 dark:border-success-800/30'
     default:
-      return 'bg-gray-50 dark:bg-gray-900/50 border-gray-200 dark:border-gray-700'
+      return 'bg-surface-secondary border-border'
   }
 }
 

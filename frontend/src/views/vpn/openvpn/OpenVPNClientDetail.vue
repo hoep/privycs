@@ -1,13 +1,13 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
               to="/vpn/openvpn/clients"
-              class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              class="p-2 hover:bg-surface-tertiary rounded-lg transition-colors"
             >
               <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
@@ -18,10 +18,10 @@
                 <UserIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   {{ client?.client_name || 'Loading...' }}
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   OpenVPN Client Details
                 </p>
               </div>
@@ -34,7 +34,7 @@
               </div>
               Connected
             </span>
-            <span v-else-if="client" class="inline-flex items-center gap-x-1.5 rounded-md bg-gray-50 dark:bg-gray-700 px-2.5 py-1 text-xs font-medium text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-600/20">
+            <span v-else-if="client" class="inline-flex items-center gap-x-1.5 rounded-md bg-surface-secondary px-2.5 py-1 text-xs font-medium text-text ring-1 ring-inset ring-gray-600/20">
               <div class="flex-none rounded-full bg-gray-500/20 p-1">
                 <div class="h-1.5 w-1.5 rounded-full bg-gray-500"></div>
               </div>
@@ -68,7 +68,7 @@
 
     <div v-if="loadingClient" class="max-w-7xl mx-auto px-6 py-12 text-center">
       <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-      <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading client details...</p>
+      <p class="mt-4 text-sm text-text-secondary">Loading client details...</p>
     </div>
 
     <div v-else-if="!client" class="max-w-7xl mx-auto px-6 py-12 text-center">
@@ -81,26 +81,26 @@
     <div v-else class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Connection Status</p>
-              <p class="mt-2 text-lg font-bold" :class="client.is_connected ? 'text-success-600 dark:text-success-400' : 'text-gray-600 dark:text-gray-400'">
+              <p class="text-sm font-medium text-text-secondary">Connection Status</p>
+              <p class="mt-2 text-lg font-bold" :class="client.is_connected ? 'text-success-600 dark:text-success-400' : 'text-text-secondary'">
                 {{ client.is_connected ? 'Connected' : 'Offline' }}
               </p>
             </div>
-            <div class="p-2.5" :class="client.is_connected ? 'bg-success-100 dark:bg-success-900/30' : 'bg-gray-100 dark:bg-gray-700'">
-              <svg class="h-7 w-7" :class="client.is_connected ? 'text-success-600 dark:text-success-400' : 'text-gray-600 dark:text-gray-400'" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5" :class="client.is_connected ? 'bg-success-100 dark:bg-success-900/30' : 'bg-surface-tertiary'">
+              <svg class="h-7 w-7" :class="client.is_connected ? 'text-success-600 dark:text-success-400' : 'text-text-secondary'" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
               </svg>
             </div>
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Certificate Status</p>
+              <p class="text-sm font-medium text-text-secondary">Certificate Status</p>
               <p class="mt-2 text-lg font-bold" :class="client.certificate_revoked ? 'text-error-600 dark:text-error-400' : 'text-success-600 dark:text-success-400'">
                 {{ client.certificate_revoked ? 'Revoked' : 'Valid' }}
               </p>
@@ -113,11 +113,11 @@
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Data Received</p>
-              <p class="mt-2 text-lg font-bold text-gray-900 dark:text-white">{{ formatBytes(client.bytes_received) }}</p>
+              <p class="text-sm font-medium text-text-secondary">Data Received</p>
+              <p class="mt-2 text-lg font-bold text-text">{{ formatBytes(client.bytes_received) }}</p>
             </div>
             <div class="p-2.5 bg-info-100 dark:bg-info-900/30">
               <svg class="h-7 w-7 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -127,11 +127,11 @@
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Data Sent</p>
-              <p class="mt-2 text-lg font-bold text-gray-900 dark:text-white">{{ formatBytes(client.bytes_sent) }}</p>
+              <p class="text-sm font-medium text-text-secondary">Data Sent</p>
+              <p class="mt-2 text-lg font-bold text-text">{{ formatBytes(client.bytes_sent) }}</p>
             </div>
             <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30">
               <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -146,65 +146,65 @@
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Client Information -->
         <div class="lg:col-span-2">
-          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Client Information</h2>
+          <div class="bg-surface rounded-xl shadow-sm border border-border">
+            <div class="px-6 py-4 border-b border-border">
+              <h2 class="text-lg font-semibold text-text">Client Information</h2>
             </div>
             <div class="p-6">
               <dl class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Client Name</dt>
-                  <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ client.client_name }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Client Name</dt>
+                  <dd class="mt-1 text-sm text-text">{{ client.client_name }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Client Type</dt>
-                  <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ client.client_type }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Client Type</dt>
+                  <dd class="mt-1 text-sm text-text">{{ client.client_type }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Assigned IP</dt>
-                  <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300">{{ client.assigned_ip || '-' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Assigned IP</dt>
+                  <dd class="mt-1 text-sm font-mono text-text">{{ client.assigned_ip || '-' }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Virtual Address</dt>
-                  <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300">{{ client.virtual_address || '-' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Virtual Address</dt>
+                  <dd class="mt-1 text-sm font-mono text-text">{{ client.virtual_address || '-' }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Real Address</dt>
-                  <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300">{{ client.real_address || '-' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Real Address</dt>
+                  <dd class="mt-1 text-sm font-mono text-text">{{ client.real_address || '-' }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Connected Since</dt>
-                  <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ client.connected_since ? formatDate(client.connected_since) : '-' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Connected Since</dt>
+                  <dd class="mt-1 text-sm text-text">{{ client.connected_since ? formatDate(client.connected_since) : '-' }}</dd>
                 </div>
               </dl>
             </div>
           </div>
 
           <!-- Certificate Information -->
-          <div class="mt-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Certificate Information</h2>
+          <div class="mt-6 bg-surface rounded-xl shadow-sm border border-border">
+            <div class="px-6 py-4 border-b border-border">
+              <h2 class="text-lg font-semibold text-text">Certificate Information</h2>
             </div>
             <div class="p-6">
               <dl class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Common Name</dt>
-                  <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300">{{ client.certificate_cn }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Common Name</dt>
+                  <dd class="mt-1 text-sm font-mono text-text">{{ client.certificate_cn }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Serial Number</dt>
-                  <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300">{{ client.certificate_serial || '-' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Serial Number</dt>
+                  <dd class="mt-1 text-sm font-mono text-text">{{ client.certificate_serial || '-' }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Fingerprint</dt>
-                  <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300 break-all">{{ client.certificate_fingerprint || '-' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Fingerprint</dt>
+                  <dd class="mt-1 text-sm font-mono text-text break-all">{{ client.certificate_fingerprint || '-' }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Expires At</dt>
-                  <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ client.certificate_expires_at ? formatDate(client.certificate_expires_at) : '-' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Expires At</dt>
+                  <dd class="mt-1 text-sm text-text">{{ client.certificate_expires_at ? formatDate(client.certificate_expires_at) : '-' }}</dd>
                 </div>
                 <div class="sm:col-span-2">
-                  <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Status</dt>
+                  <dt class="text-sm font-medium text-text-secondary">Status</dt>
                   <dd class="mt-1">
                     <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-md bg-error-50 dark:bg-error-900/30 px-2 py-1 text-xs font-medium text-error-700 dark:text-error-300 ring-1 ring-inset ring-error-600/20">
                       Revoked
@@ -221,9 +221,9 @@
 
         <!-- QR Code & Actions -->
         <div>
-          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Quick Actions</h2>
+          <div class="bg-surface rounded-xl shadow-sm border border-border">
+            <div class="px-6 py-4 border-b border-border">
+              <h2 class="text-lg font-semibold text-text">Quick Actions</h2>
             </div>
             <div class="p-6 space-y-3">
               <button
@@ -275,26 +275,26 @@
           </div>
 
           <!-- Traffic Stats -->
-          <div class="mt-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Traffic Statistics</h2>
+          <div class="mt-6 bg-surface rounded-xl shadow-sm border border-border">
+            <div class="px-6 py-4 border-b border-border">
+              <h2 class="text-lg font-semibold text-text">Traffic Statistics</h2>
             </div>
             <div class="p-6 space-y-4">
               <div>
                 <div class="flex items-center justify-between text-sm mb-1">
-                  <span class="text-gray-500 dark:text-gray-400">Bytes Received</span>
-                  <span class="font-medium text-gray-900 dark:text-white">{{ formatBytes(client.bytes_received) }}</span>
+                  <span class="text-text-secondary">Bytes Received</span>
+                  <span class="font-medium text-text">{{ formatBytes(client.bytes_received) }}</span>
                 </div>
-                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                <div class="w-full bg-surface-tertiary rounded-full h-2">
                   <div class="bg-info-600 h-2 rounded-full" :style="{ width: getTrafficPercentage(client.bytes_received) + '%' }"></div>
                 </div>
               </div>
               <div>
                 <div class="flex items-center justify-between text-sm mb-1">
-                  <span class="text-gray-500 dark:text-gray-400">Bytes Sent</span>
-                  <span class="font-medium text-gray-900 dark:text-white">{{ formatBytes(client.bytes_sent) }}</span>
+                  <span class="text-text-secondary">Bytes Sent</span>
+                  <span class="font-medium text-text">{{ formatBytes(client.bytes_sent) }}</span>
                 </div>
-                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                <div class="w-full bg-surface-tertiary rounded-full h-2">
                   <div class="bg-secondary-600 h-2 rounded-full" :style="{ width: getTrafficPercentage(client.bytes_sent) + '%' }"></div>
                 </div>
               </div>
@@ -306,10 +306,10 @@
 
     <!-- QR Code Modal -->
     <div v-if="showQRCode" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
-      <div class="bg-white dark:bg-gray-800 rounded-lg max-w-lg w-full mx-4">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="bg-surface rounded-lg max-w-lg w-full mx-4">
+        <div class="px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
-            <h3 class="text-lg font-medium text-gray-900 dark:text-white">Client Configuration QR Code</h3>
+            <h3 class="text-lg font-medium text-text">Client Configuration QR Code</h3>
             <button @click="closeQRCode" class="text-gray-400 hover:text-gray-500">
               <XMarkIcon class="h-6 w-6" />
             </button>
@@ -322,10 +322,10 @@
             <div class="bg-white p-4 rounded-lg">
               <img :src="qrCodeDataUrl" alt="QR Code" class="w-64 h-64" />
             </div>
-            <p class="text-sm text-gray-600 dark:text-gray-400 text-center">
+            <p class="text-sm text-text-secondary text-center">
               Scan this QR code with your mobile device to import the VPN configuration
             </p>
-            <p class="text-xs text-gray-500 dark:text-gray-400 text-center">
+            <p class="text-xs text-text-secondary text-center">
               Client: {{ client?.client_name }}
             </p>
           </div>
@@ -333,7 +333,7 @@
           <!-- Loading State -->
           <div v-else-if="generatingQR" class="flex flex-col items-center space-y-4 py-8">
             <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Generating QR code...</p>
+            <p class="text-sm text-text-secondary">Generating QR code...</p>
           </div>
 
           <!-- Error State -->
@@ -347,11 +347,11 @@
           </div>
 
           <!-- Actions -->
-          <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-border">
             <button
               @click="downloadQRCode"
               :disabled="!qrCodeDataUrl"
-              class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Download PNG
             </button>

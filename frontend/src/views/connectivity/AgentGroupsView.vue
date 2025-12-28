@@ -10,10 +10,10 @@
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Connectivity
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage networks, routing templates, and agent assignments
                 </p>
               </div>
@@ -36,7 +36,7 @@
               :class="[
                 $route.path === '/connectivity/networks'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -48,7 +48,7 @@
               :class="[
                 $route.path === '/connectivity/network-groups'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -60,7 +60,7 @@
               :class="[
                 $route.path === '/connectivity/templates'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -72,7 +72,7 @@
               :class="[
                 $route.path === '/connectivity/groups'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -84,7 +84,7 @@
               :class="[
                 $route.path === '/connectivity/assignments'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -102,10 +102,10 @@
         <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Groups</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ groups.length }} group(s)</p>
+              <h3 class="text-lg font-semibold text-text">Groups</h3>
+              <p class="mt-1 text-sm text-text-secondary">{{ groups.length }} group(s)</p>
             </div>
-            <button @click="loadGroups" :disabled="loading" class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-surface hover:bg-surface-tertiary disabled:opacity-50">
+            <button @click="loadGroups" :disabled="loading" class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text bg-surface hover:bg-surface-tertiary disabled:opacity-50">
               <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
               Refresh
             </button>
@@ -115,14 +115,14 @@
         <!-- Loading -->
         <div v-if="loading" class="p-12 text-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
-          <p class="mt-4 text-gray-500 dark:text-gray-400">Loading groups...</p>
+          <p class="mt-4 text-text-secondary">Loading groups...</p>
         </div>
 
         <!-- Empty State -->
         <div v-else-if="groups.length === 0" class="p-12 text-center">
           <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No agent groups</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Create groups to organize agents for bulk assignments.</p>
+          <h3 class="mt-2 text-sm font-semibold text-text">No agent groups</h3>
+          <p class="mt-1 text-sm text-text-secondary">Create groups to organize agents for bulk assignments.</p>
           <div class="mt-6">
             <button @click="openCreateModal" class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700">
               <PlusIcon class="h-4 w-4 mr-2" />
@@ -136,20 +136,20 @@
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Group Name</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Description</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Agents</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Assignments</th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Group Name</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Description</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Agents</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Assignments</th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
               <tr v-for="group in groups" :key="group.id" class="hover:bg-surface-tertiary transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-medium text-gray-900 dark:text-white">{{ group.group_name }}</div>
+                  <div class="text-sm font-medium text-text">{{ group.group_name }}</div>
                 </td>
                 <td class="px-6 py-4">
-                  <div class="text-sm text-gray-700 dark:text-gray-300">{{ group.description || '-' }}</div>
+                  <div class="text-sm text-text">{{ group.description || '-' }}</div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300">
@@ -203,50 +203,50 @@
               leave-to="opacity-0 scale-95"
             >
               <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
-                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                   {{ isEditMode ? 'Edit Agent Group' : 'Create Agent Group' }}
                 </DialogTitle>
 
                 <form @submit.prevent="handleSubmit" class="mt-6 space-y-4">
                   <!-- Group Name -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Group Name <span class="text-error-500">*</span>
                     </label>
                     <input
                       v-model="formData.group_name"
                       type="text"
                       required
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="e.g., Production Servers"
                     />
                   </div>
 
                   <!-- Description -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Description
                     </label>
                     <textarea
                       v-model="formData.description"
                       rows="2"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="Optional description for this group"
                     ></textarea>
                   </div>
 
                   <!-- Agents Selection -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Agents
                     </label>
                     <Listbox v-model="formData.agent_ids" multiple>
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
-                          <span :class="formData.agent_ids.length > 0 ? '' : 'text-gray-500 dark:text-gray-400'">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
+                          <span :class="formData.agent_ids.length > 0 ? '' : 'text-text-secondary'">
                             {{ getAgentsLabel }}
                           </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
                         </ListboxButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -271,7 +271,7 @@
                         </transition>
                       </div>
                     </Listbox>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1 text-xs text-text-secondary">
                       {{ formData.agent_ids.length }} agent(s) selected
                     </p>
                   </div>
@@ -281,7 +281,7 @@
                     <button
                       type="button"
                       @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                     >
                       Cancel
                     </button>
@@ -336,14 +336,14 @@
                     </div>
                   </div>
                   <div class="flex-1">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                       Delete Agent Group
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-700 dark:text-gray-300">
+                      <p class="text-sm text-text">
                         Are you sure you want to delete the group <span class="font-semibold">"{{ groupToDelete?.group_name }}"</span>?
                       </p>
-                      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                      <p class="mt-2 text-sm text-text-secondary">
                         This action cannot be undone. All route assignments to this group will remain but will no longer affect any agents.
                       </p>
                     </div>
@@ -354,7 +354,7 @@
                   <button
                     type="button"
                     @click="cancelDelete"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                   >
                     Cancel
                   </button>

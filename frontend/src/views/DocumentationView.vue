@@ -5,10 +5,10 @@
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
+            <h1 class="text-2xl font-bold text-text">
               {{ currentMode === 'help' ? 'Help' : 'Documentation' }}
             </h1>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-sm text-text-secondary">
               {{ currentMode === 'help' ? 'Administrator guides and help resources' : 'Technical platform documentation' }}
             </p>
           </div>
@@ -26,7 +26,7 @@
               'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
               currentMode === 'help'
                 ? 'border-info-500 text-info-600 dark:text-info-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
+                : 'border-transparent text-text-secondary hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
             ]"
           >
             <QuestionMarkCircleIcon class="h-5 w-5" />
@@ -38,7 +38,7 @@
               'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
               currentMode === 'docs'
                 ? 'border-info-500 text-info-600 dark:text-info-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
+                : 'border-transparent text-text-secondary hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
             ]"
           >
             <BookOpenIcon class="h-5 w-5" />
@@ -52,16 +52,16 @@
       <div class="flex gap-6">
         <!-- Sidebar with document list -->
         <div class="w-80 flex-shrink-0">
-          <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 sticky top-6">
+          <div class="bg-surface rounded-lg shadow-sm border border-border sticky top-6">
             <!-- Search box -->
-            <div class="p-4 border-b border-gray-200 dark:border-gray-700">
+            <div class="p-4 border-b border-border">
               <div class="relative">
                 <MagnifyingGlassIcon class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
                 <input
                   v-model="searchQuery"
                   type="text"
                   :placeholder="currentMode === 'help' ? 'Search help...' : 'Search documentation...'"
-                  class="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-info-500"
+                  class="w-full pl-10 pr-4 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-info-500"
                 />
               </div>
             </div>
@@ -75,21 +75,21 @@
                     'w-full text-left px-3 py-2 rounded-md text-sm transition-colors',
                     selectedDocument?.file === doc.file
                       ? 'bg-info-50 dark:bg-info-900/20 text-info-600 dark:text-info-400 font-medium'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                      : 'text-text hover:bg-surface-tertiary'
                   ]"
                 >
                   <div class="flex items-center gap-2">
                     <component :is="doc.icon || DocumentTextIcon" class="h-4 w-4 flex-shrink-0" />
                     <span class="truncate">{{ doc.title }}</span>
                   </div>
-                  <p v-if="doc.description" class="mt-1 text-xs text-gray-500 dark:text-gray-400 truncate">
+                  <p v-if="doc.description" class="mt-1 text-xs text-text-secondary truncate">
                     {{ doc.description }}
                   </p>
                 </button>
               </div>
 
               <!-- No results -->
-              <div v-if="filteredDocuments.length === 0" class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+              <div v-if="filteredDocuments.length === 0" class="p-4 text-center text-sm text-text-secondary">
                 {{ currentMode === 'help' ? 'No help found' : 'No documentation found' }}
               </div>
             </nav>
@@ -99,17 +99,17 @@
         <!-- Main content area -->
         <div class="flex-1 min-w-0">
           <!-- Loading state -->
-          <div v-if="loading" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+          <div v-if="loading" class="bg-surface rounded-lg shadow-sm border border-border p-8">
             <div class="flex items-center justify-center">
               <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-info-600"></div>
-              <span class="ml-3 text-gray-600 dark:text-gray-400">
+              <span class="ml-3 text-text-secondary">
                 {{ currentMode === 'help' ? 'Loading help...' : 'Loading documentation...' }}
               </span>
             </div>
           </div>
 
           <!-- Error state -->
-          <div v-else-if="error" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-error-200 dark:border-error-800 p-8">
+          <div v-else-if="error" class="bg-surface rounded-lg shadow-sm border border-error-200 dark:border-error-800 p-8">
             <div class="flex items-center gap-3 text-error-600 dark:text-error-400">
               <ExclamationTriangleIcon class="h-6 w-6" />
               <div>
@@ -122,11 +122,11 @@
           </div>
 
           <!-- Document content -->
-          <div v-else-if="selectedDocument && markdownContent" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700">
+          <div v-else-if="selectedDocument && markdownContent" class="bg-surface rounded-lg shadow-sm border border-border">
             <!-- Document header -->
-            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-              <h2 class="text-xl font-bold text-gray-900 dark:text-white">{{ selectedDocument.title }}</h2>
-              <p v-if="selectedDocument.description" class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <div class="px-6 py-4 border-b border-border">
+              <h2 class="text-xl font-bold text-text">{{ selectedDocument.title }}</h2>
+              <p v-if="selectedDocument.description" class="mt-1 text-sm text-text-secondary">
                 {{ selectedDocument.description }}
               </p>
             </div>
@@ -136,13 +136,13 @@
           </div>
 
           <!-- Welcome state -->
-          <div v-else class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-12">
+          <div v-else class="bg-surface rounded-lg shadow-sm border border-border p-12">
             <div class="text-center">
               <component :is="currentMode === 'help' ? QuestionMarkCircleIcon : DocumentTextIcon" class="mx-auto h-16 w-16 text-gray-400" />
-              <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">
+              <h3 class="mt-4 text-lg font-medium text-text">
                 {{ currentMode === 'help' ? 'Welcome to Privycs Help' : 'Welcome to Privycs Documentation' }}
               </h3>
-              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
+              <p class="mt-2 text-sm text-text-secondary max-w-md mx-auto">
                 {{ currentMode === 'help'
                   ? 'Select a help topic from the sidebar for detailed guides and explanations.'
                   : 'Select a document from the sidebar to view comprehensive technical guides and API references.'
@@ -452,23 +452,23 @@ nav::-webkit-scrollbar-thumb:hover {
 }
 
 .prose :deep(h1) {
-  @apply text-3xl font-bold text-gray-900 dark:text-white mt-8 mb-4;
+  @apply text-3xl font-bold text-text mt-8 mb-4;
 }
 
 .prose :deep(h2) {
-  @apply text-2xl font-bold text-gray-900 dark:text-white mt-6 mb-3 pb-2 border-b border-gray-200 dark:border-gray-700;
+  @apply text-2xl font-bold text-text mt-6 mb-3 pb-2 border-b border-border;
 }
 
 .prose :deep(h3) {
-  @apply text-xl font-semibold text-gray-900 dark:text-white mt-5 mb-2;
+  @apply text-xl font-semibold text-text mt-5 mb-2;
 }
 
 .prose :deep(h4) {
-  @apply text-lg font-semibold text-gray-900 dark:text-white mt-4 mb-2;
+  @apply text-lg font-semibold text-text mt-4 mb-2;
 }
 
 .prose :deep(p) {
-  @apply text-gray-700 dark:text-gray-300 my-3 leading-relaxed;
+  @apply text-text my-3 leading-relaxed;
 }
 
 .prose :deep(a) {
@@ -476,11 +476,11 @@ nav::-webkit-scrollbar-thumb:hover {
 }
 
 .prose :deep(code) {
-  @apply bg-gray-100 dark:bg-gray-900 text-sm px-1.5 py-0.5 rounded font-mono text-error-600 dark:text-error-400;
+  @apply bg-surface-secondary text-sm px-1.5 py-0.5 rounded font-mono text-error-600 dark:text-error-400;
 }
 
 .prose :deep(pre) {
-  @apply bg-gray-900 dark:bg-gray-950 text-gray-100 p-4 rounded-lg overflow-x-auto my-4;
+  @apply bg-surface text-text p-4 rounded-lg overflow-x-auto my-4;
 }
 
 .prose :deep(pre code) {
@@ -488,11 +488,11 @@ nav::-webkit-scrollbar-thumb:hover {
 }
 
 .prose :deep(ul) {
-  @apply list-disc list-inside my-3 text-gray-700 dark:text-gray-300;
+  @apply list-disc list-inside my-3 text-text;
 }
 
 .prose :deep(ol) {
-  @apply list-decimal list-inside my-3 text-gray-700 dark:text-gray-300;
+  @apply list-decimal list-inside my-3 text-text;
 }
 
 .prose :deep(li) {
@@ -500,7 +500,7 @@ nav::-webkit-scrollbar-thumb:hover {
 }
 
 .prose :deep(blockquote) {
-  @apply border-l-4 border-gray-300 dark:border-gray-600 pl-4 italic text-gray-600 dark:text-gray-400 my-4;
+  @apply border-l-4 border-border pl-4 italic text-text-secondary my-4;
 }
 
 .prose :deep(table) {
@@ -508,19 +508,19 @@ nav::-webkit-scrollbar-thumb:hover {
 }
 
 .prose :deep(th) {
-  @apply bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 px-4 py-2 text-left font-semibold text-gray-900 dark:text-white;
+  @apply bg-surface-tertiary border border-border px-4 py-2 text-left font-semibold text-text;
 }
 
 .prose :deep(td) {
-  @apply border border-gray-300 dark:border-gray-600 px-4 py-2 text-gray-700 dark:text-gray-300;
+  @apply border border-border px-4 py-2 text-text;
 }
 
 .prose :deep(hr) {
-  @apply border-gray-300 dark:border-gray-600 my-6;
+  @apply border-border my-6;
 }
 
 .prose :deep(strong) {
-  @apply font-semibold text-gray-900 dark:text-white;
+  @apply font-semibold text-text;
 }
 
 .prose :deep(em) {

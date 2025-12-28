@@ -591,6 +591,9 @@ func parseLoggingConfig(args map[string]interface{}, data *ServerConfigData) {
 func parseScriptsConfig(args map[string]interface{}, data *ServerConfigData) {
 	if mgmt, ok := args["management_port"].(float64); ok {
 		data.ManagementPort = int(mgmt)
+	} else {
+		// Auto-assign management port: 6000 + OpenVPN port (e.g., 1194 → 7194)
+		data.ManagementPort = 6000 + data.Port
 	}
 	if pass, ok := args["management_password"].(string); ok {
 		data.ManagementPassword = pass

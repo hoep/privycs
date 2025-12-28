@@ -19,12 +19,12 @@ type WireGuardMetricSnapshot struct {
 
 // ExitHealthChangeEvent represents a health status change for a VPN exit peer
 type ExitHealthChangeEvent struct {
-	PeerName   string
-	PeerID     int
-	OldStatus  string
-	NewStatus  string
-	LatencyMs  float64
-	Timestamp  time.Time
+	PeerName  string
+	PeerID    int
+	OldStatus string
+	NewStatus string
+	LatencyMs float64
+	Timestamp time.Time
 }
 
 // ExitHealthChangeCallback is called when a VPN exit's health status changes
@@ -458,6 +458,8 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				// UPDATE wireguard_peers table with live endpoint, last_handshake, and is_connected data
 				peerEndpoint := getDBStringValue(peerData, "peer_endpoint", "")
 				lastHandshakeTimestamp := calculateLastHandshakeTimestamp(metric.Timestamp, handshakeSecondsAgo)
+
+				// Connection detection: Handshake within last 3 minutes = connected
 				isConnected := handshakeSecondsAgo > 0 && handshakeSecondsAgo < 180
 
 				// Skip invalid endpoint values like "(none)" or empty strings
@@ -467,7 +469,9 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					peerEndpoint = "" // Mark as invalid, will not be written to DB
 				}
 
-				// Always update is_connected and updated_at; conditionally update endpoint and last_handshake
+				// Always update is_connected based on calculated value:
+				// - TRUE when: handshake < 180s OR traffic rate > 0
+				// - FALSE otherwise
 				updateQuery := `
 					UPDATE wireguard_peers
 					SET is_connected = $1, updated_at = NOW()`

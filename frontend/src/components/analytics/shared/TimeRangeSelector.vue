@@ -8,8 +8,8 @@
         :class="[
           'px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
           selectedRange === range.value
-            ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
-            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+            ? 'bg-surface text-text shadow-sm'
+            : 'text-text-secondary hover:text-text'
         ]"
       >
         {{ range.label }}
@@ -30,7 +30,7 @@
     >
       <ArrowPathIcon
         :class="[
-          'h-5 w-5 text-gray-600 dark:text-gray-400',
+          'h-5 w-5 text-text-secondary',
           { 'animate-spin': isRefreshing }
         ]"
       />
@@ -42,15 +42,15 @@
           type="checkbox"
           v-model="autoRefreshEnabled"
           @change="toggleAutoRefresh"
-          class="rounded border-gray-300 dark:border-gray-600 text-info-600 focus:ring-info-500"
+          class="rounded border-border text-info-600 focus:ring-info-500"
         />
-        <span class="text-gray-600 dark:text-gray-400">Auto-refresh</span>
+        <span class="text-text-secondary">Auto-refresh</span>
       </label>
       <select
         v-if="autoRefreshEnabled"
         v-model="autoRefreshInterval"
         @change="updateAutoRefresh"
-        class="text-sm rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+        class="text-sm rounded-md border-border bg-surface text-text"
       >
         <option :value="10">10s</option>
         <option :value="30">30s</option>
@@ -59,7 +59,7 @@
       </select>
     </div>
 
-    <div v-if="metadata" class="ml-auto flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+    <div v-if="metadata" class="ml-auto flex items-center gap-4 text-xs text-text-secondary">
       <div v-if="metadata.table_used" class="flex items-center gap-1">
         <component :is="AdaptiveTableBadge" :table-name="metadata.table_used" />
       </div>

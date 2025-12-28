@@ -2,8 +2,8 @@
   <div>
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center gap-4">
       <div class="flex-1">
-        <h3 class="text-lg font-medium text-gray-900 dark:text-white">Endpoint History</h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h3 class="text-lg font-medium text-text">Endpoint History</h3>
+        <p class="mt-1 text-sm text-text-secondary">
           Track provider activations, health changes, and routing events.
         </p>
       </div>
@@ -11,7 +11,7 @@
         <select
           v-model="dateRange"
           @change="loadHistory"
-          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
+          class="rounded-md border-0 py-1.5 text-text ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
         >
           <option value="1h">Last Hour</option>
           <option value="24h">Last 24 Hours</option>
@@ -21,7 +21,7 @@
         <button
           @click="loadHistory"
           :disabled="loading"
-          class="inline-flex items-center px-3 py-1.5 text-sm rounded-md border border-border bg-surface text-gray-700 dark:text-gray-300 hover:bg-surface-secondary"
+          class="inline-flex items-center px-3 py-1.5 text-sm rounded-md border border-border bg-surface text-text hover:bg-surface-secondary"
         >
           <ArrowPathIcon :class="['h-4 w-4', loading ? 'animate-spin' : '']" />
         </button>
@@ -35,9 +35,9 @@
 
     <!-- Empty State -->
     <div v-else-if="events.length === 0" class="text-center py-12 card">
-      <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No events</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Events will appear here as providers change status.</p>
+      <ClockIcon class="mx-auto h-12 w-12 text-text-secondary" />
+      <h3 class="mt-2 text-sm font-semibold text-text">No events</h3>
+      <p class="mt-1 text-sm text-text-secondary">Events will appear here as providers change status.</p>
     </div>
 
     <!-- Event Timeline -->
@@ -69,14 +69,14 @@
                     >
                       {{ formatEventType(event.event_type) }}
                     </span>
-                    <time class="text-xs text-gray-500 dark:text-gray-400">
+                    <time class="text-xs text-text-secondary">
                       {{ formatTime(event.created_at) }}
                     </time>
                   </div>
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">
+                  <p class="text-sm font-medium text-text">
                     {{ event.provider_name || event.peer_name || 'Unknown Provider' }}
                   </p>
-                  <p v-if="event.details" class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                  <p v-if="event.details" class="mt-1 text-sm text-text-secondary">
                     {{ event.details }}
                   </p>
                 </div>
@@ -139,7 +139,7 @@ const getEventIconClass = (type) => {
     case 'activated': return 'bg-success-500'
     case 'deactivated': return 'bg-error-500'
     case 'rotated': return 'bg-info-500'
-    default: return 'bg-gray-500'
+    default: return 'bg-surface-tertiary'
   }
 }
 
@@ -149,7 +149,7 @@ const getEventBadgeClass = (type) => {
     case 'activated': return 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-300'
     case 'deactivated': return 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300'
     case 'rotated': return 'bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300'
-    default: return 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300'
+    default: return 'bg-surface-tertiary text-text-secondary'
   }
 }
 

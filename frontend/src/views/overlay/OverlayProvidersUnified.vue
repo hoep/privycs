@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-white dark:bg-gray-900 border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -10,10 +10,10 @@
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Overlay Providers
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage VPN providers and interface routing
                 </p>
               </div>
@@ -35,13 +35,13 @@
                 leave-from-class="transform opacity-100 scale-100"
                 leave-to-class="transform opacity-0 scale-95"
               >
-                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
                       <button
                         @click="showWireGuardImport = true"
                         :class="[
-                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          active ? 'bg-surface-tertiary text-text' : 'text-text',
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
@@ -50,7 +50,7 @@
                         </div>
                         <div class="text-left">
                           <div class="font-medium">WireGuard</div>
-                          <div class="text-xs text-gray-500 dark:text-gray-400">Import .conf file</div>
+                          <div class="text-xs text-text-secondary">Import .conf file</div>
                         </div>
                       </button>
                     </MenuItem>
@@ -58,7 +58,7 @@
                       <button
                         @click="showOpenVPNImport = true"
                         :class="[
-                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          active ? 'bg-surface-tertiary text-text' : 'text-text',
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
@@ -67,7 +67,7 @@
                         </div>
                         <div class="text-left">
                           <div class="font-medium">OpenVPN</div>
-                          <div class="text-xs text-gray-500 dark:text-gray-400">Import .ovpn file</div>
+                          <div class="text-xs text-text-secondary">Import .ovpn file</div>
                         </div>
                       </button>
                     </MenuItem>
@@ -89,7 +89,7 @@
                     'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
                       ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
+                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
                   ]"
                 >
                   Provider Pool
@@ -102,7 +102,7 @@
                     'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
                       ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
+                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
                   ]"
                 >
                   Interface Linking
@@ -115,7 +115,7 @@
                     'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
                       ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
+                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
                   ]"
                 >
                   History

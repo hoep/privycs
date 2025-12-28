@@ -92,7 +92,7 @@ const badgeClasses = computed(() => {
   if (props.severity && severityColors[props.severity]) {
     return severityColors[props.severity]
   }
-  return 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-300'
+  return 'bg-surface-tertiary text-text'
 })
 
 const tooltipText = computed(() => {

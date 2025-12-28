@@ -19,8 +19,8 @@
     >
       <div class="space-y-1">
         <div v-if="countryName" class="font-semibold">{{ countryName }}</div>
-        <div v-if="organization" class="text-gray-300 dark:text-gray-200">{{ organization }}</div>
-        <div v-if="asn" class="text-gray-400 dark:text-gray-300 text-xs">{{ asn }}</div>
+        <div v-if="organization" class="text-text-secondary">{{ organization }}</div>
+        <div v-if="asn" class="text-text-secondary text-xs">{{ asn }}</div>
       </div>
       <!-- Tooltip arrow -->
       <div class="absolute top-full left-1/2 transform -translate-x-1/2 -mt-1">

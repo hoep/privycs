@@ -9,8 +9,8 @@
           <component :is="icon" :class="['h-6 w-6', iconColorClass]" />
         </div>
         <div>
-          <p class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ title }}</p>
-          <p v-if="subtitle" class="text-xs text-gray-500 dark:text-gray-500">{{ subtitle }}</p>
+          <p class="text-sm font-medium text-text-secondary">{{ title }}</p>
+          <p v-if="subtitle" class="text-xs text-text-secondary">{{ subtitle }}</p>
         </div>
       </div>
       <slot name="actions"></slot>
@@ -19,7 +19,7 @@
     <div class="space-y-2">
       <div class="flex items-baseline gap-2">
         <p :class="['text-3xl font-bold', valueColorClass]">{{ formattedValue }}</p>
-        <p v-if="unit" class="text-sm text-gray-500 dark:text-gray-400">{{ unit }}</p>
+        <p v-if="unit" class="text-sm text-text-secondary">{{ unit }}</p>
       </div>
 
       <div v-if="change !== undefined" class="flex items-center gap-1">
@@ -30,11 +30,11 @@
         <span :class="['text-sm font-medium', changeColorClass]">
           {{ Math.abs(change).toFixed(1) }}%
         </span>
-        <span class="text-xs text-gray-500 dark:text-gray-400">vs previous period</span>
+        <span class="text-xs text-text-secondary">vs previous period</span>
       </div>
 
-      <div v-if="metadata" class="pt-3 border-t border-gray-200 dark:border-gray-700">
-        <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+      <div v-if="metadata" class="pt-3 border-t border-border">
+        <div class="flex items-center justify-between text-xs text-text-secondary">
           <span v-if="metadata.table_used">Table: {{ metadata.table_used }}</span>
           <span v-if="metadata.query_time_ms !== undefined">{{ metadata.query_time_ms }}ms</span>
         </div>
@@ -94,37 +94,37 @@ const colorClasses = {
   blue: {
     bg: 'bg-info-100 dark:bg-info-900/30',
     icon: 'text-info-600 dark:text-info-400',
-    value: 'text-gray-900 dark:text-white'
+    value: 'text-text'
   },
   green: {
     bg: 'bg-success-100 dark:bg-success-900/30',
     icon: 'text-success-600 dark:text-success-400',
-    value: 'text-gray-900 dark:text-white'
+    value: 'text-text'
   },
   cyan: {
     bg: 'bg-secondary-100 dark:bg-secondary-900/30',
     icon: 'text-secondary-600 dark:text-secondary-400',
-    value: 'text-gray-900 dark:text-white'
+    value: 'text-text'
   },
   purple: {
     bg: 'bg-secondary-100 dark:bg-secondary-900/30',
     icon: 'text-secondary-600 dark:text-secondary-400',
-    value: 'text-gray-900 dark:text-white'
+    value: 'text-text'
   },
   amber: {
     bg: 'bg-warning-100 dark:bg-warning-900/30',
     icon: 'text-warning-600 dark:text-warning-400',
-    value: 'text-gray-900 dark:text-white'
+    value: 'text-text'
   },
   orange: {
     bg: 'bg-warning-100 dark:bg-warning-900/30',
     icon: 'text-warning-600 dark:text-warning-400',
-    value: 'text-gray-900 dark:text-white'
+    value: 'text-text'
   },
   red: {
     bg: 'bg-error-100 dark:bg-error-900/30',
     icon: 'text-error-600 dark:text-error-400',
-    value: 'text-gray-900 dark:text-white'
+    value: 'text-text'
   }
 }
 

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+
 	"github.com/gorilla/mux"
 )
 
@@ -11,82 +13,88 @@ import (
 // registerOpenVPNRoutes registers all OpenVPN-related API routes with the Gateway router.
 // This function should be called during Gateway initialization in setupAPIRoutes().
 // All routes require JWT authentication middleware.
-func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
-	// Create OpenVPN subrouter
-	ovpn := router.PathPrefix("/api/v1/openvpn").Subrouter()
+func (g *Gateway) registerOpenVPNRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// Helper function to wrap handlers with full middleware chain
+	wrap := func(handler http.HandlerFunc) http.Handler {
+		return authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.RateLimitMiddleware(
+					authMiddleware.RequireAuthentication(handler))))
+	}
 
 	// ========================================================================
 	// Interface Management Routes
 	// ========================================================================
-	ovpn.HandleFunc("/interfaces", g.HandleGetOpenVPNInterfaces).Methods("GET")
-	ovpn.HandleFunc("/interfaces", g.HandleCreateOpenVPNInterface).Methods("POST")
-	ovpn.HandleFunc("/interfaces/import", g.HandleImportOpenVPNInterface).Methods("POST") // Import existing interface from agent
-	ovpn.HandleFunc("/interfaces/{id}", g.HandleGetOpenVPNInterface).Methods("GET")
-	ovpn.HandleFunc("/interfaces/{id}", g.HandleUpdateOpenVPNInterface).Methods("PUT")
-	ovpn.HandleFunc("/interfaces/{id}", g.HandleDeleteOpenVPNInterface).Methods("DELETE")
+	router.Handle("/api/v1/openvpn/interfaces", wrap(g.HandleGetOpenVPNInterfaces)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces", wrap(g.HandleCreateOpenVPNInterface)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/import", wrap(g.HandleImportOpenVPNInterface)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}", wrap(g.HandleGetOpenVPNInterface)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}", wrap(g.HandleUpdateOpenVPNInterface)).Methods("PUT", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}", wrap(g.HandleDeleteOpenVPNInterface)).Methods("DELETE", "OPTIONS")
 
 	// ========================================================================
 	// Interface Control Routes
 	// ========================================================================
-	ovpn.HandleFunc("/interfaces/{id}/start", g.HandleStartOpenVPNInterface).Methods("POST")
-	ovpn.HandleFunc("/interfaces/{id}/stop", g.HandleStopOpenVPNInterface).Methods("POST")
-	ovpn.HandleFunc("/interfaces/{id}/restart", g.HandleRestartOpenVPNInterface).Methods("POST")
-	ovpn.HandleFunc("/interfaces/{id}/reload", g.HandleReloadOpenVPNInterface).Methods("POST")
-	ovpn.HandleFunc("/interfaces/{id}/status", g.HandleGetOpenVPNInterfaceStatus).Methods("GET")
-	ovpn.HandleFunc("/interfaces/{id}/autostart", g.HandleSetOpenVPNAutostart).Methods("PUT")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/start", wrap(g.HandleStartOpenVPNInterface)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/stop", wrap(g.HandleStopOpenVPNInterface)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/restart", wrap(g.HandleRestartOpenVPNInterface)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/reload", wrap(g.HandleReloadOpenVPNInterface)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/status", wrap(g.HandleGetOpenVPNInterfaceStatus)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/autostart", wrap(g.HandleSetOpenVPNAutostart)).Methods("PUT", "OPTIONS")
 
 	// ========================================================================
 	// Client Management Routes
 	// ========================================================================
-	ovpn.HandleFunc("/clients", g.HandleGetOpenVPNClients).Methods("GET")
-	ovpn.HandleFunc("/clients/{id}", g.HandleGetOpenVPNClient).Methods("GET")
-	ovpn.HandleFunc("/interfaces/{id}/clients", g.HandleCreateOpenVPNClient).Methods("POST")
-	ovpn.HandleFunc("/clients/{id}", g.HandleUpdateOpenVPNClient).Methods("PUT")
-	ovpn.HandleFunc("/clients/{id}", g.HandleDeleteOpenVPNClient).Methods("DELETE")
-	ovpn.HandleFunc("/clients/{id}/disconnect", g.HandleDisconnectOpenVPNClient).Methods("POST")
-	ovpn.HandleFunc("/clients/{id}/regenerate-cert", g.HandleRegenerateOpenVPNClientCert).Methods("POST")
-	ovpn.HandleFunc("/clients/{id}/revoke", g.HandleRevokeOpenVPNClientCert).Methods("POST")
+	router.Handle("/api/v1/openvpn/clients", wrap(g.HandleGetOpenVPNClients)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}", wrap(g.HandleGetOpenVPNClient)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/clients", wrap(g.HandleCreateOpenVPNClient)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}", wrap(g.HandleUpdateOpenVPNClient)).Methods("PUT", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}", wrap(g.HandleDeleteOpenVPNClient)).Methods("DELETE", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}/disconnect", wrap(g.HandleDisconnectOpenVPNClient)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}/regenerate-cert", wrap(g.HandleRegenerateOpenVPNClientCert)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}/revoke", wrap(g.HandleRevokeOpenVPNClientCert)).Methods("POST", "OPTIONS")
 
 	// ========================================================================
 	// Client Configuration Routes
 	// ========================================================================
-	ovpn.HandleFunc("/clients/{id}/config", g.HandleDownloadOpenVPNClientConfig).Methods("GET")
-	ovpn.HandleFunc("/clients/{id}/config/preview", g.HandlePreviewOpenVPNClientConfig).Methods("GET")
-	ovpn.HandleFunc("/clients/{id}/config/metadata", g.HandleGetOpenVPNClientConfigMetadata).Methods("GET")
-	ovpn.HandleFunc("/clients/{id}/qrcode", g.HandleGetOpenVPNClientQRCode).Methods("GET")
-	ovpn.HandleFunc("/users/{user_id}/configs", g.HandleGetUserOpenVPNConfig).Methods("GET")
-	ovpn.HandleFunc("/interfaces/{id}/regenerate-configs", g.HandleRegenerateOpenVPNInterfaceConfigs).Methods("POST")
+	router.Handle("/api/v1/openvpn/clients/{id}/config", wrap(g.HandleDownloadOpenVPNClientConfig)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}/config/preview", wrap(g.HandlePreviewOpenVPNClientConfig)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}/config/metadata", wrap(g.HandleGetOpenVPNClientConfigMetadata)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}/qrcode", wrap(g.HandleGetOpenVPNClientQRCode)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/users/{user_id}/configs", wrap(g.HandleGetUserOpenVPNConfig)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/regenerate-configs", wrap(g.HandleRegenerateOpenVPNInterfaceConfigs)).Methods("POST", "OPTIONS")
 
 	// ========================================================================
 	// PKI Management Routes
 	// ========================================================================
 	// Alias route for frontend compatibility
-	ovpn.HandleFunc("/pki", g.HandleGetOpenVPNCAs).Methods("GET")
+	router.Handle("/api/v1/openvpn/pki", wrap(g.HandleGetOpenVPNCAs)).Methods("GET", "OPTIONS")
 
-	ovpn.HandleFunc("/cas", g.HandleGetOpenVPNCAs).Methods("GET")
-	ovpn.HandleFunc("/cas", g.HandleCreateOpenVPNCA).Methods("POST")
-	ovpn.HandleFunc("/cas/{id}", g.HandleGetOpenVPNCA).Methods("GET")
-	ovpn.HandleFunc("/cas/{id}", g.HandleDeleteOpenVPNCA).Methods("DELETE")
-	ovpn.HandleFunc("/cas/{id}/update-crl", g.HandleUpdateOpenVPNCRL).Methods("POST")
-	ovpn.HandleFunc("/cas/{id}/crl", g.HandleGetOpenVPNCRL).Methods("GET")
-	ovpn.HandleFunc("/cas/{id}/generate-dh", g.HandleGenerateDHParams).Methods("POST")
-	ovpn.HandleFunc("/cas/{id}/generate-tls-auth", g.HandleGenerateTLSAuth).Methods("POST")
+	router.Handle("/api/v1/openvpn/cas", wrap(g.HandleGetOpenVPNCAs)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/cas", wrap(g.HandleCreateOpenVPNCA)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/cas/{id}", wrap(g.HandleGetOpenVPNCA)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/cas/{id}", wrap(g.HandleDeleteOpenVPNCA)).Methods("DELETE", "OPTIONS")
+	router.Handle("/api/v1/openvpn/cas/{id}/rename", wrap(g.HandleRenameOpenVPNCA)).Methods("PATCH", "OPTIONS")
+	router.Handle("/api/v1/openvpn/cas/{id}/update-crl", wrap(g.HandleUpdateOpenVPNCRL)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/cas/{id}/crl", wrap(g.HandleGetOpenVPNCRL)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/cas/{id}/generate-dh", wrap(g.HandleGenerateDHParams)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/cas/{id}/generate-tls-auth", wrap(g.HandleGenerateTLSAuth)).Methods("POST", "OPTIONS")
 
 	// ========================================================================
 	// Hooks Management Routes
 	// ========================================================================
-	ovpn.HandleFunc("/interfaces/{interface_id}/hooks", g.HandleGetOpenVPNHooks).Methods("GET")
-	ovpn.HandleFunc("/interfaces/{interface_id}/hooks/{hook_type}", g.HandleUpdateOpenVPNHook).Methods("PUT")
-	ovpn.HandleFunc("/hooks/auth", g.HandleOpenVPNAuthHook).Methods("POST")
+	router.Handle("/api/v1/openvpn/interfaces/{interface_id}/hooks", wrap(g.HandleGetOpenVPNHooks)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{interface_id}/hooks/{hook_type}", wrap(g.HandleUpdateOpenVPNHook)).Methods("PUT", "OPTIONS")
+	router.Handle("/api/v1/openvpn/hooks/auth", wrap(g.HandleOpenVPNAuthHook)).Methods("POST", "OPTIONS")
 
 	// ========================================================================
 	// Analytics Routes
 	// ========================================================================
-	ovpn.HandleFunc("/metrics", g.HandleGetOpenVPNMetrics).Methods("GET")
-	ovpn.HandleFunc("/clients/{id}/stats", g.HandleGetOpenVPNClientStats).Methods("GET")
-	ovpn.HandleFunc("/interfaces/{id}/stats", g.HandleGetOpenVPNInterfaceStats).Methods("GET")
-	ovpn.HandleFunc("/interfaces/{id}/top-clients", g.HandleGetOpenVPNTopClients).Methods("GET")
-	ovpn.HandleFunc("/interfaces/{id}/connection-history", g.HandleGetOpenVPNConnectionHistory).Methods("GET")
+	router.Handle("/api/v1/openvpn/metrics", wrap(g.HandleGetOpenVPNMetrics)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/clients/{id}/stats", wrap(g.HandleGetOpenVPNClientStats)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/stats", wrap(g.HandleGetOpenVPNInterfaceStats)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/top-clients", wrap(g.HandleGetOpenVPNTopClients)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/connection-history", wrap(g.HandleGetOpenVPNConnectionHistory)).Methods("GET", "OPTIONS")
 }
 
 // ============================================================================
@@ -122,10 +130,12 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 //   GET    /api/v1/openvpn/users/{user_id}/configs           - Get user configs
 //   POST   /api/v1/openvpn/interfaces/{id}/regenerate-configs - Regenerate all client configs
 //
-// PKI MANAGEMENT (7 routes):
+// PKI MANAGEMENT (8 routes):
 //   GET    /api/v1/openvpn/cas                               - List CAs
 //   POST   /api/v1/openvpn/cas                               - Create CA
 //   GET    /api/v1/openvpn/cas/{id}                          - Get CA details
+//   DELETE /api/v1/openvpn/cas/{id}                          - Delete CA
+//   PATCH  /api/v1/openvpn/cas/{id}/rename                   - Rename CA
 //   POST   /api/v1/openvpn/cas/{id}/update-crl               - Update CRL
 //   GET    /api/v1/openvpn/cas/{id}/crl                      - Get CRL
 //   POST   /api/v1/openvpn/cas/{id}/generate-dh              - Generate DH params
@@ -143,4 +153,4 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 //   GET    /api/v1/openvpn/interfaces/{id}/top-clients       - Get top clients by usage
 //   GET    /api/v1/openvpn/interfaces/{id}/connection-history - Get connection history
 //
-// TOTAL: 40 OpenVPN API routes
+// TOTAL: 41 OpenVPN API routes

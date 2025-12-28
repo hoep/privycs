@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-2">
-    <label v-if="label" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+    <label v-if="label" class="block text-sm font-medium text-text">
       {{ label }}
     </label>
 
@@ -38,7 +38,7 @@
                 <component :is="type.icon" class="h-5 w-5 flex-shrink-0" :class="`text-${type.color}-600 dark:text-${type.color}-400`" />
                 <div class="flex-1 min-w-0">
                   <p class="font-medium">{{ type.label }}</p>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ type.description }}</p>
+                  <p class="text-xs text-text-secondary truncate">{{ type.description }}</p>
                 </div>
                 <CheckIcon v-if="modelValue === type.value" class="h-5 w-5 text-success-600 dark:text-success-400 flex-shrink-0" />
               </button>
@@ -52,10 +52,10 @@
     <div v-if="showPreview" class="flex items-center space-x-3 p-3 bg-surface-secondary rounded-lg">
       <PeerAvatar :peer-type="modelValue" size="md" />
       <div>
-        <p class="text-sm font-medium text-gray-900 dark:text-white">
+        <p class="text-sm font-medium text-text">
           {{ selectedType.label }}
         </p>
-        <p class="text-xs text-gray-500 dark:text-gray-400">
+        <p class="text-xs text-text-secondary">
           {{ selectedType.description }}
         </p>
       </div>

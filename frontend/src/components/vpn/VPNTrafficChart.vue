@@ -3,17 +3,17 @@
     <!-- Chart Header -->
     <div v-if="showHeader" class="mb-4 flex items-center justify-between">
       <div>
-        <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ title }}</h3>
-        <p v-if="subtitle" class="text-xs text-gray-500 dark:text-gray-400">{{ subtitle }}</p>
+        <h3 class="text-sm font-medium text-text">{{ title }}</h3>
+        <p v-if="subtitle" class="text-xs text-text-secondary">{{ subtitle }}</p>
       </div>
       <div class="flex items-center space-x-4 text-xs">
         <div class="flex items-center">
           <div class="h-3 w-3 rounded-sm bg-info-500 mr-1.5"></div>
-          <span class="text-gray-700 dark:text-gray-300">{{ rxLabel }}</span>
+          <span class="text-text">{{ rxLabel }}</span>
         </div>
         <div class="flex items-center">
           <div class="h-3 w-3 rounded-sm bg-success-500 mr-1.5"></div>
-          <span class="text-gray-700 dark:text-gray-300">{{ txLabel }}</span>
+          <span class="text-text">{{ txLabel }}</span>
         </div>
       </div>
     </div>
@@ -22,10 +22,10 @@
     <div v-if="chartType === 'bar'" class="space-y-3">
       <div>
         <div class="flex items-center justify-between mb-1">
-          <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ rxLabel }}</span>
-          <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatBytes(bytesReceived) }}</span>
+          <span class="text-xs font-medium text-text">{{ rxLabel }}</span>
+          <span class="text-xs text-text-secondary">{{ formatBytes(bytesReceived) }}</span>
         </div>
-        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+        <div class="w-full bg-surface-tertiary rounded-full h-2.5">
           <div
             class="bg-info-500 h-2.5 rounded-full transition-all duration-500"
             :style="{ width: rxPercentage + '%' }"
@@ -35,10 +35,10 @@
 
       <div>
         <div class="flex items-center justify-between mb-1">
-          <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ txLabel }}</span>
-          <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatBytes(bytesSent) }}</span>
+          <span class="text-xs font-medium text-text">{{ txLabel }}</span>
+          <span class="text-xs text-text-secondary">{{ formatBytes(bytesSent) }}</span>
         </div>
-        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+        <div class="w-full bg-surface-tertiary rounded-full h-2.5">
           <div
             class="bg-success-500 h-2.5 rounded-full transition-all duration-500"
             :style="{ width: txPercentage + '%' }"
@@ -60,7 +60,7 @@
             :x2="chartWidth"
             :y2="(chartHeight / 5) * i"
             stroke="currentColor"
-            class="text-gray-200 dark:text-gray-700"
+            class="text-surface-tertiary"
             stroke-width="1"
             opacity="0.5"
           />
@@ -116,7 +116,7 @@
       </svg>
 
       <!-- Time labels -->
-      <div v-if="showTimeLabels" class="flex justify-between mt-2 text-xs text-gray-500 dark:text-gray-400">
+      <div v-if="showTimeLabels" class="flex justify-between mt-2 text-xs text-text-secondary">
         <span>{{ timeLabels.start }}</span>
         <span>{{ timeLabels.end }}</span>
       </div>
@@ -124,12 +124,12 @@
 
     <!-- Stats Summary -->
     <div v-if="showStats" class="mt-4 grid grid-cols-2 gap-4 text-sm">
-      <div class="bg-gray-50 dark:bg-gray-800 rounded-lg p-3">
-        <p class="text-xs text-gray-500 dark:text-gray-400">Total Received</p>
+      <div class="bg-surface-secondary rounded-lg p-3">
+        <p class="text-xs text-text-secondary">Total Received</p>
         <p class="text-lg font-semibold text-info-600 dark:text-info-400">{{ formatBytes(bytesReceived) }}</p>
       </div>
-      <div class="bg-gray-50 dark:bg-gray-800 rounded-lg p-3">
-        <p class="text-xs text-gray-500 dark:text-gray-400">Total Sent</p>
+      <div class="bg-surface-secondary rounded-lg p-3">
+        <p class="text-xs text-text-secondary">Total Sent</p>
         <p class="text-lg font-semibold text-success-600 dark:text-success-400">{{ formatBytes(bytesSent) }}</p>
       </div>
     </div>

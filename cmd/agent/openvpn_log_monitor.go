@@ -29,11 +29,11 @@ import (
 
 // OpenVPNLogMonitor monitors OpenVPN logs for events
 type OpenVPNLogMonitor struct {
-	agent       *WebSocketAgent
-	logFile     string
-	tailCmd     *exec.Cmd
-	stopCh      chan struct{}
-	useJournal  bool
+	agent      *WebSocketAgent
+	logFile    string
+	tailCmd    *exec.Cmd
+	stopCh     chan struct{}
+	useJournal bool
 }
 
 // ============================================================================
@@ -130,23 +130,26 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 		statusFiles = append(statusFiles, matches...)
 	}
 
-	// Collect all currently connected clients
-	connectedClients := make(map[string]bool)
+	// Collect all currently connected clients with details
+	// Use map to deduplicate by common name
+	clientsMap := make(map[string]OpenVPNClientInfo)
 	for _, statusFile := range statusFiles {
 		exists := fileExists(statusFile)
 		if exists {
-			clients := m.getConnectedClientsFromStatus(statusFile)
-			log.Printf("[DEBUG] agent: OpenVPN status sync - file %s: found %d clients: %v", statusFile, len(clients), clients)
+			clients := m.getConnectedClientsWithDetailsFromStatus(statusFile)
+			log.Printf("[DEBUG] agent: OpenVPN status sync - file %s: found %d clients", statusFile, len(clients))
 			for _, client := range clients {
-				connectedClients[client] = true
+				clientsMap[client.CommonName] = client
 			}
 		}
 	}
 
-	// Send full status update to gateway
-	clientList := make([]string, 0, len(connectedClients))
-	for client := range connectedClients {
-		clientList = append(clientList, client)
+	// Build lists for the message
+	clientList := make([]string, 0, len(clientsMap))
+	clientDetails := make([]OpenVPNClientInfo, 0, len(clientsMap))
+	for _, client := range clientsMap {
+		clientList = append(clientList, client.CommonName)
+		clientDetails = append(clientDetails, client)
 	}
 
 	log.Printf("[INFO] agent: OpenVPN periodic sync: sending %d clients to gateway: %v", len(clientList), clientList)
@@ -155,6 +158,7 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 		Type: "openvpn_status_sync",
 		Data: map[string]interface{}{
 			"connected_clients": clientList,
+			"client_details":    clientDetails,
 			"timestamp":         time.Now().Unix(),
 		},
 	})
@@ -163,8 +167,29 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 	}
 }
 
+// OpenVPNClientInfo contains detailed client information from status file
+type OpenVPNClientInfo struct {
+	CommonName     string `json:"common_name"`
+	RealAddress    string `json:"real_address"`
+	VirtualAddress string `json:"virtual_address"`
+	BytesReceived  string `json:"bytes_received"`
+	BytesSent      string `json:"bytes_sent"`
+	ConnectedSince string `json:"connected_since"`
+}
+
 // getConnectedClientsFromStatus reads a status file and returns list of connected client names
+// This is a backwards-compatible wrapper that returns only client names
 func (m *OpenVPNLogMonitor) getConnectedClientsFromStatus(statusFile string) []string {
+	clients := m.getConnectedClientsWithDetailsFromStatus(statusFile)
+	names := make([]string, 0, len(clients))
+	for _, c := range clients {
+		names = append(names, c.CommonName)
+	}
+	return names
+}
+
+// getConnectedClientsWithDetailsFromStatus reads a status file and returns detailed client info
+func (m *OpenVPNLogMonitor) getConnectedClientsWithDetailsFromStatus(statusFile string) []OpenVPNClientInfo {
 	// execCommand already prepends sudo
 	cmd := execCommand("cat", statusFile)
 	output, err := cmd.Output()
@@ -175,7 +200,7 @@ func (m *OpenVPNLogMonitor) getConnectedClientsFromStatus(statusFile string) []s
 
 	log.Printf("[DEBUG] agent: Status file %s output length: %d bytes", statusFile, len(output))
 
-	var clients []string
+	var clients []OpenVPNClientInfo
 	lines := strings.Split(string(output), "\n")
 	inClientList := false
 
@@ -192,13 +217,22 @@ func (m *OpenVPNLogMonitor) getConnectedClientsFromStatus(statusFile string) []s
 			continue
 		}
 
+		// CLIENT_LIST format: Common Name,Real Address,Virtual Address,Virtual IPv6 Address,Bytes Received,Bytes Sent,Connected Since,...
 		if inClientList && strings.HasPrefix(line, "CLIENT_LIST,") {
 			fields := strings.Split(line, ",")
-			if len(fields) >= 2 {
+			if len(fields) >= 7 {
 				commonName := fields[1]
-				log.Printf("[DEBUG] agent: Found CLIENT_LIST entry, commonName: %s", commonName)
+				log.Printf("[DEBUG] agent: Found CLIENT_LIST entry, commonName: %s, realAddr: %s, virtAddr: %s",
+					commonName, fields[2], fields[3])
 				if commonName != "" && commonName != "UNDEF" {
-					clients = append(clients, commonName)
+					clients = append(clients, OpenVPNClientInfo{
+						CommonName:     commonName,
+						RealAddress:    fields[2], // Real Address (IP:port)
+						VirtualAddress: fields[3], // Virtual Address (VPN IP)
+						BytesReceived:  fields[5], // Bytes Received
+						BytesSent:      fields[6], // Bytes Sent
+						ConnectedSince: fields[7], // Connected Since
+					})
 				}
 			}
 		}

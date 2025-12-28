@@ -22,10 +22,10 @@
               <CheckCircleIcon class="w-6 h-6 text-primary-600 dark:text-primary-400" />
             </div>
             <div>
-              <p class="text-sm font-semibold text-gray-900 dark:text-white">
+              <p class="text-sm font-semibold text-text">
                 {{ selectedPeers.length }} peer{{ selectedPeers.length !== 1 ? 's' : '' }} selected
               </p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
+              <p class="text-xs text-text-secondary">
                 Choose an action below
               </p>
             </div>
@@ -76,7 +76,7 @@
                           'group flex items-center w-full px-4 py-2 text-sm text-text'
                         ]"
                       >
-                        <ArrowDownTrayIcon class="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
+                        <ArrowDownTrayIcon class="mr-3 h-5 w-5 text-text-secondary" />
                         Export Configurations
                       </button>
                     </MenuItem>
@@ -88,7 +88,7 @@
                           'group flex items-center w-full px-4 py-2 text-sm text-text'
                         ]"
                       >
-                        <ClockIcon class="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
+                        <ClockIcon class="mr-3 h-5 w-5 text-text-secondary" />
                         Update Keep-Alive
                       </button>
                     </MenuItem>
@@ -145,18 +145,18 @@
                     <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
                       Delete {{ selectedPeers.length }} peer{{ selectedPeers.length !== 1 ? 's' : '' }}
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                      <p class="text-sm text-text-secondary">
                         Are you sure you want to delete these {{ selectedPeers.length }} peer{{ selectedPeers.length !== 1 ? 's' : '' }}? This action cannot be undone.
                       </p>
                       <!-- Progress Indicator -->
                       <div v-if="processing" class="mt-4 space-y-2">
                         <div class="flex items-center justify-between text-xs">
-                          <span class="text-gray-600 dark:text-gray-400">Processing...</span>
-                          <span class="font-medium text-gray-900 dark:text-white">
+                          <span class="text-text-secondary">Processing...</span>
+                          <span class="font-medium text-text">
                             {{ bulkProgress.processed }} / {{ bulkProgress.total }}
                           </span>
                         </div>
@@ -215,10 +215,10 @@
                 <XCircleIcon v-else class="h-6 w-6 text-error-400" />
               </div>
               <div class="ml-3 flex-1">
-                <p class="text-sm font-medium text-gray-900 dark:text-white">
+                <p class="text-sm font-medium text-text">
                   Bulk Operation Complete
                 </p>
-                <div class="mt-2 text-sm text-gray-500 dark:text-gray-400 space-y-1">
+                <div class="mt-2 text-sm text-text-secondary space-y-1">
                   <p>Success: {{ bulkResults.success_count }} / {{ bulkResults.total_count }}</p>
                   <p v-if="bulkResults.failure_count > 0" class="text-error-600 dark:text-error-400">
                     Failed: {{ bulkResults.failure_count }}

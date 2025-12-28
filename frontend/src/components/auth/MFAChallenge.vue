@@ -1,22 +1,22 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 shadow-xl rounded-lg overflow-hidden max-w-md mx-auto">
+  <div class="bg-surface shadow-xl rounded-lg overflow-hidden max-w-md mx-auto">
     <div class="px-6 py-8">
       <!-- Header -->
       <div class="text-center mb-6">
         <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-primary-100 dark:bg-primary-900">
           <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
         </div>
-        <h2 class="mt-4 text-xl font-bold text-gray-900 dark:text-white">
+        <h2 class="mt-4 text-xl font-bold text-text">
           Two-Factor Authentication
         </h2>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        <p class="mt-2 text-sm text-text-secondary">
           Enter your authentication code to complete login
         </p>
       </div>
 
       <!-- Method Selection -->
       <div v-if="availableMethods.length > 1" class="mb-6">
-        <div class="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden">
+        <div class="flex rounded-lg border border-border overflow-hidden">
           <button
             v-for="method in availableMethods"
             :key="method"
@@ -25,7 +25,7 @@
               'flex-1 px-3 py-2 text-sm font-medium transition-colors',
               selectedMethod === method
                 ? 'bg-primary-50 text-primary-700 dark:bg-primary-900 dark:text-primary-300'
-                : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+                : 'text-text-secondary hover:text-text'
             ]"
           >
             {{ getMethodLabel(method) }}
@@ -36,7 +36,7 @@
       <!-- TOTP Form -->
       <div v-if="selectedMethod === 'totp'" class="space-y-4">
         <div>
-          <label for="totp-code" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label for="totp-code" class="block text-sm font-medium text-text-secondary">
             Authentication Code
           </label>
           <div class="mt-1">
@@ -47,13 +47,13 @@
               type="text"
               maxlength="6"
               placeholder="123456"
-              class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-center text-lg tracking-widest"
+              class="appearance-none block w-full px-3 py-2 border border-border rounded-md shadow-sm placeholder-text-secondary focus:outline-none focus:ring-primary-500 focus:border-primary-500 bg-surface text-text text-center text-lg tracking-widest"
               :class="{ 'border-error-300 focus:ring-error-500 focus:border-error-500': error }"
               @input="handleTOTPInput"
               @keyup.enter="handleSubmit"
             />
           </div>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p class="mt-1 text-xs text-text-secondary">
             Enter the 6-digit code from your authenticator app
           </p>
         </div>
@@ -62,7 +62,7 @@
       <!-- Backup Code Form -->
       <div v-if="selectedMethod === 'backup-code'" class="space-y-4">
         <div>
-          <label for="backup-code" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label for="backup-code" class="block text-sm font-medium text-text-secondary">
             Backup Code
           </label>
           <div class="mt-1">
@@ -72,12 +72,12 @@
               v-model="backupCode"
               type="text"
               placeholder="12345678"
-              class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-center text-lg tracking-widest"
+              class="appearance-none block w-full px-3 py-2 border border-border rounded-md shadow-sm placeholder-text-secondary focus:outline-none focus:ring-primary-500 focus:border-primary-500 bg-surface text-text text-center text-lg tracking-widest"
               :class="{ 'border-error-300 focus:ring-error-500 focus:border-error-500': error }"
               @keyup.enter="handleSubmit"
             />
           </div>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p class="mt-1 text-xs text-text-secondary">
             Enter one of your backup codes
           </p>
         </div>
@@ -91,10 +91,10 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
             </svg>
           </div>
-          <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">
+          <h3 class="text-lg font-medium text-text mb-2">
             Complete with Passkey
           </h3>
-          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+          <p class="text-sm text-text-secondary mb-6">
             Use your device's built-in security (Touch ID, Face ID, or Windows Hello) to complete authentication
           </p>
           <button

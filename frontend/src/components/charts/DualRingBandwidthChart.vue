@@ -114,10 +114,10 @@
     <!-- Center Content -->
     <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
       <!-- Total Bandwidth -->
-      <div class="text-2xl font-bold text-gray-900 dark:text-white">
+      <div class="text-2xl font-bold text-text">
         {{ formattedTotalBandwidth.value }}
       </div>
-      <div class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+      <div class="text-xs text-text-secondary uppercase tracking-wide">
         {{ formattedTotalBandwidth.unit }}
       </div>
 
@@ -128,7 +128,7 @@
             class="w-2 h-2 rounded-full"
             :style="`background: ${colors.upload.end}`"
           ></div>
-          <span class="text-gray-600 dark:text-gray-300">
+          <span class="text-text">
             TX: {{ formattedUpload.value }}{{ formattedUpload.unit }}
           </span>
         </div>
@@ -137,7 +137,7 @@
             class="w-2 h-2 rounded-full"
             :style="`background: ${colors.download.end}`"
           ></div>
-          <span class="text-gray-600 dark:text-gray-300">
+          <span class="text-text">
             RX: {{ formattedDownload.value }}{{ formattedDownload.unit }}
           </span>
         </div>
@@ -148,11 +148,11 @@
     <div class="absolute top-2 right-2 space-y-1">
       <div class="flex items-center space-x-1 text-xs">
         <div class="w-3 h-1 rounded" :style="`background: ${colors.upload.end}`"></div>
-        <span class="text-gray-500 dark:text-gray-400">Upload</span>
+        <span class="text-text-secondary">Upload</span>
       </div>
       <div class="flex items-center space-x-1 text-xs">
         <div class="w-3 h-1 rounded" :style="`background: ${colors.download.end}`"></div>
-        <span class="text-gray-500 dark:text-gray-400">Download</span>
+        <span class="text-text-secondary">Download</span>
       </div>
     </div>
   </div>

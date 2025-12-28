@@ -10,10 +10,10 @@
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Access Control
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage network access grants, user groups, and firewall rules
                 </p>
               </div>
@@ -23,7 +23,7 @@
             <button
               @click="refreshAll"
               :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 card border border-border rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-surface-tertiary transition-colors"
+              class="inline-flex items-center px-3 py-1.5 card border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors"
             >
               <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
               Refresh
@@ -41,7 +41,7 @@
               :class="[
                 activeTab === tab.id
                   ? 'text-success-600 dark:text-success-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-gray-700 dark:hover:text-gray-300',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
                 activeTab === tab.id && 'bg-success-50 dark:bg-success-900/20'
               ]"

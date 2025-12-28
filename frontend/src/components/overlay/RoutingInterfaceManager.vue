@@ -12,10 +12,10 @@
           </svg>
           Back to Interfaces
         </router-link>
-        <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
+        <h1 class="text-3xl font-bold text-text">
           Configure Routing Interfaces
         </h1>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        <p class="mt-2 text-sm text-text-secondary">
           Link overlay routing interfaces to route traffic through external VPN providers
         </p>
       </div>
@@ -24,7 +24,7 @@
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div class="flex flex-col items-center space-y-4">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-primary-400"></div>
-          <p class="text-sm text-gray-600 dark:text-gray-400">Loading routing interfaces...</p>
+          <p class="text-sm text-text-secondary">Loading routing interfaces...</p>
         </div>
       </div>
 
@@ -78,7 +78,7 @@
       <div v-if="!loading && !error">
         <!-- Available Routing Interfaces -->
         <div class="mb-8">
-          <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+          <h2 class="text-xl font-semibold text-text mb-4">
             Available Routing Interfaces
           </h2>
 
@@ -87,8 +87,8 @@
             <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
             </svg>
-            <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No routing interfaces available</h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <h3 class="mt-2 text-sm font-medium text-text">No routing interfaces available</h3>
+            <p class="mt-1 text-sm text-text-secondary">
               Import provider configurations first.
             </p>
             <div class="mt-6">
@@ -123,7 +123,7 @@
                 </div>
                 <div class="ml-3 flex-1">
                   <div class="flex items-center justify-between">
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">
+                    <p class="text-sm font-medium text-text">
                       {{ iface.interface_name }}
                     </p>
                     <span
@@ -134,16 +134,16 @@
                     </span>
                   </div>
                   <div class="mt-2 space-y-1 text-xs">
-                    <p class="text-gray-600 dark:text-gray-400">
+                    <p class="text-text-secondary">
                       <span class="font-medium">Provider:</span> {{ iface.provider_name }}
                     </p>
-                    <p v-if="iface.country_code" class="text-gray-600 dark:text-gray-400">
+                    <p v-if="iface.country_code" class="text-text-secondary">
                       <span class="font-medium">Country:</span> {{ iface.country_code }}
                     </p>
-                    <p class="text-gray-600 dark:text-gray-400 font-mono">
+                    <p class="text-text-secondary font-mono">
                       {{ iface.peer_endpoint }}
                     </p>
-                    <p v-if="iface.latency_ms" class="text-gray-600 dark:text-gray-400">
+                    <p v-if="iface.latency_ms" class="text-text-secondary">
                       <span class="font-medium">Latency:</span> {{ iface.latency_ms }}ms
                     </p>
                   </div>
@@ -155,19 +155,19 @@
 
         <!-- Link Configuration -->
         <div v-if="selectedInterfaces.length > 0" class="card p-6">
-          <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
+          <h3 class="text-lg font-medium text-text mb-4">
             Link Configuration
           </h3>
 
           <div class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label class="block text-sm font-medium text-text mb-2">
                 Routing Strategy
               </label>
               <Listbox v-model="routingStrategy">
                 <div class="relative">
                   <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                    <span class="block truncate text-gray-900 dark:text-white">{{ strategyLabels[routingStrategy] }}</span>
+                    <span class="block truncate text-text">{{ strategyLabels[routingStrategy] }}</span>
                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                       <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M10 3a1 1 0 01.707.293l3 3a1 1 0 01-1.414 1.414L10 5.414 7.707 7.707a1 1 0 01-1.414-1.414l3-3A1 1 0 0110 3zm-3.707 9.293a1 1 0 011.414 0L10 14.586l2.293-2.293a1 1 0 011.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -187,12 +187,12 @@
                         v-slot="{ active, selected }"
                         as="template"
                       >
-                        <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-default select-none py-2 pl-3 pr-9']">
+                        <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9']">
                           <div>
                             <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                               {{ strategy.label }}
                             </span>
-                            <span :class="[active ? 'text-primary-200' : 'text-gray-500 dark:text-gray-400', 'block text-xs']">
+                            <span :class="[active ? 'text-primary-200' : 'text-text-secondary', 'block text-xs']">
                               {{ strategy.description }}
                             </span>
                           </div>
@@ -210,7 +210,7 @@
             </div>
 
             <div class="flex items-center justify-between pt-4 border-t border-border">
-              <p class="text-sm text-gray-600 dark:text-gray-400">
+              <p class="text-sm text-text-secondary">
                 {{ selectedInterfaces.length }} interface{{ selectedInterfaces.length !== 1 ? 's' : '' }} selected
               </p>
               <button

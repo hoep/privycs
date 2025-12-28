@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -10,10 +10,10 @@
                 <ClockIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Endpoint History
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Track exit point health changes and client routing assignments
                 </p>
               </div>
@@ -22,7 +22,7 @@
           <div class="flex items-center gap-3">
             <button
               @click="exportToCSV"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
             >
               <ArrowDownTrayIcon class="h-4 w-4" />
               Export CSV
@@ -40,7 +40,7 @@
           <select
             v-model="filters.eventType"
             @change="loadHistory"
-            class="block w-full rounded-md border-0 py-2 px-3 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-white dark:bg-gray-700"
+            class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
           >
             <option value="">All Events</option>
             <option value="health_change">Health Changes</option>
@@ -54,7 +54,7 @@
           <select
             v-model="filters.hours"
             @change="loadHistory"
-            class="block w-full rounded-md border-0 py-2 px-3 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-white dark:bg-gray-700"
+            class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
           >
             <option value="1">Last Hour</option>
             <option value="6">Last 6 Hours</option>
@@ -68,7 +68,7 @@
         <button
           @click="loadHistory"
           :disabled="loading"
-          class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loading }" />
           Refresh
@@ -83,8 +83,8 @@
               <HeartIcon class="h-8 w-8 text-success-500" />
             </div>
             <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Health Changes</p>
-              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ stats.healthChanges }}</p>
+              <p class="text-sm font-medium text-text-secondary">Health Changes</p>
+              <p class="text-2xl font-semibold text-text">{{ stats.healthChanges }}</p>
             </div>
           </div>
         </div>
@@ -94,8 +94,8 @@
               <ArrowPathRoundedSquareIcon class="h-8 w-8 text-info-500" />
             </div>
             <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Client Reroutes</p>
-              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ stats.reroutes }}</p>
+              <p class="text-sm font-medium text-text-secondary">Client Reroutes</p>
+              <p class="text-2xl font-semibold text-text">{{ stats.reroutes }}</p>
             </div>
           </div>
         </div>
@@ -105,8 +105,8 @@
               <UserGroupIcon class="h-8 w-8 text-secondary-500" />
             </div>
             <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Assignments</p>
-              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ stats.assignments }}</p>
+              <p class="text-sm font-medium text-text-secondary">Assignments</p>
+              <p class="text-2xl font-semibold text-text">{{ stats.assignments }}</p>
             </div>
           </div>
         </div>
@@ -115,7 +115,7 @@
       <!-- Loading State -->
       <div v-if="loading" class="card p-12 text-center">
         <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading history...</p>
+        <p class="mt-2 text-sm text-text-secondary">Loading history...</p>
       </div>
 
       <!-- Error State -->
@@ -135,8 +135,8 @@
         <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">History Entries</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ totalCount }} total entries</p>
+              <h3 class="text-lg font-semibold text-text">History Entries</h3>
+              <p class="mt-1 text-sm text-text-secondary">{{ totalCount }} total entries</p>
             </div>
           </div>
         </div>
@@ -145,19 +145,19 @@
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                   Timestamp
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                   Event Type
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                   Summary
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                   Trigger
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                   Latency
                 </th>
               </tr>
@@ -166,12 +166,12 @@
               <tr
                 v-for="entry in history"
                 :key="entry.id"
-                class="hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                class="hover:bg-surface-tertiary"
               >
-                <td class="whitespace-nowrap px-6 py-4 text-sm text-gray-900 dark:text-white">
+                <td class="whitespace-nowrap px-6 py-4 text-sm text-text">
                   <div class="flex flex-col">
                     <span class="font-medium">{{ formatDate(entry.created_at) }}</span>
-                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatTime(entry.created_at) }}</span>
+                    <span class="text-xs text-text-secondary">{{ formatTime(entry.created_at) }}</span>
                   </div>
                 </td>
                 <td class="whitespace-nowrap px-6 py-4 text-sm">
@@ -182,9 +182,9 @@
                 <td class="px-6 py-4 text-sm">
                   <div class="flex items-center gap-2">
                     <span v-if="entry.exit_country" class="text-lg">{{ getCountryFlag(entry.exit_country) }}</span>
-                    <span class="text-gray-900 dark:text-white">{{ entry.event_summary }}</span>
+                    <span class="text-text">{{ entry.event_summary }}</span>
                   </div>
-                  <div v-if="entry.exit_endpoint" class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <div v-if="entry.exit_endpoint" class="text-xs text-text-secondary mt-1">
                     {{ entry.exit_endpoint }}
                   </div>
                 </td>
@@ -193,7 +193,7 @@
                     {{ formatTrigger(entry.trigger_reason) }}
                   </span>
                 </td>
-                <td class="whitespace-nowrap px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                <td class="whitespace-nowrap px-6 py-4 text-sm text-text">
                   <span v-if="entry.latency_ms">{{ entry.latency_ms.toFixed(1) }} ms</span>
                   <span v-else class="text-gray-400">-</span>
                 </td>
@@ -204,14 +204,14 @@
 
         <!-- Pagination -->
         <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-          <div class="text-sm text-gray-500 dark:text-gray-400">
+          <div class="text-sm text-text-secondary">
             Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalCount) }} of {{ totalCount }} entries
           </div>
           <div class="flex items-center gap-2">
             <button
               @click="previousPage"
               :disabled="currentPage === 1"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ChevronLeftIcon class="h-4 w-4" />
               Previous
@@ -219,7 +219,7 @@
             <button
               @click="nextPage"
               :disabled="currentPage * pageSize >= totalCount"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Next
               <ChevronRightIcon class="h-4 w-4" />
@@ -231,8 +231,8 @@
       <!-- Empty State -->
       <div v-else class="card p-12 text-center">
         <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No history entries</h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h3 class="mt-2 text-sm font-semibold text-text">No history entries</h3>
+        <p class="mt-1 text-sm text-text-secondary">
           Exit point health changes and client routing will appear here once overlay routing is active.
         </p>
       </div>

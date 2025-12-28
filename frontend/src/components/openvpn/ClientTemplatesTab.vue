@@ -7,8 +7,8 @@
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Templates</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ templates.length }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Templates</p>
+              <p class="mt-2 text-3xl font-bold text-text">{{ templates.length }}</p>
             </div>
             <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
               <DocumentDuplicateIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
@@ -23,8 +23,8 @@
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">System Templates</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.system }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">System Templates</p>
+              <p class="mt-2 text-3xl font-bold text-text">{{ stats.system }}</p>
             </div>
             <div class="p-2 bg-success-100 dark:bg-success-900/30 rounded-lg">
               <ShieldCheckIcon class="h-6 w-6 text-success-600 dark:text-success-400" />
@@ -39,8 +39,8 @@
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">User Templates</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.user }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">User Templates</p>
+              <p class="mt-2 text-3xl font-bold text-text">{{ stats.user }}</p>
             </div>
             <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
               <UserGroupIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
@@ -61,7 +61,7 @@
             :class="[
               viewMode === 'table'
                 ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
             title="Table View"
@@ -73,7 +73,7 @@
             :class="[
               viewMode === 'cards'
                 ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
             title="Card View"
@@ -88,7 +88,7 @@
             type="text"
             v-model="searchQuery"
             placeholder="Search templates..."
-            class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
           />
           <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
             <MagnifyingGlassIcon class="h-5 w-5 text-gray-400" />
@@ -109,14 +109,14 @@
     <!-- Loading State -->
     <div v-if="loading" class="py-12 text-center">
       <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-      <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading templates...</p>
+      <p class="mt-2 text-sm text-text-secondary">Loading templates...</p>
     </div>
 
     <!-- Empty State -->
     <div v-else-if="filteredTemplates.length === 0" class="card py-12 text-center rounded-xl">
       <DocumentDuplicateIcon class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No templates found</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <h3 class="mt-2 text-sm font-semibold text-text">No templates found</h3>
+      <p class="mt-1 text-sm text-text-secondary">
         {{ searchQuery ? 'Try a different search term' : 'Get started by creating a new template' }}
       </p>
       <div v-if="!searchQuery" class="mt-6">
@@ -133,31 +133,31 @@
     <!-- Table View -->
     <div v-else-if="viewMode === 'table'" class="card rounded-xl shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+        <table class="min-w-full divide-y divide-border">
           <thead class="bg-surface-secondary">
             <tr>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Template Name
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Interface
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Tunnel Type
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Client Type
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Networks
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 DNS
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Type
               </th>
-              <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Actions
               </th>
             </tr>
@@ -167,16 +167,16 @@
               <td class="px-6 py-4 whitespace-nowrap">
                 <div class="flex items-center">
                   <div>
-                    <div class="text-sm font-medium text-gray-900 dark:text-white">
+                    <div class="text-sm font-medium text-text">
                       {{ template.template_name }}
                     </div>
-                    <div v-if="template.description" class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs">
+                    <div v-if="template.description" class="text-xs text-text-secondary truncate max-w-xs">
                       {{ template.description }}
                     </div>
                   </div>
                 </div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
                 {{ template.interface_name || 'N/A' }}
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
@@ -194,7 +194,7 @@
                   {{ formatClientType(template.client_type) }}
                 </span>
               </td>
-              <td class="px-6 py-4 text-sm text-gray-900 dark:text-white">
+              <td class="px-6 py-4 text-sm text-text">
                 <div v-if="template.tunnel_type === 'split'" class="space-y-1">
                   <div v-if="template.push_routes?.length" class="text-xs">
                     <span class="font-medium">Push:</span> {{ template.push_routes.length }}
@@ -203,9 +203,9 @@
                     <span class="font-medium">iRoute:</span> {{ template.iroute.length }}
                   </div>
                 </div>
-                <span v-else class="text-xs text-gray-500 dark:text-gray-400">All traffic</span>
+                <span v-else class="text-xs text-text-secondary">All traffic</span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
                 {{ template.push_dns?.length || 0 }} servers
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
@@ -267,18 +267,18 @@
             </div>
 
             <!-- Template Name -->
-            <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ template.template_name }}</h3>
+            <h3 class="mt-6 text-sm font-semibold text-text">{{ template.template_name }}</h3>
 
             <dl class="mt-1 flex grow flex-col justify-between">
               <!-- Interface -->
               <dt class="sr-only">Interface</dt>
-              <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+              <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
                 <span>{{ template.interface_name || 'N/A' }}</span>
               </dd>
 
               <!-- Description -->
               <dt v-if="template.description" class="sr-only">Description</dt>
-              <dd v-if="template.description" class="mt-3 text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
+              <dd v-if="template.description" class="mt-3 text-xs text-text-secondary line-clamp-2">
                 {{ template.description }}
               </dd>
 
@@ -300,7 +300,7 @@
               </dd>
 
               <!-- Networks Info -->
-              <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+              <dd class="mt-3 text-xs text-text-secondary space-y-1">
                 <div class="flex items-center justify-center space-x-1">
                   <span class="font-medium">Networks:</span>
                   <span>{{ (template.push_routes?.length || 0) + (template.iroute?.length || 0) }}</span>
@@ -365,7 +365,7 @@
               </div>
               <!-- Placeholder for System Templates (no delete) -->
               <div v-else class="-ml-px flex w-0 flex-1">
-                <div class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-gray-400 dark:text-gray-600">
+                <div class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-text-secondary">
                   <ShieldCheckIcon class="h-5 w-5" aria-hidden="true" />
                 </div>
               </div>
@@ -409,26 +409,26 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
-                <div class="bg-white dark:bg-gray-800 px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+                <div class="bg-surface px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
                   <div class="flex items-start">
                     <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/30 sm:mx-0 sm:h-10 sm:w-10">
                       <DocumentTextIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
                     </div>
                     <div class="ml-4 text-left flex-1">
-                      <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                      <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                         CCD Configuration Preview
                       </DialogTitle>
-                      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-sm text-text-secondary">
                         {{ selectedCCDTemplate?.template_name }}
                       </p>
                     </div>
                   </div>
                   <div class="mt-4">
-                    <pre class="bg-gray-100 dark:bg-gray-900 rounded-lg p-4 text-sm font-mono text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap">{{ ccdContent }}</pre>
+                    <pre class="bg-surface-secondary rounded-lg p-4 text-sm font-mono text-text overflow-x-auto whitespace-pre-wrap">{{ ccdContent }}</pre>
                   </div>
                 </div>
-                <div class="bg-gray-50 dark:bg-gray-700/50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                <div class="bg-surface-tertiary px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
                   <button
                     type="button"
                     class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:ml-3 sm:w-auto"
@@ -438,7 +438,7 @@
                   </button>
                   <button
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 sm:mt-0 sm:w-auto"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
                     @click="showCCDModal = false"
                   >
                     Close

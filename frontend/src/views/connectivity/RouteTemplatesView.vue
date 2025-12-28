@@ -10,10 +10,10 @@
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Connectivity
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage networks, routing templates, and agent assignments
                 </p>
               </div>
@@ -36,7 +36,7 @@
               :class="[
                 $route.path === '/connectivity/networks'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -48,7 +48,7 @@
               :class="[
                 $route.path === '/connectivity/network-groups'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -60,7 +60,7 @@
               :class="[
                 $route.path === '/connectivity/templates'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -72,7 +72,7 @@
               :class="[
                 $route.path === '/connectivity/groups'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -84,7 +84,7 @@
               :class="[
                 $route.path === '/connectivity/assignments'
                   ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
             >
@@ -103,15 +103,15 @@
         <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Templates</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              <h3 class="text-lg font-semibold text-text">Templates</h3>
+              <p class="mt-1 text-sm text-text-secondary">
                 {{ templates.length }} template(s) defined
               </p>
             </div>
             <button
               @click="loadTemplates"
               :disabled="loading"
-              class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-surface hover:bg-surface-tertiary disabled:opacity-50"
+              class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text bg-surface hover:bg-surface-tertiary disabled:opacity-50"
             >
               <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
               Refresh
@@ -122,14 +122,14 @@
         <!-- Loading State -->
         <div v-if="loading" class="p-12 text-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
-          <p class="mt-4 text-gray-500 dark:text-gray-400">Loading templates...</p>
+          <p class="mt-4 text-text-secondary">Loading templates...</p>
         </div>
 
         <!-- Empty State -->
         <div v-else-if="templates.length === 0" class="p-12 text-center">
           <MapIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No route templates</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h3 class="mt-2 text-sm font-semibold text-text">No route templates</h3>
+          <p class="mt-1 text-sm text-text-secondary">
             Get started by creating your first route template.
           </p>
           <div class="mt-6">
@@ -148,28 +148,28 @@
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Template Name
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Destination
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Gateway
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Interface
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Metric
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Network
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Assignments
                 </th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
@@ -181,20 +181,20 @@
                 class="hover:bg-surface-tertiary transition-colors"
               >
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-medium text-gray-900 dark:text-white">
+                  <div class="text-sm font-medium text-text">
                     {{ template.template_name }}
                   </div>
-                  <div v-if="template.description" class="text-xs text-gray-500 dark:text-gray-400">
+                  <div v-if="template.description" class="text-xs text-text-secondary">
                     {{ template.description }}
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <code class="text-sm font-mono text-gray-900 dark:text-white">
+                  <code class="text-sm font-mono text-text">
                     {{ template.destination_cidr }}
                   </code>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <code v-if="template.gateway" class="text-sm font-mono text-gray-700 dark:text-gray-300">
+                  <code v-if="template.gateway" class="text-sm font-mono text-text">
                     {{ template.gateway }}
                   </code>
                   <span v-else class="text-sm text-gray-400 italic">N/A</span>
@@ -205,11 +205,11 @@
                   </span>
                   <span v-else class="text-sm text-gray-400 italic">N/A</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
                   {{ template.metric || '-' }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="getNetworkName(template.destination_network_id)" class="text-sm text-gray-700 dark:text-gray-300">
+                  <span v-if="getNetworkName(template.destination_network_id)" class="text-sm text-text">
                     {{ getNetworkName(template.destination_network_id) }}
                   </span>
                   <span v-else class="text-sm text-gray-400 italic">-</span>
@@ -272,11 +272,11 @@
                     <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
                   </div>
                   <div class="flex-1">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                       Validation Error
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line">
+                      <p class="text-sm text-text whitespace-pre-line">
                         {{ validationErrorMessage }}
                       </p>
                     </div>
@@ -326,86 +326,86 @@
               leave-to="opacity-0 scale-95"
             >
               <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
-                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                   {{ isEditMode ? 'Edit Route Template' : 'Create Route Template' }}
                 </DialogTitle>
 
                 <form @submit.prevent="handleSubmit" class="mt-6 space-y-4">
                   <!-- Template Name -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Template Name <span class="text-error-500">*</span>
                     </label>
                     <input
                       v-model="formData.template_name"
                       type="text"
                       required
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="e.g., Corporate Network Route"
                     />
                   </div>
 
                   <!-- Description -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Description
                     </label>
                     <textarea
                       v-model="formData.description"
                       rows="2"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="Optional description for this route template"
                     ></textarea>
                   </div>
 
                   <!-- Destination CIDR -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Destination CIDR
                     </label>
                     <input
                       v-model="formData.destination_cidr"
                       type="text"
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text font-mono focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="e.g., 10.0.0.0/8"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Use CIDR notation (e.g., 192.168.1.0/24) OR select a Network below</p>
+                    <p class="mt-1 text-xs text-text-secondary">Use CIDR notation (e.g., 192.168.1.0/24) OR select a Network below</p>
                   </div>
 
                   <!-- Gateway IP -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Gateway IP
                     </label>
                     <input
                       v-model="formData.gateway"
                       type="text"
                       :class="[
-                        'w-full px-3 py-2 border rounded-lg bg-surface text-gray-900 dark:text-white font-mono focus:ring-2 focus:border-transparent',
+                        'w-full px-3 py-2 border rounded-lg bg-surface text-text font-mono focus:ring-2 focus:border-transparent',
                         gatewayError ? 'border-error-500 dark:border-error-500 focus:ring-error-500' : 'border-border focus:ring-info-500'
                       ]"
                       placeholder="e.g., 192.168.1.1 or 2001:db8::1"
                     />
                     <p v-if="gatewayError" class="mt-1 text-xs text-error-600 dark:text-error-400">{{ gatewayError }}</p>
-                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">IPv4 or IPv6 address</p>
+                    <p v-else class="mt-1 text-xs text-text-secondary">IPv4 or IPv6 address</p>
                   </div>
 
                   <!-- Interface Name -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Interface Name
                     </label>
                     <input
                       v-model="formData.interface_name"
                       type="text"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
                       placeholder="e.g., eth0, wg0"
                     />
                   </div>
 
                   <!-- Metric -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Metric
                     </label>
                     <div class="relative">
@@ -414,7 +414,7 @@
                         type="number"
                         min="0"
                         max="999"
-                        class="w-full px-3 py-2 pr-8 border border-border rounded-lg bg-surface text-gray-900 dark:text-white focus:ring-2 focus:ring-info-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        class="w-full px-3 py-2 pr-8 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         placeholder="0"
                       />
                       <div class="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col">
@@ -423,32 +423,32 @@
                           @click="formData.metric = Math.min((formData.metric || 0) + 1, 999)"
                           class="p-0.5 hover:bg-surface-tertiary rounded"
                         >
-                          <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                          <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
                         </button>
                         <button
                           type="button"
                           @click="formData.metric = Math.max((formData.metric || 0) - 1, 0)"
                           class="p-0.5 hover:bg-surface-tertiary rounded"
                         >
-                          <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                          <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
                         </button>
                       </div>
                     </div>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Lower values have higher priority (0-999)</p>
+                    <p class="mt-1 text-xs text-text-secondary">Lower values have higher priority (0-999)</p>
                   </div>
 
                   <!-- Network -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <label class="block text-sm font-medium text-text mb-1">
                       Network
                     </label>
                     <Listbox v-model="formData.destination_network_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
-                          <span :class="formData.destination_network_id ? '' : 'text-gray-500 dark:text-gray-400'">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
+                          <span :class="formData.destination_network_id ? '' : 'text-text-secondary'">
                             {{ getNetworkLabel }}
                           </span>
-                          <ChevronDownIcon class="-mr-1 size-5 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                          <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
                         </ListboxButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -461,7 +461,7 @@
                           <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md card shadow-lg max-h-60 overflow-auto focus:outline-none">
                             <ListboxOption :value="null" v-slot="{ active, selected }">
                               <div :class="[active ? 'bg-surface-tertiary' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
-                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-gray-500 dark:text-gray-400']">
+                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-text-secondary']">
                                   None
                                 </span>
                                 <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
@@ -479,7 +479,7 @@
                         </transition>
                       </div>
                     </Listbox>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Associate this route with a network</p>
+                    <p class="mt-1 text-xs text-text-secondary">Optional: Associate this route with a network</p>
                   </div>
 
                   <!-- Form Actions -->
@@ -487,7 +487,7 @@
                     <button
                       type="button"
                       @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                     >
                       Cancel
                     </button>

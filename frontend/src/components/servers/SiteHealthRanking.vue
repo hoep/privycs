@@ -1,8 +1,8 @@
 <template>
   <div class="card">
     <div class="px-6 py-4 border-b border-border">
-      <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Agent Health Ranking</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <h3 class="text-lg font-semibold text-text">Agent Health Ranking</h3>
+      <p class="mt-1 text-sm text-text-secondary">
         VPN Agents ranked by weighted health score (lower is better)
       </p>
     </div>
@@ -11,10 +11,10 @@
       <table class="min-w-full divide-y divide-border">
         <thead class="bg-surface-secondary/50">
           <tr>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               Rank
             </th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('hostname')" class="group inline-flex">
                 Agent
                 <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -24,7 +24,7 @@
                 </span>
               </button>
             </th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('latency_ms')" class="group inline-flex">
                 Latency
                 <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -34,7 +34,7 @@
                 </span>
               </button>
             </th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('packet_loss_percent')" class="group inline-flex">
                 Packet Loss
                 <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -44,7 +44,7 @@
                 </span>
               </button>
             </th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('cpu_usage_percent')" class="group inline-flex">
                 CPU
                 <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -54,7 +54,7 @@
                 </span>
               </button>
             </th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('memory_usage_percent')" class="group inline-flex">
                 Memory
                 <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -64,10 +64,10 @@
                 </span>
               </button>
             </th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               Connections
             </th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('health_score')" class="group inline-flex">
                 Health Score
                 <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -77,12 +77,12 @@
                 </span>
               </button>
             </th>
-            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               Status
             </th>
           </tr>
         </thead>
-        <tbody class="bg-white dark:bg-gray-800 divide-y divide-border">
+        <tbody class="bg-surface divide-y divide-border">
           <tr
             v-for="server in sortedServers"
             :key="server.agent_id"
@@ -102,7 +102,7 @@
                 </span>
                 <span
                   v-else
-                  class="text-sm font-medium text-gray-900 dark:text-white"
+                  class="text-sm font-medium text-text"
                 >
                   #{{ server.rank }}
                 </span>
@@ -112,10 +112,10 @@
             <!-- Agent -->
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex flex-col">
-                <div class="text-sm font-medium text-gray-900 dark:text-white">
+                <div class="text-sm font-medium text-text">
                   {{ server.hostname }}
                 </div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">
+                <div class="text-xs text-text-secondary">
                   {{ server.agent_id }}
                 </div>
               </div>
@@ -125,7 +125,7 @@
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex items-center">
                 <BoltIcon class="h-4 w-4 mr-1.5 text-primary-500" />
-                <span class="text-sm font-medium text-gray-900 dark:text-white tabular-nums">
+                <span class="text-sm font-medium text-text tabular-nums">
                   {{ formatLatency(server.latency_ms) }}
                 </span>
               </div>
@@ -147,7 +147,7 @@
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex items-center">
                 <div class="flex-1 mr-2">
-                  <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                  <div class="w-full bg-surface-tertiary rounded-full h-2">
                     <div
                       :class="[
                         getUsageColor(server.cpu_usage_percent),
@@ -157,7 +157,7 @@
                     ></div>
                   </div>
                 </div>
-                <span class="text-xs text-gray-600 dark:text-gray-400 tabular-nums min-w-[3rem] text-right">
+                <span class="text-xs text-text-secondary tabular-nums min-w-[3rem] text-right">
                   {{ (server.cpu_usage_percent || 0).toFixed(0) }}%
                 </span>
               </div>
@@ -167,7 +167,7 @@
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex items-center">
                 <div class="flex-1 mr-2">
-                  <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                  <div class="w-full bg-surface-tertiary rounded-full h-2">
                     <div
                       :class="[
                         getUsageColor(server.memory_usage_percent),
@@ -177,7 +177,7 @@
                     ></div>
                   </div>
                 </div>
-                <span class="text-xs text-gray-600 dark:text-gray-400 tabular-nums min-w-[3rem] text-right">
+                <span class="text-xs text-text-secondary tabular-nums min-w-[3rem] text-right">
                   {{ (server.memory_usage_percent || 0).toFixed(0) }}%
                 </span>
               </div>
@@ -185,7 +185,7 @@
 
             <!-- Connections -->
             <td class="px-6 py-4 whitespace-nowrap">
-              <div class="text-sm text-gray-900 dark:text-white tabular-nums">
+              <div class="text-sm text-text tabular-nums">
                 {{ server.vpn_active_connections || 0 }} / {{ server.vpn_total_peers || 0 }}
               </div>
             </td>
@@ -194,7 +194,7 @@
             <td class="px-6 py-4 whitespace-nowrap">
               <div class="flex items-center">
                 <div class="flex-1 mr-2">
-                  <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                  <div class="w-full bg-surface-tertiary rounded-full h-2">
                     <div
                       :class="[
                         getHealthScoreColor(server.health_score),
@@ -204,7 +204,7 @@
                     ></div>
                   </div>
                 </div>
-                <span class="text-sm font-medium text-gray-900 dark:text-white tabular-nums min-w-[3rem] text-right">
+                <span class="text-sm font-medium text-text tabular-nums min-w-[3rem] text-right">
                   {{ (server.health_score || 0).toFixed(1) }}
                 </span>
               </div>
@@ -227,8 +227,8 @@
           <tr v-if="!isLoading && sortedServers.length === 0">
             <td colspan="9" class="px-6 py-12 text-center">
               <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No agent health data available</p>
-              <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">Health ranking requires both latency and agent metrics data</p>
+              <p class="mt-2 text-sm text-text-secondary">No agent health data available</p>
+              <p class="mt-1 text-xs text-text-secondary">Health ranking requires both latency and agent metrics data</p>
             </td>
           </tr>
 
@@ -240,7 +240,7 @@
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
-                <span class="ml-3 text-sm text-gray-600 dark:text-gray-400">Loading agent rankings...</span>
+                <span class="ml-3 text-sm text-text-secondary">Loading agent rankings...</span>
               </div>
             </td>
           </tr>
@@ -251,25 +251,25 @@
     <!-- Scoring Model Info -->
     <div class="px-6 py-3 bg-surface-secondary/50 border-t border-border">
       <div class="flex items-center justify-between text-xs">
-        <div class="text-gray-500 dark:text-gray-400">
+        <div class="text-text-secondary">
           <span class="font-medium">Health Score Interpretation:</span>
         </div>
         <div class="flex items-center gap-4">
           <span class="flex items-center gap-1">
             <span class="inline-block w-2 h-2 rounded-full bg-success-500"></span>
-            <span class="text-gray-600 dark:text-gray-400">0-20: Optimal</span>
+            <span class="text-text-secondary">0-20: Optimal</span>
           </span>
           <span class="flex items-center gap-1">
             <span class="inline-block w-2 h-2 rounded-full bg-info-500"></span>
-            <span class="text-gray-600 dark:text-gray-400">20-40: Good</span>
+            <span class="text-text-secondary">20-40: Good</span>
           </span>
           <span class="flex items-center gap-1">
             <span class="inline-block w-2 h-2 rounded-full bg-warning-500"></span>
-            <span class="text-gray-600 dark:text-gray-400">40-70: Degraded</span>
+            <span class="text-text-secondary">40-70: Degraded</span>
           </span>
           <span class="flex items-center gap-1">
             <span class="inline-block w-2 h-2 rounded-full bg-error-500"></span>
-            <span class="text-gray-600 dark:text-gray-400">70+: Critical</span>
+            <span class="text-text-secondary">70+: Critical</span>
           </span>
         </div>
       </div>

@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -10,10 +10,10 @@
                 <Cog6ToothIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Routing Policy Settings
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Configure overlay provider selection strategy and rotation
                 </p>
               </div>
@@ -26,11 +26,11 @@
     <div class="max-w-4xl mx-auto px-6 py-8">
       <!-- Interface Selection -->
       <div class="card p-6 mb-6">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Select Interface</h3>
+        <h3 class="text-lg font-semibold text-text mb-4">Select Interface</h3>
         <select
           v-model="selectedInterfaceId"
           @change="loadPolicyForInterface"
-          class="block w-full rounded-md border-0 py-2 px-3 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-white dark:bg-gray-700"
+          class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
         >
           <option value="" disabled>Select an overlay interface...</option>
           <option v-for="iface in overlayInterfaces" :key="iface.id" :value="iface.id">
@@ -42,14 +42,14 @@
       <!-- Policy Configuration Form -->
       <div v-if="selectedInterfaceId" class="card">
         <div class="p-6 border-b border-border">
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Policy Configuration</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Choose how overlay providers are selected</p>
+          <h3 class="text-lg font-semibold text-text">Policy Configuration</h3>
+          <p class="mt-1 text-sm text-text-secondary">Choose how overlay providers are selected</p>
         </div>
 
         <div class="p-6 space-y-6">
           <!-- Selection Strategy -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            <label class="block text-sm font-medium text-text mb-3">
               Selection Strategy
             </label>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -65,11 +65,11 @@
                 <div class="flex w-full items-center justify-between">
                   <div class="flex items-center">
                     <div class="text-sm">
-                      <p class="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                      <p class="font-medium text-text flex items-center gap-2">
                         <component :is="strategy.icon" class="h-5 w-5" :class="form.selectionStrategy === strategy.value ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'" />
                         {{ strategy.label }}
                       </p>
-                      <p class="text-gray-500 dark:text-gray-400 text-xs mt-1">{{ strategy.description }}</p>
+                      <p class="text-text-secondary text-xs mt-1">{{ strategy.description }}</p>
                     </div>
                   </div>
                   <CheckCircleIcon
@@ -83,7 +83,7 @@
 
           <!-- Country Preference (conditional) -->
           <div v-if="form.selectionStrategy === 'country_preference'" class="rounded-lg bg-info-50 dark:bg-info-900/20 p-4">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            <label class="block text-sm font-medium text-text mb-3">
               Preferred Countries (in order of preference)
             </label>
             <CountryMultiSelect
@@ -94,7 +94,7 @@
 
           <!-- Rotation Interval -->
           <div>
-            <label for="rotation-interval" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <label for="rotation-interval" class="block text-sm font-medium text-text">
               Auto-Rotation Interval
             </label>
             <div class="mt-2 flex items-center gap-3">
@@ -104,11 +104,11 @@
                 v-model.number="form.rotationIntervalMinutes"
                 min="0"
                 step="5"
-                class="block w-32 rounded-md border-0 py-2 px-3 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-white dark:bg-gray-700"
+                class="block w-32 rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
               />
-              <span class="text-sm text-gray-500 dark:text-gray-400">minutes (0 = disabled)</span>
+              <span class="text-sm text-text-secondary">minutes (0 = disabled)</span>
             </div>
-            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-2 text-xs text-text-secondary">
               Automatically switch to a new provider at the specified interval. Set to 0 to disable rotation.
             </p>
           </div>
@@ -120,8 +120,8 @@
                 <InformationCircleIcon class="h-5 w-5 text-gray-400" />
               </div>
               <div class="ml-3">
-                <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ getStrategyLabel(form.selectionStrategy) }}</h4>
-                <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ getStrategyExplanation(form.selectionStrategy) }}</p>
+                <h4 class="text-sm font-medium text-text">{{ getStrategyLabel(form.selectionStrategy) }}</h4>
+                <p class="mt-1 text-sm text-text-secondary">{{ getStrategyExplanation(form.selectionStrategy) }}</p>
               </div>
             </div>
           </div>
@@ -132,7 +132,7 @@
               type="button"
               @click="resetForm"
               :disabled="saving"
-              class="rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Reset
             </button>
@@ -182,8 +182,8 @@
       <!-- Empty State -->
       <div v-else class="card p-12 text-center">
         <Cog6ToothIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No interface selected</h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Select an overlay interface to configure its routing policy.</p>
+        <h3 class="mt-2 text-sm font-semibold text-text">No interface selected</h3>
+        <p class="mt-1 text-sm text-text-secondary">Select an overlay interface to configure its routing policy.</p>
       </div>
     </div>
   </div>

@@ -7,7 +7,7 @@
       </div>
 
       <!-- Subtitle showing current rates -->
-      <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
+      <div class="flex items-center justify-between text-xs text-text-secondary mb-1">
         <span>Real-time throughput</span>
         <span>
           ↑{{ formatBandwidth(props.uploadBytes || 0) }}

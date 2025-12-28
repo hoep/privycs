@@ -32,10 +32,10 @@
                     <ArrowPathRoundedSquareIcon class="w-6 h-6 text-white" />
                   </div>
                   <div>
-                    <DialogTitle as="h3" class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
                       Change Exit Point
                     </DialogTitle>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Select a new VPN exit point for this peer
                     </p>
                   </div>
@@ -55,15 +55,15 @@
                       </div>
                     </div>
                     <div class="flex-1 min-w-0">
-                      <p class="text-sm font-medium text-gray-900 dark:text-white">
+                      <p class="text-sm font-medium text-text">
                         {{ connection.peer_name }}
                       </p>
-                      <div class="mt-1 flex items-center space-x-2 text-xs text-gray-500 dark:text-gray-400">
+                      <div class="mt-1 flex items-center space-x-2 text-xs text-text-secondary">
                         <MapPinIcon class="h-4 w-4" />
                         <span>{{ connection.client_city }}, {{ connection.client_country_code }}</span>
                       </div>
                       <div class="mt-1 flex items-center space-x-2">
-                        <span class="text-xs text-gray-500 dark:text-gray-400">Current Exit:</span>
+                        <span class="text-xs text-text-secondary">Current Exit:</span>
                         <span class="text-xs font-medium text-info-600 dark:text-info-400">
                           {{ connection.exit_peer_name }}
                         </span>
@@ -74,14 +74,14 @@
 
                 <!-- Exit Point Selection -->
                 <div class="space-y-3">
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <label class="block text-sm font-medium text-text">
                     Select New Exit Point
                   </label>
 
                   <!-- Loading State -->
                   <div v-if="loadingExitPoints" class="text-center py-8">
                     <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-info-600 dark:border-info-400"></div>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading exit points...</p>
+                    <p class="mt-2 text-sm text-text-secondary">Loading exit points...</p>
                   </div>
 
                   <!-- Exit Points List -->
@@ -119,7 +119,7 @@
                                 ? 'text-success-900 dark:text-success-100'
                                 : checked
                                   ? 'text-info-900 dark:text-info-100'
-                                  : 'text-gray-900 dark:text-white',
+                                  : 'text-text',
                               'text-xs font-semibold'
                             ]">
                               {{ exitPoint.peer_name }}
@@ -137,12 +137,12 @@
                                 size="sm"
                                 :show-tooltip="false"
                               />
-                              <div v-else class="h-4 w-4 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center flex-shrink-0">
+                              <div v-else class="h-4 w-4 rounded bg-surface-tertiary flex items-center justify-center flex-shrink-0">
                                 <GlobeAltIcon class="h-3 w-3 text-gray-500" />
                               </div>
 
                               <!-- Location -->
-                              <span class="text-xs text-gray-600 dark:text-gray-400 truncate">
+                              <span class="text-xs text-text-secondary truncate">
                                 {{ normalizeCity(exitPoint.city) }}
                               </span>
                             </div>
@@ -157,7 +157,7 @@
                           </div>
 
                           <!-- Connected Peers Count (if any) -->
-                          <div v-if="exitPoint.connected_peers !== undefined && exitPoint.connected_peers > 0" class="mt-1 text-xs text-gray-500 dark:text-gray-400 text-center">
+                          <div v-if="exitPoint.connected_peers !== undefined && exitPoint.connected_peers > 0" class="mt-1 text-xs text-text-secondary text-center">
                             {{ exitPoint.connected_peers }} peer{{ exitPoint.connected_peers !== 1 ? 's' : '' }}
                           </div>
 
@@ -173,7 +173,7 @@
                   <!-- No Exit Points Available -->
                   <div v-if="!loadingExitPoints && availableExitPoints.length === 0" class="text-center py-8">
                     <ExclamationTriangleIcon class="mx-auto h-12 w-12 text-gray-400" />
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No exit points available</p>
+                    <p class="mt-2 text-sm text-text-secondary">No exit points available</p>
                   </div>
                 </div>
 
@@ -195,7 +195,7 @@
                 <button
                   type="button"
                   @click="$emit('close')"
-                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 card hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors"
+                  class="px-4 py-2 text-sm font-medium text-text card hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors"
                 >
                   Cancel
                 </button>
@@ -206,7 +206,7 @@
                   :class="[
                     'px-4 py-2 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors',
                     !selectedExitPoint || submitting
-                      ? 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed'
+                      ? 'bg-surface-tertiary cursor-not-allowed'
                       : 'bg-info-600 hover:bg-info-700 dark:bg-info-500 dark:hover:bg-info-600'
                   ]"
                 >

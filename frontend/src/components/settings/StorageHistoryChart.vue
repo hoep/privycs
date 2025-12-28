@@ -1,9 +1,9 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+  <div class="bg-surface rounded-lg shadow p-6">
     <div class="flex items-center justify-between mb-6">
       <div>
-        <h3 class="text-lg font-medium text-gray-900 dark:text-white">Storage History</h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h3 class="text-lg font-medium text-text">Storage History</h3>
+        <p class="mt-1 text-sm text-text-secondary">
           Track storage usage over time and monitor growth trends
         </p>
       </div>
@@ -36,39 +36,39 @@
     <!-- Current Storage Overview -->
     <div v-else-if="currentSnapshot" class="space-y-6">
       <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Total Storage</dt>
-          <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
+          <dt class="text-sm font-medium text-text-secondary truncate">Total Storage</dt>
+          <dd class="mt-1 text-2xl font-semibold text-text">
             {{ formatSize(currentSnapshot.total_size_mb) }}
           </dd>
         </div>
-        <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Raw Metrics</dt>
-          <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
+          <dt class="text-sm font-medium text-text-secondary truncate">Raw Metrics</dt>
+          <dd class="mt-1 text-2xl font-semibold text-text">
             {{ formatSize(currentSnapshot.raw_size_mb) }}
           </dd>
         </div>
-        <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">1-Min Aggregates</dt>
-          <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
+          <dt class="text-sm font-medium text-text-secondary truncate">1-Min Aggregates</dt>
+          <dd class="mt-1 text-2xl font-semibold text-text">
             {{ formatSize(currentSnapshot.one_min_size_mb) }}
           </dd>
         </div>
-        <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">5-Min Aggregates</dt>
-          <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
+          <dt class="text-sm font-medium text-text-secondary truncate">5-Min Aggregates</dt>
+          <dd class="mt-1 text-2xl font-semibold text-text">
             {{ formatSize(currentSnapshot.five_min_size_mb) }}
           </dd>
         </div>
-        <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Hourly Aggregates</dt>
-          <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
+          <dt class="text-sm font-medium text-text-secondary truncate">Hourly Aggregates</dt>
+          <dd class="mt-1 text-2xl font-semibold text-text">
             {{ formatSize(currentSnapshot.hourly_size_mb) }}
           </dd>
         </div>
-        <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Daily Aggregates</dt>
-          <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+        <div class="bg-surface overflow-hidden rounded-lg px-4 py-5">
+          <dt class="text-sm font-medium text-text-secondary truncate">Daily Aggregates</dt>
+          <dd class="mt-1 text-2xl font-semibold text-text">
             {{ formatSize(currentSnapshot.daily_size_mb || 0) }}
           </dd>
         </div>
@@ -92,7 +92,7 @@
 
       <!-- Storage History Chart -->
       <div v-if="snapshots.length > 1" class="mt-6">
-        <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-4">Storage Trend (Last 30 Days)</h4>
+        <h4 class="text-sm font-medium text-text mb-4">Storage Trend (Last 30 Days)</h4>
         <div class="h-64">
           <v-chart :option="chartOption" :theme="currentTheme" autoresize />
         </div>
@@ -113,7 +113,7 @@
       </div>
 
       <!-- Last Updated -->
-      <div class="mt-4 text-xs text-gray-500 dark:text-gray-400">
+      <div class="mt-4 text-xs text-text-secondary">
         Last updated: {{ formatDate(currentSnapshot.recorded_at) }}
       </div>
     </div>
@@ -121,8 +121,8 @@
     <!-- No Data State -->
     <div v-else class="text-center py-12">
       <ChartBarIcon class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No storage data</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Record your first snapshot to start tracking</p>
+      <h3 class="mt-2 text-sm font-medium text-text">No storage data</h3>
+      <p class="mt-1 text-sm text-text-secondary">Record your first snapshot to start tracking</p>
       <div class="mt-6">
         <button
           @click="recordSnapshot"

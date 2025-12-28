@@ -9,24 +9,24 @@
               to="/vpn"
               class="p-2 hover:bg-surface-hover rounded-lg transition-colors"
             >
-              <ArrowLeftIcon class="h-5 w-5 text-gray-400" />
+              <ArrowLeftIcon class="h-5 w-5 text-text-secondary" />
             </router-link>
             <div class="flex items-center space-x-3">
               <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
                 <UsersIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   OpenVPN Clients
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage OpenVPN client certificates and connections
                 </p>
               </div>
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+            <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
@@ -54,7 +54,7 @@
             :class="[
               activeTab === 'clients'
                 ? 'border-info-500 text-info-600 dark:text-info-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
@@ -62,7 +62,7 @@
             <span :class="[
               activeTab === 'clients'
                 ? 'bg-info-100 text-info-600 dark:bg-info-900/50 dark:text-info-400'
-                : 'bg-gray-100 text-gray-900 dark:bg-gray-700 dark:text-gray-300',
+                : 'bg-surface-tertiary text-text',
               'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
             ]">
               {{ stats.total }}
@@ -73,7 +73,7 @@
             :class="[
               activeTab === 'exit-points'
                 ? 'border-warning-500 text-warning-600 dark:text-warning-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
@@ -81,7 +81,7 @@
             <span :class="[
               activeTab === 'exit-points'
                 ? 'bg-warning-100 text-warning-600 dark:bg-warning-900/50 dark:text-warning-400'
-                : 'bg-gray-100 text-gray-900 dark:bg-gray-700 dark:text-gray-300',
+                : 'bg-surface-tertiary text-text',
               'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
             ]">
               {{ exitPointStats.total }}
@@ -92,7 +92,7 @@
             :class="[
               activeTab === 'templates'
                 ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
@@ -109,8 +109,8 @@
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Clients</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Clients</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -126,7 +126,7 @@
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected</p>
                 <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.connected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
@@ -143,12 +143,12 @@
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Disconnected</p>
-                <p class="mt-3 text-4xl font-bold text-gray-600 dark:text-gray-400 tabular-nums leading-tight">{{ stats.disconnected }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected</p>
+                <p class="mt-3 text-4xl font-bold text-text-secondary tabular-nums leading-tight">{{ stats.disconnected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-gray-100 dark:bg-gray-700 rounded-lg">
-                  <XCircleIcon class="h-7 w-7 text-gray-600 dark:text-gray-400" />
+                <div class="p-2.5 bg-surface-tertiary rounded-lg">
+                  <XCircleIcon class="h-7 w-7 text-text-secondary" />
                 </div>
               </div>
             </div>
@@ -160,7 +160,7 @@
           <div class="p-6 h-[130px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Revoked</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Revoked</p>
                 <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
@@ -222,7 +222,7 @@
           <button
             @click="loadClients"
             :disabled="loading"
-            class="inline-flex items-center px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+            class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
           >
             <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
             Refresh
@@ -233,14 +233,14 @@
       <!-- Loading State -->
       <div v-if="loading" class="card p-12 text-center">
         <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-info-600 border-r-transparent"></div>
-        <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading clients...</p>
+        <p class="mt-4 text-sm text-text-secondary">Loading clients...</p>
       </div>
 
       <!-- Empty State -->
       <div v-else-if="clients.length === 0" class="card p-12 text-center">
-        <UsersIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No clients</h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">OpenVPN clients will appear here once created on an interface.</p>
+        <UsersIcon class="mx-auto h-12 w-12 text-text-secondary" />
+        <h3 class="mt-2 text-sm font-medium text-text">No clients</h3>
+        <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once created on an interface.</p>
         <button
           @click="openCreateModal"
           class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
@@ -255,8 +255,8 @@
         <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">OpenVPN Clients</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ sortedClients.length }} client(s) total</p>
+              <h3 class="text-lg font-semibold text-text">OpenVPN Clients</h3>
+              <p class="mt-1 text-sm text-text-secondary">{{ sortedClients.length }} client(s) total</p>
             </div>
             <div class="flex items-center space-x-4">
               <!-- Pagination -->
@@ -264,17 +264,17 @@
                 <button
                   @click="currentPage = Math.max(1, currentPage - 1)"
                   :disabled="currentPage === 1"
-                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronLeftIcon class="h-5 w-5" />
                 </button>
-                <span class="text-sm text-gray-600 dark:text-gray-400">
+                <span class="text-sm text-text-secondary">
                   Page {{ currentPage }} of {{ totalPages }}
                 </span>
                 <button
                   @click="currentPage = Math.min(totalPages, currentPage + 1)"
                   :disabled="currentPage === totalPages"
-                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronRightIcon class="h-5 w-5" />
                 </button>
@@ -283,7 +283,7 @@
               <button
                 @click="loadClients"
                 :disabled="loading"
-                class="inline-flex items-center px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
                 Refresh
@@ -294,13 +294,13 @@
 
         <div v-if="loading" class="p-12 text-center">
           <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-          <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading clients...</p>
+          <p class="mt-4 text-sm text-text-secondary">Loading clients...</p>
         </div>
 
         <div v-else-if="clients.length === 0" class="p-12 text-center">
-          <UsersIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No clients</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">OpenVPN clients will appear here once created on an interface.</p>
+          <UsersIcon class="mx-auto h-12 w-12 text-text-secondary" />
+          <h3 class="mt-2 text-sm font-medium text-text">No clients</h3>
+          <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once created on an interface.</p>
           <button
             @click="openCreateModal"
             class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
@@ -312,71 +312,71 @@
 
         <div v-else class="overflow-x-auto">
           <table class="min-w-full divide-y divide-border">
-            <thead class="bg-gray-50 dark:bg-gray-900/50">
+            <thead class="bg-surface-secondary">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('client_name')" class="group inline-flex">
                     Client Name
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
                       <ChevronDownIcon v-if="sortColumn === 'client_name' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'client_name' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('interface_id')" class="group inline-flex">
                     Interface
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
                       <ChevronDownIcon v-if="sortColumn === 'interface_id' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'interface_id' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   IP Address
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Endpoint
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('is_connected')" class="group inline-flex">
                     Status
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
                       <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Certificate
                 </th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="client in paginatedClients" :key="client.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+              <tr v-for="client in paginatedClients" :key="client.id" class="hover:bg-surface-hover transition-colors">
                 <!-- Client Name with Avatar -->
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center space-x-3">
                     <PeerAvatar :peer-type="client.client_type || 'other'" size="md" />
                     <div>
-                      <div class="text-sm font-medium text-gray-900 dark:text-white">{{ client.client_name }}</div>
-                      <div class="text-xs text-gray-500 dark:text-gray-400">{{ getClientTypeLabel(client.client_type) }}</div>
+                      <div class="text-sm font-medium text-text">{{ client.client_name }}</div>
+                      <div class="text-xs text-text-secondary">{{ getClientTypeLabel(client.client_type) }}</div>
                     </div>
                   </div>
                 </td>
                 <!-- Interface -->
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm text-gray-900 dark:text-white">{{ getInterfaceName(client.interface_id) }}</div>
+                  <div class="text-sm text-text">{{ getInterfaceName(client.interface_id) }}</div>
                 </td>
                 <!-- IP Address -->
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <code class="text-sm font-mono text-gray-900 dark:text-white">{{ client.assigned_ip || client.virtual_address || '-' }}</code>
+                  <code class="text-sm font-mono text-text">{{ client.assigned_ip || client.virtual_address || '-' }}</code>
                 </td>
                 <!-- Endpoint with Flag -->
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -396,9 +396,9 @@
                         size="lg"
                       />
                     </span>
-                    <code class="text-sm font-mono text-gray-900 dark:text-white">{{ client.real_address }}</code>
+                    <code class="text-sm font-mono text-text">{{ client.real_address }}</code>
                   </div>
-                  <div v-else class="text-sm text-gray-500 dark:text-gray-400">-</div>
+                  <div v-else class="text-sm text-text-secondary">-</div>
                 </td>
                 <!-- Connection Status -->
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -467,9 +467,9 @@
         </div>
 
         <!-- Bottom Pagination Info -->
-        <div v-if="sortedClients.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-border">
+        <div v-if="sortedClients.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border">
           <div class="flex items-center justify-between">
-            <span class="text-sm text-gray-500 dark:text-gray-400">
+            <span class="text-sm text-text-secondary">
               Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedClients.length) }} of {{ sortedClients.length }} client(s)
             </span>
           </div>
@@ -482,7 +482,7 @@
           <li
             v-for="client in sortedClients"
             :key="client.id"
-            class="col-span-1 flex flex-col divide-y divide-gray-200/20 dark:divide-gray-700/20 rounded-lg bg-surface text-center shadow-lg border border-border hover:shadow-xl hover:scale-[1.02] transition-all duration-300"
+            class="col-span-1 flex flex-col divide-y divide-border rounded-lg bg-surface text-center shadow-lg border border-border hover:shadow-xl hover:scale-[1.02] transition-all duration-300"
           >
             <div class="flex flex-1 flex-col p-6">
               <!-- Avatar -->
@@ -491,25 +491,25 @@
               </div>
 
               <!-- Client Name -->
-              <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ client.client_name }}</h3>
+              <h3 class="mt-6 text-sm font-semibold text-text">{{ client.client_name }}</h3>
 
               <dl class="mt-1 flex grow flex-col justify-between">
                 <!-- Client Type -->
                 <dt class="sr-only">Client Type</dt>
-                <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
                   <span>{{ getClientTypeLabel(client.client_type) }}</span>
                 </dd>
 
                 <!-- Interface -->
                 <dt class="sr-only">Interface</dt>
-                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                <dd class="mt-3 text-xs text-text-secondary flex items-center justify-center space-x-1">
                   <GlobeAltIcon class="h-3 w-3" />
                   <span>{{ getInterfaceName(client.interface_id) }}</span>
                 </dd>
 
                 <!-- IP Address -->
                 <dt class="sr-only">IP Address</dt>
-                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 font-mono">
+                <dd class="mt-3 text-xs text-text-secondary font-mono">
                   {{ client.assigned_ip || client.virtual_address || 'No IP' }}
                 </dd>
 
@@ -524,7 +524,7 @@
                 </dd>
 
                 <!-- Endpoint with Flag -->
-                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                <dd class="mt-3 text-xs text-text-secondary">
                   <div
                     v-if="client.real_address && geolocationAvailable && getGeoData(client.real_address)"
                     class="flex items-center justify-center space-x-2"
@@ -543,14 +543,14 @@
                     <code class="font-mono">{{ client.real_address }}</code>
                   </div>
                   <div v-else-if="client.real_address" class="font-mono">{{ client.real_address }}</div>
-                  <div v-else class="text-gray-500 dark:text-gray-400">No endpoint</div>
+                  <div v-else class="text-text-secondary">No endpoint</div>
                 </dd>
               </dl>
             </div>
 
             <!-- Card Actions -->
             <div>
-              <div class="-mt-px flex divide-x divide-gray-200/20 dark:divide-gray-700/20">
+              <div class="-mt-px flex divide-x divide-border">
                 <!-- Download Config -->
                 <div class="flex w-0 flex-1">
                   <button
@@ -605,14 +605,14 @@
         <!-- Connected Clients List -->
         <div v-if="connectedClientsWithGeo.length > 0" class="mt-6 card overflow-hidden">
           <div class="px-6 py-4 border-b border-border">
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Connected Clients by Location</h4>
+            <h4 class="text-sm font-semibold text-text">Connected Clients by Location</h4>
           </div>
           <div class="p-6">
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               <div
                 v-for="client in connectedClientsWithGeo"
                 :key="client.id"
-                class="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-border"
+                class="flex items-center space-x-3 p-3 bg-surface-secondary rounded-lg border border-border"
               >
                 <span
                   v-if="geolocationAvailable && getGeoData(client.real_address)"
@@ -627,8 +627,8 @@
                   />
                 </span>
                 <div class="flex-1 min-w-0">
-                  <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ client.client_name }}</p>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                  <p class="text-sm font-medium text-text truncate">{{ client.client_name }}</p>
+                  <p class="text-xs text-text-secondary truncate">
                     {{ getGeoData(client.real_address)?.city || 'Unknown' }}, {{ getGeoData(client.real_address)?.country || 'Unknown' }}
                   </p>
                 </div>
@@ -651,8 +651,8 @@
             <div class="p-6 h-[130px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Exit Points</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ exitPointStats.total }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Exit Points</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exitPointStats.total }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
@@ -668,7 +668,7 @@
             <div class="p-6 h-[130px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
                   <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ exitPointStats.active }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
@@ -685,7 +685,7 @@
             <div class="p-6 h-[130px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Countries</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Countries</p>
                   <p class="mt-3 text-4xl font-bold text-secondary-600 dark:text-secondary-400 tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
@@ -701,7 +701,7 @@
 
         <!-- View Toggle for Exit Points -->
         <div class="flex items-center justify-between mb-6">
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Exit Points</h3>
+          <h3 class="text-lg font-semibold text-text">Exit Points</h3>
           <div class="flex items-center space-x-2 flex-wrap gap-2">
             <!-- View Toggle -->
             <nav class="flex space-x-1" aria-label="View toggle">
@@ -746,7 +746,7 @@
             <button
               @click="loadExitPoints"
               :disabled="loadingExitPoints"
-              class="inline-flex items-center px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+              class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
             >
               <ArrowPathIcon :class="['h-4 w-4 mr-2', loadingExitPoints && 'animate-spin']" />
               Refresh
@@ -757,49 +757,49 @@
         <!-- Exit Points Loading -->
         <div v-if="loadingExitPoints" class="card p-12 text-center">
           <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-warning-600 border-r-transparent"></div>
-          <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading exit points...</p>
+          <p class="mt-4 text-sm text-text-secondary">Loading exit points...</p>
         </div>
 
         <!-- Exit Points Empty State -->
         <div v-else-if="exitPoints.length === 0" class="card p-12 text-center">
-          <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No exit points configured</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Configure overlay exit points in the Overlay Configuration settings.</p>
+          <GlobeAltIcon class="mx-auto h-12 w-12 text-text-secondary" />
+          <h3 class="mt-2 text-sm font-medium text-text">No exit points configured</h3>
+          <p class="mt-1 text-sm text-text-secondary">Configure overlay exit points in the Overlay Configuration settings.</p>
         </div>
 
         <!-- Exit Points Table View -->
         <div v-else-if="exitPointsView === 'table'" class="card overflow-hidden">
           <table class="min-w-full divide-y divide-border">
-            <thead class="bg-gray-50 dark:bg-gray-900/50">
+            <thead class="bg-surface-secondary">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Exit Point</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Country</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Provider</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protocol</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Exit Point</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Country</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Provider</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="exit in exitPoints" :key="exit.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+              <tr v-for="exit in exitPoints" :key="exit.id" class="hover:bg-surface-hover transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
                     <div class="w-10 h-10 bg-warning-100 dark:bg-warning-900/30 rounded-full flex items-center justify-center">
                       <GlobeAltIcon class="h-5 w-5 text-warning-600 dark:text-warning-400" />
                     </div>
                     <div class="ml-4">
-                      <div class="text-sm font-medium text-gray-900 dark:text-white">{{ exit.exit_name }}</div>
-                      <div class="text-xs text-gray-500 dark:text-gray-400">{{ exit.server_address }}</div>
+                      <div class="text-sm font-medium text-text">{{ exit.exit_name }}</div>
+                      <div class="text-xs text-text-secondary">{{ exit.server_address }}</div>
                     </div>
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
                     <FlagIcon :country-code="exit.country_code" size="sm" class="mr-2" />
-                    <span class="text-sm text-gray-900 dark:text-white">{{ exit.country_code }}</span>
+                    <span class="text-sm text-text">{{ exit.country_code }}</span>
                   </div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
                   {{ exit.provider_name || 'N/A' }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -811,7 +811,7 @@
                   <span :class="[
                     exit.is_active
                       ? 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 ring-success-600/20'
-                      : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-500/20',
+                      : 'bg-surface-tertiary text-text ring-border',
                     'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
                   ]">
                     {{ exit.is_active ? 'Active' : 'Inactive' }}
@@ -852,14 +852,14 @@
                     <FlagIcon :country-code="exit.country_code" size="lg" />
                   </div>
                   <div class="ml-4">
-                    <h4 class="text-lg font-semibold text-gray-900 dark:text-white">{{ exit.exit_name }}</h4>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ exit.provider_name }}</p>
+                    <h4 class="text-lg font-semibold text-text">{{ exit.exit_name }}</h4>
+                    <p class="text-sm text-text-secondary">{{ exit.provider_name }}</p>
                   </div>
                 </div>
                 <span :class="[
                   exit.is_active
                     ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300'
-                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+                    : 'bg-surface-tertiary text-text-secondary',
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
                 ]">
                   {{ exit.is_active ? 'Active' : 'Inactive' }}
@@ -867,20 +867,20 @@
               </div>
               <div class="mt-4 space-y-2">
                 <div class="flex items-center justify-between text-sm">
-                  <span class="text-gray-500 dark:text-gray-400">Server</span>
-                  <span class="font-mono text-gray-900 dark:text-white">{{ exit.server_address }}</span>
+                  <span class="text-text-secondary">Server</span>
+                  <span class="font-mono text-text">{{ exit.server_address }}</span>
                 </div>
                 <div class="flex items-center justify-between text-sm">
-                  <span class="text-gray-500 dark:text-gray-400">Protocol</span>
-                  <span class="text-gray-900 dark:text-white">{{ exit.protocol || 'OpenVPN' }}</span>
+                  <span class="text-text-secondary">Protocol</span>
+                  <span class="text-text">{{ exit.protocol || 'OpenVPN' }}</span>
                 </div>
                 <div class="flex items-center justify-between text-sm">
-                  <span class="text-gray-500 dark:text-gray-400">Country</span>
-                  <span class="text-gray-900 dark:text-white">{{ exit.country_code }}</span>
+                  <span class="text-text-secondary">Country</span>
+                  <span class="text-text">{{ exit.country_code }}</span>
                 </div>
               </div>
             </div>
-            <div class="px-6 py-3 bg-gray-50 dark:bg-gray-900/50 border-t border-border flex justify-end space-x-3">
+            <div class="px-6 py-3 bg-surface-secondary border-t border-border flex justify-end space-x-3">
               <button
                 @click="editExitPoint(exit)"
                 class="text-sm text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 font-medium"
@@ -944,10 +944,10 @@
               <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
                 <div class="px-6 py-4 border-b border-border">
                   <div class="flex items-center justify-between">
-                    <DialogTitle class="text-lg font-medium text-gray-900 dark:text-white">
+                    <DialogTitle class="text-lg font-medium text-text">
                       Create OpenVPN Client
                     </DialogTitle>
-                    <button @click="closeCreateModal" class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300">
+                    <button @click="closeCreateModal" class="text-text-secondary hover:text-text">
                       <XMarkIcon class="h-6 w-6" />
                     </button>
                   </div>
@@ -956,17 +956,17 @@
                 <form @submit.prevent="submitCreate" class="p-6 space-y-6">
                   <!-- Interface Selection -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Interface <span class="text-error-500">*</span>
                     </label>
                     <Listbox v-model="formData.interface_id" @update:modelValue="onInterfaceChange">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
-                          <span :class="[formData.interface_id ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400']">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
+                          <span :class="[formData.interface_id ? 'text-text' : 'text-text-secondary']">
                             {{ selectedInterfaceLabel }}
                           </span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
                           </span>
                         </ListboxButton>
                         <transition
@@ -977,7 +977,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
                             <ListboxOption
                               v-for="iface in interfaces"
                               :key="iface.id"
@@ -986,12 +986,12 @@
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-info-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
                                   {{ iface.interface_name }}
-                                  <span :class="[active ? 'text-info-200' : 'text-gray-500 dark:text-gray-400']" class="ml-2 text-xs">
+                                  <span :class="[active ? 'text-info-200' : 'text-text-secondary']" class="ml-2 text-xs">
                                     {{ iface.public_endpoint || iface.server_network || 'No endpoint' }}:{{ iface.listen_port }} - {{ iface.status }}
                                   </span>
                                 </span>
@@ -1000,7 +1000,7 @@
                                 </span>
                               </li>
                             </ListboxOption>
-                            <li v-if="interfaces.length === 0" class="relative cursor-default select-none py-2 px-4 text-gray-500 dark:text-gray-400">
+                            <li v-if="interfaces.length === 0" class="relative cursor-default select-none py-2 px-4 text-text-secondary">
                               No interfaces available. Create an OpenVPN interface first.
                             </li>
                           </ListboxOptions>
@@ -1011,7 +1011,7 @@
 
                   <!-- Client Name -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Client Name <span class="text-error-500">*</span>
                     </label>
                     <input
@@ -1021,28 +1021,28 @@
                       required
                       placeholder="client-laptop"
                       :class="[
-                        'w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm',
-                        clientNameError ? 'ring-error-500 focus:ring-error-500' : 'ring-gray-300 dark:ring-gray-600 focus:ring-info-500'
+                        'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm',
+                        clientNameError ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-info-500'
                       ]"
                     />
                     <p v-if="clientNameError" class="mt-1 text-xs text-error-500">{{ clientNameError }}</p>
-                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Letters, numbers, hyphens and underscores only. 3-64 characters.</p>
+                    <p v-else class="mt-1 text-xs text-text-secondary">Letters, numbers, hyphens and underscores only. 3-64 characters.</p>
                   </div>
 
                   <!-- Client Type using PEER_TYPES -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Client Type <span class="text-error-500">*</span>
                     </label>
                     <Listbox v-model="formData.client_type">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
                           <span class="flex items-center">
                             <PeerAvatar :peer-type="formData.client_type" size="sm" class="mr-2" />
-                            <span class="text-gray-900 dark:text-white">{{ getClientTypeLabel(formData.client_type) }}</span>
+                            <span class="text-text">{{ getClientTypeLabel(formData.client_type) }}</span>
                           </span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
                           </span>
                         </ListboxButton>
                         <transition
@@ -1053,7 +1053,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
                             <ListboxOption
                               v-for="type in peerTypes"
                               :key="type.value"
@@ -1062,13 +1062,13 @@
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-info-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span class="flex items-center">
                                   <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
                                   <span :class="[selected ? 'font-medium' : 'font-normal']">{{ type.label }}</span>
-                                  <span :class="[active ? 'text-info-200' : 'text-gray-500 dark:text-gray-400']" class="ml-2 text-xs">{{ type.description }}</span>
+                                  <span :class="[active ? 'text-info-200' : 'text-text-secondary']" class="ml-2 text-xs">{{ type.description }}</span>
                                 </span>
                                 <span v-if="selected" :class="[active ? 'text-white' : 'text-info-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
                                   <CheckIcon class="h-5 w-5" aria-hidden="true" />
@@ -1093,17 +1093,17 @@
 
                   <!-- User Assignment -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Assign to User
                     </label>
                     <Listbox v-model="formData.user_id">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
-                          <span :class="[formData.user_id ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400']">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
+                          <span :class="[formData.user_id ? 'text-text' : 'text-text-secondary']">
                             {{ selectedUserLabel }}
                           </span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
                           </span>
                         </ListboxButton>
                         <transition
@@ -1114,14 +1114,14 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
                             <ListboxOption
                               :value="''"
                               v-slot="{ active, selected }"
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-info-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
@@ -1140,12 +1140,12 @@
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-info-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
                                   {{ user.display_name || user.email }}
-                                  <span :class="[active ? 'text-info-200' : 'text-gray-500 dark:text-gray-400']" class="ml-2 text-xs">
+                                  <span :class="[active ? 'text-info-200' : 'text-text-secondary']" class="ml-2 text-xs">
                                     {{ user.email }} - {{ user.role }}
                                   </span>
                                 </span>
@@ -1154,26 +1154,26 @@
                                 </span>
                               </li>
                             </ListboxOption>
-                            <li v-if="users.length === 0 && !loadingUsers" class="relative cursor-default select-none py-2 px-4 text-gray-500 dark:text-gray-400">
+                            <li v-if="users.length === 0 && !loadingUsers" class="relative cursor-default select-none py-2 px-4 text-text-secondary">
                               No users available
                             </li>
-                            <li v-if="loadingUsers" class="relative cursor-default select-none py-2 px-4 text-gray-500 dark:text-gray-400">
+                            <li v-if="loadingUsers" class="relative cursor-default select-none py-2 px-4 text-text-secondary">
                               Loading users...
                             </li>
                           </ListboxOptions>
                         </transition>
                       </div>
                     </Listbox>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Assign client to an existing user</p>
+                    <p class="mt-1 text-xs text-text-secondary">Optional: Assign client to an existing user</p>
                   </div>
 
                   <!-- Persistent Tunnel Toggle -->
                   <div class="flex items-start justify-between p-4 bg-info-50 dark:bg-info-900/20 rounded-lg border border-info-200 dark:border-info-800">
                     <div class="flex-1 mr-4">
-                      <label for="persistent-tunnel" class="text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="persistent-tunnel" class="text-sm font-medium text-text">
                         Persistent Tunnel
                       </label>
-                      <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Keeps the VPN connection active when the device goes to sleep (recommended for mobile devices like iPhone/Android).
                       </p>
                     </div>
@@ -1181,8 +1181,8 @@
                       type="button"
                       @click="formData.persistent_tunnel = !formData.persistent_tunnel"
                       :class="[
-                        formData.persistent_tunnel ? 'bg-info-600' : 'bg-gray-200 dark:bg-gray-600',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                        formData.persistent_tunnel ? 'bg-info-600' : 'bg-surface-tertiary',
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 dark:focus:ring-offset-surface'
                       ]"
                       role="switch"
                       :aria-checked="formData.persistent_tunnel"
@@ -1198,7 +1198,7 @@
 
                   <!-- Static IP Assignment -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Static IP Address <span class="text-error-500">*</span>
                     </label>
                     <input
@@ -1207,8 +1207,8 @@
                       type="text"
                       :placeholder="suggestedIP || 'e.g. 10.8.0.2'"
                       :class="[
-                        'w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm font-mono',
-                        staticIPError ? 'ring-error-500 focus:ring-error-500' : 'ring-gray-300 dark:ring-gray-600 focus:ring-info-500'
+                        'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm font-mono',
+                        staticIPError ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-info-500'
                       ]"
                     />
                     <p v-if="staticIPError" class="mt-1 text-xs text-error-500">{{ staticIPError }}</p>
@@ -1219,12 +1219,12 @@
                         <p><span class="font-medium">Next Free IP:</span> <code class="bg-success-100 dark:bg-success-800 px-1 rounded text-success-700 dark:text-success-300">{{ suggestedIP }}</code></p>
                       </div>
                     </div>
-                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Select an interface to see available IP range</p>
+                    <p v-else class="mt-1 text-xs text-text-secondary">Select an interface to see available IP range</p>
                   </div>
 
                   <!-- Static IPv6 Assignment -->
                   <div v-if="selectedInterfaceNetworkIPv6">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Static IPv6 Address
                     </label>
                     <input
@@ -1233,8 +1233,8 @@
                       type="text"
                       :placeholder="suggestedIPv6 || 'e.g. fd00:vpn::2'"
                       :class="[
-                        'w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm font-mono',
-                        staticIPv6Error ? 'ring-error-500 focus:ring-error-500' : 'ring-gray-300 dark:ring-gray-600 focus:ring-info-500'
+                        'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm font-mono',
+                        staticIPv6Error ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-info-500'
                       ]"
                     />
                     <p v-if="staticIPv6Error" class="mt-1 text-xs text-error-500">{{ staticIPv6Error }}</p>
@@ -1250,7 +1250,7 @@
                     <button
                       type="button"
                       @click="closeCreateModal"
-                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
                     >
                       Cancel
                     </button>
@@ -1299,10 +1299,10 @@
               <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
                 <div class="px-6 py-4 border-b border-border">
                   <div class="flex items-center justify-between">
-                    <DialogTitle class="text-lg font-medium text-gray-900 dark:text-white">
+                    <DialogTitle class="text-lg font-medium text-text">
                       Edit Client: {{ editFormData.client_name }}
                     </DialogTitle>
-                    <button @click="closeEditModal" class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300">
+                    <button @click="closeEditModal" class="text-text-secondary hover:text-text">
                       <XMarkIcon class="h-6 w-6" />
                     </button>
                   </div>
@@ -1311,18 +1311,18 @@
                 <form @submit.prevent="submitEdit" class="p-6 space-y-6">
                   <!-- Client Type -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Client Type
                     </label>
                     <Listbox v-model="editFormData.client_type">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
                           <span class="flex items-center">
                             <PeerAvatar :peer-type="editFormData.client_type" size="sm" class="mr-2" />
-                            <span class="text-gray-900 dark:text-white">{{ getClientTypeLabel(editFormData.client_type) }}</span>
+                            <span class="text-text">{{ getClientTypeLabel(editFormData.client_type) }}</span>
                           </span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
                           </span>
                         </ListboxButton>
                         <transition
@@ -1333,7 +1333,7 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
                             <ListboxOption
                               v-for="type in peerTypes"
                               :key="type.value"
@@ -1342,7 +1342,7 @@
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-info-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span class="flex items-center">
@@ -1372,17 +1372,17 @@
 
                   <!-- User Assignment -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Assign to User
                     </label>
                     <Listbox v-model="editFormData.user_id">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
-                          <span :class="[editFormData.user_id ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400']">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
+                          <span :class="[editFormData.user_id ? 'text-text' : 'text-text-secondary']">
                             {{ editSelectedUserLabel }}
                           </span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
                           </span>
                         </ListboxButton>
                         <transition
@@ -1393,14 +1393,14 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 dark:ring-gray-700 focus:outline-none sm:text-sm">
+                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
                             <ListboxOption
                               :value="''"
                               v-slot="{ active, selected }"
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-info-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
@@ -1419,12 +1419,12 @@
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-info-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
                                   {{ user.display_name || user.email }}
-                                  <span :class="[active ? 'text-info-200' : 'text-gray-500 dark:text-gray-400']" class="ml-2 text-xs">
+                                  <span :class="[active ? 'text-info-200' : 'text-text-secondary']" class="ml-2 text-xs">
                                     {{ user.email }} - {{ user.role }}
                                   </span>
                                 </span>
@@ -1442,10 +1442,10 @@
                   <!-- Persistent Tunnel Toggle -->
                   <div class="flex items-start justify-between p-4 bg-info-50 dark:bg-info-900/20 rounded-lg border border-info-200 dark:border-info-800">
                     <div class="flex-1 mr-4">
-                      <label for="edit-persistent-tunnel" class="text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="edit-persistent-tunnel" class="text-sm font-medium text-text">
                         Persistent Tunnel
                       </label>
-                      <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Keeps the VPN connection active when the device goes to sleep (recommended for mobile devices like iPhone/Android).
                       </p>
                     </div>
@@ -1453,8 +1453,8 @@
                       type="button"
                       @click="editFormData.persistent_tunnel = !editFormData.persistent_tunnel"
                       :class="[
-                        editFormData.persistent_tunnel ? 'bg-info-600' : 'bg-gray-200 dark:bg-gray-600',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                        editFormData.persistent_tunnel ? 'bg-info-600' : 'bg-surface-tertiary',
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 dark:focus:ring-offset-surface'
                       ]"
                       role="switch"
                       :aria-checked="editFormData.persistent_tunnel"
@@ -1470,7 +1470,7 @@
 
                   <!-- Static IP Assignment -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Static IP Address
                     </label>
                     <input
@@ -1479,12 +1479,12 @@
                       type="text"
                       placeholder="e.g. 10.8.0.10"
                       :class="[
-                        'w-full rounded-lg border-0 py-2.5 px-3 text-gray-900 dark:text-white bg-white dark:bg-gray-700 ring-1 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-inset sm:text-sm font-mono',
-                        editStaticIPError ? 'ring-error-500 focus:ring-error-500' : 'ring-gray-300 dark:ring-gray-600 focus:ring-info-500'
+                        'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm font-mono',
+                        editStaticIPError ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-info-500'
                       ]"
                     />
                     <p v-if="editStaticIPError" class="mt-1 text-xs text-error-500">{{ editStaticIPError }}</p>
-                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Leave empty for automatic IP assignment</p>
+                    <p v-else class="mt-1 text-xs text-text-secondary">Optional: Leave empty for automatic IP assignment</p>
                   </div>
 
                   <!-- Actions -->
@@ -1492,7 +1492,7 @@
                     <button
                       type="button"
                       @click="closeEditModal"
-                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
                     >
                       Cancel
                     </button>
@@ -1544,10 +1544,10 @@
                     <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
                   </div>
                   <div class="mt-4 text-center">
-                    <DialogTitle class="text-lg font-medium text-gray-900 dark:text-white">
+                    <DialogTitle class="text-lg font-medium text-text">
                       Delete Client
                     </DialogTitle>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-text-secondary">
                       Are you sure you want to delete <span class="font-semibold">{{ clientToDelete?.client_name }}</span>? This action cannot be undone. The certificate will be revoked and the client will lose VPN access.
                     </p>
                   </div>
@@ -1555,7 +1555,7 @@
                     <button
                       type="button"
                       @click="closeDeleteModal"
-                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
                     >
                       Cancel
                     </button>
@@ -1606,10 +1606,10 @@
                 <!-- Header -->
                 <div class="flex items-center justify-between px-6 py-4 border-b border-border">
                   <div>
-                    <DialogTitle class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <DialogTitle class="text-lg font-semibold text-text">
                       OpenVPN Configuration
                     </DialogTitle>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       {{ configViewClient?.client_name }}.ovpn
                     </p>
                   </div>
@@ -1617,7 +1617,7 @@
                     <button
                       @click="copyConfigToClipboard"
                       class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors"
-                      :class="configCopied ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'"
+                      :class="configCopied ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400' : 'bg-surface-tertiary text-text-secondary hover:bg-surface-hover'"
                     >
                       <ClipboardDocumentCheckIcon v-if="configCopied" class="h-4 w-4 mr-1.5" />
                       <ClipboardIcon v-else class="h-4 w-4 mr-1.5" />
@@ -1632,7 +1632,7 @@
                     </button>
                     <button
                       @click="closeConfigModal"
-                      class="p-2 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 transition-colors"
+                      class="p-2 text-text-secondary hover:text-text transition-colors"
                     >
                       <XMarkIcon class="h-5 w-5" />
                     </button>
@@ -1952,7 +1952,7 @@ const getStatusBadge = (isConnected) => {
   if (isConnected) {
     return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30'
   }
-  return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/30'
+  return 'bg-surface-tertiary text-text-secondary ring-border'
 }
 
 // Extract IP from address (remove port and CIDR notation)

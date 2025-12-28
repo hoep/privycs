@@ -46,7 +46,7 @@
     <span
       v-if="secondaryText"
       :class="[
-        'ml-2 text-gray-500 dark:text-gray-400',
+        'ml-2 text-text-secondary',
         sizeClasses.secondary
       ]"
     >
@@ -104,7 +104,7 @@ const statusConfigs = {
   inactive: {
     label: 'Inactive',
     bgColor: 'bg-gray-500',
-    textColor: 'text-gray-700 dark:text-gray-400'
+    textColor: 'text-text-secondary'
   },
   starting: {
     label: 'Starting',
@@ -129,7 +129,7 @@ const statusConfigs = {
   disconnected: {
     label: 'Disconnected',
     bgColor: 'bg-gray-500',
-    textColor: 'text-gray-700 dark:text-gray-400'
+    textColor: 'text-text-secondary'
   },
   connecting: {
     label: 'Connecting',

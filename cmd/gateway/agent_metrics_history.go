@@ -282,35 +282,36 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 		return
 	}
 
-	// Consolidated bandwidth query: WireGuard (rate-based) + OpenVPN (delta-based)
-	// Uses UNION ALL to combine both protocols, then aggregates by time bucket
+	// Consolidated bandwidth query: WireGuard (pre-aggregated 1min) + OpenVPN (1min metrics)
+	// Uses pre-aggregated tables for optimal performance (vs raw timeseries)
+	// NOTE: Cast to bigint to ensure consistent types for Go's sql.Scan()
 	query := `
 		WITH combined_bandwidth AS (
-			-- WireGuard: uses rate-based metrics (bytes per second)
+			-- WireGuard: uses pre-aggregated 1-minute metrics (much faster than raw timeseries)
 			SELECT
-				date_trunc('minute', time) as time_bucket,
-				SUM(tx_rate_bytes_per_sec) as tx_bytes_per_sec,
-				SUM(rx_rate_bytes_per_sec) as rx_bytes_per_sec
-			FROM wireguard_metrics_timeseries
+				time as time_bucket,
+				COALESCE(SUM(tx_rate_bytes_per_sec), 0)::bigint as tx_bytes_per_sec,
+				COALESCE(SUM(rx_rate_bytes_per_sec), 0)::bigint as rx_bytes_per_sec
+			FROM wireguard_metrics_1min
 			WHERE time >= NOW() - INTERVAL '2 hours'
-			GROUP BY date_trunc('minute', time)
+			GROUP BY time
 
 			UNION ALL
 
 			-- OpenVPN: uses delta metrics (bytes per minute, converted to per second)
 			SELECT
 				time as time_bucket,
-				SUM(tx_bytes) / 60.0 as tx_bytes_per_sec,
-				SUM(rx_bytes) / 60.0 as rx_bytes_per_sec
+				COALESCE(SUM(tx_bytes) / 60, 0)::bigint as tx_bytes_per_sec,
+				COALESCE(SUM(rx_bytes) / 60, 0)::bigint as rx_bytes_per_sec
 			FROM openvpn_traffic_metrics_1min
 			WHERE time >= NOW() - INTERVAL '2 hours'
 			GROUP BY time
 		)
 		SELECT
 			time_bucket as time,
-			SUM(rx_bytes_per_sec + tx_bytes_per_sec) / (1024.0 * 1024.0 * 8.0) as bandwidth_mbps,
-			SUM(tx_bytes_per_sec) as tx_bytes_per_sec,
-			SUM(rx_bytes_per_sec) as rx_bytes_per_sec
+			COALESCE(SUM(rx_bytes_per_sec + tx_bytes_per_sec), 0) / (1024.0 * 1024.0 * 8.0) as bandwidth_mbps,
+			COALESCE(SUM(tx_bytes_per_sec), 0)::bigint as tx_bytes_per_sec,
+			COALESCE(SUM(rx_bytes_per_sec), 0)::bigint as rx_bytes_per_sec
 		FROM combined_bandwidth
 		GROUP BY time_bucket
 		ORDER BY time_bucket DESC

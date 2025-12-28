@@ -10,12 +10,12 @@
             </div>
           </div>
           <div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+            <h3 class="text-lg font-semibold text-text">
               {{ provider.provider_name }}
             </h3>
             <div class="flex items-center gap-2 mt-1">
               <span class="text-lg">{{ getCountryFlag(provider.country_code) }}</span>
-              <span class="text-sm text-gray-600 dark:text-gray-400">{{ provider.country_code }}</span>
+              <span class="text-sm text-text-secondary">{{ provider.country_code }}</span>
             </div>
           </div>
         </div>
@@ -32,21 +32,21 @@
       <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <!-- Endpoint -->
         <div>
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Endpoint</dt>
-          <dd class="mt-1 text-sm text-gray-900 dark:text-white font-mono">{{ provider.endpoint }}</dd>
+          <dt class="text-sm font-medium text-text-secondary">Endpoint</dt>
+          <dd class="mt-1 text-sm text-text font-mono">{{ provider.endpoint }}</dd>
         </div>
 
         <!-- Public Key -->
         <div>
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Public Key</dt>
-          <dd class="mt-1 text-sm text-gray-900 dark:text-white font-mono truncate" :title="provider.public_key">
+          <dt class="text-sm font-medium text-text-secondary">Public Key</dt>
+          <dd class="mt-1 text-sm text-text font-mono truncate" :title="provider.public_key">
             {{ truncateKey(provider.public_key) }}
           </dd>
         </div>
 
         <!-- Latency -->
         <div>
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Latency</dt>
+          <dt class="text-sm font-medium text-text-secondary">Latency</dt>
           <dd class="mt-1">
             <span v-if="provider.latency_ms" class="inline-flex items-center gap-x-1.5">
               <div class="flex-none rounded-full p-1" :class="getLatencyIndicatorClass(provider.latency_ms)">
@@ -62,13 +62,13 @@
 
         <!-- Health Status -->
         <div>
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Health Status</dt>
+          <dt class="text-sm font-medium text-text-secondary">Health Status</dt>
           <dd class="mt-1">
             <span v-if="provider.health_status" class="inline-flex items-center gap-x-1.5">
               <div class="flex-none rounded-full p-1" :class="getHealthColor(provider.health_status)">
                 <div class="h-1.5 w-1.5 rounded-full bg-current"></div>
               </div>
-              <span class="text-sm font-medium text-gray-900 dark:text-white capitalize">
+              <span class="text-sm font-medium text-text capitalize">
                 {{ provider.health_status }}
               </span>
             </span>
@@ -78,8 +78,8 @@
 
         <!-- Last Health Check -->
         <div class="sm:col-span-2">
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Last Health Check</dt>
-          <dd class="mt-1 text-sm text-gray-900 dark:text-white">
+          <dt class="text-sm font-medium text-text-secondary">Last Health Check</dt>
+          <dd class="mt-1 text-sm text-text">
             <span v-if="provider.last_health_check">
               {{ formatTimestamp(provider.last_health_check) }}
             </span>
@@ -89,13 +89,13 @@
 
         <!-- Allowed IPs -->
         <div v-if="provider.allowed_ips && provider.allowed_ips.length > 0" class="sm:col-span-2">
-          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Allowed IPs</dt>
+          <dt class="text-sm font-medium text-text-secondary">Allowed IPs</dt>
           <dd class="mt-1">
             <div class="flex flex-wrap gap-2">
               <span
                 v-for="(ip, index) in provider.allowed_ips"
                 :key="index"
-                class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-300"
+                class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-text"
               >
                 {{ ip }}
               </span>

@@ -16,8 +16,8 @@
               </div>
             </div>
             <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Exits</p>
-              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ summary.total_exits }}</p>
+              <p class="text-sm font-medium text-text-secondary">Total Exits</p>
+              <p class="text-2xl font-semibold text-text">{{ summary.total_exits }}</p>
             </div>
           </div>
         </div>
@@ -30,8 +30,8 @@
               </div>
             </div>
             <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">WireGuard</p>
-              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ summary.wireguard_exits }}</p>
+              <p class="text-sm font-medium text-text-secondary">WireGuard</p>
+              <p class="text-2xl font-semibold text-text">{{ summary.wireguard_exits }}</p>
             </div>
           </div>
         </div>
@@ -44,8 +44,8 @@
               </div>
             </div>
             <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">OpenVPN</p>
-              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ summary.openvpn_exits }}</p>
+              <p class="text-sm font-medium text-text-secondary">OpenVPN</p>
+              <p class="text-2xl font-semibold text-text">{{ summary.openvpn_exits }}</p>
             </div>
           </div>
         </div>
@@ -58,8 +58,8 @@
               </div>
             </div>
             <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Active</p>
-              <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ summary.active_exits }}</p>
+              <p class="text-sm font-medium text-text-secondary">Active</p>
+              <p class="text-2xl font-semibold text-text">{{ summary.active_exits }}</p>
             </div>
           </div>
         </div>
@@ -67,7 +67,7 @@
 
       <!-- Protocol Filter -->
       <div class="mb-4 flex items-center space-x-4">
-        <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Filter:</span>
+        <span class="text-sm font-medium text-text">Filter:</span>
         <div class="flex space-x-2">
           <button
             @click="filterProtocol = 'all'"
@@ -108,8 +108,8 @@
       <!-- Empty State -->
       <div v-if="filteredExits.length === 0" class="text-center py-12">
         <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No exits available</h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h3 class="mt-2 text-sm font-semibold text-text">No exits available</h3>
+        <p class="mt-1 text-sm text-text-secondary">
           Configure WireGuard or OpenVPN exits to enable unified routing.
         </p>
       </div>
@@ -139,10 +139,10 @@
                 />
               </div>
               <div>
-                <h3 class="text-sm font-medium text-gray-900 dark:text-white">
+                <h3 class="text-sm font-medium text-text">
                   {{ exit.name }}
                 </h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
+                <p class="text-xs text-text-secondary">
                   {{ exit.protocol === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}
                 </p>
               </div>
@@ -159,21 +159,21 @@
 
           <div class="mt-4 grid grid-cols-2 gap-4 text-sm">
             <div>
-              <span class="text-gray-500 dark:text-gray-400">Location:</span>
+              <span class="text-text-secondary">Location:</span>
               <div class="flex items-center space-x-1 mt-0.5">
                 <span class="text-lg">{{ getCountryFlag(exit.country_code) }}</span>
-                <span class="text-gray-900 dark:text-white">{{ exit.country_code }}</span>
+                <span class="text-text">{{ exit.country_code }}</span>
               </div>
             </div>
             <div>
-              <span class="text-gray-500 dark:text-gray-400">Latency:</span>
-              <span class="ml-1 text-gray-900 dark:text-white">
+              <span class="text-text-secondary">Latency:</span>
+              <span class="ml-1 text-text">
                 {{ exit.latency_ms ? `${exit.latency_ms}ms` : 'N/A' }}
               </span>
             </div>
           </div>
 
-          <div v-if="exit.endpoint" class="mt-3 text-xs text-gray-500 dark:text-gray-400 truncate">
+          <div v-if="exit.endpoint" class="mt-3 text-xs text-text-secondary truncate">
             {{ exit.endpoint }}
           </div>
         </div>

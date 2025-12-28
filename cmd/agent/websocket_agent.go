@@ -211,6 +211,12 @@ func (w *WebSocketAgent) Start() error {
 	w.openvpnLogMonitor = NewOpenVPNLogMonitor(w, "")
 	w.openvpnLogMonitor.Start()
 
+	// Start OpenVPN metrics collector for real-time client status via management interface
+	// This collects metrics from ALL OpenVPN interfaces that have management enabled
+	// Similar to how WireGuard uses 'wg show' for peer metrics
+	w.openvpnMetricsCollector = NewOpenVPNMetricsCollector(w)
+	w.openvpnMetricsCollector.Start()
+
 	// Robust initial connection with retry mechanism for post-reboot scenarios
 	// Network stack and DNS may not be fully ready immediately after system boot
 	go w.establishInitialConnection()
@@ -282,6 +288,11 @@ func (w *WebSocketAgent) Stop() error {
 	// Stop OpenVPN log monitor
 	if w.openvpnLogMonitor != nil {
 		w.openvpnLogMonitor.Stop()
+	}
+
+	// Stop OpenVPN metrics collector
+	if w.openvpnMetricsCollector != nil {
+		w.openvpnMetricsCollector.Stop()
 	}
 
 	// Stop whitelist file watcher

@@ -4,7 +4,7 @@
     <div v-if="compact" class="relative">
       <button
         @click="showDropdown = !showDropdown"
-        class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-white dark:bg-gray-800 hover:bg-surface-secondary transition-colors"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-secondary transition-colors"
       >
         <span class="flex gap-0.5">
           <span
@@ -14,7 +14,7 @@
             :style="{ backgroundColor: color }"
           />
         </span>
-        <span class="text-sm text-gray-600 dark:text-gray-300">{{ activeTheme?.name }}</span>
+        <span class="text-sm text-text-secondary">{{ activeTheme?.name }}</span>
         <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
         </svg>
@@ -31,7 +31,7 @@
       >
         <div
           v-if="showDropdown"
-          class="absolute right-0 mt-2 w-56 rounded-lg shadow-lg bg-white dark:bg-gray-800 ring-1 ring-black/5 dark:ring-white/10 z-50"
+          class="absolute right-0 mt-2 w-56 rounded-lg shadow-lg bg-surface ring-1 ring-black/5 dark:ring-white/10 z-50"
         >
           <div class="py-1">
             <button
@@ -49,7 +49,7 @@
                   :style="{ backgroundColor: color }"
                 />
               </span>
-              <span class="flex-1 text-left text-gray-700 dark:text-gray-200">{{ theme.name }}</span>
+              <span class="flex-1 text-left text-text">{{ theme.name }}</span>
               <svg
                 v-if="theme.id === activeThemeId"
                 class="w-4 h-4 text-secondary-500"
@@ -72,7 +72,7 @@
     <div v-else>
       <!-- Create New Theme Button -->
       <div class="mb-4 flex items-center justify-between">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
+        <p class="text-sm text-text-secondary">
           {{ allThemes.length }} themes available
         </p>
         <button
@@ -96,7 +96,7 @@
           :class="[
             theme.id === activeThemeId
               ? 'border-secondary-500 dark:border-secondary-400 bg-secondary-50/50 dark:bg-secondary-900/20'
-              : 'border-border hover:border-gray-300 dark:hover:border-gray-600 bg-white dark:bg-gray-800'
+              : 'border-border hover:border-border bg-surface'
           ]"
         >
           <!-- Color Swatches -->
@@ -110,12 +110,12 @@
           </div>
 
           <!-- Theme Name -->
-          <p class="text-sm font-medium text-center text-gray-700 dark:text-gray-200">
+          <p class="text-sm font-medium text-center text-text">
             {{ theme.name }}
           </p>
 
           <!-- Description -->
-          <p class="text-xs text-center text-gray-500 dark:text-gray-400 mt-0.5">
+          <p class="text-xs text-center text-text-secondary mt-0.5">
             {{ theme.description }}
           </p>
 
@@ -182,15 +182,15 @@
       >
         <div
           v-if="activeThemeId === 'custom'"
-          class="mt-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-border"
+          class="mt-4 p-4 rounded-lg bg-surface-secondary border border-border"
         >
           <div class="flex items-center justify-between mb-3">
-            <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            <h4 class="text-sm font-medium text-text">
               Custom Colour Configuration
             </h4>
             <button
               @click="handleResetColors"
-              class="text-xs text-gray-500 dark:text-gray-400 hover:text-error-600 dark:hover:text-error-400 transition-colors"
+              class="text-xs text-text-secondary hover:text-error-600 dark:hover:text-error-400 transition-colors"
             >
               Reset to defaults
             </button>
@@ -202,7 +202,7 @@
               :key="colorDef.name"
               class="flex flex-col"
             >
-              <label class="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5 capitalize">
+              <label class="text-xs font-medium text-text-secondary mb-1.5 capitalize">
                 {{ colorDef.label }}
               </label>
               <div class="flex items-center gap-2">
@@ -211,7 +211,7 @@
                     type="color"
                     :value="customColors[colorDef.name]"
                     @input="(e) => handleColorChange(colorDef.name, e.target.value)"
-                    class="w-10 h-10 rounded-lg border-2 border-gray-200 dark:border-gray-600 cursor-pointer appearance-none bg-transparent"
+                    class="w-10 h-10 rounded-lg border-2 border-border cursor-pointer appearance-none bg-transparent"
                     :style="{ backgroundColor: customColors[colorDef.name] }"
                   />
                 </div>
@@ -221,10 +221,10 @@
                     :value="customColors[colorDef.name]"
                     @change="(e) => handleColorChange(colorDef.name, e.target.value)"
                     maxlength="7"
-                    class="w-full px-2 py-1.5 text-xs font-mono rounded border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+                    class="w-full px-2 py-1.5 text-xs font-mono rounded border border-border bg-surface text-text focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
                     placeholder="#000000"
                   />
-                  <p class="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">
+                  <p class="text-[10px] text-text-secondary mt-0.5">
                     {{ colorDef.hint }}
                   </p>
                 </div>
@@ -234,7 +234,7 @@
 
           <!-- Live Preview -->
           <div class="mt-4 pt-4 border-t border-border">
-            <p class="text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">Live Preview</p>
+            <p class="text-xs font-medium text-text-secondary mb-2">Live Preview</p>
             <div class="flex flex-wrap gap-2">
               <span
                 v-for="colorDef in semanticColorDefs"
@@ -271,10 +271,10 @@
           >
             <!-- Modal Header -->
           <div class="px-6 py-4 border-b border-border">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+            <h3 class="text-lg font-semibold text-text">
               {{ editingTheme ? 'Edit Theme' : 'Create New Theme' }}
             </h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <p class="text-sm text-text-secondary mt-1">
               {{ editingTheme ? 'Modify your custom theme colours' : 'Create a new colour theme with your preferred colours' }}
             </p>
           </div>
@@ -283,33 +283,33 @@
           <div class="px-6 py-4 space-y-4">
             <!-- Theme Name -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label class="block text-sm font-medium text-text mb-1">
                 Theme Name
               </label>
               <input
                 v-model="newThemeName"
                 type="text"
-                class="w-full px-3 py-2 rounded-lg border border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                class="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                 placeholder="My Custom Theme"
               />
             </div>
 
             <!-- Theme Description -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label class="block text-sm font-medium text-text mb-1">
                 Description (optional)
               </label>
               <input
                 v-model="newThemeDescription"
                 type="text"
-                class="w-full px-3 py-2 rounded-lg border border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                class="w-full px-3 py-2 rounded-lg border border-border bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                 placeholder="A beautiful colour palette"
               />
             </div>
 
             <!-- Color Pickers -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              <label class="block text-sm font-medium text-text mb-3">
                 Theme Colours
               </label>
               <div class="grid grid-cols-2 gap-4">
@@ -321,11 +321,11 @@
                   <input
                     type="color"
                     v-model="newThemeColors[colorDef.name]"
-                    class="w-10 h-10 rounded-lg border-2 border-gray-200 dark:border-gray-600 cursor-pointer"
+                    class="w-10 h-10 rounded-lg border-2 border-border cursor-pointer"
                   />
                   <div class="flex-1">
-                    <p class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ colorDef.label }}</p>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ colorDef.hint }}</p>
+                    <p class="text-sm font-medium text-text">{{ colorDef.label }}</p>
+                    <p class="text-xs text-text-secondary">{{ colorDef.hint }}</p>
                   </div>
                 </div>
               </div>
@@ -333,7 +333,7 @@
 
             <!-- Color Preview -->
             <div class="pt-4 border-t border-border">
-              <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Preview</p>
+              <p class="text-sm font-medium text-text mb-2">Preview</p>
               <div class="flex gap-1">
                 <span
                   v-for="colorDef in semanticColorDefs"
@@ -349,7 +349,7 @@
           <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
             <button
               @click="closeModal"
-              class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-surface-secondary rounded-lg transition-colors"
+              class="px-4 py-2 text-sm font-medium text-text hover:bg-surface-secondary rounded-lg transition-colors"
             >
               Cancel
             </button>
@@ -388,16 +388,16 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
             </div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+            <h3 class="text-lg font-semibold text-text mb-2">
               Delete Theme?
             </h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
+            <p class="text-sm text-text-secondary mb-6">
               Are you sure you want to delete "{{ themeToDelete?.name }}"? This action cannot be undone.
             </p>
             <div class="flex gap-3 justify-center">
               <button
                 @click="showDeleteConfirm = false"
-                class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-surface-secondary rounded-lg transition-colors"
+                class="px-4 py-2 text-sm font-medium text-text hover:bg-surface-secondary rounded-lg transition-colors"
               >
                 Cancel
               </button>

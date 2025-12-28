@@ -5,8 +5,8 @@
       <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Network Groups</h2>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <h2 class="text-lg font-semibold text-text">Network Groups</h2>
+            <p class="text-sm text-text-secondary mt-1">
               Organize networks into logical groups for easier access management
             </p>
           </div>
@@ -24,13 +24,13 @@
       <div class="p-6">
         <div v-if="loading" class="text-center py-12">
           <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-          <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">Loading network groups...</p>
+          <p class="text-sm text-text-secondary mt-2">Loading network groups...</p>
         </div>
 
         <div v-else-if="networkGroups.length === 0" class="text-center py-12">
           <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">No network groups yet</p>
-          <p class="text-xs text-gray-500 dark:text-gray-500 mt-1">Create your first group to get started</p>
+          <p class="text-sm text-text-secondary mt-2">No network groups yet</p>
+          <p class="text-xs text-text-secondary mt-1">Create your first group to get started</p>
         </div>
 
         <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -48,8 +48,8 @@
                   <component :is="getIcon(group.icon)" class="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 class="font-medium text-gray-900 dark:text-white">{{ group.group_name }}</h3>
-                  <p class="text-xs text-gray-600 dark:text-gray-400">{{ group.member_count || 0 }} networks</p>
+                  <h3 class="font-medium text-text">{{ group.group_name }}</h3>
+                  <p class="text-xs text-text-secondary">{{ group.member_count || 0 }} networks</p>
                 </div>
               </div>
               <div class="flex items-center space-x-2">
@@ -69,7 +69,7 @@
                 </button>
               </div>
             </div>
-            <p v-if="group.description" class="text-sm text-gray-600 dark:text-gray-400 mt-2">
+            <p v-if="group.description" class="text-sm text-text-secondary mt-2">
               {{ group.description }}
             </p>
           </div>
@@ -101,40 +101,40 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
                   <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                       Create Network Group
                     </DialogTitle>
                     <div class="mt-4 space-y-4">
                       <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        <label class="block text-sm font-medium text-text mb-1">
                           Group Name *
                         </label>
                         <input
                           v-model="newGroup.group_name"
                           type="text"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
+                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           placeholder="e.g., Cloud Networks"
                         />
                       </div>
 
                       <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        <label class="block text-sm font-medium text-text mb-1">
                           Description
                         </label>
                         <textarea
                           v-model="newGroup.description"
                           rows="3"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
+                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           placeholder="Optional description"
                         ></textarea>
                       </div>
 
                       <div class="grid grid-cols-2 gap-4">
                         <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          <label class="block text-sm font-medium text-text mb-1">
                             Color
                           </label>
                           <input
@@ -145,12 +145,12 @@
                         </div>
 
                         <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          <label class="block text-sm font-medium text-text mb-1">
                             Icon
                           </label>
                           <select
                             v-model="newGroup.icon"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           >
                             <option value="CloudIcon">Cloud</option>
                             <option value="ServerIcon">Server</option>
@@ -174,7 +174,7 @@
                   <button
                     @click="showCreateModal = false"
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
                   >
                     Cancel
                   </button>
@@ -210,10 +210,10 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
                 <div>
                   <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                       {{ selectedGroup?.group_name }} - Members
                     </DialogTitle>
                     <div class="mt-4">
@@ -221,7 +221,7 @@
                         <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-info-600"></div>
                       </div>
                       <div v-else-if="groupMembers.length === 0" class="text-center py-8">
-                        <p class="text-sm text-gray-600 dark:text-gray-400">No networks in this group</p>
+                        <p class="text-sm text-text-secondary">No networks in this group</p>
                       </div>
                       <div v-else class="space-y-2">
                         <div
@@ -230,8 +230,8 @@
                           class="flex items-center justify-between p-3 bg-surface-secondary/50 rounded-lg"
                         >
                           <div>
-                            <p class="font-medium text-gray-900 dark:text-white">{{ member.network_name }}</p>
-                            <p class="text-sm text-gray-600 dark:text-gray-400">{{ member.cidr }}</p>
+                            <p class="font-medium text-text">{{ member.network_name }}</p>
+                            <p class="text-sm text-text-secondary">{{ member.cidr }}</p>
                           </div>
                           <button
                             @click="removeMember(member.network_id)"
@@ -248,7 +248,7 @@
                   <button
                     @click="showViewModal = false"
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                    class="inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
                   >
                     Close
                   </button>

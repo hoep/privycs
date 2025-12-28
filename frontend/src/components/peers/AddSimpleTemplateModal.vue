@@ -102,7 +102,7 @@
                                 {{ iface.interface_name }}
                               </button>
                             </MenuItem>
-                            <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
+                            <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
                               No interfaces available
                             </div>
                           </MenuItems>

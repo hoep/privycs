@@ -3,18 +3,18 @@
     <table v-if="data && data.length > 0" class="min-w-full divide-y divide-border">
       <thead class="bg-surface-secondary sticky top-0">
         <tr>
-          <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Interface</th>
-          <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">RX</th>
-          <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">TX</th>
-          <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Speed</th>
+          <th class="px-3 py-2 text-left text-xs font-medium text-text-secondary uppercase">Interface</th>
+          <th class="px-3 py-2 text-right text-xs font-medium text-text-secondary uppercase">RX</th>
+          <th class="px-3 py-2 text-right text-xs font-medium text-text-secondary uppercase">TX</th>
+          <th class="px-3 py-2 text-right text-xs font-medium text-text-secondary uppercase">Speed</th>
         </tr>
       </thead>
       <tbody class="card divide-y divide-border">
         <tr v-for="iface in data" :key="iface.interface_name">
-          <td class="px-3 py-2 text-sm font-medium text-gray-900 dark:text-white">{{ iface.interface_name }}</td>
-          <td class="px-3 py-2 text-sm text-right text-gray-500 dark:text-gray-400">{{ formatBytes(iface.total_rx_bytes) }}</td>
-          <td class="px-3 py-2 text-sm text-right text-gray-500 dark:text-gray-400">{{ formatBytes(iface.total_tx_bytes) }}</td>
-          <td class="px-3 py-2 text-sm text-right text-gray-500 dark:text-gray-400">{{ iface.avg_speed_mbps?.toFixed(0) }} Mbps</td>
+          <td class="px-3 py-2 text-sm font-medium text-text">{{ iface.interface_name }}</td>
+          <td class="px-3 py-2 text-sm text-right text-text-secondary">{{ formatBytes(iface.total_rx_bytes) }}</td>
+          <td class="px-3 py-2 text-sm text-right text-text-secondary">{{ formatBytes(iface.total_tx_bytes) }}</td>
+          <td class="px-3 py-2 text-sm text-right text-text-secondary">{{ iface.avg_speed_mbps?.toFixed(0) }} Mbps</td>
         </tr>
       </tbody>
     </table>

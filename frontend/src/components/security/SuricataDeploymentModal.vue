@@ -44,24 +44,24 @@
               <div v-if="!isInstalling && !isCompleted" class="p-6 space-y-6">
                 <!-- Interface Selection -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Network Interface *
                   </label>
                   <Menu as="div" class="relative">
-                    <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md subcard px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+                    <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md subcard px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
                       <span v-if="selectedInterface">{{ selectedInterface.label }}</span>
-                      <span v-else class="text-gray-500 dark:text-gray-400">Select network interface...</span>
+                      <span v-else class="text-text-secondary">Select network interface...</span>
                       <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
                     </MenuButton>
                     <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                       <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left divide-y divide-border rounded-md modal border border-border shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
                         <div class="py-1">
                           <MenuItem v-for="iface in availableInterfaces" :key="iface.name" v-slot="{ active }">
-                            <button @click="selectInterface(iface)" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'group flex items-center px-4 py-2 text-sm w-full text-left']">
-                              <component :is="iface.icon === 'GlobeAltIcon' ? GlobeAltIcon : ServerIcon" :class="[active ? 'text-secondary-600 dark:text-secondary-400' : 'text-gray-500 dark:text-gray-400', 'mr-3 h-5 w-5']" aria-hidden="true" />
+                            <button @click="selectInterface(iface)" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'group flex items-center px-4 py-2 text-sm w-full text-left']">
+                              <component :is="iface.icon === 'GlobeAltIcon' ? GlobeAltIcon : ServerIcon" :class="[active ? 'text-secondary-600 dark:text-secondary-400' : 'text-text-secondary', 'mr-3 h-5 w-5']" aria-hidden="true" />
                               <div class="flex-1">
                                 <div class="font-medium">{{ iface.label }}</div>
-                                <div class="text-xs text-gray-500 dark:text-gray-400">{{ iface.description }}</div>
+                                <div class="text-xs text-text-secondary">{{ iface.description }}</div>
                               </div>
                             </button>
                           </MenuItem>
@@ -69,23 +69,23 @@
                       </MenuItems>
                     </transition>
                   </Menu>
-                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  <p class="mt-1 text-sm text-text-secondary">
                     Interface to monitor for network traffic
                   </p>
                 </div>
 
                 <!-- Custom Interface Input -->
                 <div v-if="showCustomInterface" class="ml-4">
-                  <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Custom Interface Name *
                   </label>
                   <input
                     v-model="config.customInterface"
                     type="text"
                     placeholder="e.g., ens18, enp0s8, wlp3s0"
-                    class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
+                    class="block w-full rounded-md border-border dark:bg-gray-700 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  <p class="mt-1 text-xs text-text-secondary">
                     Enter the exact interface name from your system
                   </p>
                 </div>
@@ -93,7 +93,7 @@
                 <!-- Home Network CIDR -->
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <label class="block text-sm font-medium text-gray-900 dark:text-white">
+                    <label class="block text-sm font-medium text-text">
                       Home Network CIDR *
                     </label>
                     <button
@@ -109,10 +109,10 @@
                     @input="validateCIDR"
                     rows="3"
                     placeholder="10.8.0.0/24&#10;192.168.1.0/24&#10;172.16.0.0/12"
-                    class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500 font-mono text-sm"
+                    class="block w-full rounded-md border-border dark:bg-gray-700 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500 font-mono text-sm"
                   ></textarea>
                   <div class="mt-1 flex items-start justify-between">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Supports multiple CIDRs (comma or newline-separated). IPv4 & IPv6 supported.
                     </p>
                   </div>
@@ -126,7 +126,7 @@
 
                 <!-- Mode Selection -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Operation Mode
                   </label>
                   <div class="flex space-x-4">
@@ -137,7 +137,7 @@
                         value="ids"
                         class="h-4 w-4 text-secondary-600 border-gray-300 focus:ring-secondary-500"
                       />
-                      <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">IDS (Detection only)</span>
+                      <span class="ml-2 text-sm text-text">IDS (Detection only)</span>
                     </label>
                     <label class="flex items-center">
                       <input
@@ -146,10 +146,10 @@
                         value="ips"
                         class="h-4 w-4 text-secondary-600 border-gray-300 focus:ring-secondary-500"
                       />
-                      <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">IPS (Inline prevention)</span>
+                      <span class="ml-2 text-sm text-text">IPS (Inline prevention)</span>
                     </label>
                   </div>
-                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  <p class="mt-1 text-sm text-text-secondary">
                     IDS mode monitors traffic, IPS mode can block threats
                   </p>
                 </div>
@@ -168,7 +168,7 @@
                 <div class="flex justify-end space-x-3">
                   <button
                     @click="handleClose"
-                    class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 rounded-lg transition-colors"
+                    class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border hover:bg-surface-tertiary rounded-lg transition-colors"
                   >
                     Cancel
                   </button>
@@ -187,10 +187,10 @@
                 <!-- Progress Bar -->
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <span class="text-sm font-medium text-gray-900 dark:text-white">Installation Progress</span>
-                    <span class="text-sm font-medium text-gray-900 dark:text-white">{{ progress }}%</span>
+                    <span class="text-sm font-medium text-text">Installation Progress</span>
+                    <span class="text-sm font-medium text-text">{{ progress }}%</span>
                   </div>
-                  <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                  <div class="w-full bg-surface-tertiary rounded-full h-2">
                     <div
                       :class="[
                         installStatus === 'error' ? 'bg-error-600' : 'bg-secondary-600',
@@ -207,7 +207,7 @@
                     v-for="step in installationSteps"
                     :key="step.id"
                     class="flex items-center space-x-3 p-3 rounded-lg"
-                    :class="step.status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : step.status === 'in_progress' ? 'bg-secondary-50 dark:bg-secondary-900/20' : 'bg-gray-50 dark:bg-gray-900'"
+                    :class="step.status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : step.status === 'in_progress' ? 'bg-secondary-50 dark:bg-secondary-900/20' : 'bg-surface-secondary'"
                   >
                     <component
                       :is="getStepIcon(step.status)"
@@ -215,8 +215,8 @@
                       class="h-5 w-5 flex-shrink-0"
                     />
                     <div class="flex-1 min-w-0">
-                      <p class="text-sm font-medium text-gray-900 dark:text-white">{{ step.title }}</p>
-                      <p v-if="step.message" class="text-xs text-gray-600 dark:text-gray-400">{{ step.message }}</p>
+                      <p class="text-sm font-medium text-text">{{ step.title }}</p>
+                      <p v-if="step.message" class="text-xs text-text-secondary">{{ step.message }}</p>
                     </div>
                   </div>
                 </div>
@@ -524,7 +524,7 @@ export default {
       if (status === 'completed') return 'text-success-500'
       if (status === 'in_progress') return 'text-secondary-500 animate-spin'
       if (status === 'error') return 'text-error-500'
-      return 'text-gray-400'
+      return 'text-text-secondary'
     }
 
     const handleClose = () => {

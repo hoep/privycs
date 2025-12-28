@@ -1,13 +1,13 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
               to="/vpn/openvpn/interfaces"
-              class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              class="p-2 hover:bg-surface-tertiary rounded-lg transition-colors"
             >
               <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
@@ -18,10 +18,10 @@
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Create OpenVPN Interface
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Configure a new OpenVPN server or client interface
                 </p>
               </div>
@@ -46,21 +46,21 @@
             </template>
             <template v-else-if="currentStep === index + 1">
               <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700"></div>
+                <div class="h-0.5 w-full bg-surface-tertiary"></div>
               </div>
-              <span class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-white dark:bg-gray-900">
+              <span class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-surface">
                 <span class="h-2.5 w-2.5 rounded-full bg-primary-600"></span>
               </span>
             </template>
             <template v-else>
               <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700"></div>
+                <div class="h-0.5 w-full bg-surface-tertiary"></div>
               </div>
-              <span class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900">
+              <span class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-surface">
                 <span class="h-2.5 w-2.5 rounded-full bg-transparent"></span>
               </span>
             </template>
-            <span class="absolute top-10 left-1/2 transform -translate-x-1/2 w-max text-xs font-medium" :class="currentStep >= index + 1 ? 'text-primary-600 dark:text-primary-400' : 'text-gray-500 dark:text-gray-400'">
+            <span class="absolute top-10 left-1/2 transform -translate-x-1/2 w-max text-xs font-medium" :class="currentStep >= index + 1 ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary'">
               {{ step.name }}
             </span>
           </li>
@@ -70,18 +70,18 @@
 
     <!-- Step Content -->
     <div class="max-w-4xl mx-auto px-6 pb-12">
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+      <div class="bg-surface rounded-xl shadow-sm border border-border p-8">
 
         <!-- Step 1: Role & Mode Selection -->
         <div v-if="currentStep === 1" class="space-y-8">
           <div>
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">Select Interface Role & Mode</h2>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Choose the primary purpose and connection type for this OpenVPN interface</p>
+            <h2 class="text-lg font-semibold text-text mb-2">Select Interface Role & Mode</h2>
+            <p class="text-sm text-text-secondary">Choose the primary purpose and connection type for this OpenVPN interface</p>
           </div>
 
           <!-- Role Selection -->
           <div>
-            <label class="text-base font-semibold text-gray-900 dark:text-white mb-4 block">Interface Role</label>
+            <label class="text-base font-semibold text-text mb-4 block">Interface Role</label>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <button
                 v-for="role in roles"
@@ -92,7 +92,7 @@
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_role === role.id
                     ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-gray-300 dark:border-gray-600 hover:border-primary-400 dark:hover:border-primary-500'
+                    : 'border-border hover:border-primary-400 dark:hover:border-primary-500'
                 ]"
               >
                 <div class="flex items-start space-x-4">
@@ -100,8 +100,8 @@
                     <component :is="role.icon" class="h-6 w-6" :class="role.iconColor" />
                   </div>
                   <div class="flex-1">
-                    <h3 class="font-semibold text-gray-900 dark:text-white">{{ role.name }}</h3>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ role.description }}</p>
+                    <h3 class="font-semibold text-text">{{ role.name }}</h3>
+                    <p class="text-sm text-text-secondary mt-1">{{ role.description }}</p>
                   </div>
                 </div>
               </button>
@@ -110,7 +110,7 @@
 
           <!-- Mode Selection -->
           <div>
-            <label class="text-base font-semibold text-gray-900 dark:text-white mb-4 block">Interface Mode</label>
+            <label class="text-base font-semibold text-text mb-4 block">Interface Mode</label>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <button
                 v-for="mode in modes"
@@ -121,11 +121,11 @@
                   'p-6 rounded-lg border-2 transition-all text-left',
                   formData.interface_mode === mode.id
                     ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-gray-300 dark:border-gray-600 hover:border-primary-400 dark:hover:border-primary-500'
+                    : 'border-border hover:border-primary-400 dark:hover:border-primary-500'
                 ]"
               >
-                <h3 class="font-semibold text-gray-900 dark:text-white">{{ mode.name }}</h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">{{ mode.description }}</p>
+                <h3 class="font-semibold text-text">{{ mode.name }}</h3>
+                <p class="text-sm text-text-secondary mt-2">{{ mode.description }}</p>
               </button>
             </div>
           </div>
@@ -143,46 +143,46 @@
 
           <!-- Overlay Provider Configuration (shown when overlay_clients role is selected) -->
           <div v-if="formData.interface_role === 'overlay_clients'" class="space-y-4 p-4 rounded-lg border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20">
-            <h4 class="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+            <h4 class="text-sm font-semibold text-text flex items-center gap-2">
               <AdjustmentsHorizontalIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
               Overlay Provider Configuration
             </h4>
 
             <!-- Provider Interface Selection -->
             <div>
-              <label for="overlay-provider-interface" class="block text-sm font-medium text-gray-900 dark:text-white">
+              <label for="overlay-provider-interface" class="block text-sm font-medium text-text">
                 Provider Interface
               </label>
               <select
                 id="overlay-provider-interface"
                 v-model="formData.overlay_provider_interface_id"
-                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
               >
                 <option :value="null">Select provider interface...</option>
                 <option v-for="iface in overlayProviderInterfaces" :key="`${iface.vpn_type}-${iface.id}`" :value="iface.id">
                   {{ iface.display_name }}
                 </option>
               </select>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p class="mt-1 text-xs text-text-secondary">
                 Link to any overlay_providers interface (WireGuard or OpenVPN)
               </p>
             </div>
 
             <!-- Routing Policy Selection -->
             <div>
-              <label for="overlay-routing-policy" class="block text-sm font-medium text-gray-900 dark:text-white">
+              <label for="overlay-routing-policy" class="block text-sm font-medium text-text">
                 Routing Policy
               </label>
               <select
                 id="overlay-routing-policy"
                 v-model="formData.overlay_routing_policy"
-                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
               >
                 <option v-for="policy in overlayRoutingPolicies" :key="policy.id" :value="policy.id">
                   {{ policy.name }}
                 </option>
               </select>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p class="mt-1 text-xs text-text-secondary">
                 {{ overlayRoutingPolicies.find(p => p.id === formData.overlay_routing_policy)?.description }}
               </p>
             </div>
@@ -197,18 +197,18 @@
         <!-- Step 2: Basic Configuration -->
         <div v-if="currentStep === 2" class="space-y-6">
           <div>
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">Basic Configuration</h2>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Configure the fundamental interface settings</p>
+            <h2 class="text-lg font-semibold text-text mb-2">Basic Configuration</h2>
+            <p class="text-sm text-text-secondary">Configure the fundamental interface settings</p>
           </div>
 
           <form @submit.prevent class="space-y-6">
             <!-- Agent Selection -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label class="block text-sm font-medium text-text mb-2">
                 Target Agent <span class="text-error-500">*</span>
               </label>
               <Menu as="div" class="relative">
-                <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600">
+                <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
                   {{ selectedAgent?.name || 'Select Agent' }}
                   <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-400" />
                 </MenuButton>
@@ -220,14 +220,14 @@
                   leave-from-class="transform opacity-100 scale-100"
                   leave-to-class="transform opacity-0 scale-95"
                 >
-                  <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-white dark:bg-gray-700 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60 overflow-auto">
+                  <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60 overflow-auto">
                     <div class="py-1">
                       <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
                         <button
                           type="button"
                           @click="selectAgent(agent)"
                           :class="[
-                            active ? 'bg-gray-100 dark:bg-gray-600 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                            active ? 'bg-surface-tertiary text-text' : 'text-text',
                             'flex items-center px-4 py-2 text-sm w-full text-left'
                           ]"
                         >
@@ -244,7 +244,7 @@
 
             <!-- Interface Name -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label class="block text-sm font-medium text-text mb-2">
                 Interface Name <span class="text-error-500">*</span>
               </label>
               <input
@@ -252,14 +252,14 @@
                 type="text"
                 required
                 placeholder="ovpn0"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">OpenVPN interface name (e.g., ovpn0, ovpn1)</p>
+              <p class="mt-1 text-xs text-text-secondary">OpenVPN interface name (e.g., ovpn0, ovpn1)</p>
             </div>
 
             <!-- Port -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label class="block text-sm font-medium text-text mb-2">
                 Listen Port <span class="text-error-500">*</span>
               </label>
               <input
@@ -269,17 +269,17 @@
                 max="65535"
                 required
                 placeholder="1194"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Default: 1194 (UDP) or 443 (TCP)</p>
+              <p class="mt-1 text-xs text-text-secondary">Default: 1194 (UDP) or 443 (TCP)</p>
             </div>
 
             <!-- Protocol -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Protocol</label>
+              <label class="block text-sm font-medium text-text mb-2">Protocol</label>
               <select
                 v-model="formData.protocol"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
               >
                 <option value="udp">UDP (Recommended)</option>
                 <option value="tcp">TCP</option>
@@ -288,7 +288,7 @@
 
             <!-- Server Network with Interface IP -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label class="block text-sm font-medium text-text mb-2">
                 Interface IP / Server Network <span class="text-error-500">*</span>
               </label>
               <input
@@ -298,8 +298,8 @@
                 required
                 placeholder="10.8.0.254/24"
                 :class="[
-                  'w-full rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono',
-                  serverNetworkError ? 'border-error-500 focus:border-error-500 focus:ring-error-500' : 'border-gray-300 dark:border-gray-600'
+                  'w-full rounded-md bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono',
+                  serverNetworkError ? 'border-error-500 focus:border-error-500 focus:ring-error-500' : 'border-border'
                 ]"
               />
               <p v-if="serverNetworkError" class="mt-1 text-xs text-error-500">{{ serverNetworkError }}</p>
@@ -314,15 +314,15 @@
                   </div>
                 </div>
               </div>
-              <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Enter the interface IP with CIDR notation (e.g., <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">10.8.0.254/24</code>).
+              <p v-else class="mt-1 text-xs text-text-secondary">
+                Enter the interface IP with CIDR notation (e.g., <code class="bg-surface-tertiary px-1 rounded">10.8.0.254/24</code>).
                 The interface will use this IP, clients get IPs from the remaining pool.
               </p>
             </div>
 
             <!-- IPv6 Server Network -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label class="block text-sm font-medium text-text mb-2">
                 IPv6 Interface IP / Server Network
               </label>
               <input
@@ -331,8 +331,8 @@
                 type="text"
                 placeholder="fd00:vpn::1/64"
                 :class="[
-                  'w-full rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono',
-                  serverNetworkIPv6Error ? 'border-error-500 focus:border-error-500 focus:ring-error-500' : 'border-gray-300 dark:border-gray-600'
+                  'w-full rounded-md bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono',
+                  serverNetworkIPv6Error ? 'border-error-500 focus:border-error-500 focus:ring-error-500' : 'border-border'
                 ]"
               />
               <p v-if="serverNetworkIPv6Error" class="mt-1 text-xs text-error-500">{{ serverNetworkIPv6Error }}</p>
@@ -345,33 +345,33 @@
                   </div>
                 </div>
               </div>
-              <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Optional: IPv6 interface address with prefix (e.g., <code class="bg-gray-100 dark:bg-gray-700 px-1 rounded">fd00:vpn::1/64</code>)
+              <p v-else class="mt-1 text-xs text-text-secondary">
+                Optional: IPv6 interface address with prefix (e.g., <code class="bg-surface-tertiary px-1 rounded">fd00:vpn::1/64</code>)
               </p>
             </div>
 
             <!-- DNS Servers -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">DNS Servers</label>
+              <label class="block text-sm font-medium text-text mb-2">DNS Servers</label>
               <input
                 v-model="formData.dns_servers"
                 type="text"
                 placeholder="1.1.1.1, 8.8.8.8"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Comma-separated DNS server IPs to push to clients</p>
+              <p class="mt-1 text-xs text-text-secondary">Comma-separated DNS server IPs to push to clients</p>
             </div>
 
             <!-- Push Routes -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Push Routes</label>
+              <label class="block text-sm font-medium text-text mb-2">Push Routes</label>
               <input
                 v-model="formData.push_routes"
                 type="text"
                 placeholder="192.168.1.0/24, 10.0.0.0/8"
-                class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Comma-separated routes to push to clients</p>
+              <p class="mt-1 text-xs text-text-secondary">Comma-separated routes to push to clients</p>
             </div>
           </form>
         </div>
@@ -379,60 +379,60 @@
         <!-- Step 3: Review -->
         <div v-if="currentStep === 3" class="space-y-6">
           <div>
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">Review Configuration</h2>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Verify your settings before creating the interface</p>
+            <h2 class="text-lg font-semibold text-text mb-2">Review Configuration</h2>
+            <p class="text-sm text-text-secondary">Verify your settings before creating the interface</p>
           </div>
 
-          <dl class="divide-y divide-gray-200 dark:divide-gray-700">
+          <dl class="divide-y divide-border">
             <div class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Role & Mode</dt>
-              <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ getRoleModeLabel }}</dd>
+              <dt class="text-sm font-medium text-text-secondary">Role & Mode</dt>
+              <dd class="mt-1 text-sm text-text">{{ getRoleModeLabel }}</dd>
             </div>
             <div class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Agent</dt>
-              <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ selectedAgent?.name || '-' }}</dd>
+              <dt class="text-sm font-medium text-text-secondary">Agent</dt>
+              <dd class="mt-1 text-sm text-text">{{ selectedAgent?.name || '-' }}</dd>
             </div>
             <div class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Interface Name</dt>
-              <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-white">{{ formData.interface_name || '-' }}</dd>
+              <dt class="text-sm font-medium text-text-secondary">Interface Name</dt>
+              <dd class="mt-1 text-sm font-mono text-text">{{ formData.interface_name || '-' }}</dd>
             </div>
             <div class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Listen Port</dt>
-              <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ formData.protocol.toUpperCase() }}:{{ formData.port }}</dd>
+              <dt class="text-sm font-medium text-text-secondary">Listen Port</dt>
+              <dd class="mt-1 text-sm text-text">{{ formData.protocol.toUpperCase() }}:{{ formData.port }}</dd>
             </div>
             <div class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Server Network (IPv4)</dt>
-              <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-white">
+              <dt class="text-sm font-medium text-text-secondary">Server Network (IPv4)</dt>
+              <dd class="mt-1 text-sm font-mono text-text">
                 {{ formData.server_network || '-' }}
-                <span v-if="networkInfo" class="text-gray-500 dark:text-gray-400 ml-2">(Interface: {{ networkInfo.interfaceIP }})</span>
+                <span v-if="networkInfo" class="text-text-secondary ml-2">(Interface: {{ networkInfo.interfaceIP }})</span>
               </dd>
             </div>
             <div v-if="formData.server_network_ipv6" class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Server Network (IPv6)</dt>
-              <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-white">
+              <dt class="text-sm font-medium text-text-secondary">Server Network (IPv6)</dt>
+              <dd class="mt-1 text-sm font-mono text-text">
                 {{ formData.server_network_ipv6 }}
-                <span v-if="networkInfoIPv6" class="text-gray-500 dark:text-gray-400 ml-2">(Interface: {{ networkInfoIPv6.interfaceIP }})</span>
+                <span v-if="networkInfoIPv6" class="text-text-secondary ml-2">(Interface: {{ networkInfoIPv6.interfaceIP }})</span>
               </dd>
             </div>
             <div v-if="formData.dns_servers" class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">DNS Servers</dt>
-              <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ formData.dns_servers }}</dd>
+              <dt class="text-sm font-medium text-text-secondary">DNS Servers</dt>
+              <dd class="mt-1 text-sm text-text">{{ formData.dns_servers }}</dd>
             </div>
             <div v-if="formData.push_routes" class="py-4">
-              <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Push Routes</dt>
-              <dd class="mt-1 text-sm text-gray-900 dark:text-white">{{ formData.push_routes }}</dd>
+              <dt class="text-sm font-medium text-text-secondary">Push Routes</dt>
+              <dd class="mt-1 text-sm text-text">{{ formData.push_routes }}</dd>
             </div>
             <!-- Overlay Configuration (only shown for overlay_clients role) -->
             <template v-if="formData.interface_role === 'overlay_clients'">
               <div class="py-4">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Provider Interface</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white">
+                <dt class="text-sm font-medium text-text-secondary">Provider Interface</dt>
+                <dd class="mt-1 text-sm text-text">
                   {{ overlayProviderInterfaces.find(i => i.id === formData.overlay_provider_interface_id)?.display_name || 'Not selected' }}
                 </dd>
               </div>
               <div class="py-4">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Routing Policy</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white">
+                <dt class="text-sm font-medium text-text-secondary">Routing Policy</dt>
+                <dd class="mt-1 text-sm text-text">
                   {{ overlayRoutingPolicies.find(p => p.id === formData.overlay_routing_policy)?.name || formData.overlay_routing_policy }}
                 </dd>
               </div>
@@ -441,12 +441,12 @@
         </div>
 
         <!-- Navigation Buttons -->
-        <div class="mt-8 flex justify-between pt-6 border-t border-gray-200 dark:border-gray-700">
+        <div class="mt-8 flex justify-between pt-6 border-t border-border">
           <button
             v-if="currentStep > 1"
             type="button"
             @click="previousStep"
-            class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+            class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
           >
             Previous
           </button>
@@ -455,7 +455,7 @@
           <div class="flex items-center space-x-3">
             <router-link
               to="/vpn/openvpn/interfaces"
-              class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+              class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
             >
               Cancel
             </router-link>

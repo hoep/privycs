@@ -5,8 +5,8 @@
       <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Access Control Matrix</h2>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <h2 class="text-lg font-semibold text-text">Access Control Matrix</h2>
+            <p class="text-sm text-text-secondary mt-1">
               Unified access control for users and groups to networks and network groups
             </p>
           </div>
@@ -24,51 +24,51 @@
       <div class="p-6">
         <div v-if="loading" class="text-center py-12">
           <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-success-600"></div>
-          <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">Loading access grants...</p>
+          <p class="text-sm text-text-secondary mt-2">Loading access grants...</p>
         </div>
 
         <div v-else-if="accessGrants.length === 0" class="text-center py-12">
           <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">No access grants yet</p>
-          <p class="text-xs text-gray-500 dark:text-gray-500 mt-1">Grant access to users or groups</p>
+          <p class="text-sm text-text-secondary mt-2">No access grants yet</p>
+          <p class="text-xs text-text-secondary mt-1">Grant access to users or groups</p>
         </div>
 
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-tertiary">
               <tr>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Subject
                 </th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Object
                 </th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Access Type
                 </th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Priority
                 </th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Expires
                 </th>
-                <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
             </thead>
             <tbody class="card divide-y divide-border">
-              <tr v-for="grant in accessGrants" :key="grant.id" class="hover:bg-gray-50 dark:hover:bg-gray-900/50">
+              <tr v-for="grant in accessGrants" :key="grant.id" class="hover:bg-surface-tertiary">
                 <td class="px-4 py-3 whitespace-nowrap">
                   <div class="flex items-center">
                     <UserIcon v-if="grant.user_id" class="h-4 w-4 text-info-500 mr-2" />
                     <UserGroupIcon v-else-if="grant.user_group_id" class="h-4 w-4 text-success-500 mr-2" />
                     <GlobeAltIcon v-else class="h-4 w-4 text-secondary-500 mr-2" />
                     <div>
-                      <p class="text-sm font-medium text-gray-900 dark:text-white">
+                      <p class="text-sm font-medium text-text">
                         {{ getSubjectName(grant) }}
                       </p>
-                      <p class="text-xs text-gray-500 dark:text-gray-400">
+                      <p class="text-xs text-text-secondary">
                         {{ getSubjectType(grant) }}
                       </p>
                     </div>
@@ -80,10 +80,10 @@
                     <FolderIcon v-else-if="grant.network_group_id" class="h-4 w-4 text-success-500 mr-2" />
                     <GlobeAltIcon v-else class="h-4 w-4 text-secondary-500 mr-2" />
                     <div>
-                      <p class="text-sm font-medium text-gray-900 dark:text-white">
+                      <p class="text-sm font-medium text-text">
                         {{ getObjectName(grant) }}
                       </p>
-                      <p class="text-xs text-gray-500 dark:text-gray-400">
+                      <p class="text-xs text-text-secondary">
                         {{ getObjectType(grant) }}
                       </p>
                     </div>
@@ -101,10 +101,10 @@
                     {{ grant.access_type }}
                   </span>
                 </td>
-                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                <td class="px-4 py-3 whitespace-nowrap text-sm text-text">
                   {{ grant.priority || 100 }}
                 </td>
-                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                <td class="px-4 py-3 whitespace-nowrap text-sm text-text-secondary">
                   {{ grant.expires_at ? formatDate(grant.expires_at) : 'Never' }}
                 </td>
                 <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
@@ -146,23 +146,23 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
                 <div>
                   <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                       Grant Network Access
                     </DialogTitle>
                     <div class="mt-4 space-y-4">
                       <!-- Subject Selection -->
                       <div class="grid grid-cols-2 gap-4">
                         <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          <label class="block text-sm font-medium text-text mb-1">
                             Subject Type
                           </label>
                           <select
                             v-model="newGrant.subject_type"
                             @change="resetSubject"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
                           >
                             <option value="user">User</option>
                             <option value="group">User Group</option>
@@ -171,12 +171,12 @@
                         </div>
 
                         <div v-if="newGrant.subject_type !== 'all'">
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          <label class="block text-sm font-medium text-text mb-1">
                             {{ newGrant.subject_type === 'user' ? 'User' : 'Group' }}
                           </label>
                           <select
                             v-model="newGrant.subject_id"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
                           >
                             <option value="">Select...</option>
                             <option
@@ -193,13 +193,13 @@
                       <!-- Object Selection -->
                       <div class="grid grid-cols-2 gap-4">
                         <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          <label class="block text-sm font-medium text-text mb-1">
                             Object Type
                           </label>
                           <select
                             v-model="newGrant.object_type"
                             @change="resetObject"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
                           >
                             <option value="network">Network</option>
                             <option value="network_group">Network Group</option>
@@ -208,12 +208,12 @@
                         </div>
 
                         <div v-if="newGrant.object_type !== 'all'">
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          <label class="block text-sm font-medium text-text mb-1">
                             {{ newGrant.object_type === 'network' ? 'Network' : 'Network Group' }}
                           </label>
                           <select
                             v-model="newGrant.object_id"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
                           >
                             <option value="">Select...</option>
                             <option
@@ -230,12 +230,12 @@
                       <!-- Access Details -->
                       <div class="grid grid-cols-2 gap-4">
                         <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          <label class="block text-sm font-medium text-text mb-1">
                             Access Type
                           </label>
                           <select
                             v-model="newGrant.access_type"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
                           >
                             <option value="full">Full Access</option>
                             <option value="restricted">Restricted</option>
@@ -244,7 +244,7 @@
                         </div>
 
                         <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                          <label class="block text-sm font-medium text-text mb-1">
                             Priority
                           </label>
                           <input
@@ -252,20 +252,20 @@
                             type="number"
                             min="1"
                             max="1000"
-                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
                           />
                         </div>
                       </div>
 
                       <!-- Expiration -->
                       <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        <label class="block text-sm font-medium text-text mb-1">
                           Expires At (optional)
                         </label>
                         <input
                           v-model="newGrant.expires_at"
                           type="datetime-local"
-                          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
                         />
                       </div>
                     </div>
@@ -283,7 +283,7 @@
                   <button
                     @click="showGrantModal = false"
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
                   >
                     Cancel
                   </button>

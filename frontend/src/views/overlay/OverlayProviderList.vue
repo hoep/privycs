@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Modern Clean Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -10,17 +10,17 @@
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Overlay Providers
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage multi-hop VPN providers for overlay routing
                 </p>
               </div>
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+            <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
@@ -44,8 +44,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Total Providers</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white">{{ stats.total }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase">Total Providers</p>
+                <p class="mt-3 text-4xl font-bold text-text">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -53,7 +53,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">All imported providers</p>
+            <p class="text-xs text-text-secondary">All imported providers</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
@@ -63,8 +63,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Active</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white">{{ stats.active }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase">Active</p>
+                <p class="mt-3 text-4xl font-bold text-text">{{ stats.active }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -72,7 +72,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">Currently active</p>
+            <p class="text-xs text-text-secondary">Currently active</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
@@ -82,8 +82,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Healthy</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white">{{ stats.healthy }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase">Healthy</p>
+                <p class="mt-3 text-4xl font-bold text-text">{{ stats.healthy }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -91,7 +91,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">Passing health checks</p>
+            <p class="text-xs text-text-secondary">Passing health checks</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
@@ -101,8 +101,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Countries</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white">{{ stats.countries }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase">Countries</p>
+                <p class="mt-3 text-4xl font-bold text-text">{{ stats.countries }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -110,7 +110,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">Unique countries</p>
+            <p class="text-xs text-text-secondary">Unique countries</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
@@ -125,7 +125,7 @@
               type="text"
               v-model="filters.search"
               placeholder="Search providers..."
-              class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800 dark:text-white dark:ring-gray-600"
+              class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface dark:text-white dark:ring-gray-600"
             />
             <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
               <MagnifyingGlassIcon class="h-5 w-5 text-gray-400" />
@@ -134,7 +134,7 @@
 
           <!-- Country Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
               {{ filters.country !== 'all' ? filters.country : 'All Countries' }}
               <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" />
             </MenuButton>
@@ -142,13 +142,13 @@
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.country = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
+                    <button @click="filters.country = 'all'" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
                       <MapIcon class="mr-3 h-5 w-5 text-gray-400" />
                       All Countries
                     </button>
                   </MenuItem>
                   <MenuItem v-for="country in availableCountries" :key="country" v-slot="{ active }">
-                    <button @click="filters.country = country" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
+                    <button @click="filters.country = country" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
                       <span class="mr-3 text-lg">{{ getCountryFlag(country) }}</span>
                       {{ country }}
                     </button>
@@ -160,7 +160,7 @@
 
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
               {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
               <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" />
             </MenuButton>
@@ -168,25 +168,25 @@
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
+                    <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
                       <CheckCircleIcon class="mr-3 h-5 w-5 text-gray-400" />
                       All Status
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'active'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
+                    <button @click="filters.status = 'active'" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
                       <CheckCircleIcon class="mr-3 h-5 w-5 text-success-500" />
                       Active
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'inactive'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
+                    <button @click="filters.status = 'inactive'" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
                       <XCircleIcon class="mr-3 h-5 w-5 text-gray-500" />
                       Inactive
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'error'" :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-gray-700 dark:text-gray-300']">
+                    <button @click="filters.status = 'error'" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
                       <ExclamationCircleIcon class="mr-3 h-5 w-5 text-error-500" />
                       Error
                     </button>
@@ -203,7 +203,7 @@
         <div class="shadow ring-1 ring-border rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
             <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading providers...</p>
+            <p class="mt-2 text-sm text-text-secondary">Loading providers...</p>
           </div>
         </div>
       </div>
@@ -230,8 +230,8 @@
           <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Providers</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ filteredProviders.length }} provider(s) total</p>
+                <h3 class="text-lg font-semibold text-text">Providers</h3>
+                <p class="mt-1 text-sm text-text-secondary">{{ filteredProviders.length }} provider(s) total</p>
               </div>
             </div>
           </div>
@@ -239,25 +239,25 @@
             <table class="min-w-full divide-y divide-border">
               <thead class="bg-surface-secondary">
                 <tr>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                     Provider
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                     Country
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                     Endpoint
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                     Latency
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                     Health
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">
                     Status
                   </th>
-                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase">
                     Actions
                   </th>
                 </tr>
@@ -266,24 +266,24 @@
                 <tr
                   v-for="provider in filteredProviders"
                   :key="provider.id"
-                  class="hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                  class="hover:bg-surface-tertiary/50"
                 >
                   <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm">
                     <div class="flex items-center gap-2">
                       <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
-                      <span class="font-medium text-gray-900 dark:text-white">{{ provider.peer_name || provider.endpoint || 'Provider ' + provider.id }}</span>
+                      <span class="font-medium text-text">{{ provider.peer_name || provider.endpoint || 'Provider ' + provider.id }}</span>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-700 dark:text-gray-300">
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
                     <div class="flex items-center gap-2">
                       <span class="text-lg">{{ getCountryFlag(provider.country_code) }}</span>
                       <span>{{ provider.country_code }}</span>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-700 dark:text-gray-300">
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
                     {{ provider.endpoint }}
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-700 dark:text-gray-300">
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
                     <span v-if="provider.latency_ms" class="inline-flex items-center gap-x-1.5">
                       <span :class="getLatencyColor(provider.latency_ms)">{{ provider.latency_ms }}ms</span>
                     </span>
@@ -294,7 +294,7 @@
                       <div class="flex-none rounded-full p-1" :class="getHealthColor(provider.health_status)">
                         <div class="h-1.5 w-1.5 rounded-full bg-current"></div>
                       </div>
-                      <span class="text-xs text-gray-500 dark:text-gray-400">
+                      <span class="text-xs text-text-secondary">
                         {{ formatTimestamp(provider.last_health_check) }}
                       </span>
                     </span>
@@ -351,8 +351,8 @@
         <div class="shadow ring-1 ring-border rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
             <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-            <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No providers</h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Get started by importing a VPN provider configuration.</p>
+            <h3 class="mt-2 text-sm font-semibold text-text">No providers</h3>
+            <p class="mt-1 text-sm text-text-secondary">Get started by importing a VPN provider configuration.</p>
             <div class="mt-6">
               <button
                 @click="showImportModal = true"

@@ -14,10 +14,10 @@
     <!-- Info Tooltip -->
     <div class="relative group">
       <InformationCircleIcon
-        class="h-4 w-4 text-gray-400 dark:text-gray-500 cursor-help"
+        class="h-4 w-4 text-text-secondary cursor-help"
       />
       <div
-        class="absolute left-0 top-6 z-50 w-64 p-3 bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200"
+        class="absolute left-0 top-6 z-50 w-64 p-3 bg-surface text-white text-xs rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200"
       >
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
@@ -33,7 +33,7 @@
           </div>
         </div>
         <!-- Arrow -->
-        <div class="absolute -top-1 left-4 w-2 h-2 bg-gray-900 dark:bg-gray-800 transform rotate-45"></div>
+        <div class="absolute -top-1 left-4 w-2 h-2 bg-surface transform rotate-45"></div>
       </div>
     </div>
   </div>

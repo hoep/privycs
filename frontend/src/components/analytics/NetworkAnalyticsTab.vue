@@ -4,13 +4,13 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <!-- Agent Selector -->
       <div class="flex items-center gap-3">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+        <label class="text-sm font-medium text-text whitespace-nowrap">
           Agent:
         </label>
         <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
           <div class="relative min-w-[200px]">
             <ListboxButton class="relative w-full cursor-pointer rounded-lg card py-2 pl-3 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-primary-500">
-              <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
+              <span class="block truncate text-sm text-text">
                 {{ agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent }}
               </span>
               <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
@@ -20,7 +20,7 @@
             <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
               <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto dropdown py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                 <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
-                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                     <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.hostname || agent.id }}</span>
                     <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
                       <CheckIcon class="h-5 w-5" aria-hidden="true" />
@@ -44,7 +44,7 @@
             :class="[
               timeRange === option.value
                 ? 'bg-primary-600 text-white font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                : 'text-text hover:bg-surface-tertiary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
           >
@@ -66,7 +66,7 @@
         >
           <ArrowPathIcon
             :class="[
-              'h-4 w-4 text-gray-600 dark:text-gray-400',
+              'h-4 w-4 text-text-secondary',
               { 'animate-spin': isLoading }
             ]"
           />
@@ -84,8 +84,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Traffic</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Traffic</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -94,7 +94,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Network data transfer</p>
+          <p class="text-xs text-text-secondary truncate">Network data transfer</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
@@ -104,8 +104,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg Bandwidth</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_mbps) }}
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Bandwidth</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_mbps) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -114,7 +114,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Network throughput</p>
+          <p class="text-xs text-text-secondary truncate">Network throughput</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
@@ -124,8 +124,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Interfaces</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatNumber(aggregatedMetrics.active_interfaces) }}
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Interfaces</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatNumber(aggregatedMetrics.active_interfaces) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -134,7 +134,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Network interfaces</p>
+          <p class="text-xs text-text-secondary truncate">Network interfaces</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
@@ -144,8 +144,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Network Efficiency</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ aggregatedMetrics.network_efficiency.toFixed(0) }}
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Network Efficiency</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ aggregatedMetrics.network_efficiency.toFixed(0) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -154,7 +154,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Packets per megabyte</p>
+          <p class="text-xs text-text-secondary truncate">Packets per megabyte</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
@@ -167,8 +167,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total RX</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_rx_bytes) }}
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total RX</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_rx_bytes) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -177,7 +177,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Received data</p>
+          <p class="text-xs text-text-secondary truncate">Received data</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
@@ -187,8 +187,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total TX</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_tx_bytes) }}
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total TX</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_tx_bytes) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -197,7 +197,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Transmitted data</p>
+          <p class="text-xs text-text-secondary truncate">Transmitted data</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
@@ -207,7 +207,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Traffic Over Time -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Network traffic over time
         </h3>
         <NetworkTrafficChart
@@ -218,14 +218,14 @@
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
           No traffic data available
         </div>
       </div>
 
       <!-- Bandwidth Over Time -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Network bandwidth over time
         </h3>
         <NetworkBandwidthChart
@@ -236,7 +236,7 @@
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
           No bandwidth data available
         </div>
       </div>
@@ -247,7 +247,7 @@
 
       <!-- Interface Status -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Interface availability
         </h3>
         <InterfaceStatusHeatmap
@@ -257,14 +257,14 @@
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
           No interface data available
         </div>
       </div>
 
       <!-- Interface Comparison -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Interface statistics
         </h3>
         <InterfaceComparisonTable
@@ -274,7 +274,7 @@
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
           No interface data available
         </div>
       </div>

@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-8 p-8">
-    <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
+    <h1 class="text-3xl font-bold text-text">
       Dual-Ring Bandwidth Chart Demo
     </h1>
 
@@ -8,7 +8,7 @@
     <div class="flex items-center space-x-4">
       <button
         @click="toggleDarkMode"
-        class="px-4 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white"
+        class="px-4 py-2 rounded-lg bg-surface-tertiary text-text"
       >
         {{ isDark ? '☀️ Light Mode' : '🌙 Dark Mode' }}
       </button>
@@ -26,7 +26,7 @@
 
       <!-- Low Traffic -->
       <div class="card p-6">
-        <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+        <h3 class="text-lg font-semibold mb-4 text-text">
           Low Traffic
         </h3>
         <DualRingBandwidthChart
@@ -40,7 +40,7 @@
 
       <!-- Medium Traffic -->
       <div class="card p-6">
-        <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+        <h3 class="text-lg font-semibold mb-4 text-text">
           Medium Traffic
         </h3>
         <DualRingBandwidthChart
@@ -54,7 +54,7 @@
 
       <!-- High Traffic -->
       <div class="card p-6">
-        <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+        <h3 class="text-lg font-semibold mb-4 text-text">
           High Traffic
         </h3>
         <DualRingBandwidthChart
@@ -68,7 +68,7 @@
 
       <!-- Real-time Simulation -->
       <div class="card p-6">
-        <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+        <h3 class="text-lg font-semibold mb-4 text-text">
           Real-time Simulation
         </h3>
         <DualRingBandwidthChart
@@ -82,7 +82,7 @@
 
       <!-- Asymmetric Traffic -->
       <div class="card p-6">
-        <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+        <h3 class="text-lg font-semibold mb-4 text-text">
           Asymmetric Traffic
         </h3>
         <DualRingBandwidthChart
@@ -96,7 +96,7 @@
 
       <!-- Custom Size -->
       <div class="card p-6">
-        <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+        <h3 class="text-lg font-semibold mb-4 text-text">
           Large Size
         </h3>
         <div class="flex justify-center">
@@ -113,15 +113,15 @@
     </div>
 
     <!-- Controls -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-      <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
+    <div class="bg-surface rounded-xl shadow-lg p-6">
+      <h3 class="text-lg font-semibold mb-4 text-text">
         Traffic Controls
       </h3>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Upload Control -->
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label class="block text-sm font-medium text-text mb-2">
             Upload: {{ formatBytes(customTraffic.upload) }}
           </label>
           <input
@@ -130,13 +130,13 @@
             :min="0"
             :max="maxBandwidth"
             :step="maxBandwidth / 100"
-            class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700 slider-orange"
+            class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer slider-orange"
           />
         </div>
 
         <!-- Download Control -->
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label class="block text-sm font-medium text-text mb-2">
             Download: {{ formatBytes(customTraffic.download) }}
           </label>
           <input
@@ -145,15 +145,15 @@
             :min="0"
             :max="maxBandwidth"
             :step="maxBandwidth / 100"
-            class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700 slider-blue"
+            class="w-full h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer slider-blue"
           />
         </div>
       </div>
 
       <!-- Custom Chart -->
       <div class="mt-6 flex justify-center">
-        <div class="bg-gray-50 dark:bg-gray-900 rounded-xl p-4">
-          <h4 class="text-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+        <div class="bg-surface-secondary rounded-xl p-4">
+          <h4 class="text-center text-sm font-medium text-text mb-2">
             Custom Traffic
           </h4>
           <DualRingBandwidthChart

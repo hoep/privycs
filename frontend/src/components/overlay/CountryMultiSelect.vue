@@ -2,7 +2,7 @@
   <div class="space-y-4">
     <!-- Available Countries -->
     <div>
-      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+      <label class="block text-sm font-medium text-text mb-2">
         Available Countries
       </label>
       <div class="flex flex-wrap gap-2">
@@ -10,7 +10,7 @@
           v-for="country in availableOptions"
           :key="country"
           @click="addCountry(country)"
-          class="inline-flex items-center gap-2 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+          class="inline-flex items-center gap-2 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary transition-colors"
         >
           <span class="text-lg">{{ getCountryFlag(country) }}</span>
           <span>{{ country }}</span>
@@ -21,7 +21,7 @@
 
     <!-- Selected Countries (with drag to reorder) -->
     <div v-if="selectedCountries.length > 0">
-      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+      <label class="block text-sm font-medium text-text mb-2">
         Selected Countries (drag to reorder)
       </label>
       <div class="space-y-2">
@@ -42,7 +42,7 @@
               </span>
             </div>
             <span class="text-2xl">{{ getCountryFlag(country) }}</span>
-            <span class="font-medium text-gray-900 dark:text-white">{{ country }}</span>
+            <span class="font-medium text-text">{{ country }}</span>
           </div>
           <button
             @click="removeCountry(index)"
@@ -54,15 +54,15 @@
       </div>
 
       <!-- Reorder Help Text -->
-      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+      <p class="mt-2 text-xs text-text-secondary">
         Countries are tried in order from top to bottom. Drag and drop to reorder.
       </p>
     </div>
 
     <!-- Empty State -->
-    <div v-else class="rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 p-6 text-center">
+    <div v-else class="rounded-lg border-2 border-dashed border-border p-6 text-center">
       <GlobeAltIcon class="mx-auto h-8 w-8 text-gray-400" />
-      <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+      <p class="mt-2 text-sm text-text-secondary">
         No countries selected. Click a country above to add it to your preference list.
       </p>
     </div>

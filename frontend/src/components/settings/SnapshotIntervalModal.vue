@@ -24,23 +24,23 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div class="sm:flex sm:items-start">
                 <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-info-100 dark:bg-info-900 sm:mx-0 sm:h-10 sm:w-10">
                   <ClockIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
                     Configure Snapshot Interval
                   </DialogTitle>
                   <div class="mt-4">
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                    <p class="text-sm text-text-secondary mb-4">
                       Set how often storage snapshots should be recorded. The worker will automatically adjust without restart.
                     </p>
 
                     <!-- Interval Input -->
                     <div>
-                      <label for="interval-minutes" class="block text-sm font-medium leading-6 text-gray-900 dark:text-gray-300">
+                      <label for="interval-minutes" class="block text-sm font-medium leading-6 text-text">
                         Snapshot Interval (minutes)
                       </label>
                       <div class="relative mt-2">
@@ -50,30 +50,30 @@
                           v-model.number="intervalMinutes"
                           min="5"
                           max="1440"
-                          class="block w-full rounded-md border-0 py-1.5 pr-20 text-gray-900 dark:text-white dark:bg-gray-700 ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          class="block w-full rounded-md border-0 py-1.5 pr-20 text-text dark:bg-gray-700 ring-1 ring-inset ring-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           :class="{
                             'ring-red-300 dark:ring-red-500 focus:ring-red-500': validationError
                           }"
                           placeholder="Enter minutes (5-1440)"
                         />
                         <div class="absolute inset-y-0 right-0 flex items-center">
-                          <div class="flex flex-col border-l border-gray-300 dark:border-gray-600">
+                          <div class="flex flex-col border-l border-border">
                             <button
                               type="button"
                               @click="incrementInterval"
-                              class="px-2 py-0.5 hover:bg-gray-100 dark:hover:bg-gray-600 border-b border-gray-300 dark:border-gray-600"
+                              class="px-2 py-0.5 hover:bg-surface-tertiary border-b border-border"
                             >
-                              <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                              <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
                             </button>
                             <button
                               type="button"
                               @click="decrementInterval"
-                              class="px-2 py-0.5 hover:bg-gray-100 dark:hover:bg-gray-600"
+                              class="px-2 py-0.5 hover:bg-surface-tertiary"
                             >
-                              <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                              <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
                             </button>
                           </div>
-                          <span class="px-3 text-gray-500 dark:text-gray-400 sm:text-sm">min</span>
+                          <span class="px-3 text-text-secondary sm:text-sm">min</span>
                         </div>
                       </div>
 
@@ -83,14 +83,14 @@
                       </p>
 
                       <!-- Human-Readable Description -->
-                      <p v-else-if="intervalMinutes >= 5 && intervalMinutes <= 1440" class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      <p v-else-if="intervalMinutes >= 5 && intervalMinutes <= 1440" class="mt-2 text-sm text-text-secondary">
                         {{ formatIntervalDescription(intervalMinutes) }}
                       </p>
                     </div>
 
                     <!-- Quick Suggestions -->
                     <div class="mt-4">
-                      <label class="block text-sm font-medium leading-6 text-gray-900 dark:text-gray-300 mb-2">
+                      <label class="block text-sm font-medium leading-6 text-text mb-2">
                         Quick Suggestions
                       </label>
                       <div class="grid grid-cols-3 gap-2">
@@ -99,7 +99,7 @@
                           :key="preset.minutes"
                           @click="intervalMinutes = preset.minutes"
                           type="button"
-                          class="rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-gray-200 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                          class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
                         >
                           {{ preset.label }}
                         </button>
@@ -108,14 +108,14 @@
 
                     <!-- Change Reason (Optional) -->
                     <div class="mt-4">
-                      <label for="change-reason" class="block text-sm font-medium leading-6 text-gray-900 dark:text-gray-300">
+                      <label for="change-reason" class="block text-sm font-medium leading-6 text-text">
                         Change Reason (Optional)
                       </label>
                       <textarea
                         id="change-reason"
                         v-model="changeReason"
                         rows="2"
-                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6"
+                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-text dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6"
                         placeholder="e.g., Adjusting for production load patterns"
                       ></textarea>
                     </div>
@@ -136,7 +136,7 @@
                   type="button"
                   @click="$emit('close')"
                   :disabled="applying"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-gray-200 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto disabled:opacity-50"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto disabled:opacity-50"
                 >
                   Cancel
                 </button>

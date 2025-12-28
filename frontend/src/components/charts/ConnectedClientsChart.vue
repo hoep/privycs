@@ -11,7 +11,7 @@
             'px-2 py-1 text-xs font-medium rounded transition-colors',
             selectedRange === range.value
               ? 'bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+              : 'text-text-secondary hover:text-text'
           ]"
         >
           {{ range.label }}
@@ -20,7 +20,7 @@
     </div>
 
     <!-- Subtitle on top -->
-    <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
+    <div class="flex items-center justify-between text-xs text-text-secondary mb-1">
       <span>{{ timeRanges.find(r => r.value === selectedRange)?.description }}</span>
       <span v-if="chartData.length > 0">{{ chartData[chartData.length - 1].connected_clients }} clients</span>
       <span v-else>{{ props.currentValue }} clients (current)</span>
@@ -29,7 +29,7 @@
     <!-- Chart Container -->
     <div class="h-24 w-full">
       <div v-if="isLoading" class="h-full flex items-center justify-center">
-        <div class="text-gray-400 dark:text-gray-500 text-sm">Loading...</div>
+        <div class="text-text-secondary text-sm">Loading...</div>
       </div>
       <div v-else-if="error" class="h-full flex items-center justify-center">
         <div class="text-error-400 text-sm">{{ error }}</div>

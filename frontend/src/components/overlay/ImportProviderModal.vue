@@ -28,7 +28,7 @@
               <div class="absolute right-0 top-0 pr-4 pt-4">
                 <button
                   type="button"
-                  class="rounded-md bg-surface text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
+                  class="rounded-md bg-surface text-gray-400 hover:text-text"
                   @click="handleClose"
                 >
                   <span class="sr-only">Close</span>
@@ -41,11 +41,11 @@
                   <ArrowUpTrayIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                     Import VPN Provider
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Upload a WireGuard configuration file to add a new overlay provider.
                     </p>
                   </div>
@@ -62,8 +62,8 @@
                   @dragleave="isDragging = false"
                 >
                   <div class="text-center">
-                    <DocumentArrowUpIcon class="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" />
-                    <div class="mt-4 flex text-sm leading-6 text-gray-600 dark:text-gray-400">
+                    <DocumentArrowUpIcon class="mx-auto h-12 w-12 text-text-secondary" />
+                    <div class="mt-4 flex text-sm leading-6 text-text-secondary">
                       <label
                         for="file-upload"
                         class="relative cursor-pointer rounded-md font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-500"
@@ -80,7 +80,7 @@
                       </label>
                       <p class="pl-1">or drag and drop</p>
                     </div>
-                    <p class="text-xs leading-5 text-gray-600 dark:text-gray-500">WireGuard .conf files only</p>
+                    <p class="text-xs leading-5 text-text-secondary">WireGuard .conf files only</p>
                   </div>
                 </div>
 
@@ -124,7 +124,7 @@
               <!-- Configuration Override Fields -->
               <div v-if="selectedFile" class="mt-6">
                 <div>
-                  <label for="country-code" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <label for="country-code" class="block text-sm font-medium text-text">
                     Country Code <span class="text-error-500">*</span>
                   </label>
                   <input
@@ -134,9 +134,9 @@
                     placeholder="DE, US, FR, etc."
                     maxlength="2"
                     required
-                    class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
+                    class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  <p class="mt-1 text-xs text-text-secondary">
                     ISO 3166-1 alpha-2 country code for this peer. Each peer will run in an isolated network namespace.
                   </p>
                 </div>
@@ -163,7 +163,7 @@
                   type="button"
                   :disabled="uploading"
                   @click="handleClose"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed sm:mt-0 sm:w-auto"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed sm:mt-0 sm:w-auto"
                 >
                   Cancel
                 </button>

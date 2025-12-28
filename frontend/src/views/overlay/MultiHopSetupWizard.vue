@@ -1,17 +1,17 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center space-x-4">
           <div class="w-10 h-10 bg-gradient-to-r from-secondary-600 to-indigo-600 rounded-lg flex items-center justify-center">
             <SparklesIcon class="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+            <h1 class="text-2xl font-semibold text-text">
               Multi-Hop Setup Wizard
             </h1>
-            <p class="text-sm text-gray-600 dark:text-gray-400">
+            <p class="text-sm text-text-secondary">
               Configure overlay routing in 5 easy steps
             </p>
           </div>
@@ -26,18 +26,18 @@
           <li v-for="(step, index) in steps" :key="step.id" :class="[index !== steps.length - 1 ? 'pr-8 sm:pr-20' : '', 'relative']">
             <template v-if="index !== steps.length - 1">
               <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                <div class="h-0.5 w-full" :class="index < currentStep ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'"></div>
+                <div class="h-0.5 w-full" :class="index < currentStep ? 'bg-primary-600' : 'bg-surface-tertiary'"></div>
               </div>
             </template>
             <div class="relative flex h-8 w-8 items-center justify-center rounded-full" :class="[
-              index < currentStep ? 'bg-primary-600' : index === currentStep ? 'border-2 border-primary-600 bg-white dark:bg-gray-800' : 'border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800'
+              index < currentStep ? 'bg-primary-600' : index === currentStep ? 'border-2 border-primary-600 bg-surface' : 'border-2 border-border bg-surface'
             ]">
               <CheckIcon v-if="index < currentStep" class="h-5 w-5 text-white" />
-              <span v-else class="text-sm font-medium" :class="index === currentStep ? 'text-primary-600' : 'text-gray-500 dark:text-gray-400'">
+              <span v-else class="text-sm font-medium" :class="index === currentStep ? 'text-primary-600' : 'text-text-secondary'">
                 {{ index + 1 }}
               </span>
             </div>
-            <div class="mt-2 text-xs font-medium" :class="index <= currentStep ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'">
+            <div class="mt-2 text-xs font-medium" :class="index <= currentStep ? 'text-text' : 'text-text-secondary'">
               {{ step.name }}
             </div>
           </li>
@@ -49,13 +49,13 @@
         <div class="p-6">
           <!-- Step 1: Select Interface -->
           <div v-if="currentStep === 0">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Select Overlay Interface</h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
+            <h3 class="text-lg font-semibold text-text mb-4">Select Overlay Interface</h3>
+            <p class="text-sm text-text-secondary mb-6">
               Choose the overlay interface you want to configure for multi-hop routing.
             </p>
             <select
               v-model="form.interfaceId"
-              class="block w-full rounded-md border-0 py-2 px-3 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-white dark:bg-gray-700"
+              class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
             >
               <option value="" disabled>Select an interface...</option>
               <option v-for="iface in overlayInterfaces" :key="iface.id" :value="iface.id">
@@ -66,8 +66,8 @@
 
           <!-- Step 2: Choose Strategy -->
           <div v-if="currentStep === 1">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Choose Selection Strategy</h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
+            <h3 class="text-lg font-semibold text-text mb-4">Choose Selection Strategy</h3>
+            <p class="text-sm text-text-secondary mb-6">
               Select how overlay providers should be chosen for this interface.
             </p>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -83,9 +83,9 @@
                 <div class="flex flex-col flex-1">
                   <div class="flex items-center gap-2 mb-2">
                     <component :is="strategy.icon" class="h-6 w-6" :class="form.selectionStrategy === strategy.value ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'" />
-                    <span class="font-medium text-gray-900 dark:text-white">{{ strategy.label }}</span>
+                    <span class="font-medium text-text">{{ strategy.label }}</span>
                   </div>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">{{ strategy.description }}</p>
+                  <p class="text-sm text-text-secondary">{{ strategy.description }}</p>
                 </div>
                 <CheckCircleIcon
                   v-if="form.selectionStrategy === strategy.value"
@@ -97,13 +97,13 @@
 
           <!-- Step 3: Strategy Configuration -->
           <div v-if="currentStep === 2">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Configure Strategy</h3>
+            <h3 class="text-lg font-semibold text-text mb-4">Configure Strategy</h3>
 
             <!-- Manual -->
             <div v-if="form.selectionStrategy === 'manual'">
               <div class="rounded-lg bg-info-50 dark:bg-info-900/20 p-6 text-center">
                 <HandRaisedIcon class="mx-auto h-12 w-12 text-info-600 dark:text-info-400 mb-3" />
-                <p class="text-sm text-gray-700 dark:text-gray-300">
+                <p class="text-sm text-text">
                   Manual mode requires no additional configuration. You will manually select providers from the Overlay Providers page.
                 </p>
               </div>
@@ -113,7 +113,7 @@
             <div v-if="form.selectionStrategy === 'lowest_latency'">
               <div class="rounded-lg bg-info-50 dark:bg-info-900/20 p-6 text-center">
                 <BoltIcon class="mx-auto h-12 w-12 text-info-600 dark:text-info-400 mb-3" />
-                <p class="text-sm text-gray-700 dark:text-gray-300">
+                <p class="text-sm text-text">
                   Lowest Latency mode automatically selects the provider with the best ping time. No additional configuration needed.
                 </p>
               </div>
@@ -121,7 +121,7 @@
 
             <!-- Country Preference -->
             <div v-if="form.selectionStrategy === 'country_preference'">
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+              <p class="text-sm text-text-secondary mb-4">
                 Select your preferred countries in order of priority. The system will try to use providers from the first country, then fallback to the next.
               </p>
               <CountryMultiSelect
@@ -134,7 +134,7 @@
             <div v-if="form.selectionStrategy === 'round_robin'">
               <div class="rounded-lg bg-info-50 dark:bg-info-900/20 p-6 text-center">
                 <ArrowPathIcon class="mx-auto h-12 w-12 text-info-600 dark:text-info-400 mb-3" />
-                <p class="text-sm text-gray-700 dark:text-gray-300">
+                <p class="text-sm text-text">
                   Round Robin mode cycles through all available providers in sequence. No additional configuration needed.
                 </p>
               </div>
@@ -144,7 +144,7 @@
             <div v-if="form.selectionStrategy === 'random'">
               <div class="rounded-lg bg-info-50 dark:bg-info-900/20 p-6 text-center">
                 <SparklesIcon class="mx-auto h-12 w-12 text-info-600 dark:text-info-400 mb-3" />
-                <p class="text-sm text-gray-700 dark:text-gray-300">
+                <p class="text-sm text-text">
                   Random mode selects a provider randomly each time. No additional configuration needed.
                 </p>
               </div>
@@ -153,13 +153,13 @@
 
           <!-- Step 4: Rotation Settings -->
           <div v-if="currentStep === 3">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Auto-Rotation Settings</h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
+            <h3 class="text-lg font-semibold text-text mb-4">Auto-Rotation Settings</h3>
+            <p class="text-sm text-text-secondary mb-6">
               Configure automatic provider rotation to enhance privacy and security.
             </p>
             <div class="space-y-4">
               <div>
-                <label for="rotation-interval" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label for="rotation-interval" class="block text-sm font-medium text-text mb-2">
                   Rotation Interval (minutes)
                 </label>
                 <input
@@ -168,9 +168,9 @@
                   v-model.number="form.rotationIntervalMinutes"
                   min="0"
                   step="5"
-                  class="block w-full rounded-md border-0 py-2 px-3 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-white dark:bg-gray-700"
+                  class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
                 />
-                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                <p class="mt-2 text-xs text-text-secondary">
                   Set to 0 to disable automatic rotation. Recommended: 30-60 minutes for enhanced privacy.
                 </p>
               </div>
@@ -191,25 +191,25 @@
 
           <!-- Step 5: Review & Confirm -->
           <div v-if="currentStep === 4">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Review Configuration</h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
+            <h3 class="text-lg font-semibold text-text mb-4">Review Configuration</h3>
+            <p class="text-sm text-text-secondary mb-6">
               Review your multi-hop configuration before applying.
             </p>
             <dl class="space-y-4">
               <div class="bg-surface-secondary rounded-lg p-4">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Interface</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white font-medium">
+                <dt class="text-sm font-medium text-text-secondary">Interface</dt>
+                <dd class="mt-1 text-sm text-text font-medium">
                   {{ getInterfaceName(form.interfaceId) }}
                 </dd>
               </div>
               <div class="bg-surface-secondary rounded-lg p-4">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Selection Strategy</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white font-medium">
+                <dt class="text-sm font-medium text-text-secondary">Selection Strategy</dt>
+                <dd class="mt-1 text-sm text-text font-medium">
                   {{ getStrategyLabel(form.selectionStrategy) }}
                 </dd>
               </div>
               <div v-if="form.selectionStrategy === 'country_preference' && form.preferredCountries.length > 0" class="bg-surface-secondary rounded-lg p-4">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Preferred Countries</dt>
+                <dt class="text-sm font-medium text-text-secondary">Preferred Countries</dt>
                 <dd class="mt-1 flex flex-wrap gap-2">
                   <span
                     v-for="(country, index) in form.preferredCountries"
@@ -222,8 +222,8 @@
                 </dd>
               </div>
               <div class="bg-surface-secondary rounded-lg p-4">
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Auto-Rotation</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-white font-medium">
+                <dt class="text-sm font-medium text-text-secondary">Auto-Rotation</dt>
+                <dd class="mt-1 text-sm text-text font-medium">
                   {{ form.rotationIntervalMinutes === 0 ? 'Disabled' : `Every ${form.rotationIntervalMinutes} minutes` }}
                 </dd>
               </div>
@@ -247,7 +247,7 @@
             v-if="currentStep > 0"
             @click="previousStep"
             :disabled="saving"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <ChevronLeftIcon class="h-4 w-4" />
             Previous

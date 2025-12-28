@@ -7,7 +7,7 @@
             <component :is="iconComponent" :class="iconColorClass" class="h-6 w-6" />
           </div>
           <div>
-            <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+            <p class="text-xs font-semibold text-text-secondary uppercase tracking-wide">
               {{ title }}
             </p>
           </div>
@@ -18,10 +18,10 @@
         </div>
       </div>
       <div>
-        <p class="text-4xl font-bold text-gray-900 dark:text-white">
+        <p class="text-4xl font-bold text-text">
           {{ formattedValue }}
         </p>
-        <p v-if="subtitle" class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p v-if="subtitle" class="text-sm text-text-secondary mt-1">
           {{ subtitle }}
         </p>
       </div>

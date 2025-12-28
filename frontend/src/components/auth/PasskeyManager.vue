@@ -58,20 +58,20 @@
       </div>
     </div>
 
-    <ul role="list" class="divide-y divide-gray-100 dark:divide-white/5">
+    <ul role="list" class="divide-y divide-border">
       <li
         v-for="passkey in passkeys"
         :key="passkey.id"
-        class="flex items-center justify-between gap-x-6 py-5 hover:bg-gray-50 dark:hover:bg-white/5"
+        class="flex items-center justify-between gap-x-6 py-5 hover:bg-surface-tertiary"
       >
         <div class="flex min-w-0 gap-x-4">
           <div class="flex-shrink-0 text-2xl">{{ passkey.deviceType.icon }}</div>
           <div class="min-w-0 flex-auto">
             <div class="flex items-center gap-x-2">
-              <p class="text-sm/6 font-semibold text-gray-900 dark:text-white">{{ passkey.name }}</p>
+              <p class="text-sm/6 font-semibold text-text">{{ passkey.name }}</p>
               <p class="mt-0.5 rounded-md bg-success-50 dark:bg-success-400/10 px-1.5 py-0.5 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-success-600/20 dark:ring-success-500/20">{{ passkey.deviceType.label }}</p>
             </div>
-            <p class="mt-1 truncate text-xs/5 text-gray-500 dark:text-gray-400">
+            <p class="mt-1 truncate text-xs/5 text-text-secondary">
               Created {{ passkey.createdAt }}<span v-if="passkey.lastUsed !== 'Never'"> • Last used {{ passkey.lastUsed }}</span>
             </p>
           </div>
@@ -79,7 +79,7 @@
         <div class="flex flex-none items-center gap-x-4">
           <button
             @click="deletePasskey(passkey)"
-            class="rounded-md bg-gray-50 dark:bg-white/10 px-2.5 py-1.5 text-sm font-semibold text-error-600 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-white/5 hover:bg-error-50 dark:hover:bg-white/20"
+            class="rounded-md bg-surface-tertiary px-2.5 py-1.5 text-sm font-semibold text-error-600 ring-1 ring-inset ring-border hover:bg-error-50"
           >
             <svg class="w-4 h-4 mr-1 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>

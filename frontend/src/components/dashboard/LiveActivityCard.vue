@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="p-6 border-b border-border">
       <div class="flex items-center justify-between">
-        <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
+        <h3 class="text-xl font-semibold text-text flex items-center space-x-2">
           <component :is="ClockIcon" class="h-6 w-6 text-secondary-600" />
           <span>Live Activity</span>
         </h3>
@@ -17,7 +17,7 @@
               'px-3 py-1 text-sm font-medium rounded-lg transition-colors',
               selectedRange === range.value
                 ? 'bg-secondary-600 text-white'
-                : 'subcard text-gray-700 dark:text-gray-300 hover:bg-surface-tertiary'
+                : 'subcard text-text hover:bg-surface-tertiary'
             ]"
           >
             {{ range.label }}
@@ -30,13 +30,13 @@
     <div class="p-6">
       <div v-if="isLoading" class="text-center py-8">
         <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-secondary-600 border-r-transparent"></div>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading activity...</p>
+        <p class="mt-2 text-sm text-text-secondary">Loading activity...</p>
       </div>
 
       <div v-else-if="activities.length === 0" class="text-center py-12">
         <component :is="ClockIcon" class="mx-auto h-12 w-12 text-gray-400" />
-        <h3 class="mt-4 text-sm font-medium text-gray-900 dark:text-white">No recent activity</h3>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+        <h3 class="mt-4 text-sm font-medium text-text">No recent activity</h3>
+        <p class="mt-2 text-sm text-text-secondary">
           Activity events will appear here in real-time
         </p>
       </div>
@@ -88,19 +88,19 @@
 
           <!-- Content -->
           <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium text-gray-900 dark:text-white">
+            <p class="text-sm font-medium text-text">
               {{ getActivityMessage(activity) }}
             </p>
             <div class="flex items-center space-x-2 mt-1">
-              <p class="text-xs text-gray-500 dark:text-gray-400">
+              <p class="text-xs text-text-secondary">
                 {{ getRelativeTime(activity.timestamp) }}
               </p>
               <span class="text-xs text-gray-400">•</span>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
+              <p class="text-xs text-text-secondary">
                 {{ getInterfaceDisplay(activity) }}
               </p>
               <span v-if="activity.peer_endpoint" class="text-xs text-gray-400">•</span>
-              <p v-if="activity.peer_endpoint" class="text-xs text-gray-500 dark:text-gray-400">
+              <p v-if="activity.peer_endpoint" class="text-xs text-text-secondary">
                 {{ formatIP(activity.peer_endpoint) }}
               </p>
             </div>

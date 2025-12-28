@@ -34,11 +34,11 @@
                     <component :is="getIcon()" :class="['h-6 w-6', getIconColorClass()]" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
                       {{ dialog.title }}
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-500 dark:text-gray-400 whitespace-pre-wrap">{{ dialog.message }}</p>
+                      <p class="text-sm text-text-secondary whitespace-pre-wrap">{{ dialog.message }}</p>
                     </div>
                   </div>
                 </div>

@@ -217,30 +217,34 @@ func (c *OpenVPNManagementClient) GetStatus() (*OpenVPNStatus, error) {
 
 		switch parts[0] {
 		case "CLIENT_LIST":
-			// CLIENT_LIST,<CN>,<Real Address>,<Virtual Address>,<Bytes Received>,<Bytes Sent>,<Connected Since>
-			if len(parts) >= 7 {
+			// OpenVPN 2.7+ format:
+			// CLIENT_LIST,<CN>,<Real Address>,<Virtual Address>,<Virtual IPv6 Address>,
+			//   <Bytes Received>,<Bytes Sent>,<Connected Since>,<Connected Since (time_t)>,...
+			// Fields: 0=CLIENT_LIST, 1=CN, 2=RealAddr, 3=VirtAddr, 4=VirtIPv6, 5=BytesRx, 6=BytesTx, 7=ConnSince, 8=ConnSince_t
+			if len(parts) >= 9 {
 				client := OpenVPNClientStatus{
 					CommonName:     parts[1],
 					RealAddress:    parts[2],
 					VirtualAddress: parts[3],
 				}
-				// Parse numeric fields (ignoring errors)
-				fmt.Sscanf(parts[4], "%d", &client.BytesReceived)
-				fmt.Sscanf(parts[5], "%d", &client.BytesSent)
-				fmt.Sscanf(parts[6], "%d", &client.ConnectedSince)
+				// Parse numeric fields - note: parts[4] is Virtual IPv6 (often empty)
+				fmt.Sscanf(parts[5], "%d", &client.BytesReceived)
+				fmt.Sscanf(parts[6], "%d", &client.BytesSent)
+				fmt.Sscanf(parts[8], "%d", &client.ConnectedSince) // Use time_t format
 
 				status.Clients = append(status.Clients, client)
 			}
 
 		case "ROUTING_TABLE":
-			// ROUTING_TABLE,<Virtual Address>,<CN>,<Real Address>,<Last Ref>
-			if len(parts) >= 5 {
+			// OpenVPN 2.7+ format:
+			// ROUTING_TABLE,<Virtual Address>,<CN>,<Real Address>,<Last Ref>,<Last Ref (time_t)>
+			if len(parts) >= 6 {
 				route := OpenVPNRoute{
 					VirtualAddress: parts[1],
 					CommonName:     parts[2],
 					RealAddress:    parts[3],
 				}
-				fmt.Sscanf(parts[4], "%d", &route.LastRef)
+				fmt.Sscanf(parts[5], "%d", &route.LastRef) // Use time_t format
 
 				status.Routes = append(status.Routes, route)
 			}
@@ -274,23 +278,45 @@ func (c *OpenVPNManagementClient) KillClient(cn string) error {
 // ============================================================================
 
 // GetLoadStats retrieves load statistics
+// Note: load-stats returns "SUCCESS: nclients=X,bytesin=Y,bytesout=Z" on a single line
 func (c *OpenVPNManagementClient) GetLoadStats() (*LoadStats, error) {
-	response, err := c.SendCommand("load-stats")
-	if err != nil {
-		return nil, err
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	if c.conn == nil {
+		return nil, fmt.Errorf("not connected")
 	}
 
+	// Send command
+	if _, err := c.conn.Write([]byte("load-stats\n")); err != nil {
+		return nil, fmt.Errorf("failed to send load-stats: %v", err)
+	}
+
+	// Read response - expect "SUCCESS: nclients=X,bytesin=Y,bytesout=Z"
+	line, err := c.reader.ReadString('\n')
+	if err != nil {
+		return nil, fmt.Errorf("failed to read load-stats response: %v", err)
+	}
+
+	line = strings.TrimSpace(line)
 	stats := &LoadStats{}
 
-	lines := strings.Split(response, "\n")
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "nclients=") {
-			fmt.Sscanf(line, "nclients=%d", &stats.NumClients)
-		} else if strings.HasPrefix(line, "bytesin=") {
-			fmt.Sscanf(line, "bytesin=%d", &stats.BytesIn)
-		} else if strings.HasPrefix(line, "bytesout=") {
-			fmt.Sscanf(line, "bytesout=%d", &stats.BytesOut)
+	// Parse format: "SUCCESS: nclients=1,bytesin=123456,bytesout=654321"
+	if strings.HasPrefix(line, "SUCCESS:") {
+		data := strings.TrimPrefix(line, "SUCCESS:")
+		data = strings.TrimSpace(data)
+
+		// Parse comma-separated key=value pairs
+		parts := strings.Split(data, ",")
+		for _, part := range parts {
+			part = strings.TrimSpace(part)
+			if strings.HasPrefix(part, "nclients=") {
+				fmt.Sscanf(part, "nclients=%d", &stats.NumClients)
+			} else if strings.HasPrefix(part, "bytesin=") {
+				fmt.Sscanf(part, "bytesin=%d", &stats.BytesIn)
+			} else if strings.HasPrefix(part, "bytesout=") {
+				fmt.Sscanf(part, "bytesout=%d", &stats.BytesOut)
+			}
 		}
 	}
 

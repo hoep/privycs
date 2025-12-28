@@ -7,8 +7,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Grants</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Grants</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -16,7 +16,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All network access grants</p>
+          <p class="text-xs text-text-secondary truncate">All network access grants</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
@@ -26,8 +26,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Grants</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Grants</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -35,7 +35,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently active grants</p>
+          <p class="text-xs text-text-secondary truncate">Currently active grants</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
@@ -45,8 +45,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Expiring Soon</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.expiring }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Expiring Soon</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.expiring }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
@@ -54,7 +54,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Grants expiring within 7 days</p>
+          <p class="text-xs text-text-secondary truncate">Grants expiring within 7 days</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
@@ -64,8 +64,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protected Networks</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.networks }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Protected Networks</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.networks }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -73,7 +73,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Networks with access grants</p>
+          <p class="text-xs text-text-secondary truncate">Networks with access grants</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
@@ -88,7 +88,7 @@
             type="text"
             v-model="filters.search"
             placeholder="Search users, networks..."
-            class="block w-64 rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-success-600 sm:text-sm sm:leading-6 bg-surface dark:bg-gray-800 dark:text-white"
+            class="block w-64 rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-success-600 sm:text-sm sm:leading-6 bg-surface text-text"
           />
           <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
             <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
@@ -97,22 +97,22 @@
 
         <!-- User Filter -->
         <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
             {{ selectedUserName || 'All Users' }}
             <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 max-h-64 overflow-y-auto">
+            <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md bg-surface border border-border max-h-64 overflow-y-auto">
               <div class="py-1">
                 <MenuItem v-slot="{ active }">
-                  <button @click="filters.user_id = null" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UsersIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="filters.user_id = null" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     All Users
                   </button>
                 </MenuItem>
                 <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
-                  <button @click="filters.user_id = user.id" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UserIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="filters.user_id = user.id" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UserIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     {{ user.email }}
                   </button>
                 </MenuItem>
@@ -123,22 +123,22 @@
 
         <!-- Network Filter -->
         <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
             {{ selectedNetworkName || 'All Networks' }}
             <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 max-h-64 overflow-y-auto">
+            <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md bg-surface border border-border max-h-64 overflow-y-auto">
               <div class="py-1">
                 <MenuItem v-slot="{ active }">
-                  <button @click="filters.network_id = null" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="filters.network_id = null" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     All Networks
                   </button>
                 </MenuItem>
                 <MenuItem v-for="network in networks" :key="network.id" v-slot="{ active }">
-                  <button @click="filters.network_id = network.id" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="filters.network_id = network.id" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     {{ network.name }} ({{ network.cidr }})
                   </button>
                 </MenuItem>
@@ -149,20 +149,20 @@
 
         <!-- Access Type Filter -->
         <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
             {{ filters.access_type ? formatAccessType(filters.access_type) : 'All Access Types' }}
             <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface border border-border">
               <div class="py-1">
                 <MenuItem v-slot="{ active }">
-                  <button @click="filters.access_type = null" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                  <button @click="filters.access_type = null" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                     All Access Types
                   </button>
                 </MenuItem>
                 <MenuItem v-for="type in accessTypes" :key="type.value" v-slot="{ active }">
-                  <button @click="filters.access_type = type.value" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                  <button @click="filters.access_type = type.value" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                     {{ type.label }}
                   </button>
                 </MenuItem>
@@ -187,7 +187,7 @@
       <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
         <div class="px-4 py-12 text-center bg-surface">
           <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-success-600 border-r-transparent"></div>
-          <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading access grants...</p>
+          <p class="mt-2 text-sm text-text-secondary">Loading access grants...</p>
         </div>
       </div>
     </div>
@@ -212,8 +212,8 @@
       <div class="card rounded-xl shadow-sm">
         <div class="px-4 py-12 text-center">
           <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No access grants</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Get started by granting network access to users.</p>
+          <h3 class="mt-2 text-sm font-semibold text-text">No access grants</h3>
+          <p class="mt-1 text-sm text-text-secondary">Get started by granting network access to users.</p>
           <div class="mt-6">
             <button
               @click="openGrantModal"
@@ -232,17 +232,17 @@
       <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Access Control Matrix</h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage network access permissions for users and groups</p>
+            <h3 class="text-lg font-semibold text-text">Access Control Matrix</h3>
+            <p class="mt-1 text-sm text-text-secondary">Manage network access permissions for users and groups</p>
           </div>
         </div>
       </div>
 
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+        <table class="min-w-full divide-y divide-border">
           <thead class="bg-surface-tertiary">
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('subject')" class="group inline-flex">
                   Subject
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -252,7 +252,7 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('object')" class="group inline-flex">
                   Object
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -262,7 +262,7 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('access_type')" class="group inline-flex">
                   Access Type
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -272,7 +272,7 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('priority')" class="group inline-flex">
                   Priority
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -282,22 +282,22 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
             </tr>
           </thead>
           <tbody class="card divide-y divide-border">
-                <tr v-for="grant in filteredGrants" :key="grant.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                <tr v-for="grant in filteredGrants" :key="grant.id" class="hover:bg-surface-tertiary/50">
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
-                      <div class="flex-shrink-0 h-8 w-8 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center">
-                        <component :is="grant.grant_source === 'user_group' ? UserGroupIcon : UserIcon" class="h-4 w-4 text-gray-600 dark:text-gray-300" />
+                      <div class="flex-shrink-0 h-8 w-8 bg-surface-tertiary rounded-full flex items-center justify-center">
+                        <component :is="grant.grant_source === 'user_group' ? UserGroupIcon : UserIcon" class="h-4 w-4 text-text-secondary" />
                       </div>
                       <div class="ml-3">
-                        <div class="text-sm font-medium text-gray-900 dark:text-white">
+                        <div class="text-sm font-medium text-text">
                           {{ grant.grant_source === 'user_group' ? grant.group_name : (grant.user_email || 'Unknown') }}
                         </div>
-                        <div class="text-gray-500 dark:text-gray-400 text-xs">
+                        <div class="text-text-secondary text-xs">
                           {{ grant.grant_source === 'user_group' ? 'User Group' : 'Individual User' }}
                         </div>
                       </div>
@@ -305,12 +305,12 @@
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <div class="flex items-center">
-                      <component :is="grant.grant_target === 'network_group' ? Square3Stack3DIcon : GlobeAltIcon" class="h-4 w-4 mr-2" :class="grant.grant_target === 'network_group' ? 'text-info-600 dark:text-info-400' : 'text-gray-600 dark:text-gray-300'" />
+                      <component :is="grant.grant_target === 'network_group' ? Square3Stack3DIcon : GlobeAltIcon" class="h-4 w-4 mr-2" :class="grant.grant_target === 'network_group' ? 'text-info-600 dark:text-info-400' : 'text-text-secondary'" />
                       <div>
-                        <div class="text-sm font-medium text-gray-900 dark:text-white">
+                        <div class="text-sm font-medium text-text">
                           {{ grant.grant_target === 'network_group' ? grant.network_group : (grant.network_name || 'All Networks') }}
                         </div>
-                        <div class="text-gray-500 dark:text-gray-400 text-xs">
+                        <div class="text-text-secondary text-xs">
                           {{ grant.grant_target === 'network_group' ? 'Network Group' : (grant.network_cidr || 'All Networks') }}
                         </div>
                       </div>
@@ -332,7 +332,7 @@
                       {{ grant.is_active ? 'Active' : 'Inactive' }}
                     </span>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">
                     {{ grant.expires_at ? formatDate(grant.expires_at) : 'Never' }}
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -355,36 +355,36 @@
       <div class="flex min-h-screen items-center justify-center p-4">
         <div class="fixed inset-0 bg-black bg-opacity-50" @click="closeGrantModal"></div>
         <div class="relative modal rounded-lg p-6 w-full max-w-md shadow-xl">
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Grant Network Access</h3>
+          <h3 class="text-lg font-semibold text-text mb-4">Grant Network Access</h3>
 
           <form @submit.prevent="saveGrant" class="space-y-4">
             <!-- Grant Type Selection -->
             <div>
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Grant To</label>
+              <label class="block text-sm font-medium text-text mb-1">Grant To</label>
               <Menu as="div" class="relative mt-1">
-                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
                   <span class="flex items-center">
-                    <component :is="grantForm.grant_type === 'user' ? UserIcon : UserGroupIcon" class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <component :is="grantForm.grant_type === 'user' ? UserIcon : UserGroupIcon" class="h-5 w-5 flex-shrink-0 text-text-secondary" />
                     <span class="ml-3 block truncate">{{ selectedGrantTypeLabel }}</span>
                   </span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                   </span>
                 </MenuButton>
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <MenuItem v-slot="{ active }" v-for="type in grantTypes" :key="type.value">
                       <button
                         type="button"
                         @click="grantForm.grant_type = type.value"
                         :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          active ? 'bg-primary-600 text-white' : 'text-text',
                           'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                         ]"
                       >
                         <div class="flex items-center">
-                          <component :is="type.value === 'user' ? UserIcon : UserGroupIcon" :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <component :is="type.value === 'user' ? UserIcon : UserGroupIcon" :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
                           <span :class="[grantForm.grant_type === type.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
                             {{ type.label }}
                           </span>
@@ -402,31 +402,31 @@
 
             <!-- User Selection (if grant_type === 'user') -->
             <div v-if="grantForm.grant_type === 'user'">
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">User</label>
+              <label class="block text-sm font-medium text-text mb-1">User</label>
               <Menu as="div" class="relative mt-1">
-                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
                   <span class="flex items-center">
-                    <UserIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <UserIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" />
                     <span class="ml-3 block truncate">{{ selectedGrantUserLabel }}</span>
                   </span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                   </span>
                 </MenuButton>
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <MenuItem v-slot="{ active }" v-for="user in users" :key="user.id">
                       <button
                         type="button"
                         @click="grantForm.user_id = user.id"
                         :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          active ? 'bg-primary-600 text-white' : 'text-text',
                           'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                         ]"
                       >
                         <div class="flex items-center">
-                          <UserIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <UserIcon :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
                           <div class="ml-3 flex-1 min-w-0">
                             <span :class="[grantForm.user_id === user.id ? 'font-semibold' : 'font-normal', 'block truncate']">
                               {{ user.email }}
@@ -449,31 +449,31 @@
 
             <!-- Group Selection (if grant_type === 'group') -->
             <div v-else>
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">User Group</label>
+              <label class="block text-sm font-medium text-text mb-1">User Group</label>
               <Menu as="div" class="relative mt-1">
-                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
                   <span class="flex items-center">
-                    <UserGroupIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <UserGroupIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" />
                     <span class="ml-3 block truncate">{{ selectedGrantGroupLabel }}</span>
                   </span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                   </span>
                 </MenuButton>
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <MenuItem v-slot="{ active }" v-for="group in userGroups" :key="group.id">
                       <button
                         type="button"
                         @click="grantForm.group_id = group.id"
                         :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          active ? 'bg-primary-600 text-white' : 'text-text',
                           'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                         ]"
                       >
                         <div class="flex items-center">
-                          <UserGroupIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <UserGroupIcon :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
                           <div class="ml-3 flex-1 min-w-0">
                             <span :class="[grantForm.group_id === group.id ? 'font-semibold' : 'font-normal', 'block truncate']">
                               {{ group.group_name || group.name }}
@@ -496,31 +496,31 @@
 
             <!-- Network Target Type Selection -->
             <div>
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Target Type</label>
+              <label class="block text-sm font-medium text-text mb-1">Target Type</label>
               <Menu as="div" class="relative mt-1">
-                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
                   <span class="flex items-center">
-                    <component :is="grantForm.network_target_type === 'network' ? GlobeAltIcon : Square3Stack3DIcon" class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <component :is="grantForm.network_target_type === 'network' ? GlobeAltIcon : Square3Stack3DIcon" class="h-5 w-5 flex-shrink-0 text-text-secondary" />
                     <span class="ml-3 block truncate">{{ selectedNetworkTargetTypeLabel }}</span>
                   </span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                   </span>
                 </MenuButton>
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <MenuItem v-slot="{ active }" v-for="type in networkTargetTypes" :key="type.value">
                       <button
                         type="button"
                         @click="grantForm.network_target_type = type.value"
                         :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          active ? 'bg-primary-600 text-white' : 'text-text',
                           'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                         ]"
                       >
                         <div class="flex items-center">
-                          <component :is="type.value === 'network' ? GlobeAltIcon : Square3Stack3DIcon" :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <component :is="type.value === 'network' ? GlobeAltIcon : Square3Stack3DIcon" :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
                           <span :class="[grantForm.network_target_type === type.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
                             {{ type.label }}
                           </span>
@@ -538,32 +538,32 @@
 
             <!-- Network Selection (if network_target_type === 'network') -->
             <div v-if="grantForm.network_target_type === 'network'">
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Network</label>
+              <label class="block text-sm font-medium text-text mb-1">Network</label>
               <Menu as="div" class="relative mt-1">
-                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
                   <span class="flex items-center">
-                    <GlobeAltIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <GlobeAltIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" />
                     <span class="ml-3 block truncate">{{ selectedGrantNetworkLabel }}</span>
                   </span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                   </span>
                 </MenuButton>
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <!-- All Networks Option -->
                     <MenuItem v-slot="{ active }">
                       <button
                         type="button"
                         @click="grantForm.network_id = 'all'"
                         :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          active ? 'bg-primary-600 text-white' : 'text-text',
                           'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                         ]"
                       >
                         <div class="flex items-center">
-                          <GlobeAltIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <GlobeAltIcon :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
                           <span :class="[grantForm.network_id === 'all' ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
                             All Networks
                           </span>
@@ -581,12 +581,12 @@
                         type="button"
                         @click="grantForm.network_id = network.id"
                         :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          active ? 'bg-primary-600 text-white' : 'text-text',
                           'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                         ]"
                       >
                         <div class="flex items-center">
-                          <GlobeAltIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <GlobeAltIcon :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
                           <span :class="[grantForm.network_id === network.id ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
                             {{ network.name }}
                           </span>
@@ -604,31 +604,31 @@
 
             <!-- Network Group Selection (if network_target_type === 'network_group') -->
             <div v-else>
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Network Group</label>
+              <label class="block text-sm font-medium text-text mb-1">Network Group</label>
               <Menu as="div" class="relative mt-1">
-                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
                   <span class="flex items-center">
-                    <Square3Stack3DIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <Square3Stack3DIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" />
                     <span class="ml-3 block truncate">{{ selectedGrantNetworkGroupLabel }}</span>
                   </span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                   </span>
                 </MenuButton>
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <MenuItem v-slot="{ active }" v-for="group in networkGroups" :key="group.id">
                       <button
                         type="button"
                         @click="grantForm.network_group_id = group.id"
                         :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          active ? 'bg-primary-600 text-white' : 'text-text',
                           'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                         ]"
                       >
                         <div class="flex items-center">
-                          <Square3Stack3DIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <Square3Stack3DIcon :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
                           <div class="ml-3 flex-1 min-w-0">
                             <span :class="[grantForm.network_group_id === group.id ? 'font-semibold' : 'font-normal', 'block truncate']">
                               {{ group.group_name }}
@@ -651,31 +651,31 @@
 
             <!-- Access Type Selection -->
             <div>
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Access Type</label>
+              <label class="block text-sm font-medium text-text mb-1">Access Type</label>
               <Menu as="div" class="relative mt-1">
-                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
                   <span class="flex items-center">
-                    <ShieldCheckIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <ShieldCheckIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" />
                     <span class="ml-3 block truncate">{{ selectedGrantAccessTypeLabel }}</span>
                   </span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                   </span>
                 </MenuButton>
 
                 <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <MenuItem v-slot="{ active }" v-for="type in accessTypes" :key="type.value">
                       <button
                         type="button"
                         @click="grantForm.access_type = type.value"
                         :class="[
-                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          active ? 'bg-primary-600 text-white' : 'text-text',
                           'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                         ]"
                       >
                         <div class="flex items-center">
-                          <ShieldCheckIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <ShieldCheckIcon :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
                           <span :class="[grantForm.access_type === type.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
                             {{ type.label }}
                           </span>
@@ -693,18 +693,18 @@
 
             <!-- Expires At -->
             <div>
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+              <label class="block text-sm font-medium text-text mb-1">
                 <ClockIcon class="h-4 w-4 inline-block mr-1" />
                 Expires At (Optional)
               </label>
-              <input type="datetime-local" v-model="grantForm.expires_at" class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600">
+              <input type="datetime-local" v-model="grantForm.expires_at" class="w-full rounded-md border-border bg-surface px-3 py-2 text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600">
             </div>
 
             <div class="flex space-x-3 mt-6">
               <button type="submit" class="flex-1 bg-success-600 text-white px-4 py-2 rounded-md hover:bg-success-500 font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success-600">
                 Grant Access
               </button>
-              <button type="button" @click="closeGrantModal" class="flex-1 bg-gray-300 dark:bg-gray-600 text-gray-900 dark:text-white px-4 py-2 rounded-md hover:bg-gray-400 dark:hover:bg-gray-500 font-semibold shadow-sm">
+              <button type="button" @click="closeGrantModal" class="flex-1 bg-surface-tertiary text-text px-4 py-2 rounded-md hover:bg-surface-secondary font-semibold shadow-sm">
                 Cancel
               </button>
             </div>

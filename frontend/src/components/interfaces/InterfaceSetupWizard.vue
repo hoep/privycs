@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -41,23 +41,23 @@
                       </template>
                       <template v-else-if="stepIdx === currentStep">
                         <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700" />
+                          <div class="h-0.5 w-full bg-surface-tertiary" />
                         </div>
-                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-white dark:bg-gray-800" aria-current="step">
+                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-surface" aria-current="step">
                           <span class="h-2.5 w-2.5 rounded-full bg-primary-600" aria-hidden="true" />
                           <span class="sr-only">{{ step.name }}</span>
                         </div>
                       </template>
                       <template v-else>
                         <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                          <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700" />
+                          <div class="h-0.5 w-full bg-surface-tertiary" />
                         </div>
-                        <div class="group relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-white dark:bg-gray-800 hover:border-gray-400">
-                          <span class="h-2.5 w-2.5 rounded-full bg-transparent group-hover:bg-gray-300" aria-hidden="true" />
+                        <div class="group relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-surface hover:border-border">
+                          <span class="h-2.5 w-2.5 rounded-full bg-transparent group-hover:bg-surface-tertiary" aria-hidden="true" />
                           <span class="sr-only">{{ step.name }}</span>
                         </div>
                       </template>
-                      <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                      <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs font-medium text-text-secondary whitespace-nowrap">
                         {{ step.name }}
                       </span>
                     </li>
@@ -70,10 +70,10 @@
                 <!-- Step 1: Use Case Selection -->
                 <div v-if="currentStep === 0" class="space-y-6">
                   <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <h3 class="text-lg font-semibold text-text">
                       What do you want to achieve?
                     </h3>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-text-secondary">
                       Select your primary use case to help us configure the interface correctly.
                     </p>
                   </div>
@@ -93,11 +93,11 @@
                       <div class="flex flex-1 flex-col">
                         <div class="flex items-center">
                           <component :is="useCase.icon" class="h-6 w-6 text-primary-600 dark:text-primary-400 mr-3" />
-                          <span class="block text-sm font-medium text-gray-900 dark:text-white">
+                          <span class="block text-sm font-medium text-text">
                             {{ useCase.title }}
                           </span>
                         </div>
-                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                        <p class="mt-2 text-xs text-text-secondary">
                           {{ useCase.description }}
                         </p>
                         <div class="mt-3">
@@ -115,17 +115,17 @@
                 <!-- Step 2: Configuration Explanation -->
                 <div v-if="currentStep === 1" class="space-y-6">
                   <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <h3 class="text-lg font-semibold text-text">
                       Recommended Configuration
                     </h3>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-text-secondary">
                       Based on your use case, we recommend the following configuration. You can adjust these settings if needed.
                     </p>
                   </div>
 
                   <!-- Manual Role Selection -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+                    <label class="block text-sm font-medium text-text mb-3">
                       Interface Role
                     </label>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -141,10 +141,10 @@
                         @click="wizardData.role = role.id"
                       >
                         <div class="flex flex-1 flex-col">
-                          <span class="block text-sm font-medium text-gray-900 dark:text-white">
+                          <span class="block text-sm font-medium text-text">
                             {{ role.name }}
                           </span>
-                          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          <p class="mt-1 text-xs text-text-secondary">
                             {{ role.description }}
                           </p>
                         </div>
@@ -154,7 +154,7 @@
 
                   <!-- Manual Mode Selection -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+                    <label class="block text-sm font-medium text-text mb-3">
                       Interface Mode
                     </label>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -170,10 +170,10 @@
                         @click="selectMode(mode.id)"
                       >
                         <div class="flex flex-1 flex-col">
-                          <span class="block text-sm font-medium text-gray-900 dark:text-white">
+                          <span class="block text-sm font-medium text-text">
                             {{ mode.name }}
                           </span>
-                          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          <p class="mt-1 text-xs text-text-secondary">
                             {{ mode.description }}
                           </p>
                         </div>
@@ -185,19 +185,19 @@
                   <div class="rounded-lg border-2 border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 p-6">
                     <div class="space-y-4">
                       <div>
-                        <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                        <h4 class="text-sm font-semibold text-text mb-2">
                           Selected Configuration
                         </h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-300">
+                        <p class="text-sm text-text-secondary">
                           Role: {{ recommendedConfig.roleName }} | Mode: {{ recommendedConfig.modeName }}
                         </p>
                       </div>
 
                       <div class="border-t border-primary-200 dark:border-primary-800 pt-4">
-                        <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                        <h4 class="text-sm font-semibold text-text mb-2">
                           NAT Configuration: {{ recommendedConfig.natStatus }}
                         </h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-300">
+                        <p class="text-sm text-text-secondary">
                           {{ recommendedConfig.natExplanation }}
                         </p>
                       </div>
@@ -224,10 +224,10 @@
                 <!-- Step 3: Network Configuration -->
                 <div v-if="currentStep === 2" class="space-y-6">
                   <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <h3 class="text-lg font-semibold text-text">
                       Network Configuration
                     </h3>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-text-secondary">
                       Configure the network settings for your interface.
                     </p>
                   </div>
@@ -235,16 +235,16 @@
                   <div class="space-y-4">
                     <!-- Agent Selection -->
                     <div>
-                      <label for="agent-select" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="agent-select" class="block text-sm font-medium text-text">
                         Target Agent
                       </label>
                       <Menu as="div" class="relative mt-1">
-                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-border focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                          <span class="block truncate text-gray-900 dark:text-white">
+                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left shadow-sm border border-border focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                          <span class="block truncate text-text">
                             {{ wizardData.agentId || 'Select an agent' }}
                           </span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
                           </span>
                         </MenuButton>
                         <transition
@@ -255,12 +255,12 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                             <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
                               <button
                                 @click="wizardData.agentId = agent"
                                 :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
                                   'relative cursor-pointer select-none py-2 pl-3 pr-9 w-full text-left'
                                 ]"
                               >
@@ -281,13 +281,13 @@
                           </MenuItems>
                         </transition>
                       </Menu>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Select the agent where this interface will be created
                       </p>
                     </div>
 
                     <div>
-                      <label for="interface-name" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="interface-name" class="block text-sm font-medium text-text">
                         Interface Name
                       </label>
                       <input
@@ -298,12 +298,12 @@
                         :class="[
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.interfaceName
-                            ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                            ? 'border-error-300 dark:border-error-700 bg-surface text-text focus:border-error-500 dark:focus:border-error-600'
+                            : 'border-border bg-surface text-text focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.interfaceName = validateInterfaceName(wizardData.interfaceName)"
                       />
-                      <p v-if="!wizardErrors.interfaceName" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p v-if="!wizardErrors.interfaceName" class="mt-1 text-xs text-text-secondary">
                         {{ suggestAvailableInterfaceName() ? `Suggested: ${suggestAvailableInterfaceName()}` : 'Example: wg0, wg1, vpn0' }}
                       </p>
                       <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
@@ -312,7 +312,7 @@
                     </div>
 
                     <div>
-                      <label for="listen-port" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="listen-port" class="block text-sm font-medium text-text">
                         Listen Port
                       </label>
                       <div class="relative mt-1">
@@ -327,8 +327,8 @@
                             wizardData.mode === 'client'
                               ? 'bg-surface-secondary text-gray-500 border-border'
                               : wizardErrors.listenPort
-                                ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
-                                : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                                ? 'border-error-300 dark:border-error-700 bg-surface text-text focus:border-error-500 dark:focus:border-error-600'
+                                : 'border-border bg-surface text-text focus:border-primary-500'
                           ]"
                           @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
                         />
@@ -336,20 +336,20 @@
                           <button
                             type="button"
                             @click="wizardData.listenPort = Math.min(65535, (wizardData.listenPort || 0) + 1)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-md flex items-center justify-center flex-1"
+                            class="px-2 hover:bg-surface-tertiary rounded-tr-md flex items-center justify-center flex-1"
                           >
-                            <ChevronUpIcon class="h-3 w-3 text-gray-400" />
+                            <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
                           </button>
                           <button
                             type="button"
                             @click="wizardData.listenPort = Math.max(0, (wizardData.listenPort || 0) - 1)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-border"
+                            class="px-2 hover:bg-surface-tertiary rounded-br-md flex items-center justify-center flex-1 border-t border-border"
                           >
-                            <ChevronDownIcon class="h-3 w-3 text-gray-400" />
+                            <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
                           </button>
                         </div>
                       </div>
-                      <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-text-secondary">
                         {{ wizardData.mode === 'client' ? 'Not required for client mode' : `Suggested: ${suggestedPort}` }}
                       </p>
                       <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
@@ -358,7 +358,7 @@
                     </div>
 
                     <div>
-                      <label for="ipv4-address" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="ipv4-address" class="block text-sm font-medium text-text">
                         IPv4 Interface Address (CIDR)
                       </label>
                       <input
@@ -369,12 +369,12 @@
                         :class="[
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.ipv4Address
-                            ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                            ? 'border-error-300 dark:border-error-700 bg-surface text-text focus:border-error-500 dark:focus:border-error-600'
+                            : 'border-border bg-surface text-text focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.ipv4Address = validateIPv4Address(wizardData.ipv4Address)"
                       />
-                      <p v-if="!wizardErrors.ipv4Address" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p v-if="!wizardErrors.ipv4Address" class="mt-1 text-xs text-text-secondary">
                         Private IPv4 address range for the VPN network
                       </p>
                       <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
@@ -383,8 +383,8 @@
                     </div>
 
                     <div>
-                      <label for="ipv6-address" class="block text-sm font-medium text-gray-900 dark:text-white">
-                        IPv6 Interface Address (CIDR) <span class="text-gray-500 text-xs">(Optional)</span>
+                      <label for="ipv6-address" class="block text-sm font-medium text-text">
+                        IPv6 Interface Address (CIDR) <span class="text-text-secondary text-xs">(Optional)</span>
                       </label>
                       <input
                         id="ipv6-address"
@@ -394,12 +394,12 @@
                         :class="[
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           wizardErrors.ipv6Address
-                            ? 'border-error-300 dark:border-error-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-error-500 dark:focus:border-error-600'
-                            : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                            ? 'border-error-300 dark:border-error-700 bg-surface text-text focus:border-error-500 dark:focus:border-error-600'
+                            : 'border-border bg-surface text-text focus:border-primary-500'
                         ]"
                         @blur="wizardErrors.ipv6Address = wizardData.ipv6Address ? validateIPv6Address(wizardData.ipv6Address) : ''"
                       />
-                      <p v-if="!wizardErrors.ipv6Address" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p v-if="!wizardErrors.ipv6Address" class="mt-1 text-xs text-text-secondary">
                         Private IPv6 address range for dual-stack VPN (e.g., fd00::/64)
                       </p>
                       <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
@@ -408,7 +408,7 @@
                     </div>
 
                     <div>
-                      <label for="mtu" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="mtu" class="block text-sm font-medium text-text">
                         MTU (Maximum Transmission Unit)
                       </label>
                       <div class="relative mt-1">
@@ -419,26 +419,26 @@
                           min="1280"
                           max="9000"
                           placeholder="1420"
-                          class="block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          class="block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
                         <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
                           <button
                             type="button"
                             @click="wizardData.mtu = Math.min(9000, (wizardData.mtu || 1420) + 10)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-md flex items-center justify-center flex-1"
+                            class="px-2 hover:bg-surface-tertiary rounded-tr-md flex items-center justify-center flex-1"
                           >
-                            <ChevronUpIcon class="h-3 w-3 text-gray-400" />
+                            <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
                           </button>
                           <button
                             type="button"
                             @click="wizardData.mtu = Math.max(1280, (wizardData.mtu || 1420) - 10)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-border"
+                            class="px-2 hover:bg-surface-tertiary rounded-br-md flex items-center justify-center flex-1 border-t border-border"
                           >
-                            <ChevronDownIcon class="h-3 w-3 text-gray-400" />
+                            <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
                           </button>
                         </div>
                       </div>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Recommended: 1420 bytes (range: 1280-9000)
                       </p>
                     </div>
@@ -448,10 +448,10 @@
                 <!-- Step 4 (overlay-provider only): Provider Import -->
                 <div v-if="currentStep === 3 && wizardData.role === 'overlay-provider'" class="space-y-6">
                   <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <h3 class="text-lg font-semibold text-text">
                       Overlay Providers
                     </h3>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-text-secondary">
                       Configure external VPN providers for multi-hop routing. Add at least one provider.
                     </p>
                   </div>
@@ -459,8 +459,8 @@
                   <!-- Provider List Placeholder -->
                   <div class="rounded-lg border-2 border-dashed border-border p-6 text-center">
                     <ShareIcon class="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No providers configured</h3>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    <h3 class="mt-2 text-sm font-medium text-text">No providers configured</h3>
+                    <p class="mt-1 text-sm text-text-secondary">
                       Overlay provider management will be available in the full implementation.
                     </p>
                     <div class="mt-4">
@@ -476,7 +476,7 @@
 
                   <!-- Selected Providers -->
                   <div v-if="wizardData.overlayProviders.length > 0" class="space-y-2">
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white">Selected Providers</h4>
+                    <h4 class="text-sm font-medium text-text">Selected Providers</h4>
                     <div class="space-y-2">
                       <div
                         v-for="provider in wizardData.overlayProviders"
@@ -484,8 +484,8 @@
                         class="flex items-center justify-between rounded-lg border border-border p-3"
                       >
                         <div>
-                          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ provider.name }}</p>
-                          <p class="text-xs text-gray-500 dark:text-gray-400">{{ provider.country }}</p>
+                          <p class="text-sm font-medium text-text">{{ provider.name }}</p>
+                          <p class="text-xs text-text-secondary">{{ provider.country }}</p>
                         </div>
                         <button
                           type="button"
@@ -502,17 +502,17 @@
                 <!-- Step 5 (overlay-provider only): Routing Policy -->
                 <div v-if="currentStep === 4 && wizardData.role === 'overlay-provider'" class="space-y-6">
                   <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <h3 class="text-lg font-semibold text-text">
                       Routing Policy
                     </h3>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-text-secondary">
                       Configure how providers are selected for routing your traffic.
                     </p>
                   </div>
 
                   <!-- Selection Strategy -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+                    <label class="block text-sm font-medium text-text mb-3">
                       Selection Strategy
                     </label>
                     <div class="space-y-2">
@@ -528,7 +528,7 @@
                         @click="wizardData.routingPolicy.selectionStrategy = strategy"
                       >
                         <div class="flex flex-1 items-center justify-between">
-                          <span class="text-sm font-medium text-gray-900 dark:text-white capitalize">
+                          <span class="text-sm font-medium text-text capitalize">
                             {{ strategy.replace('_', ' ') }}
                           </span>
                           <CheckIcon
@@ -542,7 +542,7 @@
 
                   <!-- Rotation Interval -->
                   <div>
-                    <label for="rotation-interval" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    <label for="rotation-interval" class="block text-sm font-medium text-text">
                       Rotation Interval (minutes, 0 = disabled)
                     </label>
                     <input
@@ -552,9 +552,9 @@
                       min="0"
                       max="1440"
                       placeholder="0"
-                      class="mt-1 block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1 text-xs text-text-secondary">
                       Automatically rotate providers every N minutes (0 to disable)
                     </p>
                   </div>
@@ -563,10 +563,10 @@
                 <!-- Review Step (always last) -->
                 <div v-if="currentStep === steps.length - 1" class="space-y-6">
                   <div>
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <h3 class="text-lg font-semibold text-text">
                       Review Configuration
                     </h3>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-text-secondary">
                       Please review your configuration before creating the interface.
                     </p>
                   </div>
@@ -574,85 +574,85 @@
                   <div class="rounded-lg border border-border overflow-hidden">
                     <dl class="divide-y divide-border">
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           Use Case
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ useCases.find(uc => uc.id === wizardData.useCase)?.title }}
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           Target Agent
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ wizardData.agentId }}
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           Interface Role
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ recommendedConfig.roleName }}
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           Interface Mode
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ recommendedConfig.modeName }}
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           Interface Name
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ wizardData.interfaceName }}
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           Listen Port
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ wizardData.listenPort || 'Not set (client mode)' }}
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           IPv4 Address
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ wizardData.ipv4Address }}
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50" v-if="wizardData.ipv6Address">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           IPv6 Address
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ wizardData.ipv6Address }}
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6" :class="wizardData.ipv6Address ? '' : 'bg-surface-secondary/50'">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           MTU
                         </dt>
-                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
                           {{ wizardData.mtu }} bytes
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
-                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                        <dt class="text-sm font-medium text-text">
                           NAT Status
                         </dt>
                         <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
                           <span
                             class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                            :class="recommendedConfig.natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-gray-700 dark:text-gray-300 ring-gray-600/20'"
+                            :class="recommendedConfig.natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-text ring-border'"
                           >
                             {{ recommendedConfig.natStatus }}
                           </span>
@@ -670,7 +670,7 @@
                   type="button"
                   :disabled="!canProceed"
                   class="inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
-                  :class="canProceed ? 'bg-primary-600 hover:bg-primary-500' : 'bg-gray-400'"
+                  :class="canProceed ? 'bg-primary-600 hover:bg-primary-500' : 'bg-surface-tertiary'"
                   @click="nextStep"
                 >
                   Continue
@@ -686,14 +686,14 @@
                 <button
                   v-if="currentStep > 0"
                   type="button"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
                   @click="prevStep"
                 >
                   Back
                 </button>
                 <button
                   type="button"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
                   @click="closeWizard"
                 >
                   Cancel

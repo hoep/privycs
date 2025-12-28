@@ -24,21 +24,21 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl transition-all">
-              <DialogTitle as="h3" class="text-lg font-medium leading-6 text-gray-900 dark:text-white mb-4">
+            <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-surface p-6 shadow-xl transition-all">
+              <DialogTitle as="h3" class="text-lg font-medium leading-6 text-text mb-4">
                 Configure Retention Policy
               </DialogTitle>
 
               <!-- Mode Selection -->
               <div class="mb-6">
-                <div class="flex space-x-2 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+                <div class="flex space-x-2 bg-surface-tertiary rounded-lg p-1">
                   <button
                     @click="mode = 'preset'"
                     :class="[
                       'flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors',
                       mode === 'preset'
-                        ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow'
-                        : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                        ? 'bg-surface text-text shadow'
+                        : 'text-text hover:text-text'
                     ]"
                   >
                     Preset Policies
@@ -48,8 +48,8 @@
                     :class="[
                       'flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors',
                       mode === 'custom'
-                        ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow'
-                        : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                        ? 'bg-surface text-text shadow'
+                        : 'text-text hover:text-text'
                     ]"
                   >
                     Custom Configuration
@@ -67,46 +67,46 @@
                   :class="[
                     selectedPreset === preset.preset
                       ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
-                      : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                      : 'border-border hover:border-border'
                   ]"
                 >
                   <div class="flex items-start justify-between">
                     <div class="flex-1">
-                      <h4 class="text-sm font-medium text-gray-900 dark:text-white">
+                      <h4 class="text-sm font-medium text-text">
                         {{ preset.name }}
                       </h4>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         {{ preset.description }}
                       </p>
                       <div class="mt-3 grid grid-cols-4 gap-2 text-xs">
                         <div>
-                          <span class="text-gray-500 dark:text-gray-400">Raw:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.raw_hours }}h</span>
+                          <span class="text-text-secondary">Raw:</span>
+                          <span class="ml-1 font-medium text-text">{{ preset.raw_hours }}h</span>
                         </div>
                         <div>
-                          <span class="text-gray-500 dark:text-gray-400">1min:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.one_min_days }}d</span>
+                          <span class="text-text-secondary">1min:</span>
+                          <span class="ml-1 font-medium text-text">{{ preset.one_min_days }}d</span>
                         </div>
                         <div>
-                          <span class="text-gray-500 dark:text-gray-400">5min:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.five_min_days }}d</span>
+                          <span class="text-text-secondary">5min:</span>
+                          <span class="ml-1 font-medium text-text">{{ preset.five_min_days }}d</span>
                         </div>
                         <div>
-                          <span class="text-gray-500 dark:text-gray-400">Hourly:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.hourly_days }}d</span>
+                          <span class="text-text-secondary">Hourly:</span>
+                          <span class="ml-1 font-medium text-text">{{ preset.hourly_days }}d</span>
                         </div>
                         <div>
-                          <span class="text-gray-500 dark:text-gray-400">Daily:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.daily_days || 0 }}d</span>
+                          <span class="text-text-secondary">Daily:</span>
+                          <span class="ml-1 font-medium text-text">{{ preset.daily_days || 0 }}d</span>
                         </div>
                       </div>
-                      <div class="mt-2 text-xs border-t border-gray-200 dark:border-gray-700 pt-2">
+                      <div class="mt-2 text-xs border-t border-border pt-2">
                         <span class="text-secondary-600 dark:text-secondary-400">Event Logs:</span>
-                        <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.non_aggregated_days }}d</span>
+                        <span class="ml-1 font-medium text-text">{{ preset.non_aggregated_days }}d</span>
                       </div>
                       <div class="mt-2 flex items-center space-x-4 text-xs">
-                        <span class="text-gray-500 dark:text-gray-400">
-                          Target: <span class="font-medium text-gray-900 dark:text-white">{{ preset.estimated_size_mb }} MB</span>
+                        <span class="text-text-secondary">
+                          Target: <span class="font-medium text-text">{{ preset.estimated_size_mb }} MB</span>
                         </span>
                         <span class="text-success-600 dark:text-success-400 font-medium">
                           {{ preset.estimated_savings_percent }}% savings
@@ -124,7 +124,7 @@
               <div v-else class="space-y-4">
                 <!-- Raw Retention -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Raw Data Retention (hours)
                   </label>
                   <input
@@ -132,14 +132,14 @@
                     type="number"
                     min="6"
                     max="48"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 6-48 hours</p>
+                  <p class="mt-1 text-xs text-text-secondary">Range: 6-48 hours</p>
                 </div>
 
                 <!-- 1-Minute Retention -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     1-Minute Aggregation Retention (days)
                   </label>
                   <input
@@ -147,14 +147,14 @@
                     type="number"
                     min="3"
                     max="14"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 3-14 days</p>
+                  <p class="mt-1 text-xs text-text-secondary">Range: 3-14 days</p>
                 </div>
 
                 <!-- 5-Minute Retention -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     5-Minute Aggregation Retention (days)
                   </label>
                   <input
@@ -162,14 +162,14 @@
                     type="number"
                     min="7"
                     max="90"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 7-90 days</p>
+                  <p class="mt-1 text-xs text-text-secondary">Range: 7-90 days</p>
                 </div>
 
                 <!-- Hourly Retention -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Hourly Aggregation Retention (days)
                   </label>
                   <input
@@ -177,14 +177,14 @@
                     type="number"
                     min="0"
                     max="730"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 0-730 days (0 = disabled)</p>
+                  <p class="mt-1 text-xs text-text-secondary">Range: 0-730 days (0 = disabled)</p>
                 </div>
 
                 <!-- Daily Retention -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Daily Aggregation Retention (days)
                   </label>
                   <input
@@ -192,14 +192,14 @@
                     type="number"
                     min="0"
                     max="1825"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
+                  <p class="mt-1 text-xs text-text-secondary">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
                 </div>
 
                 <!-- Non-Aggregated Event Logs Retention -->
-                <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <div class="border-t border-border pt-4">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Event Logs Retention (Non-Aggregated) (days)
                   </label>
                   <input
@@ -207,23 +207,23 @@
                     type="number"
                     min="30"
                     max="2555"
-                    class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-secondary-500 focus:border-secondary-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-secondary-500 focus:border-secondary-500 bg-surface text-text"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  <p class="mt-1 text-xs text-text-secondary">
                     Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)
                   </p>
                 </div>
 
                 <!-- Change Reason -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Reason for Change <span class="text-error-500">*</span>
                   </label>
                   <textarea
                     v-model="changeReason"
                     rows="2"
                     placeholder="e.g., Adjusting retention for compliance requirements"
-                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 dark:bg-gray-700 dark:text-white"
+                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   ></textarea>
                 </div>
               </div>
@@ -243,7 +243,7 @@
                 <button
                   @click="$emit('close')"
                   type="button"
-                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                  class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                 >
                   Cancel
                 </button>

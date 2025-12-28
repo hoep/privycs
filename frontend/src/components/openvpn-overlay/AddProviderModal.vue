@@ -27,7 +27,7 @@
             <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 border border-border">
               <div>
                 <div class="flex items-center justify-between mb-4">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                     Add OpenVPN Provider
                   </DialogTitle>
                   <button
@@ -41,7 +41,7 @@
                 <form @submit.prevent="handleSubmit" class="space-y-6">
                   <!-- Agent Selection -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Target Agent
                     </label>
                     <select
@@ -54,7 +54,7 @@
                         {{ agent.agent_id }} ({{ agent.location || 'Unknown' }})
                       </option>
                     </select>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1 text-xs text-text-secondary">
                       The agent that will manage this VPN provider
                     </p>
                   </div>
@@ -62,7 +62,7 @@
                   <!-- Basic Info -->
                   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         Provider Name
                       </label>
                       <input
@@ -74,7 +74,7 @@
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         Provider Type
                       </label>
                       <select
@@ -90,7 +90,7 @@
 
                   <!-- Authentication Type -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Authentication Type
                     </label>
                     <select
@@ -105,7 +105,7 @@
 
                   <!-- CA Certificate -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       CA Certificate
                     </label>
                     <textarea
@@ -121,7 +121,7 @@
 
                   <!-- Client Certificate (optional) -->
                   <div v-if="form.auth_type === 'certificate' || form.auth_type === 'certificate_userpass'">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Client Certificate
                     </label>
                     <textarea
@@ -136,7 +136,7 @@
 
                   <!-- Client Key (optional) -->
                   <div v-if="form.auth_type === 'certificate' || form.auth_type === 'certificate_userpass'">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Client Private Key
                     </label>
                     <textarea
@@ -151,7 +151,7 @@
 
                   <!-- TLS Auth Key (optional) -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       TLS Auth Key (optional)
                     </label>
                     <textarea
@@ -163,7 +163,7 @@
 -----END OpenVPN Static key V1-----"
                     ></textarea>
                     <div v-if="form.tls_auth_key" class="mt-2">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         TLS Auth Direction
                       </label>
                       <select
@@ -180,7 +180,7 @@
                   <!-- Username/Password -->
                   <div v-if="form.auth_type === 'userpass' || form.auth_type === 'certificate_userpass'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         Username
                       </label>
                       <input
@@ -190,7 +190,7 @@
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         Password
                       </label>
                       <input

@@ -265,6 +265,74 @@ func (g *Gateway) HandleCreateOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	g.respondJSON(w, response.Data)
 }
 
+// HandleRenameOpenVPNCA renames a CA (database-only operation).
+// PATCH /api/v1/openvpn/cas/{id}/rename
+func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	var req struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Name == "" {
+		http.Error(w, "name is required", http.StatusBadRequest)
+		return
+	}
+
+	// Validate name format (alphanumeric, hyphens, underscores, max 64 chars)
+	if len(req.Name) > 64 {
+		http.Error(w, "name must be 64 characters or less", http.StatusBadRequest)
+		return
+	}
+
+	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
+
+	// Check if CA exists
+	ca, err := repo.GetByIDPublic(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	oldName := ca.Name
+
+	// Rename the CA
+	err = repo.Rename(r.Context(), id, req.Name)
+	if err != nil {
+		log.Printf("ERROR: Failed to rename CA %d: %v", id, err)
+		if err.Error() == fmt.Sprintf("CA name '%s' already exists on this agent", req.Name) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		http.Error(w, "Failed to rename CA", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("INFO: Renamed OpenVPN CA %d from '%s' to '%s'", id, oldName, req.Name)
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success":  true,
+		"message":  fmt.Sprintf("CA renamed from '%s' to '%s'", oldName, req.Name),
+		"old_name": oldName,
+		"new_name": req.Name,
+	})
+}
+
 // HandleRevokeOpenVPNClientCert revokes a client certificate.
 // POST /api/v1/openvpn/clients/{id}/revoke
 func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.Request) {

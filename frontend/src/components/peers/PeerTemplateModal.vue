@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -31,11 +31,11 @@
                   <DocumentDuplicateIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                     {{ isEditMode ? 'Edit Peer Template' : 'Create Peer Template' }}
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       {{ isEditMode ? 'Update template configuration for WireGuard peers' : 'Create a reusable configuration template for WireGuard peers' }}
                     </p>
                   </div>
@@ -49,7 +49,7 @@
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Template Name -->
                     <div>
-                      <label for="template-name" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="template-name" class="block text-sm font-medium text-text">
                         Template Name
                         <span class="text-error-500">*</span>
                       </label>
@@ -62,14 +62,14 @@
                         placeholder="e.g., Mobile Device Template"
                         class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                       />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Descriptive name for this template (max 100 characters)
                       </p>
                     </div>
 
                     <!-- Interface Selection (Headless UI Menu) -->
                     <div>
-                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+                      <label class="block text-sm font-medium text-text mb-1">
                         Interface
                         <span class="text-error-500">*</span>
                       </label>
@@ -102,14 +102,14 @@
                                   {{ iface.interface_name }}
                                 </button>
                               </MenuItem>
-                              <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
+                              <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
                                 No interfaces available
                               </div>
                             </div>
                           </MenuItems>
                         </transition>
                       </Menu>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         {{ isEditMode ? 'Interface cannot be changed after creation' : 'Select the interface for this template' }}
                       </p>
                     </div>
@@ -117,7 +117,7 @@
 
                   <!-- Tunnel Type -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                    <label class="block text-sm font-medium text-text mb-2">
                       Tunnel Type
                       <span class="text-error-500">*</span>
                     </label>
@@ -125,7 +125,7 @@
                       <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
                         formData.tunnel_type === 'full'
                           ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                          : 'border-border hover:bg-surface-tertiary'
                       ]">
                         <input
                           v-model="formData.tunnel_type"
@@ -134,14 +134,14 @@
                           class="h-4 w-4 text-primary-600 focus:ring-primary-500"
                         />
                         <span class="ml-3">
-                          <span class="block text-sm font-medium text-gray-900 dark:text-white">Full Tunnel</span>
-                          <span class="block text-xs text-gray-500 dark:text-gray-400">Route all traffic through VPN (0.0.0.0/0)</span>
+                          <span class="block text-sm font-medium text-text">Full Tunnel</span>
+                          <span class="block text-xs text-text-secondary">Route all traffic through VPN (0.0.0.0/0)</span>
                         </span>
                       </label>
                       <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
                         formData.tunnel_type === 'split'
                           ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                          : 'border-border hover:bg-surface-tertiary'
                       ]">
                         <input
                           v-model="formData.tunnel_type"
@@ -150,8 +150,8 @@
                           class="h-4 w-4 text-primary-600 focus:ring-primary-500"
                         />
                         <span class="ml-3">
-                          <span class="block text-sm font-medium text-gray-900 dark:text-white">Split Tunnel</span>
-                          <span class="block text-xs text-gray-500 dark:text-gray-400">Route only specific networks</span>
+                          <span class="block text-sm font-medium text-text">Split Tunnel</span>
+                          <span class="block text-xs text-text-secondary">Route only specific networks</span>
                         </span>
                       </label>
                     </div>
@@ -177,7 +177,7 @@
 
                   <!-- Persistent Keepalive -->
                   <div>
-                    <label for="keepalive" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    <label for="keepalive" class="block text-sm font-medium text-text">
                       Persistent Keepalive (seconds)
                     </label>
                     <div class="mt-2 flex items-center gap-4">
@@ -188,31 +188,31 @@
                         min="0"
                         max="300"
                         step="5"
-                        class="flex-1 h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-primary-600"
+                        class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
                       />
                       <input
                         v-model.number="formData.persistent_keepalive"
                         type="number"
                         min="0"
                         max="300"
-                        class="w-20 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        class="w-20 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                       />
                     </div>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1 text-xs text-text-secondary">
                       {{ keepaliveDescription }}
                     </p>
                   </div>
 
                   <!-- Overlay Client Settings (only shown for overlay_clients interfaces) -->
-                  <div v-if="isOverlayClientInterface" class="space-y-6 border-t border-gray-200 dark:border-gray-700 pt-6">
+                  <div v-if="isOverlayClientInterface" class="space-y-6 border-t border-border pt-6">
                     <div class="flex items-center gap-2">
                       <ShieldCheckIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
-                      <h4 class="text-sm font-semibold text-gray-900 dark:text-white">VPN Exit Routing Settings</h4>
+                      <h4 class="text-sm font-semibold text-text">VPN Exit Routing Settings</h4>
                     </div>
 
                     <!-- Routing Policy -->
                     <div>
-                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                      <label class="block text-sm font-medium text-text mb-2">
                         Default Routing Policy
                       </label>
                       <div class="grid grid-cols-2 gap-3">
@@ -223,7 +223,7 @@
                           :class="[
                             formData.routing_policy === policy.value
                               ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                              : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                              : 'border-border hover:bg-surface-tertiary'
                           ]"
                         >
                           <input
@@ -233,8 +233,8 @@
                             class="h-4 w-4 text-primary-600 focus:ring-primary-500"
                           />
                           <span class="ml-3">
-                            <span class="block text-sm font-medium text-gray-900 dark:text-white">{{ policy.name }}</span>
-                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ policy.description }}</span>
+                            <span class="block text-sm font-medium text-text">{{ policy.name }}</span>
+                            <span class="block text-xs text-text-secondary">{{ policy.description }}</span>
                           </span>
                         </label>
                       </div>
@@ -243,10 +243,10 @@
                     <!-- Round Robin Settings (only shown when round_robin is selected) -->
                     <div v-if="formData.routing_policy === 'round_robin'" class="grid grid-cols-2 gap-4">
                       <div>
-                        <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Region</label>
+                        <label class="block text-sm font-medium text-text mb-1">Region</label>
                         <select
                           v-model="formData.round_robin_region"
-                          class="block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          class="block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                         >
                           <option value="all">All Regions</option>
                           <option value="europe">Europe</option>
@@ -257,10 +257,10 @@
                         </select>
                       </div>
                       <div>
-                        <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Rotation Interval</label>
+                        <label class="block text-sm font-medium text-text mb-1">Rotation Interval</label>
                         <select
                           v-model.number="formData.round_robin_interval"
-                          class="block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          class="block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                         >
                           <option :value="300">5 minutes</option>
                           <option :value="600">10 minutes</option>
@@ -274,10 +274,10 @@
 
                     <!-- Bypass Networks -->
                     <div>
-                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+                      <label class="block text-sm font-medium text-text mb-1">
                         VPN Exit Bypass Networks
                       </label>
-                      <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                      <p class="text-xs text-text-secondary mb-2">
                         Networks that should NOT be routed through VPN exits (e.g., local networks)
                       </p>
                       <NetworkSelector
@@ -291,7 +291,7 @@
 
                   <!-- Description -->
                   <div>
-                    <label for="description" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    <label for="description" class="block text-sm font-medium text-text">
                       Description
                     </label>
                     <textarea
@@ -299,9 +299,9 @@
                       v-model="formData.description"
                       rows="3"
                       placeholder="Template description and use case..."
-                      class="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     ></textarea>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1 text-xs text-text-secondary">
                       Optional description to help identify this template's purpose
                     </p>
                   </div>
@@ -312,7 +312,7 @@
                   <button
                     type="button"
                     @click="closeModal"
-                    class="rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm border border-border hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
                   >
                     Cancel
                   </button>

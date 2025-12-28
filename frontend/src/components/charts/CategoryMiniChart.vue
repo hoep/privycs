@@ -3,10 +3,10 @@
     <!-- Category Header -->
     <div class="flex items-center justify-between mb-3">
       <div class="flex-1 min-w-0">
-        <h3 class="text-sm font-medium text-gray-900 dark:text-white truncate">
+        <h3 class="text-sm font-medium text-text truncate">
           {{ category.category_name }}
         </h3>
-        <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+        <p class="text-xs text-text-secondary truncate mt-0.5">
           {{ category.domain }}
         </p>
       </div>
@@ -26,7 +26,7 @@
     <!-- Mini Bar Chart -->
     <div class="space-y-1.5">
       <div class="flex items-center gap-2">
-        <div class="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
+        <div class="flex-1 bg-surface-tertiary rounded-full h-2 overflow-hidden">
           <div
             class="h-full rounded-full transition-all duration-500"
             :style="{
@@ -35,7 +35,7 @@
             }"
           ></div>
         </div>
-        <span class="text-xs font-medium text-gray-600 dark:text-gray-400 w-12 text-right">
+        <span class="text-xs font-medium text-text-secondary w-12 text-right">
           {{ barWidth }}%
         </span>
       </div>
@@ -43,7 +43,7 @@
 
     <!-- Severity Badge -->
     <div class="mt-3 flex items-center justify-between">
-      <span class="text-xs text-gray-500 dark:text-gray-400">
+      <span class="text-xs text-text-secondary">
         {{ category.category_id }}
       </span>
       <span
@@ -88,7 +88,7 @@ const severityClass = computed(() => {
     case 'low':
       return 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
     default:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
+      return 'bg-surface-tertiary text-text'
   }
 })
 </script>

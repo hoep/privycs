@@ -29,7 +29,7 @@
               <div class="absolute right-0 top-0 pr-4 pt-4">
                 <button
                   type="button"
-                  class="rounded-md bg-surface text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
+                  class="rounded-md bg-surface text-gray-400 hover:text-text"
                   @click="handleClose"
                 >
                   <span class="sr-only">Close</span>
@@ -43,11 +43,11 @@
                   <ShieldCheckIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                     Import OpenVPN Provider
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Upload an OpenVPN configuration file (.ovpn) to add a new overlay provider.
                     </p>
                   </div>
@@ -80,10 +80,10 @@
                           <div class="h-0.5 w-full bg-border" />
                         </div>
                         <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-border bg-surface">
-                          <span class="text-gray-500 dark:text-gray-400 text-sm">{{ index + 1 }}</span>
+                          <span class="text-text-secondary text-sm">{{ index + 1 }}</span>
                         </div>
                       </template>
-                      <span class="hidden sm:block absolute top-10 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap" :class="index === 0 ? '-left-2' : '-left-4'">
+                      <span class="hidden sm:block absolute top-10 text-xs text-text-secondary whitespace-nowrap" :class="index === 0 ? '-left-2' : '-left-4'">
                         {{ stepItem.name }}
                       </span>
                     </li>
@@ -101,8 +101,8 @@
                   @dragleave="isDragging = false"
                 >
                   <div class="text-center">
-                    <DocumentArrowUpIcon class="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" />
-                    <div class="mt-4 flex text-sm leading-6 text-gray-600 dark:text-gray-400 justify-center">
+                    <DocumentArrowUpIcon class="mx-auto h-12 w-12 text-text-secondary" />
+                    <div class="mt-4 flex text-sm leading-6 text-text-secondary justify-center">
                       <label
                         for="ovpn-file-upload"
                         class="relative cursor-pointer rounded-md font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-500"
@@ -119,7 +119,7 @@
                       </label>
                       <p class="pl-1">or drag and drop</p>
                     </div>
-                    <p class="text-xs leading-5 text-gray-600 dark:text-gray-500">OpenVPN .ovpn or .conf files</p>
+                    <p class="text-xs leading-5 text-text-secondary">OpenVPN .ovpn or .conf files</p>
                   </div>
                 </div>
 
@@ -191,14 +191,14 @@
               <div v-if="step === 2" class="mt-8 space-y-6">
                 <!-- External Files Upload (if needed) -->
                 <div v-if="analysis?.validation.hasExternalFiles" class="space-y-4">
-                  <h4 class="text-sm font-medium text-gray-900 dark:text-white">Upload External Files</h4>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">
+                  <h4 class="text-sm font-medium text-text">Upload External Files</h4>
+                  <p class="text-sm text-text-secondary">
                     Your configuration references external files. Please upload them:
                   </p>
 
                   <!-- CA Certificate -->
                   <div v-if="analysis.config.ca.file && !analysis.config.ca.inline">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       CA Certificate ({{ analysis.config.ca.file }}) <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-1 flex items-center gap-2">
@@ -206,7 +206,7 @@
                         type="file"
                         accept=".crt,.pem,.cer"
                         @change="handleCaFileSelect"
-                        class="block w-full text-sm text-gray-500 dark:text-gray-400
+                        class="block w-full text-sm text-text-secondary
                           file:mr-4 file:py-2 file:px-4
                           file:rounded-md file:border-0
                           file:text-sm file:font-semibold
@@ -220,7 +220,7 @@
 
                   <!-- TLS Auth Key -->
                   <div v-if="analysis.config.tlsAuth.file && !analysis.config.tlsAuth.inline">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       TLS Auth Key ({{ analysis.config.tlsAuth.file }})
                     </label>
                     <div class="mt-1 flex items-center gap-2">
@@ -228,7 +228,7 @@
                         type="file"
                         accept=".key,.pem"
                         @change="handleTlsAuthFileSelect"
-                        class="block w-full text-sm text-gray-500 dark:text-gray-400
+                        class="block w-full text-sm text-text-secondary
                           file:mr-4 file:py-2 file:px-4
                           file:rounded-md file:border-0
                           file:text-sm file:font-semibold
@@ -244,7 +244,7 @@
                 <!-- Credentials -->
                 <div class="space-y-4">
                   <div class="flex items-center justify-between">
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white">Authentication Credentials</h4>
+                    <h4 class="text-sm font-medium text-text">Authentication Credentials</h4>
                     <a
                       v-if="authHints.helpUrl"
                       :href="authHints.helpUrl"
@@ -273,18 +273,18 @@
 
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         {{ authHints.usernameLabel || 'Username' }} <span class="text-error-500">*</span>
                       </label>
                       <input
                         type="text"
                         v-model="form.username"
                         :placeholder="authHints.usernameHint"
-                        class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700"
+                        class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-secondary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         {{ authHints.passwordLabel || 'Password' }} <span class="text-error-500">*</span>
                       </label>
                       <div class="relative mt-1">
@@ -292,7 +292,7 @@
                           :type="showPassword ? 'text' : 'password'"
                           v-model="form.password"
                           :placeholder="authHints.passwordHint"
-                          class="block w-full rounded-md border-0 py-1.5 pr-10 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-700"
+                          class="block w-full rounded-md border-0 py-1.5 pr-10 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-secondary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                         />
                         <button
                           type="button"
@@ -312,31 +312,31 @@
               <div v-if="step === 3" class="mt-8 space-y-6">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div class="sm:col-span-2">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Provider Name <span class="text-error-500">*</span>
                     </label>
                     <input
                       type="text"
                       v-model="form.providerName"
                       placeholder="e.g., Mullvad Vienna"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
                   <div class="sm:col-span-2">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Description
                     </label>
                     <input
                       type="text"
                       v-model="form.description"
                       placeholder="Optional description"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Country Code <span class="text-error-500">*</span>
                     </label>
                     <input
@@ -344,29 +344,29 @@
                       v-model="form.countryCode"
                       maxlength="2"
                       placeholder="DE, US, AT..."
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       City
                     </label>
                     <input
                       type="text"
                       v-model="form.city"
                       placeholder="Vienna, Frankfurt..."
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Agent
                     </label>
                     <select
                       v-model="form.agentId"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     >
                       <option value="">Select agent...</option>
                       <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
@@ -383,7 +383,7 @@
                         v-model="form.useDco"
                         class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600"
                       />
-                      <label for="use-dco" class="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+                      <label for="use-dco" class="ml-2 block text-sm text-text">
                         Enable DCO
                       </label>
                     </div>
@@ -394,7 +394,7 @@
                         v-model="form.autostart"
                         class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600"
                       />
-                      <label for="autostart" class="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+                      <label for="autostart" class="ml-2 block text-sm text-text">
                         Autostart Exit
                       </label>
                     </div>
@@ -418,7 +418,7 @@
                   v-if="step > 1"
                   type="button"
                   @click="step--"
-                  class="inline-flex items-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary"
+                  class="inline-flex items-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary"
                 >
                   <ArrowLeftIcon class="h-4 w-4 mr-1" />
                   Back
@@ -430,7 +430,7 @@
                     type="button"
                     :disabled="importing"
                     @click="handleClose"
-                    class="inline-flex justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary disabled:opacity-50"
+                    class="inline-flex justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary disabled:opacity-50"
                   >
                     Cancel
                   </button>

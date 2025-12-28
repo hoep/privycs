@@ -160,6 +160,34 @@ func (r *OpenVPNCARepository) Delete(ctx context.Context, id int) error {
 }
 
 // ============================================================================
+// Rename Operations
+// ============================================================================
+
+// Rename updates only the name of a CA (database-only operation)
+func (r *OpenVPNCARepository) Rename(ctx context.Context, id int, newName string) error {
+	query := `
+		UPDATE openvpn_certificate_authorities
+		SET name = $1, updated_at = NOW()
+		WHERE id = $2
+	`
+
+	result, err := r.db.ExecContext(ctx, query, newName, id)
+	if err != nil {
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
+			return fmt.Errorf("CA name '%s' already exists on this agent", newName)
+		}
+		return fmt.Errorf("failed to rename CA: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("CA not found: %d", id)
+	}
+
+	return nil
+}
+
+// ============================================================================
 // CRL Operations
 // ============================================================================
 

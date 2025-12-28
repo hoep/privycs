@@ -4,12 +4,12 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <!-- Peer Selector -->
       <div class="flex items-center gap-3">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+        <label class="text-sm font-medium text-text whitespace-nowrap">
           Peer:
         </label>
         <Menu as="div" class="relative min-w-[250px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-            <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
+          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <span class="block truncate text-sm text-text">
               {{ selectedPeerId === 'all' ? 'All Peers' : (peers.find(p => p.id === selectedPeerId)?.peer_name || selectedPeerId) }}
             </span>
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
@@ -21,13 +21,13 @@
             leave-from-class="opacity-100"
             leave-to-class="opacity-0"
           >
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
               <!-- All Peers Option -->
               <MenuItem v-slot="{ active }">
                 <button
                   @click="handlePeerChange('all')"
                   :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    active ? 'bg-primary-600 text-white' : 'text-text',
                     selectedPeerId === 'all' ? 'font-bold' : 'font-normal',
                     'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
                   ]"
@@ -43,7 +43,7 @@
                 <button
                   @click="handlePeerChange(peer.id)"
                   :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    active ? 'bg-primary-600 text-white' : 'text-text',
                     selectedPeerId === peer.id ? 'font-bold' : 'font-normal',
                     'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
                   ]"
@@ -57,7 +57,7 @@
                       :class="[
                         peer.is_connected
                           ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
-                          : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
+                          : 'bg-surface-secondary text-text-secondary',
                         'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium'
                       ]"
                     >
@@ -85,7 +85,7 @@
             :class="[
               timeRange === option.value
                 ? 'bg-primary-600 text-white font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-surface-secondary',
+                : 'text-text hover:bg-surface-secondary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
           >
@@ -107,7 +107,7 @@
         >
           <ArrowPathIcon
             :class="[
-              'h-4 w-4 text-gray-600 dark:text-gray-400',
+              'h-4 w-4 text-text-secondary',
               { 'animate-spin': isLoading }
             ]"
           />
@@ -125,8 +125,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Peer Traffic</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Peer Traffic</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}
               </p>
             </div>
@@ -136,7 +136,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Data transfer</p>
+          <p class="text-xs text-text-secondary truncate">Data transfer</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
@@ -146,8 +146,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Connections</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Connections</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ aggregatedMetrics.active_connections }}
               </p>
             </div>
@@ -157,7 +157,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Connected peers</p>
+          <p class="text-xs text-text-secondary truncate">Connected peers</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
@@ -167,8 +167,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg Handshake</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Handshake</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatDuration(aggregatedMetrics.avg_handshake_age_seconds) }}
               </p>
             </div>
@@ -178,7 +178,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Last handshake age</p>
+          <p class="text-xs text-text-secondary truncate">Last handshake age</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
@@ -188,8 +188,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connection Stability</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connection Stability</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ aggregatedMetrics.connection_stability.toFixed(1) }}%
               </p>
             </div>
@@ -199,7 +199,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Uptime percentage</p>
+          <p class="text-xs text-text-secondary truncate">Uptime percentage</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
@@ -212,8 +212,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total RX</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total RX</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatBytes(aggregatedMetrics.total_rx_bytes) }}
               </p>
             </div>
@@ -223,7 +223,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Received data</p>
+          <p class="text-xs text-text-secondary truncate">Received data</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
@@ -233,8 +233,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total TX</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total TX</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatBytes(aggregatedMetrics.total_tx_bytes) }}
               </p>
             </div>
@@ -244,7 +244,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Transmitted data</p>
+          <p class="text-xs text-text-secondary truncate">Transmitted data</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
@@ -254,7 +254,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Peer Traffic Over Time -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Peer traffic over time
         </h3>
         <PeerTrafficChart
@@ -265,14 +265,14 @@
         <div v-else-if="isLoading" class="h-96 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-        <div v-else class="h-96 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-96 flex items-center justify-center text-text-secondary text-sm">
           No traffic data available
         </div>
       </div>
 
       <!-- Peer Bandwidth Over Time -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Peer bandwidth over time
         </h3>
         <PeerBandwidthChart
@@ -283,7 +283,7 @@
         <div v-else-if="isLoading" class="h-96 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-        <div v-else class="h-96 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-96 flex items-center justify-center text-text-secondary text-sm">
           No bandwidth data available
         </div>
       </div>
@@ -293,7 +293,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Connection Uptime Timeline -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Connection uptime timeline
         </h3>
         <PeerUptimeHeatmap
@@ -304,14 +304,14 @@
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
           No uptime data available
         </div>
       </div>
 
       <!-- Last Handshake Distribution -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Last handshake distribution
         </h3>
         <PeerHandshakeDistribution
@@ -321,7 +321,7 @@
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
           No handshake data available
         </div>
       </div>
@@ -330,7 +330,7 @@
     <!-- Peer Comparison Table -->
     <div class="card">
       <div class="px-6 py-4 border-b border-border">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+        <h3 class="text-lg font-semibold text-text">
           Peer comparison statistics
         </h3>
       </div>
@@ -339,7 +339,7 @@
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary/50">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('peer_name')" class="group inline-flex">
                     Peer Name
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -349,7 +349,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('is_connected')" class="group inline-flex">
                     Status
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -359,7 +359,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('transfer_rx')" class="group inline-flex">
                     Traffic RX
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -369,7 +369,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('transfer_tx')" class="group inline-flex">
                     Traffic TX
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -379,7 +379,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('last_handshake')" class="group inline-flex">
                     Last Handshake
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -389,7 +389,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('interface_name')" class="group inline-flex">
                     Interface
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -401,10 +401,10 @@
                 </th>
               </tr>
             </thead>
-            <tbody class="bg-white dark:bg-gray-800 divide-y divide-border">
+            <tbody class="bg-surface divide-y divide-border">
               <tr v-for="peer in sortedPeers" :key="peer.id" class="hover:bg-surface-secondary/50 transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-medium text-gray-900 dark:text-white">
+                  <div class="text-sm font-medium text-text">
                     {{ peer.peer_name || 'Unnamed Peer' }}
                   </div>
                 </td>
@@ -413,7 +413,7 @@
                     :class="[
                       peer.is_connected
                         ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
-                        : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
+                        : 'bg-surface-secondary text-text-secondary',
                       'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
                     ]"
                   >
@@ -421,22 +421,22 @@
                   </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm text-gray-900 dark:text-white">
+                  <div class="text-sm text-text">
                     {{ formatBytes(peer.transfer_rx || 0) }}
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm text-gray-900 dark:text-white">
+                  <div class="text-sm text-text">
                     {{ formatBytes(peer.transfer_tx || 0) }}
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm text-gray-900 dark:text-white">
+                  <div class="text-sm text-text">
                     {{ formatTimestamp(peer.last_handshake) }}
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm text-gray-500 dark:text-gray-400">
+                  <div class="text-sm text-text-secondary">
                     {{ peer.interface_name }}
                   </div>
                 </td>
@@ -448,7 +448,7 @@
       <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
       </div>
-      <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+      <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
         No peer data available
       </div>
     </div>

@@ -1,13 +1,13 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <router-link
               to="/vpn/openvpn/interfaces"
-              class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              class="p-2 hover:bg-surface-tertiary rounded-lg transition-colors"
             >
               <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
@@ -18,10 +18,10 @@
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   {{ interface_data?.interface_name || 'Loading...' }}
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   OpenVPN Interface Details
                 </p>
               </div>
@@ -76,7 +76,7 @@
 
     <div v-if="loadingInterface" class="max-w-7xl mx-auto px-6 py-12 text-center">
       <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-      <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading interface details...</p>
+      <p class="mt-4 text-sm text-text-secondary">Loading interface details...</p>
     </div>
 
     <div v-else-if="!interface_data" class="max-w-7xl mx-auto px-6 py-12 text-center">
@@ -89,11 +89,11 @@
     <div v-else class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Clients</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ interface_data.client_count || 0 }}</p>
+              <p class="text-sm font-medium text-text-secondary">Total Clients</p>
+              <p class="mt-2 text-3xl font-bold text-text">{{ interface_data.client_count || 0 }}</p>
             </div>
             <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
               <UsersIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
@@ -101,10 +101,10 @@
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Connected</p>
+              <p class="text-sm font-medium text-text-secondary">Connected</p>
               <p class="mt-2 text-3xl font-bold text-success-600 dark:text-success-400">{{ interface_data.connected_clients || 0 }}</p>
             </div>
             <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -115,11 +115,11 @@
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Listen Port</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ interface_data.listen_port }}</p>
+              <p class="text-sm font-medium text-text-secondary">Listen Port</p>
+              <p class="mt-2 text-3xl font-bold text-text">{{ interface_data.listen_port }}</p>
             </div>
             <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
               <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -129,11 +129,11 @@
           </div>
         </div>
 
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
           <div class="flex items-center justify-between">
             <div>
-              <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Protocol</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ interface_data.protocol?.toUpperCase() }}</p>
+              <p class="text-sm font-medium text-text-secondary">Protocol</p>
+              <p class="mt-2 text-3xl font-bold text-text">{{ interface_data.protocol?.toUpperCase() }}</p>
             </div>
             <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
               <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -145,15 +145,15 @@
       </div>
 
       <!-- Tabs -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="border-b border-gray-200 dark:border-gray-700">
+      <div class="bg-surface rounded-xl shadow-sm border border-border">
+        <div class="border-b border-border">
           <nav class="-mb-px flex space-x-8 px-6" aria-label="Tabs">
             <button
               @click="activeTab = 'overview'"
               :class="[
                 activeTab === 'overview'
                   ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'border-transparent text-text-secondary hover:border-gray-300 hover:text-text',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
             >
@@ -164,12 +164,12 @@
               :class="[
                 activeTab === 'clients'
                   ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'border-transparent text-text-secondary hover:border-gray-300 hover:text-text',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
             >
               Clients
-              <span class="ml-2 rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium">
+              <span class="ml-2 rounded-full bg-surface-tertiary px-2 py-0.5 text-xs font-medium">
                 {{ interface_data.client_count || 0 }}
               </span>
             </button>
@@ -178,7 +178,7 @@
               :class="[
                 activeTab === 'configuration'
                   ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'border-transparent text-text-secondary hover:border-gray-300 hover:text-text',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
             >
@@ -193,52 +193,52 @@
           <div v-if="activeTab === 'overview'">
             <dl class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Interface Name</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.interface_name }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Interface Name</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.interface_name }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Interface Type</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.interface_type }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Interface Type</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.interface_type }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Listen Address</dt>
-                <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300">{{ interface_data.listen_address }}:{{ interface_data.listen_port }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Listen Address</dt>
+                <dd class="mt-1 text-sm font-mono text-text">{{ interface_data.listen_address }}:{{ interface_data.listen_port }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Protocol</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.protocol?.toUpperCase() }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Protocol</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.protocol?.toUpperCase() }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Device Type</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.device_type }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Device Type</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.device_type }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Topology</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.topology }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Topology</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.topology }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Server Network</dt>
-                <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300">{{ interface_data.server_network || '-' }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Server Network</dt>
+                <dd class="mt-1 text-sm font-mono text-text">{{ interface_data.server_network || '-' }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Cipher</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.cipher }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Cipher</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.cipher }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Auth Digest</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.auth_digest }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Auth Digest</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.auth_digest }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Max Clients</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.max_clients }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Max Clients</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.max_clients }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Autostart</dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-300">{{ interface_data.autostart ? 'Enabled' : 'Disabled' }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Autostart</dt>
+                <dd class="mt-1 text-sm text-text">{{ interface_data.autostart ? 'Enabled' : 'Disabled' }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-gray-500 dark:text-gray-400">Process ID</dt>
-                <dd class="mt-1 text-sm font-mono text-gray-900 dark:text-gray-300">{{ interface_data.process_id || '-' }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Process ID</dt>
+                <dd class="mt-1 text-sm font-mono text-text">{{ interface_data.process_id || '-' }}</dd>
               </div>
             </dl>
           </div>
@@ -247,7 +247,7 @@
           <div v-if="activeTab === 'clients'">
             <!-- Header with Add Client Button -->
             <div class="mb-4 flex items-center justify-between">
-              <h3 class="text-lg font-medium text-gray-900 dark:text-white">Interface Clients</h3>
+              <h3 class="text-lg font-medium text-text">Interface Clients</h3>
               <button
                 @click="showCreateClientModal = true"
                 class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
@@ -258,22 +258,22 @@
             </div>
 
             <div v-if="interface_data.clients && interface_data.clients.length > 0" class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+              <table class="min-w-full divide-y divide-border">
                 <thead>
                   <tr>
-                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Client Name</th>
-                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">IP Address</th>
-                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
-                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Connection</th>
-                    <th scope="col" class="px-3 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Client Name</th>
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">IP Address</th>
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Status</th>
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Connection</th>
+                    <th scope="col" class="px-3 py-3 text-right text-xs font-medium text-text-secondary uppercase">Actions</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                  <tr v-for="client in interface_data.clients" :key="client.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                    <td class="px-3 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-300">
+                <tbody class="divide-y divide-border">
+                  <tr v-for="client in interface_data.clients" :key="client.id" class="hover:bg-surface-tertiary">
+                    <td class="px-3 py-4 whitespace-nowrap text-sm font-medium text-text">
                       {{ client.client_name }}
                     </td>
-                    <td class="px-3 py-4 whitespace-nowrap text-sm font-mono text-gray-500 dark:text-gray-400">
+                    <td class="px-3 py-4 whitespace-nowrap text-sm font-mono text-text-secondary">
                       {{ client.assigned_ip || client.virtual_address || '-' }}
                     </td>
                     <td class="px-3 py-4 whitespace-nowrap">
@@ -295,7 +295,7 @@
                         <div class="flex-none rounded-full bg-gray-500/20 p-1">
                           <div class="h-1.5 w-1.5 rounded-full bg-gray-500"></div>
                         </div>
-                        <p class="text-xs text-gray-700 dark:text-gray-400">Offline</p>
+                        <p class="text-xs text-text-secondary">Offline</p>
                       </span>
                     </td>
                     <td class="px-3 py-4 whitespace-nowrap text-right text-sm">
@@ -309,8 +309,8 @@
             </div>
             <div v-else class="text-center py-12">
               <UsersIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No clients</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Add clients to this interface to get started.</p>
+              <h3 class="mt-2 text-sm font-medium text-text">No clients</h3>
+              <p class="mt-1 text-sm text-text-secondary">Add clients to this interface to get started.</p>
             </div>
           </div>
 
@@ -318,28 +318,28 @@
           <div v-if="activeTab === 'configuration'">
             <div class="space-y-4">
               <div>
-                <h3 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Push Routes</h3>
+                <h3 class="text-sm font-medium text-text mb-2">Push Routes</h3>
                 <div v-if="interface.push_routes && interface.push_routes.length > 0" class="flex flex-wrap gap-2">
-                  <span v-for="(route, idx) in interface.push_routes" :key="idx" class="inline-flex items-center rounded-md bg-gray-100 dark:bg-gray-700 px-2 py-1 text-xs font-medium text-gray-600 dark:text-gray-300">
+                  <span v-for="(route, idx) in interface.push_routes" :key="idx" class="inline-flex items-center rounded-md bg-surface-tertiary px-2 py-1 text-xs font-medium text-text-secondary">
                     {{ route }}
                   </span>
                 </div>
-                <p v-else class="text-sm text-gray-500 dark:text-gray-400">No routes configured</p>
+                <p v-else class="text-sm text-text-secondary">No routes configured</p>
               </div>
 
               <div>
-                <h3 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Push DNS</h3>
+                <h3 class="text-sm font-medium text-text mb-2">Push DNS</h3>
                 <div v-if="interface.push_dns && interface.push_dns.length > 0" class="flex flex-wrap gap-2">
                   <span v-for="(dns, idx) in interface.push_dns" :key="idx" class="inline-flex items-center rounded-md bg-info-100 dark:bg-info-900/30 px-2 py-1 text-xs font-medium text-info-600 dark:text-info-300">
                     {{ dns }}
                   </span>
                 </div>
-                <p v-else class="text-sm text-gray-500 dark:text-gray-400">No DNS servers configured</p>
+                <p v-else class="text-sm text-text-secondary">No DNS servers configured</p>
               </div>
 
               <div>
-                <h3 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Configuration File</h3>
-                <p class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ interface_data.config_file_path }}</p>
+                <h3 class="text-sm font-medium text-text mb-2">Configuration File</h3>
+                <p class="text-sm font-mono text-text-secondary">{{ interface_data.config_file_path }}</p>
               </div>
             </div>
           </div>
@@ -349,10 +349,10 @@
 
     <!-- Create Client Modal -->
     <div v-if="showCreateClientModal" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
-      <div class="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-hidden flex flex-col">
+      <div class="bg-surface rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-hidden flex flex-col">
         <!-- Sticky Header -->
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-          <h3 class="text-lg font-medium text-gray-900 dark:text-white">Add Client to Interface</h3>
+        <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+          <h3 class="text-lg font-medium text-text">Add Client to Interface</h3>
           <button @click="closeCreateClientModal" class="text-gray-400 hover:text-gray-500">
             <XMarkIcon class="h-6 w-6" />
           </button>
@@ -364,7 +364,7 @@
             <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <!-- Client Name -->
               <div class="sm:col-span-2">
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label class="block text-sm font-medium text-text">
                   Client Name *
                 </label>
                 <input
@@ -372,18 +372,18 @@
                   type="text"
                   required
                   placeholder="client-01"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 bg-surface text-text sm:text-sm"
                 />
               </div>
 
               <!-- Client Type -->
               <div class="sm:col-span-2">
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label class="block text-sm font-medium text-text">
                   Client Type
                 </label>
                 <select
                   v-model="clientFormData.client_type"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 bg-surface text-text sm:text-sm"
                 >
                   <option value="client">Standard Client</option>
                   <option value="server">Server-to-Server</option>
@@ -405,21 +405,21 @@
 
               <!-- User ID (Optional) -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label class="block text-sm font-medium text-text">
                   User ID (Optional)
                 </label>
                 <input
                   v-model="clientFormData.user_id"
                   type="text"
                   placeholder="user123"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 bg-surface text-text sm:text-sm"
                 />
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Link client to user account</p>
+                <p class="mt-1 text-xs text-text-secondary">Link client to user account</p>
               </div>
 
               <!-- Static IP (Optional) -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label class="block text-sm font-medium text-text">
                   Static IP (Optional)
                 </label>
                 <input
@@ -427,14 +427,14 @@
                   type="text"
                   placeholder="10.8.0.100"
                   pattern="^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 bg-surface text-text sm:text-sm"
                 />
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Leave empty for dynamic IP</p>
+                <p class="mt-1 text-xs text-text-secondary">Leave empty for dynamic IP</p>
               </div>
 
               <!-- Certificate Validity -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label class="block text-sm font-medium text-text">
                   Certificate Validity (Days)
                 </label>
                 <input
@@ -443,18 +443,18 @@
                   min="1"
                   max="3650"
                   required
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 bg-surface text-text sm:text-sm"
                 />
               </div>
 
               <!-- Key Size -->
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label class="block text-sm font-medium text-text">
                   Key Size (bits)
                 </label>
                 <select
                   v-model.number="clientFormData.key_size"
-                  class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-700 dark:text-white sm:text-sm"
+                  class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 bg-surface text-text sm:text-sm"
                 >
                   <option :value="2048">2048 bit</option>
                   <option :value="3072">3072 bit</option>
@@ -466,11 +466,11 @@
         </div>
 
         <!-- Sticky Footer -->
-        <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex justify-end space-x-3">
+        <div class="px-6 py-4 border-t border-border flex justify-end space-x-3">
           <button
             @click="closeCreateClientModal"
             type="button"
-            class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+            class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
           >
             Cancel
           </button>

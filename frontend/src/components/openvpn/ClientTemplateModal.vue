@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -31,11 +31,11 @@
                   <DocumentDuplicateIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                     {{ isEditMode ? 'Edit Client Template' : 'Create Client Template' }}
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       {{ isEditMode ? 'Update template configuration for OpenVPN clients' : 'Create a reusable configuration template for OpenVPN clients' }}
                     </p>
                   </div>
@@ -49,7 +49,7 @@
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Template Name -->
                     <div>
-                      <label for="template-name" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="template-name" class="block text-sm font-medium text-text">
                         Template Name
                         <span class="text-error-500">*</span>
                       </label>
@@ -62,14 +62,14 @@
                         placeholder="e.g., Remote Access Template"
                         class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                       />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Descriptive name for this template (max 100 characters)
                       </p>
                     </div>
 
                     <!-- Interface Selection -->
                     <div>
-                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+                      <label class="block text-sm font-medium text-text mb-1">
                         Interface
                         <span class="text-error-500">*</span>
                       </label>
@@ -102,14 +102,14 @@
                                   {{ iface.interface_name }}
                                 </button>
                               </MenuItem>
-                              <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
+                              <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
                                 No OpenVPN interfaces available
                               </div>
                             </div>
                           </MenuItems>
                         </transition>
                       </Menu>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         {{ isEditMode ? 'Interface cannot be changed after creation' : 'Select the OpenVPN interface for this template' }}
                       </p>
                     </div>
@@ -119,7 +119,7 @@
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Client Type -->
                     <div>
-                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                      <label class="block text-sm font-medium text-text mb-2">
                         Client Type
                       </label>
                       <select
@@ -136,7 +136,7 @@
 
                     <!-- Tunnel Type -->
                     <div>
-                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                      <label class="block text-sm font-medium text-text mb-2">
                         Tunnel Type
                         <span class="text-error-500">*</span>
                       </label>
@@ -144,7 +144,7 @@
                         <label class="flex items-center p-3 border rounded-md cursor-pointer flex-1" :class="[
                           formData.tunnel_type === 'full'
                             ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                            : 'border-border hover:bg-surface-tertiary'
                         ]">
                           <input
                             v-model="formData.tunnel_type"
@@ -153,13 +153,13 @@
                             class="h-4 w-4 text-primary-600 focus:ring-primary-500"
                           />
                           <span class="ml-3">
-                            <span class="block text-sm font-medium text-gray-900 dark:text-white">Full</span>
+                            <span class="block text-sm font-medium text-text">Full</span>
                           </span>
                         </label>
                         <label class="flex items-center p-3 border rounded-md cursor-pointer flex-1" :class="[
                           formData.tunnel_type === 'split'
                             ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                            : 'border-border hover:bg-surface-tertiary'
                         ]">
                           <input
                             v-model="formData.tunnel_type"
@@ -168,7 +168,7 @@
                             class="h-4 w-4 text-primary-600 focus:ring-primary-500"
                           />
                           <span class="ml-3">
-                            <span class="block text-sm font-medium text-gray-900 dark:text-white">Split</span>
+                            <span class="block text-sm font-medium text-text">Split</span>
                           </span>
                         </label>
                       </div>
@@ -183,7 +183,7 @@
                       type="checkbox"
                       class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
                     />
-                    <label for="redirect-gateway" class="ml-2 block text-sm text-gray-900 dark:text-white">
+                    <label for="redirect-gateway" class="ml-2 block text-sm text-text">
                       Push redirect-gateway to client (route all traffic through VPN)
                     </label>
                   </div>
@@ -192,28 +192,28 @@
                   <div v-if="formData.tunnel_type === 'split'" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Push Routes -->
                     <div>
-                      <label for="push-routes" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="push-routes" class="block text-sm font-medium text-text">
                         Push Routes (Networks TO client)
                       </label>
                       <NetworkSelector
                         v-model="formData.push_routes"
                         placeholder="e.g., 10.0.0.0/8, 192.168.0.0/16"
                       />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Networks accessible through the VPN (push "route ...")
                       </p>
                     </div>
 
                     <!-- iRoute -->
                     <div>
-                      <label for="iroute" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="iroute" class="block text-sm font-medium text-text">
                         iRoute (Networks FROM client)
                       </label>
                       <NetworkSelector
                         v-model="formData.iroute"
                         placeholder="e.g., 192.168.100.0/24"
                       />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Networks behind the client (internal routing)
                       </p>
                     </div>
@@ -221,7 +221,7 @@
 
                   <!-- DNS Servers -->
                   <div>
-                    <label for="push-dns" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    <label for="push-dns" class="block text-sm font-medium text-text">
                       DNS Servers
                     </label>
                     <input
@@ -231,7 +231,7 @@
                       placeholder="e.g., 10.100.10.8, 10.100.11.8"
                       class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1 text-xs text-text-secondary">
                       Comma-separated DNS servers to push to client
                     </p>
                   </div>
@@ -239,7 +239,7 @@
                   <!-- Keepalive -->
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                      <label for="keepalive-ping" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="keepalive-ping" class="block text-sm font-medium text-text">
                         Keepalive Ping (seconds)
                       </label>
                       <input
@@ -252,7 +252,7 @@
                       />
                     </div>
                     <div>
-                      <label for="keepalive-timeout" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="keepalive-timeout" class="block text-sm font-medium text-text">
                         Keepalive Timeout (seconds)
                       </label>
                       <input
@@ -274,14 +274,14 @@
                       type="checkbox"
                       class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
                     />
-                    <label for="push-reset" class="ml-2 block text-sm text-gray-900 dark:text-white">
+                    <label for="push-reset" class="ml-2 block text-sm text-text">
                       Push Reset (reset server push options for this client)
                     </label>
                   </div>
 
                   <!-- Description -->
                   <div>
-                    <label for="description" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    <label for="description" class="block text-sm font-medium text-text">
                       Description
                     </label>
                     <textarea
@@ -289,9 +289,9 @@
                       v-model="formData.description"
                       rows="3"
                       placeholder="Template description and use case..."
-                      class="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder-text-secondary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     ></textarea>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p class="mt-1 text-xs text-text-secondary">
                       Optional description to help identify this template's purpose
                     </p>
                   </div>
@@ -302,7 +302,7 @@
                   <button
                     type="button"
                     @click="closeModal"
-                    class="rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm border border-border hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
                   >
                     Cancel
                   </button>

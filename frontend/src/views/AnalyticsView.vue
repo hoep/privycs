@@ -10,10 +10,10 @@
                 <ChartBarIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Analytics Center
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Monitor metrics, trends, and insights across your infrastructure
                 </p>
               </div>
@@ -23,7 +23,7 @@
             <button
               @click="refreshData"
               :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors"
             >
               <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
               Refresh
@@ -41,7 +41,7 @@
               :class="[
                 activeTab === tab.id
                   ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
                 activeTab === tab.id && 'bg-secondary-50 dark:bg-secondary-900/20'
               ]"
@@ -76,11 +76,11 @@
             v-if="selectedAgent"
             :agent-id="selectedAgent"
           />
-          <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+          <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
               <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No Agent Selected</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Please select an agent to view network analytics</p>
+              <h3 class="mt-2 text-sm font-semibold text-text">No Agent Selected</h3>
+              <p class="mt-1 text-sm text-text-secondary">Please select an agent to view network analytics</p>
             </div>
           </div>
         </div>
@@ -91,11 +91,11 @@
             v-if="selectedAgent"
             :agent-id="selectedAgent"
           />
-          <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+          <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
               <LockClosedIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No Agent Selected</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Please select an agent to view VPN analytics</p>
+              <h3 class="mt-2 text-sm font-semibold text-text">No Agent Selected</h3>
+              <p class="mt-1 text-sm text-text-secondary">Please select an agent to view VPN analytics</p>
             </div>
           </div>
         </div>
@@ -106,11 +106,11 @@
             v-if="selectedAgent"
             :agent-id="selectedAgent"
           />
-          <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+          <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
               <UserGroupIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No Agent Selected</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Please select an agent to view peer analytics</p>
+              <h3 class="mt-2 text-sm font-semibold text-text">No Agent Selected</h3>
+              <p class="mt-1 text-sm text-text-secondary">Please select an agent to view peer analytics</p>
             </div>
           </div>
         </div>

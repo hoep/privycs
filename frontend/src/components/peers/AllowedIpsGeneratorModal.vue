@@ -87,7 +87,7 @@
                       id="allowedIPs"
                       v-model="allowedIPs"
                       rows="2"
-                      class="block w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono bg-white dark:bg-gray-800 focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      class="block w-full rounded-md border border-border px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
                       placeholder="0.0.0.0/0, ::/0"
                     ></textarea>
                   </div>
@@ -153,7 +153,7 @@
                       id="excludedIPs"
                       v-model="excludedIPs"
                       rows="3"
-                      class="block w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono bg-white dark:bg-gray-800 focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      class="block w-full rounded-md border border-border px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
                       placeholder="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
                     ></textarea>
                   </div>

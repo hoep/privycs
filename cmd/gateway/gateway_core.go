@@ -109,7 +109,7 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	simplifiedOverlayAPI.RegisterRoutes(router, authMiddleware)
 
 	// OpenVPN management API (Phase 3 complete)
-	g.registerOpenVPNRoutes(router)
+	g.registerOpenVPNRoutes(router, authMiddleware)
 
 	// Active Shields Visualization API (Overlay Client Connections)
 	g.registerShieldRoutes(router, authMiddleware)

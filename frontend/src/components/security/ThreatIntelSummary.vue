@@ -4,7 +4,7 @@
       'rounded-xl border p-6 transition-all',
       isConfigured
         ? 'bg-gradient-to-r from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 border-primary-200 dark:border-primary-800/50'
-        : 'bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700 border-gray-200 dark:border-gray-600'
+        : 'bg-gradient-to-r from-surface-secondary to-surface-tertiary border-border'
     ]"
   >
     <div class="flex items-center justify-between">
@@ -13,16 +13,16 @@
           'p-3 rounded-lg shadow-sm',
           isConfigured
             ? 'bg-primary-100 dark:bg-primary-900/50'
-            : 'bg-white dark:bg-gray-800'
+            : 'bg-surface'
         ]">
           <ShieldExclamationIcon :class="[
             'h-6 w-6',
-            isConfigured ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'
+            isConfigured ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary'
           ]" />
         </div>
         <div>
-          <h4 class="text-sm font-semibold text-gray-900 dark:text-white">External Threat Intelligence</h4>
-          <p class="text-xs text-gray-500 dark:text-gray-400">
+          <h4 class="text-sm font-semibold text-text">External Threat Intelligence</h4>
+          <p class="text-xs text-text-secondary">
             {{ statusText }}
           </p>
         </div>
@@ -36,7 +36,7 @@
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          <span class="text-xs text-gray-500 dark:text-gray-400">Checking...</span>
+          <span class="text-xs text-text-secondary">Checking...</span>
         </div>
 
         <!-- Configured: Show service badges -->
@@ -53,7 +53,7 @@
           </div>
 
           <!-- Cache Size -->
-          <span v-if="status.cache_size > 0" class="text-xs text-gray-500 dark:text-gray-400">
+          <span v-if="status.cache_size > 0" class="text-xs text-text-secondary">
             {{ status.cache_size }} cached
           </span>
 
@@ -68,7 +68,7 @@
 
         <!-- Not Configured: Setup prompt -->
         <div v-else class="flex items-center space-x-3">
-          <span class="inline-flex items-center rounded-full bg-gray-100 dark:bg-gray-700 px-3 py-1 text-xs font-medium text-gray-600 dark:text-gray-300">
+          <span class="inline-flex items-center rounded-full bg-surface-tertiary px-3 py-1 text-xs font-medium text-text">
             Not Configured
           </span>
           <router-link
@@ -88,25 +88,25 @@
         <!-- AbuseIPDB Status -->
         <div class="flex items-center space-x-2">
           <div class="w-2 h-2 rounded-full" :class="serviceEnabled('abuseipdb') ? 'bg-success-500' : 'bg-gray-400'"></div>
-          <span class="text-xs font-medium text-gray-700 dark:text-gray-300">AbuseIPDB</span>
+          <span class="text-xs font-medium text-text">AbuseIPDB</span>
           <span v-if="serviceEnabled('abuseipdb')" class="text-xs text-success-600 dark:text-success-400">Active</span>
-          <span v-else class="text-xs text-gray-500">Disabled</span>
+          <span v-else class="text-xs text-text-secondary">Disabled</span>
         </div>
 
         <!-- GreyNoise Status -->
         <div class="flex items-center space-x-2">
           <div class="w-2 h-2 rounded-full" :class="serviceEnabled('greynoise') ? 'bg-success-500' : 'bg-gray-400'"></div>
-          <span class="text-xs font-medium text-gray-700 dark:text-gray-300">GreyNoise</span>
+          <span class="text-xs font-medium text-text">GreyNoise</span>
           <span v-if="serviceEnabled('greynoise')" class="text-xs text-success-600 dark:text-success-400">Active</span>
-          <span v-else class="text-xs text-gray-500">Disabled</span>
+          <span v-else class="text-xs text-text-secondary">Disabled</span>
         </div>
 
         <!-- OTX Status -->
         <div class="flex items-center space-x-2">
           <div class="w-2 h-2 rounded-full" :class="serviceEnabled('otx') ? 'bg-success-500' : 'bg-gray-400'"></div>
-          <span class="text-xs font-medium text-gray-700 dark:text-gray-300">OTX AlienVault</span>
+          <span class="text-xs font-medium text-text">OTX AlienVault</span>
           <span v-if="serviceEnabled('otx')" class="text-xs text-success-600 dark:text-success-400">Active</span>
-          <span v-else class="text-xs text-gray-500">Disabled</span>
+          <span v-else class="text-xs text-text-secondary">Disabled</span>
         </div>
       </div>
 

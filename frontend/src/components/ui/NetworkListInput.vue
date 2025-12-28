@@ -1,13 +1,13 @@
 <template>
   <div class="space-y-2">
     <!-- Label -->
-    <label v-if="label" class="block text-sm font-medium text-gray-900 dark:text-white">
+    <label v-if="label" class="block text-sm font-medium text-text">
       {{ label }}
       <span v-if="required" class="text-error-500">*</span>
     </label>
 
     <!-- Help Text -->
-    <p v-if="helpText" class="text-xs text-gray-500 dark:text-gray-400">
+    <p v-if="helpText" class="text-xs text-text-secondary">
       {{ helpText }}
     </p>
 
@@ -67,7 +67,7 @@
     </button>
 
     <!-- Example Text -->
-    <p v-if="showExample" class="text-xs text-gray-500 dark:text-gray-400 italic">
+    <p v-if="showExample" class="text-xs text-text-secondary italic">
       Example: {{ example }}
     </p>
   </div>

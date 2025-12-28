@@ -3,8 +3,8 @@
     <!-- No Provider Selected -->
     <div v-if="!provider" class="text-center py-12">
       <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No provider selected</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <h3 class="mt-2 text-sm font-semibold text-text">No provider selected</h3>
+      <p class="mt-1 text-sm text-text-secondary">
         Select a provider from the Providers tab to view its exits.
       </p>
     </div>
@@ -17,30 +17,30 @@
     <!-- Empty State -->
     <div v-else-if="exits.length === 0" class="text-center py-12">
       <MapPinIcon class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No exits configured</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <h3 class="mt-2 text-sm font-semibold text-text">No exits configured</h3>
+      <p class="mt-1 text-sm text-text-secondary">
         Add an exit to start routing traffic through {{ provider.name }}.
       </p>
     </div>
 
     <!-- Exits Table -->
     <div v-else class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 rounded-lg">
-      <table class="min-w-full divide-y divide-gray-300 dark:divide-gray-700">
+      <table class="min-w-full divide-y divide-border">
         <thead class="bg-surface-secondary">
           <tr>
-            <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 dark:text-white sm:pl-6">
+            <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-text sm:pl-6">
               Exit Name
             </th>
-            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">
+            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
               Location
             </th>
-            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">
+            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
               Remote
             </th>
-            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">
+            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
               Status
             </th>
-            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">
+            <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
               Namespace
             </th>
             <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6">
@@ -48,7 +48,7 @@
             </th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-200 dark:divide-gray-700 bg-surface">
+        <tbody class="divide-y divide-border bg-surface">
           <tr v-for="exit in exits" :key="exit.id">
             <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
               <div class="flex items-center">
@@ -61,22 +61,22 @@
                   </div>
                 </div>
                 <div class="ml-4">
-                  <div class="font-medium text-gray-900 dark:text-white">{{ exit.exit_name }}</div>
-                  <div class="text-gray-500 dark:text-gray-400">{{ exit.protocol.toUpperCase() }}</div>
+                  <div class="font-medium text-text">{{ exit.exit_name }}</div>
+                  <div class="text-text-secondary">{{ exit.protocol.toUpperCase() }}</div>
                 </div>
               </div>
             </td>
-            <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
+            <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">
               <div class="flex items-center space-x-2">
                 <span class="text-lg">{{ getCountryFlag(exit.country_code) }}</span>
                 <div>
-                  <div class="text-gray-900 dark:text-white">{{ exit.country_code }}</div>
+                  <div class="text-text">{{ exit.country_code }}</div>
                   <div v-if="exit.city" class="text-xs">{{ exit.city }}</div>
                 </div>
               </div>
             </td>
-            <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
-              <div class="text-gray-900 dark:text-white">{{ exit.remote_host }}</div>
+            <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">
+              <div class="text-text">{{ exit.remote_host }}</div>
               <div class="text-xs">:{{ exit.remote_port }}</div>
             </td>
             <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -87,8 +87,8 @@
                 {{ exit.status }}
               </span>
             </td>
-            <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
-              <code v-if="exit.namespace_name" class="text-xs bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
+            <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">
+              <code v-if="exit.namespace_name" class="text-xs bg-surface-tertiary px-2 py-1 rounded">
                 {{ exit.namespace_name }}
               </code>
               <span v-else class="text-gray-400">-</span>
@@ -162,7 +162,7 @@ function getStatusClass(status) {
     case 'error':
       return 'bg-error-100 text-error-600 dark:bg-error-900 dark:text-error-400'
     default:
-      return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
+      return 'bg-surface-tertiary text-text-secondary'
   }
 }
 
@@ -175,7 +175,7 @@ function getStatusBadgeClass(status) {
     case 'error':
       return 'bg-error-100 text-error-700 dark:bg-error-900 dark:text-error-300'
     default:
-      return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
+      return 'bg-surface-tertiary text-text'
   }
 }
 

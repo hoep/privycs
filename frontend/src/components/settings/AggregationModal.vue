@@ -24,15 +24,15 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl transition-all">
-              <DialogTitle as="h3" class="text-lg font-medium leading-6 text-gray-900 dark:text-white mb-4">
+            <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-surface p-6 shadow-xl transition-all">
+              <DialogTitle as="h3" class="text-lg font-medium leading-6 text-text mb-4">
                 Trigger Data Aggregation
               </DialogTitle>
 
               <div class="space-y-4">
                 <!-- Tier Selection -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Aggregation Tier
                   </label>
                   <div class="space-y-2">
@@ -43,7 +43,7 @@
                       :class="[
                         selectedTier === tier.value
                           ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
-                          : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                          : 'border-border hover:border-gray-300 dark:hover:border-gray-600'
                       ]"
                     >
                       <input
@@ -53,10 +53,10 @@
                         class="mt-0.5 h-4 w-4 text-info-600 focus:ring-info-500 border-gray-300"
                       />
                       <div class="ml-3 flex-1">
-                        <div class="text-sm font-medium text-gray-900 dark:text-white">
+                        <div class="text-sm font-medium text-text">
                           {{ tier.label }}
                         </div>
-                        <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                        <div class="text-xs text-text-secondary mt-1">
                           {{ tier.description }}
                         </div>
                       </div>
@@ -75,10 +75,10 @@
                     />
                   </div>
                   <div class="ml-3">
-                    <label for="dry-run" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label for="dry-run" class="text-sm font-medium text-text">
                       Dry run (simulate only)
                     </label>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    <p class="text-xs text-text-secondary mt-1">
                       Test the aggregation without actually modifying data
                     </p>
                   </div>
@@ -140,7 +140,7 @@
                 <button
                   @click="$emit('close')"
                   type="button"
-                  class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                  class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                 >
                   {{ success ? 'Close' : 'Cancel' }}
                 </button>

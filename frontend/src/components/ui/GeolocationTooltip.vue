@@ -9,7 +9,7 @@
       <div class="bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 px-3 py-2 border-b border-border">
         <div class="flex items-center space-x-2">
           <FlagIcon :country-code="geoData.country_code" size="md" />
-          <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ geoData.country }}</h3>
+          <h3 class="text-base font-semibold text-text">{{ geoData.country }}</h3>
         </div>
       </div>
 
@@ -21,52 +21,52 @@
             <!-- IP Address -->
             <div class="flex items-start space-x-2">
               <div class="flex-shrink-0 mt-0.5">
-                <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="w-4 h-4 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M12 12h-4.01M12 12V8m0 4v4m0 0h4.01M12 16h-4.01" />
                 </svg>
               </div>
               <div class="flex-1 min-w-0">
-                <div class="text-xs font-medium text-gray-600 dark:text-gray-400">IP Address</div>
-                <div :class="[ipClass, 'font-mono text-gray-900 dark:text-white break-words']">{{ geoData.ip }}</div>
+                <div class="text-xs font-medium text-text-secondary">IP Address</div>
+                <div :class="[ipClass, 'font-mono text-text break-words']">{{ geoData.ip }}</div>
               </div>
             </div>
 
             <!-- City -->
             <div class="flex items-start space-x-2">
               <div class="flex-shrink-0 mt-0.5">
-                <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="w-4 h-4 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
               </div>
               <div class="flex-1 min-w-0">
-                <div class="text-xs font-medium text-gray-600 dark:text-gray-400">City</div>
-                <div :class="[cityClass, 'text-gray-900 dark:text-white break-words']">{{ geoData.city || 'Unknown' }}</div>
+                <div class="text-xs font-medium text-text-secondary">City</div>
+                <div :class="[cityClass, 'text-text break-words']">{{ geoData.city || 'Unknown' }}</div>
               </div>
             </div>
 
             <!-- Region -->
             <div v-if="geoData.region" class="flex items-start space-x-2">
               <div class="flex-shrink-0 mt-0.5">
-                <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="w-4 h-4 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                 </svg>
               </div>
               <div class="flex-1 min-w-0">
-                <div class="text-xs font-medium text-gray-600 dark:text-gray-400">Region</div>
-                <div :class="[regionClass, 'text-gray-900 dark:text-white break-words']">{{ geoData.region }}</div>
+                <div class="text-xs font-medium text-text-secondary">Region</div>
+                <div :class="[regionClass, 'text-text break-words']">{{ geoData.region }}</div>
               </div>
             </div>
 
             <!-- Organization/ISP -->
             <div v-if="geoData.organization" class="flex items-start space-x-2">
               <div class="flex-shrink-0 mt-0.5">
-                <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="w-4 h-4 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
               </div>
               <div class="flex-1 min-w-0">
-                <div class="text-xs font-medium text-gray-600 dark:text-gray-400">ISP/Organization</div>
-                <div :class="[organizationClass, 'text-gray-900 dark:text-white break-words']">{{ geoData.organization }}</div>
+                <div class="text-xs font-medium text-text-secondary">ISP/Organization</div>
+                <div :class="[organizationClass, 'text-text break-words']">{{ geoData.organization }}</div>
               </div>
             </div>
           </div>
@@ -74,14 +74,14 @@
           <!-- Coordinates at Bottom -->
           <div class="flex items-start space-x-2 pt-3 border-t border-border">
             <div class="flex-shrink-0 mt-0.5">
-              <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg class="w-4 h-4 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="text-xs font-medium text-gray-600 dark:text-gray-400">Coordinates</div>
-              <div :class="[coordinatesClass, 'font-mono text-gray-900 dark:text-white break-words']">
+              <div class="text-xs font-medium text-text-secondary">Coordinates</div>
+              <div :class="[coordinatesClass, 'font-mono text-text break-words']">
                 {{ geoData.latitude.toFixed(4) }}°N, {{ geoData.longitude.toFixed(4) }}°E
               </div>
             </div>
@@ -91,7 +91,7 @@
         <!-- Right Side - Map -->
         <div class="flex-shrink-0 w-56 h-56 bg-surface-secondary relative border-l border-border">
           <div ref="mapContainer" :key="mapKey" class="w-full h-full"></div>
-          <div class="absolute bottom-1.5 left-1.5 right-1.5 text-xs text-gray-600 dark:text-gray-400 bg-white/90 dark:bg-gray-900/80 px-1.5 py-0.5 rounded border border-border">
+          <div class="absolute bottom-1.5 left-1.5 right-1.5 text-xs text-text-secondary bg-white/90 dark:bg-gray-900/80 px-1.5 py-0.5 rounded border border-border">
             <div class="flex items-center justify-center space-x-1">
               <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>

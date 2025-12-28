@@ -13,7 +13,7 @@
               <div class="p-3 bg-info-600 rounded-xl">
                 <CpuChipIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">CPU & Memory</span>
+              <span class="text-lg font-semibold text-text">CPU & Memory</span>
             </div>
           </div>
           <div>
@@ -21,12 +21,12 @@
             <div class="grid grid-cols-2 gap-3 mb-3">
               <!-- CPU Value -->
               <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium mb-1">CPU</div>
+                <div class="text-xs text-text-secondary font-medium mb-1">CPU</div>
                 <div v-if="currentCpuValue > 0" class="flex items-end space-x-1">
-                  <span :class="['text-2xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-gray-900 dark:text-gray-100']">
+                  <span :class="['text-2xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-text']">
                     {{ currentCpuValue.toFixed(1) }}
                   </span>
-                  <span class="text-sm text-gray-500 dark:text-gray-400 mb-0.5">%</span>
+                  <span class="text-sm text-text-secondary mb-0.5">%</span>
                 </div>
                 <div v-else class="flex items-center justify-center h-8">
                   <div class="w-4 h-4 border-2 border-info-500 border-t-transparent rounded-full animate-spin"></div>
@@ -34,12 +34,12 @@
               </div>
               <!-- Memory Value -->
               <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium mb-1">Memory</div>
+                <div class="text-xs text-text-secondary font-medium mb-1">Memory</div>
                 <div v-if="currentMemoryValue > 0" class="flex items-end space-x-1">
-                  <span :class="['text-2xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-gray-900 dark:text-gray-100']">
+                  <span :class="['text-2xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-text']">
                     {{ currentMemoryValue.toFixed(1) }}
                   </span>
-                  <span class="text-sm text-gray-500 dark:text-gray-400 mb-0.5">%</span>
+                  <span class="text-sm text-text-secondary mb-0.5">%</span>
                 </div>
                 <div v-else class="flex items-center justify-center h-8">
                   <div class="w-4 h-4 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
@@ -62,7 +62,7 @@
                 latency-label="Memory"
               />
               <div v-else class="flex items-center justify-center h-[100px] subcard rounded-lg">
-                <span class="text-sm text-gray-500 dark:text-gray-400">Waiting for data...</span>
+                <span class="text-sm text-text-secondary">Waiting for data...</span>
               </div>
             </div>
           </div>
@@ -77,7 +77,7 @@
               <div class="p-3 bg-success-600 rounded-xl">
                 <ServerIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">Harddisk Usage</span>
+              <span class="text-lg font-semibold text-text">Harddisk Usage</span>
             </div>
           </div>
           <div>
@@ -97,7 +97,7 @@
               <div class="subcard rounded-b-lg px-4 py-4 mt-3 text-center border-t border-border">
                 <div class="flex items-center justify-center space-x-2">
                   <ServerIcon class="w-4 h-4 text-success-500" />
-                  <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">{{ diskUsedFormatted }} / {{ diskTotalFormatted }}</span>
+                  <span class="text-sm font-semibold text-text">{{ diskUsedFormatted }} / {{ diskTotalFormatted }}</span>
                 </div>
               </div>
             </div>
@@ -113,7 +113,7 @@
               <div class="p-3 bg-secondary-600 rounded-xl">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">Network</span>
+              <span class="text-lg font-semibold text-text">Network</span>
             </div>
             <!-- Network Trend Badge -->
             <div v-if="networkTrendBadge"
@@ -129,29 +129,29 @@
           </div>
           <div>
             <div class="mb-3">
-              <div class="text-sm text-gray-600 dark:text-gray-400 font-medium mb-1">Total Traffic</div>
-              <div class="text-2xl font-bold text-gray-900 dark:text-white">{{ performanceMetrics?.network?.totalTraffic || '0 B' }}</div>
+              <div class="text-sm text-text-secondary font-medium mb-1">Total Traffic</div>
+              <div class="text-2xl font-bold text-text">{{ performanceMetrics?.network?.totalTraffic || '0 B' }}</div>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div class="subcard rounded-lg px-3 py-3">
                 <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowDownIcon class="w-3 h-3 text-info-500" />
-                  <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">RX</span>
+                  <span class="text-xs text-text-secondary font-medium">RX</span>
                 </div>
-                <div class="text-center text-sm font-bold text-gray-900 dark:text-gray-100">{{ networkRxValue }}</div>
+                <div class="text-center text-sm font-bold text-text">{{ networkRxValue }}</div>
               </div>
               <div class="subcard rounded-lg px-3 py-3">
                 <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowUpIcon class="w-3 h-3 text-success-500" />
-                  <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">TX</span>
+                  <span class="text-xs text-text-secondary font-medium">TX</span>
                 </div>
-                <div class="text-center text-sm font-bold text-gray-900 dark:text-gray-100">{{ networkTxValue }}</div>
+                <div class="text-center text-sm font-bold text-text">{{ networkTxValue }}</div>
               </div>
             </div>
             <div class="mt-2">
               <div class="flex justify-between items-center subcard rounded-lg px-3 py-2">
-                <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">Connections</span>
-                <span class="text-sm font-bold text-gray-900 dark:text-gray-100">{{ performanceMetrics?.network?.connections || 0 }}</span>
+                <span class="text-xs text-text-secondary font-medium">Connections</span>
+                <span class="text-sm font-bold text-text">{{ performanceMetrics?.network?.connections || 0 }}</span>
               </div>
             </div>
           </div>
@@ -166,7 +166,7 @@
               <div class="p-3 bg-secondary-600 rounded-xl">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">VPN Status</span>
+              <span class="text-lg font-semibold text-text">VPN Status</span>
             </div>
             <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients -->
             <div v-if="(agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200">
@@ -179,17 +179,17 @@
           <div>
             <div class="grid grid-cols-2 gap-3">
               <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Connections</div>
+                <div class="text-xs text-text-secondary font-medium">Connections</div>
                 <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients -->
-                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', (agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0)) || 'text-gray-900 dark:text-gray-100']">{{ (agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) }}/{{ (agentSummary?.total_peers || 0) + (agentSummary?.openvpn_clients_total || 0) }}</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', (agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0)) || 'text-text']">{{ (agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) }}/{{ (agentSummary?.total_peers || 0) + (agentSummary?.openvpn_clients_total || 0) }}</div>
               </div>
               <div class="subcard rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Packet Loss</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', vpnAggregated?.avg_packet_loss || 0) || 'text-gray-900 dark:text-gray-100']">{{ vpnAggregated?.formatted?.packet_loss || '0.0%' }}</div>
+                <div class="text-xs text-text-secondary font-medium">Packet Loss</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', vpnAggregated?.avg_packet_loss || 0) || 'text-text']">{{ vpnAggregated?.formatted?.packet_loss || '0.0%' }}</div>
               </div>
               <div class="subcard rounded-lg px-3 py-2 relative">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Throughput</div>
-                <div class="text-sm font-bold text-gray-900 dark:text-gray-100">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
+                <div class="text-xs text-text-secondary font-medium">Throughput</div>
+                <div class="text-sm font-bold text-text">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
                 <div v-if="vpnThroughputTrend"
                   :class="[
                     'absolute top-1 right-1',
@@ -200,8 +200,8 @@
                 </div>
               </div>
               <div class="subcard rounded-lg px-3 py-2 relative">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Latency</div>
-                <div :class="['text-sm font-bold', getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || 'text-gray-900 dark:text-gray-100']">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</div>
+                <div class="text-xs text-text-secondary font-medium">Latency</div>
+                <div :class="['text-sm font-bold', getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || 'text-text']">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</div>
                 <div v-if="vpnLatencyTrend"
                   :class="[
                     'absolute top-1 right-1',
@@ -232,7 +232,7 @@
 
       <!-- Network Interfaces - Only show if available -->
       <div v-if="metrics?.system?.network?.interfaces?.length > 0" class="subcard rounded-2xl p-6 border border-border">
-        <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
+        <h4 class="text-lg font-semibold text-text mb-4 flex items-center space-x-2">
           <GlobeAltIcon class="w-5 h-5 text-info-600" />
           <span>Network Interfaces</span>
         </h4>
@@ -252,15 +252,15 @@
                 ]"
               ></div>
               <div>
-                <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ networkInterface.name }}</div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">
+                <div class="text-sm font-semibold text-text">{{ networkInterface.name }}</div>
+                <div class="text-xs text-text-secondary">
                   {{ formatBytes(networkInterface.speed_mbps * 1024 * 1024) }}/s capacity
                 </div>
               </div>
             </div>
             <div class="text-right">
-              <div class="text-xs text-gray-500 dark:text-gray-400 font-medium">RX / TX</div>
-              <div class="text-sm font-semibold text-gray-900 dark:text-white">
+              <div class="text-xs text-text-secondary font-medium">RX / TX</div>
+              <div class="text-sm font-semibold text-text">
                 {{ formatBytes(networkInterface.rx_bytes) }} / {{ formatBytes(networkInterface.tx_bytes) }}
               </div>
             </div>
@@ -270,7 +270,7 @@
 
       <!-- VPN Interfaces - Only show if available -->
       <div v-if="metrics?.system?.vpn?.interfaces?.length > 0" class="subcard rounded-2xl p-6 border border-border">
-        <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center space-x-2">
+        <h4 class="text-lg font-semibold text-text mb-4 flex items-center space-x-2">
           <ShieldCheckIcon class="w-5 h-5 text-secondary-600" />
           <span>VPN Interfaces</span>
         </h4>
@@ -283,15 +283,15 @@
             <div class="flex items-center space-x-3">
               <ShieldCheckIcon class="w-5 h-5 text-secondary-500" />
               <div>
-                <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ vpnInterface.name }}</div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">
+                <div class="text-sm font-semibold text-text">{{ vpnInterface.name }}</div>
+                <div class="text-xs text-text-secondary">
                   {{ vpnInterface.peers_count }} peers connected
                 </div>
               </div>
             </div>
             <div class="text-right">
-              <div class="text-xs text-gray-500 dark:text-gray-400 font-medium">Traffic</div>
-              <div class="text-sm font-semibold text-gray-900 dark:text-white">
+              <div class="text-xs text-text-secondary font-medium">Traffic</div>
+              <div class="text-sm font-semibold text-text">
                 {{ formatBytes(vpnInterface.total_rx) }} / {{ formatBytes(vpnInterface.total_tx) }}
               </div>
             </div>
@@ -303,10 +303,10 @@
     <!-- Loading State -->
     <div v-else class="p-12 text-center">
       <div class="animate-spin rounded-full h-12 w-12 border-4 border-info-500 border-t-transparent mx-auto mb-4"></div>
-      <p class="text-gray-500 dark:text-gray-400 font-medium">
+      <p class="text-text-secondary font-medium">
         {{ isConnecting ? 'Connecting to metrics stream...' : 'No metrics data available' }}
       </p>
-      <p class="text-sm text-gray-400 dark:text-gray-500 mt-2">
+      <p class="text-sm text-text-secondary mt-2">
         Ensure the agent is running and WebSocket connection is active
       </p>
     </div>
@@ -608,7 +608,7 @@ const connectionStatusClass = computed(() => {
   if (isConnected.value) return 'bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200'
   if (isConnecting.value) return 'bg-warning-100 text-warning-800 dark:bg-warning-800/80 dark:text-warning-200'
   if (connectionError.value) return 'bg-error-100 text-error-800 dark:bg-error-800/80 dark:text-error-200'
-  return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+  return 'bg-surface-secondary text-text-secondary'
 })
 
 const statusIndicatorClass = computed(() => {
@@ -956,7 +956,7 @@ const getStatusBadge = (status: string) => {
     case 'critical':
       return 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
     default:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200'
+      return 'bg-surface-secondary text-text'
   }
 }
 

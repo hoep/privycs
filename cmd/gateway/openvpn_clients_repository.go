@@ -297,6 +297,44 @@ func (r *OpenVPNClientsRepository) DisconnectAllClients(ctx context.Context, int
 	return nil
 }
 
+// ReconcileConnectionStatus marks clients as disconnected if they're not in the
+// currently connected set. This is used by the metrics collector to keep the
+// database in sync with the actual OpenVPN management interface status.
+func (r *OpenVPNClientsRepository) ReconcileConnectionStatus(ctx context.Context, interfaceID int, connectedClients map[string]bool) error {
+	if len(connectedClients) == 0 {
+		// No clients connected - disconnect all
+		return r.DisconnectAllClients(ctx, interfaceID)
+	}
+
+	// Build list of connected client CNs for the NOT IN clause
+	cns := make([]string, 0, len(connectedClients))
+	for cn := range connectedClients {
+		cns = append(cns, cn)
+	}
+
+	// Use ANY() for PostgreSQL array comparison
+	query := `
+		UPDATE openvpn_clients SET
+			is_connected = FALSE,
+			updated_at = NOW()
+		WHERE interface_id = $1
+			AND is_connected = TRUE
+			AND certificate_cn != ALL($2)
+	`
+
+	result, err := r.db.ExecContext(ctx, query, interfaceID, pq.Array(cns))
+	if err != nil {
+		return fmt.Errorf("failed to reconcile connection status: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected > 0 {
+		log.Printf("INFO: Marked %d OpenVPN clients as disconnected (reconciliation)", rowsAffected)
+	}
+
+	return nil
+}
+
 // GetClientCount returns the count of clients for an interface
 func (r *OpenVPNClientsRepository) GetClientCount(ctx context.Context, interfaceID int) (total int, connected int, err error) {
 	query := `

@@ -330,7 +330,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-900/50 dark:bg-gray-900/80 transition-opacity" />
+        <div class="fixed inset-0 bg-gray-900/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -344,17 +344,17 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface dark:bg-gray-800 px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border dark:ring-gray-700 transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div>
                 <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30">
                   <LockClosedIcon class="size-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:mt-5">
-                  <DialogTitle as="h3" class="text-base font-semibold text-text dark:text-gray-100">
+                  <DialogTitle as="h3" class="text-base font-semibold text-text">
                     Account Disabled
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-text-secondary dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Your account has been disabled by an administrator. Please contact support for assistance.
                     </p>
                   </div>
@@ -363,7 +363,7 @@
               <div class="mt-5 sm:mt-6">
                 <button
                   type="button"
-                  class="inline-flex w-full justify-center rounded-md bg-primary-600 dark:bg-primary-500 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 dark:hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
                   @click="closeDisabledModal"
                 >
                   OK
@@ -601,7 +601,7 @@ const getProviderButtonClass = (provider) => {
   switch (provider.provider_type) {
     case 'google':
       // Google Identity Platform brand guidelines - white button with subtle border
-      return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
+      return 'border-border text-text bg-surface hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
 
     case 'github':
       // GitHub brand guidelines - dark button for light mode, lighter for dark mode
@@ -625,7 +625,7 @@ const getProviderButtonClass = (provider) => {
 
     default:
       // Custom providers use neutral styling
-      return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
+      return 'border-border text-text bg-surface hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
   }
 }
 

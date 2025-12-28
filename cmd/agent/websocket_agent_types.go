@@ -34,16 +34,17 @@ type WebSocketAgent struct {
 	latencyMonitor           *LatencyMonitor           // Server latency monitor (Task 5.1)
 	startTime                time.Time                 // Agent start time for uptime tracking
 	// Overlay namespace management (WireGuard)
-	overlayState          *OverlayState            // Local overlay namespace state
-	overlayStartup        *OverlayStartupManager   // Overlay startup/lifecycle manager
-	overlayHealthRecovery *OverlayHealthRecovery   // Periodic health recovery for failed namespaces
+	overlayState          *OverlayState          // Local overlay namespace state
+	overlayStartup        *OverlayStartupManager // Overlay startup/lifecycle manager
+	overlayHealthRecovery *OverlayHealthRecovery // Periodic health recovery for failed namespaces
 	// OpenVPN overlay management
-	ovpnOverlayState          *OvpnOverlayState            // OpenVPN overlay exit state
-	ovpnOverlayStartup        *OvpnOverlayStartupManager   // OpenVPN overlay startup/lifecycle manager
-	ovpnOverlayHealthRecovery *OvpnOverlayHealthRecovery   // Periodic health recovery for failed exits
-	ctx                context.Context            // Agent context for cancellation
-	ctxCancel          context.CancelFunc         // Context cancel function
-	openvpnLogMonitor  *OpenVPNLogMonitor         // OpenVPN log monitor for client connection events
+	ovpnOverlayState          *OvpnOverlayState          // OpenVPN overlay exit state
+	ovpnOverlayStartup        *OvpnOverlayStartupManager // OpenVPN overlay startup/lifecycle manager
+	ovpnOverlayHealthRecovery *OvpnOverlayHealthRecovery // Periodic health recovery for failed exits
+	ctx                       context.Context            // Agent context for cancellation
+	ctxCancel                 context.CancelFunc         // Context cancel function
+	openvpnLogMonitor         *OpenVPNLogMonitor         // OpenVPN log monitor for client connection events
+	openvpnMetricsCollector   *OpenVPNMetricsCollector   // OpenVPN metrics collector via management interface
 	// CoreDNS management
 	coreDNSManager    *CoreDNSManager // CoreDNS service lifecycle manager
 	dnsMetricsRunning bool            // Flag for DNS metrics collection

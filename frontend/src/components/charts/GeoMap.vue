@@ -3,10 +3,10 @@
     <!-- Header with Filters -->
     <div class="flex items-center justify-between">
       <div>
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
+        <h2 class="text-2xl font-bold text-text">
           {{ selectedDataType === 'bans' ? 'Global Ban Distribution' : 'Global Alerts Distribution' }}
         </h2>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+        <p class="text-sm text-text-secondary mt-1">
           {{ selectedDataType === 'bans' ? 'Geographic distribution of banned IPs across all agents' : 'Geographic distribution of suspicious IPs across all agents' }}
         </p>
       </div>
@@ -21,7 +21,7 @@
             :class="[
               selectedDataType === type.value
                 ? 'bg-info-600 text-white font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                : 'text-text hover:bg-surface-tertiary',
               'px-3 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
           >
@@ -39,7 +39,7 @@
             :class="[
               selectedTimeRange === range.value
                 ? 'bg-error-600 text-white font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                : 'text-text hover:bg-surface-tertiary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
           >
@@ -54,9 +54,9 @@
               type="checkbox"
               v-model="showAttackVectors"
               @change="createChart"
-              class="w-3.5 h-3.5 text-error-600 bg-gray-100 border-gray-300 rounded focus:ring-error-500 dark:focus:ring-error-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+              class="w-3.5 h-3.5 text-error-600 bg-surface border-border rounded focus:ring-error-500 focus:ring-2"
             />
-            <span class="ml-1.5 text-xs font-medium text-gray-700 dark:text-gray-300">
+            <span class="ml-1.5 text-xs font-medium text-text">
               Vectors
             </span>
           </label>
@@ -72,7 +72,7 @@
             :class="[
               attackVectorTimeRange === range.value
                 ? 'bg-warning-600 text-white font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                : 'text-text hover:bg-surface-tertiary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
           >
@@ -89,10 +89,10 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 {{ selectedDataType === 'bans' ? 'Total Bans' : 'Total Alerts' }}
               </p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalBans }}</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalBans }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
@@ -102,7 +102,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">In selected time range</p>
+          <p class="text-xs text-text-secondary truncate">In selected time range</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
       </div>
@@ -112,8 +112,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Countries</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalCountries }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Countries</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalCountries }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -123,7 +123,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">With security events</p>
+          <p class="text-xs text-text-secondary truncate">With security events</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
@@ -133,8 +133,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Top Aggressor</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ topCountry.name || '-' }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Top Aggressor</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ topCountry.name || '-' }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
@@ -142,7 +142,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ topCountry.count || 0 }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
+          <p class="text-xs text-text-secondary truncate">{{ topCountry.count || 0 }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
       </div>
@@ -152,8 +152,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Unique IPs</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ uniqueIPs }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unique IPs</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ uniqueIPs }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -163,7 +163,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
+          <p class="text-xs text-text-secondary truncate">Across all {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
@@ -174,7 +174,7 @@
       <div v-if="isLoading" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
         <div class="text-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-error-600 mx-auto"></div>
-          <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading geographic data...</p>
+          <p class="mt-4 text-sm text-text-secondary">Loading geographic data...</p>
         </div>
       </div>
       <div v-else-if="hasError" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
@@ -182,7 +182,7 @@
           <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
-          <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Failed to load geographic data</p>
+          <p class="mt-4 text-sm text-text-secondary">Failed to load geographic data</p>
         </div>
       </div>
       <div v-else ref="chartRef" class="w-full" style="height: 70vh; min-height: 500px;"></div>
@@ -190,31 +190,31 @@
 
     <!-- Top Countries List -->
     <div class="card p-6">
-      <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+      <h3 class="text-lg font-semibold text-text mb-4">
         {{ selectedDataType === 'bans' ? 'Top 10 Countries by Bans' : 'Top 10 Countries by Alerts' }}
       </h3>
       <div v-if="topCountriesList.length > 0" class="space-y-2">
         <div v-for="(country, index) in topCountriesList" :key="country.name" class="flex items-center">
           <div class="flex items-center space-x-3 flex-1 min-w-0">
-            <span class="text-sm font-medium text-gray-500 dark:text-gray-400 w-6 flex-shrink-0">{{ index + 1 }}.</span>
+            <span class="text-sm font-medium text-text-secondary w-6 flex-shrink-0">{{ index + 1 }}.</span>
             <div class="flex-shrink-0">
               <FlagIcon :country-code="country.code" size="md" />
             </div>
-            <span class="text-sm font-medium text-gray-900 dark:text-white max-w-[120px]" style="line-height: 1.15; display: inline-block;">{{ country.name }}</span>
+            <span class="text-sm font-medium text-text max-w-[120px]" style="line-height: 1.15; display: inline-block;">{{ country.name }}</span>
           </div>
           <div class="flex items-center space-x-4 flex-shrink-0">
-            <div class="w-32 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+            <div class="w-32 bg-surface-tertiary rounded-full h-2">
               <div
                 class="bg-gradient-to-r from-warning-500 to-error-600 h-2 rounded-full transition-all duration-500"
                 :style="{ width: country.percentage + '%' }"
               ></div>
             </div>
-            <span class="text-sm font-semibold text-gray-900 dark:text-white w-16 text-right">{{ country.count }}</span>
+            <span class="text-sm font-semibold text-text w-16 text-right">{{ country.count }}</span>
           </div>
         </div>
       </div>
       <div v-else class="text-center py-8">
-        <p class="text-sm text-gray-500 dark:text-gray-400">No ban data available for the selected time range</p>
+        <p class="text-sm text-text-secondary">No ban data available for the selected time range</p>
       </div>
     </div>
   </div>

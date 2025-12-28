@@ -10,16 +10,16 @@
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   VPN Management
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Unified overview of WG and OpenVPN infrastructure
                 </p>
               </div>
             </div>
           </div>
-          <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+          <div class="flex items-center space-x-2 text-sm text-text-secondary">
             <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
             <span>Live</span>
           </div>
@@ -35,8 +35,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Connections</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalConnections }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Connections</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalConnections }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -44,7 +44,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active VPN peer connections</p>
+            <p class="text-xs text-text-secondary truncate">Active VPN peer connections</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
@@ -54,8 +54,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalInterfaces }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Interfaces</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalInterfaces }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -63,7 +63,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">WireGuard + OpenVPN interfaces</p>
+            <p class="text-xs text-text-secondary truncate">WireGuard + OpenVPN interfaces</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
@@ -73,8 +73,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Traffic</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalTraffic }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Traffic</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalTraffic }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -84,7 +84,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Combined data transfer</p>
+            <p class="text-xs text-text-secondary truncate">Combined data transfer</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
@@ -103,36 +103,36 @@
                   </svg>
                 </div>
                 <div>
-                  <h3 class="text-xl font-bold text-gray-900 dark:text-white">WireGuard</h3>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">Modern kernel-based VPN</p>
+                  <h3 class="text-xl font-bold text-text">WireGuard</h3>
+                  <p class="text-sm text-text-secondary">Modern kernel-based VPN</p>
                 </div>
               </div>
               <VPNProtocolBadge protocol="wireguard" variant="default" />
             </div>
           </div>
 
-          <div class="p-6 bg-gray-50 dark:bg-gray-800/50 rounded-b-xl">
+          <div class="p-6 bg-surface-secondary rounded-b-xl">
             <div class="grid grid-cols-2 gap-4 mb-4">
               <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
-                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Interfaces</span>
+                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Interfaces</span>
                   <div class="p-1.5 bg-info-100 dark:bg-info-900/30 rounded-md">
                     <GlobeAltIcon class="h-4 w-4 text-info-600 dark:text-info-400" />
                   </div>
                 </div>
-                <p class="text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{{ wireguardStats.interfaces }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Active tunnels</p>
+                <p class="text-3xl font-bold text-text tabular-nums">{{ wireguardStats.interfaces }}</p>
+                <p class="text-xs text-text-secondary mt-1">Active tunnels</p>
               </div>
 
               <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
-                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Peers</span>
+                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Peers</span>
                   <div class="p-1.5 bg-success-100 dark:bg-success-900/30 rounded-md">
                     <UsersIcon class="h-4 w-4 text-success-600 dark:text-success-400" />
                   </div>
                 </div>
-                <p class="text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{{ wireguardStats.peers }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Connected peers</p>
+                <p class="text-3xl font-bold text-text tabular-nums">{{ wireguardStats.peers }}</p>
+                <p class="text-xs text-text-secondary mt-1">Connected peers</p>
               </div>
             </div>
 
@@ -159,36 +159,36 @@
                   </svg>
                 </div>
                 <div>
-                  <h3 class="text-xl font-bold text-gray-900 dark:text-white">OpenVPN</h3>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">Enterprise SSL/TLS VPN</p>
+                  <h3 class="text-xl font-bold text-text">OpenVPN</h3>
+                  <p class="text-sm text-text-secondary">Enterprise SSL/TLS VPN</p>
                 </div>
               </div>
               <VPNProtocolBadge protocol="openvpn" variant="default" />
             </div>
           </div>
 
-          <div class="p-6 bg-gray-50 dark:bg-gray-800/50 rounded-b-xl">
+          <div class="p-6 bg-surface-secondary rounded-b-xl">
             <div class="grid grid-cols-2 gap-4 mb-4">
               <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
-                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Interfaces</span>
+                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Interfaces</span>
                   <div class="p-1.5 bg-primary-100 dark:bg-primary-900/30 rounded-md">
                     <GlobeAltIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
                   </div>
                 </div>
-                <p class="text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{{ openvpnStats.interfaces }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Active tunnels</p>
+                <p class="text-3xl font-bold text-text tabular-nums">{{ openvpnStats.interfaces }}</p>
+                <p class="text-xs text-text-secondary mt-1">Active tunnels</p>
               </div>
 
               <div class="subcard p-5 hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between mb-3">
-                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Clients</span>
+                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Clients</span>
                   <div class="p-1.5 bg-success-100 dark:bg-success-900/30 rounded-md">
                     <UsersIcon class="h-4 w-4 text-success-600 dark:text-success-400" />
                   </div>
                 </div>
-                <p class="text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{{ openvpnStats.clients }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Connected clients</p>
+                <p class="text-3xl font-bold text-text tabular-nums">{{ openvpnStats.clients }}</p>
+                <p class="text-xs text-text-secondary mt-1">Connected clients</p>
               </div>
             </div>
 
@@ -208,7 +208,7 @@
       <!-- Quick Actions -->
       <div class="card mb-8">
         <div class="px-6 py-4 border-b border-border">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Quick Actions</h2>
+          <h2 class="text-lg font-semibold text-text">Quick Actions</h2>
         </div>
         <div class="p-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -218,8 +218,8 @@
             >
               <GlobeAltIcon class="h-8 w-8 text-info-600 dark:text-info-400" />
               <div class="ml-3">
-                <p class="text-sm font-medium text-gray-900 dark:text-white">WG Interfaces</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Manage interfaces</p>
+                <p class="text-sm font-medium text-text">WG Interfaces</p>
+                <p class="text-xs text-text-secondary">Manage interfaces</p>
               </div>
             </router-link>
 
@@ -229,8 +229,8 @@
             >
               <UsersIcon class="h-8 w-8 text-info-600 dark:text-info-400" />
               <div class="ml-3">
-                <p class="text-sm font-medium text-gray-900 dark:text-white">WG Peers</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Manage peers</p>
+                <p class="text-sm font-medium text-text">WG Peers</p>
+                <p class="text-xs text-text-secondary">Manage peers</p>
               </div>
             </router-link>
 
@@ -240,8 +240,8 @@
             >
               <ShieldCheckIcon class="h-8 w-8 text-secondary-600 dark:text-secondary-400" />
               <div class="ml-3">
-                <p class="text-sm font-medium text-gray-900 dark:text-white">Active Shields</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Real-time overlay clients</p>
+                <p class="text-sm font-medium text-text">Active Shields</p>
+                <p class="text-xs text-text-secondary">Real-time overlay clients</p>
               </div>
             </router-link>
 
@@ -251,8 +251,8 @@
             >
               <GlobeAltIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               <div class="ml-3">
-                <p class="text-sm font-medium text-gray-900 dark:text-white">OpenVPN Interfaces</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Manage interfaces</p>
+                <p class="text-sm font-medium text-text">OpenVPN Interfaces</p>
+                <p class="text-xs text-text-secondary">Manage interfaces</p>
               </div>
             </router-link>
 
@@ -262,8 +262,8 @@
             >
               <UsersIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               <div class="ml-3">
-                <p class="text-sm font-medium text-gray-900 dark:text-white">OpenVPN Clients</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Manage clients</p>
+                <p class="text-sm font-medium text-text">OpenVPN Clients</p>
+                <p class="text-xs text-text-secondary">Manage clients</p>
               </div>
             </router-link>
           </div>

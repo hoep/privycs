@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,18 +24,18 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-5xl sm:p-6">
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-5xl sm:p-6">
               <!-- Header -->
               <div class="sm:flex sm:items-start mb-6">
                 <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/20 sm:mx-0 sm:h-10 sm:w-10">
                   <Cog6ToothIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                     Advanced Interface Configuration
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Configure Role and Mode for advanced WireGuard interface setup with automatic NAT configuration.
                     </p>
                   </div>
@@ -50,16 +50,16 @@
                   <div class="space-y-4">
                     <!-- Agent Selection -->
                     <div>
-                      <label for="agent-select" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="agent-select" class="block text-sm font-medium text-text">
                         Target Agent
                       </label>
                       <Menu as="div" class="relative mt-1">
-                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-border focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                          <span class="block truncate text-gray-900 dark:text-white">
+                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left shadow-sm border border-border focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                          <span class="block truncate text-text">
                             {{ formData.agentId || 'Select an agent' }}
                           </span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
                           </span>
                         </MenuButton>
                         <transition
@@ -70,13 +70,13 @@
                           leave-from-class="transform opacity-100 scale-100"
                           leave-to-class="transform opacity-0 scale-95"
                         >
-                          <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                             <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
                               <button
                                 type="button"
                                 @click="formData.agentId = agent"
                                 :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
                                   'relative cursor-pointer select-none py-2 pl-3 pr-9 w-full text-left'
                                 ]"
                               >
@@ -97,14 +97,14 @@
                           </MenuItems>
                         </transition>
                       </Menu>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Select the agent where this interface will be created
                       </p>
                     </div>
 
                     <!-- Interface Name -->
                     <div>
-                      <label for="interface-name" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="interface-name" class="block text-sm font-medium text-text">
                         Interface Name
                       </label>
                       <input
@@ -116,7 +116,7 @@
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           errors.interfaceName
                             ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
-                            : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                            : 'border-border bg-surface text-text focus:border-primary-500'
                         ]"
                         placeholder="wg0"
                         @blur="errors.interfaceName = validateInterfaceName(formData.interfaceName)"
@@ -124,14 +124,14 @@
                       <p v-if="errors.interfaceName" class="mt-1 text-sm text-error-600 dark:text-error-400">
                         {{ errors.interfaceName }}
                       </p>
-                      <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p v-else class="mt-1 text-xs text-text-secondary">
                         WireGuard interface name (e.g., wg0, wg1). Suggested: {{ suggestedName }}
                       </p>
                     </div>
 
                     <!-- Listen Port -->
                     <div>
-                      <label for="listen-port-col1" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="listen-port-col1" class="block text-sm font-medium text-text">
                         Listen Port
                       </label>
                       <div class="relative mt-1">
@@ -145,7 +145,7 @@
                             'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                             errors.listenPort
                               ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 focus:border-error-500'
-                              : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                              : 'border-border bg-surface text-text focus:border-primary-500'
                           ]"
                           placeholder="51820"
                           @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort, props.initialData.interfaceName)"
@@ -154,30 +154,30 @@
                           <button
                             type="button"
                             @click="formData.listenPort = Math.min(65535, (formData.listenPort || 0) + 1)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-md flex items-center justify-center flex-1"
+                            class="px-2 hover:bg-surface-tertiary rounded-tr-md flex items-center justify-center flex-1"
                           >
-                            <ChevronUpIcon class="h-3 w-3 text-gray-400" />
+                            <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
                           </button>
                           <button
                             type="button"
                             @click="formData.listenPort = Math.max(0, (formData.listenPort || 0) - 1)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-border"
+                            class="px-2 hover:bg-surface-tertiary rounded-br-md flex items-center justify-center flex-1 border-t border-border"
                           >
-                            <ChevronDownIcon class="h-3 w-3 text-gray-400" />
+                            <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
                           </button>
                         </div>
                       </div>
                       <p v-if="errors.listenPort" class="mt-1 text-sm text-error-600 dark:text-error-400">
                         {{ errors.listenPort }}
                       </p>
-                      <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p v-else class="mt-1 text-xs text-text-secondary">
                         Suggested: {{ suggestedPort }}
                       </p>
                     </div>
 
                     <!-- MTU -->
                     <div>
-                      <label for="mtu-col1" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="mtu-col1" class="block text-sm font-medium text-text">
                         MTU
                       </label>
                       <div class="relative mt-1">
@@ -191,7 +191,7 @@
                             'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                             errors.mtu
                               ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 focus:border-error-500'
-                              : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                              : 'border-border bg-surface text-text focus:border-primary-500'
                           ]"
                           placeholder="1420"
                           @blur="errors.mtu = validateMTU(formData.mtu)"
@@ -200,23 +200,23 @@
                           <button
                             type="button"
                             @click="formData.mtu = Math.min(9000, (formData.mtu || 1420) + 10)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-md flex items-center justify-center flex-1"
+                            class="px-2 hover:bg-surface-tertiary rounded-tr-md flex items-center justify-center flex-1"
                           >
-                            <ChevronUpIcon class="h-3 w-3 text-gray-400" />
+                            <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
                           </button>
                           <button
                             type="button"
                             @click="formData.mtu = Math.max(1280, (formData.mtu || 1420) - 10)"
-                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-border"
+                            class="px-2 hover:bg-surface-tertiary rounded-br-md flex items-center justify-center flex-1 border-t border-border"
                           >
-                            <ChevronDownIcon class="h-3 w-3 text-gray-400" />
+                            <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
                           </button>
                         </div>
                       </div>
                       <p v-if="errors.mtu" class="mt-1 text-sm text-error-600 dark:text-error-400">
                         {{ errors.mtu }}
                       </p>
-                      <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p v-else class="mt-1 text-xs text-text-secondary">
                         Default: 1420 (range: 1280-9000)
                       </p>
                     </div>
@@ -224,8 +224,8 @@
 
                   <!-- Column 2: Interface Role Selection -->
                   <div>
-                  <label class="text-base font-semibold text-gray-900 dark:text-white">Interface Role</label>
-                  <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">
+                  <label class="text-base font-semibold text-text">Interface Role</label>
+                  <p class="text-sm text-text-secondary mb-3">
                     Select the primary purpose of this interface
                   </p>
                   <fieldset>
@@ -249,14 +249,14 @@
                             v-model="formData.role"
                             name="role"
                             type="radio"
-                            class="h-4 w-4 border-gray-300 text-primary-600 focus:ring-primary-600"
+                            class="h-4 w-4 border-border text-primary-600 focus:ring-primary-600"
                           />
                         </div>
                         <div class="ml-3 flex-1">
-                          <label :for="role.id" class="block text-sm font-medium text-gray-900 dark:text-white cursor-pointer">
+                          <label :for="role.id" class="block text-sm font-medium text-text cursor-pointer">
                             {{ role.name }}
                           </label>
-                          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          <p class="text-xs text-text-secondary mt-1">
                             {{ role.description }}
                           </p>
                           <div class="mt-2 flex items-center gap-2">
@@ -269,7 +269,7 @@
                             </span>
                             <span
                               v-else-if="role.natBehavior === 'never'"
-                              class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-600/20 dark:ring-gray-500/20"
+                              class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-text-secondary ring-1 ring-inset ring-gray-600/20 dark:ring-gray-500/20"
                             >
                               <XCircleIcon class="h-3 w-3 mr-1" />
                               No NAT
@@ -289,46 +289,46 @@
 
                   <!-- Overlay Provider Configuration (shown when overlay_clients role is selected) -->
                   <div v-if="formData.role === 'overlay_clients'" class="mt-4 space-y-3 p-4 rounded-lg border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20">
-                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                    <h4 class="text-sm font-semibold text-text flex items-center gap-2">
                       <AdjustmentsHorizontalIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
                       Overlay Provider Configuration
                     </h4>
 
                     <!-- Provider Interface Selection -->
                     <div>
-                      <label for="overlay-provider-interface" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="overlay-provider-interface" class="block text-sm font-medium text-text">
                         Provider Interface
                       </label>
                       <select
                         id="overlay-provider-interface"
                         v-model="formData.overlayProviderInterfaceId"
-                        class="mt-1 block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                       >
                         <option :value="null">Select provider interface...</option>
                         <option v-for="iface in overlayProviderInterfaces" :key="`${iface.vpn_type}-${iface.id}`" :value="iface.id">
                           {{ iface.display_name }}
                         </option>
                       </select>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         Link to any overlay_providers interface (WireGuard or OpenVPN)
                       </p>
                     </div>
 
                     <!-- Routing Policy Selection -->
                     <div>
-                      <label for="overlay-routing-policy" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label for="overlay-routing-policy" class="block text-sm font-medium text-text">
                         Routing Policy
                       </label>
                       <select
                         id="overlay-routing-policy"
                         v-model="formData.overlayRoutingPolicy"
-                        class="mt-1 block w-full rounded-md border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
                       >
                         <option v-for="policy in overlayRoutingPolicies" :key="policy.id" :value="policy.id">
                           {{ policy.name }}
                         </option>
                       </select>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         {{ overlayRoutingPolicies.find(p => p.id === formData.overlayRoutingPolicy)?.description }}
                       </p>
                     </div>
@@ -342,8 +342,8 @@
 
                   <!-- Column 3: Interface Mode Selection & NAT -->
                   <div class="space-y-4">
-                  <label class="text-base font-semibold text-gray-900 dark:text-white">Interface Mode</label>
-                  <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">
+                  <label class="text-base font-semibold text-text">Interface Mode</label>
+                  <p class="text-sm text-text-secondary mb-3">
                     Select how this interface connects to the network
                   </p>
                   <fieldset>
@@ -367,14 +367,14 @@
                             v-model="formData.mode"
                             name="mode"
                             type="radio"
-                            class="h-4 w-4 border-gray-300 text-primary-600 focus:ring-primary-600"
+                            class="h-4 w-4 border-border text-primary-600 focus:ring-primary-600"
                           />
                         </div>
                         <div class="ml-3 flex-1">
-                          <label :for="mode.id" class="block text-sm font-medium text-gray-900 dark:text-white cursor-pointer">
+                          <label :for="mode.id" class="block text-sm font-medium text-text cursor-pointer">
                             {{ mode.name }}
                           </label>
-                          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          <p class="text-xs text-text-secondary mt-1">
                             {{ mode.description }}
                           </p>
                         </div>
@@ -386,14 +386,14 @@
                     <div class="rounded-lg border border-border p-4 bg-surface-secondary/50">
                       <div class="flex items-center justify-between mb-3">
                         <div>
-                          <h4 class="text-sm font-medium text-gray-900 dark:text-white">NAT Configuration</h4>
-                          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          <h4 class="text-sm font-medium text-text">NAT Configuration</h4>
+                          <p class="text-xs text-text-secondary mt-1">
                             {{ natConfigDescription }}
                           </p>
                         </div>
                         <span
                           class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                          :class="natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-surface-secondary text-gray-700 dark:text-gray-300 ring-gray-600/20 dark:ring-gray-500/20'"
+                          :class="natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-surface-secondary text-text-secondary ring-gray-600/20 dark:ring-gray-500/20'"
                         >
                           {{ natEnabled ? 'Enabled' : 'Disabled' }}
                         </span>
@@ -401,13 +401,13 @@
 
                       <div v-if="natEnabled" class="space-y-3">
                         <div class="flex items-center justify-between">
-                          <label for="ipv4-nat" class="text-sm font-medium text-gray-900 dark:text-white">
+                          <label for="ipv4-nat" class="text-sm font-medium text-text">
                             IPv4 NAT
                           </label>
                           <button
                             type="button"
                             :class="[
-                              formData.natConfig.enableIPv4NAT ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
+                              formData.natConfig.enableIPv4NAT ? 'bg-primary-600' : 'bg-surface-tertiary',
                               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
                             ]"
                             role="switch"
@@ -425,13 +425,13 @@
                         </div>
 
                         <div class="flex items-center justify-between">
-                          <label for="ipv6-nat" class="text-sm font-medium text-gray-900 dark:text-white">
+                          <label for="ipv6-nat" class="text-sm font-medium text-text">
                             IPv6 NAT
                           </label>
                           <button
                             type="button"
                             :class="[
-                              formData.natConfig.enableIPv6NAT ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
+                              formData.natConfig.enableIPv6NAT ? 'bg-primary-600' : 'bg-surface-tertiary',
                               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
                             ]"
                             role="switch"
@@ -455,12 +455,12 @@
 
                 <!-- Bottom Section: Network Configuration (Full Width) -->
                 <div class="space-y-4 border-t border-border pt-6">
-                  <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Network Addresses</h4>
+                  <h4 class="text-base font-semibold text-text mb-4">Network Addresses</h4>
                   <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
                   <!-- IPv4 Address -->
                   <div>
-                    <label for="ipv4-address" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    <label for="ipv4-address" class="block text-sm font-medium text-text">
                       IPv4 Address
                     </label>
                     <input
@@ -472,7 +472,7 @@
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.address
                           ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
-                          : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          : 'border-border bg-surface text-text focus:border-primary-500'
                       ]"
                       placeholder="10.8.0.1/24"
                       @blur="errors.address = validateIPv4Address(formData.address)"
@@ -480,15 +480,15 @@
                     <p v-if="errors.address" class="mt-1 text-sm text-error-600 dark:text-error-400">
                       {{ errors.address }}
                     </p>
-                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p v-else class="mt-1 text-xs text-text-secondary">
                       VPN IPv4 address with CIDR notation
                     </p>
                   </div>
 
                   <!-- IPv6 Address -->
                   <div>
-                    <label for="ipv6-address" class="block text-sm font-medium text-gray-900 dark:text-white">
-                      IPv6 Address <span class="text-gray-500 text-xs">(Optional)</span>
+                    <label for="ipv6-address" class="block text-sm font-medium text-text">
+                      IPv6 Address <span class="text-text-secondary text-xs">(Optional)</span>
                     </label>
                     <input
                       id="ipv6-address"
@@ -498,7 +498,7 @@
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.ipv6Address
                           ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
-                          : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          : 'border-border bg-surface text-text focus:border-primary-500'
                       ]"
                       placeholder="fd00:cafe::/64"
                       @blur="errors.ipv6Address = formData.ipv6Address ? validateIPv6Address(formData.ipv6Address) : ''"
@@ -506,14 +506,14 @@
                     <p v-if="errors.ipv6Address" class="mt-1 text-sm text-error-600 dark:text-error-400">
                       {{ errors.ipv6Address }}
                     </p>
-                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p v-else class="mt-1 text-xs text-text-secondary">
                       Private IPv6 address range for dual-stack VPN (e.g., fd00::/64)
                     </p>
                   </div>
 
                   <!-- DNS Servers -->
                   <div>
-                    <label for="dns-servers" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    <label for="dns-servers" class="block text-sm font-medium text-text">
                       DNS Servers (Optional)
                     </label>
                     <input
@@ -524,7 +524,7 @@
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.dns
                           ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
-                          : 'border-border bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          : 'border-border bg-surface text-text focus:border-primary-500'
                       ]"
                       placeholder="1.1.1.1, 8.8.8.8"
                       @blur="errors.dns = validateDNS(formData.dns)"
@@ -532,7 +532,7 @@
                     <p v-if="errors.dns" class="mt-1 text-sm text-error-600 dark:text-error-400">
                       {{ errors.dns }}
                     </p>
-                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p v-else class="mt-1 text-xs text-text-secondary">
                       Comma-separated DNS server IPs
                     </p>
                   </div>
@@ -543,7 +543,7 @@
                 <div class="mt-6 flex gap-3 justify-end border-t border-border pt-6">
                   <button
                     type="button"
-                    class="rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+                    class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
                     @click="closeModal"
                   >
                     Cancel
@@ -555,7 +555,7 @@
                       'inline-flex justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
                       isFormValid
                         ? 'bg-primary-600 hover:bg-primary-500 focus-visible:outline-primary-600'
-                        : 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed'
+                        : 'bg-surface-tertiary cursor-not-allowed'
                     ]"
                   >
                     Apply Configuration

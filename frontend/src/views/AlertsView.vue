@@ -10,10 +10,10 @@
                 <BellIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Security Alerts
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Real-time security alerts across all agents
                 </p>
               </div>
@@ -29,11 +29,11 @@
                 :class="[
                   selectedSeverities.includes(severity)
                     ? getSeverityButtonActiveClass(severity)
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                    : 'text-text hover:bg-surface-tertiary',
                   'inline-flex items-center px-2.5 py-1.5 text-xs rounded-md font-medium transition-all'
                 ]"
               >
-                <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', selectedSeverities.includes(severity) ? getSeverityDotClass(severity) : 'bg-gray-400']"></span>
+                <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', selectedSeverities.includes(severity) ? getSeverityDotClass(severity) : 'bg-surface-tertiary']"></span>
                 {{ severity.charAt(0).toUpperCase() + severity.slice(1) }}
               </button>
             </div>
@@ -47,7 +47,7 @@
                 :class="[
                   selectedTimeRange === range.value
                     ? 'bg-info-600 text-white font-semibold'
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                    : 'text-text hover:bg-surface-tertiary',
                   'px-2.5 py-1.5 text-xs rounded-md transition-all'
                 ]"
               >
@@ -57,7 +57,7 @@
             <button
               @click="refreshAlerts"
               :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 card border border-border rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-surface-tertiary transition-colors"
+              class="inline-flex items-center px-3 py-1.5 card border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-tertiary transition-colors"
             >
               <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
               Refresh
@@ -81,8 +81,8 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Alerts</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalAlerts }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Alerts</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalAlerts }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
@@ -90,7 +90,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">In selected time range</p>
+              <p class="text-xs text-text-secondary truncate">In selected time range</p>
             </div>
             <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
           </div>
@@ -100,8 +100,8 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Alerts</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ activeAlerts }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Alerts</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeAlerts }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
@@ -109,7 +109,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Last hour only</p>
+              <p class="text-xs text-text-secondary truncate">Last hour only</p>
             </div>
             <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
           </div>
@@ -119,8 +119,8 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Affected Agents</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ affectedAgents }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Affected Agents</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ affectedAgents }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -128,7 +128,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">With security events</p>
+              <p class="text-xs text-text-secondary truncate">With security events</p>
             </div>
             <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
           </div>
@@ -138,8 +138,8 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Events</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalEvents }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Events</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalEvents }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -147,7 +147,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all alerts</p>
+              <p class="text-xs text-text-secondary truncate">Across all alerts</p>
             </div>
             <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
           </div>
@@ -159,25 +159,25 @@
           <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Security Alerts</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">CrowdSec alerts across all agents</p>
+                <h3 class="text-lg font-semibold text-text">Security Alerts</h3>
+                <p class="mt-1 text-sm text-text-secondary">CrowdSec alerts across all agents</p>
               </div>
               <!-- Pagination Controls -->
               <div v-if="totalPages > 1" class="flex items-center space-x-2">
                 <button
                   @click="currentPage = Math.max(1, currentPage - 1)"
                   :disabled="currentPage === 1"
-                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronLeftIcon class="h-5 w-5" />
                 </button>
-                <span class="text-sm text-gray-600 dark:text-gray-400">
+                <span class="text-sm text-text-secondary">
                   Page {{ currentPage }} of {{ totalPages }}
                 </span>
                 <button
                   @click="currentPage = Math.min(totalPages, currentPage + 1)"
                   :disabled="currentPage === totalPages"
-                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronRightIcon class="h-5 w-5" />
                 </button>
@@ -186,40 +186,40 @@
           </div>
 
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <table class="min-w-full divide-y divide-border">
               <thead class="bg-surface-tertiary">
                 <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Threat Category</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Events</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Time</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Agent</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Scenario</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Threat Category</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">IP Address</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Events</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Time</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
                 </tr>
               </thead>
               <tbody class="card divide-y divide-border">
                 <tr v-if="alerts.length === 0">
                   <td colspan="7" class="px-6 py-12 text-center">
-                    <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No security alerts in selected time range</p>
-                    <p class="text-xs text-gray-400">All systems secure</p>
+                    <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-secondary" />
+                    <p class="mt-2 text-sm text-text-secondary">No security alerts in selected time range</p>
+                    <p class="text-xs text-text-secondary">All systems secure</p>
                   </td>
                 </tr>
-                <tr v-for="alert in paginatedAlerts" :key="alert.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <tr v-for="alert in paginatedAlerts" :key="alert.id" class="hover:bg-surface-tertiary transition-colors">
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
                       <div class="flex-shrink-0 h-8 w-8 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center">
                         <ServerIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
                       </div>
                       <div class="ml-3">
-                        <div class="text-sm font-medium text-gray-900 dark:text-white">{{ getAgentName(alert.agent_id) }}</div>
+                        <div class="text-sm font-medium text-text">{{ getAgentName(alert.agent_id) }}</div>
                       </div>
                     </div>
                   </td>
                   <td class="px-6 py-4">
-                    <div class="text-sm text-gray-900 dark:text-white">{{ formatAlertTitle(alert) }}</div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ formatAlertReason(alert) }}</div>
+                    <div class="text-sm text-text">{{ formatAlertTitle(alert) }}</div>
+                    <div class="text-xs text-text-secondary">{{ formatAlertReason(alert) }}</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <ThreatCategoryBadge
@@ -231,11 +231,11 @@
                       :subcategory-name="alert.threat_subcategory_name"
                       :severity="alert.threat_severity"
                     />
-                    <span v-else class="text-xs text-gray-400 dark:text-gray-500">Not classified</span>
+                    <span v-else class="text-xs text-text-secondary">Not classified</span>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div
-                      class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                      class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-surface-tertiary"
                       @mouseenter="showTooltip($event, alert.ip_address)"
                       @mouseleave="hideTooltip"
                     >
@@ -243,7 +243,7 @@
                       <svg
                         v-if="alert._suricata?.whitelisted_source"
                         xmlns="http://www.w3.org/2000/svg"
-                        class="h-5 w-5 text-gray-400 dark:text-white flex-shrink-0"
+                        class="h-5 w-5 text-text-secondary flex-shrink-0"
                         viewBox="0 0 20 20"
                         fill="currentColor"
                         title="Whitelisted Source"
@@ -256,7 +256,7 @@
                         :show-tooltip="false"
                         size="lg"
                       />
-                      <code class="text-sm font-mono text-gray-900 dark:text-white bg-gray-50 dark:bg-gray-800/50 px-2 py-1 rounded">
+                      <code class="text-sm font-mono text-text bg-surface-secondary px-2 py-1 rounded">
                         {{ formatIP(alert.ip_address) || 'N/A' }}
                       </code>
                     </div>
@@ -266,7 +266,7 @@
                       {{ alert.events_count }} events
                     </span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
                     {{ formatDate(alert.created_at) }}
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
@@ -285,7 +285,7 @@
           <!-- Footer with entries info -->
           <div v-if="alerts.length > 0" class="px-6 py-4 bg-surface-tertiary border-t border-border">
             <div class="flex items-center justify-between">
-              <span class="text-sm text-gray-500 dark:text-gray-400">
+              <span class="text-sm text-text-secondary">
                 Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, alerts.length) }} of {{ alerts.length }} alert(s)
               </span>
             </div>
@@ -692,7 +692,7 @@ const getSeverityButtonActiveClass = (severity) => {
     medium: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 border-warning-300 dark:border-warning-700',
     low: 'bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-300 border-info-300 dark:border-info-700'
   }
-  return classes[severity] || 'bg-gray-100 dark:bg-gray-700'
+  return classes[severity] || 'bg-surface-tertiary'
 }
 
 const getSeverityDotClass = (severity) => {
@@ -703,6 +703,6 @@ const getSeverityDotClass = (severity) => {
     medium: 'bg-warning-600 dark:bg-warning-400',
     low: 'bg-info-600 dark:bg-info-400'
   }
-  return classes[severity] || 'bg-gray-400'
+  return classes[severity] || 'bg-surface-tertiary'
 }
 </script>

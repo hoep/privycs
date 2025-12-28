@@ -7,7 +7,7 @@
           <div class="flex items-center space-x-4">
             <router-link
               to="/vpn"
-              class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              class="text-text-secondary hover:text-text"
             >
               <ArrowLeftIcon class="h-6 w-6" />
             </router-link>
@@ -16,16 +16,16 @@
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Active Shields
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Real-time overlay client connections
                 </p>
               </div>
             </div>
           </div>
-          <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+          <div class="flex items-center space-x-2 text-sm text-text-secondary">
             <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
             <span>Live</span>
           </div>
@@ -41,8 +41,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Shields</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ connections.length }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Shields</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ connections.length }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -50,7 +50,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Real-time connections</p>
+            <p class="text-xs text-text-secondary truncate">Real-time connections</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
@@ -60,8 +60,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg Latency</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ avgLatency.toFixed(1) }}ms</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Latency</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ avgLatency.toFixed(1) }}ms</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -69,7 +69,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Average connection speed</p>
+            <p class="text-xs text-text-secondary truncate">Average connection speed</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
@@ -79,8 +79,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Exit Points</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ uniqueExitPoints }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Exit Points</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ uniqueExitPoints }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -88,7 +88,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Unique exit servers</p>
+            <p class="text-xs text-text-secondary truncate">Unique exit servers</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
@@ -98,8 +98,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Geo Routing</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ geoRoutingPercent }}%</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Geo Routing</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ geoRoutingPercent }}%</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
@@ -107,7 +107,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Using geo-based routing</p>
+            <p class="text-xs text-text-secondary truncate">Using geo-based routing</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
         </div>
@@ -121,7 +121,7 @@
             :class="[
               viewMode === 'both'
                 ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white',
+                : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
             title="Map + Table"
@@ -133,7 +133,7 @@
             :class="[
               viewMode === 'map'
                 ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white',
+                : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
             title="Map Only"
@@ -145,7 +145,7 @@
             :class="[
               viewMode === 'list'
                 ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white',
+                : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
             title="Table Only"
@@ -161,7 +161,7 @@
         <div v-if="loading" class="flex items-center justify-center h-96 card">
           <div class="text-center">
             <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 dark:border-info-400 mx-auto mb-4"></div>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Loading shields...</p>
+            <p class="text-sm text-text-secondary">Loading shields...</p>
           </div>
         </div>
 
@@ -169,8 +169,8 @@
         <div v-else-if="error" class="flex items-center justify-center h-96 card">
           <div class="text-center">
             <ExclamationTriangleIcon class="h-12 w-12 text-error-500 mx-auto mb-4" />
-            <p class="text-sm text-gray-900 dark:text-white font-medium mb-2">Failed to load shields</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">{{ error }}</p>
+            <p class="text-sm text-text font-medium mb-2">Failed to load shields</p>
+            <p class="text-xs text-text-secondary mb-4">{{ error }}</p>
             <button
               @click="loadShields"
               class="px-4 py-2 bg-info-600 text-white rounded-lg hover:bg-info-700 transition-colors"
@@ -195,64 +195,64 @@
               <!-- Connections Table (Access Control Style) -->
               <div class="card overflow-hidden">
                 <div class="overflow-x-auto">
-                  <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                  <table class="min-w-full divide-y divide-border">
                   <thead class="bg-surface-secondary sticky top-0">
                     <tr>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                         <button @click="sortBy('peer_name')" class="group inline-flex">
                           Peer Name
-                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-4 w-4" />
                             <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-4 w-4" />
                             <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                           </span>
                         </button>
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                         Client Location
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                         Exit Location
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                         <button @click="sortBy('routing_policy')" class="group inline-flex">
                           Routing
-                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="sortColumn === 'routing_policy' && sortOrder === 'desc'" class="h-4 w-4" />
                             <ChevronUpIcon v-else-if="sortColumn === 'routing_policy' && sortOrder === 'asc'" class="h-4 w-4" />
                             <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                           </span>
                         </button>
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                         <button @click="sortBy('latency_ms')" class="group inline-flex">
                           Latency
-                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="sortColumn === 'latency_ms' && sortOrder === 'desc'" class="h-4 w-4" />
                             <ChevronUpIcon v-else-if="sortColumn === 'latency_ms' && sortOrder === 'asc'" class="h-4 w-4" />
                             <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                           </span>
                         </button>
                       </th>
-                      <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                      <th class="px-3 py-3 text-right text-xs font-medium text-text-secondary tracking-wider">
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                    <tr v-for="conn in sortedConnections" :key="conn.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <tbody class="bg-surface divide-y divide-border">
+                    <tr v-for="conn in sortedConnections" :key="conn.id" class="hover:bg-surface-tertiary transition-colors">
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
                         <div class="flex items-center space-x-2">
                           <PeerAvatar :peer-type="conn.peer_type || 'other'" size="sm" />
-                          <span class="font-medium text-gray-900 dark:text-white">{{ conn.peer_name || 'Unnamed Peer' }}</span>
+                          <span class="font-medium text-text">{{ conn.peer_name || 'Unnamed Peer' }}</span>
                         </div>
                       </td>
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
                         <div class="flex items-center space-x-2">
                           <FlagIcon v-if="conn.client_country_code" :country-code="conn.client_country_code" size="sm" :show-tooltip="false" />
                           <div>
-                            <div class="text-gray-900 dark:text-white">{{ conn.client_city || 'Unknown' }}</div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400 font-mono">{{ conn.client_ip }}</div>
+                            <div class="text-text">{{ conn.client_city || 'Unknown' }}</div>
+                            <div class="text-xs text-text-secondary font-mono">{{ conn.client_ip }}</div>
                           </div>
                         </div>
                       </td>
@@ -260,8 +260,8 @@
                         <div class="flex items-center space-x-2">
                           <FlagIcon v-if="conn.exit_country_code" :country-code="conn.exit_country_code" size="sm" :show-tooltip="false" />
                           <div>
-                            <div class="text-gray-900 dark:text-white">{{ conn.exit_city || 'Unknown' }}</div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400">{{ conn.exit_peer_name }}</div>
+                            <div class="text-text">{{ conn.exit_city || 'Unknown' }}</div>
+                            <div class="text-xs text-text-secondary">{{ conn.exit_peer_name }}</div>
                           </div>
                         </div>
                       </td>
@@ -270,8 +270,8 @@
                           <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit">
                             {{ formatRoutingPolicy(conn.routing_policy) }}
                           </span>
-                          <span v-if="conn.routing_via" class="text-xs text-gray-500 dark:text-gray-400">via</span>
-                          <span v-if="conn.routing_via" class="text-xs text-gray-700 dark:text-gray-300">{{ conn.routing_via }}</span>
+                          <span v-if="conn.routing_via" class="text-xs text-text-secondary">via</span>
+                          <span v-if="conn.routing_via" class="text-xs text-text">{{ conn.routing_via }}</span>
                         </div>
                       </td>
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -304,9 +304,9 @@
 
                 <!-- Empty State -->
                 <div v-if="sortedConnections.length === 0" class="text-center py-12">
-                  <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
-                  <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No active shields</h3>
-                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">No overlay client connections found.</p>
+                  <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-secondary" />
+                  <h3 class="mt-2 text-sm font-medium text-text">No active shields</h3>
+                  <p class="mt-1 text-sm text-text-secondary">No overlay client connections found.</p>
                 </div>
               </div>
             </div>
@@ -326,64 +326,64 @@
             <!-- Connections Table (Access Control Style) -->
             <div class="card overflow-hidden">
               <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <table class="min-w-full divide-y divide-border">
                 <thead class="bg-surface-secondary">
                   <tr>
-                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                    <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                       <button @click="sortBy('peer_name')" class="group inline-flex">
                         Peer Name
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-4 w-4" />
                           <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                    <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                       Client Location
                     </th>
-                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                    <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                       Exit Location
                     </th>
-                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                    <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                       <button @click="sortBy('routing_policy')" class="group inline-flex">
                         Routing
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="sortColumn === 'routing_policy' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'routing_policy' && sortOrder === 'asc'" class="h-4 w-4" />
                           <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                    <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                       <button @click="sortBy('latency_ms')" class="group inline-flex">
                         Latency
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="sortColumn === 'latency_ms' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'latency_ms' && sortOrder === 'asc'" class="h-4 w-4" />
                           <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                    <th class="px-3 py-3 text-right text-xs font-medium text-text-secondary tracking-wider">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                  <tr v-for="conn in sortedConnections" :key="conn.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <tbody class="bg-surface divide-y divide-border">
+                  <tr v-for="conn in sortedConnections" :key="conn.id" class="hover:bg-surface-tertiary transition-colors">
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
                       <div class="flex items-center space-x-2">
                         <PeerAvatar :peer-type="conn.peer_type || 'other'" size="sm" />
-                        <span class="font-medium text-gray-900 dark:text-white">{{ conn.peer_name || 'Unnamed Peer' }}</span>
+                        <span class="font-medium text-text">{{ conn.peer_name || 'Unnamed Peer' }}</span>
                       </div>
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
                       <div class="flex items-center space-x-2">
                         <FlagIcon v-if="conn.client_country_code" :country-code="conn.client_country_code" size="sm" :show-tooltip="false" />
                         <div>
-                          <div class="text-gray-900 dark:text-white">{{ conn.client_city || 'Unknown' }}</div>
-                          <div class="text-xs text-gray-500 dark:text-gray-400 font-mono">{{ conn.client_ip }}</div>
+                          <div class="text-text">{{ conn.client_city || 'Unknown' }}</div>
+                          <div class="text-xs text-text-secondary font-mono">{{ conn.client_ip }}</div>
                         </div>
                       </div>
                     </td>
@@ -391,8 +391,8 @@
                       <div class="flex items-center space-x-2">
                         <FlagIcon v-if="conn.exit_country_code" :country-code="conn.exit_country_code" size="sm" :show-tooltip="false" />
                         <div>
-                          <div class="text-gray-900 dark:text-white">{{ conn.exit_city || 'Unknown' }}</div>
-                          <div class="text-xs text-gray-500 dark:text-gray-400">{{ conn.exit_peer_name }}</div>
+                          <div class="text-text">{{ conn.exit_city || 'Unknown' }}</div>
+                          <div class="text-xs text-text-secondary">{{ conn.exit_peer_name }}</div>
                         </div>
                       </div>
                     </td>
@@ -401,8 +401,8 @@
                         <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit">
                           {{ formatRoutingPolicy(conn.routing_policy) }}
                         </span>
-                        <span v-if="conn.routing_via" class="text-xs text-gray-500 dark:text-gray-400">via</span>
-                        <span v-if="conn.routing_via" class="text-xs text-gray-700 dark:text-gray-300">{{ conn.routing_via }}</span>
+                        <span v-if="conn.routing_via" class="text-xs text-text-secondary">via</span>
+                        <span v-if="conn.routing_via" class="text-xs text-text">{{ conn.routing_via }}</span>
                       </div>
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -435,9 +435,9 @@
 
               <!-- Empty State -->
               <div v-if="sortedConnections.length === 0" class="text-center py-12">
-                <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
-                <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No active shields</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">No overlay client connections found.</p>
+                <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-secondary" />
+                <h3 class="mt-2 text-sm font-medium text-text">No active shields</h3>
+                <p class="mt-1 text-sm text-text-secondary">No overlay client connections found.</p>
               </div>
             </div>
           </div>
@@ -721,7 +721,7 @@ function getRoutingBadge(policy) {
     lowest_latency: 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400 ring-success-600/20',
     round_robin: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20'
   }
-  return badges[policy] || 'bg-gray-100 dark:bg-gray-900/30 text-gray-700 dark:text-gray-400 ring-gray-600/20'
+  return badges[policy] || 'bg-surface-secondary text-text-secondary ring-border'
 }
 
 function getLatencyBadge(quality) {
@@ -731,6 +731,6 @@ function getLatencyBadge(quality) {
     acceptable: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20',
     poor: 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-400 ring-error-600/20'
   }
-  return badges[quality] || 'bg-gray-100 dark:bg-gray-900/30 text-gray-700 dark:text-gray-400 ring-gray-600/20'
+  return badges[quality] || 'bg-surface-secondary text-text-secondary ring-border'
 }
 </script>

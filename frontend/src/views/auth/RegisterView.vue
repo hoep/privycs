@@ -472,7 +472,7 @@ const getProviderButtonClass = (provider: OAuthProvider) => {
   switch (provider.provider_type) {
     case 'google':
       // Google Identity Platform brand guidelines - white button with subtle border
-      return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
+      return 'border-border text-text bg-surface hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
 
     case 'github':
       // GitHub brand guidelines - dark button for light mode, lighter for dark mode
@@ -496,7 +496,7 @@ const getProviderButtonClass = (provider: OAuthProvider) => {
 
     default:
       // Custom providers use neutral styling
-      return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
+      return 'border-border text-text bg-surface hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
   }
 }
 

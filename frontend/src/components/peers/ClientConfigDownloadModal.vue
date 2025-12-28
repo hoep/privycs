@@ -34,10 +34,10 @@
                     </div>
                   </div>
                   <div>
-                    <DialogTitle class="text-lg font-semibold text-gray-900 dark:text-white">
+                    <DialogTitle class="text-lg font-semibold text-text">
                       Client Configuration Download
                     </DialogTitle>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    <p class="text-sm text-text-secondary mt-1">
                       {{ peer.peer_name || peer.name || peer.public_key.substring(0, 12) }}
                     </p>
                   </div>
@@ -77,18 +77,18 @@
 
                 <!-- Setup Instructions -->
                 <div class="space-y-4">
-                  <h4 class="text-sm font-medium text-gray-900 dark:text-white">Setup Options:</h4>
+                  <h4 class="text-sm font-medium text-text">Setup Options:</h4>
 
                   <div class="bg-surface-secondary border border-border rounded-md p-4">
-                    <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 1: Use Existing Client Configuration</h5>
-                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                    <h5 class="text-sm font-semibold text-text mb-2">Option 1: Use Existing Client Configuration</h5>
+                    <p class="text-sm text-text-secondary mb-2">
                       If you have the original client configuration file, use it to connect.
                     </p>
                   </div>
 
                   <div class="bg-surface-secondary border border-border rounded-md p-4">
-                    <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 2: Import Private Key</h5>
-                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                    <h5 class="text-sm font-semibold text-text mb-2">Option 2: Import Private Key</h5>
+                    <p class="text-sm text-text-secondary mb-3">
                       If you have the private key, you can import it to enable config downloads.
                     </p>
                     <button
@@ -100,8 +100,8 @@
                   </div>
 
                   <div class="bg-surface-secondary border border-border rounded-md p-4">
-                    <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 3: Create New Peer</h5>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">
+                    <h5 class="text-sm font-semibold text-text mb-2">Option 3: Create New Peer</h5>
+                    <p class="text-sm text-text-secondary">
                       Create a new peer with server-generated keys to enable automatic config downloads.
                     </p>
                   </div>
@@ -109,10 +109,10 @@
 
                 <!-- Import Key Form -->
                 <div v-if="showImportKeyForm" class="bg-surface border border-border rounded-md p-4">
-                  <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Import Private Key</h5>
+                  <h5 class="text-sm font-semibold text-text mb-3">Import Private Key</h5>
                   <div class="space-y-3">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      <label class="block text-sm font-medium text-text mb-1">
                         Private Key (base64, 44 characters)
                       </label>
                       <input
@@ -123,7 +123,7 @@
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      <label class="block text-sm font-medium text-text mb-1">
                         Preshared Key (optional)
                       </label>
                       <input
@@ -161,7 +161,7 @@
               <template v-else-if="configData">
                 <!-- Platform Selection -->
                 <div class="mb-6">
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                  <label class="block text-sm font-medium text-text mb-3">
                     Platform
                   </label>
                   <div class="grid grid-cols-4 gap-2">
@@ -172,7 +172,7 @@
                       :class="[
                         selectedPlatform === platform.value
                           ? 'bg-info-600 text-white border-info-600'
-                          : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600',
+                          : 'bg-surface text-text border-border hover:bg-surface-tertiary',
                         'flex flex-col items-center justify-center p-3 border rounded-lg cursor-pointer transition-all'
                       ]"
                     >
@@ -186,7 +186,7 @@
                 <div class="grid grid-cols-2 gap-4 mb-6">
                   <!-- Config Preview -->
                   <div>
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">
+                    <h4 class="text-sm font-medium text-text mb-2">
                       Configuration Preview
                     </h4>
                     <div class="bg-gray-900 rounded-lg p-4 font-mono text-xs text-success-400 h-64 overflow-auto">
@@ -196,7 +196,7 @@
 
                   <!-- QR Code for Mobile -->
                   <div v-if="selectedPlatform === 'android' || selectedPlatform === 'ios'">
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">
+                    <h4 class="text-sm font-medium text-text mb-2">
                       QR Code (Mobile Import)
                     </h4>
                     <div class="bg-surface rounded-lg p-4 flex items-center justify-center h-64">
@@ -206,10 +206,10 @@
 
                   <!-- Platform Instructions for Desktop -->
                   <div v-else>
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">
+                    <h4 class="text-sm font-medium text-text mb-2">
                       Setup Instructions
                     </h4>
-                    <div class="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 h-64 overflow-auto">
+                    <div class="bg-surface-secondary rounded-lg p-4 h-64 overflow-auto">
                       <div class="prose prose-sm dark:prose-invert max-w-none">
                         <div class="text-xs space-y-2" v-html="platformInstructions"></div>
                       </div>
@@ -218,7 +218,7 @@
                 </div>
 
                 <!-- Actions -->
-                <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-border">
                   <button
                     @click="$emit('close')"
                     type="button"
@@ -292,14 +292,14 @@
                   <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
                 </div>
                 <div class="flex-1">
-                  <DialogTitle as="h3" class="text-lg font-medium leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-medium leading-6 text-text">
                     Delete Imported Keys
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Are you sure you want to delete the imported private and preshared keys? This action cannot be undone.
                     </p>
-                    <p class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <p class="mt-2 text-sm font-medium text-text">
                       You will need to re-import the keys or create a new peer to download configurations again.
                     </p>
                   </div>

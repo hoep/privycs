@@ -540,6 +540,26 @@ export async function deleteOpenVPNCA(id) {
 }
 
 /**
+ * Rename OpenVPN CA (database-only operation)
+ * @param {string} id - CA ID
+ * @param {string} newName - New name for the CA
+ * @returns {Promise<Object>} Rename result
+ */
+export async function renameOpenVPNCA(id, newName) {
+  if (!id) {
+    throw new Error('CA ID is required')
+  }
+  if (!newName || newName.trim() === '') {
+    throw new Error('New name is required')
+  }
+
+  return await apiRequest(`${API_BASE}/cas/${id}/rename`, {
+    method: 'PATCH',
+    data: { name: newName.trim() }
+  })
+}
+
+/**
  * Get Certificate Revocation List (CRL) for CA
  * @param {string} id - CA ID
  * @param {string} [format='pem'] - Format: pem or json

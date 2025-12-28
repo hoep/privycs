@@ -10,17 +10,17 @@
                 <UsersIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   VPN Peers
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage WireGuard peer connections and configurations
                 </p>
               </div>
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+            <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
@@ -50,7 +50,7 @@
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
-                        <BoltIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" aria-hidden="true" />
+                        <BoltIcon class="mr-3 h-5 w-5 text-text-secondary group-hover:text-text-secondary" aria-hidden="true" />
                         Add Simple
                       </button>
                     </MenuItem>
@@ -62,7 +62,7 @@
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
-                        <PlusIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" aria-hidden="true" />
+                        <PlusIcon class="mr-3 h-5 w-5 text-text-secondary group-hover:text-text-secondary" aria-hidden="true" />
                         Add Manually
                       </button>
                     </MenuItem>
@@ -74,7 +74,7 @@
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
-                        <DocumentDuplicateIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" aria-hidden="true" />
+                        <DocumentDuplicateIcon class="mr-3 h-5 w-5 text-text-secondary group-hover:text-text-secondary" aria-hidden="true" />
                         Add from Template
                       </button>
                     </MenuItem>
@@ -96,19 +96,19 @@
             :class="[
               activeTab === 'clients'
                 ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
             Standard Clients
-            <span class="ml-2 rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300">{{ clientPeersCount }}</span>
+            <span class="ml-2 rounded-full bg-surface-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary">{{ clientPeersCount }}</span>
           </button>
           <button
             @click="activeTab = 'exitpoints'"
             :class="[
               activeTab === 'exitpoints'
                 ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
@@ -120,7 +120,7 @@
             :class="[
               activeTab === 'geo'
                 ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
@@ -131,7 +131,7 @@
             :class="[
               activeTab === 'templates'
                 ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
@@ -149,15 +149,15 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center gap-2">
                   Total Peers
                   <span v-if="stats.isFiltered" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
                     Filtered
                   </span>
                 </p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                   {{ stats.total }}
-                  <span v-if="stats.isFiltered" class="text-lg text-gray-400 dark:text-gray-500">/ {{ stats.unfilteredTotal }}</span>
+                  <span v-if="stats.isFiltered" class="text-lg text-text-tertiary">/ {{ stats.unfilteredTotal }}</span>
                 </p>
               </div>
               <div class="flex-shrink-0 ml-4">
@@ -166,7 +166,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ stats.isFiltered ? 'Matching filter criteria' : 'All configured peers' }}</p>
+            <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'Matching filter criteria' : 'All configured peers' }}</p>
           </div>
           <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-info-500 to-info-600']"></div>
         </div>
@@ -176,8 +176,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected Peers</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.connected }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected Peers</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -185,7 +185,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ stats.isFiltered ? 'In filtered results' : 'Active connections' }}</p>
+            <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'In filtered results' : 'Active connections' }}</p>
           </div>
           <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-success-500 to-success-600']"></div>
         </div>
@@ -195,8 +195,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Disconnected Peers</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.disconnected }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected Peers</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.disconnected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
@@ -204,7 +204,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ stats.isFiltered ? 'In filtered results' : 'Offline peers' }}</p>
+            <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'In filtered results' : 'Offline peers' }}</p>
           </div>
           <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-error-500 to-error-600']"></div>
         </div>
@@ -214,8 +214,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.activeInterfaces }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Interfaces</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.activeInterfaces }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -223,7 +223,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Running interfaces</p>
+            <p class="text-xs text-text-secondary truncate">Running interfaces</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
@@ -283,13 +283,13 @@
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.interface = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       All Interfaces
                     </button>
                   </MenuItem>
                   <MenuItem v-for="iface in availableInterfaces" :key="iface" v-slot="{ active }">
                     <button @click="filters.interface = iface" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       {{ iface }}
                     </button>
                   </MenuItem>
@@ -309,19 +309,19 @@
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       All Status
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'connected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       Connected
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'disconnected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <XCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       Disconnected
                     </button>
                   </MenuItem>
@@ -347,7 +347,7 @@
         <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
             <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading peers...</p>
+            <p class="mt-2 text-sm text-text-secondary">Loading peers...</p>
           </div>
         </div>
       </div>
@@ -374,25 +374,25 @@
           <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Peers</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ sortedPeers.length }} peer(s) total</p>
+                <h3 class="text-lg font-semibold text-text">VPN Peers</h3>
+                <p class="mt-1 text-sm text-text-secondary">{{ sortedPeers.length }} peer(s) total</p>
               </div>
               <!-- Pagination Controls -->
               <div v-if="peersTotalPages > 1" class="flex items-center space-x-2">
                 <button
                   @click="peersPage = Math.max(1, peersPage - 1)"
                   :disabled="peersPage === 1"
-                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronLeftIcon class="h-5 w-5" />
                 </button>
-                <span class="text-sm text-gray-600 dark:text-gray-400">
+                <span class="text-sm text-text-secondary">
                   Page {{ peersPage }} of {{ peersTotalPages }}
                 </span>
                 <button
                   @click="peersPage = Math.min(peersTotalPages, peersPage + 1)"
                   :disabled="peersPage === peersTotalPages"
-                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronRightIcon class="h-5 w-5" />
                 </button>
@@ -408,49 +408,49 @@
                   <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
                     <input
                       type="checkbox"
-                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
                       :checked="selectedPeers.length === paginatedPeers.length && paginatedPeers.length > 0"
                       :indeterminate="selectedPeers.length > 0 && selectedPeers.length < paginatedPeers.length"
                       @change="selectedPeers.length === paginatedPeers.length ? clearSelection() : selectAllPeers()"
                     />
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('peer_name')" class="group inline-flex">
                       Peer Name
-                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                         <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-5 w-5" />
                         <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-5 w-5" />
                         <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('interface_name')" class="group inline-flex">
                       Interface
-                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                         <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
                         <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
                         <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Allowed IPs
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Endpoint
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('is_connected')" class="group inline-flex">
                       Status
-                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                         <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
                         <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
                         <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
@@ -461,7 +461,7 @@
                   <td class="relative px-7 sm:w-12 sm:px-6">
                     <input
                       type="checkbox"
-                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
                       :checked="isPeerSelected(peer)"
                       @change="togglePeerSelection(peer)"
                     />
@@ -469,22 +469,22 @@
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-3">
                       <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
-                      <div class="text-sm font-medium text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                      <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
                     </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm text-gray-900 dark:text-white">{{ peer.interface_name }}</div>
+                    <div class="text-sm text-text">{{ peer.interface_name }}</div>
                   </td>
                   <td class="px-6 py-4">
                     <div v-if="peer.allowed_ips && peer.allowed_ips.length > 0" class="flex flex-col gap-0.5">
-                      <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-sm text-gray-900 dark:text-white font-mono">{{ ip }}</div>
+                      <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-sm text-text font-mono">{{ ip }}</div>
                     </div>
-                    <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
+                    <div v-else class="text-sm text-text-secondary">N/A</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div
                       v-if="peer.endpoint"
-                      class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                      class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-surface-tertiary"
                       @mouseenter="showTooltip($event, peer.endpoint)"
                       @mouseleave="hideTooltip"
                     >
@@ -494,9 +494,9 @@
                         :show-tooltip="false"
                         size="lg"
                       />
-                      <code class="text-sm font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
+                      <code class="text-sm font-mono text-text">{{ peer.endpoint }}</code>
                     </div>
-                    <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
+                    <div v-else class="text-sm text-text-secondary">N/A</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center gap-2">
@@ -546,7 +546,7 @@
 
           <!-- Bottom Pagination Info -->
           <div class="px-6 py-4 border-t border-border">
-            <div class="text-sm text-gray-500 dark:text-gray-400">
+            <div class="text-sm text-text-secondary">
               Showing {{ ((peersPage - 1) * peersPerPage) + 1 }} to {{ Math.min(peersPage * peersPerPage, sortedPeers.length) }} of {{ sortedPeers.length }} peer(s)
             </div>
           </div>
@@ -568,19 +568,19 @@
               </div>
 
               <!-- Peer Name -->
-              <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</h3>
+              <h3 class="mt-6 text-sm font-semibold text-text">{{ peer.peer_name || 'Unnamed Peer' }}</h3>
 
               <dl class="mt-1 flex grow flex-col justify-between">
                 <!-- Interface -->
                 <dt class="sr-only">Interface</dt>
-                <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
                   <GlobeAltIcon class="h-3 w-3" />
                   <span>{{ peer.interface_name }}</span>
                 </dd>
 
                 <!-- Public Key -->
                 <dt class="sr-only">Public Key</dt>
-                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 font-mono">
+                <dd class="mt-3 text-xs text-text-secondary font-mono">
                   {{ truncateKey(peer.public_key) }}
                 </dd>
 
@@ -595,17 +595,17 @@
                 </dd>
 
                 <!-- Allowed IPs -->
-                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+                <dd class="mt-3 text-xs text-text-secondary space-y-1">
                   <div class="flex items-center justify-center space-x-1 font-mono">
                     <span>{{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}</span>
                   </div>
                 </dd>
 
                 <!-- Endpoint -->
-                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                <dd class="mt-3 text-xs text-text-secondary">
                   <div
                     v-if="peer.endpoint"
-                    class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                    class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
                     @mouseenter="showTooltip($event, peer.endpoint)"
                     @mouseleave="hideTooltip"
                   >
@@ -617,7 +617,7 @@
                     />
                     <code class="font-mono">{{ peer.endpoint }}</code>
                   </div>
-                  <div v-else class="text-gray-500 dark:text-gray-400">No endpoint</div>
+                  <div v-else class="text-text-secondary">No endpoint</div>
                 </dd>
               </dl>
             </div>
@@ -692,15 +692,15 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center gap-2">
                     Total Exit Points
                     <span v-if="exitPointStats.isFiltered" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
                       Filtered
                     </span>
                   </p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                     {{ exitPointStats.total }}
-                    <span v-if="exitPointStats.isFiltered" class="text-lg text-gray-400 dark:text-gray-500">/ {{ exitPointStats.unfilteredTotal }}</span>
+                    <span v-if="exitPointStats.isFiltered" class="text-lg text-text-tertiary">/ {{ exitPointStats.unfilteredTotal }}</span>
                   </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
@@ -709,7 +709,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ exitPointStats.isFiltered ? 'Matching filter criteria' : 'VPN exit point peers' }}</p>
+              <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'Matching filter criteria' : 'VPN exit point peers' }}</p>
             </div>
             <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-info-500 to-info-600']"></div>
           </div>
@@ -719,9 +719,9 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected / Healthy</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
-                    {{ exitPointStats.connected }}<span class="text-2xl text-gray-400 dark:text-gray-500 mx-1">/</span><span class="text-3xl text-success-600 dark:text-success-400">{{ exitPointStats.healthy }}</span>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected / Healthy</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
+                    {{ exitPointStats.connected }}<span class="text-2xl text-text-tertiary mx-1">/</span><span class="text-3xl text-success-600 dark:text-success-400">{{ exitPointStats.healthy }}</span>
                   </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
@@ -730,7 +730,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Active and healthy exit points' }}</p>
+              <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Active and healthy exit points' }}</p>
             </div>
             <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-success-500 to-success-600']"></div>
           </div>
@@ -740,8 +740,8 @@
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Countries</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Countries</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -749,7 +749,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Geographic coverage' }}</p>
+              <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Geographic coverage' }}</p>
             </div>
             <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-secondary-500 to-secondary-600']"></div>
           </div>
@@ -818,14 +818,14 @@
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="exitPointsFilters.interface = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="exitPointsFilters.interface = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       All Interfaces
                     </button>
                   </MenuItem>
                   <MenuItem v-for="iface in availableExitPointInterfaces" :key="iface" v-slot="{ active }">
-                    <button @click="exitPointsFilters.interface = iface" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="exitPointsFilters.interface = iface" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       {{ iface }}
                     </button>
                   </MenuItem>
@@ -844,20 +844,20 @@
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="exitPointsFilters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="exitPointsFilters.status = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       All Status
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="exitPointsFilters.status = 'connected'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="exitPointsFilters.status = 'connected'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       Connected
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="exitPointsFilters.status = 'disconnected'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <XCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="exitPointsFilters.status = 'disconnected'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                       Disconnected
                     </button>
                   </MenuItem>
@@ -885,25 +885,25 @@
             <div class="p-6 border-b border-border">
               <div class="flex items-center justify-between">
                 <div>
-                  <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Exit Points</h3>
-                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ sortedExitPoints.length }} exit point(s) total</p>
+                  <h3 class="text-lg font-semibold text-text">VPN Exit Points</h3>
+                  <p class="mt-1 text-sm text-text-secondary">{{ sortedExitPoints.length }} exit point(s) total</p>
                 </div>
                 <!-- Pagination Controls -->
                 <div v-if="exitPointsTotalPages > 1" class="flex items-center space-x-2">
                   <button
                     @click="exitPointsPage = Math.max(1, exitPointsPage - 1)"
                     :disabled="exitPointsPage === 1"
-                    class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <ChevronLeftIcon class="h-5 w-5" />
                   </button>
-                  <span class="text-sm text-gray-600 dark:text-gray-400">
+                  <span class="text-sm text-text-secondary">
                     Page {{ exitPointsPage }} of {{ exitPointsTotalPages }}
                   </span>
                   <button
                     @click="exitPointsPage = Math.min(exitPointsTotalPages, exitPointsPage + 1)"
                     :disabled="exitPointsPage === exitPointsTotalPages"
-                    class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <ChevronRightIcon class="h-5 w-5" />
                   </button>
@@ -912,87 +912,87 @@
             </div>
 
             <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-900/50">
+              <table class="min-w-full divide-y divide-border">
+                <thead class="bg-surface-secondary">
                   <tr>
                     <!-- Checkbox Column -->
                     <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
                       <input
                         type="checkbox"
-                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
                         :checked="selectedExitPoints.length === paginatedExitPoints.length && paginatedExitPoints.length > 0"
                         :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < paginatedExitPoints.length"
                         @change="selectedExitPoints.length === paginatedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
                       />
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortExitPointsBy('peer_name')" class="group inline-flex">
                         Peer Name
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="exitPointSortColumn === 'peer_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
                           <ChevronUpIcon v-else-if="exitPointSortColumn === 'peer_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortExitPointsBy('interface_name')" class="group inline-flex">
                         Interface
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
                           <ChevronUpIcon v-else-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       Allowed IPs
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       Endpoint
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortExitPointsBy('is_connected')" class="group inline-flex">
                         Status
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="exitPointSortColumn === 'is_connected' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
                           <ChevronUpIcon v-else-if="exitPointSortColumn === 'is_connected' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-2 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th class="px-2 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortExitPointsBy('health_status')" class="group inline-flex justify-center w-full">
                         Health
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
                           <ChevronUpIcon v-else-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortExitPointsBy('latency_ms')" class="group inline-flex">
                         Latency
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
                           <ChevronUpIcon v-else-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
-                  <tr v-for="peer in paginatedExitPoints" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <tbody class="bg-surface divide-y divide-border">
+                  <tr v-for="peer in paginatedExitPoints" :key="peer.id" class="hover:bg-surface-hover transition-colors">
                     <!-- Checkbox Cell -->
                     <td class="relative px-7 sm:w-12 sm:px-6">
                       <input
                         type="checkbox"
-                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
                         :checked="isExitPointSelected(peer)"
                         @change="toggleExitPointSelection(peer)"
                       />
@@ -1000,22 +1000,22 @@
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center space-x-3">
                         <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
-                        <div class="text-sm font-medium text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                        <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
                       </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="text-sm text-gray-900 dark:text-white">{{ peer.interface_name }}</div>
+                      <div class="text-sm text-text">{{ peer.interface_name }}</div>
                     </td>
                     <td class="px-4 py-4">
                       <div v-if="peer.allowed_ips && peer.allowed_ips.length > 0" class="flex flex-col gap-0.5">
-                        <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-xs text-gray-900 dark:text-white font-mono">{{ ip }}</div>
+                        <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-xs text-text font-mono">{{ ip }}</div>
                       </div>
-                      <div v-else class="text-xs text-gray-500 dark:text-gray-400">N/A</div>
+                      <div v-else class="text-xs text-text-secondary">N/A</div>
                     </td>
                     <td class="px-4 py-4 whitespace-nowrap">
                       <div
                         v-if="peer.endpoint"
-                        class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                        class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-tertiary"
                         @mouseenter="showTooltip($event, peer.endpoint)"
                         @mouseleave="hideTooltip"
                       >
@@ -1025,9 +1025,9 @@
                           :show-tooltip="false"
                           size="md"
                         />
-                        <code class="text-xs font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
+                        <code class="text-xs font-mono text-text">{{ peer.endpoint }}</code>
                       </div>
-                      <div v-else class="text-xs text-gray-500 dark:text-gray-400">N/A</div>
+                      <div v-else class="text-xs text-text-secondary">N/A</div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center gap-2">
@@ -1049,7 +1049,7 @@
                       <span v-if="peer.is_connected && peer.health_status === 'healthy' && peer.latency_ms && peer.latency_ms > 0" :class="getLatencyClass(peer.latency_ms)" class="text-sm">
                         {{ peer.latency_ms.toFixed(0) }} ms
                       </span>
-                      <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+                      <span v-else class="text-sm text-text-tertiary">-</span>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
                       <button
@@ -1081,17 +1081,17 @@
             <button
               @click="exitPointsPage = Math.max(1, exitPointsPage - 1)"
               :disabled="exitPointsPage === 1"
-              class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ChevronLeftIcon class="h-5 w-5" />
             </button>
-            <span class="text-sm text-gray-600 dark:text-gray-400">
+            <span class="text-sm text-text-secondary">
               Page {{ exitPointsPage }} of {{ exitPointsTotalPages }}
             </span>
             <button
               @click="exitPointsPage = Math.min(exitPointsTotalPages, exitPointsPage + 1)"
               :disabled="exitPointsPage === exitPointsTotalPages"
-              class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ChevronRightIcon class="h-5 w-5" />
             </button>
@@ -1109,12 +1109,12 @@
                 </div>
 
                 <!-- Peer Name -->
-                <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</h3>
+                <h3 class="mt-6 text-sm font-semibold text-text">{{ peer.peer_name || 'Unnamed Peer' }}</h3>
 
                 <dl class="mt-1 flex grow flex-col justify-between">
                   <!-- Interface -->
                   <dt class="sr-only">Interface</dt>
-                  <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                  <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
                     <GlobeAltIcon class="h-3 w-3" />
                     <span>{{ peer.interface_name }}</span>
                   </dd>
@@ -1127,12 +1127,12 @@
                       :show-tooltip="true"
                       size="md"
                     />
-                    <span class="text-xs text-gray-600 dark:text-gray-400">{{ peer.provider_country_code }}</span>
+                    <span class="text-xs text-text-secondary">{{ peer.provider_country_code }}</span>
                   </dd>
 
                   <!-- Public Key -->
                   <dt class="sr-only">Public Key</dt>
-                  <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 font-mono">
+                  <dd class="mt-3 text-xs text-text-secondary font-mono">
                     {{ truncateKey(peer.public_key) }}
                   </dd>
 
@@ -1151,17 +1151,17 @@
                   </dd>
 
                   <!-- Allowed IPs -->
-                  <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+                  <dd class="mt-3 text-xs text-text-secondary space-y-1">
                     <div class="flex items-center justify-center space-x-1 font-mono">
                       <span>{{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}</span>
                     </div>
                   </dd>
 
                   <!-- Endpoint -->
-                  <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                  <dd class="mt-3 text-xs text-text-secondary">
                     <div
                       v-if="peer.endpoint"
-                      class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                      class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-surface-tertiary"
                       @mouseenter="showTooltip($event, peer.endpoint)"
                       @mouseleave="hideTooltip"
                     >
@@ -1173,7 +1173,7 @@
                       />
                       <code class="font-mono">{{ peer.endpoint }}</code>
                     </div>
-                    <div v-else class="text-gray-500 dark:text-gray-400">No endpoint</div>
+                    <div v-else class="text-text-secondary">No endpoint</div>
                   </dd>
                 </dl>
               </div>
@@ -1243,29 +1243,29 @@
                 <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-surface border border-border shadow-lg">
+                <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
-                      <button @click="historyFilters.eventType = ''; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <button @click="historyFilters.eventType = ''; loadEndpointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <ClockIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                         All Events
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
-                      <button @click="historyFilters.eventType = 'health_change'; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <HeartIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <button @click="historyFilters.eventType = 'health_change'; loadEndpointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <HeartIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                         Health Changes
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
-                      <button @click="historyFilters.eventType = 'client_assignment'; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <UserGroupIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <button @click="historyFilters.eventType = 'client_assignment'; loadEndpointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <UserGroupIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                         Client Assignments
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
-                      <button @click="historyFilters.eventType = 'client_reroute'; loadEndpointHistory()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <ArrowPathRoundedSquareIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <button @click="historyFilters.eventType = 'client_reroute'; loadEndpointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <ArrowPathRoundedSquareIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                         Client Reroutes
                       </button>
                     </MenuItem>
@@ -1275,7 +1275,7 @@
             </Menu>
 
             <!-- Time Range Filter - Button Group -->
-            <div class="flex rounded-lg bg-gray-100 dark:bg-gray-700 p-1">
+            <div class="flex rounded-lg bg-surface-tertiary p-1">
               <button
                 v-for="range in historyTimeRanges"
                 :key="range.value"
@@ -1283,8 +1283,8 @@
                 :class="[
                   'px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
                   historyFilters.hours === range.value
-                    ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
-                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                    ? 'bg-surface text-text shadow-sm'
+                    : 'text-text-secondary hover:text-text'
                 ]"
               >
                 {{ range.label }}
@@ -1298,7 +1298,7 @@
             <button
               @click="loadEndpointHistory()"
               :disabled="historyLoading"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': historyLoading }" />
               Refresh
@@ -1308,7 +1308,7 @@
             <button
               @click="exportHistoryToCSV"
               :disabled="historyData.length === 0"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ArrowDownTrayIcon class="h-4 w-4" />
               Export CSV
@@ -1329,9 +1329,9 @@
                   <HeartIcon class="h-8 w-8 text-success-500 group-hover:scale-110 transition-transform" />
                 </div>
                 <div class="ml-4">
-                  <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Health Changes</p>
-                  <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.healthChanges }}</p>
-                  <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Click to filter</p>
+                  <p class="text-sm font-medium text-text-secondary">Health Changes</p>
+                  <p class="text-2xl font-semibold text-text">{{ historyStats.healthChanges }}</p>
+                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
                 </div>
               </div>
             </button>
@@ -1348,9 +1348,9 @@
                   <ArrowPathRoundedSquareIcon class="h-8 w-8 text-info-500 group-hover:scale-110 transition-transform" />
                 </div>
                 <div class="ml-4">
-                  <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Client Reroutes</p>
-                  <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.reroutes }}</p>
-                  <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Click to filter</p>
+                  <p class="text-sm font-medium text-text-secondary">Client Reroutes</p>
+                  <p class="text-2xl font-semibold text-text">{{ historyStats.reroutes }}</p>
+                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
                 </div>
               </div>
             </button>
@@ -1367,9 +1367,9 @@
                   <UserGroupIcon class="h-8 w-8 text-secondary-500 group-hover:scale-110 transition-transform" />
                 </div>
                 <div class="ml-4">
-                  <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Initial Assignments</p>
-                  <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ historyStats.assignments }}</p>
-                  <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Click to filter</p>
+                  <p class="text-sm font-medium text-text-secondary">Initial Assignments</p>
+                  <p class="text-2xl font-semibold text-text">{{ historyStats.assignments }}</p>
+                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
                 </div>
               </div>
             </button>
@@ -1378,7 +1378,7 @@
           <!-- Loading State -->
           <div v-if="historyLoading" class="card p-12 text-center">
             <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading history...</p>
+            <p class="mt-2 text-sm text-text-secondary">Loading history...</p>
           </div>
 
           <!-- Error State -->
@@ -1398,60 +1398,60 @@
             <div class="p-6 border-b border-border">
               <div class="flex items-center justify-between">
                 <div>
-                  <h3 class="text-lg font-semibold text-gray-900 dark:text-white">History Entries</h3>
-                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ historyTotalCount }} total entries</p>
+                  <h3 class="text-lg font-semibold text-text">History Entries</h3>
+                  <p class="mt-1 text-sm text-text-secondary">{{ historyTotalCount }} total entries</p>
                 </div>
               </div>
             </div>
 
             <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-900/50">
+              <table class="min-w-full divide-y divide-border">
+                <thead class="bg-surface-secondary">
                   <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('created_at')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortHistoryBy('created_at')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
                         Timestamp
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
                           <ChevronDownIcon v-if="historySortColumn === 'created_at' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpIcon v-else-if="historySortColumn === 'created_at' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('event_type')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortHistoryBy('event_type')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
                         Event Type
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
                           <ChevronDownIcon v-if="historySortColumn === 'event_type' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpIcon v-else-if="historySortColumn === 'event_type' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('exit_country')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortHistoryBy('exit_country')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
                         Summary
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
                           <ChevronDownIcon v-if="historySortColumn === 'exit_country' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpIcon v-else-if="historySortColumn === 'exit_country' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('trigger_reason')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortHistoryBy('trigger_reason')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
                         Trigger
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
                           <ChevronDownIcon v-if="historySortColumn === 'trigger_reason' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpIcon v-else-if="historySortColumn === 'trigger_reason' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </span>
                       </button>
                     </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      <button @click="sortHistoryBy('latency_ms')" class="group inline-flex items-center cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortHistoryBy('latency_ms')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
                         Latency
-                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
                           <ChevronDownIcon v-if="historySortColumn === 'latency_ms' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpIcon v-else-if="historySortColumn === 'latency_ms' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -1460,16 +1460,16 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody class="bg-surface divide-y divide-gray-200 dark:divide-gray-700">
+                <tbody class="bg-surface divide-y divide-border">
                   <tr
                     v-for="entry in sortedHistoryData"
                     :key="entry.id"
-                    class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                    class="hover:bg-surface-hover transition-colors"
                   >
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex flex-col">
-                        <span class="text-sm font-medium text-gray-900 dark:text-white">{{ formatHistoryDate(entry.created_at) }}</span>
-                        <span class="text-sm text-gray-500 dark:text-gray-400">{{ formatHistoryTime(entry.created_at) }}</span>
+                        <span class="text-sm font-medium text-text">{{ formatHistoryDate(entry.created_at) }}</span>
+                        <span class="text-sm text-text-secondary">{{ formatHistoryTime(entry.created_at) }}</span>
                       </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
@@ -1481,8 +1481,8 @@
                       <div class="flex items-center space-x-2">
                         <FlagIcon v-if="entry.exit_country" :country-code="entry.exit_country" size="lg" :show-tooltip="true" />
                         <div class="flex flex-col">
-                          <span class="text-sm font-medium text-gray-900 dark:text-white">{{ entry.event_summary }}</span>
-                          <span v-if="entry.exit_endpoint" class="text-sm text-gray-500 dark:text-gray-400">{{ entry.exit_endpoint }}</span>
+                          <span class="text-sm font-medium text-text">{{ entry.event_summary }}</span>
+                          <span v-if="entry.exit_endpoint" class="text-sm text-text-secondary">{{ entry.exit_endpoint }}</span>
                         </div>
                       </div>
                     </td>
@@ -1496,7 +1496,7 @@
                         <span :class="getLatencyClass(entry.latency_ms)" class="text-sm font-mono">
                           {{ entry.latency_ms.toFixed(1) }} ms
                         </span>
-                        <div class="w-16 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                        <div class="w-16 h-1.5 bg-surface-tertiary rounded-full overflow-hidden">
                           <div
                             :class="getLatencyBarClass(entry.latency_ms)"
                             class="h-full rounded-full transition-all"
@@ -1504,7 +1504,7 @@
                           ></div>
                         </div>
                       </div>
-                      <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+                      <span v-else class="text-sm text-text-tertiary">-</span>
                     </td>
                   </tr>
                 </tbody>
@@ -1513,14 +1513,14 @@
 
             <!-- Pagination -->
             <div class="px-6 py-4 border-t border-border flex items-center justify-between">
-              <div class="text-sm text-gray-500 dark:text-gray-400">
+              <div class="text-sm text-text-secondary">
                 Showing {{ ((historyCurrentPage - 1) * historyPageSize) + 1 }} to {{ Math.min(historyCurrentPage * historyPageSize, historyTotalCount) }} of {{ historyTotalCount }} entries
               </div>
               <div class="flex items-center gap-2">
                 <button
                   @click="historyPreviousPage"
                   :disabled="historyCurrentPage === 1"
-                  class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronLeftIcon class="h-4 w-4" />
                   Previous
@@ -1528,7 +1528,7 @@
                 <button
                   @click="historyNextPage"
                   :disabled="historyCurrentPage * historyPageSize >= historyTotalCount"
-                  class="inline-flex items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Next
                   <ChevronRightIcon class="h-4 w-4" />
@@ -1540,8 +1540,8 @@
           <!-- Empty State -->
           <div v-else class="card p-12 text-center">
             <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
-            <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No history entries</h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <h3 class="mt-2 text-sm font-semibold text-text">No history entries</h3>
+            <p class="mt-1 text-sm text-text-secondary">
               Exit point health changes and client routing will appear here once overlay routing is active.
             </p>
           </div>
@@ -1871,7 +1871,7 @@
                       </SwitchLabel>
                       <Switch
                         v-model="formData.overlay_autostart"
-                        :class="formData.overlay_autostart ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'"
+                        :class="formData.overlay_autostart ? 'bg-primary-600' : 'bg-surface-tertiary'"
                         class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2"
                       >
                         <span
@@ -2327,7 +2327,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-gray-900 dark:bg-opacity-80 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -2347,13 +2347,13 @@
                   <ExclamationCircleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:mt-5">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
                     Delete Peer
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Are you sure you want to delete peer
-                      <span class="font-semibold text-gray-900 dark:text-white">
+                      <span class="font-semibold text-text">
                         {{ peerToDelete?.peer_name || peerToDelete?.public_key?.substring(0, 12) }}
                       </span>?
                       This action cannot be undone. The peer will be removed from the WireGuard interface and will no longer be able to connect.
@@ -2390,7 +2390,7 @@
                   type="button"
                   @click="cancelDelete"
                   :disabled="deleting"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-1 sm:mt-0"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-1 sm:mt-0"
                 >
                   Cancel
                 </button>
@@ -3226,10 +3226,10 @@ const getHealthStatusIcon = (healthStatus?: string) => {
 }
 
 const getHealthStatusClass = (healthStatus?: string) => {
-  if (!healthStatus || healthStatus === 'unknown') return 'text-gray-400 dark:text-gray-500'
+  if (!healthStatus || healthStatus === 'unknown') return 'text-text-tertiary'
   if (healthStatus === 'healthy') return 'text-success-500 dark:text-success-400'
   if (healthStatus === 'unhealthy') return 'text-error-500 dark:text-error-400'
-  return 'text-gray-400 dark:text-gray-500'
+  return 'text-text-tertiary'
 }
 
 const getHealthStatusTooltip = (healthStatus?: string) => {
@@ -3475,7 +3475,7 @@ const getEventBadgeClass = (eventType: string) => {
     'client_assignment': 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10',
     'client_reroute': 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10'
   }
-  return classes[eventType] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
+  return classes[eventType] || 'text-text-secondary bg-surface-tertiary ring-border'
 }
 
 const getTriggerBadgeClass = (trigger: string | undefined) => {
@@ -3486,7 +3486,7 @@ const getTriggerBadgeClass = (trigger: string | undefined) => {
     'round_robin_rotation': 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10',
     'manual': 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10'
   }
-  return classes[trigger || ''] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
+  return classes[trigger || ''] || 'text-text-secondary bg-surface-tertiary ring-border'
 }
 
 const exportHistoryToCSV = () => {

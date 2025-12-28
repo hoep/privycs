@@ -27,7 +27,7 @@
             <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 border border-border">
               <div>
                 <div class="flex items-center justify-between mb-4">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                     Add Exit to {{ provider.name }}
                   </DialogTitle>
                   <button
@@ -41,7 +41,7 @@
                 <form @submit.prevent="handleSubmit" class="space-y-4">
                   <!-- Exit Name -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Exit Name
                     </label>
                     <input
@@ -56,7 +56,7 @@
                   <!-- Remote Host & Port -->
                   <div class="grid grid-cols-2 gap-4">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         Remote Host
                       </label>
                       <input
@@ -68,7 +68,7 @@
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         Remote Port
                       </label>
                       <input
@@ -85,7 +85,7 @@
 
                   <!-- Protocol -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Protocol
                     </label>
                     <select
@@ -100,7 +100,7 @@
                   <!-- Location -->
                   <div class="grid grid-cols-3 gap-4">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         Country Code
                       </label>
                       <input
@@ -113,7 +113,7 @@
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         City (optional)
                       </label>
                       <input
@@ -124,7 +124,7 @@
                       />
                     </div>
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      <label class="block text-sm font-medium text-text">
                         Region (optional)
                       </label>
                       <input
@@ -138,7 +138,7 @@
 
                   <!-- Extra Config -->
                   <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-medium text-text">
                       Extra Configuration (optional)
                     </label>
                     <textarea

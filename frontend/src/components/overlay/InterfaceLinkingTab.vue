@@ -1,8 +1,8 @@
 <template>
   <div>
     <div class="mb-6">
-      <h3 class="text-lg font-medium text-gray-900 dark:text-white">Interface to Provider Linking</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <h3 class="text-lg font-medium text-text">Interface to Provider Linking</h3>
+      <p class="mt-1 text-sm text-text-secondary">
         Link server interfaces to overlay providers for traffic routing.
       </p>
     </div>
@@ -15,8 +15,8 @@
     <!-- Empty State -->
     <div v-else-if="interfaces.length === 0" class="text-center py-12 card">
       <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No interfaces</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Create an interface with overlay_clients role to get started.</p>
+      <h3 class="mt-2 text-sm font-semibold text-text">No interfaces</h3>
+      <p class="mt-1 text-sm text-text-secondary">Create an interface with overlay_clients role to get started.</p>
     </div>
 
     <!-- Interface List -->
@@ -32,8 +32,8 @@
               <ServerIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
             </div>
             <div>
-              <h4 class="font-medium text-gray-900 dark:text-white">{{ iface.interface_name }}</h4>
-              <p class="text-sm text-gray-500 dark:text-gray-400">
+              <h4 class="font-medium text-text">{{ iface.interface_name }}</h4>
+              <p class="text-sm text-text-secondary">
                 {{ iface.agent_id }} - {{ iface.interface_role }}
               </p>
             </div>
@@ -51,7 +51,7 @@
                 <XMarkIcon class="h-4 w-4" />
               </button>
             </div>
-            <div v-else class="text-sm text-gray-500 dark:text-gray-400">No provider linked</div>
+            <div v-else class="text-sm text-text-secondary">No provider linked</div>
 
             <!-- Link Button -->
             <button
@@ -67,7 +67,7 @@
         <!-- Routing Policy -->
         <div class="mt-4 pt-4 border-t border-border">
           <div class="flex items-center gap-4">
-            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Routing Policy:</label>
+            <label class="text-sm font-medium text-text">Routing Policy:</label>
             <select
               v-model="iface.routing_policy"
               @change="updateRoutingPolicy(iface)"

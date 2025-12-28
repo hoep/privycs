@@ -27,14 +27,14 @@
                 <InformationCircleIcon v-else class="size-6 text-info-500 dark:text-info-400" aria-hidden="true" />
               </div>
               <div class="ml-3 w-0 flex-1 pt-0.5">
-                <p v-if="toast.title" class="text-sm font-medium text-gray-900 dark:text-white">{{ toast.title }}</p>
-                <p class="text-sm" :class="toast.title ? 'text-gray-600 dark:text-gray-400' : 'font-medium text-gray-900 dark:text-white'">{{ toast.message }}</p>
+                <p v-if="toast.title" class="text-sm font-medium text-text">{{ toast.title }}</p>
+                <p class="text-sm" :class="toast.title ? 'text-text-secondary' : 'font-medium text-text'">{{ toast.message }}</p>
               </div>
               <div class="ml-4 flex shrink-0">
                 <button
                   type="button"
                   @click="removeToast(toast.id)"
-                  class="inline-flex rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white focus:outline-2 focus:outline-offset-2 focus:outline-indigo-500"
+                  class="inline-flex rounded-md text-text-secondary hover:text-gray-700 dark:hover:text-white focus:outline-2 focus:outline-offset-2 focus:outline-indigo-500"
                 >
                   <span class="sr-only">Close</span>
                   <XMarkIcon class="size-5" aria-hidden="true" />

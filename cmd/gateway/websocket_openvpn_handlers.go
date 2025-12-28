@@ -213,13 +213,22 @@ func (g *Gateway) handleOpenVPNClientDisconnect(agent *AgentConnection, msg Gate
 
 // handleOpenVPNClientStats processes client statistics updates
 func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMessage) {
+	// This handler processes client stats from the OpenVPNMetricsCollector
+	// which uses the management interface (like 'wg show' for WireGuard)
+	// to get real-time client status. If a client appears in stats, they're connected.
 	var statsUpdate struct {
 		InterfaceName string `json:"interface_name"`
 		Clients       []struct {
-			ClientName    string `json:"client_name"`
-			BytesReceived int64  `json:"bytes_received"`
-			BytesSent     int64  `json:"bytes_sent"`
+			CommonName     string `json:"common_name"`     // Agent sends common_name
+			RealAddress    string `json:"real_address"`    // e.g., "udp4:1.2.3.4:12345"
+			VirtualAddress string `json:"virtual_address"` // VPN IP assigned to client
+			BytesReceived  int64  `json:"bytes_received"`
+			BytesSent      int64  `json:"bytes_sent"`
+			ConnectedSince int64  `json:"connected_since"` // Unix timestamp from agent
 		} `json:"clients"`
+		NumClients int   `json:"num_clients"`
+		BytesIn    int64 `json:"bytes_in"`
+		BytesOut   int64 `json:"bytes_out"`
 	}
 
 	data, _ := json.Marshal(msg.Data)
@@ -239,16 +248,93 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 	}
 
 	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
+
+	// Track which clients are connected for reconciliation
+	connectedClients := make(map[string]bool)
+
 	for _, clientStat := range statsUpdate.Clients {
-		statusUpdate := &ConnectionStatusUpdate{
-			BytesReceived: clientStat.BytesReceived,
-			BytesSent:     clientStat.BytesSent,
+		connectedClients[clientStat.CommonName] = true
+
+		// Parse real_address to extract IP (format: "udp4:IP:PORT" or "IP:PORT")
+		realAddr := clientStat.RealAddress
+		if idx := strings.LastIndex(realAddr, ":"); idx > 0 {
+			// Try to extract just the IP part
+			addrPart := realAddr
+			if strings.HasPrefix(addrPart, "udp4:") || strings.HasPrefix(addrPart, "tcp4:") {
+				addrPart = addrPart[5:]
+			}
+			if colonIdx := strings.LastIndex(addrPart, ":"); colonIdx > 0 {
+				realAddr = addrPart[:colonIdx]
+			}
 		}
 
-		if err := clientRepo.UpdateConnectionStatusByCommonName(ctx, iface.ID, clientStat.ClientName, statusUpdate); err != nil {
-			log.Printf("ERROR: Failed to update client stats for %s: %v", clientStat.ClientName, err)
+		// If client appears in management status, they're CONNECTED
+		// Convert Unix timestamp to time.Time pointer
+		var connectedSince *time.Time
+		if clientStat.ConnectedSince > 0 {
+			t := time.Unix(clientStat.ConnectedSince, 0)
+			connectedSince = &t
+		}
+
+		statusUpdate := &ConnectionStatusUpdate{
+			IsConnected:    true, // Client in status = connected
+			RealAddress:    realAddr,
+			VirtualAddress: clientStat.VirtualAddress,
+			BytesReceived:  clientStat.BytesReceived,
+			BytesSent:      clientStat.BytesSent,
+			ConnectedSince: connectedSince,
+		}
+
+		if err := clientRepo.UpdateConnectionStatusByCommonName(ctx, iface.ID, clientStat.CommonName, statusUpdate); err != nil {
+			log.Printf("DEBUG: Client stats update for %s: %v (may not exist in DB)", clientStat.CommonName, err)
+		}
+
+		// Write to timeseries table for aggregation
+		_, err := g.dbManager.GetDB().ExecContext(ctx, `
+			INSERT INTO openvpn_traffic_timeseries (
+				time, agent_id, interface_name, common_name,
+				bytes_received, bytes_sent, real_address, virtual_address,
+				is_connected, connected_since
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			ON CONFLICT (time, agent_id, interface_name, common_name) DO UPDATE SET
+				bytes_received = EXCLUDED.bytes_received,
+				bytes_sent = EXCLUDED.bytes_sent,
+				real_address = EXCLUDED.real_address,
+				virtual_address = EXCLUDED.virtual_address,
+				is_connected = EXCLUDED.is_connected
+		`,
+			time.Now().Truncate(time.Minute), // Truncate to minute for aggregation
+			agent.ID,
+			statsUpdate.InterfaceName,
+			clientStat.CommonName,
+			clientStat.BytesReceived,
+			clientStat.BytesSent,
+			realAddr,
+			clientStat.VirtualAddress,
+			true,
+			connectedSince,
+		)
+		if err != nil {
+			log.Printf("WARN: Failed to write OpenVPN traffic timeseries for %s: %v", clientStat.CommonName, err)
 		}
 	}
+
+	// Mark clients NOT in the current stats as disconnected (reconciliation)
+	if err := clientRepo.ReconcileConnectionStatus(ctx, iface.ID, connectedClients); err != nil {
+		log.Printf("WARN: Failed to reconcile OpenVPN client status: %v", err)
+	}
+
+	log.Printf("DEBUG: OpenVPN stats for %s: %d clients connected", statsUpdate.InterfaceName, len(connectedClients))
+}
+
+// OpenVPNClientInfo contains detailed client information from agent status sync
+type OpenVPNClientInfo struct {
+	CommonName     string `json:"common_name"`
+	RealAddress    string `json:"real_address"`
+	VirtualAddress string `json:"virtual_address"`
+	BytesReceived  string `json:"bytes_received"`
+	BytesSent      string `json:"bytes_sent"`
+	ConnectedSince string `json:"connected_since"`
 }
 
 // handleOpenVPNStatusSync processes periodic status sync from agents
@@ -256,8 +342,9 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 // clients as disconnected if they're no longer in the status file.
 func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMessage) {
 	var syncData struct {
-		ConnectedClients []string `json:"connected_clients"`
-		Timestamp        int64    `json:"timestamp"`
+		ConnectedClients []string            `json:"connected_clients"`
+		ClientDetails    []OpenVPNClientInfo `json:"client_details"`
+		Timestamp        int64               `json:"timestamp"`
 	}
 
 	data, _ := json.Marshal(msg.Data)
@@ -277,10 +364,10 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 		connectedSet[clientName] = true
 	}
 
-	// Get all clients currently marked as connected in the database for this agent
-	filters := &OpenVPNClientListFilters{
-		IsConnected: boolPtr(true),
-		Limit:       1000,
+	// Create a map of client details for fast lookup by common name
+	clientDetailsMap := make(map[string]OpenVPNClientInfo)
+	for _, detail := range syncData.ClientDetails {
+		clientDetailsMap[detail.CommonName] = detail
 	}
 
 	// Get all OpenVPN interfaces for this agent
@@ -294,22 +381,25 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 		return
 	}
 
-	// For each interface, check connected clients
 	disconnectedCount := 0
+	connectedCount := 0
+	gracePeriod := 60 * time.Second
+	now := time.Now()
+
 	for _, iface := range interfaces {
-		filters.InterfaceID = &iface.ID
-		clients, _, err := clientRepo.GetAll(ctx, filters)
+		// PART 1: Mark disconnected clients that are no longer in the agent's list
+		connectedFilters := &OpenVPNClientListFilters{
+			IsConnected: boolPtr(true),
+			InterfaceID: &iface.ID,
+			Limit:       1000,
+		}
+		connectedClients, _, err := clientRepo.GetAll(ctx, connectedFilters)
 		if err != nil {
 			log.Printf("ERROR: Failed to get connected clients for interface %d: %v", iface.ID, err)
 			continue
 		}
 
-		// Check each client - if not in connectedSet, mark as disconnected
-		// But apply a grace period for recently connected clients (race condition protection)
-		gracePeriod := 60 * time.Second
-		now := time.Now()
-
-		for _, client := range clients {
+		for _, client := range connectedClients {
 			clientName := client.ClientName
 			if client.CertificateCN != nil && *client.CertificateCN != "" {
 				clientName = *client.CertificateCN
@@ -320,7 +410,7 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 				if client.ConnectedSince != nil {
 					timeSinceConnect := now.Sub(*client.ConnectedSince)
 					if timeSinceConnect < gracePeriod {
-						log.Printf("DEBUG: OpenVPN status sync - skipping %s (connected %v ago, within grace period)",
+						log.Printf("DEBUG: OpenVPN status sync - skipping disconnect %s (connected %v ago, within grace period)",
 							clientName, timeSinceConnect.Round(time.Second))
 						continue
 					}
@@ -340,10 +430,72 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 				}
 			}
 		}
+
+		// PART 2: Mark disconnected clients as connected if they appear in the agent's list
+		disconnectedFilters := &OpenVPNClientListFilters{
+			IsConnected: boolPtr(false),
+			InterfaceID: &iface.ID,
+			Limit:       1000,
+		}
+		disconnectedClients, _, err := clientRepo.GetAll(ctx, disconnectedFilters)
+		if err != nil {
+			log.Printf("ERROR: Failed to get disconnected clients for interface %d: %v", iface.ID, err)
+			continue
+		}
+
+		for _, client := range disconnectedClients {
+			clientName := client.ClientName
+			if client.CertificateCN != nil && *client.CertificateCN != "" {
+				clientName = *client.CertificateCN
+			}
+
+			if connectedSet[clientName] {
+				// Client is connected according to agent - update database with full details
+				connectedSince := now
+				statusUpdate := &ConnectionStatusUpdate{
+					IsConnected:    true,
+					ConnectedSince: &connectedSince,
+				}
+
+				// Get detailed client info if available
+				realAddress := ""
+				virtualAddress := ""
+				if details, ok := clientDetailsMap[clientName]; ok {
+					// Extract IP from real_address (format: udp4:IP:port or tcp4:IP:port or IP:port)
+					realAddress = details.RealAddress
+					// Strip protocol prefix (udp4:, tcp4:, udp6:, tcp6:)
+					if strings.HasPrefix(realAddress, "udp4:") || strings.HasPrefix(realAddress, "tcp4:") {
+						realAddress = realAddress[5:]
+					} else if strings.HasPrefix(realAddress, "udp6:") || strings.HasPrefix(realAddress, "tcp6:") {
+						realAddress = realAddress[5:]
+					}
+					// Strip port suffix
+					if idx := strings.LastIndex(realAddress, ":"); idx > 0 {
+						realAddress = realAddress[:idx]
+					}
+					virtualAddress = details.VirtualAddress
+					statusUpdate.RealAddress = realAddress
+					statusUpdate.VirtualAddress = virtualAddress
+
+					log.Printf("DEBUG: OpenVPN status sync - client %s details: realAddr=%s, virtAddr=%s",
+						clientName, realAddress, virtualAddress)
+				}
+
+				if err := clientRepo.UpdateConnectionStatus(ctx, client.ID, statusUpdate); err != nil {
+					log.Printf("ERROR: Failed to mark client %s as connected: %v", clientName, err)
+				} else {
+					log.Printf("INFO: OpenVPN status sync - marked client %s as connected (realAddr=%s)", clientName, realAddress)
+					connectedCount++
+
+					// Broadcast connection to frontend
+					g.broadcastOpenVPNClientConnected(iface.ID, iface.InterfaceName, clientName, clientName, realAddress, virtualAddress)
+				}
+			}
+		}
 	}
 
-	if disconnectedCount > 0 {
-		log.Printf("INFO: OpenVPN status sync for agent %s: marked %d clients as disconnected", agent.ID, disconnectedCount)
+	if disconnectedCount > 0 || connectedCount > 0 {
+		log.Printf("INFO: OpenVPN status sync for agent %s: %d connected, %d disconnected", agent.ID, connectedCount, disconnectedCount)
 	}
 }
 
@@ -472,4 +624,27 @@ func (g *Gateway) registerOpenVPNWebSocketHandlers() {
 	// case "openvpn_client_stats":
 	//     g.handleOpenVPNClientStats(agent, msg)
 	// }
+}
+
+// parseConnectedSince parses OpenVPN connected_since timestamp string to *time.Time
+// OpenVPN format is typically: "2025-12-28 17:05:30"
+func parseConnectedSince(s string) *time.Time {
+	if s == "" {
+		return nil
+	}
+
+	// Try common OpenVPN formats
+	formats := []string{
+		"2006-01-02 15:04:05",     // OpenVPN default
+		"Mon Jan 2 15:04:05 2006", // ctime format
+		time.RFC3339,              // ISO 8601
+	}
+
+	for _, format := range formats {
+		if t, err := time.Parse(format, s); err == nil {
+			return &t
+		}
+	}
+
+	return nil
 }

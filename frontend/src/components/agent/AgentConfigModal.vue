@@ -100,8 +100,8 @@
                             <GlobeAltIcon class="h-5 w-5 text-white" />
                           </div>
                           <div>
-                            <h4 class="text-base font-semibold text-gray-900 dark:text-white">Public Endpoint Configuration</h4>
-                            <p class="text-xs text-gray-600 dark:text-gray-400">
+                            <h4 class="text-base font-semibold text-text">Public Endpoint Configuration</h4>
+                            <p class="text-xs text-text-secondary">
                               Configure public IPv4, IPv6 or FQDN for WireGuard peer endpoint generation
                             </p>
                           </div>
@@ -113,51 +113,51 @@
                         <div class="grid grid-cols-2 gap-4">
                           <!-- Public IPv4 -->
                           <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            <label class="block text-sm font-medium text-text mb-1">
                               Public IPv4 Address
                             </label>
                             <input
                               v-model="publicEndpoints.ipv4"
                               type="text"
                               placeholder="203.0.113.42"
-                              class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                             />
                           </div>
 
                           <!-- Public IPv6 -->
                           <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            <label class="block text-sm font-medium text-text mb-1">
                               Public IPv6 Address
                             </label>
                             <input
                               v-model="publicEndpoints.ipv6"
                               type="text"
                               placeholder="2001:db8::1"
-                              class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                             />
                           </div>
 
                           <!-- Public FQDN -->
                           <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            <label class="block text-sm font-medium text-text mb-1">
                               Public FQDN (Domain Name)
                             </label>
                             <input
                               v-model="publicEndpoints.fqdn"
                               type="text"
                               placeholder="vpn.example.com"
-                              class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                             />
                           </div>
 
                           <!-- Endpoint Preference -->
                           <div>
-                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            <label class="block text-sm font-medium text-text mb-1">
                               Preferred Endpoint
                             </label>
                             <select
                               v-model="publicEndpoints.preference"
-                              class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
                             >
                               <option value="auto">Auto (Prefer FQDN → IPv4 → IPv6)</option>
                               <option value="fqdn">FQDN Only</option>
@@ -171,7 +171,7 @@
                           <svg class="w-4 h-4 text-info-500 dark:text-info-400 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
                           </svg>
-                          <p class="text-xs text-gray-600 dark:text-gray-400">
+                          <p class="text-xs text-text-secondary">
                             These values are used as WireGuard peer endpoints when generating client configurations. The agent will auto-detect public IPs on startup.
                           </p>
                         </div>
@@ -192,10 +192,10 @@
                             </svg>
                           </div>
                           <div>
-                            <h4 class="text-base font-semibold text-gray-900 dark:text-white">
+                            <h4 class="text-base font-semibold text-text">
                               Performance Profile Templates
                             </h4>
-                            <p class="text-xs text-gray-600 dark:text-gray-400">
+                            <p class="text-xs text-text-secondary">
                               Optimized sysctl parameters for different scales
                             </p>
                           </div>
@@ -218,25 +218,25 @@
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'small_scale'
                                   ? 'border-info-500 bg-info-50 dark:bg-info-900/40 shadow-md'
-                                  : 'border-gray-200 dark:border-gray-700 hover:border-info-300 dark:hover:border-info-700 bg-white dark:bg-gray-800/50'
+                                  : 'border-border hover:border-info-300 dark:hover:border-info-700 bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
                                 <div class="flex items-center justify-between">
-                                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                                     Small
                                   </span>
                                   <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-info-500 flex items-center justify-center">
                                     <CheckCircleIcon class="w-4 h-4 text-white" />
                                   </div>
                                 </div>
-                                <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                <div class="text-2xl font-bold text-text">
                                   &lt;100
                                 </div>
-                                <div class="text-xs text-gray-600 dark:text-gray-400">
+                                <div class="text-xs text-text-secondary">
                                   Users
                                 </div>
-                                <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                <div class="flex items-center text-xs text-text-secondary mt-2">
                                   <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                   </svg>
@@ -251,7 +251,7 @@
                                 :style="tooltipPosition.small"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
                                   <div class="font-semibold mb-2 text-info-400">Small Scale Parameters (50+)</div>
                                   <div class="space-y-1 text-gray-300">
                                     <div class="font-medium text-xs text-info-300 mt-2">Network:</div>
@@ -272,7 +272,7 @@
                                     Memory-friendly settings
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
@@ -289,25 +289,25 @@
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'medium_scale'
                                   ? 'border-secondary-500 bg-secondary-50 dark:bg-secondary-900/40 shadow-md'
-                                  : 'border-gray-200 dark:border-gray-700 hover:border-secondary-300 dark:hover:border-secondary-700 bg-white dark:bg-gray-800/50'
+                                  : 'border-border hover:border-secondary-300 dark:hover:border-secondary-700 bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
                                 <div class="flex items-center justify-between">
-                                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                                     Medium
                                   </span>
                                   <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-secondary-500 flex items-center justify-center">
                                     <CheckCircleIcon class="w-4 h-4 text-white" />
                                   </div>
                                 </div>
-                                <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                <div class="text-2xl font-bold text-text">
                                   100-500
                                 </div>
-                                <div class="text-xs text-gray-600 dark:text-gray-400">
+                                <div class="text-xs text-text-secondary">
                                   Users
                                 </div>
-                                <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                <div class="flex items-center text-xs text-text-secondary mt-2">
                                   <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                   </svg>
@@ -322,7 +322,7 @@
                                 :style="tooltipPosition.medium"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
                                   <div class="font-semibold mb-2 text-secondary-400">Medium Scale Parameters (50+)</div>
                                   <div class="space-y-1 text-gray-300">
                                     <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
@@ -343,7 +343,7 @@
                                     Balanced performance
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
@@ -360,25 +360,25 @@
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'large_scale'
                                   ? 'border-secondary-500 bg-secondary-50 dark:bg-secondary-900/40 shadow-md'
-                                  : 'border-gray-200 dark:border-gray-700 hover:border-secondary-300 dark:hover:border-secondary-700 bg-white dark:bg-gray-800/50'
+                                  : 'border-border hover:border-secondary-300 dark:hover:border-secondary-700 bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
                                 <div class="flex items-center justify-between">
-                                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                  <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                                     Large
                                   </span>
                                   <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-secondary-500 flex items-center justify-center">
                                     <CheckCircleIcon class="w-4 h-4 text-white" />
                                   </div>
                                 </div>
-                                <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                <div class="text-2xl font-bold text-text">
                                   500+
                                 </div>
-                                <div class="text-xs text-gray-600 dark:text-gray-400">
+                                <div class="text-xs text-text-secondary">
                                   Users
                                 </div>
-                                <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                <div class="flex items-center text-xs text-text-secondary mt-2">
                                   <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                   </svg>
@@ -393,7 +393,7 @@
                                 :style="tooltipPosition.large"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
                                   <div class="font-semibold mb-2 text-secondary-400">Large Scale Parameters (50+)</div>
                                   <div class="space-y-1 text-gray-300">
                                     <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
@@ -415,24 +415,24 @@
                                     Maximum throughput
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
                         </div>
 
                         <!-- Expected Users Input with Stepper -->
-                        <div class="bg-white dark:bg-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        <div class="bg-surface/50 rounded-lg p-4 border border-border">
+                          <label class="block text-sm font-medium text-text mb-2">
                             Expected User Count
                           </label>
                           <div class="flex items-center space-x-3">
                             <button
                               @click="expectedUserCount = Math.max(1, expectedUserCount - 10)"
                               type="button"
-                              class="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                              class="p-2 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
                             >
-                              <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <svg class="w-5 h-5 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
                               </svg>
                             </button>
@@ -441,14 +441,14 @@
                               type="number"
                               min="1"
                               step="10"
-                              class="flex-1 text-center text-lg font-semibold rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-gray-900 dark:text-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                              class="flex-1 text-center text-lg font-semibold rounded-lg border border-border bg-surface px-4 py-2 text-text focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
                             />
                             <button
                               @click="expectedUserCount += 10"
                               type="button"
-                              class="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                              class="p-2 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
                             >
-                              <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <svg class="w-5 h-5 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                               </svg>
                             </button>
@@ -965,11 +965,11 @@
                             <div class="grid grid-cols-2 gap-4 text-xs">
                               <div>
                                 <span class="font-medium text-text">Expected:</span>
-                                <pre class="mt-1 p-2 bg-gray-50 dark:bg-gray-900 rounded border border-border overflow-x-auto">{{ JSON.stringify(drift.expected_value, null, 2) }}</pre>
+                                <pre class="mt-1 p-2 bg-surface-secondary rounded border border-border overflow-x-auto">{{ JSON.stringify(drift.expected_value, null, 2) }}</pre>
                               </div>
                               <div>
                                 <span class="font-medium text-text">Actual:</span>
-                                <pre class="mt-1 p-2 bg-gray-50 dark:bg-gray-900 rounded border border-border overflow-x-auto">{{ JSON.stringify(drift.actual_value, null, 2) }}</pre>
+                                <pre class="mt-1 p-2 bg-surface-secondary rounded border border-border overflow-x-auto">{{ JSON.stringify(drift.actual_value, null, 2) }}</pre>
                               </div>
                             </div>
                           </div>
@@ -988,7 +988,7 @@
                             </button>
                             <button
                               @click="resolveDrift(drift.id, 'ignored')"
-                              class="px-3 py-1 text-xs font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900/20 rounded-md transition-colors"
+                              class="px-3 py-1 text-xs font-medium text-text-secondary hover:bg-surface-tertiary rounded-md transition-colors"
                             >
                               Ignore
                             </button>
@@ -1049,7 +1049,7 @@
                 <button
                   v-if="activeTab !== 'drift' && activeTab !== 'history'"
                   @click="validateConfig"
-                  class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-background hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
+                  class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-background hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
                 >
                   <CheckCircleIcon class="h-5 w-5 mr-2" />
                   Validate
@@ -1059,7 +1059,7 @@
                   <button
                     type="button"
                     @click="closeModal"
-                    class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-background hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors"
+                    class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-background hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors"
                   >
                     Cancel
                   </button>

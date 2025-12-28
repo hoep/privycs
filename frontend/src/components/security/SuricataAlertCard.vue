@@ -1,6 +1,6 @@
 <template>
   <div
-    class="px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-900/50 cursor-pointer transition-colors"
+    class="px-6 py-4 hover:bg-surface-tertiary cursor-pointer transition-colors"
     @click="$emit('click', alert)"
   >
     <div class="flex items-start space-x-4">
@@ -18,19 +18,19 @@
       <!-- Alert Content -->
       <div class="flex-1 min-w-0">
         <div class="flex items-center justify-between">
-          <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">
+          <p class="text-sm font-semibold text-text truncate">
             {{ alert.signature }}
           </p>
-          <time class="ml-2 flex-shrink-0 text-xs text-gray-500 dark:text-gray-400">
+          <time class="ml-2 flex-shrink-0 text-xs text-text-secondary">
             {{ formatTime(alert.timestamp) }}
           </time>
         </div>
 
-        <div class="mt-1 flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
+        <div class="mt-1 flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary">
           <div class="flex items-center">
             <span class="font-medium">Source:</span>
             <div
-              class="ml-1 inline-flex items-center space-x-1 cursor-pointer rounded px-1 py-0.5 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+              class="ml-1 inline-flex items-center space-x-1 cursor-pointer rounded px-1 py-0.5 transition-colors hover:bg-surface-tertiary"
               @mouseenter="handleTooltipShow($event, alert.src_ip)"
               @mouseleave="handleTooltipHide"
             >
@@ -43,7 +43,7 @@
               <span v-if="alert.src_port">:{{ alert.src_port }}</span>
             </div>
           </div>
-          <span class="text-gray-300 dark:text-gray-600">→</span>
+          <span class="text-text-secondary">→</span>
           <div class="flex items-center">
             <span class="font-medium">Dest:</span>
             <span class="ml-1">{{ alert.dest_ip }}</span>
@@ -64,12 +64,12 @@
               :subcategory-name="alert.threat_subcategory_name"
               :severity="alert.threat_severity"
             />
-            <span v-else class="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded text-xs">
+            <span v-else class="px-2 py-0.5 bg-surface-tertiary rounded text-xs">
               {{ formatCategory(alert.category) }}
             </span>
           </div>
           <div v-if="alert.signature_id" class="flex items-center text-xs">
-            <span class="text-gray-500 dark:text-gray-500">SID: {{ alert.signature_id }}</span>
+            <span class="text-text-secondary">SID: {{ alert.signature_id }}</span>
           </div>
         </div>
 
@@ -96,7 +96,7 @@
         </button>
         <button
           @click.stop="$emit('details', alert)"
-          class="p-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+          class="p-2 text-text-secondary hover:bg-surface-tertiary rounded-lg transition-colors"
           title="View Details"
         >
           <ChevronRightIcon class="h-5 w-5" />

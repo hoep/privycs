@@ -5,8 +5,8 @@
       <div class="p-6 border-b border-border">
         <div class="flex items-center justify-between">
           <div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">IP Whitelist</h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage whitelisted IP addresses and CIDR subnets for CrowdSec</p>
+            <h3 class="text-lg font-semibold text-text">IP Whitelist</h3>
+            <p class="mt-1 text-sm text-text-secondary">Manage whitelisted IP addresses and CIDR subnets for CrowdSec</p>
           </div>
           <div class="flex items-center space-x-3">
             <button
@@ -19,7 +19,7 @@
             <button
               @click="refreshData"
               :disabled="loading"
-              class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-700 border border-border text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+              class="inline-flex items-center px-4 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
             >
               <ArrowPathIcon :class="['h-5 w-5 mr-2', loading && 'animate-spin']" />
               Refresh
@@ -33,7 +33,7 @@
         <table class="min-w-full divide-y divide-border text-sm">
           <thead class="bg-surface-secondary/50">
             <tr>
-              <th v-if="showAgentColumn" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th v-if="showAgentColumn" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('agent_id')" class="group inline-flex">
                   Agent
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -43,7 +43,7 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('cidr_notation')" class="group inline-flex">
                   IP / CIDR
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -53,7 +53,7 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('whitelist_type')" class="group inline-flex">
                   Type
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -63,7 +63,7 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('reason')" class="group inline-flex">
                   Reason
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -73,16 +73,16 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody class="bg-white dark:bg-gray-800 divide-y divide-border">
+          <tbody class="bg-surface divide-y divide-border">
             <tr v-if="sortedEntries.length === 0">
               <td :colspan="showAgentColumn ? 5 : 4" class="px-6 py-12 text-center">
                 <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
-                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No whitelist entries</p>
+                <p class="mt-2 text-sm text-text-secondary">No whitelist entries</p>
                 <p class="text-xs text-gray-400">All whitelist entries will appear here</p>
               </td>
             </tr>
@@ -93,12 +93,12 @@
                     <ServerIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
                   </div>
                   <div class="ml-3">
-                    <div class="text-sm font-medium text-gray-900 dark:text-white">{{ entry.agent_id }}</div>
+                    <div class="text-sm font-medium text-text">{{ entry.agent_id }}</div>
                   </div>
                 </div>
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
-                <code class="text-sm font-mono text-gray-900 dark:text-white">{{ entry.cidr_notation }}</code>
+                <code class="text-sm font-mono text-text">{{ entry.cidr_notation }}</code>
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <span :class="getTypeClass(entry.whitelist_type)" class="px-2 py-1 text-xs font-medium rounded-full">
@@ -106,7 +106,7 @@
                 </span>
               </td>
               <td class="px-6 py-4">
-                <div class="text-sm text-gray-900 dark:text-white">{{ entry.reason || '—' }}</div>
+                <div class="text-sm text-text">{{ entry.reason || '—' }}</div>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                 <button
@@ -131,7 +131,7 @@
 
       <div v-if="sortedEntries.length > 0" class="px-6 py-4 bg-surface-secondary/50 border-t border-border">
         <div class="flex items-center justify-between">
-          <span class="text-sm text-gray-500 dark:text-gray-400">
+          <span class="text-sm text-text-secondary">
             Showing {{ sortedEntries.length }} whitelist {{ sortedEntries.length === 1 ? 'entry' : 'entries' }}
           </span>
         </div>
@@ -164,12 +164,12 @@
               leave-from="opacity-100 translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="absolute right-0 top-0 pr-4 pt-4">
                   <button
                     type="button"
                     @click="closeEntryModal"
-                    class="rounded-md bg-white dark:bg-gray-800 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-success-500 focus:ring-offset-2"
+                    class="rounded-md bg-surface text-text-secondary hover:text-text focus:outline-none focus:ring-2 focus:ring-success-500 focus:ring-offset-2"
                   >
                     <span class="sr-only">Close</span>
                     <XMarkIcon class="h-6 w-6" aria-hidden="true" />
@@ -181,11 +181,11 @@
                     <ShieldCheckIcon class="h-6 w-6 text-success-600 dark:text-success-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">
                       {{ isEditMode ? 'Edit Whitelist Entry' : 'Add Whitelist Entry' }}
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                      <p class="text-sm text-text-secondary">
                         {{ isEditMode ? 'Update whitelist entry details.' : 'Whitelist an IP address or CIDR subnet to allow traffic through CrowdSec.' }}
                       </p>
                     </div>
@@ -195,13 +195,13 @@
                 <form @submit.prevent="saveEntry" class="mt-6 space-y-5">
                   <!-- Agent Selector (only for add mode) -->
                   <div v-if="!isEditMode">
-                    <label for="agent" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                    <label for="agent" class="block text-sm font-medium leading-6 text-text">
                       Target Agent <span class="text-error-500">*</span>
                     </label>
                     <Menu as="div" class="relative mt-2">
-                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-4 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-success-600 dark:focus:ring-success-500 sm:text-sm sm:leading-6 hover:ring-gray-400 dark:hover:ring-gray-500 transition-all">
+                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-success-600 dark:focus:ring-success-500 sm:text-sm sm:leading-6 hover:ring-gray-400 dark:hover:ring-gray-500 transition-all">
                         <span class="flex items-center">
-                          <ServerIcon class="h-5 w-5 flex-shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                          <ServerIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" aria-hidden="true" />
                           <span class="ml-3 block truncate">{{ formData.agent_id || 'Select an agent' }}</span>
                         </span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
@@ -217,18 +217,18 @@
                         leave-from-class="transform opacity-100 scale-100"
                         leave-to-class="transform opacity-0 scale-95"
                       >
-                        <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                        <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                           <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
                             <button
                               @click="formData.agent_id = agent.id"
                               type="button"
                               :class="[
-                                active ? 'bg-success-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                active ? 'bg-success-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
                               ]"
                             >
                               <div class="flex items-center">
-                                <ServerIcon :class="[active ? 'text-white' : 'text-gray-400 dark:text-gray-500', 'h-5 w-5 flex-shrink-0']" aria-hidden="true" />
+                                <ServerIcon :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" aria-hidden="true" />
                                 <span :class="[formData.agent_id === agent.id ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
                                   {{ agent.id }}
                                 </span>
@@ -252,7 +252,7 @@
 
                   <!-- IP Address or CIDR Input -->
                   <div>
-                    <label for="cidr" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                    <label for="cidr" class="block text-sm font-medium leading-6 text-text">
                       IP Address or CIDR Subnet <span class="text-error-500">*</span>
                     </label>
                     <div class="mt-2 space-y-2">
@@ -265,10 +265,10 @@
                         :disabled="isEditMode"
                         placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
                         :class="[
-                          'block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 transition-all disabled:opacity-50 disabled:cursor-not-allowed',
+                          'block w-full rounded-lg border-0 px-4 py-2.5 text-text shadow-sm ring-1 ring-inset focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 transition-all disabled:opacity-50 disabled:cursor-not-allowed',
                           validationError
                             ? 'bg-error-50 dark:bg-error-900/20 ring-error-300 dark:ring-error-600 focus:ring-error-600 dark:focus:ring-error-500'
-                            : 'bg-white dark:bg-gray-700 ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-success-600 dark:focus:ring-success-500'
+                            : 'bg-surface ring-border placeholder:text-text-secondary focus:ring-success-600 dark:focus:ring-success-500'
                         ]"
                       />
                       <p v-if="validationError" class="text-sm text-error-600 dark:text-error-400">
@@ -277,7 +277,7 @@
                       <p v-else-if="formData.cidr_notation && !validationError" class="text-sm text-success-600 dark:text-success-400">
                         Valid {{ cidrValidationStatus === 'cidr' ? 'CIDR subnet' : 'IP address' }}
                       </p>
-                      <p class="text-xs text-gray-500 dark:text-gray-400">
+                      <p class="text-xs text-text-secondary">
                         Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)
                       </p>
                     </div>
@@ -285,7 +285,7 @@
 
                   <!-- Reason Textarea -->
                   <div>
-                    <label for="reason" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                    <label for="reason" class="block text-sm font-medium leading-6 text-text">
                       Reason (Optional)
                     </label>
                     <div class="mt-2">
@@ -294,7 +294,7 @@
                         v-model="formData.reason"
                         rows="3"
                         placeholder="e.g., Trusted internal network, office IP range..."
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-inset focus:ring-success-600 dark:focus:ring-success-500 sm:text-sm sm:leading-6 transition-all"
+                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-secondary focus:ring-2 focus:ring-inset focus:ring-success-600 dark:focus:ring-success-500 sm:text-sm sm:leading-6 transition-all"
                       ></textarea>
                     </div>
                   </div>
@@ -304,7 +304,7 @@
                     <button
                       type="button"
                       @click="closeEntryModal"
-                      class="inline-flex w-full justify-center rounded-lg bg-white dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:w-auto transition-all"
+                      class="inline-flex w-full justify-center rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:w-auto transition-all"
                     >
                       Cancel
                     </button>
@@ -352,21 +352,21 @@
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
             <TransitionChild>
-              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="sm:flex sm:items-start">
                   <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
                     <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">
                       Delete Whitelist Entry
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                      <p class="text-sm text-text-secondary">
                         Are you sure you want to delete the whitelist entry for
-                        <span class="font-semibold text-gray-900 dark:text-white">{{ entryToDelete?.cidr_notation }}</span>
+                        <span class="font-semibold text-text">{{ entryToDelete?.cidr_notation }}</span>
                         on agent
-                        <span class="font-semibold text-gray-900 dark:text-white">{{ entryToDelete?.agent_id }}</span>?
+                        <span class="font-semibold text-text">{{ entryToDelete?.agent_id }}</span>?
                         This action cannot be undone.
                       </p>
                     </div>
@@ -383,7 +383,7 @@
                   <button
                     @click="showDeleteModal = false; entryToDelete = null"
                     :disabled="deleting"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-white dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 sm:mt-0 sm:w-auto"
+                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 sm:mt-0 sm:w-auto"
                   >
                     Cancel
                   </button>

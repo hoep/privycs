@@ -7,7 +7,7 @@
           <ExclamationTriangleIcon class="h-6 w-6" />
         </div>
         <div>
-          <h3 class="text-xl font-semibold text-gray-900 dark:text-white">System Alerts</h3>
+          <h3 class="text-xl font-semibold text-text">System Alerts</h3>
           <div :class="systemStatusClass" class="flex items-center space-x-2 mt-1">
             <div class="status-indicator"></div>
             <span class="text-xs font-medium capitalize">{{ systemStatus }}</span>
@@ -15,7 +15,7 @@
         </div>
       </div>
       <div class="flex items-center space-x-2">
-        <div class="text-sm text-gray-500 dark:text-gray-400">
+        <div class="text-sm text-text-secondary">
           {{ alertStats.total }} alerts • {{ alertStats.last24h }} today
         </div>
         <div class="relative">
@@ -32,7 +32,7 @@
             <div class="p-2">
               <button
                 @click="clearResolvedAlerts"
-                class="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-surface-tertiary rounded"
+                class="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-tertiary rounded"
               >
                 Clear Resolved
               </button>
@@ -55,28 +55,28 @@
         <div class="p-3 subcard rounded-lg border border-error-200 dark:border-error-800/30">
           <div class="text-center">
             <div class="text-xs text-error-600 dark:text-error-400 font-medium mb-1">Critical</div>
-            <div class="text-xl font-bold text-gray-900 dark:text-white">{{ criticalAlertCount }}</div>
+            <div class="text-xl font-bold text-text">{{ criticalAlertCount }}</div>
           </div>
         </div>
         <!-- Warning Mini Card -->
         <div class="p-3 subcard rounded-lg border border-warning-200 dark:border-warning-800/30">
           <div class="text-center">
             <div class="text-xs text-warning-600 dark:text-warning-400 font-medium mb-1">Warning</div>
-            <div class="text-xl font-bold text-gray-900 dark:text-white">{{ warningAlertCount }}</div>
+            <div class="text-xl font-bold text-text">{{ warningAlertCount }}</div>
           </div>
         </div>
         <!-- Last Hour Mini Card -->
         <div class="p-3 subcard rounded-lg border border-info-200 dark:border-info-800/30">
           <div class="text-center">
             <div class="text-xs text-info-600 dark:text-info-400 font-medium mb-1">Last Hour</div>
-            <div class="text-xl font-bold text-gray-900 dark:text-white">{{ alertStats.lastHour }}</div>
+            <div class="text-xl font-bold text-text">{{ alertStats.lastHour }}</div>
           </div>
         </div>
         <!-- Resolved Mini Card -->
         <div class="p-3 subcard rounded-lg border border-success-200 dark:border-success-800/30">
           <div class="text-center">
             <div class="text-xs text-success-600 dark:text-success-400 font-medium mb-1">Resolved</div>
-            <div class="text-xl font-bold text-gray-900 dark:text-white">{{ alertStats.resolved }}</div>
+            <div class="text-xl font-bold text-text">{{ alertStats.resolved }}</div>
           </div>
         </div>
       </div>
@@ -103,9 +103,9 @@
             <div class="flex-1 min-w-0">
               <div class="flex items-start justify-between">
                 <div class="flex-1">
-                  <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ alert.title }}</h4>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ alert.message }}</p>
-                  <div class="flex items-center space-x-4 mt-2 text-xs text-gray-500 dark:text-gray-400">
+                  <h4 class="text-sm font-medium text-text">{{ alert.title }}</h4>
+                  <p class="text-xs text-text-secondary mt-1">{{ alert.message }}</p>
+                  <div class="flex items-center space-x-4 mt-2 text-xs text-text-secondary">
                     <span>{{ formatAlertTime(alert.timestamp) }}</span>
                     <span class="capitalize">{{ alert.category }}</span>
                     <span v-if="alert.value !== undefined">
@@ -161,15 +161,15 @@
       <!-- No Active Alerts -->
       <div v-else class="py-12 text-center">
         <ShieldCheckIcon class="h-12 w-12 text-success-500 mx-auto" />
-        <p class="text-gray-900 dark:text-white mt-4 font-medium">All systems operational</p>
-        <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">No active alerts</p>
+        <p class="text-text mt-4 font-medium">All systems operational</p>
+        <p class="text-text-secondary text-sm mt-1">No active alerts</p>
       </div>
     </div>
 
     <!-- Recent Resolved Alerts -->
     <div v-if="recentResolvedAlerts.length > 0" class="border-t border-border">
       <div class="p-6">
-        <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">Recently Resolved</h4>
+        <h4 class="text-sm font-medium text-text mb-3">Recently Resolved</h4>
         <div class="space-y-2">
           <div
             v-for="alert in recentResolvedAlerts"
@@ -178,9 +178,9 @@
           >
             <div class="flex items-center space-x-2">
               <CheckCircleIcon class="w-3 h-3 text-success-500" />
-              <span class="text-gray-700 dark:text-gray-300">{{ alert.title }}</span>
+              <span class="text-text">{{ alert.title }}</span>
             </div>
-            <span class="text-gray-500 dark:text-gray-400">{{ formatAlertTime(alert.resolvedAt) }}</span>
+            <span class="text-text-secondary">{{ formatAlertTime(alert.resolvedAt) }}</span>
           </div>
         </div>
       </div>
@@ -261,7 +261,7 @@ const recentResolvedAlerts = computed(() => {
 
 // Alert styling functions
 function alertItemClass(alert) {
-  const base = 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
+  const base = 'hover:bg-surface-tertiary'
   if (alert.severity === 'critical') {
     return `${base} border-l-4 border-error-500 bg-error-50/30 dark:bg-error-900/10`
   } else if (alert.severity === 'warning') {

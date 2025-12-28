@@ -30,11 +30,11 @@
                   <LinkIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div class="mt-3 text-center sm:mt-5">
-                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
                     Link Provider to Interface
                   </DialogTitle>
                   <div class="mt-2">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-text-secondary">
                       Link <span class="font-semibold text-primary-600 dark:text-primary-400">{{ provider.provider_name }}</span> to a WireGuard interface and configure routing strategy.
                     </p>
                   </div>
@@ -44,13 +44,13 @@
               <div class="mt-6 space-y-4">
                 <!-- Interface Selection -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Select Interface
                   </label>
                   <Listbox v-model="selectedInterface">
                     <div class="relative mt-1">
                       <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                        <span v-if="selectedInterface" class="block truncate text-gray-900 dark:text-white">
+                        <span v-if="selectedInterface" class="block truncate text-text">
                           {{ selectedInterface.interface_name }}
                         </span>
                         <span v-else class="block truncate text-gray-400">
@@ -74,7 +74,7 @@
                             as="template"
                           >
                             <li :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                              active ? 'bg-primary-600 text-white' : 'text-text',
                               'relative cursor-default select-none py-2 pl-3 pr-9'
                             ]">
                               <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
@@ -96,13 +96,13 @@
 
                 <!-- Routing Strategy -->
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label class="block text-sm font-medium text-text mb-2">
                     Routing Strategy
                   </label>
                   <Listbox v-model="routingStrategy">
                     <div class="relative mt-1">
                       <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                        <span class="block truncate text-gray-900 dark:text-white">
+                        <span class="block truncate text-text">
                           {{ strategyLabels[routingStrategy] }}
                         </span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
@@ -123,7 +123,7 @@
                             as="template"
                           >
                             <li :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                              active ? 'bg-primary-600 text-white' : 'text-text',
                               'relative cursor-default select-none py-2 pl-3 pr-9'
                             ]">
                               <div class="flex flex-col">
@@ -131,7 +131,7 @@
                                   {{ strategy.label }}
                                 </span>
                                 <span :class="[
-                                  active ? 'text-primary-100' : 'text-gray-500 dark:text-gray-400',
+                                  active ? 'text-primary-100' : 'text-text-secondary',
                                   'text-xs mt-1'
                                 ]">
                                   {{ strategy.description }}
@@ -177,7 +177,7 @@
                 <button
                   type="button"
                   @click="$emit('close')"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary sm:col-start-1 sm:mt-0"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset border-border hover:bg-surface-secondary sm:col-start-1 sm:mt-0"
                 >
                   Cancel
                 </button>

@@ -6,8 +6,8 @@
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Total Providers</p>
-              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.total }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase">Total Providers</p>
+              <p class="mt-2 text-3xl font-bold text-text">{{ stats.total }}</p>
             </div>
             <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
               <GlobeAltIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
@@ -19,7 +19,7 @@
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">WireGuard</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase">WireGuard</p>
               <p class="mt-2 text-3xl font-bold text-info-600 dark:text-info-400">{{ stats.wireguard }}</p>
             </div>
             <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -32,7 +32,7 @@
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">OpenVPN</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase">OpenVPN</p>
               <p class="mt-2 text-3xl font-bold text-warning-600 dark:text-warning-400">{{ stats.openvpn }}</p>
             </div>
             <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
@@ -45,7 +45,7 @@
         <div class="p-6 h-[120px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Healthy</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase">Healthy</p>
               <p class="mt-2 text-3xl font-bold text-success-600 dark:text-success-400">{{ stats.healthy }}</p>
             </div>
             <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -64,13 +64,13 @@
             v-model="filters.search"
             type="text"
             placeholder="Search providers..."
-            class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
+            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset border-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
           />
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-text-secondary" />
         </div>
         <select
           v-model="filters.protocol"
-          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
+          class="rounded-md border-0 py-1.5 text-text ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
         >
           <option value="all">All Protocols</option>
           <option value="wireguard">WireGuard</option>
@@ -78,7 +78,7 @@
         </select>
         <select
           v-model="filters.status"
-          class="rounded-md border-0 py-1.5 text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
+          class="rounded-md border-0 py-1.5 text-text ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 sm:text-sm bg-surface dark:text-white"
         >
           <option value="all">All Status</option>
           <option value="healthy">Healthy</option>
@@ -89,7 +89,7 @@
       <button
         @click="loadProviders"
         :disabled="loading"
-        class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 bg-surface border border-border hover:bg-surface-secondary"
+        class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md text-text bg-surface border border-border hover:bg-surface-secondary"
       >
         <ArrowPathIcon :class="['h-4 w-4 mr-1.5', loading ? 'animate-spin' : '']" />
         Refresh
@@ -104,8 +104,8 @@
     <!-- Empty State -->
     <div v-else-if="filteredProviders.length === 0" class="text-center py-12 card">
       <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-      <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No providers</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Import a VPN provider configuration to get started.</p>
+      <h3 class="mt-2 text-sm font-semibold text-text">No providers</h3>
+      <p class="mt-1 text-sm text-text-secondary">Import a VPN provider configuration to get started.</p>
     </div>
 
     <!-- Provider Table -->
@@ -113,13 +113,13 @@
       <table class="min-w-full divide-y divide-border">
         <thead class="bg-surface-secondary">
           <tr>
-            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Provider</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Protocol</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Country</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Endpoint</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Latency</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Health</th>
-            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Provider</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Protocol</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Country</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Endpoint</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Latency</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase">Health</th>
+            <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border">
@@ -128,24 +128,24 @@
               <div class="flex items-center gap-2">
                 <span v-if="provider.type === 'wireguard'" class="text-xs font-bold text-info-600 dark:text-info-400 bg-info-100 dark:bg-info-900/30 px-2 py-0.5 rounded">WG</span>
                 <ShieldCheckIcon v-else class="h-5 w-5 text-warning-600 dark:text-warning-400" />
-                <span class="font-medium text-gray-900 dark:text-white">{{ provider.name || provider.peer_name || 'Unnamed' }}</span>
+                <span class="font-medium text-text">{{ provider.name || provider.peer_name || 'Unnamed' }}</span>
               </div>
             </td>
-            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
               {{ provider.type === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm">
               <div class="flex items-center gap-2">
                 <span class="text-lg">{{ getCountryFlag(provider.country_code) }}</span>
-                <span class="text-gray-700 dark:text-gray-300">{{ provider.country_code || 'N/A' }}</span>
+                <span class="text-text">{{ provider.country_code || 'N/A' }}</span>
               </div>
             </td>
-            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300 font-mono">
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-text font-mono">
               {{ provider.endpoint || provider.server_hostname || 'N/A' }}
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm">
               <span v-if="provider.latency_ms" :class="getLatencyColor(provider.latency_ms)">{{ provider.latency_ms }}ms</span>
-              <span v-else class="text-gray-400">N/A</span>
+              <span v-else class="text-text-secondary">N/A</span>
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm">
               <span :class="['inline-flex items-center px-2 py-0.5 rounded text-xs font-medium', getHealthClass(provider.health_status)]">
@@ -324,7 +324,7 @@ const getHealthClass = (status) => {
     case 'healthy': return 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-300'
     case 'unhealthy': return 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300'
     case 'offline': return 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300'
-    default: return 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300'
+    default: return 'bg-surface-tertiary text-text-secondary'
   }
 }
 

@@ -4,8 +4,8 @@
     <div v-if="title" class="p-6 border-b border-border">
       <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ title }}</h3>
-          <p v-if="subtitle" class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ subtitle }}</p>
+          <h3 class="text-lg font-semibold text-text">{{ title }}</h3>
+          <p v-if="subtitle" class="mt-1 text-sm text-text-secondary">{{ subtitle }}</p>
         </div>
         <!-- Legend -->
         <div v-if="legendItems.length > 0" class="flex flex-wrap gap-3">
@@ -18,7 +18,7 @@
               class="w-3 h-3 rounded-full flex-shrink-0"
               :style="{ backgroundColor: item.color }"
             ></span>
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ item.name }}</span>
+            <span class="text-xs font-medium text-text">{{ item.name }}</span>
           </div>
         </div>
       </div>
@@ -28,7 +28,7 @@
     <div v-if="loading" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
         <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-warning-600"></div>
-        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">Loading geo-location data...</p>
+        <p class="mt-4 text-sm text-text-secondary">Loading geo-location data...</p>
       </div>
     </div>
 
@@ -38,7 +38,7 @@
         <svg class="mx-auto h-12 w-12 text-error-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
         </svg>
-        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">{{ error }}</p>
+        <p class="mt-4 text-sm text-text-secondary">{{ error }}</p>
       </div>
     </div>
 

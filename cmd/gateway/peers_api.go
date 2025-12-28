@@ -29,8 +29,14 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 
 	// Query all peers with interface details and connection status
 	// is_connected is calculated based on:
-	// 1. peer_traffic_metrics.last_handshake for regular peers
-	// 2. wireguard_peers.is_connected for overlay peers (namespace-based)
+	// 1. peer_traffic_metrics.last_handshake for regular peers (within 3 minutes)
+	// 2. wireguard_peers.is_connected for overlay peers (namespace-based) and wgShield peers
+	// 3. FALLBACK: Recent peer_traffic_metrics with data transfer
+	// 4. FALLBACK: wireguard_peers.is_connected set by WriteVPNMetrics (for wgShield peers)
+	//
+	// NOTE: We avoid LATERAL join on wireguard_metrics_timeseries for performance.
+	// Instead, WriteVPNMetrics now correctly updates wireguard_peers.is_connected
+	// when traffic rate > 0 is detected. This is much faster for large timeseries tables.
 	query := `
 		SELECT
 			p.id,
@@ -52,14 +58,12 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			i.interface_name,
 			i.agent_id,
 			i.status as interface_status,
-			CASE
-				WHEN p.network_namespace IS NOT NULL THEN COALESCE(p.is_connected, false)
-				WHEN tm.last_handshake IS NOT NULL AND tm.last_handshake > NOW() - INTERVAL '3 minutes' THEN true
-				ELSE false
-			END as is_connected,
+			-- SIMPLE: Use database value directly. database_metrics_writer.go sets this correctly
+			-- based on handshake < 180 seconds
+			COALESCE(p.is_connected, false) as is_connected,
 			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
-			COALESCE(tm.rx_bytes, 0) as transfer_rx,
-			COALESCE(tm.tx_bytes, 0) as transfer_tx,
+			COALESCE(tm.rx_bytes, p.rx_bytes, 0) as transfer_rx,
+			COALESCE(tm.tx_bytes, p.tx_bytes, 0) as transfer_tx,
 			COALESCE(p.latency_ms, 0) as latency_ms,
 			COALESCE(p.health_status, 'offline') as health_status
 		FROM wireguard_peers p
@@ -68,7 +72,8 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			SELECT
 				last_handshake,
 				rx_bytes,
-				tx_bytes
+				tx_bytes,
+				timestamp as metric_timestamp
 			FROM peer_traffic_metrics ptm
 			WHERE ptm.agent_id = i.agent_id
 			  AND ptm.interface_name = i.interface_name

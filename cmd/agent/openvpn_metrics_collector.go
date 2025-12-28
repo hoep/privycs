@@ -2,13 +2,11 @@ package main
 
 import (
 	"fmt"
-	"os"
+	"log"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -60,7 +58,7 @@ func NewOpenVPNMetricsCollector(agent *WebSocketAgent) *OpenVPNMetricsCollector 
 
 // Start begins metrics collection
 func (c *OpenVPNMetricsCollector) Start() {
-	logger.Info("Starting OpenVPN metrics collector (interval: %v)", c.checkInterval)
+	log.Printf("[INFO] agent: Starting OpenVPN metrics collector (interval: %v)", c.checkInterval)
 
 	// Discover existing interfaces on startup
 	c.discoverInterfaces()
@@ -75,7 +73,7 @@ func (c *OpenVPNMetricsCollector) Start() {
 
 // Stop stops metrics collection
 func (c *OpenVPNMetricsCollector) Stop() {
-	logger.Info("Stopping OpenVPN metrics collector")
+	log.Printf("[INFO] agent: Stopping OpenVPN metrics collector")
 	close(c.stopCh)
 }
 
@@ -113,17 +111,19 @@ func (c *OpenVPNMetricsCollector) collectAllMetrics() {
 	// Collect from each interface
 	for _, iface := range interfaces {
 		if err := c.collectInterfaceMetrics(iface); err != nil {
-			logger.Debug("Failed to collect metrics for %s: %v", iface.Name, err)
+			log.Printf("[ERROR] agent: Failed to collect metrics for %s: %v", iface.Name, err)
 		}
 	}
 }
 
 // collectInterfaceMetrics collects metrics from a single interface
 func (c *OpenVPNMetricsCollector) collectInterfaceMetrics(iface *OpenVPNInterfaceState) error {
+	log.Printf("[DEBUG] agent: Collecting metrics from %s (port %d)", iface.Name, iface.ManagementPort)
+
 	// Connect to management interface
 	mgmt := NewOpenVPNManagementClient("127.0.0.1", iface.ManagementPort, "")
 	if err := mgmt.Connect(); err != nil {
-		return err
+		return fmt.Errorf("connect to management interface: %w", err)
 	}
 	defer mgmt.Close()
 
@@ -136,8 +136,14 @@ func (c *OpenVPNMetricsCollector) collectInterfaceMetrics(iface *OpenVPNInterfac
 	// Get load stats
 	loadStats, err := mgmt.GetLoadStats()
 	if err != nil {
-		logger.Debug("Failed to get load stats for %s: %v", iface.Name, err)
+		log.Printf("[DEBUG] agent: Failed to get load stats for %s: %v", iface.Name, err)
 		loadStats = &LoadStats{} // Use empty stats
+	}
+
+	// Log status info
+	log.Printf("[DEBUG] agent: OpenVPN status for %s: %d clients connected", iface.Name, len(status.Clients))
+	for _, client := range status.Clients {
+		log.Printf("[DEBUG] agent: - Client: %s (VirtAddr: %s, RealAddr: %s)", client.CommonName, client.VirtualAddress, client.RealAddress)
 	}
 
 	// Send metrics to Gateway via WebSocket
@@ -162,7 +168,7 @@ func (c *OpenVPNMetricsCollector) discoverInterfaces() {
 	// List all .conf files in /etc/openvpn/server/
 	confFiles, err := filepath.Glob(filepath.Join(openVPNServerConfigDir, "*.conf"))
 	if err != nil {
-		logger.Debug("Failed to discover OpenVPN interfaces: %v", err)
+		log.Printf("[ERROR] agent: Failed to discover OpenVPN interfaces: %v", err)
 		return
 	}
 
@@ -189,22 +195,25 @@ func (c *OpenVPNMetricsCollector) discoverInterfaces() {
 					ManagementPort: managementPort,
 					LastCheck:      time.Time{},
 				}
-				logger.Info("Discovered OpenVPN interface: %s (management port: %d)", interfaceName, managementPort)
+				log.Printf("[INFO] agent: Discovered OpenVPN interface: %s (management port: %d)", interfaceName, managementPort)
 			}
 		} else {
 			// Remove inactive interface
 			if _, exists := c.interfaces[interfaceName]; exists {
 				delete(c.interfaces, interfaceName)
-				logger.Info("Removed inactive OpenVPN interface: %s", interfaceName)
+				log.Printf("[INFO] agent: Removed inactive OpenVPN interface: %s", interfaceName)
 			}
 		}
 	}
 }
 
-// parseManagementPort extracts management port from config file
+// parseManagementPort extracts management port from config file using sudo
 func (c *OpenVPNMetricsCollector) parseManagementPort(confPath string) int {
-	data, err := os.ReadFile(confPath)
+	// Use sudo cat to read root-owned config files
+	cmd := execCommand("sudo", "cat", confPath)
+	data, err := cmd.Output()
 	if err != nil {
+		log.Printf("[ERROR] agent: Failed to read config %s: %v", confPath, err)
 		return 7505 // Default port
 	}
 
@@ -235,12 +244,12 @@ func (c *OpenVPNMetricsCollector) sendMetrics(interfaceName string, status *Open
 	clients := make([]map[string]interface{}, 0, len(status.Clients))
 	for _, client := range status.Clients {
 		clients = append(clients, map[string]interface{}{
-			"common_name":      client.CommonName,
-			"real_address":     client.RealAddress,
-			"virtual_address":  client.VirtualAddress,
-			"bytes_received":   client.BytesReceived,
-			"bytes_sent":       client.BytesSent,
-			"connected_since":  client.ConnectedSince,
+			"common_name":     client.CommonName,
+			"real_address":    client.RealAddress,
+			"virtual_address": client.VirtualAddress,
+			"bytes_received":  client.BytesReceived,
+			"bytes_sent":      client.BytesSent,
+			"connected_since": client.ConnectedSince,
 		})
 	}
 
@@ -257,7 +266,7 @@ func (c *OpenVPNMetricsCollector) sendMetrics(interfaceName string, status *Open
 		},
 	})
 
-	logger.Debug("Sent OpenVPN metrics for %s: %d clients, %d bytes in, %d bytes out",
+	log.Printf("[DEBUG] agent: Sent OpenVPN metrics for %s: %d clients, %d bytes in, %d bytes out",
 		interfaceName, loadStats.NumClients, loadStats.BytesIn, loadStats.BytesOut)
 }
 
@@ -272,7 +281,7 @@ func (c *OpenVPNMetricsCollector) AddInterface(name string, managementPort int) 
 		LastCheck:      time.Time{},
 	}
 
-	logger.Info("Added OpenVPN interface to metrics collector: %s (port: %d)", name, managementPort)
+	log.Printf("[INFO] agent: Added OpenVPN interface to metrics collector: %s (port: %d)", name, managementPort)
 }
 
 // RemoveInterface removes an interface from monitoring
@@ -281,5 +290,5 @@ func (c *OpenVPNMetricsCollector) RemoveInterface(name string) {
 	defer c.mutex.Unlock()
 
 	delete(c.interfaces, name)
-	logger.Info("Removed OpenVPN interface from metrics collector: %s", name)
+	log.Printf("[INFO] agent: Removed OpenVPN interface from metrics collector: %s", name)
 }

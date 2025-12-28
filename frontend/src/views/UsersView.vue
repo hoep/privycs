@@ -10,10 +10,10 @@
                 <UserGroupIcon class="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                <h1 class="text-2xl font-semibold text-text">
                   Users
                 </h1>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
+                <p class="text-sm text-text-secondary">
                   Manage user accounts, roles and permissions
                 </p>
               </div>
@@ -49,7 +49,7 @@
               :class="[
                 activeTab === 'users'
                   ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
                 activeTab === 'users' && 'bg-secondary-50 dark:bg-secondary-900/20'
               ]"
@@ -62,7 +62,7 @@
               :class="[
                 activeTab === 'groups'
                   ? 'text-success-600 dark:text-success-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
                 activeTab === 'groups' && 'bg-success-50 dark:bg-success-900/20'
               ]"
@@ -86,8 +86,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Users</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total_users || 0 }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Users</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -95,7 +95,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All registered users</p>
+            <p class="text-xs text-text-secondary truncate">All registered users</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
         </div>
@@ -105,8 +105,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Users</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active_users || 0 }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Users</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -114,7 +114,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Enabled accounts</p>
+            <p class="text-xs text-text-secondary truncate">Enabled accounts</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
         </div>
@@ -124,8 +124,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Online Now</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.online_users || 0 }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Online Now</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.online_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -133,7 +133,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently active</p>
+            <p class="text-xs text-text-secondary truncate">Currently active</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
         </div>
@@ -143,8 +143,8 @@
           <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">MFA Enabled</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.mfa_enabled_users || 0 }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">MFA Enabled</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.mfa_enabled_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
@@ -152,7 +152,7 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Multi-factor authentication</p>
+            <p class="text-xs text-text-secondary truncate">Multi-factor authentication</p>
           </div>
           <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
         </div>
@@ -202,40 +202,40 @@
         </div>
 
         <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
             {{ roleFilter ? roleFilter.charAt(0).toUpperCase() + roleFilter.slice(1) : 'All Roles' }}
             <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
               <div class="py-1">
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = ''; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UsersIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = ''; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     All Roles
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'admin'; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <ShieldCheckIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = 'admin'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <ShieldCheckIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     Admin
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'manager'; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UserGroupIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = 'manager'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UserGroupIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     Manager
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'user'; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UsersIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = 'user'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     User
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'viewer'; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <EyeIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = 'viewer'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <EyeIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     Viewer
                   </button>
                 </MenuItem>
@@ -248,21 +248,21 @@
 
     <!-- Table View -->
     <div v-if="viewMode === 'table'" class="mt-8">
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+      <div class="bg-surface rounded-xl shadow-sm border border-border">
+        <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Users</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ users.length }} user(s)</p>
+              <h3 class="text-lg font-semibold text-text">Users</h3>
+              <p class="mt-1 text-sm text-text-secondary">{{ users.length }} user(s)</p>
             </div>
           </div>
         </div>
 
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-900/50">
+          <table class="min-w-full divide-y divide-border">
+                <thead class="bg-surface-secondary">
                 <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('name')" class="group inline-flex">
                       User
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -272,7 +272,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('role')" class="group inline-flex">
                       Role
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -282,9 +282,9 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Security</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Security</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('last_login_at')" class="group inline-flex">
                       Last Login
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -294,13 +294,13 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                <tr v-for="(user, index) in users" :key="user.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <tbody class="bg-surface divide-y divide-border">
+                <tr v-for="(user, index) in users" :key="user.id" class="hover:bg-surface-hover transition-colors">
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
                       <div class="h-10 w-10 flex-shrink-0">
@@ -312,8 +312,8 @@
                         />
                       </div>
                       <div class="ml-4">
-                        <div class="text-sm font-medium text-gray-900 dark:text-white">{{ user.full_name || 'N/A' }}</div>
-                        <div class="text-gray-500 dark:text-gray-400 text-xs">{{ user.email }}</div>
+                        <div class="text-sm font-medium text-text">{{ user.full_name || 'N/A' }}</div>
+                        <div class="text-text-secondary text-xs">{{ user.email }}</div>
                         <div v-if="user.groups && user.groups.length > 0" class="flex flex-wrap gap-1 mt-1">
                           <span v-for="group in user.groups" :key="group.id" class="inline-flex items-center rounded-md bg-success-50 px-2 py-0.5 text-xs font-medium text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20">
                             {{ group.name }}
@@ -325,7 +325,7 @@
                   <td class="px-6 py-4 whitespace-nowrap">
                     <Menu as="div" class="relative inline-block">
                       <MenuButton
-                        class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
+                        class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
                         :disabled="user.id === currentUserId"
                         :class="user.id === currentUserId ? 'opacity-50 cursor-not-allowed' : ''"
                       >
@@ -333,41 +333,41 @@
                         <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700" v-if="user.id !== currentUserId">
+                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border" v-if="user.id !== currentUserId">
                           <div class="py-1">
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'admin')"
-                                :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                               >
-                                <ShieldCheckIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                                <ShieldCheckIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                                 Admin
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'manager')"
-                                :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                               >
-                                <UserGroupIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                                <UserGroupIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                                 Manager
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'user')"
-                                :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                               >
-                                <UsersIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                                <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                                 User
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'viewer')"
-                                :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                               >
-                                <EyeIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                                <EyeIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                                 Viewer
                               </button>
                             </MenuItem>
@@ -432,7 +432,7 @@
                     </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm text-gray-500 dark:text-gray-400">{{ formatDate(user.last_login_at) }}</div>
+                    <div class="text-sm text-text-secondary">{{ formatDate(user.last_login_at) }}</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
                     <button
@@ -741,12 +741,12 @@
                   <UserGroupIcon class="h-5 w-5" />
                 </div>
                 <div>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Total</p>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Groups</p>
+                  <p class="text-sm font-medium text-text-secondary leading-tight">Total</p>
+                  <p class="text-sm font-medium text-text-secondary leading-tight">Groups</p>
                 </div>
               </div>
               <div class="text-right">
-                <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ availableUserGroups.length }}</p>
+                <p class="text-2xl font-bold text-text">{{ availableUserGroups.length }}</p>
               </div>
             </div>
           </div>
@@ -758,12 +758,12 @@
                   <UsersIcon class="h-5 w-5" />
                 </div>
                 <div>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Total</p>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Members</p>
+                  <p class="text-sm font-medium text-text-secondary leading-tight">Total</p>
+                  <p class="text-sm font-medium text-text-secondary leading-tight">Members</p>
                 </div>
               </div>
               <div class="text-right">
-                <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ totalGroupMembers }}</p>
+                <p class="text-2xl font-bold text-text">{{ totalGroupMembers }}</p>
               </div>
             </div>
           </div>
@@ -775,33 +775,33 @@
                   <CheckCircleIcon class="h-5 w-5" />
                 </div>
                 <div>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Active</p>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Groups</p>
+                  <p class="text-sm font-medium text-text-secondary leading-tight">Active</p>
+                  <p class="text-sm font-medium text-text-secondary leading-tight">Groups</p>
                 </div>
               </div>
               <div class="text-right">
-                <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ activeGroupsCount }}</p>
+                <p class="text-2xl font-bold text-text">{{ activeGroupsCount }}</p>
               </div>
             </div>
           </div>
         </div>
 
         <!-- Groups Table -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="bg-surface rounded-xl shadow-sm border border-border">
+          <div class="p-6 border-b border-border">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">User Groups</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ availableUserGroups.length }} group(s)</p>
+                <h3 class="text-lg font-semibold text-text">User Groups</h3>
+                <p class="mt-1 text-sm text-text-secondary">{{ availableUserGroups.length }} group(s)</p>
               </div>
             </div>
           </div>
 
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-              <thead class="bg-gray-50 dark:bg-gray-900/50">
+            <table class="min-w-full divide-y divide-border">
+              <thead class="bg-surface-secondary">
                 <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortGroupsBy('name')" class="group inline-flex">
                       Group Name
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -811,7 +811,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortGroupsBy('description')" class="group inline-flex">
                       Description
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -821,7 +821,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortGroupsBy('member_count')" class="group inline-flex">
                       Members
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -831,7 +831,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortGroupsBy('is_active')" class="group inline-flex">
                       Status
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -841,24 +841,24 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
-              <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                <tr v-for="group in sortedGroups" :key="group.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+              <tbody class="bg-surface divide-y divide-border">
+                <tr v-for="group in sortedGroups" :key="group.id" class="hover:bg-surface-hover transition-colors">
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm font-medium text-gray-900 dark:text-white">{{ group.group_name || group.name }}</div>
+                    <div class="text-sm font-medium text-text">{{ group.group_name || group.name }}</div>
                   </td>
                   <td class="px-6 py-4">
-                    <div class="text-sm text-gray-500 dark:text-gray-400">{{ group.description || '-' }}</div>
+                    <div class="text-sm text-text-secondary">{{ group.description || '-' }}</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm text-gray-900 dark:text-white">{{ group.member_count || 0 }}</div>
+                    <div class="text-sm text-text">{{ group.member_count || 0 }}</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <span :class="[
                       'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                      group.is_active ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' : 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
+                      group.is_active ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' : 'bg-gray-100 text-gray-800 dark:bg-surface-tertiary dark:text-text-secondary'
                     ]">
                       {{ group.is_active ? 'Active' : 'Inactive' }}
                     </span>
@@ -889,7 +889,7 @@
                 </tr>
                 <tr v-if="sortedGroups.length === 0">
                   <td colspan="5" class="px-6 py-12 text-center">
-                    <div class="text-sm text-gray-500 dark:text-gray-400">No user groups found</div>
+                    <div class="text-sm text-text-secondary">No user groups found</div>
                   </td>
                 </tr>
               </tbody>
@@ -1119,33 +1119,33 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-visible rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+            <DialogPanel class="relative transform overflow-visible rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div>
                 <div class="mt-3 text-center sm:mt-0 sm:text-left">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                     {{ showEditGroupModal ? 'Edit Group' : 'Create Group' }}
                   </DialogTitle>
                   <div class="mt-4 space-y-4">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      <label class="block text-sm font-medium text-text mb-1">
                         Group Name *
                       </label>
                       <input
                         v-model="groupForm.name"
                         type="text"
-                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                        class="w-full px-3 py-2 border border-border rounded-lg bg-white dark:bg-gray-900 text-text focus:ring-2 focus:ring-success-500"
                         placeholder="Engineering, Admins, etc."
                       />
                     </div>
 
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      <label class="block text-sm font-medium text-text mb-1">
                         Description
                       </label>
                       <textarea
                         v-model="groupForm.description"
                         rows="3"
-                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-success-500"
+                        class="w-full px-3 py-2 border border-border rounded-lg bg-white dark:bg-gray-900 text-text focus:ring-2 focus:ring-success-500"
                         placeholder="Optional description..."
                       ></textarea>
                     </div>
@@ -1157,29 +1157,29 @@
                         id="group_active"
                         class="h-4 w-4 rounded border-gray-300 text-success-600 focus:ring-success-600"
                       />
-                      <label for="group_active" class="ml-2 text-sm text-gray-700 dark:text-gray-300">Active</label>
+                      <label for="group_active" class="ml-2 text-sm text-text">Active</label>
                     </div>
 
                     <!-- Current Members Display (Edit Mode Only) -->
                     <div v-if="showEditGroupModal" class="mt-4">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      <label class="block text-sm font-medium text-text mb-2">
                         Current Members ({{ currentGroupMembers.length }})
                       </label>
-                      <div v-if="loadingGroupMembers" class="text-sm text-gray-500 dark:text-gray-400 italic">
+                      <div v-if="loadingGroupMembers" class="text-sm text-text-secondary italic">
                         Loading members...
                       </div>
-                      <div v-else-if="currentGroupMembers.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic">
+                      <div v-else-if="currentGroupMembers.length === 0" class="text-sm text-text-secondary italic">
                         No members in this group
                       </div>
-                      <div v-else class="max-h-40 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-md">
-                        <ul class="divide-y divide-gray-200 dark:divide-gray-700">
-                          <li v-for="member in currentGroupMembers" :key="member.user_id" class="px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-700">
+                      <div v-else class="max-h-40 overflow-y-auto border border-border rounded-md">
+                        <ul class="divide-y divide-border">
+                          <li v-for="member in currentGroupMembers" :key="member.user_id" class="px-3 py-2 hover:bg-surface-tertiary">
                             <div class="flex items-center justify-between">
                               <div class="flex-1 min-w-0">
-                                <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                                <p class="text-sm font-medium text-text truncate">
                                   {{ member.full_name || member.email }}
                                 </p>
-                                <p v-if="member.full_name" class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                <p v-if="member.full_name" class="text-xs text-text-secondary truncate">
                                   {{ member.email }}
                                 </p>
                               </div>
@@ -1188,7 +1188,7 @@
                           </li>
                         </ul>
                       </div>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p class="mt-1 text-xs text-text-secondary">
                         To add or remove members, edit individual users and update their group assignments.
                       </p>
                     </div>
@@ -1207,7 +1207,7 @@
                 <button
                   @click="closeGroupModal"
                   type="button"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
                 >
                   Cancel
                 </button>
@@ -1245,17 +1245,17 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
               <div>
                 <div class="sm:flex sm:items-start">
                   <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-success-100 dark:bg-success-900/30 sm:mx-0 sm:h-10 sm:w-10">
                     <Square3Stack3DIcon class="h-6 w-6 text-success-600 dark:text-success-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
-                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
                       Manage Members - {{ selectedGroupForMembers?.group_name || selectedGroupForMembers?.name }}
                     </DialogTitle>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    <p class="text-sm text-text-secondary mt-1">
                       Assign and remove users from this group
                     </p>
                   </div>
@@ -1265,23 +1265,23 @@
                 <div class="mt-6 grid grid-cols-2 gap-6">
                   <!-- Available Users (LEFT) -->
                   <div>
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">
+                    <h4 class="text-sm font-medium text-text mb-3">
                       Available Users ({{ availableUsers.length }})
                     </h4>
-                    <div class="border border-gray-200 dark:border-gray-700 rounded-lg max-h-96 overflow-y-auto">
-                      <div v-if="availableUsers.length === 0" class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                    <div class="border border-border rounded-lg max-h-96 overflow-y-auto">
+                      <div v-if="availableUsers.length === 0" class="p-4 text-center text-sm text-text-secondary">
                         All users are assigned
                       </div>
                       <div
                         v-for="user in availableUsers"
                         :key="user.id"
-                        class="p-3 border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center justify-between"
+                        class="p-3 border-b border-border last:border-b-0 hover:bg-surface-hover flex items-center justify-between"
                       >
                         <div class="flex items-center space-x-3">
-                          <UserIcon class="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                          <UserIcon class="h-5 w-5 text-text-secondary" />
                           <div>
-                            <p class="text-sm font-medium text-gray-900 dark:text-white">{{ user.first_name }} {{ user.last_name }}</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ user.email }}</p>
+                            <p class="text-sm font-medium text-text">{{ user.first_name }} {{ user.last_name }}</p>
+                            <p class="text-xs text-text-secondary">{{ user.email }}</p>
                           </div>
                         </div>
                         <button
@@ -1297,23 +1297,23 @@
 
                   <!-- Assigned Users (RIGHT) -->
                   <div>
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">
+                    <h4 class="text-sm font-medium text-text mb-3">
                       Assigned Users ({{ assignedGroupUsers.length }})
                     </h4>
-                    <div class="border border-gray-200 dark:border-gray-700 rounded-lg max-h-96 overflow-y-auto">
-                      <div v-if="assignedGroupUsers.length === 0" class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                    <div class="border border-border rounded-lg max-h-96 overflow-y-auto">
+                      <div v-if="assignedGroupUsers.length === 0" class="p-4 text-center text-sm text-text-secondary">
                         No users assigned
                       </div>
                       <div
                         v-for="user in assignedGroupUsers"
                         :key="user.id"
-                        class="p-3 border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center justify-between"
+                        class="p-3 border-b border-border last:border-b-0 hover:bg-surface-hover flex items-center justify-between"
                       >
                         <div class="flex items-center space-x-3">
                           <UserIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
                           <div>
-                            <p class="text-sm font-medium text-gray-900 dark:text-white">{{ user.first_name }} {{ user.last_name }}</p>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ user.email }}</p>
+                            <p class="text-sm font-medium text-text">{{ user.first_name }} {{ user.last_name }}</p>
+                            <p class="text-xs text-text-secondary">{{ user.email }}</p>
                           </div>
                         </div>
                         <button
@@ -1352,20 +1352,20 @@
       <!-- This element is to trick the browser into centering the modal contents. -->
       <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
 
-      <div class="relative inline-block transform rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
+      <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
         <div class="sm:flex sm:items-start">
           <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
             <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
           </div>
           <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-            <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white" id="modal-title">
+            <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
               Delete User Group
             </h3>
             <div class="mt-2">
-              <p class="text-sm text-gray-500 dark:text-gray-400">
-                Are you sure you want to delete the group <span class="font-semibold text-gray-900 dark:text-white">"{{ groupToDelete?.name }}"</span>?
+              <p class="text-sm text-text-secondary">
+                Are you sure you want to delete the group <span class="font-semibold text-text">"{{ groupToDelete?.name }}"</span>?
               </p>
-              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+              <p class="mt-2 text-sm text-text-secondary">
                 This action cannot be undone. Group members will not be deleted and will remain in the system.
               </p>
             </div>
@@ -1382,7 +1382,7 @@
           <button
             type="button"
             @click="cancelDeleteGroup"
-            class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+            class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
           >
             Cancel
           </button>

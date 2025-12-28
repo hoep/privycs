@@ -1,10 +1,10 @@
 <template>
-  <div class="relative h-full w-full rounded-lg overflow-hidden border border-border bg-white dark:bg-gray-800">
+  <div class="relative h-full w-full rounded-lg overflow-hidden border border-border bg-surface">
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center h-full">
       <div class="text-center">
         <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 dark:border-info-400"></div>
-        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">Loading map data...</p>
+        <p class="mt-4 text-sm text-text-secondary">Loading map data...</p>
       </div>
     </div>
 
@@ -14,7 +14,7 @@
         <svg class="mx-auto h-12 w-12 text-error-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
         </svg>
-        <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">{{ error }}</p>
+        <p class="mt-4 text-sm text-text-secondary">{{ error }}</p>
       </div>
     </div>
 
@@ -25,18 +25,18 @@
     <div class="absolute top-4 left-4 z-[1000] card-lg border border-border px-4 py-2">
       <div class="flex items-center space-x-2">
         <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-        <span class="text-sm font-medium text-gray-900 dark:text-white">
+        <span class="text-sm font-medium text-text">
           {{ connections.length }} Active Shields
         </span>
       </div>
     </div>
 
     <!-- Legend (smaller, without box, bottom edge) -->
-    <div class="absolute bottom-0 left-0 right-0 z-[1000] bg-gradient-to-t from-white/90 dark:from-gray-900/90 to-transparent px-4 py-2">
+    <div class="absolute bottom-0 left-0 right-0 z-[1000] bg-gradient-to-t from-surface/90 to-transparent px-4 py-2">
       <div class="flex items-center justify-center space-x-4 text-xs">
         <div v-for="(item, index) in legendItems" :key="index" class="flex items-center space-x-1.5">
           <div class="w-2 h-2 rounded-full" :style="{ backgroundColor: item.color }"></div>
-          <span class="text-gray-700 dark:text-gray-300 font-medium">{{ item.label }}</span>
+          <span class="text-text-secondary font-medium">{{ item.label }}</span>
         </div>
       </div>
     </div>

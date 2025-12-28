@@ -1,12 +1,12 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900 py-8 px-4 sm:px-6 lg:px-8">
+  <div class="min-h-screen bg-surface-secondary py-8 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto">
       <!-- Header -->
       <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
+        <h1 class="text-3xl font-bold text-text">
           Routing Interface Management
         </h1>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        <p class="mt-2 text-sm text-text-secondary">
           Configure overlay routing for your WireGuard interfaces. Link routing interfaces from the global provider pool to route traffic through external VPN providers.
         </p>
       </div>
@@ -15,7 +15,7 @@
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div class="flex flex-col items-center space-y-4">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-primary-400"></div>
-          <p class="text-sm text-gray-600 dark:text-gray-400">Loading interfaces...</p>
+          <p class="text-sm text-text-secondary">Loading interfaces...</p>
         </div>
       </div>
 
@@ -43,8 +43,8 @@
         <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
-        <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No interfaces found</h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h3 class="mt-2 text-sm font-medium text-text">No interfaces found</h3>
+        <p class="mt-1 text-sm text-text-secondary">
           Create a WireGuard interface to get started.
         </p>
         <div class="mt-6">
@@ -63,7 +63,7 @@
       <!-- Interface Cards -->
       <div v-else>
         <div class="mb-6">
-          <h2 class="text-lg font-medium text-gray-900 dark:text-white">
+          <h2 class="text-lg font-medium text-text">
             Select Interface to Configure
           </h2>
         </div>
@@ -84,10 +84,10 @@
                 </div>
               </div>
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                <p class="text-sm font-medium text-text truncate">
                   {{ iface.name }}
                 </p>
-                <p class="text-sm text-gray-500 dark:text-gray-400 truncate">
+                <p class="text-sm text-text-secondary truncate">
                   {{ iface.address }}
                 </p>
               </div>
@@ -100,12 +100,12 @@
 
             <div class="mt-4 grid grid-cols-2 gap-4 text-xs">
               <div>
-                <dt class="text-gray-500 dark:text-gray-400">Port</dt>
-                <dd class="mt-1 font-mono text-gray-900 dark:text-white">{{ iface.listen_port }}</dd>
+                <dt class="text-text-secondary">Port</dt>
+                <dd class="mt-1 font-mono text-text">{{ iface.listen_port }}</dd>
               </div>
               <div v-if="iface.peers_count !== undefined">
-                <dt class="text-gray-500 dark:text-gray-400">Peers</dt>
-                <dd class="mt-1 text-gray-900 dark:text-white">{{ iface.peers_count }}</dd>
+                <dt class="text-text-secondary">Peers</dt>
+                <dd class="mt-1 text-text">{{ iface.peers_count }}</dd>
               </div>
             </div>
           </router-link>

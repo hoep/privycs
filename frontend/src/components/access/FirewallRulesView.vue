@@ -7,8 +7,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Rules</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total || 0 }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Rules</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total || 0 }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
@@ -16,7 +16,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All firewall rules</p>
+          <p class="text-xs text-text-secondary truncate">All firewall rules</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
       </div>
@@ -26,8 +26,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Rules</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Rules</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
@@ -35,7 +35,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently active rules</p>
+          <p class="text-xs text-text-secondary truncate">Currently active rules</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
@@ -45,8 +45,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protected Users</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.users }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Protected Users</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.users }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
@@ -54,7 +54,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Users with firewall rules</p>
+          <p class="text-xs text-text-secondary truncate">Users with firewall rules</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
@@ -64,8 +64,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Last Sync</p>
-              <p class="mt-3 text-2xl font-bold text-gray-900 dark:text-white">{{ stats.lastSync || 'Never' }}</p>
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Last Sync</p>
+              <p class="mt-3 text-2xl font-bold text-text">{{ stats.lastSync || 'Never' }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
@@ -73,7 +73,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Firewall rules synced</p>
+          <p class="text-xs text-text-secondary truncate">Firewall rules synced</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
@@ -88,7 +88,7 @@
             type="text"
             v-model="filters.search"
             placeholder="Search rules, users..."
-            class="block w-64 rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-warning-600 sm:text-sm sm:leading-6 bg-surface dark:bg-gray-800 dark:text-white"
+            class="block w-64 rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-warning-600 sm:text-sm sm:leading-6 bg-surface bg-surface text-text"
           />
           <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
             <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
@@ -97,22 +97,22 @@
 
         <!-- User Filter -->
         <Menu as="div" class="relative inline-block">
-          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md card px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+          <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md card px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
             {{ selectedUserName || 'All Users' }}
-            <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
             <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md card border border-border max-h-64 overflow-y-auto">
               <div class="py-1">
                 <MenuItem v-slot="{ active }">
-                  <button @click="filters.user_id = null" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UsersIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="filters.user_id = null" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     All Users
                   </button>
                 </MenuItem>
                 <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
-                  <button @click="filters.user_id = user.id" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UserIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="filters.user_id = user.id" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UserIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     {{ user.email }}
                   </button>
                 </MenuItem>
@@ -138,7 +138,7 @@
       <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
         <div class="px-4 py-12 text-center bg-surface">
           <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-warning-600 border-r-transparent"></div>
-          <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading firewall rules...</p>
+          <p class="mt-2 text-sm text-text-secondary">Loading firewall rules...</p>
         </div>
       </div>
     </div>
@@ -162,9 +162,9 @@
     <div v-else-if="filteredRules.length === 0" class="mt-8 pb-12">
       <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
         <div class="px-4 py-12 text-center bg-surface">
-          <FireIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No firewall rules</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Firewall rules are generated automatically from network access grants.</p>
+          <FireIcon class="mx-auto h-12 w-12 text-text-secondary" />
+          <h3 class="mt-2 text-sm font-semibold text-text">No firewall rules</h3>
+          <p class="mt-1 text-sm text-text-secondary">Firewall rules are generated automatically from network access grants.</p>
         </div>
       </div>
     </div>
@@ -174,47 +174,47 @@
       <div class="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
         <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
           <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg">
-            <table class="min-w-full divide-y divide-gray-300 dark:divide-gray-700">
+            <table class="min-w-full divide-y divide-border">
               <thead class="bg-surface-tertiary">
                 <tr>
-                  <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-xs font-semibold text-gray-900 dark:text-white sm:pl-6">User</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-900 dark:text-white">Chain</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-900 dark:text-white">Rule</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-900 dark:text-white">Status</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-900 dark:text-white">Last Sync</th>
+                  <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-xs font-semibold text-text sm:pl-6">User</th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-text">Chain</th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-text">Rule</th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-text">Status</th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-text">Last Sync</th>
                   <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6">
                     <span class="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-border card">
-                <tr v-for="rule in filteredRules" :key="rule.id" class="hover:bg-gray-50 dark:hover:bg-gray-800">
+                <tr v-for="rule in filteredRules" :key="rule.id" class="hover:bg-surface-tertiary">
                   <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
                     <div class="flex items-center">
-                      <div class="flex-shrink-0 h-8 w-8 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center">
-                        <UserIcon class="h-4 w-4 text-gray-600 dark:text-gray-300" />
+                      <div class="flex-shrink-0 h-8 w-8 bg-surface-tertiary rounded-full flex items-center justify-center">
+                        <UserIcon class="h-4 w-4 text-text-secondary" />
                       </div>
                       <div class="ml-3">
-                        <div class="font-medium text-gray-900 dark:text-white">{{ rule.user?.email || 'System' }}</div>
-                        <div class="text-gray-500 dark:text-gray-400">{{ rule.vpn_ip || '-' }}</div>
+                        <div class="font-medium text-text">{{ rule.user?.email || 'System' }}</div>
+                        <div class="text-text-secondary">{{ rule.vpn_ip || '-' }}</div>
                       </div>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-900 dark:text-white font-mono">
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text font-mono">
                     {{ rule.chain }}
                   </td>
-                  <td class="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 font-mono max-w-md truncate">
+                  <td class="px-3 py-4 text-sm text-text-secondary font-mono max-w-md truncate">
                     {{ rule.rule }}
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span :class="[
                       'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium',
-                      rule.is_active ? 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-500/10 dark:text-gray-400 dark:ring-gray-500/20'
+                      rule.is_active ? 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20' : 'bg-surface-secondary text-text-secondary ring-1 ring-inset ring-border'
                     ]">
                       {{ rule.is_active ? 'Active' : 'Inactive' }}
                     </span>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">
                     {{ rule.last_sync ? formatDate(rule.last_sync) : 'Never' }}
                   </td>
                   <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">

@@ -4,13 +4,13 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <!-- Agent Selector -->
       <div class="flex items-center gap-3">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+        <label class="text-sm font-medium text-text whitespace-nowrap">
           Agent:
         </label>
         <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
           <div class="relative min-w-[200px]">
             <ListboxButton class="relative w-full cursor-pointer rounded-lg card py-2 pl-3 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
+              <span class="block truncate text-sm text-text">
                 {{ agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent }}
               </span>
               <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
@@ -20,7 +20,7 @@
             <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
               <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto dropdown py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                 <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
-                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
                     <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.hostname || agent.id }}</span>
                     <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
                       <CheckIcon class="h-5 w-5" aria-hidden="true" />
@@ -43,7 +43,7 @@
             :class="[
               timeRange === option.value
                 ? 'bg-error-600 text-white font-semibold'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                : 'text-text hover:bg-surface-tertiary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
           >
@@ -62,8 +62,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Alerts Generated</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Alerts Generated</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatNumber(aggregatedMetrics.alerts_generated) }}
               </p>
             </div>
@@ -73,7 +73,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Security alerts detected</p>
+          <p class="text-xs text-text-secondary truncate">Security alerts detected</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
       </div>
@@ -83,8 +83,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Events Processed</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Events Processed</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatNumber(aggregatedMetrics.events_processed_total) }}
               </p>
             </div>
@@ -94,7 +94,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Total events analyzed</p>
+          <p class="text-xs text-text-secondary truncate">Total events analyzed</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
       </div>
@@ -104,8 +104,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Success Rate</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Success Rate</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ aggregatedMetrics.processing_success_rate.toFixed(1) }}%
               </p>
             </div>
@@ -115,7 +115,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Processing efficiency</p>
+          <p class="text-xs text-text-secondary truncate">Processing efficiency</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
       </div>
@@ -125,8 +125,8 @@
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Threats</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Threats</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                 {{ formatNumber(aggregatedMetrics.active_threats) }}
               </p>
             </div>
@@ -136,7 +136,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently tracked</p>
+          <p class="text-xs text-text-secondary truncate">Currently tracked</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
       </div>
@@ -146,7 +146,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Alerts Over Time -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Alerts over time
         </h3>
         <v-chart
@@ -159,7 +159,7 @@
 
       <!-- Events Processing Rate -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Events processing rate
         </h3>
         <v-chart
@@ -172,7 +172,7 @@
 
       <!-- Resource Usage (CPU & Memory) -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Resource usage
         </h3>
         <v-chart
@@ -185,7 +185,7 @@
 
       <!-- Active Threats Trend -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        <h3 class="text-sm font-semibold text-text mb-4">
           Active threats trend
         </h3>
         <v-chart
@@ -199,10 +199,10 @@
 
     <!-- Source Comparison -->
     <div class="card p-6">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+      <h3 class="text-sm font-semibold text-text mb-4">
         Bans created and released per time period
       </h3>
-      <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
+      <p class="text-xs text-text-secondary mb-4">
         Created (positive): CrowdSec ban decisions + Suricata auto-bans | Released (negative): Expired bans
       </p>
       <v-chart
