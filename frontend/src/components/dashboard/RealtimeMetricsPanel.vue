@@ -168,7 +168,8 @@
               </div>
               <span class="text-lg font-semibold text-gray-900 dark:text-gray-100">VPN Status</span>
             </div>
-            <div v-if="agentSummary?.connected_peers > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200">
+            <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients -->
+            <div v-if="(agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200">
               ACTIVE
             </div>
             <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-warning-100 text-warning-800 dark:bg-warning-800/80 dark:text-warning-200">
@@ -179,7 +180,8 @@
             <div class="grid grid-cols-2 gap-3">
               <div class="subcard rounded-lg px-3 py-2">
                 <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Connections</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', agentSummary?.connected_peers || 0) || 'text-gray-900 dark:text-gray-100']">{{ agentSummary?.connected_peers || 0 }}/{{ agentSummary?.total_peers || 0 }}</div>
+                <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients -->
+                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', (agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0)) || 'text-gray-900 dark:text-gray-100']">{{ (agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) }}/{{ (agentSummary?.total_peers || 0) + (agentSummary?.openvpn_clients_total || 0) }}</div>
               </div>
               <div class="subcard rounded-lg px-3 py-2">
                 <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Packet Loss</div>

@@ -229,16 +229,17 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 
 // GetVPNAggregatedMetrics returns aggregated VPN metrics across all active agents
 // including total bandwidth, traffic, and average latency for the last 2 minutes
+// Consolidated: WireGuard + OpenVPN data
 func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, error) {
 	query := `
-		WITH active_agents AS (
-			-- Get agents that have sent metrics in the last 2 minutes
+		WITH wg_active_agents AS (
+			-- Get WireGuard agents that have sent metrics in the last 2 minutes
 			SELECT DISTINCT agent_id
 			FROM wireguard_metrics_timeseries
 			WHERE time >= NOW() - INTERVAL '2 minutes'
 		),
-		interface_traffic_deltas AS (
-			-- Calculate bandwidth from consecutive measurements
+		wg_interface_traffic_deltas AS (
+			-- Calculate WireGuard bandwidth from consecutive measurements
 			SELECT
 				agent_id,
 				interface_name,
@@ -251,12 +252,12 @@ func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetri
 				LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) as prev_tx_bytes,
 				LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) as prev_time
 			FROM wireguard_metrics_timeseries w
-			WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
-			  AND w.time >= NOW() - INTERVAL '5 minutes'  -- Look back further for rate calculation
-			  AND w.peer_public_key IS NULL  -- Interface-level metrics only
+			WHERE w.agent_id IN (SELECT agent_id FROM wg_active_agents)
+			  AND w.time >= NOW() - INTERVAL '5 minutes'
+			  AND w.peer_public_key IS NULL
 		),
-		calculated_rates AS (
-			-- Calculate rates in bytes per second from traffic deltas
+		wg_calculated_rates AS (
+			-- Calculate WireGuard rates in bytes per second
 			SELECT
 				agent_id,
 				interface_name,
@@ -268,21 +269,21 @@ func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetri
 				CASE
 					WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
 					AND EXTRACT(EPOCH FROM (time - prev_time)) > 0
-					AND rx_bytes >= prev_rx_bytes  -- Handle counter resets
+					AND rx_bytes >= prev_rx_bytes
 					THEN (rx_bytes - prev_rx_bytes) / EXTRACT(EPOCH FROM (time - prev_time))
 					ELSE 0
 				END as rx_rate_bytes_per_sec,
 				CASE
 					WHEN prev_tx_bytes IS NOT NULL AND prev_time IS NOT NULL
 					AND EXTRACT(EPOCH FROM (time - prev_time)) > 0
-					AND tx_bytes >= prev_tx_bytes  -- Handle counter resets
+					AND tx_bytes >= prev_tx_bytes
 					THEN (tx_bytes - prev_tx_bytes) / EXTRACT(EPOCH FROM (time - prev_time))
 					ELSE 0
 				END as tx_rate_bytes_per_sec
-			FROM interface_traffic_deltas
+			FROM wg_interface_traffic_deltas
 		),
-		latest_metrics AS (
-			-- Get the latest metrics with calculated rates for each agent-interface
+		wg_latest_metrics AS (
+			-- Get the latest WireGuard metrics for each agent-interface
 			SELECT DISTINCT ON (agent_id, interface_name)
 				agent_id,
 				interface_name,
@@ -292,16 +293,37 @@ func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetri
 				tx_rate_bytes_per_sec,
 				latency_ms,
 				packet_loss_percent
-			FROM calculated_rates
-			WHERE time >= NOW() - INTERVAL '2 minutes'  -- Only recent metrics
+			FROM wg_calculated_rates
+			WHERE time >= NOW() - INTERVAL '2 minutes'
 			ORDER BY agent_id, interface_name, time DESC
+		),
+		ovpn_latest_metrics AS (
+			-- Get OpenVPN metrics from 1-minute aggregation (delta-based)
+			SELECT
+				agent_id,
+				interface_name,
+				SUM(rx_bytes) as rx_bytes,
+				SUM(tx_bytes) as tx_bytes,
+				SUM(rx_bytes) / 60.0 as rx_rate_bytes_per_sec,
+				SUM(tx_bytes) / 60.0 as tx_rate_bytes_per_sec,
+				0::float as latency_ms,
+				0::float as packet_loss_percent
+			FROM openvpn_traffic_metrics_1min
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+			GROUP BY agent_id, interface_name
+		),
+		combined_metrics AS (
+			-- Combine WireGuard and OpenVPN metrics
+			SELECT * FROM wg_latest_metrics
+			UNION ALL
+			SELECT * FROM ovpn_latest_metrics
 		)
 		SELECT
 			COALESCE(SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0), 0) as total_bandwidth_mbps,
 			COALESCE(SUM(rx_bytes + tx_bytes), 0) as total_traffic_bytes,
 			COALESCE(AVG(NULLIF(latency_ms, 0)), 0) as avg_latency_ms,
 			COALESCE(AVG(NULLIF(packet_loss_percent, 0)), 0) as avg_packet_loss
-		FROM latest_metrics
+		FROM combined_metrics
 	`
 
 	var metrics VPNAggregatedMetrics

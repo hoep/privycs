@@ -7,8 +7,8 @@
       isMobile ? 'mobile-sidebar' : ''
     ]"
   >
-    <!-- Logo Section -->
-    <div class="flex items-center h-16 px-4 border-b border-border">
+    <!-- Logo Section (Fixed height, never shrinks) -->
+    <div class="flex-shrink-0 flex items-center h-16 px-4 border-b border-border">
       <img
         src="/privycs.png"
         alt="Privycs"
@@ -32,8 +32,8 @@
       </button>
     </div>
 
-    <!-- Navigation Items -->
-    <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto scrollbar-hide">
+    <!-- Navigation Items (scrollable, takes remaining space) -->
+    <nav class="flex-1 min-h-0 px-2 py-4 space-y-1 overflow-y-auto sidebar-scrollbar">
       <template v-for="item in navigationItems" :key="item.name">
         <!-- Regular menu item (no children) -->
         <router-link
@@ -175,8 +175,8 @@
       </template>
     </nav>
 
-    <!-- Bottom User Section (Sticky) -->
-    <div class="border-t border-border p-2">
+    <!-- Bottom User Section (Fixed at bottom, never shrinks) -->
+    <div class="flex-shrink-0 border-t border-border p-2">
       <!-- Server Settings -->
       <router-link
         to="/settings"
@@ -902,5 +902,33 @@ watch(() => route.path, (newPath) => {
 .submenu-leave-to {
   height: 0;
   opacity: 0;
+}
+
+/* Sidebar scrollbar - thin and subtle, visible on hover */
+.sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.sidebar-scrollbar:hover {
+  scrollbar-color: var(--ui-border) transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 2px;
+  transition: background-color 0.2s ease;
+}
+
+.sidebar-scrollbar:hover::-webkit-scrollbar-thumb {
+  background-color: var(--ui-border);
 }
 </style>

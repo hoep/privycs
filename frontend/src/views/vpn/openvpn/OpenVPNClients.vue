@@ -87,6 +87,17 @@
               {{ exitPointStats.total }}
             </span>
           </button>
+          <button
+            @click="activeTab = 'templates'"
+            :class="[
+              activeTab === 'templates'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Templates
+          </button>
         </nav>
       </div>
 
@@ -374,13 +385,14 @@
                     class="flex items-center space-x-2"
                   >
                     <span
-                      v-if="getGeoData(client.real_address)"
+                      v-if="geolocationAvailable && getGeoData(client.real_address)"
                       class="cursor-pointer"
                       @mouseenter="showTooltip($event, client.real_address)"
                       @mouseleave="hideTooltip"
                     >
                       <FlagIcon
                         :country-code="getGeoData(client.real_address)?.country_code"
+                        :show-tooltip="false"
                         size="lg"
                       />
                     </span>
@@ -514,7 +526,7 @@
                 <!-- Endpoint with Flag -->
                 <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400">
                   <div
-                    v-if="client.real_address && getGeoData(client.real_address)"
+                    v-if="client.real_address && geolocationAvailable && getGeoData(client.real_address)"
                     class="flex items-center justify-center space-x-2"
                   >
                     <span
@@ -524,6 +536,7 @@
                     >
                       <FlagIcon
                         :country-code="getGeoData(client.real_address)?.country_code"
+                        :show-tooltip="false"
                         size="md"
                       />
                     </span>
@@ -602,13 +615,14 @@
                 class="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-border"
               >
                 <span
-                  v-if="getGeoData(client.real_address)"
+                  v-if="geolocationAvailable && getGeoData(client.real_address)"
                   class="cursor-pointer"
                   @mouseenter="showTooltip($event, client.real_address)"
                   @mouseleave="hideTooltip"
                 >
                   <FlagIcon
                     :country-code="getGeoData(client.real_address)?.country_code"
+                    :show-tooltip="false"
                     size="lg"
                   />
                 </span>
@@ -893,6 +907,12 @@
         </div>
       </div>
       <!-- End Exit Points Tab Content -->
+
+      <!-- Templates Tab Content -->
+      <div v-if="activeTab === 'templates'">
+        <ClientTemplatesTab :interfaces="interfaces" />
+      </div>
+      <!-- End Templates Tab Content -->
     </div>
 
     <!-- Create Client Modal -->
@@ -1688,6 +1708,7 @@ import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
 import OpenVPNClientsGeoGraph from '@/components/openvpn/OpenVPNClientsGeoGraph.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
+import ClientTemplatesTab from '@/components/openvpn/ClientTemplatesTab.vue'
 import { getAllPeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
 import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'

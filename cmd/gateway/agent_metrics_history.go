@@ -262,7 +262,7 @@ func (h *AgentMetricsAPIHandler) handleCurrentBandwidth(w http.ResponseWriter, r
 	h.sendJSON(w, response)
 }
 
-// handleBandwidthHistory returns historical bandwidth data
+// handleBandwidthHistory returns historical bandwidth data (consolidated WireGuard + OpenVPN)
 func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r *http.Request) {
 	limitStr := r.URL.Query().Get("limit")
 	limit := 30
@@ -282,15 +282,38 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 		return
 	}
 
+	// Consolidated bandwidth query: WireGuard (rate-based) + OpenVPN (delta-based)
+	// Uses UNION ALL to combine both protocols, then aggregates by time bucket
 	query := `
+		WITH combined_bandwidth AS (
+			-- WireGuard: uses rate-based metrics (bytes per second)
+			SELECT
+				date_trunc('minute', time) as time_bucket,
+				SUM(tx_rate_bytes_per_sec) as tx_bytes_per_sec,
+				SUM(rx_rate_bytes_per_sec) as rx_bytes_per_sec
+			FROM wireguard_metrics_timeseries
+			WHERE time >= NOW() - INTERVAL '2 hours'
+			GROUP BY date_trunc('minute', time)
+
+			UNION ALL
+
+			-- OpenVPN: uses delta metrics (bytes per minute, converted to per second)
+			SELECT
+				time as time_bucket,
+				SUM(tx_bytes) / 60.0 as tx_bytes_per_sec,
+				SUM(rx_bytes) / 60.0 as rx_bytes_per_sec
+			FROM openvpn_traffic_metrics_1min
+			WHERE time >= NOW() - INTERVAL '2 hours'
+			GROUP BY time
+		)
 		SELECT
-			time,
-			SUM(rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) / (1024.0 * 1024.0 * 8.0) as bandwidth_mbps,
-			SUM(tx_rate_bytes_per_sec) as tx_bytes_per_sec,
-			SUM(rx_rate_bytes_per_sec) as rx_bytes_per_sec
-		FROM wireguard_metrics_timeseries
-		GROUP BY time
-		ORDER BY time DESC
+			time_bucket as time,
+			SUM(rx_bytes_per_sec + tx_bytes_per_sec) / (1024.0 * 1024.0 * 8.0) as bandwidth_mbps,
+			SUM(tx_bytes_per_sec) as tx_bytes_per_sec,
+			SUM(rx_bytes_per_sec) as rx_bytes_per_sec
+		FROM combined_bandwidth
+		GROUP BY time_bucket
+		ORDER BY time_bucket DESC
 		LIMIT $1`
 
 	rows, err := h.gateway.dbManager.GetDB().Query(query, limit)
@@ -328,7 +351,7 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 		Timestamp: time.Now(),
 		Data:      dataPoints,
 		Count:     len(dataPoints),
-		Source:    "database_historical",
+		Source:    "database_consolidated",
 	}
 
 	h.sendJSON(w, response)

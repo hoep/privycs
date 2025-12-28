@@ -1,9 +1,11 @@
 package main
 
 import (
-	"os/exec"
 	"bufio"
+	"log"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -122,11 +124,19 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 		statusFiles = append(statusFiles, matches...)
 	}
 
+	// Check systemd runtime status files (used by openvpn-server@.service)
+	systemdStatusGlob := "/run/openvpn-server/status-*.log"
+	if matches, err := glob(systemdStatusGlob); err == nil {
+		statusFiles = append(statusFiles, matches...)
+	}
+
 	// Collect all currently connected clients
 	connectedClients := make(map[string]bool)
 	for _, statusFile := range statusFiles {
-		if fileExists(statusFile) {
+		exists := fileExists(statusFile)
+		if exists {
 			clients := m.getConnectedClientsFromStatus(statusFile)
+			log.Printf("[DEBUG] agent: OpenVPN status sync - file %s: found %d clients: %v", statusFile, len(clients), clients)
 			for _, client := range clients {
 				connectedClients[client] = true
 			}
@@ -139,7 +149,7 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 		clientList = append(clientList, client)
 	}
 
-	logger.Debug("OpenVPN periodic sync: %d clients currently connected", len(clientList))
+	log.Printf("[INFO] agent: OpenVPN periodic sync: sending %d clients to gateway: %v", len(clientList), clientList)
 
 	err := m.agent.SendMessage(GatewayMessage{
 		Type: "openvpn_status_sync",
@@ -155,11 +165,15 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 
 // getConnectedClientsFromStatus reads a status file and returns list of connected client names
 func (m *OpenVPNLogMonitor) getConnectedClientsFromStatus(statusFile string) []string {
-	cmd := execCommand("sudo", "cat", statusFile)
+	// execCommand already prepends sudo
+	cmd := execCommand("cat", statusFile)
 	output, err := cmd.Output()
 	if err != nil {
+		log.Printf("[ERROR] agent: Failed to read status file %s: %v", statusFile, err)
 		return nil
 	}
+
+	log.Printf("[DEBUG] agent: Status file %s output length: %d bytes", statusFile, len(output))
 
 	var clients []string
 	lines := strings.Split(string(output), "\n")
@@ -182,6 +196,7 @@ func (m *OpenVPNLogMonitor) getConnectedClientsFromStatus(statusFile string) []s
 			fields := strings.Split(line, ",")
 			if len(fields) >= 2 {
 				commonName := fields[1]
+				log.Printf("[DEBUG] agent: Found CLIENT_LIST entry, commonName: %s", commonName)
 				if commonName != "" && commonName != "UNDEF" {
 					clients = append(clients, commonName)
 				}
@@ -196,7 +211,10 @@ func (m *OpenVPNLogMonitor) getConnectedClientsFromStatus(statusFile string) []s
 // for all currently connected clients. This synchronizes the database on startup.
 func (m *OpenVPNLogMonitor) syncExistingConnections() {
 	// Wait a moment for WebSocket connection to be established
+	log.Printf("[INFO] agent: OpenVPN startup sync: waiting 5 seconds for WebSocket connection...")
 	time.Sleep(5 * time.Second)
+
+	log.Printf("[INFO] agent: OpenVPN startup sync: checking status files...")
 
 	// Check common status file locations
 	statusFiles := []string{
@@ -211,11 +229,25 @@ func (m *OpenVPNLogMonitor) syncExistingConnections() {
 		statusFiles = append(statusFiles, matches...)
 	}
 
+	// Check systemd runtime status files (used by openvpn-server@.service)
+	// These are typically at /run/openvpn-server/status-<interface>.log
+	systemdStatusGlob := "/run/openvpn-server/status-*.log"
+	if matches, err := glob(systemdStatusGlob); err == nil {
+		statusFiles = append(statusFiles, matches...)
+		log.Printf("[INFO] agent: OpenVPN startup sync: found %d systemd status files", len(matches))
+	}
+
+	foundFiles := 0
 	for _, statusFile := range statusFiles {
-		if fileExists(statusFile) {
+		exists := fileExists(statusFile)
+		log.Printf("[INFO] agent: OpenVPN startup sync: checking %s (exists=%v)", statusFile, exists)
+		if exists {
+			foundFiles++
 			m.parseStatusFile(statusFile)
 		}
 	}
+
+	log.Printf("[INFO] agent: OpenVPN startup sync: completed, found %d status files", foundFiles)
 }
 
 // glob is a simple wrapper around filepath.Glob
@@ -237,15 +269,15 @@ func glob(pattern string) ([]string, error) {
 
 // parseStatusFile reads an OpenVPN status file and sends connect events for connected clients
 func (m *OpenVPNLogMonitor) parseStatusFile(statusFile string) {
-	// Use sudo cat to read status file (OpenVPN runs as root)
-	cmd := execCommand("sudo", "cat", statusFile)
+	// Use cat to read status file (execCommand already prepends sudo)
+	cmd := execCommand("cat", statusFile)
 	output, err := cmd.Output()
 	if err != nil {
-		logger.Debug("Failed to read OpenVPN status file %s: %v", statusFile, err)
+		log.Printf("[ERROR] agent: Failed to read OpenVPN status file %s: %v", statusFile, err)
 		return
 	}
 
-	logger.Info("Syncing existing OpenVPN connections from %s", statusFile)
+	log.Printf("[INFO] agent: Syncing existing OpenVPN connections from %s (%d bytes)", statusFile, len(output))
 
 	// Extract interface name from status file path if possible
 	interfaceName := m.extractInterfaceFromPath(statusFile)
@@ -299,7 +331,7 @@ func (m *OpenVPNLogMonitor) parseClientListEntry(line, interfaceName string) {
 	realAddress = strings.TrimPrefix(realAddress, "tcp4:")
 	realAddress = strings.TrimPrefix(realAddress, "tcp6:")
 
-	logger.Info("OpenVPN startup sync: client %s connected from %s (VPN IP: %s)", commonName, realAddress, virtualAddress)
+	log.Printf("[INFO] agent: OpenVPN startup sync: client %s connected from %s (VPN IP: %s)", commonName, realAddress, virtualAddress)
 
 	// Send connect event to Gateway
 	err := m.agent.SendMessage(GatewayMessage{
@@ -315,9 +347,9 @@ func (m *OpenVPNLogMonitor) parseClientListEntry(line, interfaceName string) {
 		},
 	})
 	if err != nil {
-		logger.Error("Failed to send openvpn_client_connect for %s: %v", commonName, err)
+		log.Printf("[ERROR] agent: Failed to send openvpn_client_connect for %s: %v", commonName, err)
 	} else {
-		logger.Info("Sent openvpn_client_connect event for client %s", commonName)
+		log.Printf("[INFO] agent: Sent openvpn_client_connect event for client %s", commonName)
 	}
 }
 
@@ -326,6 +358,23 @@ func (m *OpenVPNLogMonitor) extractInterfaceFromPath(path string) string {
 	// Example paths:
 	// /var/log/openvpn/status.log -> "unknown"
 	// /var/log/openvpn/ovnMobile1/status.log -> "ovnMobile1"
+	// /run/openvpn-server/status-ovnShield1.log -> "ovnShield1"
+
+	// Check for systemd format: /run/openvpn-server/status-<interface>.log
+	if strings.Contains(path, "/run/openvpn-server/status-") {
+		// Extract interface name from filename
+		filename := filepath.Base(path)
+		// Remove "status-" prefix and ".log" suffix
+		if strings.HasPrefix(filename, "status-") && strings.HasSuffix(filename, ".log") {
+			interfaceName := strings.TrimPrefix(filename, "status-")
+			interfaceName = strings.TrimSuffix(interfaceName, ".log")
+			if interfaceName != "" {
+				return interfaceName
+			}
+		}
+	}
+
+	// Check for traditional format: /var/log/openvpn/<interface>/status.log
 	parts := strings.Split(path, "/")
 	for i, part := range parts {
 		if part == "openvpn" && i+2 < len(parts) && parts[i+2] == "status.log" {
@@ -564,6 +613,14 @@ func (m *OpenVPNLogMonitor) detectClientDisconnect(line string) bool {
 	}
 
 	if commonName != "" {
+		// CRITICAL: Before sending disconnect, verify client is not still connected
+		// Mobile clients often reconnect immediately after disconnect (network switch, wake-up)
+		// The log shows old session disconnect, but new session is already established
+		if m.isClientStillConnected(commonName) {
+			log.Printf("[DEBUG] agent: Ignoring stale disconnect for %s - client still connected in status file", commonName)
+			return false
+		}
+
 		interfaceName := m.extractInterfaceName(line)
 
 		logger.Info("OpenVPN client disconnected: %s", commonName)
@@ -585,6 +642,41 @@ func (m *OpenVPNLogMonitor) detectClientDisconnect(line string) bool {
 		}
 
 		return true
+	}
+
+	return false
+}
+
+// isClientStillConnected checks if a client is currently connected in any status file
+// This prevents false disconnect events when a client has already reconnected
+func (m *OpenVPNLogMonitor) isClientStillConnected(clientName string) bool {
+	statusFiles := []string{
+		"/var/log/openvpn/status.log",
+		"/var/log/openvpn/openvpn-status.log",
+		"/run/openvpn/status.log",
+	}
+
+	// Also check interface-specific status files
+	interfaceStatusGlob := "/var/log/openvpn/*/status.log"
+	if matches, err := glob(interfaceStatusGlob); err == nil {
+		statusFiles = append(statusFiles, matches...)
+	}
+
+	// Check systemd runtime status files (used by openvpn-server@.service)
+	systemdStatusGlob := "/run/openvpn-server/status-*.log"
+	if matches, err := glob(systemdStatusGlob); err == nil {
+		statusFiles = append(statusFiles, matches...)
+	}
+
+	for _, statusFile := range statusFiles {
+		if fileExists(statusFile) {
+			clients := m.getConnectedClientsFromStatus(statusFile)
+			for _, client := range clients {
+				if client == clientName {
+					return true
+				}
+			}
+		}
 	}
 
 	return false

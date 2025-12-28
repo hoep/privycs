@@ -695,7 +695,10 @@ const interfacesRunning = computed(() => {
 const connectedClients = computed(() => {
   // Keep previous value during loading to prevent flickering
   if (!hasAgentData.value && !agentSummary.value) return 0
-  return agentSummary.value?.connected_peers || 0
+  // Consolidated: WireGuard peers + OpenVPN clients
+  const wgPeers = agentSummary.value?.connected_peers || 0
+  const ovpnClients = agentSummary.value?.openvpn_clients_connected || 0
+  return wgPeers + ovpnClients
 })
 
 const vpnBreakdown = computed(() => {

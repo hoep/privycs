@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -105,6 +106,17 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	db := g.dbManager.GetDB()
 
+	// Strip port from real_address if present (OpenVPN sends IP:port format)
+	// The inet type in PostgreSQL doesn't accept ports
+	realAddressForDB := realAddress
+	if idx := strings.LastIndex(realAddressForDB, ":"); idx != -1 {
+		// Check if this looks like an IPv6 address or IP:port
+		if !strings.Contains(realAddressForDB[:idx], ":") {
+			// It's IPv4:port format, strip the port
+			realAddressForDB = realAddressForDB[:idx]
+		}
+	}
+
 	// 1. Get client and interface details from database
 	var clientID, interfaceID int
 	var interfaceRole string
@@ -149,7 +161,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 			last_ref = NOW(),
 			updated_at = NOW()
 		WHERE id = $3
-	`, realAddress, virtualAddress, clientID)
+	`, realAddressForDB, virtualAddress, clientID)
 
 	if err != nil {
 		logger.Error("Failed to update OpenVPN client status: %v", err)

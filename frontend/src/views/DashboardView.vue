@@ -648,9 +648,12 @@ const stats = ref([
     }),
     connectedUsers: computed(() => {
       // Prioritize Agent database data for accurate peer count
+      // CONSOLIDATED: WireGuard peers + OpenVPN clients
       const agentSummary = agentMetrics.value?.summary?.value
-      if (agentSummary?.connected_peers !== undefined) {
-        return agentSummary.connected_peers
+      if (agentSummary) {
+        const wgPeers = agentSummary.connected_peers || 0
+        const ovpnClients = agentSummary.openvpn_clients_connected || 0
+        return wgPeers + ovpnClients
       }
 
       // Fallback to Gateway/performance metrics

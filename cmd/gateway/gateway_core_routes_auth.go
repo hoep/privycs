@@ -118,4 +118,47 @@ func (g *Gateway) registerAuthRoutes(router *mux.Router, authMiddleware *AuthMid
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.HandleListTemplatesByInterface))))).Methods("GET", "OPTIONS")
+
+	// OpenVPN Client Templates API (authentication required)
+	router.HandleFunc("/api/v1/openvpn/client-templates",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleListOpenVPNClientTemplates))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/openvpn/client-templates/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetOpenVPNClientTemplate))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/openvpn/client-templates",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleCreateOpenVPNClientTemplate))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/openvpn/client-templates/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleUpdateOpenVPNClientTemplate))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/openvpn/client-templates/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleDeleteOpenVPNClientTemplate))))).Methods("DELETE", "OPTIONS")
+
+	router.HandleFunc("/api/v1/openvpn/interfaces/{id}/templates",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleListOpenVPNClientTemplatesByInterface))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/openvpn/client-templates/{id}/ccd",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGenerateCCDFromTemplate))))).Methods("GET", "OPTIONS")
 }

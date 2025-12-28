@@ -1,0 +1,530 @@
+<template>
+  <TransitionRoot as="template" :show="isOpen">
+    <Dialog class="relative z-50" @close="closeModal">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+              <!-- Header -->
+              <div class="sm:flex sm:items-start mb-6">
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/20 sm:mx-0 sm:h-10 sm:w-10">
+                  <DocumentDuplicateIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                </div>
+                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                    {{ isEditMode ? 'Edit Client Template' : 'Create Client Template' }}
+                  </DialogTitle>
+                  <div class="mt-2">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      {{ isEditMode ? 'Update template configuration for OpenVPN clients' : 'Create a reusable configuration template for OpenVPN clients' }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Form -->
+              <form @submit.prevent="handleSubmit" class="mt-0">
+                <div class="space-y-6">
+                  <!-- Template Name & Interface -->
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Template Name -->
+                    <div>
+                      <label for="template-name" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Template Name
+                        <span class="text-error-500">*</span>
+                      </label>
+                      <input
+                        id="template-name"
+                        v-model="formData.template_name"
+                        type="text"
+                        required
+                        maxlength="100"
+                        placeholder="e.g., Remote Access Template"
+                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Descriptive name for this template (max 100 characters)
+                      </p>
+                    </div>
+
+                    <!-- Interface Selection -->
+                    <div>
+                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+                        Interface
+                        <span class="text-error-500">*</span>
+                      </label>
+                      <Menu as="div" class="relative">
+                        <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
+                          <span class="truncate">{{ selectedInterfaceName || 'Select an interface' }}</span>
+                          <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+                        </MenuButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg focus:outline-none max-h-60 overflow-y-auto">
+                            <div class="py-1">
+                              <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                                <button
+                                  type="button"
+                                  @click="formData.interface_id = iface.id"
+                                  :class="[
+                                    active ? 'bg-surface-secondary text-text' : 'text-text',
+                                    formData.interface_id === iface.id ? 'font-semibold' : 'font-normal',
+                                    'flex items-center px-4 py-2 text-sm w-full text-left'
+                                  ]"
+                                >
+                                  <ServerIcon class="mr-3 h-5 w-5 text-gray-400" aria-hidden="true" />
+                                  {{ iface.interface_name }}
+                                </button>
+                              </MenuItem>
+                              <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
+                                No OpenVPN interfaces available
+                              </div>
+                            </div>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {{ isEditMode ? 'Interface cannot be changed after creation' : 'Select the OpenVPN interface for this template' }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Client Type & Tunnel Type -->
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Client Type -->
+                    <div>
+                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                        Client Type
+                      </label>
+                      <select
+                        v-model="formData.client_type"
+                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      >
+                        <option value="standard">Standard (Remote Access)</option>
+                        <option value="site-to-site">Site-to-Site (Branch Office)</option>
+                        <option value="mobile">Mobile (Nomadic)</option>
+                        <option value="server">Server (P2P Server)</option>
+                        <option value="router">Router (Routing Node)</option>
+                      </select>
+                    </div>
+
+                    <!-- Tunnel Type -->
+                    <div>
+                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                        Tunnel Type
+                        <span class="text-error-500">*</span>
+                      </label>
+                      <div class="flex space-x-4">
+                        <label class="flex items-center p-3 border rounded-md cursor-pointer flex-1" :class="[
+                          formData.tunnel_type === 'full'
+                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                            : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        ]">
+                          <input
+                            v-model="formData.tunnel_type"
+                            type="radio"
+                            value="full"
+                            class="h-4 w-4 text-primary-600 focus:ring-primary-500"
+                          />
+                          <span class="ml-3">
+                            <span class="block text-sm font-medium text-gray-900 dark:text-white">Full</span>
+                          </span>
+                        </label>
+                        <label class="flex items-center p-3 border rounded-md cursor-pointer flex-1" :class="[
+                          formData.tunnel_type === 'split'
+                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                            : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        ]">
+                          <input
+                            v-model="formData.tunnel_type"
+                            type="radio"
+                            value="split"
+                            class="h-4 w-4 text-primary-600 focus:ring-primary-500"
+                          />
+                          <span class="ml-3">
+                            <span class="block text-sm font-medium text-gray-900 dark:text-white">Split</span>
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Redirect Gateway (for full tunnel) -->
+                  <div v-if="formData.tunnel_type === 'full'" class="flex items-center">
+                    <input
+                      id="redirect-gateway"
+                      v-model="formData.redirect_gateway"
+                      type="checkbox"
+                      class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                    />
+                    <label for="redirect-gateway" class="ml-2 block text-sm text-gray-900 dark:text-white">
+                      Push redirect-gateway to client (route all traffic through VPN)
+                    </label>
+                  </div>
+
+                  <!-- Networks (for split tunnel) -->
+                  <div v-if="formData.tunnel_type === 'split'" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Push Routes -->
+                    <div>
+                      <label for="push-routes" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Push Routes (Networks TO client)
+                      </label>
+                      <NetworkSelector
+                        v-model="formData.push_routes"
+                        placeholder="e.g., 10.0.0.0/8, 192.168.0.0/16"
+                      />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Networks accessible through the VPN (push "route ...")
+                      </p>
+                    </div>
+
+                    <!-- iRoute -->
+                    <div>
+                      <label for="iroute" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        iRoute (Networks FROM client)
+                      </label>
+                      <NetworkSelector
+                        v-model="formData.iroute"
+                        placeholder="e.g., 192.168.100.0/24"
+                      />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Networks behind the client (internal routing)
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- DNS Servers -->
+                  <div>
+                    <label for="push-dns" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      DNS Servers
+                    </label>
+                    <input
+                      id="push-dns"
+                      v-model="formData.push_dns"
+                      type="text"
+                      placeholder="e.g., 10.100.10.8, 10.100.11.8"
+                      class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Comma-separated DNS servers to push to client
+                    </p>
+                  </div>
+
+                  <!-- Keepalive -->
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label for="keepalive-ping" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Keepalive Ping (seconds)
+                      </label>
+                      <input
+                        id="keepalive-ping"
+                        v-model.number="formData.keepalive_ping"
+                        type="number"
+                        min="0"
+                        max="300"
+                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      />
+                    </div>
+                    <div>
+                      <label for="keepalive-timeout" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Keepalive Timeout (seconds)
+                      </label>
+                      <input
+                        id="keepalive-timeout"
+                        v-model.number="formData.keepalive_timeout"
+                        type="number"
+                        min="0"
+                        max="3600"
+                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Push Reset -->
+                  <div class="flex items-center">
+                    <input
+                      id="push-reset"
+                      v-model="formData.push_reset"
+                      type="checkbox"
+                      class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                    />
+                    <label for="push-reset" class="ml-2 block text-sm text-gray-900 dark:text-white">
+                      Push Reset (reset server push options for this client)
+                    </label>
+                  </div>
+
+                  <!-- Description -->
+                  <div>
+                    <label for="description" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      Description
+                    </label>
+                    <textarea
+                      id="description"
+                      v-model="formData.description"
+                      rows="3"
+                      placeholder="Template description and use case..."
+                      class="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                    ></textarea>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Optional description to help identify this template's purpose
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="mt-6 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    @click="closeModal"
+                    class="rounded-md bg-white dark:bg-gray-700 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    :disabled="!isFormValid || isSubmitting"
+                    class="inline-flex justify-center items-center rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <span v-if="!isSubmitting">{{ isEditMode ? 'Update Template' : 'Create Template' }}</span>
+                    <span v-else class="flex items-center gap-2">
+                      <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Saving...
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+</template>
+
+<script setup>
+import { ref, computed, watch } from 'vue'
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionRoot,
+  TransitionChild,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuItems
+} from '@headlessui/vue'
+import {
+  DocumentDuplicateIcon,
+  ChevronDownIcon,
+  ServerIcon
+} from '@heroicons/vue/24/outline'
+import NetworkSelector from '../peers/NetworkSelector.vue'
+import { getOpenVPNInterfaces } from '../../services/openvpnApi'
+import { createClientTemplate, updateClientTemplate } from '../../services/openvpnClientTemplatesApi'
+import { useToast } from '../../composables/useToast'
+
+const props = defineProps({
+  isOpen: {
+    type: Boolean,
+    required: true
+  },
+  template: {
+    type: Object,
+    default: null
+  }
+})
+
+const emit = defineEmits(['close', 'saved'])
+const toast = useToast()
+
+// State
+const interfaces = ref([])
+const isSubmitting = ref(false)
+const isEditMode = computed(() => props.template !== null)
+
+// Form data
+const formData = ref({
+  template_name: '',
+  interface_id: null,
+  tunnel_type: 'split',
+  redirect_gateway: false,
+  push_routes: '',
+  iroute: '',
+  push_dns: '',
+  push_options: '',
+  client_type: 'standard',
+  keepalive_ping: 10,
+  keepalive_timeout: 120,
+  push_reset: false,
+  description: ''
+})
+
+// Computed
+const selectedInterfaceName = computed(() => {
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface ? iface.interface_name : ''
+})
+
+const isFormValid = computed(() => {
+  if (!formData.value.template_name.trim()) return false
+  if (!formData.value.interface_id) return false
+  if (formData.value.tunnel_type === 'split') {
+    if (!formData.value.push_routes && !formData.value.iroute) {
+      return false
+    }
+  }
+  return true
+})
+
+// Methods
+const loadInterfaces = async () => {
+  try {
+    const response = await getOpenVPNInterfaces()
+    let interfaceList = []
+    if (Array.isArray(response)) {
+      interfaceList = response
+    } else if (response && response.data && Array.isArray(response.data)) {
+      interfaceList = response.data
+    } else if (response && Array.isArray(response.interfaces)) {
+      interfaceList = response.interfaces
+    }
+    interfaces.value = interfaceList
+  } catch (error) {
+    console.error('Failed to load OpenVPN interfaces:', error)
+    toast.error('Failed to load interfaces')
+  }
+}
+
+const loadTemplateData = () => {
+  if (props.template) {
+    formData.value = {
+      template_name: props.template.template_name,
+      interface_id: props.template.interface_id,
+      tunnel_type: props.template.tunnel_type,
+      redirect_gateway: props.template.redirect_gateway || false,
+      push_routes: Array.isArray(props.template.push_routes) ? props.template.push_routes.join(',') : (props.template.push_routes || ''),
+      iroute: Array.isArray(props.template.iroute) ? props.template.iroute.join(',') : (props.template.iroute || ''),
+      push_dns: Array.isArray(props.template.push_dns) ? props.template.push_dns.join(',') : (props.template.push_dns || ''),
+      push_options: Array.isArray(props.template.push_options) ? props.template.push_options.join(',') : (props.template.push_options || ''),
+      client_type: props.template.client_type || 'standard',
+      keepalive_ping: props.template.keepalive_ping || 10,
+      keepalive_timeout: props.template.keepalive_timeout || 120,
+      push_reset: props.template.push_reset || false,
+      description: props.template.description || ''
+    }
+  }
+}
+
+const resetForm = () => {
+  formData.value = {
+    template_name: '',
+    interface_id: null,
+    tunnel_type: 'split',
+    redirect_gateway: false,
+    push_routes: '',
+    iroute: '',
+    push_dns: '',
+    push_options: '',
+    client_type: 'standard',
+    keepalive_ping: 10,
+    keepalive_timeout: 120,
+    push_reset: false,
+    description: ''
+  }
+}
+
+const parseNetworks = (networksStr) => {
+  if (!networksStr) return []
+  return networksStr.split(',').map(n => n.trim()).filter(n => n)
+}
+
+const handleSubmit = async () => {
+  if (!isFormValid.value) return
+
+  isSubmitting.value = true
+  try {
+    const templateData = {
+      template_name: formData.value.template_name.trim(),
+      interface_id: formData.value.interface_id,
+      tunnel_type: formData.value.tunnel_type,
+      redirect_gateway: formData.value.redirect_gateway,
+      push_routes: parseNetworks(formData.value.push_routes),
+      iroute: parseNetworks(formData.value.iroute),
+      push_dns: parseNetworks(formData.value.push_dns),
+      push_options: parseNetworks(formData.value.push_options),
+      client_type: formData.value.client_type,
+      keepalive_ping: formData.value.keepalive_ping,
+      keepalive_timeout: formData.value.keepalive_timeout,
+      push_reset: formData.value.push_reset,
+      description: formData.value.description.trim()
+    }
+
+    if (isEditMode.value) {
+      await updateClientTemplate(props.template.id, templateData)
+      toast.success('Template updated successfully')
+    } else {
+      await createClientTemplate(templateData)
+      toast.success('Template created successfully')
+    }
+
+    emit('saved')
+  } catch (error) {
+    console.error('Failed to save template:', error)
+    toast.error(error.response?.data?.message || 'Failed to save template')
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+const closeModal = () => {
+  emit('close')
+}
+
+// Watchers
+watch(() => props.isOpen, (newVal) => {
+  if (newVal) {
+    loadInterfaces()
+    if (props.template) {
+      loadTemplateData()
+    } else {
+      resetForm()
+    }
+  }
+})
+
+watch(() => props.template, () => {
+  if (props.isOpen && props.template) {
+    loadTemplateData()
+  }
+})
+</script>
