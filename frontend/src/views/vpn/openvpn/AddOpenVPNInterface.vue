@@ -831,6 +831,20 @@ const getRoleModeDescription = computed(() => {
   return descriptions[`${interface_role}-${interface_mode}`] || 'Select a role and mode to see configuration details.'
 })
 
+// Helper function to map interface_role to valid interface_type
+// Valid interface_type values are: 'server', 'client', 'p2p'
+const getInterfaceTypeFromRole = (role, mode) => {
+  const typeMapping = {
+    'server': 'server',
+    'client': 'client',
+    'routing': 'p2p',
+    'overlay': mode === 'client' ? 'client' : 'server',
+    'overlay_providers': 'client', // Connects to external VPN providers
+    'overlay_clients': 'server'    // VPN server for end-users
+  }
+  return typeMapping[role] || 'server'
+}
+
 // Methods
 const nextStep = () => {
   if (canProceed.value && currentStep.value < 3) {
@@ -871,7 +885,7 @@ const createInterface = async () => {
     const payload = {
       agent_id: formData.value.agent_id,
       interface_name: formData.value.interface_name,
-      interface_type: formData.value.interface_role === 'routing' ? 'p2p' : formData.value.interface_role,
+      interface_type: getInterfaceTypeFromRole(formData.value.interface_role, formData.value.interface_mode),
       interface_role: formData.value.interface_role,
       interface_mode: formData.value.interface_mode,
       listen_port: formData.value.port,

@@ -543,61 +543,87 @@ func (w *WebSocketAgent) handleOpenvpnCreateInterface(msg GatewayMessage) {
 	if !result.Success {
 		logger.Error("OpenVPN create interface failed: %s", result.Error)
 	}
+
+	// Send response back to gateway
+	response := GatewayMessage{
+		Type:      "response",
+		RequestID: msg.RequestID,
+		Data: map[string]interface{}{
+			"success": result.Success,
+			"error":   result.Error,
+			"result":  result.Result,
+		},
+	}
+
+	if err := w.sendMessage(response); err != nil {
+		logger.Error("Failed to send openvpn_create_interface response to gateway: %v", err)
+	} else {
+		logger.Info("OpenVPN create interface response sent to gateway: success=%v", result.Success)
+	}
 }
 
 func (w *WebSocketAgent) handleOpenvpnUpdateInterface(msg GatewayMessage) {
 	logger.Info("Received OpenVPN update interface request from gateway")
 	result := w.updateOpenVPNInterfaceCommand(msg.Data)
-	if !result.Success {
-		logger.Error("OpenVPN update interface failed: %s", result.Error)
-	}
+	w.sendOpenvpnResponse(msg.RequestID, "update_interface", result)
 }
 
 func (w *WebSocketAgent) handleOpenvpnDeleteInterface(msg GatewayMessage) {
 	logger.Info("Received OpenVPN delete interface request from gateway")
 	result := w.deleteOpenVPNInterfaceCommand(msg.Data)
-	if !result.Success {
-		logger.Error("OpenVPN delete interface failed: %s", result.Error)
-	}
+	w.sendOpenvpnResponse(msg.RequestID, "delete_interface", result)
 }
 
 func (w *WebSocketAgent) handleOpenvpnStart(msg GatewayMessage) {
 	logger.Info("Received OpenVPN start request from gateway")
 	result := w.startOpenVPNInterfaceCommand(msg.Data)
-	if !result.Success {
-		logger.Error("OpenVPN start failed: %s", result.Error)
-	}
+	w.sendOpenvpnResponse(msg.RequestID, "start", result)
 }
 
 func (w *WebSocketAgent) handleOpenvpnStop(msg GatewayMessage) {
 	logger.Info("Received OpenVPN stop request from gateway")
 	result := w.stopOpenVPNInterfaceCommand(msg.Data)
-	if !result.Success {
-		logger.Error("OpenVPN stop failed: %s", result.Error)
-	}
+	w.sendOpenvpnResponse(msg.RequestID, "stop", result)
 }
 
 func (w *WebSocketAgent) handleOpenvpnRestart(msg GatewayMessage) {
 	logger.Info("Received OpenVPN restart request from gateway")
 	result := w.restartOpenVPNInterfaceCommand(msg.Data)
-	if !result.Success {
-		logger.Error("OpenVPN restart failed: %s", result.Error)
-	}
+	w.sendOpenvpnResponse(msg.RequestID, "restart", result)
 }
 
 func (w *WebSocketAgent) handleOpenvpnReload(msg GatewayMessage) {
 	logger.Info("Received OpenVPN reload request from gateway")
 	result := w.reloadOpenVPNInterfaceCommand(msg.Data)
-	if !result.Success {
-		logger.Error("OpenVPN reload failed: %s", result.Error)
-	}
+	w.sendOpenvpnResponse(msg.RequestID, "reload", result)
 }
 
 func (w *WebSocketAgent) handleOpenvpnStatus(msg GatewayMessage) {
 	logger.Info("Received OpenVPN status request from gateway")
 	result := w.getOpenVPNStatusCommand(msg.Data)
+	w.sendOpenvpnResponse(msg.RequestID, "status", result)
+}
+
+// sendOpenvpnResponse sends a response back to the gateway for OpenVPN commands
+func (w *WebSocketAgent) sendOpenvpnResponse(requestID, commandType string, result *CommandResult) {
 	if !result.Success {
-		logger.Error("OpenVPN get status failed: %s", result.Error)
+		logger.Error("OpenVPN %s failed: %s", commandType, result.Error)
+	}
+
+	response := GatewayMessage{
+		Type:      "response",
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"success": result.Success,
+			"error":   result.Error,
+			"result":  result.Result,
+		},
+	}
+
+	if err := w.sendMessage(response); err != nil {
+		logger.Error("Failed to send openvpn_%s response to gateway: %v", commandType, err)
+	} else {
+		logger.Info("OpenVPN %s response sent to gateway: success=%v", commandType, result.Success)
 	}
 }
 

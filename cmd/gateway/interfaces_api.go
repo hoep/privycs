@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -435,28 +436,59 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		log.Printf("SUCCESS: Interface %s stored in database with role=%s, mode=%s", req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
 	}
 
-	// For overlay_clients role, we need to update the overlay fields
+	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link
 	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID != nil {
-		// Update overlay fields in a goroutine with retries since sync might not have completed yet
-		go func(agentID, interfaceName string, providerID *int, routingPolicy string) {
+		// Update overlay fields and create link in a goroutine with retries since sync might not have completed yet
+		go func(agentID, interfaceName string, providerID *int, vpnType, routingPolicy string, address []string) {
+			var interfaceID int
+			var clientSubnet string
+
+			// Get client subnet from address
+			if len(address) > 0 {
+				clientSubnet = address[0]
+			}
+
+			// Retry loop to wait for interface sync
 			for i := 0; i < 10; i++ {
 				time.Sleep(500 * time.Millisecond)
-				result, err := g.dbManager.GetDB().Exec(`
+
+				// Update overlay fields and get interface ID
+				err := g.dbManager.GetDB().QueryRow(`
 					UPDATE wireguard_interfaces
 					SET overlay_provider_interface_id = $1, overlay_routing_policy = $2
 					WHERE agent_id = $3 AND interface_name = $4
-				`, providerID, routingPolicy, agentID, interfaceName)
+					RETURNING id, address
+				`, providerID, routingPolicy, agentID, interfaceName).Scan(&interfaceID, &clientSubnet)
+
 				if err != nil {
 					log.Printf("WARN: Failed to update overlay fields for %s (attempt %d): %v", interfaceName, i+1, err)
 					continue
 				}
-				rowsAffected, _ := result.RowsAffected()
-				if rowsAffected > 0 {
-					log.Printf("SUCCESS: Updated overlay fields for interface %s (provider_id=%d, policy=%s)", interfaceName, *providerID, routingPolicy)
+
+				if interfaceID > 0 {
+					log.Printf("SUCCESS: Updated overlay fields for interface %s (id=%d, provider_id=%d, policy=%s)", interfaceName, interfaceID, *providerID, routingPolicy)
+
+					// Create Shield-Provider Link
+					linkConfig := ShieldInterfaceConfig{
+						ShieldInterfaceID:   interfaceID,
+						ShieldInterfaceType: "wireguard",
+						ShieldInterfaceName: interfaceName,
+						ShieldAgentID:       agentID,
+						ShieldClientSubnet:  clientSubnet,
+						ProviderInterfaceID: *providerID,
+						ProviderVPNType:     vpnType,
+						RoutingPolicy:       routingPolicy,
+					}
+
+					if err := g.AutoCreateShieldProviderLink(context.Background(), linkConfig); err != nil {
+						log.Printf("WARN: Failed to auto-create Shield-Provider Link for WireGuard %s: %v", interfaceName, err)
+					} else {
+						log.Printf("INFO: Auto-created Shield-Provider Link for WireGuard overlay_clients %s -> provider %d", interfaceName, *providerID)
+					}
 					break
 				}
 			}
-		}(req.AgentID, req.InterfaceName, req.OverlayProviderInterfaceID, req.OverlayRoutingPolicy)
+		}(req.AgentID, req.InterfaceName, req.OverlayProviderInterfaceID, req.OverlayProviderVPNType, req.OverlayRoutingPolicy, req.Address)
 	}
 
 	// We return success to frontend immediately

@@ -114,12 +114,23 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 		}
 	}
 
-	// Sign with CA (use WithoutSudo for temp dir operations)
+	// Create extensions file for client certificate
+	extFilePath := filepath.Join(tmpDir, "client_ext.cnf")
+	extContent := "keyUsage = digitalSignature\nextendedKeyUsage = clientAuth\n"
+	if err := os.WriteFile(extFilePath, []byte(extContent), 0600); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write extensions file: %v", err),
+		}
+	}
+
+	// Sign with CA including key usage extensions (use WithoutSudo for temp dir operations)
 	clientCertPath := filepath.Join(tmpDir, "client.crt")
 	cmd = execCommandWithoutSudo("openssl", "x509", "-req", "-in", csrPath,
 		"-CA", caCertPath, "-CAkey", caKeyPath,
 		"-CAcreateserial", "-out", clientCertPath,
-		"-days", strconv.Itoa(daysValid))
+		"-days", strconv.Itoa(daysValid),
+		"-sha256", "-extfile", extFilePath)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,

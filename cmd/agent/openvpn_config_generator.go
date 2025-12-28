@@ -478,16 +478,44 @@ func parseNetworkConfig(args map[string]interface{}, data *ServerConfigData) {
 	if sn6, ok := args["server_network_ipv6"].(string); ok {
 		data.ServerNetworkIPv6 = sn6
 	}
+	// Handle push_routes - can be string (comma-separated) or array
 	if routes, ok := args["push_routes"].(string); ok && routes != "" {
 		data.PushRoutes = strings.Split(routes, ",")
 		for i := range data.PushRoutes {
 			data.PushRoutes[i] = strings.TrimSpace(data.PushRoutes[i])
 		}
+	} else if routesArr, ok := args["push_routes"].([]interface{}); ok && len(routesArr) > 0 {
+		for _, r := range routesArr {
+			if routeStr, ok := r.(string); ok && routeStr != "" {
+				data.PushRoutes = append(data.PushRoutes, strings.TrimSpace(routeStr))
+			}
+		}
+	} else if routesStrArr, ok := args["push_routes"].([]string); ok && len(routesStrArr) > 0 {
+		for _, r := range routesStrArr {
+			if r != "" {
+				data.PushRoutes = append(data.PushRoutes, strings.TrimSpace(r))
+			}
+		}
 	}
+	// Handle push_dns - can be string (comma-separated) or array
 	if dns, ok := args["push_dns"].(string); ok && dns != "" {
 		data.PushDNS = strings.Split(dns, ",")
 		for i := range data.PushDNS {
 			data.PushDNS[i] = strings.TrimSpace(data.PushDNS[i])
+		}
+	} else if dnsArr, ok := args["push_dns"].([]interface{}); ok && len(dnsArr) > 0 {
+		// Handle array format (from JSON)
+		for _, d := range dnsArr {
+			if dnsStr, ok := d.(string); ok && dnsStr != "" {
+				data.PushDNS = append(data.PushDNS, strings.TrimSpace(dnsStr))
+			}
+		}
+	} else if dnsStrArr, ok := args["push_dns"].([]string); ok && len(dnsStrArr) > 0 {
+		// Handle []string format directly
+		for _, d := range dnsStrArr {
+			if d != "" {
+				data.PushDNS = append(data.PushDNS, strings.TrimSpace(d))
+			}
 		}
 	}
 }

@@ -58,7 +58,18 @@ type ShieldProviderLinkParams struct {
 	// Routing
 	RoutingTableBase int
 	RoutingPriority  int
+
+	// Bypass Networks - local networks that should NOT go through VPN exit
+	// These are "networks behind server" that clients need to access locally
+	BypassNetworks []string
 }
+
+const (
+	// Bypass rules use priority 50 (higher than Shield's 100) to be evaluated first
+	shieldBypassRulePriority = 50
+	// Use existing bypass table 50 which contains local network routes
+	shieldBypassRoutingTable = 50
+)
 
 // shieldProviderLinkActivateCommand creates routing infrastructure for shield-provider link
 // Works for all 4 protocol combinations
@@ -112,10 +123,25 @@ func (w *WebSocketAgent) shieldProviderLinkActivateCommand(args map[string]inter
 		returnRoutes++
 	}
 
+	// Step 6: Add bypass rules for local networks (networks behind server)
+	// These rules have higher priority (50) than the VPN routing (100)
+	// Traffic to bypass networks uses table 50 which has local routes
+	bypassRulesCreated := 0
+	if len(params.BypassNetworks) > 0 {
+		logger.Info("Adding %d bypass network rules for shield %s", len(params.BypassNetworks), params.ShieldClientSubnet)
+		for _, network := range params.BypassNetworks {
+			if err := w.addShieldBypassRule(params.ShieldClientSubnet, network); err != nil {
+				logger.Warning("Failed to add bypass rule for %s: %v", network, err)
+			} else {
+				bypassRulesCreated++
+			}
+		}
+	}
+
 	executionTime := time.Since(startTime).Milliseconds()
 
-	logger.Info("Shield-provider link %d activated in %dms (rules: %d, nat: %d, routes: %d)",
-		params.LinkID, executionTime, routingRules, natRules, returnRoutes)
+	logger.Info("Shield-provider link %d activated in %dms (rules: %d, nat: %d, routes: %d, bypass: %d)",
+		params.LinkID, executionTime, routingRules, natRules, returnRoutes, bypassRulesCreated)
 
 	return &CommandResult{
 		Success: true,
@@ -128,6 +154,7 @@ func (w *WebSocketAgent) shieldProviderLinkActivateCommand(args map[string]inter
 			"routing_rules_created": routingRules,
 			"nat_rules_created":     natRules,
 			"return_routes_created": returnRoutes,
+			"bypass_rules_created":  bypassRulesCreated,
 			"execution_time_ms":     executionTime,
 		},
 	}
@@ -191,10 +218,13 @@ func (w *WebSocketAgent) shieldProviderLinkDeactivateCommand(args map[string]int
 		routesRemoved++
 	}
 
+	// Step 5: Remove bypass rules for this shield subnet
+	bypassRemoved := w.removeShieldBypassRules(shieldClientSubnet)
+
 	executionTime := time.Since(startTime).Milliseconds()
 
-	logger.Info("Shield-provider link %d deactivated in %dms (rules: %d, nat: %d, routes: %d)",
-		int(linkID), executionTime, rulesRemoved, natRemoved, routesRemoved)
+	logger.Info("Shield-provider link %d deactivated in %dms (rules: %d, nat: %d, routes: %d, bypass: %d)",
+		int(linkID), executionTime, rulesRemoved, natRemoved, routesRemoved, bypassRemoved)
 
 	return &CommandResult{
 		Success: true,
@@ -205,6 +235,7 @@ func (w *WebSocketAgent) shieldProviderLinkDeactivateCommand(args map[string]int
 			"rules_removed":       rulesRemoved,
 			"nat_removed":         natRemoved,
 			"routes_removed":      routesRemoved,
+			"bypass_removed":      bypassRemoved,
 			"execution_time_ms":   executionTime,
 		},
 	}
@@ -254,6 +285,27 @@ func parseShieldProviderLinkParams(args map[string]interface{}) (*ShieldProvider
 		params.RoutingPriority = 100
 	}
 
+	// Bypass networks (optional - networks that should be routed locally, not via VPN)
+	if v, ok := args["bypass_networks"].([]interface{}); ok {
+		for _, net := range v {
+			if netStr, ok := net.(string); ok && netStr != "" {
+				// Skip IPv6 for now (table 50 may not have IPv6 routes)
+				if !strings.Contains(netStr, ":") {
+					params.BypassNetworks = append(params.BypassNetworks, netStr)
+				}
+			}
+		}
+	}
+	// Also support comma-separated string format
+	if v, ok := args["bypass_networks"].(string); ok && v != "" {
+		for _, net := range strings.Split(v, ",") {
+			net = strings.TrimSpace(net)
+			if net != "" && !strings.Contains(net, ":") {
+				params.BypassNetworks = append(params.BypassNetworks, net)
+			}
+		}
+	}
+
 	// Validation
 	if params.ShieldClientSubnet == "" {
 		return nil, fmt.Errorf("shield_client_subnet required")
@@ -279,13 +331,26 @@ func (w *WebSocketAgent) shieldNamespaceExists(namespace string) bool {
 }
 
 // addShieldRoutingTable creates routing table with default via provider veth
+// Traffic must route TO the namespace side (ProviderVethNsIP), not the host side
 func (w *WebSocketAgent) addShieldRoutingTable(p *ShieldProviderLinkParams) error {
+	// Use namespace-side veth IP as gateway (traffic enters namespace via this IP)
+	// Fallback to host IP if NS IP not available (backward compatibility)
+	gatewayIP := p.ProviderVethNsIP
+	if gatewayIP == "" {
+		gatewayIP = p.ProviderVethHostIP
+	}
 	// Extract IP without CIDR mask
-	vethIP := strings.Split(p.ProviderVethHostIP, "/")[0]
+	vethIP := strings.Split(gatewayIP, "/")[0]
 
-	// ip route add default via {provider_veth_host_ip} table {routing_table_base}
+	// Also need the host-side veth device name
+	vethDev := p.ProviderVethHost
+	if vethDev == "" {
+		vethDev = fmt.Sprintf("v0-%d", 0) // Fallback - should not happen
+	}
+
+	// ip route add default via {namespace_veth_ip} dev {host_veth_dev} table {routing_table_base}
 	cmd := exec.Command("sudo", "ip", "route", "add", "default",
-		"via", vethIP, "table", fmt.Sprintf("%d", p.RoutingTableBase))
+		"via", vethIP, "dev", vethDev, "table", fmt.Sprintf("%d", p.RoutingTableBase))
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Ignore "File exists" errors (rule already exists)
@@ -294,7 +359,7 @@ func (w *WebSocketAgent) addShieldRoutingTable(p *ShieldProviderLinkParams) erro
 		}
 	}
 
-	logger.Debug("Added routing table %d: default via %s", p.RoutingTableBase, vethIP)
+	logger.Debug("Added routing table %d: default via %s dev %s", p.RoutingTableBase, vethIP, vethDev)
 	return nil
 }
 
@@ -415,4 +480,91 @@ func (w *WebSocketAgent) removeShieldReturnRoute(namespace, subnet string) error
 		}
 	}
 	return nil
+}
+
+// ============================================================================
+// BYPASS NETWORK RULES
+// ============================================================================
+// Bypass rules allow traffic from Shield clients to reach local networks
+// (networks behind server) without going through the VPN exit.
+//
+// Example: Shield client on 10.100.121.0/24 needs to reach 10.10.10.0/24
+// Without bypass: 10.100.121.x -> table 6000 -> VPN exit (wrong!)
+// With bypass:    10.100.121.x -> 10.10.10.0/24 -> table 50 -> wgRouter1 (correct!)
+//
+// The bypass rule has higher priority (50) than the VPN routing rule (100).
+
+// addShieldBypassRule adds a bypass rule for traffic from shield subnet to local network
+func (w *WebSocketAgent) addShieldBypassRule(shieldSubnet, destNetwork string) error {
+	// ip rule add from {shield_subnet} to {dest_network} lookup 50 priority 50
+	cmd := exec.Command("sudo", "ip", "rule", "add",
+		"from", shieldSubnet,
+		"to", destNetwork,
+		"lookup", fmt.Sprintf("%d", shieldBypassRoutingTable),
+		"priority", fmt.Sprintf("%d", shieldBypassRulePriority))
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		// Ignore "File exists" errors (rule already exists)
+		if !strings.Contains(string(output), "File exists") {
+			return fmt.Errorf("%s", string(output))
+		}
+	}
+
+	logger.Debug("Added shield bypass rule: from %s to %s lookup %d priority %d",
+		shieldSubnet, destNetwork, shieldBypassRoutingTable, shieldBypassRulePriority)
+	return nil
+}
+
+// removeShieldBypassRules removes all bypass rules for a shield subnet
+// Returns the number of rules removed
+func (w *WebSocketAgent) removeShieldBypassRules(shieldSubnet string) int {
+	removed := 0
+
+	// Get all ip rules
+	cmd := exec.Command("ip", "rule", "show")
+	output, err := cmd.Output()
+	if err != nil {
+		logger.Warning("Failed to list ip rules: %v", err)
+		return 0
+	}
+
+	// Find and remove rules matching: priority 50 from {shieldSubnet} to {network} lookup 50
+	priorityStr := fmt.Sprintf("%d:", shieldBypassRulePriority)
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, priorityStr) {
+			continue
+		}
+		if !strings.Contains(line, "from "+shieldSubnet) {
+			continue
+		}
+		if !strings.Contains(line, fmt.Sprintf("lookup %d", shieldBypassRoutingTable)) {
+			continue
+		}
+
+		// Extract destination network from rule
+		// Format: "50:	from 10.100.121.0/24 to 10.10.10.0/24 lookup 50"
+		parts := strings.Fields(line)
+		destNetwork := ""
+		for i, part := range parts {
+			if part == "to" && i+1 < len(parts) {
+				destNetwork = parts[i+1]
+				break
+			}
+		}
+
+		if destNetwork != "" {
+			delCmd := exec.Command("sudo", "ip", "rule", "del",
+				"from", shieldSubnet,
+				"to", destNetwork,
+				"lookup", fmt.Sprintf("%d", shieldBypassRoutingTable),
+				"priority", fmt.Sprintf("%d", shieldBypassRulePriority))
+			if err := delCmd.Run(); err == nil {
+				removed++
+				logger.Debug("Removed shield bypass rule: from %s to %s", shieldSubnet, destNetwork)
+			}
+		}
+	}
+
+	return removed
 }

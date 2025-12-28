@@ -733,7 +733,27 @@ const generateTLSAuth = () => {
   )
 }
 
-const deleteCA = () => {
+const deleteCA = async () => {
+  // First check if any interfaces are using this CA
+  try {
+    const interfaces = await getOpenVPNInterfaces()
+    const dependentInterfaces = interfaces.filter(iface => iface.ca_id === parseInt(caId))
+
+    if (dependentInterfaces.length > 0) {
+      const interfaceNames = dependentInterfaces.map(i => `"${i.interface_name}"`).join(', ')
+      showAlert(
+        'Cannot Delete CA',
+        `This CA is currently in use by the following interface(s): ${interfaceNames}. Please delete or unlink these interfaces first before deleting the CA.`,
+        'error'
+      )
+      return
+    }
+  } catch (error) {
+    console.error('Failed to check interface dependencies:', error)
+    // Continue with deletion attempt - backend will also check
+  }
+
+  // No dependencies found, proceed with confirmation
   showConfirm(
     'Delete Certificate Authority',
     `Are you sure you want to delete CA "${ca.value.name}"? This action cannot be undone and will invalidate all certificates issued by this CA.`,

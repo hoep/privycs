@@ -116,13 +116,33 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 		}
 	}
 
-	// Generate PKI (CA, server cert, DH params, TLS-Auth key)
-	logger.Info("Generating PKI for interface: %s", interfaceName)
-	pkiPaths, err := GeneratePKI(interfaceName)
-	if err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to generate PKI: %v", err),
+	// Check if we should use existing CA (sent by gateway when reusing CA)
+	useExistingCA, _ := args["use_existing_ca"].(bool)
+
+	var pkiPaths *PKIPaths
+	if useExistingCA {
+		// Use existing PKI files - do NOT regenerate!
+		logger.Info("Using existing PKI for interface: %s (use_existing_ca=true)", interfaceName)
+		paths := GetPKIPaths(interfaceName)
+		pkiPaths = &paths
+
+		// Verify PKI files exist
+		if _, err := os.Stat(paths.CACertPath); os.IsNotExist(err) {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("existing CA not found at %s - cannot use existing CA", paths.CACertPath),
+			}
+		}
+	} else {
+		// Generate PKI (CA, server cert, DH params, TLS-Auth key, CRL)
+		logger.Info("Generating new PKI for interface: %s", interfaceName)
+		var err error
+		pkiPaths, err = GeneratePKI(interfaceName)
+		if err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to generate PKI: %v", err),
+			}
 		}
 	}
 

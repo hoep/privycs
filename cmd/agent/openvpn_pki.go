@@ -96,6 +96,11 @@ func GeneratePKI(interfaceName string) (*PKIPaths, error) {
 		return nil, fmt.Errorf("failed to generate TLS-Auth key: %v", err)
 	}
 
+	// Generate initial CRL (required for crl-verify in OpenVPN config)
+	if err := generateCRL(paths); err != nil {
+		return nil, fmt.Errorf("failed to generate CRL: %v", err)
+	}
+
 	logger.Info("PKI generation completed for: %s", interfaceName)
 	return &paths, nil
 }
@@ -275,6 +280,45 @@ func generateTLSAuthKey(paths PKIPaths) error {
 	}
 
 	logger.Info("TLS-Auth key generated successfully")
+	return nil
+}
+
+// generateCRL generates an empty Certificate Revocation List
+// Required by OpenVPN when crl-verify is configured
+func generateCRL(paths PKIPaths) error {
+	logger.Info("Generating initial CRL")
+
+	// Load CA certificate and key
+	caCert, caKey, err := loadCA(paths)
+	if err != nil {
+		return fmt.Errorf("failed to load CA for CRL generation: %v", err)
+	}
+
+	// Create CRL template (empty - no revoked certificates yet)
+	crlTemplate := x509.RevocationList{
+		Number:     big.NewInt(1),
+		ThisUpdate: time.Now(),
+		NextUpdate: time.Now().AddDate(1, 0, 0), // Valid for 1 year
+	}
+
+	// Create the CRL
+	crlBytes, err := x509.CreateRevocationList(rand.Reader, &crlTemplate, caCert, caKey)
+	if err != nil {
+		return fmt.Errorf("failed to create CRL: %v", err)
+	}
+
+	// Encode as PEM
+	crlPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "X509 CRL",
+		Bytes: crlBytes,
+	})
+
+	// Write CRL file
+	if err := writeFileWithSudo(paths.CRLPath, crlPEM, 0644); err != nil {
+		return fmt.Errorf("failed to write CRL: %v", err)
+	}
+
+	logger.Info("CRL generated successfully")
 	return nil
 }
 

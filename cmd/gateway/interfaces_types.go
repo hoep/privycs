@@ -79,6 +79,7 @@ type InterfaceCreateRequest struct {
 	Peers                      []PeerCreateRequest `json:"peers,omitempty"`
 	NATConfig                  *NATConfigRequest   `json:"nat_config,omitempty"`                    // NEW: NAT configuration
 	OverlayProviderInterfaceID *int                `json:"overlay_provider_interface_id,omitempty"` // For overlay_clients: link to provider interface
+	OverlayProviderVPNType     string              `json:"overlay_provider_vpn_type,omitempty"`     // For overlay_clients: 'wireguard' or 'openvpn'
 	OverlayRoutingPolicy       string              `json:"overlay_routing_policy,omitempty"`        // For overlay_clients: lowest_latency, round_robin, geo_nearest, manual
 }
 

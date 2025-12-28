@@ -66,6 +66,7 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router) {
 	ovpn.HandleFunc("/cas", g.HandleGetOpenVPNCAs).Methods("GET")
 	ovpn.HandleFunc("/cas", g.HandleCreateOpenVPNCA).Methods("POST")
 	ovpn.HandleFunc("/cas/{id}", g.HandleGetOpenVPNCA).Methods("GET")
+	ovpn.HandleFunc("/cas/{id}", g.HandleDeleteOpenVPNCA).Methods("DELETE")
 	ovpn.HandleFunc("/cas/{id}/update-crl", g.HandleUpdateOpenVPNCRL).Methods("POST")
 	ovpn.HandleFunc("/cas/{id}/crl", g.HandleGetOpenVPNCRL).Methods("GET")
 	ovpn.HandleFunc("/cas/{id}/generate-dh", g.HandleGenerateDHParams).Methods("POST")

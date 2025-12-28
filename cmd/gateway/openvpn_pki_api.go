@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -147,6 +148,59 @@ func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, response)
+}
+
+// HandleDeleteOpenVPNCA deletes an OpenVPN certificate authority.
+// DELETE /api/v1/openvpn/cas/{id}
+func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
+
+	// Check if CA exists
+	ca, err := repo.GetByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	// Check if any interfaces are using this CA
+	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	interfaces, _, err := interfaceRepo.GetAll(r.Context(), &OpenVPNInterfaceListFilters{Limit: 1000})
+	if err == nil {
+		for _, iface := range interfaces {
+			if iface.CAID != nil && *iface.CAID == id {
+				http.Error(w, fmt.Sprintf("CA is in use by interface '%s'. Please unlink or delete the interface first.", iface.InterfaceName), http.StatusConflict)
+				return
+			}
+		}
+	}
+
+	// Delete the CA
+	err = repo.Delete(r.Context(), id)
+	if err != nil {
+		log.Printf("ERROR: Failed to delete CA %d: %v", id, err)
+		http.Error(w, "Failed to delete CA", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("INFO: Deleted OpenVPN CA %d (%s) for agent %s", id, ca.Name, ca.AgentID)
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": fmt.Sprintf("CA '%s' deleted successfully", ca.Name),
+	})
 }
 
 // HandleCreateOpenVPNCA creates a new OpenVPN certificate authority.

@@ -154,6 +154,11 @@ type OpenVPNInterfaceCreateRequest struct {
 
 	// Service Management
 	Autostart bool `json:"autostart,omitempty"`
+
+	// Overlay Client Configuration (for interface_role = 'overlay_clients')
+	OverlayProviderInterfaceID *int   `json:"overlay_provider_interface_id,omitempty"`
+	OverlayProviderVPNType     string `json:"overlay_provider_vpn_type,omitempty"` // 'wireguard' or 'openvpn'
+	OverlayRoutingPolicy       string `json:"overlay_routing_policy,omitempty"`    // 'manual', 'geo', 'lowest_latency', 'round_robin'
 }
 
 // OpenVPNInterfaceUpdateRequest represents a request to update an OpenVPN interface.
