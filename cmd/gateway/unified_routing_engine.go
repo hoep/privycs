@@ -72,6 +72,7 @@ type UnifiedRoutingPolicy string
 const (
 	UnifiedPolicyManual        UnifiedRoutingPolicy = "manual"
 	UnifiedPolicyGeo           UnifiedRoutingPolicy = "geo"
+	UnifiedPolicyGeoNearest    UnifiedRoutingPolicy = "geo_nearest" // Alias for geo
 	UnifiedPolicyLowestLatency UnifiedRoutingPolicy = "lowest_latency"
 	UnifiedPolicyRoundRobin    UnifiedRoutingPolicy = "round_robin"
 )
@@ -118,7 +119,7 @@ func (e *UnifiedRoutingEngine) SelectExit(
 	case UnifiedPolicyManual:
 		return e.selectManualExit(ctx, clientPeerID)
 
-	case UnifiedPolicyGeo:
+	case UnifiedPolicyGeo, UnifiedPolicyGeoNearest:
 		return e.selectGeoExit(ctx, clientPeerID, agentID, protocolPref)
 
 	case UnifiedPolicyLowestLatency:

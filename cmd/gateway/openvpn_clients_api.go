@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"log"
@@ -506,6 +507,18 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		log.Printf("WARN: Failed to get interface for CCD update: %v", err)
 	}
 
+	// Trigger Shield bypass network update if push_routes changed
+	// This updates ip rules on the agent for active shield-provider links
+	if len(dbReq.PushRoutes) > 0 {
+		clientID := id // capture for goroutine
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			log.Printf("INFO: Triggering Shield bypass network update for OpenVPN client %d", clientID)
+			g.TriggerShieldBypassNetworkUpdateForClient(ctx, clientID, "openvpn")
+		}()
+	}
+
 	// Fetch updated client with regenerated config
 	updated, err = repo.GetByID(r.Context(), id)
 	if err != nil {
@@ -876,4 +889,24 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	log.Printf("INFO: Certificate generated successfully for client %s", client.ClientName)
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, convertOpenVPNClientToResponse(*updated))
+}
+
+// HandleTriggerMissingOpenVPNRouting triggers auto-routing for connected OpenVPN clients
+// that don't have routing rules yet. This is useful after switching from Shield-Provider
+// Link to Overlay Client Routing for already connected clients.
+// POST /api/v1/openvpn/routing/trigger-missing
+func (g *Gateway) HandleTriggerMissingOpenVPNRouting(w http.ResponseWriter, r *http.Request) {
+	triggered, err := g.TriggerMissingOpenVPNRouting()
+	if err != nil {
+		log.Printf("ERROR: Failed to trigger missing OpenVPN routing: %v", err)
+		http.Error(w, "Failed to trigger routing: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success":   true,
+		"triggered": triggered,
+		"message":   "Routing triggered for connected clients without rules",
+	})
 }

@@ -37,8 +37,8 @@ import (
 // ShieldProviderLinkParams contains all parameters for link activation
 // Protocol-agnostic: works for WG->WG, WG->OVPN, OVPN->WG, OVPN->OVPN
 type ShieldProviderLinkParams struct {
-	LinkID              int
-	RequestID           string
+	LinkID    int
+	RequestID string
 
 	// Shield (Client) Interface
 	ShieldInterfaceID   int
@@ -47,13 +47,13 @@ type ShieldProviderLinkParams struct {
 	ShieldClientSubnet  string // e.g., "10.100.113.0/24" or "10.8.0.0/24"
 
 	// Provider (Exit) Tunnel
-	ProviderType        string // "wireguard" or "openvpn"
-	ProviderNamespace   string // ns-{name} (WG) or ns-ovpn-{name} (OVPN)
-	ProviderVethHost    string // v0-{id} (WG) or v0-ovpn-{id} (OVPN)
-	ProviderVethNs      string
-	ProviderVethHostIP  string // 10.200.x.x (WG) or 10.201.x.x (OVPN)
-	ProviderVethNsIP    string
-	ProviderTunnelDev   string // "wg0" (WG) or "tun0" (OVPN)
+	ProviderType       string // "wireguard" or "openvpn"
+	ProviderNamespace  string // ns-{name} (WG) or ns-ovpn-{name} (OVPN)
+	ProviderVethHost   string // v0-{id} (WG) or v0-ovpn-{id} (OVPN)
+	ProviderVethNs     string
+	ProviderVethHostIP string // 10.200.x.x (WG) or 10.201.x.x (OVPN)
+	ProviderVethNsIP   string
+	ProviderTunnelDev  string // "wg0" (WG) or "tun0" (OVPN)
 
 	// Routing
 	RoutingTableBase int
@@ -229,14 +229,14 @@ func (w *WebSocketAgent) shieldProviderLinkDeactivateCommand(args map[string]int
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"link_id":             int(linkID),
-			"request_id":          requestID,
-			"status":              "inactive",
-			"rules_removed":       rulesRemoved,
-			"nat_removed":         natRemoved,
-			"routes_removed":      routesRemoved,
-			"bypass_removed":      bypassRemoved,
-			"execution_time_ms":   executionTime,
+			"link_id":           int(linkID),
+			"request_id":        requestID,
+			"status":            "inactive",
+			"rules_removed":     rulesRemoved,
+			"nat_removed":       natRemoved,
+			"routes_removed":    routesRemoved,
+			"bypass_removed":    bypassRemoved,
+			"execution_time_ms": executionTime,
 		},
 	}
 }
@@ -496,12 +496,37 @@ func (w *WebSocketAgent) removeShieldReturnRoute(namespace, subnet string) error
 
 // addShieldBypassRule adds a bypass rule for traffic from shield subnet to local network
 func (w *WebSocketAgent) addShieldBypassRule(shieldSubnet, destNetwork string) error {
+	// Detect if destination network is IPv6 (contains :)
+	isDestIPv6 := strings.Contains(destNetwork, ":")
+	// Detect if source subnet is IPv6 (contains :)
+	isSourceIPv6 := strings.Contains(shieldSubnet, ":")
+
+	// CRITICAL: Cannot mix IPv4 and IPv6 in the same ip rule!
+	// If dest is IPv6 but source is IPv4 (or vice versa), skip this rule
+	if isDestIPv6 != isSourceIPv6 {
+		logger.Debug("Skipping shield bypass rule: IP version mismatch - source=%s (ipv6=%v), dest=%s (ipv6=%v)",
+			shieldSubnet, isSourceIPv6, destNetwork, isDestIPv6)
+		return nil // Silently skip, not an error
+	}
+
 	// ip rule add from {shield_subnet} to {dest_network} lookup 50 priority 50
-	cmd := exec.Command("sudo", "ip", "rule", "add",
-		"from", shieldSubnet,
-		"to", destNetwork,
-		"lookup", fmt.Sprintf("%d", shieldBypassRoutingTable),
-		"priority", fmt.Sprintf("%d", shieldBypassRulePriority))
+	var cmd *exec.Cmd
+	if isDestIPv6 {
+		// IPv6: use ip -6 rule
+		cmd = exec.Command("sudo", "ip", "-6", "rule", "add",
+			"from", shieldSubnet,
+			"to", destNetwork,
+			"lookup", fmt.Sprintf("%d", shieldBypassRoutingTable),
+			"priority", fmt.Sprintf("%d", shieldBypassRulePriority))
+	} else {
+		// IPv4: use standard ip rule
+		cmd = exec.Command("sudo", "ip", "rule", "add",
+			"from", shieldSubnet,
+			"to", destNetwork,
+			"lookup", fmt.Sprintf("%d", shieldBypassRoutingTable),
+			"priority", fmt.Sprintf("%d", shieldBypassRulePriority))
+	}
+
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Ignore "File exists" errors (rule already exists)
@@ -510,8 +535,8 @@ func (w *WebSocketAgent) addShieldBypassRule(shieldSubnet, destNetwork string) e
 		}
 	}
 
-	logger.Debug("Added shield bypass rule: from %s to %s lookup %d priority %d",
-		shieldSubnet, destNetwork, shieldBypassRoutingTable, shieldBypassRulePriority)
+	logger.Debug("Added shield bypass rule: from %s to %s lookup %d priority %d (ipv6=%v)",
+		shieldSubnet, destNetwork, shieldBypassRoutingTable, shieldBypassRulePriority, isDestIPv6)
 	return nil
 }
 
@@ -567,4 +592,96 @@ func (w *WebSocketAgent) removeShieldBypassRules(shieldSubnet string) int {
 	}
 
 	return removed
+}
+
+// ============================================================================
+// BYPASS NETWORK UPDATE COMMAND
+// ============================================================================
+// This command updates bypass rules for an active Shield-Provider link.
+// Called when push_routes (OpenVPN) or server_networks (WireGuard) are modified.
+//
+// Flow:
+// 1. Remove all existing bypass rules for the shield subnet
+// 2. Add new bypass rules for the updated network list
+//
+// This allows dynamic updates without requiring link deactivation/reactivation.
+
+// shieldUpdateBypassNetworksCommand updates bypass rules for an active shield link
+func (w *WebSocketAgent) shieldUpdateBypassNetworksCommand(args map[string]interface{}) *CommandResult {
+	startTime := time.Now()
+
+	// Parse required parameters
+	linkID, _ := args["link_id"].(float64)
+	requestID, _ := args["request_id"].(string)
+	shieldClientSubnet, _ := args["shield_client_subnet"].(string)
+
+	if shieldClientSubnet == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "shield_client_subnet is required",
+		}
+	}
+
+	// Parse bypass networks (supports both array and comma-separated string)
+	var bypassNetworks []string
+	if v, ok := args["bypass_networks"].([]interface{}); ok {
+		for _, net := range v {
+			if netStr, ok := net.(string); ok && netStr != "" {
+				// Skip IPv6 for now (table 50 may not have IPv6 routes)
+				if !strings.Contains(netStr, ":") {
+					bypassNetworks = append(bypassNetworks, strings.TrimSpace(netStr))
+				}
+			}
+		}
+	}
+	if v, ok := args["bypass_networks"].(string); ok && v != "" {
+		for _, net := range strings.Split(v, ",") {
+			net = strings.TrimSpace(net)
+			if net != "" && !strings.Contains(net, ":") {
+				bypassNetworks = append(bypassNetworks, net)
+			}
+		}
+	}
+
+	logger.Info("Updating bypass networks for shield link %d (subnet: %s): %d networks",
+		int(linkID), shieldClientSubnet, len(bypassNetworks))
+
+	// Step 1: Remove all existing bypass rules for this shield subnet
+	removedCount := w.removeShieldBypassRules(shieldClientSubnet)
+	logger.Debug("Removed %d existing bypass rules for %s", removedCount, shieldClientSubnet)
+
+	// Step 2: Add new bypass rules
+	addedCount := 0
+	failedNetworks := []string{}
+	for _, network := range bypassNetworks {
+		if err := w.addShieldBypassRule(shieldClientSubnet, network); err != nil {
+			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
+			failedNetworks = append(failedNetworks, network)
+		} else {
+			addedCount++
+		}
+	}
+
+	executionTime := time.Since(startTime).Milliseconds()
+
+	logger.Info("Shield bypass networks updated for link %d in %dms (removed: %d, added: %d, failed: %d)",
+		int(linkID), executionTime, removedCount, addedCount, len(failedNetworks))
+
+	result := map[string]interface{}{
+		"link_id":           int(linkID),
+		"request_id":        requestID,
+		"shield_subnet":     shieldClientSubnet,
+		"rules_removed":     removedCount,
+		"rules_added":       addedCount,
+		"execution_time_ms": executionTime,
+	}
+
+	if len(failedNetworks) > 0 {
+		result["failed_networks"] = failedNetworks
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  result,
+	}
 }

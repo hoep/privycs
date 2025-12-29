@@ -39,7 +39,7 @@ func (e *UnifiedRoutingEngine) SelectExitForClient(
 	case UnifiedPolicyManual:
 		return e.selectManualExitForClient(ctx, clientID, clientProtocol)
 
-	case UnifiedPolicyGeo:
+	case UnifiedPolicyGeo, UnifiedPolicyGeoNearest:
 		return e.selectGeoExitForClient(ctx, clientID, clientProtocol, agentID, protocolPref)
 
 	case UnifiedPolicyLowestLatency:
@@ -445,20 +445,33 @@ func (e *UnifiedRoutingEngine) UpdateRoutingRule(
 		`
 		args = []interface{}{clientID, wgExitID, ovpnExitID, string(policy), string(protocolPref)}
 	} else {
+		// For OpenVPN clients, we need to get the server_interface_id from the overlay provider
+		var serverInterfaceID int
+		err := db.QueryRowContext(ctx, `
+			SELECT oi.overlay_provider_interface_id
+			FROM openvpn_clients oc
+			JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+			WHERE oc.id = $1 AND oi.overlay_provider_interface_id IS NOT NULL
+		`, clientID).Scan(&serverInterfaceID)
+		if err != nil {
+			return fmt.Errorf("failed to get server_interface_id for OpenVPN client: %w", err)
+		}
+
 		query = `
 			INSERT INTO peer_routing_rules (
-				openvpn_client_id, routing_provider_peer_id, openvpn_exit_id,
-				routing_policy, protocol_preference, client_protocol, enabled, created_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, 'openvpn', true, NOW(), NOW())
-			ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL
+				server_interface_id, openvpn_client_id, routing_provider_peer_id, openvpn_exit_id,
+				routing_policy, protocol_preference, client_protocol, exit_protocol, enabled, created_at, updated_at
+			) VALUES ($1, $2, $3, $4, $5, $6, 'openvpn', $7, true, NOW(), NOW())
+			ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
 			DO UPDATE SET
 				routing_provider_peer_id = EXCLUDED.routing_provider_peer_id,
 				openvpn_exit_id = EXCLUDED.openvpn_exit_id,
 				routing_policy = EXCLUDED.routing_policy,
 				protocol_preference = EXCLUDED.protocol_preference,
+				exit_protocol = EXCLUDED.exit_protocol,
 				updated_at = NOW()
 		`
-		args = []interface{}{clientID, wgExitID, ovpnExitID, string(policy), string(protocolPref)}
+		args = []interface{}{serverInterfaceID, clientID, wgExitID, ovpnExitID, string(policy), string(protocolPref), string(exitProtocol)}
 	}
 
 	_, err := db.ExecContext(ctx, query, args...)

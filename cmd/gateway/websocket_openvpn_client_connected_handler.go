@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/lib/pq"
 )
 
 // ============================================================================
@@ -266,6 +267,75 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	logger.Info("Routing applied for OpenVPN client %d: %v", clientID, response)
 	g.logOpenVPNRoutingEvent(ctx, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, true, "")
+
+	// 9. Send bypass networks to agent (like WireGuard does)
+	// Bypass networks are routes that should go directly, not through the VPN exit
+	bypassNetworks := g.getOpenVPNClientBypassNetworks(ctx, clientID, interfaceID)
+	if len(bypassNetworks) > 0 {
+		bypassCmd := map[string]interface{}{
+			"command": "update_overlay_client_bypass_networks",
+			"args": map[string]interface{}{
+				"client_id":       clientID,
+				"client_protocol": "openvpn",
+				"interface_name":  interfaceName,
+				"client_ip":       virtualAddress,
+				"networks":        bypassNetworks,
+			},
+		}
+
+		g.sendOverlayRoutingCommand(agentID, bypassCmd)
+		logger.Info("Sent %d bypass networks for OpenVPN client %d", len(bypassNetworks), clientID)
+	}
+}
+
+// getOpenVPNClientBypassNetworks retrieves all bypass networks for an OpenVPN client
+// This includes:
+// 1. Client-level push_routes from openvpn_clients table
+// 2. Interface-level bypass networks from overlay_bypass_networks table
+func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID, interfaceID int) []string {
+	db := g.dbManager.GetDB()
+	networkSet := make(map[string]bool)
+
+	// 1. Get client-level push_routes (bypass networks from openvpn_clients)
+	var pushRoutes []string
+	err := db.QueryRowContext(ctx, `
+		SELECT COALESCE(push_routes, '{}')
+		FROM openvpn_clients
+		WHERE id = $1
+	`, clientID).Scan(pq.Array(&pushRoutes))
+	if err == nil {
+		for _, route := range pushRoutes {
+			route = strings.TrimSpace(route)
+			if route != "" {
+				networkSet[route] = true
+			}
+		}
+	}
+
+	// 2. Get interface-level bypass networks from overlay_bypass_networks table
+	rows, err := db.QueryContext(ctx, `
+		SELECT network::text
+		FROM overlay_bypass_networks
+		WHERE interface_id = $1 AND enabled = true
+		ORDER BY priority ASC
+	`, interfaceID)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var network string
+			if err := rows.Scan(&network); err == nil && network != "" {
+				networkSet[network] = true
+			}
+		}
+	}
+
+	// Convert to slice
+	networks := make([]string, 0, len(networkSet))
+	for network := range networkSet {
+		networks = append(networks, network)
+	}
+
+	return networks
 }
 
 // storeOpenVPNClientEvent stores a client connection event
@@ -518,4 +588,135 @@ func (g *Gateway) rerouteUnhealthyClient(
 		client.ClientProtocol, client.ClientID, client.ClientName, exit.ExitName, exit.Protocol)
 
 	return nil
+}
+
+// ============================================================================
+// MISSING ROUTING TRIGGER FOR CONNECTED CLIENTS
+// ============================================================================
+
+// TriggerMissingOpenVPNRouting finds connected OpenVPN clients on overlay_clients
+// interfaces that don't have routing rules and triggers auto-routing for them.
+// This is useful when switching from Shield-Provider Link to Overlay Client Routing
+// for already connected clients.
+func (g *Gateway) TriggerMissingOpenVPNRouting() (int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+
+	// Find connected OpenVPN clients on overlay_clients interfaces
+	// that don't have routing rules
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			c.id AS client_id,
+			c.certificate_cn AS common_name,
+			c.real_address,
+			c.virtual_address::text,
+			i.interface_name,
+			i.agent_id,
+			COALESCE(i.overlay_routing_policy, 'manual'),
+			i.overlay_provider_interface_id,
+			i.overlay_provider_vpn_type
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		LEFT JOIN peer_routing_rules r ON r.openvpn_client_id = c.id AND r.enabled = true
+		WHERE i.interface_role = 'overlay_clients'
+		  AND i.overlay_provider_interface_id IS NOT NULL
+		  AND c.is_connected = true
+		  AND r.id IS NULL
+	`)
+	if err != nil {
+		return 0, fmt.Errorf("failed to query connected clients without routing: %w", err)
+	}
+	defer rows.Close()
+
+	var clientsToRoute []struct {
+		ClientID               int
+		CommonName             string
+		RemoteAddress          string
+		VirtualAddress         string
+		InterfaceName          string
+		AgentID                string
+		RoutingPolicy          string
+		OverlayProviderID      int
+		OverlayProviderVPNType string
+	}
+
+	for rows.Next() {
+		var client struct {
+			ClientID               int
+			CommonName             string
+			RemoteAddress          string
+			VirtualAddress         string
+			InterfaceName          string
+			AgentID                string
+			RoutingPolicy          string
+			OverlayProviderID      int
+			OverlayProviderVPNType string
+		}
+
+		var remoteAddr, virtualAddr sql.NullString
+		var providerID sql.NullInt64
+		var providerType sql.NullString
+
+		err := rows.Scan(
+			&client.ClientID,
+			&client.CommonName,
+			&remoteAddr,
+			&virtualAddr,
+			&client.InterfaceName,
+			&client.AgentID,
+			&client.RoutingPolicy,
+			&providerID,
+			&providerType,
+		)
+		if err != nil {
+			logger.Error("[MISSING-ROUTING] Failed to scan client: %v", err)
+			continue
+		}
+
+		if remoteAddr.Valid {
+			client.RemoteAddress = remoteAddr.String
+		}
+		if virtualAddr.Valid {
+			client.VirtualAddress = virtualAddr.String
+		}
+		if providerID.Valid {
+			client.OverlayProviderID = int(providerID.Int64)
+		}
+		if providerType.Valid {
+			client.OverlayProviderVPNType = providerType.String
+		}
+
+		clientsToRoute = append(clientsToRoute, client)
+	}
+
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("error iterating clients: %w", err)
+	}
+
+	if len(clientsToRoute) == 0 {
+		logger.Info("[MISSING-ROUTING] No connected OpenVPN clients without routing rules found")
+		return 0, nil
+	}
+
+	logger.Info("[MISSING-ROUTING] Found %d connected OpenVPN client(s) without routing rules", len(clientsToRoute))
+
+	triggered := 0
+	for _, client := range clientsToRoute {
+		logger.Info("[MISSING-ROUTING] Triggering routing for OpenVPN client %d (%s) on %s",
+			client.ClientID, client.CommonName, client.InterfaceName)
+
+		// Trigger the auto-routing process
+		go g.processOpenVPNAutoRouting(
+			client.AgentID,
+			client.InterfaceName,
+			client.CommonName,
+			client.RemoteAddress,
+			client.VirtualAddress,
+		)
+		triggered++
+	}
+
+	return triggered, nil
 }

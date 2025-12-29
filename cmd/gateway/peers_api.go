@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -388,6 +389,18 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	log.Printf("Updated peer %d metadata (database only, agent config not affected)", peerID)
+
+	// Trigger Shield bypass network update if server_networks changed
+	// This updates ip rules on the agent for active shield-provider links
+	if updateData.ServerNetworks != nil && *updateData.ServerNetworks != "" {
+		peerIDCopy := peerID // capture for goroutine
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			log.Printf("INFO: Triggering Shield bypass network update for WireGuard peer %d", peerIDCopy)
+			g.TriggerShieldBypassNetworkUpdateForClient(ctx, peerIDCopy, "wireguard")
+		}()
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{

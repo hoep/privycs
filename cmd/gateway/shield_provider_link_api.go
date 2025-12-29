@@ -81,17 +81,17 @@ type ShieldLinkResponse struct {
 
 // ProviderInfoResponse represents a provider in API responses
 type ProviderInfoResponse struct {
-	ProviderType    string  `json:"provider_type"`
-	ProviderID      int     `json:"provider_id"`
-	ProviderName    string  `json:"provider_name"`
-	Namespace       string  `json:"namespace"`
-	TunnelDevice    string  `json:"tunnel_device"`
-	AgentID         string  `json:"agent_id"`
-	CountryCode     *string `json:"country_code,omitempty"`
-	City            *string `json:"city,omitempty"`
-	LatencyMs       *int    `json:"latency_ms,omitempty"`
-	HealthStatus    *string `json:"health_status,omitempty"`
-	IsActive        bool    `json:"is_active"`
+	ProviderType string  `json:"provider_type"`
+	ProviderID   int     `json:"provider_id"`
+	ProviderName string  `json:"provider_name"`
+	Namespace    string  `json:"namespace"`
+	TunnelDevice string  `json:"tunnel_device"`
+	AgentID      string  `json:"agent_id"`
+	CountryCode  *string `json:"country_code,omitempty"`
+	City         *string `json:"city,omitempty"`
+	LatencyMs    *int    `json:"latency_ms,omitempty"`
+	HealthStatus *string `json:"health_status,omitempty"`
+	IsActive     bool    `json:"is_active"`
 }
 
 // ShieldProviderLinkManager handles shield-provider link operations
@@ -545,18 +545,18 @@ type ShieldInterfaceInfo struct {
 
 // ProviderInfo holds provider details
 type ProviderInfo struct {
-	ProviderType  string
-	ProviderID    int
-	InterfaceID   int // WireGuard interface ID (for constraint compliance)
-	ProviderName  string
-	Namespace     string
-	VethHost      string
-	VethNs        string
-	VethHostIP    string
-	VethNsIP      string
-	TunnelDevice  string
-	AgentID       string
-	IsActive      bool
+	ProviderType string
+	ProviderID   int
+	InterfaceID  int // WireGuard interface ID (for constraint compliance)
+	ProviderName string
+	Namespace    string
+	VethHost     string
+	VethNs       string
+	VethHostIP   string
+	VethNsIP     string
+	TunnelDevice string
+	AgentID      string
+	IsActive     bool
 }
 
 func (m *ShieldProviderLinkManager) getShieldInterfaceInfo(ctx context.Context, interfaceID int, interfaceType string) (*ShieldInterfaceInfo, error) {
@@ -717,23 +717,23 @@ func (m *ShieldProviderLinkManager) createLink(ctx context.Context, shield *Shie
 
 // LinkDetails holds full link details from database
 type LinkDetails struct {
-	ID                  int
-	ShieldInterfaceID   int
-	ShieldInterfaceType string
-	ShieldInterfaceName string
-	ShieldAgentID       string
-	ShieldClientSubnet  string
-	ProviderType        string
-	ProviderAgentID     string
-	ProviderNamespace   string
-	ProviderVethHost    string
-	ProviderVethNs      string
-	ProviderVethHostIP  string
-	ProviderVethNsIP    string
+	ID                   int
+	ShieldInterfaceID    int
+	ShieldInterfaceType  string
+	ShieldInterfaceName  string
+	ShieldAgentID        string
+	ShieldClientSubnet   string
+	ProviderType         string
+	ProviderAgentID      string
+	ProviderNamespace    string
+	ProviderVethHost     string
+	ProviderVethNs       string
+	ProviderVethHostIP   string
+	ProviderVethNsIP     string
 	ProviderTunnelDevice string
-	RoutingTableBase    int
-	RoutingPriority     int
-	LinkStatus          string
+	RoutingTableBase     int
+	RoutingPriority      int
+	LinkStatus           string
 }
 
 func (m *ShieldProviderLinkManager) getLinkByID(ctx context.Context, linkID int) (*LinkDetails, error) {
@@ -925,22 +925,22 @@ func (g *Gateway) activateShieldProviderLinkAsync(linkID int) {
 	// Send activation command to agent
 	requestID := uuid.New().String()
 	result, err := g.SendCommandAndWait(link.ShieldAgentID, "shield_provider_link_activate", map[string]interface{}{
-		"link_id":               link.ID,
-		"request_id":            requestID,
-		"shield_interface_id":   link.ShieldInterfaceID,
-		"shield_interface_type": link.ShieldInterfaceType,
-		"shield_interface_name": link.ShieldInterfaceName,
-		"shield_client_subnet":  link.ShieldClientSubnet,
-		"provider_type":         link.ProviderType,
-		"provider_namespace":    link.ProviderNamespace,
-		"provider_veth_host":    link.ProviderVethHost,
-		"provider_veth_ns":      link.ProviderVethNs,
-		"provider_veth_host_ip": link.ProviderVethHostIP,
-		"provider_veth_ns_ip":   link.ProviderVethNsIP,
+		"link_id":                link.ID,
+		"request_id":             requestID,
+		"shield_interface_id":    link.ShieldInterfaceID,
+		"shield_interface_type":  link.ShieldInterfaceType,
+		"shield_interface_name":  link.ShieldInterfaceName,
+		"shield_client_subnet":   link.ShieldClientSubnet,
+		"provider_type":          link.ProviderType,
+		"provider_namespace":     link.ProviderNamespace,
+		"provider_veth_host":     link.ProviderVethHost,
+		"provider_veth_ns":       link.ProviderVethNs,
+		"provider_veth_host_ip":  link.ProviderVethHostIP,
+		"provider_veth_ns_ip":    link.ProviderVethNsIP,
 		"provider_tunnel_device": link.ProviderTunnelDevice,
-		"routing_table_base":    link.RoutingTableBase,
-		"routing_priority":      link.RoutingPriority,
-		"bypass_networks":       bypassNetworks,
+		"routing_table_base":     link.RoutingTableBase,
+		"routing_priority":       link.RoutingPriority,
+		"bypass_networks":        bypassNetworks,
 	}, 60*time.Second)
 
 	if err != nil {
@@ -975,10 +975,10 @@ func (g *Gateway) activateShieldProviderLinkAsync(linkID int) {
 		g.BroadcastToFrontendClients(map[string]interface{}{
 			"type": "shield_provider_link_update",
 			"data": map[string]interface{}{
-				"link_id":     linkID,
-				"status":      "active",
+				"link_id":       linkID,
+				"status":        "active",
 				"routing_rules": routingRules,
-				"nat_rules":   natRules,
+				"nat_rules":     natRules,
 			},
 		})
 	} else {
@@ -1009,13 +1009,13 @@ func (g *Gateway) deactivateShieldProviderLinkSync(linkID int) {
 	// Send deactivation command to agent
 	requestID := uuid.New().String()
 	_, err = g.SendCommandAndWait(link.ShieldAgentID, "shield_provider_link_deactivate", map[string]interface{}{
-		"link_id":               link.ID,
-		"request_id":            requestID,
-		"shield_client_subnet":  link.ShieldClientSubnet,
-		"provider_type":         link.ProviderType,
-		"provider_namespace":    link.ProviderNamespace,
+		"link_id":                link.ID,
+		"request_id":             requestID,
+		"shield_client_subnet":   link.ShieldClientSubnet,
+		"provider_type":          link.ProviderType,
+		"provider_namespace":     link.ProviderNamespace,
 		"provider_tunnel_device": link.ProviderTunnelDevice,
-		"routing_table_base":    link.RoutingTableBase,
+		"routing_table_base":     link.RoutingTableBase,
 	}, 60*time.Second)
 
 	if err != nil {
@@ -1039,6 +1039,111 @@ func (g *Gateway) deactivateShieldProviderLinkSync(linkID int) {
 			"status":  "inactive",
 		},
 	})
+}
+
+// ============================================================================
+// BYPASS NETWORK AUTO-UPDATE
+// ============================================================================
+// These functions trigger bypass rule updates when push_routes (OpenVPN) or
+// server_networks (WireGuard) are modified. This ensures routing rules stay
+// in sync with database configuration without requiring link reactivation.
+
+// TriggerShieldBypassNetworkUpdate updates bypass rules for all active shield links
+// on an interface when bypass networks (push_routes/server_networks) change.
+// This is called from OpenVPN and WireGuard client/peer update handlers.
+//
+// Parameters:
+// - interfaceID: The shield interface ID (openvpn or wireguard)
+// - interfaceType: "openvpn" or "wireguard"
+func (g *Gateway) TriggerShieldBypassNetworkUpdate(ctx context.Context, interfaceID int, interfaceType string) {
+	db := g.dbManager.GetDB()
+
+	// Find all active shield-provider links for this interface
+	query := `
+		SELECT id, shield_agent_id, shield_client_subnet
+		FROM overlay_shield_provider_links
+		WHERE shield_interface_id = $1
+		  AND shield_interface_type = $2
+		  AND link_status = 'active'
+	`
+
+	rows, err := db.QueryContext(ctx, query, interfaceID, interfaceType)
+	if err != nil {
+		logger.Error("Failed to query active shield links for bypass update: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	type activeLink struct {
+		ID           int
+		AgentID      string
+		ClientSubnet string
+	}
+	var links []activeLink
+
+	for rows.Next() {
+		var link activeLink
+		if err := rows.Scan(&link.ID, &link.AgentID, &link.ClientSubnet); err != nil {
+			logger.Warning("Failed to scan active link: %v", err)
+			continue
+		}
+		links = append(links, link)
+	}
+
+	if len(links) == 0 {
+		logger.Debug("No active shield links found for interface %d (%s)", interfaceID, interfaceType)
+		return
+	}
+
+	// Get updated bypass networks for this interface
+	manager := NewShieldProviderLinkManager(g.dbManager.GetDB, g)
+	bypassNetworks := manager.getBypassNetworks(ctx, interfaceID, interfaceType)
+
+	logger.Info("Triggering bypass network update for %d active shield link(s) on %s interface %d: %d networks",
+		len(links), interfaceType, interfaceID, len(bypassNetworks))
+
+	// Send update command to each agent
+	for _, link := range links {
+		go func(l activeLink) {
+			requestID := uuid.New().String()
+			_, err := g.SendCommandAndWait(l.AgentID, "shield_update_bypass_networks", map[string]interface{}{
+				"link_id":              l.ID,
+				"request_id":           requestID,
+				"shield_client_subnet": l.ClientSubnet,
+				"bypass_networks":      bypassNetworks,
+			}, 30*time.Second)
+
+			if err != nil {
+				logger.Warning("Failed to update bypass networks for link %d: %v", l.ID, err)
+			} else {
+				logger.Info("Bypass networks updated for shield link %d (subnet: %s)", l.ID, l.ClientSubnet)
+			}
+		}(link)
+	}
+}
+
+// TriggerShieldBypassNetworkUpdateForClient triggers bypass update for a specific client
+// This is used when a single OpenVPN client's push_routes or WireGuard peer's server_networks change.
+func (g *Gateway) TriggerShieldBypassNetworkUpdateForClient(ctx context.Context, clientID int, clientType string) {
+	db := g.dbManager.GetDB()
+
+	// Get the interface ID for this client
+	var interfaceID int
+	var err error
+
+	if clientType == "openvpn" {
+		err = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, clientID).Scan(&interfaceID)
+	} else {
+		err = db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, clientID).Scan(&interfaceID)
+	}
+
+	if err != nil {
+		logger.Debug("Client %d (%s) not found for bypass update: %v", clientID, clientType, err)
+		return
+	}
+
+	// Trigger update for the interface
+	g.TriggerShieldBypassNetworkUpdate(ctx, interfaceID, clientType)
 }
 
 // RegisterShieldProviderLinkRoutes registers all shield-provider link API routes

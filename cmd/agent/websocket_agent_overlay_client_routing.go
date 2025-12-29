@@ -338,7 +338,7 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 
 	// Flush existing routes in the table
 	flushCmd := execCommand("sudo", "ip", "route", "flush", "table", table) // #nosec G204
-	_ = flushCmd.Run()                                                       // Ignore errors - table might be empty
+	_ = flushCmd.Run()                                                      // Ignore errors - table might be empty
 
 	// Step 1: Add route to veth subnet (required for gateway to be reachable)
 	subnetCmd := execCommand("sudo", "ip", "route", "add", vethSubnet,
@@ -419,9 +419,9 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	}
 
 	// Step 2: Add ip rule for fwmark (for forwarded traffic)
-	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)                                         // Higher priority than source-based rule
+	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)                                        // Higher priority than source-based rule
 	delFwmarkCmd := execCommand("sudo", "ip", "rule", "del", "fwmark", mark, "priority", fwmarkPriority) // #nosec G204
-	_ = delFwmarkCmd.Run()                                                                                // Ignore errors
+	_ = delFwmarkCmd.Run()                                                                               // Ignore errors
 
 	addFwmarkCmd := execCommand("sudo", "ip", "rule", "add", "fwmark", mark,
 		"table", table, "priority", fwmarkPriority) // #nosec G204
@@ -434,7 +434,7 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	// Step 3: Add source-based ip rule (for locally originated traffic, less common)
 	srcPriority := strconv.Itoa(overlayClientRulePriority)
 	delSrcCmd := execCommand("sudo", "ip", "rule", "del", "from", clientIP+"/32", "priority", srcPriority) // #nosec G204
-	_ = delSrcCmd.Run()                                                                                     // Ignore errors
+	_ = delSrcCmd.Run()                                                                                    // Ignore errors
 
 	addSrcCmd := execCommand("sudo", "ip", "rule", "add", "from", clientIP+"/32",
 		"table", table, "priority", srcPriority) // #nosec G204
@@ -458,7 +458,7 @@ func (w *WebSocketAgent) disableRpFilter() {
 	}
 	for _, sysctl := range sysctls {
 		cmd := execCommand("sudo", "sysctl", "-w", sysctl) // #nosec G204
-		_ = cmd.Run()                                       // Ignore errors
+		_ = cmd.Run()                                      // Ignore errors
 	}
 }
 
@@ -562,6 +562,86 @@ func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interfa
 			"peer_id":           peerIDInt,
 			"client_ip":         clientIP,
 			"bypass_networks":   addedNetworks,
+			"network_count":     len(addedNetworks),
+			"execution_time_ms": executionTime,
+		},
+	}
+}
+
+// updateOverlayClientBypassNetworksCommand configures bypass networks for overlay clients (WireGuard or OpenVPN)
+// This is a unified handler that works with both protocols, accepting client_ip directly
+// Handles the update_overlay_client_bypass_networks command from Gateway
+// Args: client_id, client_protocol, interface_name, client_ip, networks[]
+func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[string]interface{}) *CommandResult {
+	startTime := time.Now()
+
+	clientID, _ := args["client_id"].(float64)
+	clientProtocol, _ := args["client_protocol"].(string)
+	interfaceName, _ := args["interface_name"].(string)
+	clientIP, _ := args["client_ip"].(string)
+
+	// Parse networks array
+	networksRaw, _ := args["networks"].([]interface{})
+	var networks []string
+	for _, n := range networksRaw {
+		if network, ok := n.(string); ok {
+			networks = append(networks, network)
+		}
+	}
+
+	if clientID == 0 {
+		return &CommandResult{Success: false, Error: "client_id required"}
+	}
+
+	if clientIP == "" {
+		return &CommandResult{Success: false, Error: "client_ip required for overlay client bypass networks"}
+	}
+
+	clientIDInt := int(clientID)
+
+	logger.Info("Updating overlay client bypass networks: client=%d, protocol=%s, interface=%s, ip=%s, networks=%d",
+		clientIDInt, clientProtocol, interfaceName, clientIP, len(networks))
+
+	// Remove existing bypass rules for this client
+	if err := w.removeBypassRulesForClient(clientIP); err != nil {
+		logger.Warning("Failed to remove existing bypass rules for client %s: %v", clientIP, err)
+	}
+
+	// Calculate table number based on protocol and client ID
+	// Use a different base for OpenVPN clients to avoid collision with WireGuard peers
+	var tableNum int
+	if clientProtocol == "openvpn" {
+		// Use overlayClientTableBase + 10000 + clientID for OpenVPN clients
+		tableNum = overlayClientTableBase + 10000 + clientIDInt
+	} else {
+		// Use standard overlayClientTableBase + clientID for WireGuard peers
+		tableNum = overlayClientTableBase + clientIDInt
+	}
+
+	// Add bypass rules for each network
+	addedNetworks := []string{}
+	failedNetworks := []string{}
+	for _, network := range networks {
+		if err := w.addBypassNetworkRule(clientIP, network, tableNum); err != nil {
+			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
+			failedNetworks = append(failedNetworks, network)
+		} else {
+			addedNetworks = append(addedNetworks, network)
+		}
+	}
+
+	executionTime := time.Since(startTime).Milliseconds()
+	logger.Info("Updated overlay client bypass networks: client=%d, protocol=%s, client_ip=%s, networks=%d/%d in %dms",
+		clientIDInt, clientProtocol, clientIP, len(addedNetworks), len(networks), executionTime)
+
+	return &CommandResult{
+		Success: len(failedNetworks) == 0,
+		Result: map[string]interface{}{
+			"client_id":         clientIDInt,
+			"client_protocol":   clientProtocol,
+			"client_ip":         clientIP,
+			"bypass_networks":   addedNetworks,
+			"failed_networks":   failedNetworks,
 			"network_count":     len(addedNetworks),
 			"execution_time_ms": executionTime,
 		},
@@ -815,6 +895,11 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 		return nil
 	}
 
+	// Strip any CIDR prefix from clientIP (e.g., "10.100.121.1/32" -> "10.100.121.1")
+	if idx := strings.Index(clientIP, "/"); idx != -1 {
+		clientIP = clientIP[:idx]
+	}
+
 	bypassPriority := strconv.Itoa(bypassNetworkRulePriority)
 
 	// Helper function to remove rules for a given IP version
@@ -932,7 +1017,9 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 // are available for overlay clients using bypass networks.
 //
 // Problem: When a wgRouter peer connects, the kernel adds a route like:
-//   10.10.10.0/24 dev wgRouter1 scope link
+//
+//	10.10.10.0/24 dev wgRouter1 scope link
+//
 // This route is added to the main table, but NOT to table 50.
 // Overlay clients with bypass rules use table 50, so they can't reach these networks.
 //
@@ -1044,6 +1131,12 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 		return fmt.Errorf("client_ip and network required")
 	}
 
+	// Strip any CIDR prefix from clientIP (e.g., "10.100.121.1/32" -> "10.100.121.1")
+	// This prevents double-suffix issues like "10.100.121.1/32/32"
+	if idx := strings.Index(clientIP, "/"); idx != -1 {
+		clientIP = clientIP[:idx]
+	}
+
 	priority := strconv.Itoa(bypassNetworkRulePriority)
 
 	// Ensure bypass routing table is initialized with local network routes
@@ -1052,7 +1145,17 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 	}
 
 	// Detect if network is IPv6 (contains :)
-	isIPv6 := strings.Contains(network, ":")
+	isNetworkIPv6 := strings.Contains(network, ":")
+	// Detect if client IP is IPv6 (contains :)
+	isClientIPv6 := strings.Contains(clientIP, ":")
+
+	// CRITICAL: Cannot mix IPv4 and IPv6 in the same ip rule!
+	// If network is IPv6 but client IP is IPv4 (or vice versa), skip this rule
+	if isNetworkIPv6 != isClientIPv6 {
+		logger.Debug("Skipping bypass rule: IP version mismatch - client=%s (ipv6=%v), network=%s (ipv6=%v)",
+			clientIP, isClientIPv6, network, isNetworkIPv6)
+		return nil // Silently skip, not an error
+	}
 
 	// Add rule to use bypass table (not main!) for traffic to bypass network
 	// Bypass table contains ONLY local network routes, NO default route
@@ -1060,7 +1163,7 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 	bypassTable := strconv.Itoa(bypassRoutingTable)
 
 	var addCmd *exec.Cmd
-	if isIPv6 {
+	if isNetworkIPv6 {
 		// IPv6: use ip -6 rule and /128 prefix for single host
 		addCmd = execCommand("sudo", "ip", "-6", "rule", "add", "from", clientIP+"/128",
 			"to", network, "lookup", bypassTable, "priority", priority) // #nosec G204
@@ -1071,10 +1174,15 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 	}
 
 	if output, err := addCmd.CombinedOutput(); err != nil {
+		// Check if rule already exists
+		if strings.Contains(string(output), "File exists") {
+			logger.Debug("Bypass rule already exists: from %s to %s", clientIP, network)
+			return nil
+		}
 		return fmt.Errorf("ip rule add bypass failed: %w (%s)", err, string(output))
 	}
 
-	logger.Debug("Added bypass rule: from %s to %s lookup table %s priority %s (ipv6=%v)", clientIP, network, bypassTable, priority, isIPv6)
+	logger.Debug("Added bypass rule: from %s to %s lookup table %s priority %s (ipv6=%v)", clientIP, network, bypassTable, priority, isNetworkIPv6)
 	return nil
 }
 
@@ -1113,7 +1221,7 @@ func (w *WebSocketAgent) removeOverlayClientRoutingCommand(args map[string]inter
 
 	// Step 3: Flush routing table
 	flushCmd := execCommand("sudo", "ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
-	_ = flushCmd.Run()                                                                        // Ignore errors
+	_ = flushCmd.Run()                                                                       // Ignore errors
 
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Removed overlay client routing for peer %d in %dms", clientPeerIDInt, executionTime)

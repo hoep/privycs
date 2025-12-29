@@ -236,7 +236,7 @@ func TestGenerateInterfaceSection(t *testing.T) {
 			result := sb.String()
 
 			for _, field := range tt.expectFields {
-				if !containsString(result, field) {
+				if !testContainsString(result, field) {
 					t.Errorf("Expected field '%s' not found in:\n%s", field, result)
 				}
 			}
@@ -301,7 +301,7 @@ func TestGeneratePeerSection(t *testing.T) {
 			result := sb.String()
 
 			for _, field := range tt.expectFields {
-				if !containsString(result, field) {
+				if !testContainsString(result, field) {
 					t.Errorf("Expected field '%s' not found in:\n%s", field, result)
 				}
 			}
@@ -309,8 +309,8 @@ func TestGeneratePeerSection(t *testing.T) {
 	}
 }
 
-// Helper function to check if string contains substring
-func containsString(s, substr string) bool {
+// Helper function to check if string contains substring (test-local version)
+func testContainsString(s, substr string) bool {
 	// Simple substring search
 	if len(substr) > len(s) {
 		return false

@@ -95,6 +95,11 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router, authMiddleware *Auth
 	router.Handle("/api/v1/openvpn/interfaces/{id}/stats", wrap(g.HandleGetOpenVPNInterfaceStats)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/openvpn/interfaces/{id}/top-clients", wrap(g.HandleGetOpenVPNTopClients)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/openvpn/interfaces/{id}/connection-history", wrap(g.HandleGetOpenVPNConnectionHistory)).Methods("GET", "OPTIONS")
+
+	// ========================================================================
+	// Overlay Routing Routes
+	// ========================================================================
+	router.Handle("/api/v1/openvpn/routing/trigger-missing", wrap(g.HandleTriggerMissingOpenVPNRouting)).Methods("POST", "OPTIONS")
 }
 
 // ============================================================================

@@ -170,6 +170,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.setupOverlayClientRoutingCommand(args)
 	case "update_bypass_networks", "update_peer_bypass_networks":
 		return w.updatePeerBypassNetworksCommand(args)
+	case "update_overlay_client_bypass_networks":
+		return w.updateOverlayClientBypassNetworksCommand(args)
 	case "remove_overlay_client_routing":
 		return w.removeOverlayClientRoutingCommand(args)
 	case "get_overlay_client_routing_status":
@@ -243,6 +245,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.shieldProviderLinkActivateCommand(args)
 	case "shield_provider_link_deactivate":
 		return w.shieldProviderLinkDeactivateCommand(args)
+	case "shield_update_bypass_networks":
+		return w.shieldUpdateBypassNetworksCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

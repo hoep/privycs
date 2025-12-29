@@ -141,7 +141,7 @@ func TestUpdateUser(t *testing.T) {
 			name:   "update is_active status",
 			userID: "test_user",
 			req: UserUpdateRequest{
-				IsActive: boolPtr(false),
+				IsActive: testBoolPtr(false),
 			},
 			setupMock: func(mock sqlmock.Sqlmock, userID string, req UserUpdateRequest) {
 				mock.ExpectExec("UPDATE users SET").
@@ -853,8 +853,8 @@ func TestIsValidRole(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
-// Helper function
+// Helper function (test-local version)
 
-func boolPtr(b bool) *bool {
+func testBoolPtr(b bool) *bool {
 	return &b
 }
