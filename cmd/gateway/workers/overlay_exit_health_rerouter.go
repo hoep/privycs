@@ -137,16 +137,31 @@ func (r *OverlayExitHealthRerouter) findClientsOnUnhealthyExits(ctx context.Cont
 			prr.routing_provider_peer_id as current_exit_id,
 			ep.peer_name as current_exit_name,
 			COALESCE(prr.routing_policy, 'manual') as routing_policy,
-			COALESCE(i.overlay_provider_interface_id, 0) as provider_interface_id
+			ep.interface_id as provider_interface_id
 		FROM peer_routing_rules prr
 		JOIN wireguard_peers cp ON prr.peer_id = cp.id
 		JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
-		LEFT JOIN wireguard_interfaces i ON ep.interface_id = i.id
 		WHERE prr.enabled = true
 		  AND prr.routing_provider_peer_id IS NOT NULL
 		  AND (
+			  -- Unhealthy exit condition
 			  ep.health_status = 'unhealthy'
 			  OR (ep.health_status != 'healthy' AND COALESCE(ep.latency_ms, 0) = 0)
+			  -- Geo mismatch condition: client has geo policy but exit is in wrong country
+			  OR (
+			      prr.routing_policy = 'geo'
+			      AND COALESCE(cp.client_country_code, '') != ''
+			      AND UPPER(COALESCE(cp.client_country_code, '')) != UPPER(COALESCE(ep.provider_country_code, ep.country_code, ''))
+			      -- Only reroute if a healthy exit in client's country exists
+			      AND EXISTS (
+			          SELECT 1 FROM wireguard_peers hp
+			          WHERE hp.interface_id = ep.interface_id
+			            AND hp.is_connected = true
+			            AND hp.health_status = 'healthy'
+			            AND UPPER(COALESCE(hp.provider_country_code, hp.country_code, '')) = UPPER(COALESCE(cp.client_country_code, ''))
+			            AND hp.latency_ms > 0
+			      )
+			  )
 		  )
 		  AND cp.is_connected = true
 	`

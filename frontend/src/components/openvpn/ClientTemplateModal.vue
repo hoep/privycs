@@ -236,6 +236,14 @@
                     </p>
                   </div>
 
+                  <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                  <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-warning-50 dark:bg-warning-900/20">
+                    <BypassNetworkSelector v-model="formData.bypass_networks" />
+                    <p class="mt-2 text-xs text-text-secondary">
+                      Networks that should NOT be routed through the VPN exit (comma-separated CIDRs)
+                    </p>
+                  </div>
+
                   <!-- Keepalive -->
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
@@ -349,6 +357,7 @@ import {
   ServerIcon
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from '../peers/NetworkSelector.vue'
+import BypassNetworkSelector from '../peers/BypassNetworkSelector.vue'
 import { getOpenVPNInterfaces } from '../../services/openvpnApi'
 import { createClientTemplate, updateClientTemplate } from '../../services/openvpnClientTemplatesApi'
 import { useToast } from '../../composables/useToast'
@@ -386,7 +395,15 @@ const formData = ref({
   keepalive_ping: 10,
   keepalive_timeout: 120,
   push_reset: false,
-  description: ''
+  description: '',
+  bypass_networks: ''
+})
+
+// Check if selected interface is an overlay_clients interface
+const isOverlayClientInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.interface_role === 'overlay_clients'
 })
 
 // Computed
@@ -440,7 +457,8 @@ const loadTemplateData = () => {
       keepalive_ping: props.template.keepalive_ping || 10,
       keepalive_timeout: props.template.keepalive_timeout || 120,
       push_reset: props.template.push_reset || false,
-      description: props.template.description || ''
+      description: props.template.description || '',
+      bypass_networks: Array.isArray(props.template.bypass_networks) ? props.template.bypass_networks.join(',') : (props.template.bypass_networks || '')
     }
   }
 }
@@ -459,7 +477,8 @@ const resetForm = () => {
     keepalive_ping: 10,
     keepalive_timeout: 120,
     push_reset: false,
-    description: ''
+    description: '',
+    bypass_networks: ''
   }
 }
 
@@ -486,7 +505,8 @@ const handleSubmit = async () => {
       keepalive_ping: formData.value.keepalive_ping,
       keepalive_timeout: formData.value.keepalive_timeout,
       push_reset: formData.value.push_reset,
-      description: formData.value.description.trim()
+      description: formData.value.description.trim(),
+      bypass_networks: isOverlayClientInterface.value ? parseNetworks(formData.value.bypass_networks) : []
     }
 
     if (isEditMode.value) {

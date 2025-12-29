@@ -12,6 +12,7 @@ type ShieldConnection struct {
 	PeerName              string    `json:"peer_name"`
 	PeerPublicKey         string    `json:"peer_public_key"`
 	PeerType              string    `json:"peer_type"`
+	ClientProtocol        string    `json:"client_protocol"` // "wireguard" or "openvpn"
 	InterfaceName         string    `json:"interface_name"`
 	InterfaceRole         string    `json:"interface_role"`
 	ClientIP              string    `json:"client_ip"`
@@ -47,6 +48,7 @@ type shieldConnectionDB struct {
 	PeerID                int
 	PeerName              string
 	PeerPublicKey         string
+	ClientProtocol        string
 	ClientIP              string
 	ClientCountryCode     string
 	ClientCountry         string
@@ -85,6 +87,7 @@ func (db *shieldConnectionDB) toShieldConnection() ShieldConnection {
 		PeerName:              db.PeerName,
 		PeerPublicKey:         db.PeerPublicKey,
 		PeerType:              db.PeerType,
+		ClientProtocol:        db.ClientProtocol,
 		InterfaceName:         db.InterfaceName,
 		InterfaceRole:         db.InterfaceRole,
 		ClientIP:              db.ClientIP,

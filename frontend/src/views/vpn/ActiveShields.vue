@@ -200,13 +200,16 @@
                     <tr>
                       <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                         <button @click="sortBy('peer_name')" class="group inline-flex">
-                          Peer Name
+                          Client
                           <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-4 w-4" />
                             <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-4 w-4" />
                             <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                           </span>
                         </button>
+                      </th>
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
+                        Protocol
                       </th>
                       <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                         Client Location
@@ -240,12 +243,17 @@
                     </tr>
                   </thead>
                   <tbody class="bg-surface divide-y divide-border">
-                    <tr v-for="conn in sortedConnections" :key="conn.id" class="hover:bg-surface-tertiary transition-colors">
+                    <tr v-for="conn in sortedConnections" :key="conn.id + '-' + conn.client_protocol" class="hover:bg-surface-tertiary transition-colors">
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
                         <div class="flex items-center space-x-2">
-                          <PeerAvatar :peer-type="conn.peer_type || 'other'" size="sm" />
-                          <span class="font-medium text-text">{{ conn.peer_name || 'Unnamed Peer' }}</span>
+                          <PeerAvatar :peer-type="conn.client_protocol === 'openvpn' ? 'openvpn_client' : (conn.peer_type || 'other')" size="sm" />
+                          <span class="font-medium text-text">{{ conn.peer_name || 'Unnamed Client' }}</span>
                         </div>
+                      </td>
+                      <td class="whitespace-nowrap px-3 py-4 text-sm">
+                        <span :class="getProtocolBadge(conn.client_protocol)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium">
+                          {{ formatProtocol(conn.client_protocol) }}
+                        </span>
                       </td>
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
                         <div class="flex items-center space-x-2">
@@ -270,8 +278,7 @@
                           <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit">
                             {{ formatRoutingPolicy(conn.routing_policy) }}
                           </span>
-                          <span v-if="conn.routing_via" class="text-xs text-text-secondary">via</span>
-                          <span v-if="conn.routing_via" class="text-xs text-text">{{ conn.routing_via }}</span>
+                          <span v-if="conn.routing_via" class="text-xs text-text-secondary">via {{ conn.routing_via }}</span>
                         </div>
                       </td>
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -331,13 +338,16 @@
                   <tr>
                     <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                       <button @click="sortBy('peer_name')" class="group inline-flex">
-                        Peer Name
+                        Client
                         <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-4 w-4" />
                           <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                         </span>
                       </button>
+                    </th>
+                    <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
+                      Protocol
                     </th>
                     <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                       Client Location
@@ -371,12 +381,17 @@
                   </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
-                  <tr v-for="conn in sortedConnections" :key="conn.id" class="hover:bg-surface-tertiary transition-colors">
+                  <tr v-for="conn in sortedConnections" :key="conn.id + '-' + conn.client_protocol" class="hover:bg-surface-tertiary transition-colors">
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
                       <div class="flex items-center space-x-2">
-                        <PeerAvatar :peer-type="conn.peer_type || 'other'" size="sm" />
-                        <span class="font-medium text-text">{{ conn.peer_name || 'Unnamed Peer' }}</span>
+                        <PeerAvatar :peer-type="conn.client_protocol === 'openvpn' ? 'openvpn_client' : (conn.peer_type || 'other')" size="sm" />
+                        <span class="font-medium text-text">{{ conn.peer_name || 'Unnamed Client' }}</span>
                       </div>
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm">
+                      <span :class="getProtocolBadge(conn.client_protocol)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium">
+                        {{ formatProtocol(conn.client_protocol) }}
+                      </span>
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
                       <div class="flex items-center space-x-2">
@@ -401,8 +416,7 @@
                         <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit">
                           {{ formatRoutingPolicy(conn.routing_policy) }}
                         </span>
-                        <span v-if="conn.routing_via" class="text-xs text-text-secondary">via</span>
-                        <span v-if="conn.routing_via" class="text-xs text-text">{{ conn.routing_via }}</span>
+                        <span v-if="conn.routing_via" class="text-xs text-text-secondary">via {{ conn.routing_via }}</span>
                       </div>
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -526,7 +540,10 @@ const uniqueExitPoints = computed(() => {
 
 const geoRoutingPercent = computed(() => {
   if (connections.value.length === 0) return 0
-  const geoCount = connections.value.filter(conn => conn.routing_policy === 'geo').length
+  // Count both 'geo' (WireGuard) and 'geo_nearest' (OpenVPN) as geographic routing
+  const geoCount = connections.value.filter(conn =>
+    conn.routing_policy === 'geo' || conn.routing_policy === 'geo_nearest'
+  ).length
   return Math.round((geoCount / connections.value.length) * 100)
 })
 
@@ -708,6 +725,7 @@ function formatRoutingPolicy(policy) {
   const policies = {
     manual: 'Manual',
     geo: 'Geographic',
+    geo_nearest: 'Geographic',  // OpenVPN uses geo_nearest, same display as WireGuard's geo
     lowest_latency: 'Lowest Latency',
     round_robin: 'Round Robin'
   }
@@ -718,6 +736,7 @@ function getRoutingBadge(policy) {
   const badges = {
     manual: 'bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400 ring-info-600/20',
     geo: 'bg-secondary-100 dark:bg-secondary-900/30 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
+    geo_nearest: 'bg-secondary-100 dark:bg-secondary-900/30 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',  // Same as geo
     lowest_latency: 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400 ring-success-600/20',
     round_robin: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20'
   }
@@ -732,5 +751,22 @@ function getLatencyBadge(quality) {
     poor: 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-400 ring-error-600/20'
   }
   return badges[quality] || 'bg-surface-secondary text-text-secondary ring-border'
+}
+
+function formatProtocol(protocol) {
+  const protocols = {
+    wireguard: 'WireGuard',
+    openvpn: 'OpenVPN'
+  }
+  return protocols[protocol] || protocol || 'Unknown'
+}
+
+function getProtocolBadge(protocol) {
+  // Distinct styling for each VPN protocol
+  const badges = {
+    wireguard: 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 ring-1 ring-inset ring-primary-600/20',
+    openvpn: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-1 ring-inset ring-warning-600/20'
+  }
+  return badges[protocol] || 'bg-surface-secondary text-text-secondary ring-1 ring-inset ring-border'
 }
 </script>

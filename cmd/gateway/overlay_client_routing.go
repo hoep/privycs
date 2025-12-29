@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // OverlayClientRoutingManager handles routing decisions for overlay clients
@@ -325,6 +327,9 @@ func (m *OverlayClientRoutingManager) findExitByCountry(
 	var exitPeerName, exitCity sql.NullString
 	var exitLatencyMs sql.NullFloat64
 
+	// Use UPPER for case-insensitive matching of country codes
+	upperCountryCode := strings.ToUpper(strings.TrimSpace(countryCode))
+
 	err := db.QueryRowContext(ctx, `
 		SELECT
 			p.id,
@@ -334,20 +339,50 @@ func (m *OverlayClientRoutingManager) findExitByCountry(
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.id = $1
-		  AND COALESCE(p.provider_country_code, p.country_code) = $2
+		  AND UPPER(COALESCE(p.provider_country_code, p.country_code)) = $2
 		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms > 0
+		  AND p.health_status IN ('healthy', 'unknown')
+		  AND (p.latency_ms > 0 OR p.latency_ms IS NULL)
 		ORDER BY p.latency_ms ASC NULLS LAST
 		LIMIT 1
-	`, providerInterfaceID, countryCode).Scan(&exitPeerID, &exitPeerName, &exitCity, &exitLatencyMs)
+	`, providerInterfaceID, upperCountryCode).Scan(&exitPeerID, &exitPeerName, &exitCity, &exitLatencyMs)
 
 	if err == sql.ErrNoRows {
+		// Debug: Log available exits for this interface to help troubleshoot
+		logger.Debug("[GeoRouting] No exit found in country %s for interface %d", upperCountryCode, providerInterfaceID)
+
+		// Log what exits ARE available
+		rows, debugErr := db.QueryContext(ctx, `
+			SELECT p.peer_name, COALESCE(p.provider_country_code, p.country_code) as country,
+			       p.is_connected, p.health_status, p.latency_ms
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE i.id = $1
+			LIMIT 10
+		`, providerInterfaceID)
+		if debugErr == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var name, country sql.NullString
+				var connected bool
+				var health sql.NullString
+				var latency sql.NullFloat64
+				if rows.Scan(&name, &country, &connected, &health, &latency) == nil {
+					logger.Debug("[GeoRouting] Available exit: name=%s, country=%s, connected=%v, health=%s, latency=%.1f",
+						name.String, country.String, connected, health.String, latency.Float64)
+				}
+			}
+		}
+
 		return nil, nil // No exit in this country
 	}
 	if err != nil {
+		logger.Error("[GeoRouting] Error finding exit by country: %v", err)
 		return nil, err
 	}
+
+	logger.Debug("[GeoRouting] Found exit in country %s: peer=%s, latency=%.1fms",
+		upperCountryCode, exitPeerName.String, exitLatencyMs.Float64)
 
 	return &ExitSelection{
 		ExitPeerID:      exitPeerID,
@@ -707,13 +742,64 @@ type PeerBypassNetworkEntry struct {
 	Enabled     bool   `json:"enabled"`
 }
 
-// GetPeerBypassNetworks returns bypass networks from server_networks field
-// For overlay_client peers, server_networks defines networks that bypass VPN exit routing
+// ClientType represents the type of overlay client
+type ClientType string
+
+const (
+	ClientTypeWireGuard ClientType = "wireguard"
+	ClientTypeOpenVPN   ClientType = "openvpn"
+)
+
+// DetectClientType determines if an ID belongs to a WireGuard peer or OpenVPN client
+// Returns the client type and whether the client exists
+func (m *OverlayClientRoutingManager) DetectClientType(ctx context.Context, id int) (ClientType, bool) {
+	db := m.getDB()
+
+	// First check if it's an OpenVPN client (overlay shield clients have interface_role = 'overlay_clients')
+	var count int
+	err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1 AND i.interface_role = 'overlay_clients'
+	`, id).Scan(&count)
+
+	if err == nil && count > 0 {
+		return ClientTypeOpenVPN, true
+	}
+
+	// Check if it's a WireGuard peer (overlay shield clients have interface_role = 'overlay_clients')
+	err = db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1 AND i.interface_role = 'overlay_clients'
+	`, id).Scan(&count)
+
+	if err == nil && count > 0 {
+		return ClientTypeWireGuard, true
+	}
+
+	// Fallback: check any WireGuard peer (for backwards compatibility)
+	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE id = $1`, id).Scan(&count)
+	if err == nil && count > 0 {
+		return ClientTypeWireGuard, true
+	}
+
+	return "", false
+}
+
+// GetPeerBypassNetworks returns bypass networks from peer_bypass_networks table
+// Supports both WireGuard peers (peer_id) and OpenVPN clients (openvpn_client_id)
 func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	ctx context.Context,
-	peerID int,
+	clientID int,
 ) ([]PeerBypassNetworkEntry, error) {
 	db := m.getDB()
+
+	// Detect client type
+	clientType, exists := m.DetectClientType(ctx, clientID)
+	if !exists {
+		return nil, sql.ErrNoRows
+	}
 
 	// Build a map of CIDR -> network name from networks table
 	networkNames := make(map[string]string)
@@ -730,13 +816,25 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 
 	var networks []PeerBypassNetworkEntry
 
-	// First try to read from peer_bypass_networks table (new implementation)
-	networkRows, err := db.QueryContext(ctx, `
-		SELECT network, enabled
-		FROM peer_bypass_networks
-		WHERE peer_id = $1
-		ORDER BY priority DESC, network ASC
-	`, peerID)
+	// Query based on client type
+	var query string
+	if clientType == ClientTypeOpenVPN {
+		query = `
+			SELECT network, enabled
+			FROM peer_bypass_networks
+			WHERE openvpn_client_id = $1
+			ORDER BY priority DESC, network ASC
+		`
+	} else {
+		query = `
+			SELECT network, enabled
+			FROM peer_bypass_networks
+			WHERE peer_id = $1
+			ORDER BY priority DESC, network ASC
+		`
+	}
+
+	networkRows, err := db.QueryContext(ctx, query, clientID)
 
 	if err == nil {
 		defer networkRows.Close()
@@ -760,14 +858,15 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 		}
 	}
 
-	// If no networks found in peer_bypass_networks table, fall back to server_networks field (old implementation)
-	if len(networks) == 0 {
+	// If no networks found in peer_bypass_networks table, fall back to server_networks field
+	// (legacy implementation - only applies to WireGuard peers, OpenVPN clients don't have this field)
+	if len(networks) == 0 && clientType == ClientTypeWireGuard {
 		var serverNetworks sql.NullString
 		err := db.QueryRowContext(ctx, `
 			SELECT server_networks FROM wireguard_peers WHERE id = $1
-		`, peerID).Scan(&serverNetworks)
+		`, clientID).Scan(&serverNetworks)
 
-		if err != nil {
+		if err != nil && err != sql.ErrNoRows {
 			return nil, err
 		}
 
@@ -793,10 +892,10 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	return networks, nil
 }
 
-// AddPeerBypassNetwork adds a network to server_networks field
+// AddPeerBypassNetwork adds a bypass network for a WireGuard peer or OpenVPN client
 func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 	ctx context.Context,
-	peerID int,
+	clientID int,
 	network string,
 ) error {
 	// Validate CIDR
@@ -807,13 +906,29 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 
 	db := m.getDB()
 
-	// Insert into peer_bypass_networks table (new implementation for overlay clients)
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority)
-		VALUES ($1, $2, true, 100)
-		ON CONFLICT (peer_id, network) DO NOTHING
-	`, peerID, network)
+	// Detect client type
+	clientType, exists := m.DetectClientType(ctx, clientID)
+	if !exists {
+		return fmt.Errorf("client not found: %d", clientID)
+	}
 
+	// Insert into peer_bypass_networks table with appropriate column
+	var query string
+	if clientType == ClientTypeOpenVPN {
+		query = `
+			INSERT INTO peer_bypass_networks (openvpn_client_id, network, enabled, priority)
+			VALUES ($1, $2, true, 100)
+			ON CONFLICT (openvpn_client_id, network) WHERE openvpn_client_id IS NOT NULL DO NOTHING
+		`
+	} else {
+		query = `
+			INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority)
+			VALUES ($1, $2, true, 100)
+			ON CONFLICT (peer_id, network) WHERE peer_id IS NOT NULL DO NOTHING
+		`
+	}
+
+	_, err = db.ExecContext(ctx, query, clientID, network)
 	if err != nil {
 		return fmt.Errorf("failed to add bypass network: %w", err)
 	}
@@ -821,20 +936,29 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 	return nil
 }
 
-// DeletePeerBypassNetwork removes a network from peer_bypass_networks table or server_networks field
+// DeletePeerBypassNetwork removes a bypass network for a WireGuard peer or OpenVPN client
 func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	ctx context.Context,
-	peerID int,
+	clientID int,
 	network string,
 ) error {
 	db := m.getDB()
 
-	// First try to delete from peer_bypass_networks table (new implementation)
-	result, err := db.ExecContext(ctx, `
-		DELETE FROM peer_bypass_networks
-		WHERE peer_id = $1 AND network = $2
-	`, peerID, network)
+	// Detect client type
+	clientType, exists := m.DetectClientType(ctx, clientID)
+	if !exists {
+		return fmt.Errorf("client not found: %d", clientID)
+	}
 
+	// Delete from peer_bypass_networks table based on client type
+	var query string
+	if clientType == ClientTypeOpenVPN {
+		query = `DELETE FROM peer_bypass_networks WHERE openvpn_client_id = $1 AND network = $2`
+	} else {
+		query = `DELETE FROM peer_bypass_networks WHERE peer_id = $1 AND network = $2`
+	}
+
+	result, err := db.ExecContext(ctx, query, clientID, network)
 	if err == nil {
 		rowsAffected, _ := result.RowsAffected()
 		if rowsAffected > 0 {
@@ -843,52 +967,60 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 		}
 	}
 
-	// If not found in peer_bypass_networks table, try server_networks field (old implementation)
-	var serverNetworks sql.NullString
-	err = db.QueryRowContext(ctx, `
-		SELECT server_networks FROM wireguard_peers WHERE id = $1
-	`, peerID).Scan(&serverNetworks)
+	// For WireGuard peers only: fall back to server_networks field (legacy implementation)
+	if clientType == ClientTypeWireGuard {
+		var serverNetworks sql.NullString
+		err = db.QueryRowContext(ctx, `
+			SELECT server_networks FROM wireguard_peers WHERE id = $1
+		`, clientID).Scan(&serverNetworks)
 
-	if err != nil {
+		if err != nil {
+			if err == sql.ErrNoRows {
+				return nil // Peer not found, nothing to delete
+			}
+			return err
+		}
+
+		// If server_networks is empty, the network is already not present (success)
+		if !serverNetworks.Valid || serverNetworks.String == "" {
+			return nil // Network already deleted or never existed - success
+		}
+
+		// Parse and filter out the network to delete
+		var remainingNetworks []string
+		found := false
+		for _, n := range strings.Split(serverNetworks.String, ",") {
+			n = strings.TrimSpace(n)
+			if n != "" {
+				if n == network {
+					found = true
+				} else {
+					remainingNetworks = append(remainingNetworks, n)
+				}
+			}
+		}
+
+		if !found {
+			// Network not in server_networks field - already deleted or never existed
+			return nil // Success
+		}
+
+		// Update database
+		var newServerNetworks *string
+		if len(remainingNetworks) > 0 {
+			joined := strings.Join(remainingNetworks, ",")
+			newServerNetworks = &joined
+		}
+
+		_, err = db.ExecContext(ctx, `
+			UPDATE wireguard_peers SET server_networks = $1, updated_at = NOW() WHERE id = $2
+		`, newServerNetworks, clientID)
+
 		return err
 	}
 
-	// If server_networks is empty, the network is already not present (success)
-	if !serverNetworks.Valid || serverNetworks.String == "" {
-		return nil // Network already deleted or never existed - success
-	}
-
-	// Parse and filter out the network to delete
-	var remainingNetworks []string
-	found := false
-	for _, n := range strings.Split(serverNetworks.String, ",") {
-		n = strings.TrimSpace(n)
-		if n != "" {
-			if n == network {
-				found = true
-			} else {
-				remainingNetworks = append(remainingNetworks, n)
-			}
-		}
-	}
-
-	if !found {
-		// Network not in server_networks field - already deleted or never existed
-		return nil // Success
-	}
-
-	// Update database
-	var newServerNetworks *string
-	if len(remainingNetworks) > 0 {
-		joined := strings.Join(remainingNetworks, ",")
-		newServerNetworks = &joined
-	}
-
-	_, err = db.ExecContext(ctx, `
-		UPDATE wireguard_peers SET server_networks = $1, updated_at = NOW() WHERE id = $2
-	`, newServerNetworks, peerID)
-
-	return err
+	// For OpenVPN clients, if not found in table, nothing more to do
+	return nil
 }
 
 // GetAllBypassNetworksForPeer returns combined interface and peer bypass networks

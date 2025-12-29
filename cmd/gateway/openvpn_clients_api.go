@@ -487,14 +487,10 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
 				ccdData["assigned_ip"] = *dbReq.AssignedIP
 			}
-			// Add push routes if present
-			if len(dbReq.PushRoutes) > 0 {
-				ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
-			}
-			// Add iroutes if present
-			if len(dbReq.IRoute) > 0 {
-				ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
-			}
+			// Always send push_routes (even if empty) so agent can clear them
+			ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
+			// Always send iroutes (even if empty) so agent can clear them
+			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
 
 			if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {
 				log.Printf("WARN: Failed to send CCD update to agent: %v", err)

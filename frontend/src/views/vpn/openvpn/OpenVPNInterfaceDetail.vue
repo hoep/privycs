@@ -347,7 +347,7 @@
       </div>
     </div>
 
-    <!-- Create Client Modal -->
+    <!-- Add Client Modal -->
     <div v-if="showCreateClientModal" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
       <div class="bg-surface rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-hidden flex flex-col">
         <!-- Sticky Header -->
@@ -391,8 +391,8 @@
                 </select>
               </div>
 
-              <!-- Network Configuration -->
-              <div class="sm:col-span-2">
+              <!-- Network Configuration (only for non-overlay_clients interfaces) -->
+              <div v-if="!isOverlayClientInterface" class="sm:col-span-2">
                 <NetworkSelector
                   v-model:serverNetworks="clientFormData.server_networks"
                   v-model:peerNetworks="clientFormData.peer_networks"
@@ -401,6 +401,11 @@
                   serverHelpText="Networks this client can reach through the VPN server"
                   peerHelpText="Networks behind this client that the server can route to"
                 />
+              </div>
+
+              <!-- Bypass Networks (only for overlay_clients interfaces) -->
+              <div v-if="isOverlayClientInterface" class="sm:col-span-2">
+                <BypassNetworkSelector v-model="clientFormData.bypass_networks" />
               </div>
 
               <!-- User ID (Optional) -->
@@ -479,7 +484,7 @@
             :disabled="creatingClient"
             class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50"
           >
-            {{ creatingClient ? 'Creating...' : 'Create Client' }}
+            {{ creatingClient ? 'Adding...' : 'Add Client' }}
           </button>
         </div>
       </div>
@@ -488,7 +493,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { GlobeAltIcon, UsersIcon, PlayIcon, StopIcon, ArrowPathIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import {
@@ -499,8 +504,10 @@ import {
   reloadOpenVPNInterface,
   createOpenVPNClient
 } from '@/services/openvpnApi'
+import { addPeerBypassNetwork } from '@/services/overlayClientRoutingApi'
 import { formatStatus } from '@/types/openvpn'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 
 const route = useRoute()
@@ -546,8 +553,14 @@ const clientFormData = ref({
   assigned_ip: '',
   server_networks: '',
   peer_networks: '',
+  bypass_networks: '',
   cert_validity_days: 365,
   key_size: 4096
+})
+
+// Check if this interface is an overlay_clients interface
+const isOverlayClientInterface = computed(() => {
+  return interface_data.value?.interface_role === 'overlay_clients'
 })
 
 const loadInterface = async () => {
@@ -624,6 +637,7 @@ const closeCreateClientModal = () => {
     assigned_ip: '',
     server_networks: '',
     peer_networks: '',
+    bypass_networks: '',
     cert_validity_days: 365,
     key_size: 4096
   }
@@ -647,8 +661,26 @@ const submitCreateClient = async () => {
     // Remove the fields that are not part of the API
     delete payload.server_networks
     delete payload.peer_networks
+    delete payload.bypass_networks
 
-    await createOpenVPNClient(payload)
+    const createdClient = await createOpenVPNClient(payload)
+
+    // For overlay_clients interfaces, save bypass networks if provided
+    if (isOverlayClientInterface.value && clientFormData.value.bypass_networks) {
+      const bypassNetworks = clientFormData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
+      const clientId = createdClient?.id || createdClient?.client_id
+
+      if (clientId && bypassNetworks.length > 0) {
+        for (const network of bypassNetworks) {
+          try {
+            await addPeerBypassNetwork(clientId, network)
+          } catch (err) {
+            console.error('Failed to add bypass network:', network, err)
+          }
+        }
+      }
+    }
+
     await loadInterface()
     closeCreateClientModal()
   } catch (error) {

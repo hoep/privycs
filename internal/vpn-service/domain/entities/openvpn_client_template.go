@@ -31,8 +31,9 @@ type OpenVPNClientTemplate struct {
 	RedirectGateway bool       `json:"redirect_gateway"`  // Push redirect-gateway to client
 
 	// Routing Configuration (mirrors WireGuard pattern)
-	PushRoutes []string `json:"push_routes"` // Networks TO push to client (push "route ...")
-	IRoute     []string `json:"iroute"`      // Networks FROM client (iroute x.x.x.x)
+	PushRoutes     []string `json:"push_routes"`     // Networks TO push to client (push "route ...")
+	IRoute         []string `json:"iroute"`          // Networks FROM client (iroute x.x.x.x)
+	BypassNetworks []string `json:"bypass_networks"` // Networks to bypass VPN (for overlay_clients)
 
 	// DNS Configuration
 	PushDNS []string `json:"push_dns"` // DNS servers to push to client
@@ -93,6 +94,7 @@ func NewOpenVPNClientTemplate(
 		KeepaliveTimeout: 120,                          // Default timeout
 		PushRoutes:       []string{},
 		IRoute:           []string{},
+		BypassNetworks:   []string{},
 		PushDNS:          []string{},
 		PushOptions:      []string{},
 		CreatedAt:        now,
@@ -282,6 +284,8 @@ func (oct *OpenVPNClientTemplate) Clone() *OpenVPNClientTemplate {
 	copy(clone.PushRoutes, oct.PushRoutes)
 	clone.IRoute = make([]string, len(oct.IRoute))
 	copy(clone.IRoute, oct.IRoute)
+	clone.BypassNetworks = make([]string, len(oct.BypassNetworks))
+	copy(clone.BypassNetworks, oct.BypassNetworks)
 	clone.PushDNS = make([]string, len(oct.PushDNS))
 	copy(clone.PushDNS, oct.PushDNS)
 	clone.PushOptions = make([]string, len(oct.PushOptions))

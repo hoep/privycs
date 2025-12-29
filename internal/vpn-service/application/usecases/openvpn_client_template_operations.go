@@ -30,6 +30,7 @@ type CreateOpenVPNClientTemplateRequest struct {
 	RedirectGateway  bool     `json:"redirect_gateway"`
 	PushRoutes       []string `json:"push_routes"`
 	IRoute           []string `json:"iroute"`
+	BypassNetworks   []string `json:"bypass_networks"`
 	PushDNS          []string `json:"push_dns"`
 	PushOptions      []string `json:"push_options"`
 	ClientType       string   `json:"client_type"`
@@ -47,6 +48,7 @@ type UpdateOpenVPNClientTemplateRequest struct {
 	RedirectGateway  *bool    `json:"redirect_gateway,omitempty"`
 	PushRoutes       []string `json:"push_routes,omitempty"`
 	IRoute           []string `json:"iroute,omitempty"`
+	BypassNetworks   []string `json:"bypass_networks,omitempty"`
 	PushDNS          []string `json:"push_dns,omitempty"`
 	PushOptions      []string `json:"push_options,omitempty"`
 	ClientType       *string  `json:"client_type,omitempty"`
@@ -110,6 +112,10 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 		}
 	}
 
+	if len(req.BypassNetworks) > 0 {
+		template.BypassNetworks = req.BypassNetworks
+	}
+
 	// Set DNS and options
 	if len(req.PushDNS) > 0 {
 		template.SetPushDNS(req.PushDNS)
@@ -133,6 +139,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 			redirect_gateway,
 			push_routes,
 			iroute,
+			bypass_networks,
 			push_dns,
 			push_options,
 			client_type,
@@ -143,7 +150,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 			created_by,
 			created_at,
 			updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -156,6 +163,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 		template.RedirectGateway,
 		pq.Array(template.PushRoutes),
 		pq.Array(template.IRoute),
+		pq.Array(template.BypassNetworks),
 		pq.Array(template.PushDNS),
 		pq.Array(template.PushOptions),
 		template.ClientType,
@@ -188,6 +196,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 			oct.redirect_gateway,
 			oct.push_routes,
 			oct.iroute,
+			oct.bypass_networks,
 			oct.push_dns,
 			oct.push_options,
 			oct.client_type,
@@ -204,7 +213,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 	`
 
 	var template entities.OpenVPNClientTemplate
-	var pushRoutes, iroute, pushDNS, pushOptions pq.StringArray
+	var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
 	var interfaceName, interfaceRole sql.NullString
 
 	err := uc.db.QueryRowContext(ctx, query, id).Scan(
@@ -217,6 +226,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 		&template.RedirectGateway,
 		&pushRoutes,
 		&iroute,
+		&bypassNetworks,
 		&pushDNS,
 		&pushOptions,
 		&template.ClientType,
@@ -238,6 +248,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 
 	template.PushRoutes = pushRoutes
 	template.IRoute = iroute
+	template.BypassNetworks = bypassNetworks
 	template.PushDNS = pushDNS
 	template.PushOptions = pushOptions
 	if interfaceName.Valid {
@@ -263,6 +274,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 			oct.redirect_gateway,
 			oct.push_routes,
 			oct.iroute,
+			oct.bypass_networks,
 			oct.push_dns,
 			oct.push_options,
 			oct.client_type,
@@ -288,7 +300,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 
 	for rows.Next() {
 		var template entities.OpenVPNClientTemplate
-		var pushRoutes, iroute, pushDNS, pushOptions pq.StringArray
+		var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
 		var interfaceName, interfaceRole sql.NullString
 
 		err := rows.Scan(
@@ -301,6 +313,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 			&template.RedirectGateway,
 			&pushRoutes,
 			&iroute,
+			&bypassNetworks,
 			&pushDNS,
 			&pushOptions,
 			&template.ClientType,
@@ -318,6 +331,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 
 		template.PushRoutes = pushRoutes
 		template.IRoute = iroute
+		template.BypassNetworks = bypassNetworks
 		template.PushDNS = pushDNS
 		template.PushOptions = pushOptions
 		if interfaceName.Valid {
@@ -346,6 +360,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 			oct.redirect_gateway,
 			oct.push_routes,
 			oct.iroute,
+			oct.bypass_networks,
 			oct.push_dns,
 			oct.push_options,
 			oct.client_type,
@@ -372,7 +387,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 
 	for rows.Next() {
 		var template entities.OpenVPNClientTemplate
-		var pushRoutes, iroute, pushDNS, pushOptions pq.StringArray
+		var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
 		var interfaceName, interfaceRole sql.NullString
 
 		err := rows.Scan(
@@ -385,6 +400,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 			&template.RedirectGateway,
 			&pushRoutes,
 			&iroute,
+			&bypassNetworks,
 			&pushDNS,
 			&pushOptions,
 			&template.ClientType,
@@ -402,6 +418,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 
 		template.PushRoutes = pushRoutes
 		template.IRoute = iroute
+		template.BypassNetworks = bypassNetworks
 		template.PushDNS = pushDNS
 		template.PushOptions = pushOptions
 		if interfaceName.Valid {
@@ -452,6 +469,10 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 		if err := existing.SetIRoute(req.IRoute); err != nil {
 			return nil, err
 		}
+	}
+
+	if req.BypassNetworks != nil {
+		existing.BypassNetworks = req.BypassNetworks
 	}
 
 	if req.PushDNS != nil {
@@ -508,15 +529,16 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 			redirect_gateway = $3,
 			push_routes = $4,
 			iroute = $5,
-			push_dns = $6,
-			push_options = $7,
-			client_type = $8,
-			keepalive_ping = $9,
-			keepalive_timeout = $10,
-			push_reset = $11,
-			description = $12,
-			updated_at = $13
-		WHERE id = $14
+			bypass_networks = $6,
+			push_dns = $7,
+			push_options = $8,
+			client_type = $9,
+			keepalive_ping = $10,
+			keepalive_timeout = $11,
+			push_reset = $12,
+			description = $13,
+			updated_at = $14
+		WHERE id = $15
 		RETURNING updated_at
 	`
 
@@ -528,6 +550,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 		existing.RedirectGateway,
 		pq.Array(existing.PushRoutes),
 		pq.Array(existing.IRoute),
+		pq.Array(existing.BypassNetworks),
 		pq.Array(existing.PushDNS),
 		pq.Array(existing.PushOptions),
 		existing.ClientType,

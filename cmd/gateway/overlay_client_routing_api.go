@@ -287,40 +287,73 @@ func (g *Gateway) HandleGetPeerExit(w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleGetPeerRouting returns the complete routing configuration for a peer
+// Supports both WireGuard peers and OpenVPN clients
 func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
-	peerID, err := strconv.Atoi(vars["peerId"])
+	clientID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
 		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
 		return
 	}
 
 	db := g.dbManager.GetDB()
+	routingManager := NewOverlayClientRoutingManager(g)
+
+	// Detect client type
+	clientType, exists := routingManager.DetectClientType(r.Context(), clientID)
+	if !exists {
+		g.respondJSON(w, map[string]interface{}{
+			"success":    true,
+			"configured": false,
+			"peer_id":    clientID,
+		})
+		return
+	}
 
 	var routingPolicy, region string
 	var intervalSeconds, currentIndex int
 	var exitPeerID int
 	var exitPeerName string
 
-	err = db.QueryRowContext(r.Context(), `
-		SELECT
-			COALESCE(prr.routing_policy, 'lowest_latency'),
-			COALESCE(prr.round_robin_region, ''),
-			COALESCE(prr.round_robin_interval_seconds, 300),
-			COALESCE(prr.round_robin_current_index, 0),
-			COALESCE(prr.routing_provider_peer_id, 0),
-			COALESCE(ep.peer_name, '')
-		FROM peer_routing_rules prr
-		LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
-		WHERE prr.peer_id = $1 AND prr.enabled = true
-		LIMIT 1
-	`, peerID).Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName)
+	// Build query based on client type
+	var query string
+	if clientType == ClientTypeOpenVPN {
+		query = `
+			SELECT
+				COALESCE(prr.routing_policy, 'lowest_latency'),
+				COALESCE(prr.round_robin_region, ''),
+				COALESCE(prr.round_robin_interval_seconds, 300),
+				COALESCE(prr.round_robin_current_index, 0),
+				COALESCE(prr.routing_provider_peer_id, 0),
+				COALESCE(ep.peer_name, '')
+			FROM peer_routing_rules prr
+			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
+			WHERE prr.openvpn_client_id = $1 AND prr.enabled = true
+			LIMIT 1
+		`
+	} else {
+		query = `
+			SELECT
+				COALESCE(prr.routing_policy, 'lowest_latency'),
+				COALESCE(prr.round_robin_region, ''),
+				COALESCE(prr.round_robin_interval_seconds, 300),
+				COALESCE(prr.round_robin_current_index, 0),
+				COALESCE(prr.routing_provider_peer_id, 0),
+				COALESCE(ep.peer_name, '')
+			FROM peer_routing_rules prr
+			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
+			WHERE prr.peer_id = $1 AND prr.enabled = true
+			LIMIT 1
+		`
+	}
+
+	err = db.QueryRowContext(r.Context(), query, clientID).Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName)
 
 	if err != nil {
 		g.respondJSON(w, map[string]interface{}{
 			"success":    true,
 			"configured": false,
-			"peer_id":    peerID,
+			"peer_id":    clientID,
 		})
 		return
 	}
@@ -328,7 +361,7 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	g.respondJSON(w, map[string]interface{}{
 		"success":          true,
 		"configured":       true,
-		"peer_id":          peerID,
+		"peer_id":          clientID,
 		"routing_policy":   routingPolicy,
 		"exit_peer_id":     exitPeerID,
 		"exit_peer_name":   exitPeerName,
@@ -837,25 +870,49 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 }
 
 // triggerPeerBypassNetworkUpdate sends a WebSocket command to update peer bypass networks
-func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, peerID int) {
+// Supports both WireGuard peers and OpenVPN clients
+func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID int) {
 	db := g.dbManager.GetDB()
+	routingManager := NewOverlayClientRoutingManager(g)
 
-	// Get peer details including interface and agent
-	var agentID, interfaceName, peerAllowedIPs string
-	err := db.QueryRowContext(ctx, `
-		SELECT i.agent_id, i.interface_name, p.allowed_ips
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE p.id = $1
-	`, peerID).Scan(&agentID, &interfaceName, &peerAllowedIPs)
-
-	if err != nil {
-		logger.Error("Failed to get peer details for bypass update: %v", err)
+	// Detect client type
+	clientType, exists := routingManager.DetectClientType(ctx, clientID)
+	if !exists {
+		logger.Error("Failed to detect client type for bypass update: client %d not found", clientID)
 		return
 	}
 
-	routingManager := NewOverlayClientRoutingManager(g)
-	networks, err := routingManager.GetPeerBypassNetworks(ctx, peerID)
+	var agentID, interfaceName, clientAllowedIPs string
+
+	if clientType == ClientTypeOpenVPN {
+		// Get OpenVPN client details
+		err := db.QueryRowContext(ctx, `
+			SELECT i.agent_id, i.interface_name, COALESCE(host(c.virtual_address)::text, '')
+			FROM openvpn_clients c
+			JOIN openvpn_interfaces i ON c.interface_id = i.id
+			WHERE c.id = $1
+		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs)
+
+		if err != nil {
+			logger.Error("Failed to get OpenVPN client details for bypass update: %v", err)
+			return
+		}
+	} else {
+		// Get WireGuard peer details
+		err := db.QueryRowContext(ctx, `
+			SELECT i.agent_id, i.interface_name, p.allowed_ips
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE p.id = $1
+		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs)
+
+		if err != nil {
+			logger.Error("Failed to get WireGuard peer details for bypass update: %v", err)
+			return
+		}
+	}
+
+	networks, err := routingManager.GetPeerBypassNetworks(ctx, clientID)
 	if err != nil {
 		logger.Error("Failed to get peer bypass networks: %v", err)
 		return
@@ -873,9 +930,10 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, peerID int
 	cmd := map[string]interface{}{
 		"command": "update_peer_bypass_networks",
 		"args": map[string]interface{}{
-			"peer_id":         peerID,
+			"peer_id":         clientID,
+			"client_type":     string(clientType),
 			"interface_name":  interfaceName,
-			"peer_allowed_ip": peerAllowedIPs,
+			"peer_allowed_ip": clientAllowedIPs,
 			"networks":        networkCIDRs,
 		},
 	}

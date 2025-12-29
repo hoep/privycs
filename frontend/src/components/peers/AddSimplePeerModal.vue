@@ -321,6 +321,12 @@
                     </p>
                   </div>
 
+                  <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                  <BypassNetworkSelector
+                    v-if="isOverlayClientInterface"
+                    v-model="formData.bypass_networks"
+                  />
+
                   <!-- Error Message -->
                   <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                     <div class="flex">
@@ -374,7 +380,9 @@ import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu
 import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import { apiRequest } from '@/config/api.js'
+import { addPeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
 
 interface WireguardInterface {
   id: number
@@ -413,7 +421,8 @@ const formData = ref({
   wg_interface_ipv6: '',
   allowed_ips: '',
   tunnel_type: 'full',
-  server_networks: ''
+  server_networks: '',
+  bypass_networks: ''
 })
 
 const saving = ref(false)
@@ -543,7 +552,8 @@ const resetForm = () => {
     wg_interface_ipv6: '',
     allowed_ips: '',
     tunnel_type: 'full',
-    server_networks: ''
+    server_networks: '',
+    bypass_networks: ''
   }
   generatedPrivateKey.value = ''
   formError.value = ''
@@ -721,6 +731,26 @@ const savePeer = async () => {
     )
 
     if (response.ok) {
+      // Save bypass networks for overlay_clients interfaces
+      if (isOverlayClientInterface.value && formData.value.bypass_networks) {
+        const bypassNetworks = formData.value.bypass_networks
+          .split(',')
+          .map((n: string) => n.trim())
+          .filter((n: string) => n)
+
+        const createdPeer = await response.json()
+        const peerId = createdPeer?.id || createdPeer?.peer_id
+
+        if (peerId && bypassNetworks.length > 0) {
+          for (const network of bypassNetworks) {
+            try {
+              await addPeerBypassNetwork(peerId, network)
+            } catch (error) {
+              console.error('Failed to add bypass network:', network, error)
+            }
+          }
+        }
+      }
       emit('created')
     } else {
       const errorData = await response.json()

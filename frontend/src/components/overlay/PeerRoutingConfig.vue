@@ -445,6 +445,12 @@ const policies = [
   }
 ]
 
+// Map geo_nearest (OpenVPN) to geo for display consistency
+const normalizePolicy = (policy) => {
+  if (policy === 'geo_nearest') return 'geo'
+  return policy
+}
+
 const getRegionName = (code) => getRegionNameFn(code)
 
 const getCountryFlag = (countryCode) => {
@@ -525,7 +531,8 @@ const loadData = async () => {
     if (routingRes?.configured) {
       currentRouting.value = routingRes
       console.log('PeerRoutingConfig: Setting policy from API:', routingRes.routing_policy)
-      selectedPolicy.value = routingRes.routing_policy || 'lowest_latency'
+      // Normalize geo_nearest to geo for UI consistency
+      selectedPolicy.value = normalizePolicy(routingRes.routing_policy) || 'lowest_latency'
       console.log('PeerRoutingConfig: selectedPolicy after set:', selectedPolicy.value)
 
       if (routingRes.exit_peer_id) {

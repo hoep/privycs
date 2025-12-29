@@ -39,11 +39,37 @@ func NewGeoIPLookup() *GeoIPLookup {
 	return &GeoIPLookup{
 		cache:     make(map[string]*GeoInfo),
 		cacheTime: make(map[string]time.Time),
-		cacheTTL:  24 * time.Hour, // Cache for 24 hours
+		cacheTTL:  10 * time.Minute, // Cache for 10 minutes - short TTL for active routing decisions
 		httpClient: &http.Client{
 			Timeout: 5 * time.Second,
 		},
 	}
+}
+
+// LookupFresh performs a fresh lookup bypassing cache (for critical routing decisions)
+func (g *GeoIPLookup) LookupFresh(ipStr string) *GeoInfo {
+	// Validate IP
+	ip := net.ParseIP(ipStr)
+	if ip == nil {
+		return nil
+	}
+
+	// Skip private/internal IPs
+	if isPrivateIP(ip) {
+		return nil
+	}
+
+	// Perform fresh lookup (bypass cache)
+	info := g.lookupFromServices(ipStr)
+	if info != nil {
+		// Update cache with fresh data
+		g.cacheMutex.Lock()
+		g.cache[ipStr] = info
+		g.cacheTime[ipStr] = time.Now()
+		g.cacheMutex.Unlock()
+	}
+
+	return info
 }
 
 // Lookup returns geographic information for an IP address

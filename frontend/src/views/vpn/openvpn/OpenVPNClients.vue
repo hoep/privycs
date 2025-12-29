@@ -33,13 +33,45 @@
             <span class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2.5 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-primary-700/10">
               OpenVPN
             </span>
-            <button
-              @click="openCreateModal"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
-            >
-              <PlusIcon class="-ml-0.5 h-5 w-5" />
-              Create Client
-            </button>
+            <!-- Add Client Dropdown -->
+            <Menu as="div" class="relative inline-block text-left">
+              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500">
+                <PlusIcon class="-ml-0.5 h-5 w-5" />
+                Add Client
+                <ChevronDownIcon class="-mr-1 h-4 w-4" />
+              </MenuButton>
+              <transition
+                enter-active-class="transition ease-out duration-100"
+                enter-from-class="transform opacity-0 scale-95"
+                enter-to-class="transform opacity-100 scale-100"
+                leave-active-class="transition ease-in duration-75"
+                leave-from-class="transform opacity-100 scale-100"
+                leave-to-class="transform opacity-0 scale-95"
+              >
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface shadow-lg ring-1 ring-border focus:outline-none">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="openCreateModal"
+                        :class="[active ? 'bg-surface-tertiary' : '', 'w-full flex items-center px-4 py-2 text-sm text-text']"
+                      >
+                        <PlusIcon class="mr-3 h-5 w-5 text-text-secondary" />
+                        Add Manually
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="openCreateFromTemplate"
+                        :class="[active ? 'bg-surface-tertiary' : '', 'w-full flex items-center px-4 py-2 text-sm text-text']"
+                      >
+                        <DocumentDuplicateIcon class="mr-3 h-5 w-5 text-text-secondary" />
+                        Add from Template
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
           </div>
         </div>
       </div>
@@ -240,13 +272,13 @@
       <div v-else-if="clients.length === 0" class="card p-12 text-center">
         <UsersIcon class="mx-auto h-12 w-12 text-text-secondary" />
         <h3 class="mt-2 text-sm font-medium text-text">No clients</h3>
-        <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once created on an interface.</p>
+        <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once added to an interface.</p>
         <button
           @click="openCreateModal"
           class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
         >
           <PlusIcon class="-ml-0.5 h-5 w-5" />
-          Create Client
+          Add Client
         </button>
       </div>
 
@@ -300,13 +332,13 @@
         <div v-else-if="clients.length === 0" class="p-12 text-center">
           <UsersIcon class="mx-auto h-12 w-12 text-text-secondary" />
           <h3 class="mt-2 text-sm font-medium text-text">No clients</h3>
-          <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once created on an interface.</p>
+          <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once added to an interface.</p>
           <button
             @click="openCreateModal"
             class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
           >
             <PlusIcon class="-ml-0.5 h-5 w-5" />
-            Create Client
+            Add Client
           </button>
         </div>
 
@@ -915,7 +947,7 @@
       <!-- End Templates Tab Content -->
     </div>
 
-    <!-- Create Client Modal -->
+    <!-- Add Client Modal -->
     <TransitionRoot appear :show="showCreateModal" as="template">
       <Dialog as="div" class="relative z-50" @close="closeCreateModal">
         <TransitionChild
@@ -945,7 +977,7 @@
                 <div class="px-6 py-4 border-b border-border">
                   <div class="flex items-center justify-between">
                     <DialogTitle class="text-lg font-medium text-text">
-                      Create OpenVPN Client
+                      Add OpenVPN Client
                     </DialogTitle>
                     <button @click="closeCreateModal" class="text-text-secondary hover:text-text">
                       <XMarkIcon class="h-6 w-6" />
@@ -953,136 +985,270 @@
                   </div>
                 </div>
 
-                <form @submit.prevent="submitCreate" class="p-6 space-y-6">
-                  <!-- Interface Selection -->
+                <form @submit.prevent="submitCreate" class="p-6 space-y-4">
+                  <!-- Row 1: Client Name + Device Type (2 columns like WireGuard) -->
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label class="block text-sm font-medium text-text">
+                        Client Name <span class="text-error-500">*</span>
+                      </label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.client_name"
+                          @input="validateClientName"
+                          type="text"
+                          required
+                          placeholder="John's Laptop"
+                          :class="[
+                            'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background',
+                            clientNameError ? 'border-error-500 focus:border-error-500 focus:ring-1 focus:ring-error-500' : 'focus:border-info-500 focus:ring-1 focus:ring-info-500'
+                          ]"
+                        />
+                      </div>
+                      <p v-if="clientNameError" class="mt-1 text-xs text-error-500">{{ clientNameError }}</p>
+                      <p v-else class="mt-1 text-xs text-text-tertiary">Friendly name for this client</p>
+                    </div>
+
+                    <div>
+                      <label class="block text-sm font-medium text-text">Device Type</label>
+                      <div class="mt-1">
+                        <Menu as="div" class="relative">
+                          <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-600 sm:text-sm">
+                            <span class="flex items-center">
+                              <PeerAvatar :peer-type="formData.client_type" size="sm" class="mr-2" />
+                              <span>{{ getClientTypeLabel(formData.client_type) }}</span>
+                            </span>
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                              <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                            </span>
+                          </MenuButton>
+                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                            <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                              <MenuItem v-for="type in peerTypes" :key="type.value" v-slot="{ active }">
+                                <button
+                                  type="button"
+                                  @click="formData.client_type = type.value"
+                                  :class="[
+                                    active ? 'bg-info-600 text-white' : 'text-text',
+                                    'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left flex items-center'
+                                  ]"
+                                >
+                                  <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
+                                  {{ type.label }}
+                                </button>
+                              </MenuItem>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
+                      </div>
+                      <p class="mt-1 text-xs text-text-tertiary">Select device type for icon display</p>
+                    </div>
+                  </div>
+
+                  <!-- Row 2: Template Selection (optional) -->
                   <div>
-                    <label class="block text-sm font-medium text-text mb-2">
+                    <label class="block text-sm font-medium text-text">
+                      Select Template <span class="text-xs text-text-tertiary">(Optional)</span>
+                    </label>
+                    <div class="mt-1">
+                      <div v-if="loadingTemplates" class="flex items-center gap-2 text-text-secondary text-sm py-2">
+                        <div class="h-4 w-4 animate-spin rounded-full border-2 border-info-500 border-t-transparent"></div>
+                        Loading templates...
+                      </div>
+                      <Menu v-else as="div" class="relative">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedTemplateId ? (availableTemplates.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'Select a template to start' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                          </span>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="clearTemplate"
+                                :class="[
+                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
+                                ]"
+                              >
+                                No template (manual configuration)
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-for="template in availableTemplates" :key="template.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="applyTemplate(template)"
+                                :class="[
+                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                                ]"
+                              >
+                                <span class="block truncate">{{ template.template_name }}</span>
+                                <span class="block truncate text-xs" :class="active ? 'text-info-200' : 'text-text-secondary'">{{ template.tunnel_type === 'full' ? 'Full tunnel' : 'Split tunnel' }}</span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                    <p class="mt-1 text-xs text-text-tertiary">Choose a template to auto-fill configuration</p>
+                  </div>
+
+                  <!-- Row 3: Interface Selection -->
+                  <div>
+                    <label class="block text-sm font-medium text-text">
                       Interface <span class="text-error-500">*</span>
                     </label>
-                    <Listbox v-model="formData.interface_id" @update:modelValue="onInterfaceChange">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
-                          <span :class="[formData.interface_id ? 'text-text' : 'text-text-secondary']">
-                            {{ selectedInterfaceLabel }}
-                          </span>
+                    <div class="mt-1">
+                      <Menu as="div" class="relative">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedInterfaceLabel || 'Select Interface' }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
                           </span>
-                        </ListboxButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                            <ListboxOption
-                              v-for="iface in interfaces"
-                              :key="iface.id"
-                              :value="iface.id"
-                              v-slot="{ active, selected }"
-                              as="template"
-                            >
-                              <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                              ]">
-                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
-                                  {{ iface.interface_name }}
-                                  <span :class="[active ? 'text-info-200' : 'text-text-secondary']" class="ml-2 text-xs">
-                                    {{ iface.public_endpoint || iface.server_network || 'No endpoint' }}:{{ iface.listen_port }} - {{ iface.status }}
-                                  </span>
-                                </span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-info-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                            <li v-if="interfaces.length === 0" class="relative cursor-default select-none py-2 px-4 text-text-secondary">
-                              No interfaces available. Create an OpenVPN interface first.
-                            </li>
-                          </ListboxOptions>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="selectInterface(iface)"
+                                :class="[
+                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                                ]"
+                              >
+                                {{ iface.interface_name }}
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
                         </transition>
-                      </div>
-                    </Listbox>
+                      </Menu>
+                    </div>
                   </div>
 
-                  <!-- Client Name -->
+                  <!-- Row 4: Assigned User (Optional) -->
                   <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Client Name <span class="text-error-500">*</span>
+                    <label class="block text-sm font-medium text-text">
+                      Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
                     </label>
-                    <input
-                      v-model="formData.client_name"
-                      @input="validateClientName"
-                      type="text"
-                      required
-                      placeholder="client-laptop"
+                    <div class="mt-1">
+                      <Menu as="div" class="relative">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedUserLabel || 'No user assigned' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                          </span>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="formData.user_id = ''"
+                                :class="[
+                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
+                                ]"
+                              >
+                                No user assigned
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="formData.user_id = user.id"
+                                :class="[
+                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                                ]"
+                              >
+                                <span class="block truncate">{{ user.display_name || user.email }}</span>
+                                <span class="block truncate text-xs" :class="active ? 'text-info-200' : 'text-text-secondary'">{{ user.role }}</span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                    <p class="mt-1 text-xs text-text-tertiary">Assign this client to a specific user</p>
+                  </div>
+
+                  <!-- IP Addresses Section (like WireGuard Keys section) -->
+                  <div class="space-y-4 rounded-lg bg-surface-secondary p-4">
+                    <h4 class="text-sm font-semibold text-text">Client IP Address</h4>
+
+                    <!-- IP Addresses Row (2 columns like WireGuard) -->
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          IP Address (IPv4) <span class="text-error-500">*</span>
+                        </label>
+                        <div class="mt-1">
+                          <input
+                            v-model="formData.static_ip"
+                            @input="validateStaticIP"
+                            type="text"
+                            required
+                            :placeholder="suggestedIP || '10.8.0.50'"
+                            :class="[
+                              'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background',
+                              staticIPError ? 'border-error-500 focus:border-error-500 focus:ring-1 focus:ring-error-500' : 'focus:border-info-500 focus:ring-1 focus:ring-info-500'
+                            ]"
+                          />
+                        </div>
+                        <p v-if="staticIPError" class="mt-1 text-xs text-error-500">{{ staticIPError }}</p>
+                        <p v-else class="mt-1 text-xs text-text-tertiary">Client's IPv4 address in the VPN tunnel</p>
+                      </div>
+
+                      <div v-if="selectedInterfaceNetworkIPv6">
+                        <label class="block text-sm font-medium text-text">
+                          IP Address (IPv6) <span class="text-xs text-text-tertiary">(Optional)</span>
+                        </label>
+                        <div class="mt-1">
+                          <input
+                            v-model="formData.static_ip_ipv6"
+                            @input="validateStaticIPv6"
+                            type="text"
+                            :placeholder="suggestedIPv6 || 'fd00::2'"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-info-500 focus:ring-1 focus:ring-info-500"
+                          />
+                        </div>
+                        <p class="mt-1 text-xs text-text-tertiary">Client's IPv6 address in the VPN tunnel</p>
+                      </div>
+                    </div>
+
+                    <!-- Network info box -->
+                    <div v-if="selectedInterfaceNetwork" class="text-xs text-info-700 dark:text-info-300 bg-info-50 dark:bg-info-900/30 p-2 rounded">
+                      <p><span class="font-medium">Network:</span> {{ selectedInterfaceNetwork.network }} | <span class="font-medium">Next Free:</span> {{ suggestedIP }}</p>
+                    </div>
+                  </div>
+
+                  <!-- Persistent Tunnel (simplified) -->
+                  <div class="flex items-center justify-between py-2">
+                    <div>
+                      <label class="text-sm font-medium text-text">Persistent Tunnel</label>
+                      <p class="text-xs text-text-tertiary">Keep connection active when device sleeps</p>
+                    </div>
+                    <button
+                      type="button"
+                      @click="formData.persistent_tunnel = !formData.persistent_tunnel"
                       :class="[
-                        'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm',
-                        clientNameError ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-info-500'
+                        formData.persistent_tunnel ? 'bg-info-600' : 'bg-surface-tertiary',
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
                       ]"
-                    />
-                    <p v-if="clientNameError" class="mt-1 text-xs text-error-500">{{ clientNameError }}</p>
-                    <p v-else class="mt-1 text-xs text-text-secondary">Letters, numbers, hyphens and underscores only. 3-64 characters.</p>
+                      role="switch"
+                      :aria-checked="formData.persistent_tunnel"
+                    >
+                      <span :class="[formData.persistent_tunnel ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
+                    </button>
                   </div>
 
-                  <!-- Client Type using PEER_TYPES -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Client Type <span class="text-error-500">*</span>
-                    </label>
-                    <Listbox v-model="formData.client_type">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
-                          <span class="flex items-center">
-                            <PeerAvatar :peer-type="formData.client_type" size="sm" class="mr-2" />
-                            <span class="text-text">{{ getClientTypeLabel(formData.client_type) }}</span>
-                          </span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                          </span>
-                        </ListboxButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                            <ListboxOption
-                              v-for="type in peerTypes"
-                              :key="type.value"
-                              :value="type.value"
-                              v-slot="{ active, selected }"
-                              as="template"
-                            >
-                              <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                              ]">
-                                <span class="flex items-center">
-                                  <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
-                                  <span :class="[selected ? 'font-medium' : 'font-normal']">{{ type.label }}</span>
-                                  <span :class="[active ? 'text-info-200' : 'text-text-secondary']" class="ml-2 text-xs">{{ type.description }}</span>
-                                </span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-info-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
-                  </div>
-
-                  <!-- Network Configuration -->
+                  <!-- Network Configuration (only for non-overlay_clients interfaces) -->
                   <NetworkSelector
+                    v-if="!isCreatingOverlayClient"
                     v-model:serverNetworks="formData.server_networks"
                     v-model:peerNetworks="formData.peer_networks"
                     serverLabel="Networks Behind Server"
@@ -1091,175 +1257,28 @@
                     peerHelpText="Networks behind this client that the server can route to"
                   />
 
-                  <!-- User Assignment -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Assign to User
-                    </label>
-                    <Listbox v-model="formData.user_id">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
-                          <span :class="[formData.user_id ? 'text-text' : 'text-text-secondary']">
-                            {{ selectedUserLabel }}
-                          </span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                          </span>
-                        </ListboxButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                            <ListboxOption
-                              :value="''"
-                              v-slot="{ active, selected }"
-                              as="template"
-                            >
-                              <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                              ]">
-                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
-                                  No user assigned
-                                </span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-info-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                            <ListboxOption
-                              v-for="user in users"
-                              :key="user.id"
-                              :value="user.id"
-                              v-slot="{ active, selected }"
-                              as="template"
-                            >
-                              <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                              ]">
-                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
-                                  {{ user.display_name || user.email }}
-                                  <span :class="[active ? 'text-info-200' : 'text-text-secondary']" class="ml-2 text-xs">
-                                    {{ user.email }} - {{ user.role }}
-                                  </span>
-                                </span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-info-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                            <li v-if="users.length === 0 && !loadingUsers" class="relative cursor-default select-none py-2 px-4 text-text-secondary">
-                              No users available
-                            </li>
-                            <li v-if="loadingUsers" class="relative cursor-default select-none py-2 px-4 text-text-secondary">
-                              Loading users...
-                            </li>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
-                    <p class="mt-1 text-xs text-text-secondary">Optional: Assign client to an existing user</p>
-                  </div>
-
-                  <!-- Persistent Tunnel Toggle -->
-                  <div class="flex items-start justify-between p-4 bg-info-50 dark:bg-info-900/20 rounded-lg border border-info-200 dark:border-info-800">
-                    <div class="flex-1 mr-4">
-                      <label for="persistent-tunnel" class="text-sm font-medium text-text">
-                        Persistent Tunnel
-                      </label>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Keeps the VPN connection active when the device goes to sleep (recommended for mobile devices like iPhone/Android).
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      @click="formData.persistent_tunnel = !formData.persistent_tunnel"
-                      :class="[
-                        formData.persistent_tunnel ? 'bg-info-600' : 'bg-surface-tertiary',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 dark:focus:ring-offset-surface'
-                      ]"
-                      role="switch"
-                      :aria-checked="formData.persistent_tunnel"
-                    >
-                      <span
-                        :class="[
-                          formData.persistent_tunnel ? 'translate-x-5' : 'translate-x-0',
-                          'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                        ]"
-                      />
-                    </button>
-                  </div>
-
-                  <!-- Static IP Assignment -->
-                  <div>
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Static IP Address <span class="text-error-500">*</span>
-                    </label>
-                    <input
-                      v-model="formData.static_ip"
-                      @input="validateStaticIP"
-                      type="text"
-                      :placeholder="suggestedIP || 'e.g. 10.8.0.2'"
-                      :class="[
-                        'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm font-mono',
-                        staticIPError ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-info-500'
-                      ]"
-                    />
-                    <p v-if="staticIPError" class="mt-1 text-xs text-error-500">{{ staticIPError }}</p>
-                    <div v-else-if="selectedInterfaceNetwork" class="mt-2 p-2 bg-info-50 dark:bg-info-900/20 rounded-lg border border-info-200 dark:border-info-800">
-                      <div class="text-xs text-info-700 dark:text-info-300 space-y-1">
-                        <p><span class="font-medium">Network:</span> <code class="bg-info-100 dark:bg-info-800 px-1 rounded">{{ selectedInterfaceNetwork.network }}</code></p>
-                        <p><span class="font-medium">Available Range:</span> <code class="bg-info-100 dark:bg-info-800 px-1 rounded">{{ selectedInterfaceNetwork.clientRange }}</code></p>
-                        <p><span class="font-medium">Next Free IP:</span> <code class="bg-success-100 dark:bg-success-800 px-1 rounded text-success-700 dark:text-success-300">{{ suggestedIP }}</code></p>
-                      </div>
-                    </div>
-                    <p v-else class="mt-1 text-xs text-text-secondary">Select an interface to see available IP range</p>
-                  </div>
-
-                  <!-- Static IPv6 Assignment -->
-                  <div v-if="selectedInterfaceNetworkIPv6">
-                    <label class="block text-sm font-medium text-text mb-2">
-                      Static IPv6 Address
-                    </label>
-                    <input
-                      v-model="formData.static_ip_ipv6"
-                      @input="validateStaticIPv6"
-                      type="text"
-                      :placeholder="suggestedIPv6 || 'e.g. fd00:vpn::2'"
-                      :class="[
-                        'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm font-mono',
-                        staticIPv6Error ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-info-500'
-                      ]"
-                    />
-                    <p v-if="staticIPv6Error" class="mt-1 text-xs text-error-500">{{ staticIPv6Error }}</p>
-                    <div v-else class="mt-2 p-2 bg-secondary-50 dark:bg-secondary-900/20 rounded-lg border border-secondary-200 dark:border-secondary-800">
-                      <div class="text-xs text-secondary-700 dark:text-secondary-300">
-                        <p><span class="font-medium">IPv6 Network:</span> <code class="bg-secondary-100 dark:bg-secondary-800 px-1 rounded">{{ selectedInterfaceNetworkIPv6 }}</code></p>
-                      </div>
-                    </div>
-                  </div>
+                  <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                  <BypassNetworkSelector
+                    v-if="isCreatingOverlayClient"
+                    v-model="formData.bypass_networks"
+                  />
 
                   <!-- Actions -->
-                  <div class="flex justify-end space-x-3 pt-4 border-t border-border">
+                  <div class="mt-6 flex justify-end gap-3">
                     <button
                       type="button"
                       @click="closeCreateModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
+                      class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      :disabled="creating || !formData.interface_id"
-                      class="px-4 py-2 text-sm font-medium text-white bg-info-600 rounded-lg hover:bg-info-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      :disabled="creating || !formData.interface_id || !formData.client_name"
+                      class="inline-flex items-center gap-2 rounded-md bg-info-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {{ creating ? 'Creating...' : 'Create Client' }}
+                      <span v-if="creating" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
+                      {{ creating ? 'Adding...' : 'Add Client' }}
                     </button>
                   </div>
                 </form>
@@ -1360,8 +1379,9 @@
                     </Listbox>
                   </div>
 
-                  <!-- Network Configuration -->
+                  <!-- Network Configuration (only for non-overlay_clients interfaces) -->
                   <NetworkSelector
+                    v-if="!isEditingOverlayClient"
                     v-model:serverNetworks="editFormData.server_networks"
                     v-model:peerNetworks="editFormData.peer_networks"
                     serverLabel="Networks Behind Server"
@@ -1486,6 +1506,12 @@
                     <p v-if="editStaticIPError" class="mt-1 text-xs text-error-500">{{ editStaticIPError }}</p>
                     <p v-else class="mt-1 text-xs text-text-secondary">Optional: Leave empty for automatic IP assignment</p>
                   </div>
+
+                  <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                  <BypassNetworkSelector
+                    v-if="isEditingOverlayClient"
+                    v-model="editFormData.bypass_networks"
+                  />
 
                   <!-- Actions -->
                   <div class="flex justify-end space-x-3 pt-4 border-t border-border">
@@ -1669,7 +1695,11 @@ import {
   Listbox,
   ListboxButton,
   ListboxOptions,
-  ListboxOption
+  ListboxOption,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuItems
 } from '@headlessui/vue'
 import {
   UsersIcon,
@@ -1697,18 +1727,22 @@ import {
   GlobeAltIcon,
   MapPinIcon,
   TableCellsIcon,
-  Squares2X2Icon
+  Squares2X2Icon,
+  DocumentDuplicateIcon
 } from '@heroicons/vue/24/outline'
 import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpenVPNClient, deleteOpenVPNClient, downloadOpenVPNClientConfig, regenerateOpenVPNClientCert } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
+import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
 import OpenVPNClientsGeoGraph from '@/components/openvpn/OpenVPNClientsGeoGraph.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import ClientTemplatesTab from '@/components/openvpn/ClientTemplatesTab.vue'
+import { listClientTemplates, listTemplatesByInterface } from '@/services/openvpnClientTemplatesApi'
 import { getAllPeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
 import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
@@ -1809,6 +1843,12 @@ const staticIPv6Error = ref('')
 const editClientNameError = ref('')
 const editStaticIPError = ref('')
 
+// Template state
+const availableTemplates = ref([])
+const selectedTemplateId = ref(null)
+const templateFirstMode = ref(false)
+const loadingTemplates = ref(false)
+
 // IP calculation state
 const selectedInterfaceNetwork = ref(null)
 const selectedInterfaceNetworkIPv6 = ref(null)
@@ -1839,6 +1879,7 @@ const formData = ref({
   static_ip_ipv6: '',
   server_networks: '',
   peer_networks: '',
+  bypass_networks: '',
   persistent_tunnel: true // Default enabled for mobile devices
 })
 
@@ -1848,7 +1889,8 @@ const editFormData = ref({
   static_ip: '',
   server_networks: '',
   peer_networks: '',
-  persistent_tunnel: true
+  persistent_tunnel: true,
+  bypass_networks: ''
 })
 
 const stats = ref({
@@ -1868,6 +1910,13 @@ const selectedInterfaceLabel = computed(() => {
   return iface ? iface.interface_name : 'Select interface...'
 })
 
+// Check if selected interface in create modal is overlay_clients
+const isCreatingOverlayClient = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.interface_role === 'overlay_clients'
+})
+
 const selectedUserLabel = computed(() => {
   if (!formData.value.user_id) return 'No user assigned'
   const user = users.value.find(u => u.id === formData.value.user_id)
@@ -1878,6 +1927,13 @@ const editSelectedUserLabel = computed(() => {
   if (!editFormData.value.user_id) return 'No user assigned'
   const user = users.value.find(u => u.id === editFormData.value.user_id)
   return user ? (user.display_name || user.email) : 'No user assigned'
+})
+
+// Check if editing client's interface is overlay_clients
+const isEditingOverlayClient = computed(() => {
+  if (!clientToEdit.value) return false
+  const iface = interfaces.value.find(i => i.id === clientToEdit.value.interface_id)
+  return iface?.interface_role === 'overlay_clients'
 })
 
 const sortedClients = computed(() => {
@@ -1997,9 +2053,17 @@ const hideTooltip = () => {
   tooltipTargetElement.value = null
 }
 
-const onInterfaceChange = () => {
+// Select interface from dropdown (used in new modal structure)
+const selectInterface = (iface) => {
+  formData.value.interface_id = iface.id
+  onInterfaceChange()
+}
+
+const onInterfaceChange = async () => {
   // Calculate network info and suggested IP when interface changes
   calculateNetworkInfo()
+  // Load templates for selected interface
+  await loadTemplatesForInterface()
 }
 
 // Calculate network info from selected interface
@@ -2342,9 +2406,96 @@ const loadUsers = async () => {
   }
 }
 
+// Template Functions
+const loadAllTemplates = async () => {
+  loadingTemplates.value = true
+  try {
+    const response = await listClientTemplates()
+    availableTemplates.value = response.data || []
+  } catch (error) {
+    console.error('Failed to load all templates:', error)
+    availableTemplates.value = []
+  } finally {
+    loadingTemplates.value = false
+  }
+}
+
+const loadTemplatesForInterface = async () => {
+  if (!formData.value.interface_id) {
+    availableTemplates.value = []
+    return
+  }
+
+  loadingTemplates.value = true
+  try {
+    const response = await listTemplatesByInterface(formData.value.interface_id)
+    availableTemplates.value = response.data || []
+  } catch (error) {
+    console.error('Failed to load templates:', error)
+    availableTemplates.value = []
+  } finally {
+    loadingTemplates.value = false
+  }
+}
+
+const applyTemplate = (template) => {
+  selectedTemplateId.value = template.id
+
+  // Apply interface from template
+  if (template.interface_id) {
+    formData.value.interface_id = template.interface_id
+    onInterfaceChange()
+  }
+
+  // Apply template values to form
+  if (template.client_type) {
+    formData.value.client_type = template.client_type
+  }
+
+  // Apply network settings (push_routes = server networks, iroute = peer networks)
+  if (template.push_routes?.length > 0) {
+    formData.value.server_networks = template.push_routes.join(', ')
+  }
+  if (template.iroute?.length > 0) {
+    formData.value.peer_networks = template.iroute.join(', ')
+  }
+
+  // Apply bypass networks if present
+  if (template.bypass_networks?.length > 0) {
+    formData.value.bypass_networks = template.bypass_networks.join(', ')
+  }
+
+  // Exit template-first mode after applying
+  if (templateFirstMode.value) {
+    templateFirstMode.value = false
+  }
+
+  toast.success(`Template "${template.template_name}" applied`)
+}
+
+const clearTemplate = () => {
+  selectedTemplateId.value = null
+  // Reset form to defaults (except interface and client name)
+  formData.value.client_type = 'other'
+  formData.value.server_networks = ''
+  formData.value.peer_networks = ''
+  formData.value.bypass_networks = ''
+}
+
 // Create Modal
 const openCreateModal = async () => {
+  templateFirstMode.value = false
+  selectedTemplateId.value = null
+  availableTemplates.value = []
   await Promise.all([loadInterfaces(), loadUsers()])
+  showCreateModal.value = true
+}
+
+const openCreateFromTemplate = async () => {
+  templateFirstMode.value = true
+  selectedTemplateId.value = null
+  availableTemplates.value = []
+  await Promise.all([loadInterfaces(), loadUsers(), loadAllTemplates()])
   showCreateModal.value = true
 }
 
@@ -2357,6 +2508,10 @@ const closeCreateModal = () => {
   selectedInterfaceNetworkIPv6.value = null
   suggestedIP.value = ''
   suggestedIPv6.value = ''
+  // Reset template state
+  availableTemplates.value = []
+  selectedTemplateId.value = null
+  templateFirstMode.value = false
   formData.value = {
     interface_id: null,
     client_name: '',
@@ -2366,6 +2521,7 @@ const closeCreateModal = () => {
     static_ip_ipv6: '',
     server_networks: '',
     peer_networks: '',
+    bypass_networks: '',
     persistent_tunnel: true
   }
 }
@@ -2411,7 +2567,29 @@ const submitCreate = async () => {
     }
 
     const clientName = formData.value.client_name
-    await createOpenVPNClient(formData.value.interface_id, payload)
+    const response = await createOpenVPNClient(formData.value.interface_id, payload)
+
+    // Save bypass networks for overlay_clients interfaces
+    if (isCreatingOverlayClient.value && formData.value.bypass_networks) {
+      const bypassNetworks = formData.value.bypass_networks
+        .split(',')
+        .map(n => n.trim())
+        .filter(n => n)
+
+      const createdClient = response?.data || response
+      const clientId = createdClient?.id || createdClient?.client_id
+
+      if (clientId && bypassNetworks.length > 0) {
+        for (const network of bypassNetworks) {
+          try {
+            await addPeerBypassNetwork(clientId, network)
+          } catch (error) {
+            console.error('Failed to add bypass network:', network, error)
+          }
+        }
+      }
+    }
+
     await loadClients()
     closeCreateModal()
     toast.success(`Client "${clientName}" created successfully`)
@@ -2433,8 +2611,23 @@ const openEditModal = async (client) => {
     static_ip: client.static_ip || client.assigned_ip || '',
     server_networks: (client.push_routes || []).join(', '),
     peer_networks: (client.iroutes || []).join(', '),
-    persistent_tunnel: client.persistent_tunnel !== false // Default to true if undefined
+    persistent_tunnel: client.persistent_tunnel !== false, // Default to true if undefined
+    bypass_networks: ''
   }
+
+  // Load bypass networks for overlay_clients interfaces
+  const iface = interfaces.value.find(i => i.id === client.interface_id)
+  if (iface?.interface_role === 'overlay_clients') {
+    try {
+      const bypassData = await listPeerBypassNetworks(client.id)
+      if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
+        editFormData.value.bypass_networks = bypassData.networks.map(n => n.network).join(', ')
+      }
+    } catch (error) {
+      console.error('Failed to load bypass networks:', error)
+    }
+  }
+
   showEditModal.value = true
 }
 
@@ -2471,6 +2664,39 @@ const submitEdit = async () => {
 
     const clientName = clientToEdit.value.client_name
     await updateOpenVPNClient(clientToEdit.value.id, payload)
+
+    // Handle bypass networks for overlay_clients interfaces
+    const iface = interfaces.value.find(i => i.id === clientToEdit.value.interface_id)
+    if (iface?.interface_role === 'overlay_clients') {
+      try {
+        // Get existing bypass networks
+        const existingData = await listPeerBypassNetworks(clientToEdit.value.id)
+        const existingNetworks = existingData?.networks || []
+
+        // Parse new bypass networks from form
+        const newNetworks = editFormData.value.bypass_networks
+          ? editFormData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
+          : []
+
+        // Delete networks that are no longer in the list
+        for (const existing of existingNetworks) {
+          if (!newNetworks.includes(existing.network)) {
+            await deletePeerBypassNetwork(clientToEdit.value.id, existing.network)
+          }
+        }
+
+        // Add networks that are new
+        const existingNetworkCidrs = existingNetworks.map(n => n.network)
+        for (const network of newNetworks) {
+          if (!existingNetworkCidrs.includes(network)) {
+            await addPeerBypassNetwork(clientToEdit.value.id, network)
+          }
+        }
+      } catch (error) {
+        console.error('Failed to update bypass networks:', error)
+      }
+    }
+
     await loadClients()
     closeEditModal()
     toast.success(`Client "${clientName}" updated successfully`)

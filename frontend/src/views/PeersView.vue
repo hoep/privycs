@@ -2240,6 +2240,12 @@
                 </div>
               </div>
 
+              <!-- Bypass Networks (only for overlay_clients interfaces) -->
+              <BypassNetworkSelector
+                v-if="isOverlayClientInterfaceSelected"
+                v-model="formData.bypass_networks"
+              />
+
               <!-- Persistent Keepalive -->
               <div>
                 <label class="block text-sm font-medium text-text">
@@ -2508,6 +2514,7 @@ import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
 import PeerBulkActions from '@/components/peers/PeerBulkActions.vue'
 import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
@@ -2519,6 +2526,7 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 import { useGeolocation } from '@/composables/useGeolocation'
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 import overlayApi from '@/services/overlayApi'
+import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
 
 // Peer data interface
 interface Peer {
@@ -4036,7 +4044,7 @@ watch(() => formData.value.interface_id, (newInterfaceId) => {
   }
 })
 
-const openEditModal = (peer: Peer) => {
+const openEditModal = async (peer: Peer) => {
   modalMode.value = 'edit'
   selectedPeer.value = peer
   formError.value = ''
@@ -4098,12 +4106,26 @@ const openEditModal = (peer: Peer) => {
     endpoint: peer.endpoint || '',
     persistent_keepalive: peer.persistent_keepalive || 0,
     preshared_key: '', // Not editable through UI for security
-    user_id: peer.user_id || ''
+    user_id: peer.user_id || '',
+    bypass_networks: ''
+  }
+
+  // Load bypass networks for overlay_clients interfaces
+  if (isOverlayClient) {
+    try {
+      const bypassData = await listPeerBypassNetworks(peer.id)
+      if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
+        formData.value.bypass_networks = bypassData.networks.map((n: any) => n.network).join(', ')
+      }
+    } catch (error) {
+      console.error('Failed to load bypass networks:', error)
+    }
   }
 
   console.log('[PeersView] openEditModal - formData set:', {
     wg_interface_ip: formData.value.wg_interface_ip,
-    wg_interface_ipv6: formData.value.wg_interface_ipv6
+    wg_interface_ipv6: formData.value.wg_interface_ipv6,
+    bypass_networks: formData.value.bypass_networks
   })
 
   modalOpen.value = true
@@ -4405,6 +4427,37 @@ const savePeer = async () => {
         method: 'PUT',
         body: JSON.stringify(peerData)
       })
+
+      // Handle bypass networks for overlay_clients interfaces (stored in separate table)
+      if (isOverlayClientInterface(selectedPeer.value.interface_id)) {
+        // Get existing bypass networks
+        try {
+          const existingData = await listPeerBypassNetworks(selectedPeer.value.id)
+          const existingNetworks = existingData?.networks || []
+
+          // Parse new bypass networks from form
+          const newNetworks = formData.value.bypass_networks
+            ? formData.value.bypass_networks.split(',').map((n: string) => n.trim()).filter((n: string) => n)
+            : []
+
+          // Delete networks that are no longer in the list
+          for (const existing of existingNetworks) {
+            if (!newNetworks.includes(existing.network)) {
+              await deletePeerBypassNetwork(selectedPeer.value.id, existing.network)
+            }
+          }
+
+          // Add networks that are new
+          const existingNetworkCidrs = existingNetworks.map((n: any) => n.network)
+          for (const network of newNetworks) {
+            if (!existingNetworkCidrs.includes(network)) {
+              await addPeerBypassNetwork(selectedPeer.value.id, network)
+            }
+          }
+        } catch (error) {
+          console.error('Failed to update bypass networks:', error)
+        }
+      }
     }
 
     // Reload peers and close modal

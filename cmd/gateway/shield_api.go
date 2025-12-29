@@ -28,58 +28,115 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	logger.Debug("GET /api/v1/vpn/overlay/active-shields | interface=%s, policy=%s, max_latency=%s",
 		interfaceName, routingPolicy, latencyMax)
 
-	// Build SQL query with filters - get only latest entry per peer
+	// Build SQL query with filters - get WireGuard and OpenVPN overlay clients
+	// UNION combines WireGuard peers from overlay_shield_connections with OpenVPN clients
+	// Wrapped in subquery to allow proper filtering and ordering
 	query := `
-		SELECT DISTINCT ON (osc.peer_id)
-			osc.id, osc.peer_id, COALESCE(wp.peer_name, osc.peer_name) as peer_name, osc.peer_public_key,
-			osc.client_ip, osc.client_country_code, osc.client_country_name,
-			osc.client_city, osc.client_latitude, osc.client_longitude,
-			osc.exit_peer_id, osc.exit_peer_name,
-			osc.exit_country_code, osc.exit_country_name, osc.exit_city,
-			osc.exit_latitude, osc.exit_longitude,
-			osc.connection_status, osc.latency_ms,
-			osc.bandwidth_up_mbps, osc.bandwidth_down_mbps, osc.packet_loss_percent,
-			osc.routing_policy, osc.routing_via,
-			wi.interface_name, wi.interface_role,
-			osc.connected_at, osc.last_handshake, osc.updated_at,
-			CASE
-				WHEN osc.latency_ms < 50 THEN 'excellent'
-				WHEN osc.latency_ms < 100 THEN 'good'
-				WHEN osc.latency_ms < 200 THEN 'acceptable'
-				ELSE 'poor'
-			END as latency_quality,
-			EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake,
-			COALESCE(wp.peer_type, 'other') as peer_type
-		FROM overlay_shield_connections osc
-		JOIN wireguard_interfaces wi ON osc.interface_id = wi.id
-		LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
-		WHERE osc.connection_status = 'active'
-		  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
-		  AND wi.interface_role = 'overlay_clients'
+		SELECT * FROM (
+			-- WireGuard Overlay Clients
+			SELECT DISTINCT ON (osc.peer_id)
+				osc.id, osc.peer_id, COALESCE(wp.peer_name, osc.peer_name) as peer_name, osc.peer_public_key,
+				'wireguard'::text as client_protocol,
+				host(osc.client_ip)::text as client_ip, osc.client_country_code, osc.client_country_name,
+				osc.client_city, osc.client_latitude, osc.client_longitude,
+				osc.exit_peer_id, osc.exit_peer_name,
+				osc.exit_country_code, osc.exit_country_name, osc.exit_city,
+				osc.exit_latitude, osc.exit_longitude,
+				osc.connection_status, osc.latency_ms,
+				osc.bandwidth_up_mbps, osc.bandwidth_down_mbps, osc.packet_loss_percent,
+				osc.routing_policy, osc.routing_via,
+				wi.interface_name, wi.interface_role,
+				osc.connected_at, osc.last_handshake, osc.updated_at,
+				CASE
+					WHEN osc.latency_ms < 50 THEN 'excellent'
+					WHEN osc.latency_ms < 100 THEN 'good'
+					WHEN osc.latency_ms < 200 THEN 'acceptable'
+					ELSE 'poor'
+				END as latency_quality,
+				EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake,
+				COALESCE(wp.peer_type, 'other') as peer_type
+			FROM overlay_shield_connections osc
+			JOIN wireguard_interfaces wi ON osc.interface_id = wi.id
+			LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
+			WHERE osc.connection_status = 'active'
+			  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
+			  AND wi.interface_role = 'overlay_clients'
+
+			UNION ALL
+
+			-- OpenVPN Overlay Clients
+			SELECT
+				c.id as id,
+				c.id as peer_id,
+				c.client_name as peer_name,
+				''::text as peer_public_key,
+				'openvpn'::text as client_protocol,
+				COALESCE(host(c.virtual_address)::text, c.real_address::text, ''::text) as client_ip,
+				''::text as client_country_code,
+				''::text as client_country_name,
+				''::text as client_city,
+				0::float8 as client_latitude,
+				0::float8 as client_longitude,
+				COALESCE(prr.routing_provider_peer_id, 0)::int as exit_peer_id,
+				COALESCE(exit_peer.peer_name, ''::text) as exit_peer_name,
+				COALESCE(exit_peer.provider_country_code, exit_peer.country_code, ''::text) as exit_country_code,
+				COALESCE(exit_peer.provider_country_code, exit_peer.country_code, ''::text) as exit_country_name,
+				COALESCE(exit_peer.provider_city, ''::text) as exit_city,
+				0::float8 as exit_latitude,
+				0::float8 as exit_longitude,
+				'active'::text as connection_status,
+				COALESCE(exit_peer.latency_ms, 0::float8) as latency_ms,
+				0::float8 as bandwidth_up_mbps,
+				0::float8 as bandwidth_down_mbps,
+				0::float8 as packet_loss_percent,
+				COALESCE(prr.routing_policy, i.overlay_routing_policy, 'manual'::text) as routing_policy,
+				COALESCE(prr.exit_protocol, 'wireguard'::text) as routing_via,
+				i.interface_name::text,
+				i.interface_role::text,
+				COALESCE(c.connected_since, c.last_connection, NOW()) as connected_at,
+				COALESCE(c.last_active, c.last_connection, NOW()) as last_handshake,
+				COALESCE(c.updated_at, NOW()) as updated_at,
+				CASE
+					WHEN COALESCE(exit_peer.latency_ms, 0) < 50 THEN 'excellent'::text
+					WHEN COALESCE(exit_peer.latency_ms, 0) < 100 THEN 'good'::text
+					WHEN COALESCE(exit_peer.latency_ms, 0) < 200 THEN 'acceptable'::text
+					ELSE 'poor'::text
+				END as latency_quality,
+				EXTRACT(EPOCH FROM (NOW() - COALESCE(c.last_active, c.last_connection, NOW())))::INTEGER as seconds_since_handshake,
+				'openvpn_client'::text as peer_type
+			FROM openvpn_clients c
+			JOIN openvpn_interfaces i ON c.interface_id = i.id
+			LEFT JOIN peer_routing_rules prr ON prr.openvpn_client_id = c.id AND prr.enabled = true
+			LEFT JOIN wireguard_peers exit_peer ON prr.routing_provider_peer_id = exit_peer.id
+			WHERE c.is_connected = true
+			  AND i.interface_role = 'overlay_clients'
+			  AND i.overlay_provider_interface_id IS NOT NULL
+		) AS shields
+		WHERE 1=1
 	`
 
 	args := []interface{}{}
 	argCount := 1
 
 	if interfaceName != "" {
-		query += fmt.Sprintf(" AND wi.interface_name = $%d", argCount)
+		query += fmt.Sprintf(" AND interface_name = $%d", argCount)
 		args = append(args, interfaceName)
 		argCount++
 	}
 
 	if routingPolicy != "" {
-		query += fmt.Sprintf(" AND osc.routing_policy = $%d", argCount)
+		query += fmt.Sprintf(" AND routing_policy = $%d", argCount)
 		args = append(args, routingPolicy)
 		argCount++
 	}
 
 	if latencyMax != "" {
-		query += fmt.Sprintf(" AND osc.latency_ms <= $%d", argCount)
+		query += fmt.Sprintf(" AND latency_ms <= $%d", argCount)
 		args = append(args, latencyMax)
 		argCount++
 	}
 
-	query += " ORDER BY osc.peer_id, osc.updated_at DESC"
+	query += " ORDER BY peer_id, updated_at DESC"
 
 	// Execute query
 	rows, err := g.dbManager.GetDB().QueryContext(ctx, query, args...)
@@ -101,6 +158,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			&dbShield.PeerID,
 			&dbShield.PeerName,
 			&dbShield.PeerPublicKey,
+			&dbShield.ClientProtocol,
 			&dbShield.ClientIP,
 			&dbShield.ClientCountryCode,
 			&dbShield.ClientCountry,
