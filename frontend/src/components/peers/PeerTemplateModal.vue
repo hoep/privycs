@@ -76,7 +76,7 @@
                       <Menu as="div" class="relative">
                         <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
                           <span class="truncate">{{ selectedInterfaceName || 'Select an interface' }}</span>
-                          <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+                          <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
                         </MenuButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -98,7 +98,7 @@
                                     'flex items-center px-4 py-2 text-sm w-full text-left'
                                   ]"
                                 >
-                                  <GlobeAltIcon class="mr-3 h-5 w-5 text-gray-400" aria-hidden="true" />
+                                  <GlobeAltIcon class="mr-3 h-5 w-5 text-text-tertiary" aria-hidden="true" />
                                   {{ iface.interface_name }}
                                 </button>
                               </MenuItem>
@@ -190,12 +190,12 @@
                         step="5"
                         class="flex-1 h-2 bg-surface-tertiary rounded-lg appearance-none cursor-pointer accent-primary-600"
                       />
-                      <input
-                        v-model.number="formData.persistent_keepalive"
-                        type="number"
-                        min="0"
-                        max="300"
-                        class="w-20 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      <NumberInput
+                        v-model="formData.persistent_keepalive"
+                        :min="0"
+                        :max="300"
+                        size="sm"
+                        input-class="w-20"
                       />
                     </div>
                     <p class="mt-1 text-xs text-text-secondary">
@@ -244,31 +244,17 @@
                     <div v-if="formData.routing_policy === 'round_robin'" class="grid grid-cols-2 gap-4">
                       <div>
                         <label class="block text-sm font-medium text-text mb-1">Region</label>
-                        <select
+                        <ThemedSelect
                           v-model="formData.round_robin_region"
-                          class="block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                        >
-                          <option value="all">All Regions</option>
-                          <option value="europe">Europe</option>
-                          <option value="americas">Americas</option>
-                          <option value="asia">Asia</option>
-                          <option value="oceania">Oceania</option>
-                          <option value="africa">Africa</option>
-                        </select>
+                          :options="regionOptions"
+                        />
                       </div>
                       <div>
                         <label class="block text-sm font-medium text-text mb-1">Rotation Interval</label>
-                        <select
-                          v-model.number="formData.round_robin_interval"
-                          class="block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                        >
-                          <option :value="300">5 minutes</option>
-                          <option :value="600">10 minutes</option>
-                          <option :value="1800">30 minutes</option>
-                          <option :value="3600">1 hour</option>
-                          <option :value="21600">6 hours</option>
-                          <option :value="86400">24 hours</option>
-                        </select>
+                        <ThemedSelect
+                          v-model="formData.round_robin_interval"
+                          :options="rotationIntervalOptions"
+                        />
                       </div>
                     </div>
 
@@ -299,7 +285,7 @@
                       v-model="formData.description"
                       rows="3"
                       placeholder="Template description and use case..."
-                      class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      class="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     ></textarea>
                     <p class="mt-1 text-xs text-text-secondary">
                       Optional description to help identify this template's purpose
@@ -312,14 +298,14 @@
                   <button
                     type="button"
                     @click="closeModal"
-                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm border border-border hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm border border-border hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     :disabled="!isFormValid || isSubmitting"
-                    class="inline-flex justify-center items-center rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex justify-center items-center rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span v-if="!isSubmitting">{{ isEditMode ? 'Update Template' : 'Create Template' }}</span>
                     <span v-else class="flex items-center gap-2">
@@ -360,9 +346,29 @@ import {
   ShieldCheckIcon
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from './NetworkSelector.vue'
+import ThemedSelect from '../ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { getInterfaces } from '../../services/interfacesApi'
 import { createPeerTemplate, updatePeerTemplate } from '../../services/peerTemplatesApi'
 import { useToast } from '../../composables/useToast'
+
+const regionOptions = [
+  { value: 'all', label: 'All Regions' },
+  { value: 'europe', label: 'Europe' },
+  { value: 'americas', label: 'Americas' },
+  { value: 'asia', label: 'Asia' },
+  { value: 'oceania', label: 'Oceania' },
+  { value: 'africa', label: 'Africa' }
+]
+
+const rotationIntervalOptions = [
+  { value: 300, label: '5 minutes' },
+  { value: 600, label: '10 minutes' },
+  { value: 1800, label: '30 minutes' },
+  { value: 3600, label: '1 hour' },
+  { value: 21600, label: '6 hours' },
+  { value: 86400, label: '24 hours' }
+]
 
 const props = defineProps({
   isOpen: {

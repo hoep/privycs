@@ -27,16 +27,12 @@
       <!-- Interface Selection -->
       <div class="card p-6 mb-6">
         <h3 class="text-lg font-semibold text-text mb-4">Select Interface</h3>
-        <select
+        <ThemedSelect
           v-model="selectedInterfaceId"
+          :options="overlayInterfaceOptions"
+          placeholder="Select an overlay interface..."
           @change="loadPolicyForInterface"
-          class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
-        >
-          <option value="" disabled>Select an overlay interface...</option>
-          <option v-for="iface in overlayInterfaces" :key="iface.id" :value="iface.id">
-            {{ iface.interface_name }} ({{ iface.agent_id }})
-          </option>
-        </select>
+        />
       </div>
 
       <!-- Policy Configuration Form -->
@@ -60,13 +56,13 @@
                 class="relative flex cursor-pointer rounded-lg border px-4 py-3 focus:outline-none"
                 :class="form.selectionStrategy === strategy.value
                   ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20 ring-2 ring-primary-600'
-                  : 'border-border hover:border-gray-400 dark:hover:border-gray-500'"
+                  : 'border-border hover:border-text-tertiary'"
               >
                 <div class="flex w-full items-center justify-between">
                   <div class="flex items-center">
                     <div class="text-sm">
                       <p class="font-medium text-text flex items-center gap-2">
-                        <component :is="strategy.icon" class="h-5 w-5" :class="form.selectionStrategy === strategy.value ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'" />
+                        <component :is="strategy.icon" class="h-5 w-5" :class="form.selectionStrategy === strategy.value ? 'text-primary-600 dark:text-primary-400' : 'text-text-tertiary'" />
                         {{ strategy.label }}
                       </p>
                       <p class="text-text-secondary text-xs mt-1">{{ strategy.description }}</p>
@@ -98,13 +94,11 @@
               Auto-Rotation Interval
             </label>
             <div class="mt-2 flex items-center gap-3">
-              <input
-                type="number"
-                id="rotation-interval"
-                v-model.number="form.rotationIntervalMinutes"
-                min="0"
-                step="5"
-                class="block w-32 rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
+              <NumberInput
+                v-model="form.rotationIntervalMinutes"
+                :min="0"
+                :step="5"
+                inputClass="w-32"
               />
               <span class="text-sm text-text-secondary">minutes (0 = disabled)</span>
             </div>
@@ -117,7 +111,7 @@
           <div class="rounded-lg bg-surface-secondary p-4">
             <div class="flex">
               <div class="flex-shrink-0">
-                <InformationCircleIcon class="h-5 w-5 text-gray-400" />
+                <InformationCircleIcon class="h-5 w-5 text-text-tertiary" />
               </div>
               <div class="ml-3">
                 <h4 class="text-sm font-medium text-text">{{ getStrategyLabel(form.selectionStrategy) }}</h4>
@@ -181,7 +175,7 @@
 
       <!-- Empty State -->
       <div v-else class="card p-12 text-center">
-        <Cog6ToothIcon class="mx-auto h-12 w-12 text-gray-400" />
+        <Cog6ToothIcon class="mx-auto h-12 w-12 text-text-tertiary" />
         <h3 class="mt-2 text-sm font-semibold text-text">No interface selected</h3>
         <p class="mt-1 text-sm text-text-secondary">Select an overlay interface to configure its routing policy.</p>
       </div>
@@ -205,12 +199,22 @@ import {
 import overlayApi from '@/services/overlayApi'
 import interfacesApi from '@/services/interfacesApi'
 import CountryMultiSelect from '@/components/overlay/CountryMultiSelect.vue'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const overlayInterfaces = ref([])
 const selectedInterfaceId = ref('')
 const saving = ref(false)
 const error = ref(null)
 const success = ref(null)
+
+// Computed options for ThemedSelect
+const overlayInterfaceOptions = computed(() => {
+  return overlayInterfaces.value.map(iface => ({
+    value: iface.id,
+    label: `${iface.interface_name} (${iface.agent_id})`
+  }))
+})
 
 const form = ref({
   selectionStrategy: 'lowest_latency',

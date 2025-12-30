@@ -120,7 +120,7 @@
 
         <!-- Empty State -->
         <div v-else-if="groups.length === 0" class="p-12 text-center">
-          <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
           <h3 class="mt-2 text-sm font-semibold text-text">No agent groups</h3>
           <p class="mt-1 text-sm text-text-secondary">Create groups to organize agents for bulk assignments.</p>
           <div class="mt-6">
@@ -157,7 +157,7 @@
                   </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text dark:bg-surface-tertiary dark:text-text-secondary">
                     {{ group.assignment_count || 0 }} routes
                   </span>
                 </td>
@@ -401,6 +401,9 @@ import {
   ListboxOption
 } from '@headlessui/vue'
 import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, ExclamationTriangleIcon, Square3Stack3DIcon } from '@heroicons/vue/24/outline'
+import { useToast } from '@/composables/useToast'
+
+const { showToast } = useToast()
 
 interface AgentGroupExtended extends AgentGroup {
   assignment_count?: number
@@ -549,7 +552,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save group:', error)
-    alert(`Failed to ${isEditMode.value ? 'update' : 'create'} group. Please check the console for details.`)
+    showToast(`Failed to ${isEditMode.value ? 'update' : 'create'} group`, 'error')
   } finally {
     isSaving.value = false
   }
@@ -570,7 +573,7 @@ async function handleDelete() {
     groupToDelete.value = null
   } catch (error) {
     console.error('Failed to delete group:', error)
-    alert('Failed to delete group. Please check the console for details.')
+    showToast('Failed to delete group', 'error')
   }
 }
 

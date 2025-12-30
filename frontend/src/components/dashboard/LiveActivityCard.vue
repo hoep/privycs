@@ -34,7 +34,7 @@
       </div>
 
       <div v-else-if="activities.length === 0" class="text-center py-12">
-        <component :is="ClockIcon" class="mx-auto h-12 w-12 text-gray-400" />
+        <component :is="ClockIcon" class="mx-auto h-12 w-12 text-text-tertiary" />
         <h3 class="mt-4 text-sm font-medium text-text">No recent activity</h3>
         <p class="mt-2 text-sm text-text-secondary">
           Activity events will appear here in real-time
@@ -95,11 +95,11 @@
               <p class="text-xs text-text-secondary">
                 {{ getRelativeTime(activity.timestamp) }}
               </p>
-              <span class="text-xs text-gray-400">•</span>
+              <span class="text-xs text-text-tertiary">•</span>
               <p class="text-xs text-text-secondary">
                 {{ getInterfaceDisplay(activity) }}
               </p>
-              <span v-if="activity.peer_endpoint" class="text-xs text-gray-400">•</span>
+              <span v-if="activity.peer_endpoint" class="text-xs text-text-tertiary">•</span>
               <p v-if="activity.peer_endpoint" class="text-xs text-text-secondary">
                 {{ formatIP(activity.peer_endpoint) }}
               </p>
@@ -679,7 +679,7 @@ const getActivityColor = (eventType, severity) => {
     return 'bg-info-100 text-info-800 dark:bg-info-900 dark:text-info-200'
   }
 
-  return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
+  return 'bg-surface-secondary text-text dark:bg-surface-tertiary dark:text-text'
 }
 
 const getActivityMessage = (activity) => {

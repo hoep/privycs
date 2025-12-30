@@ -55,7 +55,7 @@ const props = defineProps({
 const chartRef = ref(null)
 
 // Use chart theme composable for dark mode detection
-const { isDarkMode, currentTheme, themeColors } = useChartTheme()
+const { isDarkMode, currentTheme, themeColors, tooltipColors } = useChartTheme()
 
 // Check if we have data
 const hasData = computed(() => props.data && props.data.length > 0)
@@ -124,13 +124,12 @@ const getBarColors = () => {
 
 // Get colors based on theme
 const getColors = () => {
-  const dark = isDarkMode.value
   return {
-    text: dark ? '#e5e7eb' : '#374151',
-    textMuted: dark ? '#9ca3af' : '#6b7280',
-    grid: dark ? 'rgba(75, 85, 99, 0.2)' : 'rgba(209, 213, 219, 0.5)',
-    tooltipBg: dark ? 'rgba(17, 24, 39, 0.95)' : 'rgba(255, 255, 255, 0.98)',
-    tooltipBorder: dark ? 'rgba(75, 85, 99, 0.4)' : 'rgba(229, 231, 235, 0.8)'
+    text: tooltipColors.value.textColor,
+    textMuted: tooltipColors.value.textSecondary,
+    grid: tooltipColors.value.splitLineColor,
+    tooltipBg: tooltipColors.value.backgroundColor,
+    tooltipBorder: tooltipColors.value.borderColor
   }
 }
 

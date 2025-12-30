@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white dark:bg-gray-900 border-b border-border">
+    <div class="bg-surface border-b border-border">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
@@ -88,8 +88,8 @@
                     'w-full rounded-lg py-2.5 text-sm font-medium leading-5',
                     'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
-                      ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
-                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
+                      ? 'bg-surface text-primary-700 dark:text-primary-400 shadow'
+                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-text'
                   ]"
                 >
                   Provider Pool
@@ -101,8 +101,8 @@
                     'w-full rounded-lg py-2.5 text-sm font-medium leading-5',
                     'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
-                      ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
-                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
+                      ? 'bg-surface text-primary-700 dark:text-primary-400 shadow'
+                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-text'
                   ]"
                 >
                   Interface Linking
@@ -114,8 +114,8 @@
                     'w-full rounded-lg py-2.5 text-sm font-medium leading-5',
                     'ring-white ring-opacity-60 ring-offset-2 ring-offset-primary-400 focus:outline-none focus:ring-2',
                     selected
-                      ? 'bg-white dark:bg-gray-900 text-primary-700 dark:text-primary-400 shadow'
-                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-gray-800 dark:hover:text-white'
+                      ? 'bg-surface text-primary-700 dark:text-primary-400 shadow'
+                      : 'text-text-secondary hover:bg-white/[0.12] hover:text-text'
                   ]"
                 >
                   History

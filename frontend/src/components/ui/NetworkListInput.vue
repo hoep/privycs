@@ -41,7 +41,7 @@
         <button
           type="button"
           @click="removeNetwork(index)"
-          class="inline-flex items-center justify-center rounded-md p-2 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 hover:bg-error-50 dark:hover:bg-error-900/20 focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+          class="inline-flex items-center justify-center rounded-md p-2 text-error-600 hover:text-error-700 dark:text-error-400 dark:hover:text-error-300 hover:bg-error-50 dark:hover:bg-error-900/20 focus:outline-none focus:ring-2 focus:ring-error-500 focus:ring-offset-2 dark:focus:ring-offset-surface"
           :title="'Remove network'"
         >
           <XMarkIcon class="h-5 w-5" aria-hidden="true" />

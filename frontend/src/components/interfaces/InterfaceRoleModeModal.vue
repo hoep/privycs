@@ -134,38 +134,15 @@
                       <label for="listen-port-col1" class="block text-sm font-medium text-text">
                         Listen Port
                       </label>
-                      <div class="relative mt-1">
-                        <input
+                      <div class="mt-1">
+                        <NumberInput
                           id="listen-port-col1"
-                          v-model.number="formData.listenPort"
-                          type="number"
-                          min="0"
-                          max="65535"
-                          :class="[
-                            'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
-                            errors.listenPort
-                              ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 focus:border-error-500'
-                              : 'border-border bg-surface text-text focus:border-primary-500'
-                          ]"
+                          v-model="formData.listenPort"
+                          :min="0"
+                          :max="65535"
                           placeholder="51820"
                           @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort, props.initialData.interfaceName)"
                         />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                          <button
-                            type="button"
-                            @click="formData.listenPort = Math.min(65535, (formData.listenPort || 0) + 1)"
-                            class="px-2 hover:bg-surface-tertiary rounded-tr-md flex items-center justify-center flex-1"
-                          >
-                            <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-                          </button>
-                          <button
-                            type="button"
-                            @click="formData.listenPort = Math.max(0, (formData.listenPort || 0) - 1)"
-                            class="px-2 hover:bg-surface-tertiary rounded-br-md flex items-center justify-center flex-1 border-t border-border"
-                          >
-                            <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-                          </button>
-                        </div>
                       </div>
                       <p v-if="errors.listenPort" class="mt-1 text-sm text-error-600 dark:text-error-400">
                         {{ errors.listenPort }}
@@ -180,38 +157,16 @@
                       <label for="mtu-col1" class="block text-sm font-medium text-text">
                         MTU
                       </label>
-                      <div class="relative mt-1">
-                        <input
+                      <div class="mt-1">
+                        <NumberInput
                           id="mtu-col1"
-                          v-model.number="formData.mtu"
-                          type="number"
-                          min="1280"
-                          max="9000"
-                          :class="[
-                            'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
-                            errors.mtu
-                              ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 focus:border-error-500'
-                              : 'border-border bg-surface text-text focus:border-primary-500'
-                          ]"
+                          v-model="formData.mtu"
+                          :min="1280"
+                          :max="9000"
+                          :step="10"
                           placeholder="1420"
                           @blur="errors.mtu = validateMTU(formData.mtu)"
                         />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                          <button
-                            type="button"
-                            @click="formData.mtu = Math.min(9000, (formData.mtu || 1420) + 10)"
-                            class="px-2 hover:bg-surface-tertiary rounded-tr-md flex items-center justify-center flex-1"
-                          >
-                            <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-                          </button>
-                          <button
-                            type="button"
-                            @click="formData.mtu = Math.max(1280, (formData.mtu || 1420) - 10)"
-                            class="px-2 hover:bg-surface-tertiary rounded-br-md flex items-center justify-center flex-1 border-t border-border"
-                          >
-                            <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-                          </button>
-                        </div>
                       </div>
                       <p v-if="errors.mtu" class="mt-1 text-sm text-error-600 dark:text-error-400">
                         {{ errors.mtu }}
@@ -269,7 +224,7 @@
                             </span>
                             <span
                               v-else-if="role.natBehavior === 'never'"
-                              class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-text-secondary ring-1 ring-inset ring-gray-600/20 dark:ring-gray-500/20"
+                              class="inline-flex items-center rounded-md bg-surface-secondary px-2 py-1 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border"
                             >
                               <XCircleIcon class="h-3 w-3 mr-1" />
                               No NAT
@@ -299,16 +254,11 @@
                       <label for="overlay-provider-interface" class="block text-sm font-medium text-text">
                         Provider Interface
                       </label>
-                      <select
-                        id="overlay-provider-interface"
+                      <ThemedSelect
                         v-model="formData.overlayProviderInterfaceId"
-                        class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                      >
-                        <option :value="null">Select provider interface...</option>
-                        <option v-for="iface in overlayProviderInterfaces" :key="`${iface.vpn_type}-${iface.id}`" :value="iface.id">
-                          {{ iface.display_name }}
-                        </option>
-                      </select>
+                        :options="overlayProviderInterfaceOptions"
+                        class="mt-1"
+                      />
                       <p class="mt-1 text-xs text-text-secondary">
                         Link to any overlay_providers interface (WireGuard or OpenVPN)
                       </p>
@@ -319,15 +269,11 @@
                       <label for="overlay-routing-policy" class="block text-sm font-medium text-text">
                         Routing Policy
                       </label>
-                      <select
-                        id="overlay-routing-policy"
+                      <ThemedSelect
                         v-model="formData.overlayRoutingPolicy"
-                        class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                      >
-                        <option v-for="policy in overlayRoutingPolicies" :key="policy.id" :value="policy.id">
-                          {{ policy.name }}
-                        </option>
-                      </select>
+                        :options="overlayRoutingPolicyOptions"
+                        class="mt-1"
+                      />
                       <p class="mt-1 text-xs text-text-secondary">
                         {{ overlayRoutingPolicies.find(p => p.id === formData.overlayRoutingPolicy)?.description }}
                       </p>
@@ -393,7 +339,7 @@
                         </div>
                         <span
                           class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                          :class="natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-surface-secondary text-text-secondary ring-gray-600/20 dark:ring-gray-500/20'"
+                          :class="natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-surface-secondary text-text-secondary ring-border'"
                         >
                           {{ natEnabled ? 'Enabled' : 'Disabled' }}
                         </span>
@@ -583,6 +529,8 @@ import {
   CheckIcon
 } from '@heroicons/vue/24/outline'
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps({
   open: {
@@ -739,6 +687,22 @@ const overlayRoutingPolicies = [
   { id: 'geo_nearest', name: 'Geo Nearest', description: 'Route based on client country' },
   { id: 'manual', name: 'Manual', description: 'Use specific provider peer' }
 ]
+
+// ThemedSelect options computed from data
+const overlayProviderInterfaceOptions = computed(() => {
+  const options = [{ value: null, label: 'Select provider interface...' }]
+  overlayProviderInterfaces.value.forEach(iface => {
+    options.push({ value: iface.id, label: iface.display_name })
+  })
+  return options
+})
+
+const overlayRoutingPolicyOptions = computed(() => {
+  return overlayRoutingPolicies.map(policy => ({
+    value: policy.id,
+    label: policy.name
+  }))
+})
 
 // Fetch ALL overlay provider interfaces (both WireGuard and OpenVPN)
 const fetchOverlayProviderInterfaces = async () => {

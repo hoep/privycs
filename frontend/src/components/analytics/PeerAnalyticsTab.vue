@@ -13,7 +13,7 @@
               {{ selectedPeerId === 'all' ? 'All Peers' : (peers.find(p => p.id === selectedPeerId)?.peer_name || selectedPeerId) }}
             </span>
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
             </span>
           </MenuButton>
           <transition
@@ -342,7 +342,7 @@
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('peer_name')" class="group inline-flex">
                     Peer Name
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -352,7 +352,7 @@
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('is_connected')" class="group inline-flex">
                     Status
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -362,7 +362,7 @@
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('transfer_rx')" class="group inline-flex">
                     Traffic RX
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'transfer_rx' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'transfer_rx' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -372,7 +372,7 @@
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('transfer_tx')" class="group inline-flex">
                     Traffic TX
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'transfer_tx' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'transfer_tx' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -382,7 +382,7 @@
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('last_handshake')" class="group inline-flex">
                     Last Handshake
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'last_handshake' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'last_handshake' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -392,7 +392,7 @@
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
                   <button @click="sortBy('interface_name')" class="group inline-flex">
                     Interface
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />

@@ -99,7 +99,7 @@
         <Menu as="div" class="relative inline-block">
           <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
             {{ selectedUserName || 'All Users' }}
-            <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
             <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md bg-surface border border-border max-h-64 overflow-y-auto">
@@ -125,7 +125,7 @@
         <Menu as="div" class="relative inline-block">
           <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
             {{ selectedNetworkName || 'All Networks' }}
-            <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
             <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right rounded-md bg-surface border border-border max-h-64 overflow-y-auto">
@@ -151,7 +151,7 @@
         <Menu as="div" class="relative inline-block">
           <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
             {{ filters.access_type ? formatAccessType(filters.access_type) : 'All Access Types' }}
-            <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
             <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface border border-border">
@@ -211,7 +211,7 @@
     <div v-else-if="filteredGrants.length === 0" class="mt-8 pb-12">
       <div class="card rounded-xl shadow-sm">
         <div class="px-4 py-12 text-center">
-          <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
           <h3 class="mt-2 text-sm font-semibold text-text">No access grants</h3>
           <p class="mt-1 text-sm text-text-secondary">Get started by granting network access to users.</p>
           <div class="mt-6">
@@ -245,7 +245,7 @@
               <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('subject')" class="group inline-flex">
                   Subject
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                     <ChevronDownIcon v-if="sortColumn === 'subject' && sortOrder === 'desc'" class="h-5 w-5" />
                     <ChevronUpIcon v-else-if="sortColumn === 'subject' && sortOrder === 'asc'" class="h-5 w-5" />
                     <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -255,7 +255,7 @@
               <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('object')" class="group inline-flex">
                   Object
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                     <ChevronDownIcon v-if="sortColumn === 'object' && sortOrder === 'desc'" class="h-5 w-5" />
                     <ChevronUpIcon v-else-if="sortColumn === 'object' && sortOrder === 'asc'" class="h-5 w-5" />
                     <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -265,7 +265,7 @@
               <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('access_type')" class="group inline-flex">
                   Access Type
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                     <ChevronDownIcon v-if="sortColumn === 'access_type' && sortOrder === 'desc'" class="h-5 w-5" />
                     <ChevronUpIcon v-else-if="sortColumn === 'access_type' && sortOrder === 'asc'" class="h-5 w-5" />
                     <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -275,7 +275,7 @@
               <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('priority')" class="group inline-flex">
                   Priority
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                     <ChevronDownIcon v-if="sortColumn === 'priority' && sortOrder === 'desc'" class="h-5 w-5" />
                     <ChevronUpIcon v-else-if="sortColumn === 'priority' && sortOrder === 'asc'" class="h-5 w-5" />
                     <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -327,7 +327,7 @@
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span :class="[
                       'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium',
-                      grant.is_active ? 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-500/10 dark:text-gray-400 dark:ring-gray-500/20'
+                      grant.is_active ? 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20' : 'bg-surface-secondary text-text-secondary ring-1 ring-inset ring-border dark:bg-surface-tertiary dark:text-text-tertiary dark:ring-border'
                     ]">
                       {{ grant.is_active ? 'Active' : 'Inactive' }}
                     </span>
@@ -733,6 +733,11 @@ import {
   UserGroupIcon,
   Square3Stack3DIcon
 } from '@heroicons/vue/24/outline'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 // Mock data - replace with real API calls
 const loading = ref(false)
@@ -928,7 +933,7 @@ const getAccessTypeBadgeClass = (type: string) => {
     'ssh_only': 'bg-info-50 text-info-700 ring-1 ring-inset ring-info-600/20 dark:bg-info-500/10 dark:text-info-400 dark:ring-info-500/20',
     'web_only': 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20',
     'rdp_only': 'bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20',
-    'custom': 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20 dark:bg-gray-500/10 dark:text-gray-400 dark:ring-gray-500/20'
+    'custom': 'bg-surface-secondary text-text-secondary ring-1 ring-inset ring-border dark:bg-surface-tertiary dark:text-text-tertiary dark:ring-border'
   }
   return classes[type] || classes['custom']
 }
@@ -1026,23 +1031,30 @@ const saveGrant = async () => {
     await fetchData()
   } catch (err) {
     console.error('Failed to grant access:', err)
-    alert('Failed to grant access')
+    showToast('Failed to grant access', 'error')
   }
 }
 
 const revokeAccess = async (grant: any) => {
   const targetName = grant.grant_target === 'network_group' ? grant.network_group : grant.network_name
   const sourceName = grant.grant_source === 'user_group' ? grant.group_name : grant.user_email
-  if (confirm(`Revoke access for ${sourceName} to ${targetName}?`)) {
-    try {
-      const { apiRequest, buildApiUrl } = await import('@/config/api')
-      await apiRequest(buildApiUrl(`/api/v1/access-control/${grant.id}`), {
-        method: 'DELETE'
-      })
-      await fetchData()
-    } catch (err: any) {
-      error.value = err.message || 'Failed to revoke access'
-    }
+  const confirmed = await showConfirm({
+    title: 'Revoke Access',
+    message: `Are you sure you want to revoke access for ${sourceName} to ${targetName}?`,
+    confirmText: 'Revoke',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+  try {
+    const { apiRequest, buildApiUrl } = await import('@/config/api')
+    await apiRequest(buildApiUrl(`/api/v1/access-control/${grant.id}`), {
+      method: 'DELETE'
+    })
+    await fetchData()
+  } catch (err: any) {
+    error.value = err.message || 'Failed to revoke access'
+    showToast('Failed to revoke access', 'error')
   }
 }
 

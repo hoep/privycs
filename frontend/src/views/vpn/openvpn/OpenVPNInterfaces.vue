@@ -112,7 +112,7 @@
             </div>
             <p class="text-xs text-text-secondary truncate">All configured clients</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-gray-400 to-gray-500"></div>
+          <div class="h-1 bg-gradient-to-r from-text-tertiary to-text-secondary"></div>
         </div>
       </div>
 
@@ -149,7 +149,7 @@
 
           <!-- Search -->
           <div class="relative">
-            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
             <input
               type="text"
               v-model="filters.search"
@@ -387,7 +387,7 @@
                         :class="[
                           iface.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
                           autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                          'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                          'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
                         ]"
                       >
                         <span class="sr-only">Autostart {{ iface.autostart ? 'enabled' : 'disabled' }}</span>
@@ -535,7 +535,7 @@
                     :class="[
                       iface.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
                       autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
-                      'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                      'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
                     ]"
                   >
                     <span class="sr-only">Autostart {{ iface.autostart ? 'enabled' : 'disabled' }}</span>
@@ -728,7 +728,7 @@
                 <Menu as="div" class="relative">
                   <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
                     {{ selectedAgent ? selectedAgent.name : 'Select Agent' }}
-                    <ChevronUpIcon class="-mr-1 h-5 w-5 text-gray-400 rotate-180" aria-hidden="true" />
+                    <ChevronUpIcon class="-mr-1 h-5 w-5 text-text-tertiary rotate-180" aria-hidden="true" />
                   </MenuButton>
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                     <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60 overflow-auto">
@@ -771,7 +771,7 @@
                       <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
                         <span class="block truncate text-text">{{ selectedProtocol.label }}</span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpIcon class="h-5 w-5 text-gray-400 rotate-180" aria-hidden="true" />
+                          <ChevronUpIcon class="h-5 w-5 text-text-tertiary rotate-180" aria-hidden="true" />
                         </span>
                       </ListboxButton>
                       <transition
@@ -1003,7 +1003,7 @@
               <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
                 <span class="block truncate text-text">{{ selectedProtocol.label }}</span>
                 <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                  <ChevronUpIcon class="h-5 w-5 text-gray-400 rotate-180" aria-hidden="true" />
+                  <ChevronUpIcon class="h-5 w-5 text-text-tertiary rotate-180" aria-hidden="true" />
                 </span>
               </ListboxButton>
               <transition
@@ -2045,7 +2045,7 @@ const submitCreate = async () => {
     closeCreateModal()
   } catch (error) {
     console.error('Failed to create OpenVPN interface:', error)
-    alert('Fehler beim Erstellen: ' + (error.message || 'Unbekannter Fehler'))
+    showToast('Fehler beim Erstellen: ' + (error.message || 'Unbekannter Fehler'), 'error')
   } finally {
     creating.value = false
   }

@@ -320,7 +320,7 @@
                       <button
                         @click="testSmtpConfiguration"
                         :disabled="smtpTestLoading || !smtpConfig.host || !smtpConfig.username"
-                        class="rounded-md bg-gray-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-gray-700 disabled:opacity-50"
+                        class="rounded-md bg-surface-tertiary px-3 py-2 text-sm font-semibold text-text shadow-sm hover:bg-surface-secondary disabled:opacity-50"
                       >
                         <svg
                           v-if="smtpTestLoading"

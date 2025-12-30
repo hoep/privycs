@@ -41,7 +41,7 @@
               :class="[
                 activeTab === tab.id
                   ? 'text-success-600 dark:text-success-400 font-semibold'
-                  : 'text-text-secondary hover:text-gray-700 dark:hover:text-gray-300',
+                  : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
                 activeTab === tab.id && 'bg-success-50 dark:bg-success-900/20'
               ]"

@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -32,7 +32,7 @@
                   </DialogTitle>
                   <button
                     @click="$emit('close')"
-                    class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
+                    class="text-text-tertiary hover:text-text-secondary"
                   >
                     <XMarkIcon class="h-6 w-6" />
                   </button>
@@ -47,7 +47,7 @@
                     <select
                       v-model="form.agent_id"
                       required
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                     >
                       <option value="" disabled>Select an agent</option>
                       <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
@@ -69,7 +69,7 @@
                         v-model="form.name"
                         type="text"
                         required
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                         placeholder="e.g., NordVPN, Mullvad"
                       />
                     </div>
@@ -79,7 +79,7 @@
                       </label>
                       <select
                         v-model="form.provider_type"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                       >
                         <option value="commercial">Commercial VPN</option>
                         <option value="self_hosted">Self-Hosted</option>
@@ -95,7 +95,7 @@
                     </label>
                     <select
                       v-model="form.auth_type"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                     >
                       <option value="certificate">Certificate Only</option>
                       <option value="userpass">Username/Password</option>
@@ -112,7 +112,7 @@
                       v-model="form.ca_certificate"
                       required
                       rows="4"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm font-mono text-xs"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm font-mono text-xs"
                       placeholder="-----BEGIN CERTIFICATE-----
 ...
 -----END CERTIFICATE-----"
@@ -127,7 +127,7 @@
                     <textarea
                       v-model="form.client_certificate"
                       rows="4"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm font-mono text-xs"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm font-mono text-xs"
                       placeholder="-----BEGIN CERTIFICATE-----
 ...
 -----END CERTIFICATE-----"
@@ -142,7 +142,7 @@
                     <textarea
                       v-model="form.client_key"
                       rows="4"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm font-mono text-xs"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm font-mono text-xs"
                       placeholder="-----BEGIN PRIVATE KEY-----
 ...
 -----END PRIVATE KEY-----"
@@ -157,7 +157,7 @@
                     <textarea
                       v-model="form.tls_auth_key"
                       rows="3"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm font-mono text-xs"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm font-mono text-xs"
                       placeholder="-----BEGIN OpenVPN Static key V1-----
 ...
 -----END OpenVPN Static key V1-----"
@@ -168,7 +168,7 @@
                       </label>
                       <select
                         v-model="form.tls_auth_direction"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                       >
                         <option :value="null">None</option>
                         <option :value="0">0 (Server)</option>
@@ -186,7 +186,7 @@
                       <input
                         v-model="form.username"
                         type="text"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                       />
                     </div>
                     <div>
@@ -196,7 +196,7 @@
                       <input
                         v-model="form.password"
                         type="password"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                       />
                     </div>
                   </div>

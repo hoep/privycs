@@ -26,7 +26,7 @@
               'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
               currentMode === 'help'
                 ? 'border-info-500 text-info-600 dark:text-info-400'
-                : 'border-transparent text-text-secondary hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
+                : 'border-transparent text-text-secondary hover:text-text hover:border-border'
             ]"
           >
             <QuestionMarkCircleIcon class="h-5 w-5" />
@@ -38,7 +38,7 @@
               'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
               currentMode === 'docs'
                 ? 'border-info-500 text-info-600 dark:text-info-400'
-                : 'border-transparent text-text-secondary hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
+                : 'border-transparent text-text-secondary hover:text-text hover:border-border'
             ]"
           >
             <BookOpenIcon class="h-5 w-5" />
@@ -56,12 +56,12 @@
             <!-- Search box -->
             <div class="p-4 border-b border-border">
               <div class="relative">
-                <MagnifyingGlassIcon class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <MagnifyingGlassIcon class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-text-tertiary" />
                 <input
                   v-model="searchQuery"
                   type="text"
                   :placeholder="currentMode === 'help' ? 'Search help...' : 'Search documentation...'"
-                  class="w-full pl-10 pr-4 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-info-500"
+                  class="w-full pl-10 pr-4 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-info-500"
                 />
               </div>
             </div>
@@ -138,7 +138,7 @@
           <!-- Welcome state -->
           <div v-else class="bg-surface rounded-lg shadow-sm border border-border p-12">
             <div class="text-center">
-              <component :is="currentMode === 'help' ? QuestionMarkCircleIcon : DocumentTextIcon" class="mx-auto h-16 w-16 text-gray-400" />
+              <component :is="currentMode === 'help' ? QuestionMarkCircleIcon : DocumentTextIcon" class="mx-auto h-16 w-16 text-text-tertiary" />
               <h3 class="mt-4 text-lg font-medium text-text">
                 {{ currentMode === 'help' ? 'Welcome to Privycs Help' : 'Welcome to Privycs Documentation' }}
               </h3>
@@ -484,7 +484,7 @@ nav::-webkit-scrollbar-thumb:hover {
 }
 
 .prose :deep(pre code) {
-  @apply bg-transparent text-gray-100 px-0 py-0;
+  @apply bg-transparent text-inherit px-0 py-0;
 }
 
 .prose :deep(ul) {

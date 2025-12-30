@@ -44,19 +44,13 @@
               <p class="mt-1 text-xs text-text-tertiary">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</p>
             </div>
             <div>
-              <div class="relative">
-                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                  <HashtagIcon class="h-5 w-5 text-text-tertiary" />
-                </div>
-                <input
-                  type="number"
-                  v-model.number="config.overlay_veth_prefix_length"
-                  min="24"
-                  max="32"
-                  placeholder="30"
-                  class="w-full rounded-lg border border-border pl-10 pr-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
-                />
-              </div>
+              <NumberInput
+                v-model="config.overlay_veth_prefix_length"
+                :min="24"
+                :max="32"
+                placeholder="30"
+                size="md"
+              />
               <p class="mt-1 text-xs text-text-tertiary">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</p>
             </div>
           </div>
@@ -136,6 +130,7 @@ import {
   CheckCircleIcon,
   ExclamationCircleIcon
 } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { apiRequest } from '@/config/api'
 
 const props = defineProps({

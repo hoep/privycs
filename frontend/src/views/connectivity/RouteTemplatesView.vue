@@ -127,7 +127,7 @@
 
         <!-- Empty State -->
         <div v-else-if="templates.length === 0" class="p-12 text-center">
-          <MapIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <MapIcon class="mx-auto h-12 w-12 text-text-tertiary" />
           <h3 class="mt-2 text-sm font-semibold text-text">No route templates</h3>
           <p class="mt-1 text-sm text-text-secondary">
             Get started by creating your first route template.
@@ -197,13 +197,13 @@
                   <code v-if="template.gateway" class="text-sm font-mono text-text">
                     {{ template.gateway }}
                   </code>
-                  <span v-else class="text-sm text-gray-400 italic">N/A</span>
+                  <span v-else class="text-sm text-text-tertiary italic">N/A</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span v-if="template.interface_name" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-300">
                     {{ template.interface_name }}
                   </span>
-                  <span v-else class="text-sm text-gray-400 italic">N/A</span>
+                  <span v-else class="text-sm text-text-tertiary italic">N/A</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
                   {{ template.metric || '-' }}
@@ -212,10 +212,10 @@
                   <span v-if="getNetworkName(template.destination_network_id)" class="text-sm text-text">
                     {{ getNetworkName(template.destination_network_id) }}
                   </span>
-                  <span v-else class="text-sm text-gray-400 italic">-</span>
+                  <span v-else class="text-sm text-text-tertiary italic">-</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text-secondary">
                     {{ template.assignment_count || 0 }} assignments
                   </span>
                 </td>
@@ -408,32 +408,12 @@
                     <label class="block text-sm font-medium text-text mb-1">
                       Metric
                     </label>
-                    <div class="relative">
-                      <input
-                        v-model.number="formData.metric"
-                        type="number"
-                        min="0"
-                        max="999"
-                        class="w-full px-3 py-2 pr-8 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                        placeholder="0"
-                      />
-                      <div class="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col">
-                        <button
-                          type="button"
-                          @click="formData.metric = Math.min((formData.metric || 0) + 1, 999)"
-                          class="p-0.5 hover:bg-surface-tertiary rounded"
-                        >
-                          <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-                        </button>
-                        <button
-                          type="button"
-                          @click="formData.metric = Math.max((formData.metric || 0) - 1, 0)"
-                          class="p-0.5 hover:bg-surface-tertiary rounded"
-                        >
-                          <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-                        </button>
-                      </div>
-                    </div>
+                    <NumberInput
+                      v-model="formData.metric"
+                      :min="0"
+                      :max="999"
+                      placeholder="0"
+                    />
                     <p class="mt-1 text-xs text-text-secondary">Lower values have higher priority (0-999)</p>
                   </div>
 
@@ -521,6 +501,8 @@ import {
   type RouteTemplate,
   type Network
 } from '@/services/routingApi'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
 import {
   Dialog,
   DialogPanel,
@@ -548,6 +530,10 @@ import {
   Square3Stack3DIcon
 } from '@heroicons/vue/24/outline'
 import { isValidIP } from '@/utils/ipValidation'
+import NumberInput from '@/components/ui/NumberInput.vue'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 interface RouteTemplateExtended extends RouteTemplate {
   assignment_count?: number
@@ -757,14 +743,21 @@ async function handleSubmit() {
 }
 
 async function confirmDelete(template: RouteTemplateExtended) {
-  if (confirm(`Are you sure you want to delete template "${template.template_name}"?\n\nThis action cannot be undone.`)) {
-    try {
-      await deleteRouteTemplate(template.id)
-      await loadTemplates()
-    } catch (error) {
-      console.error('Failed to delete template:', error)
-      alert('Failed to delete template. Please check the console for details.')
-    }
+  const confirmed = await showConfirm({
+    title: 'Delete Template',
+    message: `Are you sure you want to delete template "${template.template_name}"? This action cannot be undone.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+
+  try {
+    await deleteRouteTemplate(template.id)
+    await loadTemplates()
+  } catch (error) {
+    console.error('Failed to delete template:', error)
+    showToast('Failed to delete template', 'error')
   }
 }
 

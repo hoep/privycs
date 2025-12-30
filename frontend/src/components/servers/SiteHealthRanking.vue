@@ -17,7 +17,7 @@
             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('hostname')" class="group inline-flex">
                 Agent
-                <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                   <ChevronDownIcon v-if="sortColumn === 'hostname' && sortOrder === 'desc'" class="h-5 w-5" />
                   <ChevronUpIcon v-else-if="sortColumn === 'hostname' && sortOrder === 'asc'" class="h-5 w-5" />
                   <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -27,7 +27,7 @@
             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('latency_ms')" class="group inline-flex">
                 Latency
-                <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                   <ChevronDownIcon v-if="sortColumn === 'latency_ms' && sortOrder === 'desc'" class="h-5 w-5" />
                   <ChevronUpIcon v-else-if="sortColumn === 'latency_ms' && sortOrder === 'asc'" class="h-5 w-5" />
                   <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -37,7 +37,7 @@
             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('packet_loss_percent')" class="group inline-flex">
                 Packet Loss
-                <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                   <ChevronDownIcon v-if="sortColumn === 'packet_loss_percent' && sortOrder === 'desc'" class="h-5 w-5" />
                   <ChevronUpIcon v-else-if="sortColumn === 'packet_loss_percent' && sortOrder === 'asc'" class="h-5 w-5" />
                   <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -47,7 +47,7 @@
             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('cpu_usage_percent')" class="group inline-flex">
                 CPU
-                <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                   <ChevronDownIcon v-if="sortColumn === 'cpu_usage_percent' && sortOrder === 'desc'" class="h-5 w-5" />
                   <ChevronUpIcon v-else-if="sortColumn === 'cpu_usage_percent' && sortOrder === 'asc'" class="h-5 w-5" />
                   <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -57,7 +57,7 @@
             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('memory_usage_percent')" class="group inline-flex">
                 Memory
-                <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                   <ChevronDownIcon v-if="sortColumn === 'memory_usage_percent' && sortOrder === 'desc'" class="h-5 w-5" />
                   <ChevronUpIcon v-else-if="sortColumn === 'memory_usage_percent' && sortOrder === 'asc'" class="h-5 w-5" />
                   <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -70,7 +70,7 @@
             <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
               <button @click="sortBy('health_score')" class="group inline-flex">
                 Health Score
-                <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                   <ChevronDownIcon v-if="sortColumn === 'health_score' && sortOrder === 'desc'" class="h-5 w-5" />
                   <ChevronUpIcon v-else-if="sortColumn === 'health_score' && sortOrder === 'asc'" class="h-5 w-5" />
                   <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -226,7 +226,7 @@
           <!-- Empty State -->
           <tr v-if="!isLoading && sortedServers.length === 0">
             <td colspan="9" class="px-6 py-12 text-center">
-              <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
               <p class="mt-2 text-sm text-text-secondary">No agent health data available</p>
               <p class="mt-1 text-xs text-text-secondary">Health ranking requires both latency and agent metrics data</p>
             </td>
@@ -354,21 +354,21 @@ function formatLatency(ms) {
 }
 
 function getPacketLossColor(loss) {
-  if (loss === null || loss === undefined) return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
+  if (loss === null || loss === undefined) return 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary'
   if (loss < 1) return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
   if (loss < 5) return 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400'
   return 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
 }
 
 function getUsageColor(usage) {
-  if (usage === null || usage === undefined) return 'bg-gray-400'
+  if (usage === null || usage === undefined) return 'bg-text-tertiary'
   if (usage < 50) return 'bg-success-500'
   if (usage < 75) return 'bg-warning-500'
   return 'bg-error-500'
 }
 
 function getHealthScoreColor(score) {
-  if (score === null || score === undefined) return 'bg-gray-400'
+  if (score === null || score === undefined) return 'bg-text-tertiary'
   if (score < 20) return 'bg-success-500' // Lower score = better health
   if (score < 40) return 'bg-info-500'
   if (score < 70) return 'bg-warning-500'
@@ -382,6 +382,6 @@ function getStatusColor(status) {
     degraded: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
     unavailable: 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400'
   }
-  return colors[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
+  return colors[status] || 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary'
 }
 </script>

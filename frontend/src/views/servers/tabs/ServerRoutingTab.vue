@@ -262,13 +262,12 @@
                             <label class="block text-sm font-medium text-text-secondary mb-1">
                               Metric Override
                             </label>
-                            <input
-                              v-model.number="assignForm.override_metric"
-                              type="number"
-                              min="0"
-                              max="65535"
+                            <NumberInput
+                              v-model="assignForm.override_metric"
+                              :min="0"
+                              :max="65535"
                               placeholder="e.g., 100"
-                              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500"
+                              inputClass="w-full"
                             />
                           </div>
 
@@ -346,6 +345,12 @@ import {
   type RouteTemplate,
   type RouteAssignment
 } from '@/services/routingApi'
+import NumberInput from '@/components/ui/NumberInput.vue'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 const props = defineProps<{
   serverId: string
@@ -423,21 +428,28 @@ async function handleAssignRoute() {
     await loadRoutes()
   } catch (error) {
     console.error('Failed to assign route:', error)
-    alert('Failed to assign route. Please check console for details.')
+    showToast('Failed to assign route', 'error')
   } finally {
     isSaving.value = false
   }
 }
 
 async function deleteRoute(routeId: string) {
-  if (!confirm('Are you sure you want to remove this route assignment?')) return
+  const confirmed = await showConfirm({
+    title: 'Remove Route Assignment',
+    message: 'Are you sure you want to remove this route assignment?',
+    confirmText: 'Remove',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     await deleteRouteAssignment(routeId)
     await loadRoutes()
   } catch (error) {
     console.error('Failed to delete route:', error)
-    alert('Failed to delete route. Please check console for details.')
+    showToast('Failed to delete route', 'error')
   }
 }
 

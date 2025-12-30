@@ -56,7 +56,7 @@
                 {{ provider.latency_ms }}ms
               </span>
             </span>
-            <span v-else class="text-sm text-gray-400">Not measured</span>
+            <span v-else class="text-sm text-text-tertiary">Not measured</span>
           </dd>
         </div>
 
@@ -72,7 +72,7 @@
                 {{ provider.health_status }}
               </span>
             </span>
-            <span v-else class="text-sm text-gray-400">Unknown</span>
+            <span v-else class="text-sm text-text-tertiary">Unknown</span>
           </dd>
         </div>
 
@@ -83,7 +83,7 @@
             <span v-if="provider.last_health_check">
               {{ formatTimestamp(provider.last_health_check) }}
             </span>
-            <span v-else class="text-gray-400">Never checked</span>
+            <span v-else class="text-text-tertiary">Never checked</span>
           </dd>
         </div>
 
@@ -144,6 +144,9 @@ import {
   PlayIcon,
   TrashIcon
 } from '@heroicons/vue/24/outline'
+import { useDialog } from '@/composables/useDialog'
+
+const { showConfirm } = useDialog()
 
 const props = defineProps({
   provider: {
@@ -154,10 +157,16 @@ const props = defineProps({
 
 const emit = defineEmits(['activate', 'health-check', 'delete'])
 
-const confirmDelete = () => {
-  if (confirm(`Are you sure you want to delete provider "${props.provider.provider_name}"?`)) {
-    emit('delete', props.provider)
-  }
+const confirmDelete = async () => {
+  const confirmed = await showConfirm({
+    title: 'Delete Provider',
+    message: `Are you sure you want to delete provider "${props.provider.provider_name}"?`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+  emit('delete', props.provider)
 }
 
 const getCountryFlag = (countryCode) => {
@@ -196,7 +205,7 @@ const getHealthColor = (healthStatus) => {
 const getStatusBadgeClass = (status) => {
   const classes = {
     active: 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
-    inactive: 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10',
+    inactive: 'text-text bg-surface-secondary ring-border dark:text-text-secondary',
     error: 'text-error-700 bg-error-50 ring-error-600/20 dark:text-error-400 dark:bg-error-400/10'
   }
   return classes[status] || classes.inactive

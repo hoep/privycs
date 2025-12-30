@@ -28,7 +28,7 @@
         </div>
 
         <div v-else-if="networkGroups.length === 0" class="text-center py-12">
-          <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
           <p class="text-sm text-text-secondary mt-2">No network groups yet</p>
           <p class="text-xs text-text-secondary mt-1">Create your first group to get started</p>
         </div>
@@ -55,14 +55,14 @@
               <div class="flex items-center space-x-2">
                 <button
                   @click="viewGroup(group)"
-                  class="p-1 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400"
+                  class="p-1 text-text-tertiary hover:text-primary-600 dark:hover:text-primary-400"
                   title="View members"
                 >
                   <EyeIcon class="h-4 w-4" />
                 </button>
                 <button
                   @click="deleteGroup(group)"
-                  class="p-1 text-gray-400 hover:text-error-600 dark:hover:text-error-400"
+                  class="p-1 text-text-tertiary hover:text-error-600 dark:hover:text-error-400"
                   title="Delete group"
                 >
                   <TrashIcon class="h-4 w-4" />
@@ -88,7 +88,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -197,7 +197,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -235,7 +235,7 @@
                           </div>
                           <button
                             @click="removeMember(member.network_id)"
-                            class="p-1 text-gray-400 hover:text-error-600 dark:hover:text-error-400"
+                            class="p-1 text-text-tertiary hover:text-error-600 dark:hover:text-error-400"
                           >
                             <TrashIcon class="h-4 w-4" />
                           </button>
@@ -267,6 +267,11 @@ import { ref, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { PlusIcon, ServerIcon, EyeIcon, TrashIcon, CloudIcon, GlobeAltIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest, buildApiUrl } from '@/config/api'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 const networkGroups = ref([])
 const loading = ref(true)
@@ -323,7 +328,7 @@ const createGroup = async () => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to create network group:', error)
-    alert('Failed to create network group')
+    showToast('Failed to create network group', 'error')
   }
 }
 
@@ -343,7 +348,14 @@ const viewGroup = async (group) => {
 }
 
 const removeMember = async (networkId) => {
-  if (!confirm('Remove this network from the group?')) return
+  const confirmed = await showConfirm({
+    title: 'Remove Network',
+    message: 'Remove this network from the group?',
+    confirmText: 'Remove',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
   try {
     const url = buildApiUrl(`/api/v1/network-groups/${selectedGroup.value.id}/members/${networkId}`)
     await apiRequest(url, { method: 'DELETE' })
@@ -351,19 +363,26 @@ const removeMember = async (networkId) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to remove member:', error)
-    alert('Failed to remove network from group')
+    showToast('Failed to remove network from group', 'error')
   }
 }
 
 const deleteGroup = async (group) => {
-  if (!confirm(`Delete network group "${group.group_name}"?`)) return
+  const confirmed = await showConfirm({
+    title: 'Delete Network Group',
+    message: `Delete network group "${group.group_name}"?`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
   try {
     const url = buildApiUrl(`/api/v1/network-groups/${group.id}`)
     await apiRequest(url, { method: 'DELETE' })
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to delete network group:', error)
-    alert('Failed to delete network group')
+    showToast('Failed to delete network group', 'error')
   }
 }
 

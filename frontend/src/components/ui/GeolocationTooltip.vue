@@ -6,7 +6,7 @@
   >
     <div class="card overflow-hidden shadow-2xl" style="width: 480px;">
       <!-- Header with Country -->
-      <div class="bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 px-3 py-2 border-b border-border">
+      <div class="bg-gradient-to-r from-surface-secondary to-surface-tertiary dark:from-surface-secondary dark:to-surface px-3 py-2 border-b border-border">
         <div class="flex items-center space-x-2">
           <FlagIcon :country-code="geoData.country_code" size="md" />
           <h3 class="text-base font-semibold text-text">{{ geoData.country }}</h3>
@@ -91,7 +91,7 @@
         <!-- Right Side - Map -->
         <div class="flex-shrink-0 w-56 h-56 bg-surface-secondary relative border-l border-border">
           <div ref="mapContainer" :key="mapKey" class="w-full h-full"></div>
-          <div class="absolute bottom-1.5 left-1.5 right-1.5 text-xs text-text-secondary bg-white/90 dark:bg-gray-900/80 px-1.5 py-0.5 rounded border border-border">
+          <div class="absolute bottom-1.5 left-1.5 right-1.5 text-xs text-text-secondary bg-white/90 dark:bg-surface/80 px-1.5 py-0.5 rounded border border-border">
             <div class="flex items-center justify-center space-x-1">
               <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>

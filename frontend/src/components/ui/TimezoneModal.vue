@@ -47,20 +47,12 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     Geographic Region
                   </label>
-                  <select
+                  <ThemedSelect
                     v-model="selectedArea"
+                    :options="geographicAreaOptions"
+                    placeholder="Select a region..."
                     @change="onAreaChange"
-                    class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                  >
-                    <option value="">Select a region...</option>
-                    <option
-                      v-for="area in geographicAreas"
-                      :key="area"
-                      :value="area"
-                    >
-                      {{ formatAreaName(area) }}
-                    </option>
-                  </select>
+                  />
                 </div>
 
                 <!-- Timezone Selection -->
@@ -68,19 +60,11 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     Timezone
                   </label>
-                  <select
+                  <ThemedSelect
                     v-model="selectedTimezone"
-                    class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                  >
-                    <option value="">Select a timezone...</option>
-                    <option
-                      v-for="timezone in availableTimezones"
-                      :key="timezone.value"
-                      :value="timezone.value"
-                    >
-                      {{ timezone.label }}
-                    </option>
-                  </select>
+                    :options="timezoneSelectOptions"
+                    placeholder="Select a timezone..."
+                  />
                 </div>
 
                 <!-- Current Selection Display -->
@@ -129,6 +113,7 @@
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { GlobeAltIcon } from '@heroicons/vue/24/outline'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 
 // Props
 interface Props {
@@ -247,6 +232,26 @@ const timezoneData = {
   ]
 }
 
+// Methods (defined early for computed use)
+const formatAreaName = (area: string) => {
+  return area.replace(/_/g, ' ')
+}
+
+// Computed options for ThemedSelect
+const geographicAreaOptions = computed(() => {
+  return geographicAreas.map(area => ({
+    value: area,
+    label: formatAreaName(area)
+  }))
+})
+
+const timezoneSelectOptions = computed(() => {
+  if (!selectedArea.value || !timezoneData[selectedArea.value]) {
+    return []
+  }
+  return timezoneData[selectedArea.value]
+})
+
 // Computed
 const availableTimezones = computed(() => {
   if (!selectedArea.value || !timezoneData[selectedArea.value]) {
@@ -274,10 +279,6 @@ const currentTimeInTimezone = computed(() => {
 })
 
 // Methods
-const formatAreaName = (area: string) => {
-  return area.replace(/_/g, ' ')
-}
-
 const onAreaChange = () => {
   selectedTimezone.value = ''
 }

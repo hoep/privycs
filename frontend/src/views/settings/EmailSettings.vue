@@ -20,7 +20,7 @@
             v-model="config.enabled"
             class="sr-only peer"
           />
-          <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600"></div>
+          <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600"></div>
         </label>
       </div>
 
@@ -39,11 +39,11 @@
               <p class="mt-1 text-xs text-text-tertiary">SMTP server hostname</p>
             </div>
             <div>
-              <input
-                type="number"
+              <NumberInput
                 v-model="config.port"
                 placeholder="587"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                :min="1"
+                :max="65535"
               />
               <p class="mt-1 text-xs text-text-tertiary">Port (587, 465, 25)</p>
             </div>
@@ -78,14 +78,11 @@
         <!-- Encryption -->
         <div>
           <label class="block text-sm font-medium text-text mb-2">Encryption</label>
-          <select
+          <ThemedSelect
             v-model="config.encryption"
-            class="w-40 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
-          >
-            <option value="TLS">TLS</option>
-            <option value="SSL">SSL</option>
-            <option value="NONE">None</option>
-          </select>
+            :options="encryptionOptions"
+            class="w-40"
+          />
           <p class="mt-1 text-xs text-text-tertiary">Connection encryption method</p>
         </div>
 
@@ -128,7 +125,7 @@
           <button
             @click="testConfiguration"
             :disabled="isTesting || !config.enabled"
-            class="inline-flex items-center px-4 py-2.5 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="inline-flex items-center px-4 py-2.5 bg-surface-tertiary hover:bg-surface-secondary text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-border focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <ArrowPathIcon v-if="isTesting" class="animate-spin -ml-1 mr-2 h-4 w-4" />
             {{ isTesting ? 'Testing...' : 'Test Configuration' }}
@@ -151,6 +148,14 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
+
+const encryptionOptions = [
+  { value: 'TLS', label: 'TLS' },
+  { value: 'SSL', label: 'SSL' },
+  { value: 'NONE', label: 'None' }
+]
 
 const config = reactive({
   enabled: false,

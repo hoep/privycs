@@ -186,13 +186,12 @@
               Custom Interval (seconds)
             </label>
             <div class="flex items-center space-x-2">
-              <input
-                v-model.number="securityMetricsConfig.interval_sec"
-                type="number"
-                min="5"
-                max="300"
-                step="5"
-                class="flex-1 rounded-lg border border-border bg-surface px-4 py-2 text-sm text-text focus:border-success-500 focus:ring-2 focus:ring-success-500/20"
+              <NumberInput
+                v-model="securityMetricsConfig.interval_sec"
+                :min="5"
+                :max="300"
+                :step="5"
+                input-class="flex-1"
               />
               <span class="text-sm text-text-tertiary">
                 (5-300 seconds)
@@ -474,33 +473,13 @@
             <label class="block text-sm font-medium text-text-secondary mb-2">
               Expected User Count
             </label>
-            <div class="flex items-center space-x-3">
-              <button
-                @click="expectedUserCount = Math.max(1, expectedUserCount - 10)"
-                type="button"
-                class="p-2 rounded-lg border border-border hover:bg-surface-hover transition-colors"
-              >
-                <svg class="w-5 h-5 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
-                </svg>
-              </button>
-              <input
-                v-model.number="expectedUserCount"
-                type="number"
-                min="1"
-                step="10"
-                class="flex-1 text-center text-lg font-semibold rounded-lg border border-border bg-surface px-4 py-2 text-text focus:border-info-500 focus:ring-2 focus:ring-info-500/20"
-              />
-              <button
-                @click="expectedUserCount += 10"
-                type="button"
-                class="p-2 rounded-lg border border-border hover:bg-surface-hover transition-colors"
-              >
-                <svg class="w-5 h-5 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-              </button>
-            </div>
+            <NumberInput
+              v-model="expectedUserCount"
+              :min="1"
+              :step="10"
+              size="lg"
+              input-class="text-center font-semibold"
+            />
             <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-warning-600 dark:text-warning-400' : 'text-success-600 dark:text-success-400'">
               {{ profileRecommendation }}
             </p>
@@ -683,6 +662,7 @@ import {
 import { apiRequest } from '@/config/api.js'
 import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/config/sysctlProfiles.js'
 import { useToast } from '@/composables/useToast'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const toast = useToast()
 

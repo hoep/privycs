@@ -36,7 +36,7 @@
         >
           <div class="flex items-center gap-3">
             <div class="flex items-center gap-2">
-              <Bars3Icon class="h-5 w-5 text-gray-400" />
+              <Bars3Icon class="h-5 w-5 text-text-tertiary" />
               <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary-600 text-white text-xs font-bold">
                 {{ index + 1 }}
               </span>
@@ -61,7 +61,7 @@
 
     <!-- Empty State -->
     <div v-else class="rounded-lg border-2 border-dashed border-border p-6 text-center">
-      <GlobeAltIcon class="mx-auto h-8 w-8 text-gray-400" />
+      <GlobeAltIcon class="mx-auto h-8 w-8 text-text-tertiary" />
       <p class="mt-2 text-sm text-text-secondary">
         No countries selected. Click a country above to add it to your preference list.
       </p>

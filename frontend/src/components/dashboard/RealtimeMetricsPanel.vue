@@ -615,7 +615,7 @@ const statusIndicatorClass = computed(() => {
   if (isConnected.value) return 'bg-success-500 animate-pulse'
   if (isConnecting.value) return 'bg-warning-500 animate-spin'
   if (connectionError.value) return 'bg-error-500'
-  return 'bg-gray-400'
+  return 'bg-text-tertiary'
 })
 
 const connectionStatusText = computed(() => {

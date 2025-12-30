@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-50 overflow-y-auto">
@@ -44,7 +44,7 @@
                 </div>
                 <button
                   @click="$emit('close')"
-                  class="rounded-md text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none"
+                  class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
                 >
                   <XMarkIcon class="h-6 w-6" />
                 </button>
@@ -189,7 +189,7 @@
                     <h4 class="text-sm font-medium text-text mb-2">
                       Configuration Preview
                     </h4>
-                    <div class="bg-gray-900 rounded-lg p-4 font-mono text-xs text-success-400 h-64 overflow-auto">
+                    <div class="bg-surface-tertiary dark:bg-black rounded-lg p-4 font-mono text-xs text-success-400 h-64 overflow-auto">
                       <pre>{{ configContent }}</pre>
                     </div>
                   </div>
@@ -492,15 +492,15 @@ const platformInstructions = computed(() => {
     linux: `
 <h3 class="font-bold mb-2">Linux Setup</h3>
 <h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
-<pre class="bg-gray-800 text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo apt install wireguard  # Ubuntu/Debian
+<pre class="bg-surface-tertiary dark:bg-black text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo apt install wireguard  # Ubuntu/Debian
 sudo dnf install wireguard-tools  # Fedora/RHEL</pre>
 
 <h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
-<pre class="bg-gray-800 text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo cp client.conf /etc/wireguard/wg0.conf
+<pre class="bg-surface-tertiary dark:bg-black text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo cp client.conf /etc/wireguard/wg0.conf
 sudo chmod 600 /etc/wireguard/wg0.conf</pre>
 
 <h4 class="font-semibold mt-3 mb-1">3. Start VPN</h4>
-<pre class="bg-gray-800 text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo wg-quick up wg0
+<pre class="bg-surface-tertiary dark:bg-black text-success-400 p-2 rounded text-xs overflow-x-auto my-2">sudo wg-quick up wg0
 sudo systemctl enable wg-quick@wg0  # Start on boot</pre>
 `,
     windows: `

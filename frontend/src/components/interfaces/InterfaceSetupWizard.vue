@@ -315,39 +315,16 @@
                       <label for="listen-port" class="block text-sm font-medium text-text">
                         Listen Port
                       </label>
-                      <div class="relative mt-1">
-                        <input
+                      <div class="mt-1">
+                        <NumberInput
                           id="listen-port"
-                          v-model.number="wizardData.listenPort"
-                          type="number"
+                          v-model="wizardData.listenPort"
                           placeholder="51820"
+                          :min="0"
+                          :max="65535"
                           :disabled="wizardData.mode === 'client'"
-                          :class="[
-                            'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
-                            wizardData.mode === 'client'
-                              ? 'bg-surface-secondary text-gray-500 border-border'
-                              : wizardErrors.listenPort
-                                ? 'border-error-300 dark:border-error-700 bg-surface text-text focus:border-error-500 dark:focus:border-error-600'
-                                : 'border-border bg-surface text-text focus:border-primary-500'
-                          ]"
                           @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
                         />
-                        <div v-if="wizardData.mode !== 'client'" class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                          <button
-                            type="button"
-                            @click="wizardData.listenPort = Math.min(65535, (wizardData.listenPort || 0) + 1)"
-                            class="px-2 hover:bg-surface-tertiary rounded-tr-md flex items-center justify-center flex-1"
-                          >
-                            <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-                          </button>
-                          <button
-                            type="button"
-                            @click="wizardData.listenPort = Math.max(0, (wizardData.listenPort || 0) - 1)"
-                            class="px-2 hover:bg-surface-tertiary rounded-br-md flex items-center justify-center flex-1 border-t border-border"
-                          >
-                            <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-                          </button>
-                        </div>
                       </div>
                       <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-text-secondary">
                         {{ wizardData.mode === 'client' ? 'Not required for client mode' : `Suggested: ${suggestedPort}` }}
@@ -411,32 +388,15 @@
                       <label for="mtu" class="block text-sm font-medium text-text">
                         MTU (Maximum Transmission Unit)
                       </label>
-                      <div class="relative mt-1">
-                        <input
+                      <div class="mt-1">
+                        <NumberInput
                           id="mtu"
-                          v-model.number="wizardData.mtu"
-                          type="number"
-                          min="1280"
-                          max="9000"
+                          v-model="wizardData.mtu"
+                          :min="1280"
+                          :max="9000"
+                          :step="10"
                           placeholder="1420"
-                          class="block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
-                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                          <button
-                            type="button"
-                            @click="wizardData.mtu = Math.min(9000, (wizardData.mtu || 1420) + 10)"
-                            class="px-2 hover:bg-surface-tertiary rounded-tr-md flex items-center justify-center flex-1"
-                          >
-                            <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-                          </button>
-                          <button
-                            type="button"
-                            @click="wizardData.mtu = Math.max(1280, (wizardData.mtu || 1420) - 10)"
-                            class="px-2 hover:bg-surface-tertiary rounded-br-md flex items-center justify-center flex-1 border-t border-border"
-                          >
-                            <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-                          </button>
-                        </div>
                       </div>
                       <p class="mt-1 text-xs text-text-secondary">
                         Recommended: 1420 bytes (range: 1280-9000)
@@ -458,7 +418,7 @@
 
                   <!-- Provider List Placeholder -->
                   <div class="rounded-lg border-2 border-dashed border-border p-6 text-center">
-                    <ShareIcon class="mx-auto h-12 w-12 text-gray-400" />
+                    <ShareIcon class="mx-auto h-12 w-12 text-text-tertiary" />
                     <h3 class="mt-2 text-sm font-medium text-text">No providers configured</h3>
                     <p class="mt-1 text-sm text-text-secondary">
                       Overlay provider management will be available in the full implementation.
@@ -545,15 +505,15 @@
                     <label for="rotation-interval" class="block text-sm font-medium text-text">
                       Rotation Interval (minutes, 0 = disabled)
                     </label>
-                    <input
-                      id="rotation-interval"
-                      v-model.number="wizardData.routingPolicy.rotationIntervalMinutes"
-                      type="number"
-                      min="0"
-                      max="1440"
-                      placeholder="0"
-                      class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                    />
+                    <div class="mt-1">
+                      <NumberInput
+                        id="rotation-interval"
+                        v-model="wizardData.routingPolicy.rotationIntervalMinutes"
+                        :min="0"
+                        :max="1440"
+                        placeholder="0"
+                      />
+                    </div>
                     <p class="mt-1 text-xs text-text-secondary">
                       Automatically rotate providers every N minutes (0 to disable)
                     </p>
@@ -721,6 +681,7 @@ import {
   ChevronUpIcon
 } from '@heroicons/vue/24/outline'
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps({
   open: {

@@ -120,7 +120,7 @@
 
     <!-- No Data State -->
     <div v-else class="text-center py-12">
-      <ChartBarIcon class="mx-auto h-12 w-12 text-gray-400" />
+      <ChartBarIcon class="mx-auto h-12 w-12 text-text-tertiary" />
       <h3 class="mt-2 text-sm font-medium text-text">No storage data</h3>
       <p class="mt-1 text-sm text-text-secondary">Record your first snapshot to start tracking</p>
       <div class="mt-6">

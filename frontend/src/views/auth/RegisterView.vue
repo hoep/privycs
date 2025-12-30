@@ -466,7 +466,7 @@ const fetchOAuthProviders = async () => {
 // Get provider button classes based on official brand guidelines
 const getProviderButtonClass = (provider: OAuthProvider) => {
   if (oauthLoading.value) {
-    return 'opacity-50 cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
+    return 'opacity-50 cursor-not-allowed border-border bg-surface-secondary text-text-tertiary'
   }
 
   switch (provider.provider_type) {

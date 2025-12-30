@@ -195,7 +195,7 @@
                 </td>
                 <td class="whitespace-nowrap px-6 py-4 text-sm text-text">
                   <span v-if="entry.latency_ms">{{ entry.latency_ms.toFixed(1) }} ms</span>
-                  <span v-else class="text-gray-400">-</span>
+                  <span v-else class="text-text-tertiary">-</span>
                 </td>
               </tr>
             </tbody>
@@ -230,7 +230,7 @@
 
       <!-- Empty State -->
       <div v-else class="card p-12 text-center">
-        <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
+        <ClockIcon class="mx-auto h-12 w-12 text-text-tertiary" />
         <h3 class="mt-2 text-sm font-semibold text-text">No history entries</h3>
         <p class="mt-1 text-sm text-text-secondary">
           Exit point health changes and client routing will appear here once overlay routing is active.
@@ -384,7 +384,7 @@ const getEventBadgeClass = (eventType) => {
     'client_assignment': 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10',
     'client_reroute': 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10'
   }
-  return classes[eventType] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
+  return classes[eventType] || 'text-text bg-surface-secondary ring-border dark:text-text-secondary'
 }
 
 const getTriggerBadgeClass = (trigger) => {
@@ -394,7 +394,7 @@ const getTriggerBadgeClass = (trigger) => {
     'round_robin_rotation': 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10',
     'manual': 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10'
   }
-  return classes[trigger] || 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10'
+  return classes[trigger] || 'text-text bg-surface-secondary ring-border dark:text-text-secondary'
 }
 
 onMounted(() => {

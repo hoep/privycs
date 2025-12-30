@@ -44,7 +44,12 @@ export const UI_THEMES = {
       borderLight: '#374151',   // gray-700
       dropdown: '#1f2937',      // gray-800
       tooltip: '#374151',       // gray-700
-      skeleton: '#374151'       // gray-700
+      skeleton: '#374151',      // gray-700
+      // Text colors - Gray palette
+      textPrimary: '#f3f4f6',   // gray-100
+      textSecondary: '#d1d5db', // gray-300
+      textTertiary: '#9ca3af',  // gray-400
+      textInverse: '#111827'    // gray-900
     }
   },
   'dark-slate': {
@@ -70,7 +75,12 @@ export const UI_THEMES = {
       borderLight: '#334155',
       dropdown: '#1e293b',
       tooltip: '#334155',
-      skeleton: '#334155'
+      skeleton: '#334155',
+      // Text colors - Slate palette (blue-gray)
+      textPrimary: '#f1f5f9',   // slate-100
+      textSecondary: '#cbd5e1', // slate-300
+      textTertiary: '#94a3b8',  // slate-400
+      textInverse: '#0f172a'    // slate-900
     }
   },
   'dark-charcoal': {
@@ -96,7 +106,12 @@ export const UI_THEMES = {
       borderLight: '#27272a',
       dropdown: '#18181b',
       tooltip: '#27272a',
-      skeleton: '#27272a'
+      skeleton: '#27272a',
+      // Text colors - Zinc palette (pure neutral)
+      textPrimary: '#f4f4f5',   // zinc-100
+      textSecondary: '#d4d4d8', // zinc-300
+      textTertiary: '#a1a1aa',  // zinc-400
+      textInverse: '#09090b'    // zinc-950
     }
   },
   'dark-navy': {
@@ -122,7 +137,12 @@ export const UI_THEMES = {
       borderLight: '#312e81',
       dropdown: '#1e1b4b',
       tooltip: '#312e81',
-      skeleton: '#312e81'
+      skeleton: '#312e81',
+      // Text colors - Indigo palette
+      textPrimary: '#e0e7ff',   // indigo-100
+      textSecondary: '#c7d2fe', // indigo-200
+      textTertiary: '#a5b4fc',  // indigo-300
+      textInverse: '#1e1b4b'    // indigo-950
     }
   },
   'dark-forest': {
@@ -148,7 +168,12 @@ export const UI_THEMES = {
       borderLight: '#166534',
       dropdown: '#14532d',
       tooltip: '#166534',
-      skeleton: '#166534'
+      skeleton: '#166534',
+      // Text colors - Green palette
+      textPrimary: '#dcfce7',   // green-100
+      textSecondary: '#bbf7d0', // green-200
+      textTertiary: '#86efac',  // green-300
+      textInverse: '#052e16'    // green-950
     }
   },
   'dark-midnight': {
@@ -174,7 +199,12 @@ export const UI_THEMES = {
       borderLight: '#2e2a5a',
       dropdown: '#1e1b4b',
       tooltip: '#2e2a5a',
-      skeleton: '#2e2a5a'
+      skeleton: '#2e2a5a',
+      // Text colors - Violet/Indigo blend
+      textPrimary: '#ede9fe',   // violet-100
+      textSecondary: '#ddd6fe', // violet-200
+      textTertiary: '#c4b5fd',  // violet-300
+      textInverse: '#0f0d24'    // custom dark
     }
   },
   'dark-obsidian': {
@@ -200,7 +230,12 @@ export const UI_THEMES = {
       borderLight: '#1a1a1a',
       dropdown: '#0a0a0a',
       tooltip: '#171717',
-      skeleton: '#171717'
+      skeleton: '#171717',
+      // Text colors - Neutral palette (pure gray)
+      textPrimary: '#fafafa',   // neutral-50
+      textSecondary: '#d4d4d4', // neutral-300
+      textTertiary: '#a3a3a3',  // neutral-400
+      textInverse: '#0a0a0a'    // neutral-950
     }
   },
   'dark-aurora': {
@@ -226,7 +261,12 @@ export const UI_THEMES = {
       borderLight: '#1f4a55',
       dropdown: '#0f2027',
       tooltip: '#1a3a44',
-      skeleton: '#1a3a44'
+      skeleton: '#1a3a44',
+      // Text colors - Teal/Cyan palette
+      textPrimary: '#ccfbf1',   // teal-100
+      textSecondary: '#99f6e4', // teal-200
+      textTertiary: '#5eead4',  // teal-300
+      textInverse: '#042f2e'    // teal-950
     }
   },
   'dark-mocha': {
@@ -252,7 +292,12 @@ export const UI_THEMES = {
       borderLight: '#3a2a20',
       dropdown: '#1c1410',
       tooltip: '#2d221a',
-      skeleton: '#2d221a'
+      skeleton: '#2d221a',
+      // Text colors - Stone/Warm palette
+      textPrimary: '#fafaf9',   // stone-50
+      textSecondary: '#e7e5e4', // stone-200
+      textTertiary: '#d6d3d1',  // stone-300
+      textInverse: '#0c0a09'    // stone-950
     }
   },
   'dark-dracula': {
@@ -278,7 +323,12 @@ export const UI_THEMES = {
       borderLight: '#383a4a',
       dropdown: '#282a36',
       tooltip: '#343746',
-      skeleton: '#343746'
+      skeleton: '#343746',
+      // Text colors - Dracula standard palette
+      textPrimary: '#f8f8f2',   // Dracula foreground
+      textSecondary: '#e0e0e0', // lighter gray
+      textTertiary: '#b0b0b0',  // medium gray
+      textInverse: '#1e1f29'    // Dracula background
     }
   },
   'dark-nord': {
@@ -304,7 +354,12 @@ export const UI_THEMES = {
       borderLight: '#404958',
       dropdown: '#2e3440',
       tooltip: '#3b4252',
-      skeleton: '#3b4252'
+      skeleton: '#3b4252',
+      // Text colors - Nord snow storm palette
+      textPrimary: '#eceff4',   // nord6
+      textSecondary: '#e5e9f0', // nord5
+      textTertiary: '#d8dee9',  // nord4
+      textInverse: '#2e3440'    // nord0
     }
   },
 
@@ -333,8 +388,13 @@ export const UI_THEMES = {
       border: '#e5e7eb',        // gray-200
       borderLight: '#f3f4f6',   // gray-100
       dropdown: '#ffffff',      // white
-      tooltip: '#1f2937',       // gray-800
-      skeleton: '#e5e7eb'       // gray-200
+      tooltip: '#ffffff',       // white (light mode tooltip)
+      skeleton: '#e5e7eb',      // gray-200
+      // Text colors - Gray palette (light mode)
+      textPrimary: '#111827',   // gray-900
+      textSecondary: '#374151', // gray-700
+      textTertiary: '#6b7280',  // gray-500
+      textInverse: '#f3f4f6'    // gray-100
     }
   },
   'light-warm': {
@@ -359,8 +419,13 @@ export const UI_THEMES = {
       border: '#fde68a',
       borderLight: '#fef3c7',
       dropdown: '#fffbeb',
-      tooltip: '#78350f',
-      skeleton: '#fde68a'
+      tooltip: '#fffbeb',       // cream (light mode tooltip)
+      skeleton: '#fde68a',
+      // Text colors - Amber/Warm palette (light mode)
+      textPrimary: '#78350f',   // amber-800
+      textSecondary: '#92400e', // amber-700
+      textTertiary: '#b45309',  // amber-600
+      textInverse: '#fef3c7'    // amber-100
     }
   },
   'light-cool': {
@@ -385,8 +450,13 @@ export const UI_THEMES = {
       border: '#bae6fd',
       borderLight: '#e0f2fe',
       dropdown: '#f0f9ff',
-      tooltip: '#0c4a6e',
-      skeleton: '#bae6fd'
+      tooltip: '#f0f9ff',       // sky-50 (light mode tooltip)
+      skeleton: '#bae6fd',
+      // Text colors - Sky/Blue palette (light mode)
+      textPrimary: '#0c4a6e',   // sky-900
+      textSecondary: '#075985', // sky-800
+      textTertiary: '#0369a1',  // sky-700
+      textInverse: '#e0f2fe'    // sky-100
     }
   },
   'light-clean': {
@@ -411,8 +481,13 @@ export const UI_THEMES = {
       border: '#d1d5db',
       borderLight: '#e5e7eb',
       dropdown: '#ffffff',
-      tooltip: '#111827',
-      skeleton: '#e5e7eb'
+      tooltip: '#ffffff',       // white (light mode tooltip)
+      skeleton: '#e5e7eb',
+      // Text colors - Gray palette (high contrast)
+      textPrimary: '#030712',   // gray-950
+      textSecondary: '#1f2937', // gray-800
+      textTertiary: '#4b5563',  // gray-600
+      textInverse: '#ffffff'    // white
     }
   },
   'light-mint': {
@@ -437,8 +512,13 @@ export const UI_THEMES = {
       border: '#a7f3d0',
       borderLight: '#d1fae5',
       dropdown: '#ecfdf5',
-      tooltip: '#065f46',
-      skeleton: '#a7f3d0'
+      tooltip: '#ecfdf5',       // emerald-50 (light mode tooltip)
+      skeleton: '#a7f3d0',
+      // Text colors - Emerald/Green palette
+      textPrimary: '#064e3b',   // emerald-900
+      textSecondary: '#065f46', // emerald-800
+      textTertiary: '#047857',  // emerald-700
+      textInverse: '#d1fae5'    // emerald-100
     }
   },
   'light-pearl': {
@@ -463,8 +543,13 @@ export const UI_THEMES = {
       border: '#e5e5e5',
       borderLight: '#f0f0f0',
       dropdown: '#ffffff',
-      tooltip: '#262626',
-      skeleton: '#e5e5e5'
+      tooltip: '#ffffff',       // white (light mode tooltip)
+      skeleton: '#e5e5e5',
+      // Text colors - Neutral palette
+      textPrimary: '#171717',   // neutral-900
+      textSecondary: '#404040', // neutral-700
+      textTertiary: '#737373',  // neutral-500
+      textInverse: '#fafafa'    // neutral-50
     }
   },
   'light-rose': {
@@ -489,8 +574,13 @@ export const UI_THEMES = {
       border: '#fbcfe8',
       borderLight: '#fce7f3',
       dropdown: '#fdf2f8',
-      tooltip: '#831843',
-      skeleton: '#fbcfe8'
+      tooltip: '#fdf2f8',       // pink-50 (light mode tooltip)
+      skeleton: '#fbcfe8',
+      // Text colors - Pink palette
+      textPrimary: '#831843',   // pink-800
+      textSecondary: '#9d174d', // pink-700
+      textTertiary: '#be185d',  // pink-600
+      textInverse: '#fce7f3'    // pink-100
     }
   },
   'light-lavender': {
@@ -515,8 +605,13 @@ export const UI_THEMES = {
       border: '#ddd6fe',
       borderLight: '#ede9fe',
       dropdown: '#f5f3ff',
-      tooltip: '#4c1d95',
-      skeleton: '#ddd6fe'
+      tooltip: '#f5f3ff',       // violet-50 (light mode tooltip)
+      skeleton: '#ddd6fe',
+      // Text colors - Violet palette
+      textPrimary: '#4c1d95',   // violet-900
+      textSecondary: '#5b21b6', // violet-800
+      textTertiary: '#6d28d9',  // violet-700
+      textInverse: '#ede9fe'    // violet-100
     }
   },
   'light-sand': {
@@ -541,8 +636,13 @@ export const UI_THEMES = {
       border: '#e8d5b5',
       borderLight: '#f0e0c8',
       dropdown: '#fefaf4',
-      tooltip: '#78350f',
-      skeleton: '#fde6c4'
+      tooltip: '#fefaf4',       // sand (light mode tooltip)
+      skeleton: '#fde6c4',
+      // Text colors - Orange/Amber palette
+      textPrimary: '#7c2d12',   // orange-900
+      textSecondary: '#9a3412', // orange-800
+      textTertiary: '#c2410c',  // orange-700
+      textInverse: '#fef3e2'    // orange-100
     }
   },
   'light-arctic': {
@@ -567,8 +667,13 @@ export const UI_THEMES = {
       border: '#a5d8f8',
       borderLight: '#c8e8fc',
       dropdown: '#f8fbff',
-      tooltip: '#0c4a6e',
-      skeleton: '#bae6fd'
+      tooltip: '#f8fbff',       // arctic white (light mode tooltip)
+      skeleton: '#bae6fd',
+      // Text colors - Sky palette
+      textPrimary: '#0c4a6e',   // sky-900
+      textSecondary: '#075985', // sky-800
+      textTertiary: '#0369a1',  // sky-700
+      textInverse: '#e0f2fe'    // sky-100
     }
   },
   'light-paper': {
@@ -593,8 +698,13 @@ export const UI_THEMES = {
       border: '#d6d3d1',
       borderLight: '#e7e5e4',
       dropdown: '#fefefe',
-      tooltip: '#1c1917',
-      skeleton: '#e7e5e4'
+      tooltip: '#fefefe',       // paper white (light mode tooltip)
+      skeleton: '#e7e5e4',
+      // Text colors - Stone palette
+      textPrimary: '#1c1917',   // stone-900
+      textSecondary: '#44403c', // stone-700
+      textTertiary: '#78716c',  // stone-500
+      textInverse: '#fafaf9'    // stone-50
     }
   }
 }
@@ -845,18 +955,40 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
       }
     })
 
-    // Set text colors based on mode (light = dark text, dark = light text)
-    if (mode === 'dark') {
-      root.style.setProperty('--color-text', '243 244 246') // gray-100
-      root.style.setProperty('--color-text-secondary', '209 213 219') // gray-300
-      root.style.setProperty('--color-text-tertiary', '156 163 175') // gray-400
-      root.style.setProperty('--color-text-inverse', '17 24 39') // gray-900
-    } else {
-      root.style.setProperty('--color-text', '17 24 39') // gray-900
-      root.style.setProperty('--color-text-secondary', '55 65 81') // gray-700
-      root.style.setProperty('--color-text-tertiary', '107 114 128') // gray-500
-      root.style.setProperty('--color-text-inverse', '255 255 255') // white
+    // Text color defaults for themes that don't define them (user-created themes)
+    const defaultDarkText = {
+      textPrimary: '#f3f4f6',   // gray-100
+      textSecondary: '#d1d5db', // gray-300
+      textTertiary: '#9ca3af',  // gray-400
+      textInverse: '#111827'    // gray-900
     }
+    const defaultLightText = {
+      textPrimary: '#111827',   // gray-900
+      textSecondary: '#374151', // gray-700
+      textTertiary: '#6b7280',  // gray-500
+      textInverse: '#f3f4f6'    // gray-100
+    }
+    const defaults = mode === 'dark' ? defaultDarkText : defaultLightText
+
+    // Use theme-defined text colors, fallback to defaults for user-created themes
+    const textColors = {
+      textPrimary: colors.textPrimary || defaults.textPrimary,
+      textSecondary: colors.textSecondary || defaults.textSecondary,
+      textTertiary: colors.textTertiary || defaults.textTertiary,
+      textInverse: colors.textInverse || defaults.textInverse
+    }
+
+    // Set text colors in RGB format (for Tailwind CSS classes)
+    root.style.setProperty('--color-text', hexToRgb(textColors.textPrimary))
+    root.style.setProperty('--color-text-secondary', hexToRgb(textColors.textSecondary))
+    root.style.setProperty('--color-text-tertiary', hexToRgb(textColors.textTertiary))
+    root.style.setProperty('--color-text-inverse', hexToRgb(textColors.textInverse))
+
+    // Also set text colors in HEX format (for ECharts and other JS-based components)
+    root.style.setProperty('--ui-text-primary', textColors.textPrimary)
+    root.style.setProperty('--ui-text-secondary', textColors.textSecondary)
+    root.style.setProperty('--ui-text-tertiary', textColors.textTertiary)
+    root.style.setProperty('--ui-text-inverse', textColors.textInverse)
 
     // Apply font families
     root.style.setProperty('--font-sans', fontSansValue.value)

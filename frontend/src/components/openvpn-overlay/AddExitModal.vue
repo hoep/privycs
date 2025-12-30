@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -32,7 +32,7 @@
                   </DialogTitle>
                   <button
                     @click="$emit('close')"
-                    class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
+                    class="text-text-tertiary hover:text-text-secondary"
                   >
                     <XMarkIcon class="h-6 w-6" />
                   </button>
@@ -48,7 +48,7 @@
                       v-model="form.exit_name"
                       type="text"
                       required
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                       placeholder="e.g., US-East, Germany-Frankfurt"
                     />
                   </div>
@@ -63,7 +63,7 @@
                         v-model="form.remote_host"
                         type="text"
                         required
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                         placeholder="vpn.example.com"
                       />
                     </div>
@@ -71,14 +71,13 @@
                       <label class="block text-sm font-medium text-text">
                         Remote Port
                       </label>
-                      <input
-                        v-model.number="form.remote_port"
-                        type="number"
-                        required
-                        min="1"
-                        max="65535"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                      <NumberInput
+                        v-model="form.remote_port"
+                        :min="1"
+                        :max="65535"
                         placeholder="1194"
+                        size="md"
+                        input-class="mt-1"
                       />
                     </div>
                   </div>
@@ -90,7 +89,7 @@
                     </label>
                     <select
                       v-model="form.protocol"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                     >
                       <option value="udp">UDP</option>
                       <option value="tcp">TCP</option>
@@ -108,7 +107,7 @@
                         type="text"
                         required
                         maxlength="2"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm uppercase"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm uppercase"
                         placeholder="US"
                       />
                     </div>
@@ -119,7 +118,7 @@
                       <input
                         v-model="form.city"
                         type="text"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                         placeholder="New York"
                       />
                     </div>
@@ -130,7 +129,7 @@
                       <input
                         v-model="form.region"
                         type="text"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm"
+                        class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
                         placeholder="NY"
                       />
                     </div>
@@ -144,7 +143,7 @@
                     <textarea
                       v-model="form.extra_config"
                       rows="3"
-                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white sm:text-sm font-mono text-xs"
+                      class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm font-mono text-xs"
                       placeholder="Additional OpenVPN directives, one per line"
                     ></textarea>
                   </div>
@@ -203,6 +202,7 @@ import {
   TransitionRoot
 } from '@headlessui/vue'
 import { XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 
 const props = defineProps({

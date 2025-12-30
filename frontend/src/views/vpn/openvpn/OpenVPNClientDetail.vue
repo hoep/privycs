@@ -9,7 +9,7 @@
               to="/vpn/openvpn/clients"
               class="p-2 hover:bg-surface-tertiary rounded-lg transition-colors"
             >
-              <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+              <svg class="h-5 w-5 text-text-tertiary" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
               </svg>
             </router-link>
@@ -34,9 +34,9 @@
               </div>
               Connected
             </span>
-            <span v-else-if="client" class="inline-flex items-center gap-x-1.5 rounded-md bg-surface-secondary px-2.5 py-1 text-xs font-medium text-text ring-1 ring-inset ring-gray-600/20">
-              <div class="flex-none rounded-full bg-gray-500/20 p-1">
-                <div class="h-1.5 w-1.5 rounded-full bg-gray-500"></div>
+            <span v-else-if="client" class="inline-flex items-center gap-x-1.5 rounded-md bg-surface-secondary px-2.5 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border">
+              <div class="flex-none rounded-full bg-text-tertiary/20 p-1">
+                <div class="h-1.5 w-1.5 rounded-full bg-text-tertiary"></div>
               </div>
               Offline
             </span>
@@ -305,12 +305,12 @@
     </div>
 
     <!-- QR Code Modal -->
-    <div v-if="showQRCode" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
+    <div v-if="showQRCode" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div class="bg-surface rounded-lg max-w-lg w-full mx-4">
         <div class="px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <h3 class="text-lg font-medium text-text">Client Configuration QR Code</h3>
-            <button @click="closeQRCode" class="text-gray-400 hover:text-gray-500">
+            <button @click="closeQRCode" class="text-text-tertiary hover:text-text-secondary">
               <XMarkIcon class="h-6 w-6" />
             </button>
           </div>
@@ -380,7 +380,12 @@ import {
   revokeOpenVPNClientCert
 } from '@/services/openvpnApi'
 import { formatBytes } from '@/types/openvpn'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
 import QRCode from 'qrcode'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 const route = useRoute()
 const clientId = route.params.id
@@ -430,7 +435,14 @@ const downloadConfig = async () => {
 }
 
 const disconnectClient = async () => {
-  if (!confirm('Are you sure you want to disconnect this client?')) return
+  const confirmed = await showConfirm({
+    title: 'Disconnect Client',
+    message: 'Are you sure you want to disconnect this client?',
+    confirmText: 'Disconnect',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     loading.value = true
@@ -438,13 +450,21 @@ const disconnectClient = async () => {
     await loadClient()
   } catch (error) {
     console.error('Failed to disconnect client:', error)
+    showToast('Failed to disconnect client', 'error')
   } finally {
     loading.value = false
   }
 }
 
 const regenerateCert = async () => {
-  if (!confirm('Are you sure you want to regenerate the certificate? This will invalidate the old certificate.')) return
+  const confirmed = await showConfirm({
+    title: 'Regenerate Certificate',
+    message: 'Are you sure you want to regenerate the certificate? This will invalidate the old certificate.',
+    confirmText: 'Regenerate',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     loading.value = true
@@ -452,13 +472,21 @@ const regenerateCert = async () => {
     await loadClient()
   } catch (error) {
     console.error('Failed to regenerate certificate:', error)
+    showToast('Failed to regenerate certificate', 'error')
   } finally {
     loading.value = false
   }
 }
 
 const revokeCert = async () => {
-  if (!confirm('Are you sure you want to revoke this certificate? This action cannot be undone.')) return
+  const confirmed = await showConfirm({
+    title: 'Revoke Certificate',
+    message: 'Are you sure you want to revoke this certificate? This action cannot be undone.',
+    confirmText: 'Revoke',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     loading.value = true
@@ -466,6 +494,7 @@ const revokeCert = async () => {
     await loadClient()
   } catch (error) {
     console.error('Failed to revoke certificate:', error)
+    showToast('Failed to revoke certificate', 'error')
   } finally {
     loading.value = false
   }

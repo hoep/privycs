@@ -46,17 +46,14 @@
         />
         <span class="text-text-secondary">Auto-refresh</span>
       </label>
-      <select
+      <ThemedSelect
         v-if="autoRefreshEnabled"
         v-model="autoRefreshInterval"
+        :options="autoRefreshIntervalOptions"
         @change="updateAutoRefresh"
-        class="text-sm rounded-md border-border bg-surface text-text"
-      >
-        <option :value="10">10s</option>
-        <option :value="30">30s</option>
-        <option :value="60">1m</option>
-        <option :value="300">5m</option>
-      </select>
+        size="sm"
+        class="w-20"
+      />
     </div>
 
     <div v-if="metadata" class="ml-auto flex items-center gap-4 text-xs text-text-secondary">
@@ -80,6 +77,14 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
 import AdaptiveTableBadge from '../../ui/AdaptiveTableBadge.vue'
+import ThemedSelect from '../../ui/ThemedSelect.vue'
+
+const autoRefreshIntervalOptions = [
+  { value: 10, label: '10s' },
+  { value: 30, label: '30s' },
+  { value: 60, label: '1m' },
+  { value: 300, label: '5m' }
+]
 
 const props = defineProps({
   modelValue: {

@@ -14,7 +14,7 @@
                 {{ localSelectedAgent === 'all' ? 'All Agents' : (agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent) }}
               </span>
               <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
               </span>
             </ListboxButton>
             <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">

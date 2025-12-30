@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-900/75 dark:bg-black/80 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -138,7 +138,7 @@
                                 :show-tooltip="false"
                               />
                               <div v-else class="h-4 w-4 rounded bg-surface-tertiary flex items-center justify-center flex-shrink-0">
-                                <GlobeAltIcon class="h-3 w-3 text-gray-500" />
+                                <GlobeAltIcon class="h-3 w-3 text-text-tertiary" />
                               </div>
 
                               <!-- Location -->
@@ -172,7 +172,7 @@
 
                   <!-- No Exit Points Available -->
                   <div v-if="!loadingExitPoints && availableExitPoints.length === 0" class="text-center py-8">
-                    <ExclamationTriangleIcon class="mx-auto h-12 w-12 text-gray-400" />
+                    <ExclamationTriangleIcon class="mx-auto h-12 w-12 text-text-tertiary" />
                     <p class="mt-2 text-sm text-text-secondary">No exit points available</p>
                   </div>
                 </div>

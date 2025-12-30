@@ -103,7 +103,7 @@ const statusConfigs = {
   },
   inactive: {
     label: 'Inactive',
-    bgColor: 'bg-gray-500',
+    bgColor: 'bg-text-tertiary',
     textColor: 'text-text-secondary'
   },
   starting: {
@@ -128,7 +128,7 @@ const statusConfigs = {
   },
   disconnected: {
     label: 'Disconnected',
-    bgColor: 'bg-gray-500',
+    bgColor: 'bg-text-tertiary',
     textColor: 'text-text-secondary'
   },
   connecting: {

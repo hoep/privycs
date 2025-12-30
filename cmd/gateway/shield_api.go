@@ -65,13 +65,15 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			UNION ALL
 
 			-- OpenVPN Overlay Clients
+			-- Use real_address (external IP) for geolocation, not virtual_address (VPN IP)
 			SELECT
 				c.id as id,
 				c.id as peer_id,
 				c.client_name as peer_name,
 				''::text as peer_public_key,
 				'openvpn'::text as client_protocol,
-				COALESCE(host(c.virtual_address)::text, c.real_address::text, ''::text) as client_ip,
+				-- Extract IP from real_address (format: "IP/CIDR" e.g., "192.0.2.46/32")
+				COALESCE(split_part(c.real_address, '/', 1), host(c.virtual_address)::text, ''::text) as client_ip,
 				''::text as client_country_code,
 				''::text as client_country_name,
 				''::text as client_city,
@@ -199,6 +201,24 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	}
 
 	logger.Info("Processed %d rows, successfully scanned %d shields", rowCount, len(shields))
+
+	// Enrich OpenVPN clients with geolocation data
+	// OpenVPN clients don't have geo data stored, so we look it up from their real IP
+	if g.unifiedRoutingEngine != nil {
+		for i := range shields {
+			if shields[i].ClientProtocol == "openvpn" && shields[i].ClientCountryCode == "" && shields[i].ClientIP != "" {
+				geoInfo := g.unifiedRoutingEngine.geoIP.Lookup(shields[i].ClientIP)
+				if geoInfo != nil {
+					shields[i].ClientCountryCode = geoInfo.CountryCode
+					shields[i].ClientCountry = geoInfo.Country
+					shields[i].ClientCity = geoInfo.City
+					shields[i].ClientLatitude = geoInfo.Latitude
+					shields[i].ClientLongitude = geoInfo.Longitude
+					logger.Debug("Enriched OpenVPN client %s with geo: %s, %s", shields[i].PeerName, geoInfo.City, geoInfo.CountryCode)
+				}
+			}
+		}
+	}
 
 	// Calculate statistics
 	stats := g.calculateShieldStats(shields)

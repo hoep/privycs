@@ -43,14 +43,14 @@
                       :class="[
                         selectedTier === tier.value
                           ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
-                          : 'border-border hover:border-gray-300 dark:hover:border-gray-600'
+                          : 'border-border hover:border-text-tertiary'
                       ]"
                     >
                       <input
                         type="radio"
                         :value="tier.value"
                         v-model="selectedTier"
-                        class="mt-0.5 h-4 w-4 text-info-600 focus:ring-info-500 border-gray-300"
+                        class="mt-0.5 h-4 w-4 text-info-600 focus:ring-info-500 border-border"
                       />
                       <div class="ml-3 flex-1">
                         <div class="text-sm font-medium text-text">
@@ -71,7 +71,7 @@
                       id="dry-run"
                       v-model="dryRun"
                       type="checkbox"
-                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-gray-300 rounded"
+                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-border rounded"
                     />
                   </div>
                   <div class="ml-3">

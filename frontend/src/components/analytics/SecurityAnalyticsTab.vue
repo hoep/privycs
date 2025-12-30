@@ -14,7 +14,7 @@
                 {{ agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent }}
               </span>
               <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
               </span>
             </ListboxButton>
             <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
@@ -252,7 +252,7 @@ use([
 ])
 
 // Use chart theme composable for consistent theming
-const { currentTheme, themeColors, isDarkMode } = useChartTheme()
+const { currentTheme, themeColors, isDarkMode, tooltipColors } = useChartTheme()
 
 const props = defineProps({
   agents: {
@@ -605,10 +605,10 @@ const alertsChartOption = computed(() => {
   return {
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.95)',
-      borderColor: '#374151',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       textStyle: {
-        color: '#f3f4f6'
+        color: tooltipColors.value.textColor
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
@@ -634,7 +634,7 @@ const alertsChartOption = computed(() => {
     xAxis: {
       type: 'time',
       axisLabel: {
-        color: '#9ca3af',
+        color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
           return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -645,10 +645,10 @@ const alertsChartOption = computed(() => {
       type: 'value',
       name: 'Alerts',
       nameTextStyle: {
-        color: '#9ca3af'
+        color: tooltipColors.value.axisLabelColor
       },
       axisLabel: {
-        color: '#9ca3af',
+        color: tooltipColors.value.axisLabelColor,
         formatter: formatYAxis
       }
     },
@@ -676,10 +676,10 @@ const eventsChartOption = computed(() => {
   return {
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.95)',
-      borderColor: '#374151',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       textStyle: {
-        color: '#f3f4f6'
+        color: tooltipColors.value.textColor
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
@@ -711,7 +711,7 @@ const eventsChartOption = computed(() => {
     xAxis: {
       type: 'time',
       axisLabel: {
-        color: '#9ca3af',
+        color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
           return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -722,10 +722,10 @@ const eventsChartOption = computed(() => {
       type: 'value',
       name: 'Events',
       nameTextStyle: {
-        color: '#9ca3af'
+        color: tooltipColors.value.axisLabelColor
       },
       axisLabel: {
-        color: '#9ca3af',
+        color: tooltipColors.value.axisLabelColor,
         formatter: formatYAxis
       }
     },
@@ -781,10 +781,10 @@ const resourceChartOption = computed(() => {
   return {
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.95)',
-      borderColor: '#374151',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       textStyle: {
-        color: '#f3f4f6'
+        color: tooltipColors.value.textColor
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
@@ -823,7 +823,7 @@ const resourceChartOption = computed(() => {
     xAxis: {
       type: 'time',
       axisLabel: {
-        color: '#9ca3af',
+        color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
           return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -836,10 +836,10 @@ const resourceChartOption = computed(() => {
         name: 'CPU (%)',
         max: 100,
         nameTextStyle: {
-          color: '#9ca3af'
+          color: tooltipColors.value.axisLabelColor
         },
         axisLabel: {
-          color: '#9ca3af'
+          color: tooltipColors.value.axisLabelColor
         },
         splitLine: {
           show: true
@@ -849,10 +849,10 @@ const resourceChartOption = computed(() => {
         type: 'value',
         name: 'Memory (MB)',
         nameTextStyle: {
-          color: '#9ca3af'
+          color: tooltipColors.value.axisLabelColor
         },
         axisLabel: {
-          color: '#9ca3af',
+          color: tooltipColors.value.axisLabelColor,
           formatter: formatYAxis
         },
         splitLine: {
@@ -923,10 +923,10 @@ const threatsChartOption = computed(() => {
   return {
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.95)',
-      borderColor: '#374151',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       textStyle: {
-        color: '#f3f4f6'
+        color: tooltipColors.value.textColor
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
@@ -958,7 +958,7 @@ const threatsChartOption = computed(() => {
     xAxis: {
       type: 'time',
       axisLabel: {
-        color: '#9ca3af',
+        color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
           return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -971,10 +971,10 @@ const threatsChartOption = computed(() => {
         name: 'Active Threats',
         position: 'left',
         nameTextStyle: {
-          color: '#9ca3af'
+          color: tooltipColors.value.axisLabelColor
         },
         axisLabel: {
-          color: '#9ca3af',
+          color: tooltipColors.value.axisLabelColor,
           formatter: formatYAxis
         }
       },
@@ -983,10 +983,10 @@ const threatsChartOption = computed(() => {
         name: 'Block Decisions',
         position: 'right',
         nameTextStyle: {
-          color: '#9ca3af'
+          color: tooltipColors.value.axisLabelColor
         },
         axisLabel: {
-          color: '#9ca3af',
+          color: tooltipColors.value.axisLabelColor,
           formatter: formatYAxis
         },
         splitLine: {
@@ -1019,20 +1019,20 @@ const sourceComparisonChartOption = computed(() => {
     return {
       tooltip: {
         trigger: 'axis',
-        backgroundColor: 'rgba(17, 24, 39, 0.95)',
-        borderColor: '#374151',
-        textStyle: { color: '#f3f4f6' }
+        backgroundColor: tooltipColors.value.backgroundColor,
+        borderColor: tooltipColors.value.borderColor,
+        textStyle: { color: tooltipColors.value.textColor }
       },
       xAxis: {
         type: 'category',
         data: [],
-        axisLabel: { color: '#9ca3af' }
+        axisLabel: { color: tooltipColors.value.axisLabelColor }
       },
       yAxis: {
         type: 'value',
         name: 'Bans Created / Released',
-        nameTextStyle: { color: '#9ca3af' },
-        axisLabel: { color: '#9ca3af' }
+        nameTextStyle: { color: tooltipColors.value.axisLabelColor },
+        axisLabel: { color: tooltipColors.value.axisLabelColor }
       },
       series: []
     }
@@ -1098,10 +1098,10 @@ const sourceComparisonChartOption = computed(() => {
   return {
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.95)',
-      borderColor: '#374151',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       textStyle: {
-        color: '#f3f4f6'
+        color: tooltipColors.value.textColor
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
@@ -1143,7 +1143,7 @@ const sourceComparisonChartOption = computed(() => {
     xAxis: {
       type: 'time',
       axisLabel: {
-        color: '#9ca3af',
+        color: tooltipColors.value.axisLabelColor,
         formatter: (value) => {
           const date = new Date(value)
           return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -1154,10 +1154,10 @@ const sourceComparisonChartOption = computed(() => {
       type: 'value',
       name: 'Bans Created / Released',
       nameTextStyle: {
-        color: '#9ca3af'
+        color: tooltipColors.value.axisLabelColor
       },
       axisLabel: {
-        color: '#9ca3af',
+        color: tooltipColors.value.axisLabelColor,
         formatter: function (value) {
           return value >= 0 ? '+' + formatYAxis(value) : formatYAxis(value)
         }

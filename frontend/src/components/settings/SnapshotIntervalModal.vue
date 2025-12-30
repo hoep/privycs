@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -43,38 +43,16 @@
                       <label for="interval-minutes" class="block text-sm font-medium leading-6 text-text">
                         Snapshot Interval (minutes)
                       </label>
-                      <div class="relative mt-2">
-                        <input
-                          type="number"
-                          id="interval-minutes"
-                          v-model.number="intervalMinutes"
-                          min="5"
-                          max="1440"
-                          class="block w-full rounded-md border-0 py-1.5 pr-20 text-text dark:bg-gray-700 ring-1 ring-inset ring-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          :class="{
-                            'ring-red-300 dark:ring-red-500 focus:ring-red-500': validationError
-                          }"
+                      <div class="mt-2">
+                        <NumberInput
+                          v-model="intervalMinutes"
+                          :min="5"
+                          :max="1440"
+                          :step="5"
                           placeholder="Enter minutes (5-1440)"
+                          size="md"
+                          :input-class="validationError ? 'ring-red-300 dark:ring-red-500 focus:ring-red-500' : ''"
                         />
-                        <div class="absolute inset-y-0 right-0 flex items-center">
-                          <div class="flex flex-col border-l border-border">
-                            <button
-                              type="button"
-                              @click="incrementInterval"
-                              class="px-2 py-0.5 hover:bg-surface-tertiary border-b border-border"
-                            >
-                              <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-                            </button>
-                            <button
-                              type="button"
-                              @click="decrementInterval"
-                              class="px-2 py-0.5 hover:bg-surface-tertiary"
-                            >
-                              <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-                            </button>
-                          </div>
-                          <span class="px-3 text-text-secondary sm:text-sm">min</span>
-                        </div>
                       </div>
 
                       <!-- Validation Error -->
@@ -115,7 +93,7 @@
                         id="change-reason"
                         v-model="changeReason"
                         rows="2"
-                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-text dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6"
+                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6"
                         placeholder="e.g., Adjusting for production load patterns"
                       ></textarea>
                     </div>
@@ -152,7 +130,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
-import { ClockIcon, ArrowPathIcon, ChevronUpIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import { ClockIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { updateSnapshotConfig } from '../../services/dataRetentionApi'
 import { useToast } from '../../composables/useToast'
 
@@ -207,20 +186,6 @@ function formatIntervalDescription(minutes) {
     }
   } else {
     return 'Snapshot recorded once per day'
-  }
-}
-
-function incrementInterval() {
-  const newValue = intervalMinutes.value + 5
-  if (newValue <= 1440) {
-    intervalMinutes.value = newValue
-  }
-}
-
-function decrementInterval() {
-  const newValue = intervalMinutes.value - 5
-  if (newValue >= 5) {
-    intervalMinutes.value = newValue
   }
 }
 

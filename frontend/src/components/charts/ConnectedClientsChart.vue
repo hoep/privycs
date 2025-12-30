@@ -60,7 +60,7 @@ import { useChartTheme } from '@/composables/useChartTheme'
 use([CanvasRenderer, BarChart, GridComponent, TooltipComponent])
 
 // Use chart theme for consistent theming
-const { currentTheme, themeColors } = useChartTheme()
+const { currentTheme, themeColors, tooltipColors } = useChartTheme()
 
 // Props
 interface Props {
@@ -202,10 +202,10 @@ const chartOption = computed(() => ({
       }
       return 'No data'
     },
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    borderColor: 'transparent',
+    backgroundColor: tooltipColors.value.backgroundColor,
+    borderColor: tooltipColors.value.borderColor,
     textStyle: {
-      color: '#ffffff',
+      color: tooltipColors.value.textColor,
       fontSize: 12
     }
   }

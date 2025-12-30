@@ -38,7 +38,7 @@
                   :disabled="!config.abuseipdb_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
@@ -64,7 +64,7 @@
             </div>
             <p class="mt-2 text-xs text-text-tertiary">
               Get your free API key at <a href="https://www.abuseipdb.com/account/api" target="_blank" class="text-info-600 hover:underline">abuseipdb.com</a>
-              <span class="text-gray-400 mx-1">|</span>
+              <span class="text-text-tertiary mx-1">|</span>
               <span>1,000 requests/day (free tier)</span>
             </p>
           </div>
@@ -93,7 +93,7 @@
                   :disabled="!config.greynoise_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-secondary-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-secondary-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
@@ -119,7 +119,7 @@
             </div>
             <p class="mt-2 text-xs text-text-tertiary">
               Get your free API key at <a href="https://viz.greynoise.io/account/api-key" target="_blank" class="text-secondary-600 hover:underline">greynoise.io</a>
-              <span class="text-gray-400 mx-1">|</span>
+              <span class="text-text-tertiary mx-1">|</span>
               <span class="text-warning-600">50 requests/day (Community API - very limited!)</span>
             </p>
           </div>
@@ -148,7 +148,7 @@
                   :disabled="!config.otx_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-success-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-success-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
@@ -174,7 +174,7 @@
             </div>
             <p class="mt-2 text-xs text-text-tertiary">
               Get your free API key at <a href="https://otx.alienvault.com/api" target="_blank" class="text-success-600 hover:underline">otx.alienvault.com</a>
-              <span class="text-gray-400 mx-1">|</span>
+              <span class="text-text-tertiary mx-1">|</span>
               <span>Unlimited requests (free)</span>
             </p>
           </div>
@@ -244,7 +244,7 @@
         <button
           @click="testConnection"
           :disabled="isTesting || !hasAnyEnabled"
-          class="inline-flex items-center px-4 py-2.5 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center px-4 py-2.5 bg-surface-tertiary hover:bg-surface-secondary text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-border focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <ArrowPathIcon v-if="isTesting" class="animate-spin -ml-1 mr-2 h-4 w-4" />
           <BeakerIcon v-else class="h-4 w-4 mr-2" />

@@ -39,7 +39,7 @@ const props = defineProps({
 })
 
 // Use chart theme for colors and dark mode
-const { isDarkMode, currentTheme, themeColors } = useChartTheme()
+const { isDarkMode, currentTheme, themeColors, tooltipColors } = useChartTheme()
 
 // Chart instance ref
 const chartRef = ref()
@@ -114,12 +114,12 @@ const chartOption = computed(() => {
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderColor: isDark ? '#475569' : '#e5e7eb',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       borderWidth: 1,
       padding: [6, 10],
       textStyle: {
-        color: isDark ? '#f1f5f9' : '#1f2937',
+        color: tooltipColors.value.textColor,
         fontSize: 11
       },
       appendToBody: true,

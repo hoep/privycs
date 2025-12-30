@@ -154,60 +154,24 @@
             <!-- Cache TTL -->
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-2">Cache TTL (seconds)</label>
-              <div class="relative flex items-center">
-                <input
-                  v-model.number="config.cache_ttl_seconds"
-                  type="number"
-                  min="60"
-                  max="86400"
-                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
-                  <button
-                    type="button"
-                    @click="incrementCacheTTL"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
-                  >
-                    <ChevronUpIcon class="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    @click="decrementCacheTTL"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
-                  >
-                    <ChevronDownIcon class="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="config.cache_ttl_seconds"
+                :min="60"
+                :max="86400"
+                :step="60"
+                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500"
+              />
             </div>
             <!-- Max Cache Size -->
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-2">Max Cache Size</label>
-              <div class="relative flex items-center">
-                <input
-                  v-model.number="config.cache_max_size"
-                  type="number"
-                  min="1000"
-                  max="100000"
-                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
-                  <button
-                    type="button"
-                    @click="incrementCacheSize"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
-                  >
-                    <ChevronUpIcon class="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    @click="decrementCacheSize"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
-                  >
-                    <ChevronDownIcon class="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="config.cache_max_size"
+                :min="1000"
+                :max="100000"
+                :step="1000"
+                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500"
+              />
             </div>
           </div>
         </div>
@@ -268,89 +232,32 @@
             <!-- CoreDNS Port -->
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-2">CoreDNS Port</label>
-              <div class="relative flex items-center">
-                <input
-                  v-model.number="config.coredns_port"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
-                  <button
-                    type="button"
-                    @click="incrementPort('coredns_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
-                  >
-                    <ChevronUpIcon class="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    @click="decrementPort('coredns_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
-                  >
-                    <ChevronDownIcon class="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="config.coredns_port"
+                :min="1"
+                :max="65535"
+                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+              />
             </div>
             <!-- Prometheus Port -->
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-2">Prometheus Port</label>
-              <div class="relative flex items-center">
-                <input
-                  v-model.number="config.prometheus_port"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
-                  <button
-                    type="button"
-                    @click="incrementPort('prometheus_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
-                  >
-                    <ChevronUpIcon class="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    @click="decrementPort('prometheus_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
-                  >
-                    <ChevronDownIcon class="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="config.prometheus_port"
+                :min="1"
+                :max="65535"
+                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+              />
             </div>
             <!-- Health Port -->
             <div>
               <label class="block text-sm font-medium text-text-secondary mb-2">Health Port</label>
-              <div class="relative flex items-center">
-                <input
-                  v-model.number="config.health_port"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  class="w-full rounded-lg border border-border pl-4 pr-10 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 inset-y-1 flex flex-col border-l border-border">
-                  <button
-                    type="button"
-                    @click="incrementPort('health_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-tr-md transition-colors"
-                  >
-                    <ChevronUpIcon class="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    @click="decrementPort('health_port')"
-                    class="flex-1 px-2 flex items-center justify-center text-text-tertiary hover:text-text-secondary hover:bg-surface-hover rounded-br-md transition-colors"
-                  >
-                    <ChevronDownIcon class="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="config.health_port"
+                :min="1"
+                :max="65535"
+                input-class="rounded-lg border border-border pl-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+              />
             </div>
           </div>
           <!-- Bind Mode Dropdown -->
@@ -431,10 +338,9 @@ import {
   PlusIcon,
   TrashIcon,
   CheckIcon,
-  ChevronUpIcon,
-  ChevronDownIcon,
   ChevronUpDownIcon
 } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const route = useRoute()
 
@@ -585,44 +491,6 @@ const selectedBindModeDescription = computed(() => {
   const option = bindModeOptions.find(o => o.value === config.value.bind_mode)
   return option ? option.description : ''
 })
-
-// Port increment/decrement helpers
-function incrementPort(field: 'coredns_port' | 'prometheus_port' | 'health_port') {
-  if (config.value[field] < 65535) {
-    config.value[field]++
-  }
-}
-
-function decrementPort(field: 'coredns_port' | 'prometheus_port' | 'health_port') {
-  if (config.value[field] > 1) {
-    config.value[field]--
-  }
-}
-
-// Cache increment/decrement helpers
-function incrementCacheTTL() {
-  if (config.value.cache_ttl_seconds < 86400) {
-    config.value.cache_ttl_seconds += 60
-  }
-}
-
-function decrementCacheTTL() {
-  if (config.value.cache_ttl_seconds > 60) {
-    config.value.cache_ttl_seconds -= 60
-  }
-}
-
-function incrementCacheSize() {
-  if (config.value.cache_max_size < 100000) {
-    config.value.cache_max_size += 1000
-  }
-}
-
-function decrementCacheSize() {
-  if (config.value.cache_max_size > 1000) {
-    config.value.cache_max_size -= 1000
-  }
-}
 
 onMounted(() => {
   loadConfig()

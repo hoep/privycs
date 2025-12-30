@@ -8,7 +8,7 @@ import * as echarts from 'echarts'
 import { useChartTheme } from '@/composables/useChartTheme'
 
 // Use chart theme for dynamic semantic colors
-const { semanticColors } = useChartTheme()
+const { semanticColors, tooltipColors } = useChartTheme()
 
 // Props
 const props = defineProps({
@@ -163,13 +163,13 @@ const chartOption = computed(() => ({
         clip: false,
         itemStyle: {
           borderWidth: 1,
-          borderColor: props.isDark ? '#374151' : '#D1D5DB'
+          borderColor: tooltipColors.value.axisLineColor
         }
       },
       axisLine: {
         lineStyle: {
           width: 35,
-          color: [[1, props.isDark ? '#1F2937' : '#F3F4F6']]
+          color: [[1, tooltipColors.value.splitLineColor]]
         }
       },
       splitLine: {
@@ -185,7 +185,7 @@ const chartOption = computed(() => ({
       title: {
         fontSize: 10,
         fontWeight: 500,
-        color: props.isDark ? '#9CA3AF' : '#6B7280'
+        color: tooltipColors.value.axisLabelColor
       },
       detail: {
         width: 36,

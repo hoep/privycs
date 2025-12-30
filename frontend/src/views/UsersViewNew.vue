@@ -157,7 +157,7 @@
         <Menu as="div" class="relative inline-block">
           <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20">
             {{ roleFilter ? roleFilter.charAt(0).toUpperCase() + roleFilter.slice(1) : 'All Roles' }}
-            <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
             <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
@@ -268,7 +268,7 @@
                         :class="user.id === currentUserId ? 'opacity-50 cursor-not-allowed' : ''"
                       >
                         {{ user.role.charAt(0).toUpperCase() + user.role.slice(1) }}
-                        <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+                        <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                         <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border" v-if="user.id !== currentUserId">
@@ -804,7 +804,7 @@
                   'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:col-start-2',
                   passwordValidation.isValid && passwordsMatch
                     ? 'bg-primary-600 text-white hover:bg-primary-500 focus-visible:outline-primary-600'
-                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                    : 'bg-surface-tertiary text-text-tertiary cursor-not-allowed'
                 ]"
               >
                 Create User
@@ -828,6 +828,8 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { useAuthStore } from '@/stores/auth'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import {
@@ -885,6 +887,8 @@ interface UserStats {
 }
 
 const authStore = useAuthStore()
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 const currentUserId = computed(() => authStore.user?.id)
 
 const users = ref<User[]>([])
@@ -1020,7 +1024,7 @@ const updateUserRole = async (userId: string, newRole: string) => {
     await fetchUsers()
     await fetchStats()
   } catch (error) {
-    alert('Network error: Failed to update user role')
+    showToast('Network error: Failed to update user role', 'error')
   }
 }
 
@@ -1040,9 +1044,14 @@ const toggleUserActive = async (userId: string) => {
 
 // Delete user
 const deleteUser = async (userId: string) => {
-  if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
-    return
-  }
+  const confirmed = await showConfirm({
+    title: 'Delete User',
+    message: 'Are you sure you want to delete this user? This action cannot be undone.',
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     const data = await apiRequest(`/api/v1/users/${userId}`, {
@@ -1053,6 +1062,7 @@ const deleteUser = async (userId: string) => {
     await fetchStats()
   } catch (error) {
     console.error('Failed to delete user:', error)
+    showToast('Failed to delete user', 'error')
   }
 }
 
@@ -1094,12 +1104,12 @@ const saveAddUser = async () => {
   try {
     // Validate passwords match and meet requirements
     if (!passwordsMatch.value) {
-      alert('Passwords do not match')
+      showToast('Passwords do not match', 'error')
       return
     }
 
     if (!passwordValidation.value.isValid) {
-      alert('Password does not meet requirements')
+      showToast('Password does not meet requirements', 'error')
       return
     }
 
@@ -1130,14 +1140,14 @@ const saveAddUser = async () => {
     await fetchStats() // Refresh stats to show new user count
   } catch (error) {
     console.error('Failed to create user:', error)
-    alert('Failed to create user: Network error')
+    showToast('Failed to create user: Network error', 'error')
   }
 }
 
 // Reset password (placeholder)
 const resetPassword = (userId: string) => {
   // TODO: Implement reset password functionality
-  alert('Password reset functionality is not yet implemented')
+  showToast('Password reset functionality is not yet implemented', 'warning')
 }
 
 // Helper functions

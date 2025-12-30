@@ -24,7 +24,7 @@
 
       <!-- Loading Spinner -->
       <span v-if="isLoading" class="inline-flex items-center">
-        <svg class="animate-spin h-3 w-3 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <svg class="animate-spin h-3 w-3 text-text-tertiary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
         </svg>
@@ -33,7 +33,7 @@
       <!-- Chevron indicator -->
       <ChevronDownIcon
         :class="[
-          'h-3 w-3 text-gray-400 transition-transform',
+          'h-3 w-3 text-text-tertiary transition-transform',
           open ? 'rotate-180' : ''
         ]"
       />
@@ -124,7 +124,7 @@
                 <div class="text-xs text-text-secondary">Abuse Score</div>
               </div>
               <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
-                <div class="text-lg font-bold text-gray-400">-</div>
+                <div class="text-lg font-bold text-text-tertiary">-</div>
                 <div class="text-xs text-text-secondary">Abuse Score</div>
               </div>
 
@@ -136,7 +136,7 @@
                 <div class="text-xs text-text-secondary">Reports</div>
               </div>
               <div v-else-if="threatData.abuseipdb_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
-                <div class="text-lg font-bold text-gray-400">-</div>
+                <div class="text-lg font-bold text-text-tertiary">-</div>
                 <div class="text-xs text-text-secondary">Reports</div>
               </div>
 
@@ -151,7 +151,7 @@
                 <div class="text-xs text-text-secondary">Threat Feeds</div>
               </div>
               <div v-else-if="threatData.otx_queried" class="text-center p-2 rounded-lg bg-surface-tertiary">
-                <div class="text-lg font-bold text-gray-400">-</div>
+                <div class="text-lg font-bold text-text-tertiary">-</div>
                 <div class="text-xs text-text-secondary">Threat Feeds</div>
               </div>
             </div>
@@ -167,7 +167,7 @@
               <div v-if="threatData.abuseipdb_queried" class="border border-border rounded-lg overflow-hidden">
                 <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
-                    <div class="w-2 h-2 rounded-full" :class="threatData.abuseipdb ? 'bg-success-500' : 'bg-gray-400'"></div>
+                    <div class="w-2 h-2 rounded-full" :class="threatData.abuseipdb ? 'bg-success-500' : 'bg-text-tertiary'"></div>
                     <span class="text-xs font-semibold text-text">AbuseIPDB</span>
                   </div>
                   <span v-if="threatData.abuseipdb" :class="[
@@ -204,7 +204,7 @@
               <div v-if="threatData.greynoise_queried" class="border border-border rounded-lg overflow-hidden">
                 <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
-                    <div class="w-2 h-2 rounded-full" :class="threatData.greynoise ? 'bg-success-500' : 'bg-gray-400'"></div>
+                    <div class="w-2 h-2 rounded-full" :class="threatData.greynoise ? 'bg-success-500' : 'bg-text-tertiary'"></div>
                     <span class="text-xs font-semibold text-text">GreyNoise</span>
                   </div>
                   <span v-if="threatData.greynoise" :class="[
@@ -223,7 +223,7 @@
                   </div>
                   <div class="flex justify-between">
                     <span class="text-text-secondary">Known Good (RIOT)</span>
-                    <span class="font-medium" :class="threatData.greynoise.riot ? 'text-success-600' : 'text-gray-600'">
+                    <span class="font-medium" :class="threatData.greynoise.riot ? 'text-success-600' : 'text-text-secondary'">
                       {{ threatData.greynoise.riot ? 'Yes' : 'No' }}
                     </span>
                   </div>
@@ -245,7 +245,7 @@
               <div v-if="threatData.otx_queried" class="border border-border rounded-lg overflow-hidden">
                 <div class="flex items-center justify-between px-3 py-2 bg-surface-tertiary">
                   <div class="flex items-center space-x-2">
-                    <div class="w-2 h-2 rounded-full" :class="threatData.otx ? 'bg-success-500' : 'bg-gray-400'"></div>
+                    <div class="w-2 h-2 rounded-full" :class="threatData.otx ? 'bg-success-500' : 'bg-text-tertiary'"></div>
                     <span class="text-xs font-semibold text-text">OTX AlienVault</span>
                   </div>
                   <span v-if="threatData.otx" :class="[
@@ -484,7 +484,7 @@ const getGreyNoiseClassificationClass = (classification: string) => {
     case 'benign':
       return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
     default:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
+      return 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary'
   }
 }
 

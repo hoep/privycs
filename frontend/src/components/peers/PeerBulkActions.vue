@@ -54,7 +54,7 @@
                 :disabled="processing"
               >
                 More Actions
-                <ChevronDownIcon class="h-4 w-4 text-gray-400" />
+                <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
               </MenuButton>
               <Transition
                 enter-active-class="transition ease-out duration-100"
@@ -123,7 +123,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-gray-900 dark:bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -229,7 +229,7 @@
               <div class="ml-4 flex-shrink-0 flex">
                 <button
                   @click="showResults = false"
-                  class="rounded-md inline-flex text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none"
+                  class="rounded-md inline-flex text-text-tertiary hover:text-text focus:outline-none"
                 >
                   <XMarkIcon class="h-5 w-5" />
                 </button>
@@ -257,6 +257,9 @@ import {
 } from '@heroicons/vue/24/outline'
 import axios from 'axios'
 import { buildApiUrl } from '@/config/api'
+import { useToast } from '@/composables/useToast'
+
+const { showToast } = useToast()
 
 const props = defineProps({
   selectedPeers: {
@@ -345,7 +348,7 @@ const executeBulkDelete = async () => {
 
   } catch (error) {
     console.error('Bulk delete failed:', error)
-    alert(`Bulk delete failed: ${error.response?.data?.message || error.message}`)
+    showToast(`Bulk delete failed: ${error.response?.data?.message || error.message}`, 'error')
   } finally {
     processing.value = false
   }
@@ -353,12 +356,12 @@ const executeBulkDelete = async () => {
 
 const exportSelectedConfigs = () => {
   // TODO: Implement configuration export for selected peers
-  alert('Configuration export feature coming soon!')
+  showToast('Configuration export feature coming soon!', 'warning')
 }
 
 const updateKeepAlive = () => {
   // TODO: Implement bulk keep-alive update
-  alert('Bulk keep-alive update feature coming soon!')
+  showToast('Bulk keep-alive update feature coming soon!', 'warning')
 }
 </script>
 

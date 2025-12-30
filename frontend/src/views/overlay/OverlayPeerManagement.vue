@@ -105,9 +105,9 @@
                     </span>
                     <span
                       v-else
-                      class="inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium text-text-secondary ring-1 ring-inset ring-gray-500/20 dark:ring-gray-400/30"
+                      class="inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border"
                     >
-                      <svg class="h-1.5 w-1.5 fill-gray-400" viewBox="0 0 6 6">
+                      <svg class="h-1.5 w-1.5 fill-text-tertiary" viewBox="0 0 6 6">
                         <circle cx="3" cy="3" r="3" />
                       </svg>
                       Inactive
@@ -115,7 +115,7 @@
                   </td>
                   <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
                     <Menu as="div" class="relative inline-block text-left">
-                      <MenuButton class="flex items-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
+                      <MenuButton class="flex items-center rounded-full text-text-tertiary hover:text-text-secondary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface">
                         <span class="sr-only">Open options</span>
                         <EllipsisVerticalIcon class="h-5 w-5" />
                       </MenuButton>
@@ -161,7 +161,7 @@
                                   'group flex items-center px-4 py-2 text-sm w-full'
                                 ]"
                               >
-                                <InformationCircleIcon class="mr-3 h-5 w-5 text-gray-400" />
+                                <InformationCircleIcon class="mr-3 h-5 w-5 text-text-tertiary" />
                                 View Details
                               </button>
                             </MenuItem>
@@ -226,7 +226,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-gray-900 dark:bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -311,8 +311,10 @@ import {
 } from '@heroicons/vue/24/outline'
 import * as overlayApi from '@/services/overlayApi'
 import { useToast } from '@/composables/useToast'
+import { useDialog } from '@/composables/useDialog'
 
 const { showToast } = useToast()
+const { showConfirm } = useDialog()
 
 const loading = ref(false)
 const peers = ref([])
@@ -371,9 +373,14 @@ const viewPeerDetails = (peer) => {
 }
 
 const deletePeer = async (peer) => {
-  if (!confirm(`Are you sure you want to delete peer #${peer.peer_id}?\n\nThis will also delete the peer from the database.`)) {
-    return
-  }
+  const confirmed = await showConfirm({
+    title: 'Delete Peer',
+    message: `Are you sure you want to delete peer #${peer.peer_id}? This will also delete the peer from the database.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     showToast('Deleting peer...', 'info')

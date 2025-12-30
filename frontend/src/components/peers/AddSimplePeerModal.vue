@@ -279,11 +279,11 @@
                     <label class="block text-sm font-medium text-text">Tunnel Type</label>
                     <div class="mt-1 flex gap-4">
                       <label class="inline-flex items-center">
-                        <input type="radio" v-model="formData.tunnel_type" value="full" class="h-4 w-4 text-primary-600 border-gray-300 focus:ring-primary-500" />
+                        <input type="radio" v-model="formData.tunnel_type" value="full" class="h-4 w-4 text-primary-600 border-border focus:ring-primary-500" />
                         <span class="ml-2 text-sm text-text">Full Tunnel</span>
                       </label>
                       <label class="inline-flex items-center">
-                        <input type="radio" v-model="formData.tunnel_type" value="split" class="h-4 w-4 text-primary-600 border-gray-300 focus:ring-primary-500" />
+                        <input type="radio" v-model="formData.tunnel_type" value="split" class="h-4 w-4 text-primary-600 border-border focus:ring-primary-500" />
                         <span class="ml-2 text-sm text-text">Split Tunnel</span>
                       </label>
                     </div>

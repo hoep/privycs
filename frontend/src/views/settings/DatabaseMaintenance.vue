@@ -268,32 +268,14 @@
               <div>
                 <label class="block text-sm font-medium text-text-secondary mb-2">Run Interval (hours)</label>
                 <div class="flex items-center space-x-2">
-                  <div class="relative flex items-center">
-                    <input
-                      type="number"
-                      v-model.number="scheduledConfig.interval_hours"
-                      @change="updateScheduledConfig"
-                      min="1"
-                      max="168"
-                      class="block w-20 rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    />
-                    <div class="absolute right-1 flex flex-col">
-                      <button
-                        type="button"
-                        @click="scheduledConfig.interval_hours = Math.min(168, scheduledConfig.interval_hours + 1); updateScheduledConfig()"
-                        class="p-0.5 hover:bg-surface-hover rounded transition-colors"
-                      >
-                        <ChevronUpIcon class="h-3 w-3 text-text-tertiary" />
-                      </button>
-                      <button
-                        type="button"
-                        @click="scheduledConfig.interval_hours = Math.max(1, scheduledConfig.interval_hours - 1); updateScheduledConfig()"
-                        class="p-0.5 hover:bg-surface-hover rounded transition-colors"
-                      >
-                        <ChevronDownIcon class="h-3 w-3 text-text-tertiary" />
-                      </button>
-                    </div>
-                  </div>
+                  <NumberInput
+                    v-model="scheduledConfig.interval_hours"
+                    @update:modelValue="updateScheduledConfig"
+                    :min="1"
+                    :max="168"
+                    size="sm"
+                    inputClass="w-20"
+                  />
                   <span class="text-sm text-text-tertiary">hours</span>
                 </div>
               </div>
@@ -306,7 +288,7 @@
                       type="checkbox"
                       v-model="scheduledConfig.vacuum_enabled"
                       @change="updateScheduledConfig"
-                      class="h-4 w-4 rounded border-gray-300 text-info-600 focus:ring-info-500"
+                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-500"
                     />
                     <span class="ml-2 text-sm text-text-secondary">VACUUM ANALYZE</span>
                   </label>
@@ -316,7 +298,7 @@
                       v-model="scheduledConfig.analyze_enabled"
                       @change="updateScheduledConfig"
                       :disabled="scheduledConfig.vacuum_enabled"
-                      class="h-4 w-4 rounded border-gray-300 text-info-600 focus:ring-info-500 disabled:opacity-50"
+                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-500 disabled:opacity-50"
                     />
                     <span class="ml-2 text-sm text-text-secondary">ANALYZE only (if VACUUM disabled)</span>
                   </label>
@@ -325,7 +307,7 @@
                       type="checkbox"
                       v-model="scheduledConfig.reindex_enabled"
                       @change="updateScheduledConfig"
-                      class="h-4 w-4 rounded border-gray-300 text-info-600 focus:ring-info-500"
+                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-500"
                     />
                     <span class="ml-2 text-sm text-text-secondary">REINDEX (concurrent)</span>
                   </label>
@@ -412,23 +394,13 @@
                   </div>
                 </div>
               </div>
-              <div class="relative flex items-center">
-                <input
-                  type="number"
-                  v-model.number="autovacuumConfig.autovacuum_vacuum_threshold"
-                  @change="updateAutovacuumConfig"
-                  min="0"
-                  class="block w-full rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 flex flex-col">
-                  <button type="button" @click="autovacuumConfig.autovacuum_vacuum_threshold += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronUpIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                  <button type="button" @click="autovacuumConfig.autovacuum_vacuum_threshold = Math.max(0, autovacuumConfig.autovacuum_vacuum_threshold - 10); updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronDownIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="autovacuumConfig.autovacuum_vacuum_threshold"
+                @update:modelValue="updateAutovacuumConfig"
+                :min="0"
+                :step="10"
+                size="sm"
+              />
               <p class="mt-1 text-xs text-text-tertiary">Default: 50 tuples</p>
             </div>
 
@@ -444,23 +416,13 @@
                   </div>
                 </div>
               </div>
-              <div class="relative flex items-center">
-                <input
-                  type="number"
-                  v-model.number="autovacuumConfig.autovacuum_analyze_threshold"
-                  @change="updateAutovacuumConfig"
-                  min="0"
-                  class="block w-full rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 flex flex-col">
-                  <button type="button" @click="autovacuumConfig.autovacuum_analyze_threshold += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronUpIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                  <button type="button" @click="autovacuumConfig.autovacuum_analyze_threshold = Math.max(0, autovacuumConfig.autovacuum_analyze_threshold - 10); updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronDownIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="autovacuumConfig.autovacuum_analyze_threshold"
+                @update:modelValue="updateAutovacuumConfig"
+                :min="0"
+                :step="10"
+                size="sm"
+              />
               <p class="mt-1 text-xs text-text-tertiary">Default: 50 tuples</p>
             </div>
 
@@ -476,25 +438,14 @@
                   </div>
                 </div>
               </div>
-              <div class="relative flex items-center">
-                <input
-                  type="number"
-                  v-model.number="autovacuumConfig.autovacuum_vacuum_scale_factor"
-                  @change="updateAutovacuumConfig"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  class="block w-full rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 flex flex-col">
-                  <button type="button" @click="autovacuumConfig.autovacuum_vacuum_scale_factor = Math.min(1, +(autovacuumConfig.autovacuum_vacuum_scale_factor + 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronUpIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                  <button type="button" @click="autovacuumConfig.autovacuum_vacuum_scale_factor = Math.max(0, +(autovacuumConfig.autovacuum_vacuum_scale_factor - 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronDownIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="autovacuumConfig.autovacuum_vacuum_scale_factor"
+                @update:modelValue="updateAutovacuumConfig"
+                :min="0"
+                :max="1"
+                :step="0.05"
+                size="sm"
+              />
               <p class="mt-1 text-xs text-text-tertiary">Default: 0.2 (20%)</p>
             </div>
 
@@ -510,25 +461,14 @@
                   </div>
                 </div>
               </div>
-              <div class="relative flex items-center">
-                <input
-                  type="number"
-                  v-model.number="autovacuumConfig.autovacuum_analyze_scale_factor"
-                  @change="updateAutovacuumConfig"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  class="block w-full rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 flex flex-col">
-                  <button type="button" @click="autovacuumConfig.autovacuum_analyze_scale_factor = Math.min(1, +(autovacuumConfig.autovacuum_analyze_scale_factor + 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronUpIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                  <button type="button" @click="autovacuumConfig.autovacuum_analyze_scale_factor = Math.max(0, +(autovacuumConfig.autovacuum_analyze_scale_factor - 0.05).toFixed(2)); updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronDownIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="autovacuumConfig.autovacuum_analyze_scale_factor"
+                @update:modelValue="updateAutovacuumConfig"
+                :min="0"
+                :max="1"
+                :step="0.05"
+                size="sm"
+              />
               <p class="mt-1 text-xs text-text-tertiary">Default: 0.1 (10%)</p>
             </div>
 
@@ -544,23 +484,13 @@
                   </div>
                 </div>
               </div>
-              <div class="relative flex items-center">
-                <input
-                  type="number"
-                  v-model.number="autovacuumConfig.autovacuum_naptime"
-                  @change="updateAutovacuumConfig"
-                  min="1"
-                  class="block w-full rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-info-500 focus:ring-info-500 sm:text-sm text-center pr-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div class="absolute right-1 flex flex-col">
-                  <button type="button" @click="autovacuumConfig.autovacuum_naptime += 10; updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronUpIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                  <button type="button" @click="autovacuumConfig.autovacuum_naptime = Math.max(1, autovacuumConfig.autovacuum_naptime - 10); updateAutovacuumConfig()" class="p-0.5 hover:bg-surface-hover rounded transition-colors">
-                    <ChevronDownIcon class="h-3 w-3 text-text-tertiary" />
-                  </button>
-                </div>
-              </div>
+              <NumberInput
+                v-model="autovacuumConfig.autovacuum_naptime"
+                @update:modelValue="updateAutovacuumConfig"
+                :min="1"
+                :step="10"
+                size="sm"
+              />
               <p class="mt-1 text-xs text-text-tertiary">Default: 60 seconds</p>
             </div>
           </div>
@@ -762,6 +692,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 interface TableHealth {
   schema_name: string

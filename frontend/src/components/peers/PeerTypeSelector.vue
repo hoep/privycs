@@ -10,7 +10,7 @@
           <component :is="selectedType.icon" class="h-5 w-5" :class="`text-${selectedType.color}-600 dark:text-${selectedType.color}-400`" />
           <span>{{ selectedType.label }}</span>
         </span>
-        <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+        <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
       </MenuButton>
 
       <transition

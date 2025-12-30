@@ -119,7 +119,7 @@
       <!-- Empty State -->
       <div v-else-if="networkGroups.length === 0" class="bg-surface rounded-xl shadow-sm border border-border">
         <div class="px-4 py-12 text-center">
-          <Square3Stack3DIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <Square3Stack3DIcon class="mx-auto h-12 w-12 text-text-tertiary" />
           <h3 class="mt-2 text-sm font-semibold text-text">No network groups</h3>
           <p class="mt-1 text-sm text-text-secondary">Get started by creating a network group.</p>
           <div class="mt-6">
@@ -143,7 +143,7 @@
                 <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('group_name')" class="group inline-flex">
                     Group Name
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'group_name' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'group_name' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -159,7 +159,7 @@
                 <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('member_count')" class="group inline-flex">
                     Members
-                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'member_count' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'member_count' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -280,7 +280,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -344,10 +344,10 @@
                           <Menu as="div" class="relative inline-block w-full">
                             <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
                               <span class="flex items-center">
-                                <component :is="getIconComponent(newGroup.icon)" class="mr-2 h-5 w-5 text-gray-500" />
+                                <component :is="getIconComponent(newGroup.icon)" class="mr-2 h-5 w-5 text-text-tertiary" />
                                 {{ getIconLabel(newGroup.icon) }}
                               </span>
-                              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+                              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
                             </MenuButton>
                             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                               <MenuItems class="absolute right-0 z-[100] mt-2 w-full origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
@@ -427,7 +427,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -545,6 +545,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
 import {
   Square3Stack3DIcon,
   GlobeAltIcon,
@@ -568,6 +570,9 @@ import {
   UsersIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest, buildApiUrl } from '@/config/api'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 const networkGroups = ref([])
 const allNetworks = ref([])
@@ -713,7 +718,7 @@ const createGroup = async () => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to save network group:', error)
-    alert('Failed to save network group')
+    showToast('Failed to save network group', 'error')
   }
 }
 
@@ -744,7 +749,7 @@ const addNetworkToGroup = async (network) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to add network to group:', error)
-    alert('Failed to add network to group')
+    showToast('Failed to add network to group', 'error')
   }
 }
 
@@ -756,19 +761,27 @@ const removeNetworkFromGroup = async (network) => {
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to remove network from group:', error)
-    alert('Failed to remove network from group')
+    showToast('Failed to remove network from group', 'error')
   }
 }
 
 const deleteGroup = async (group) => {
-  if (!confirm(`Delete network group "${group.group_name}"?`)) return
+  const confirmed = await showConfirm({
+    title: 'Delete Network Group',
+    message: `Are you sure you want to delete network group "${group.group_name}"? This action cannot be undone.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+
   try {
     const url = buildApiUrl(`/api/v1/network-groups/${group.id}`)
     await apiRequest(url, { method: 'DELETE' })
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to delete network group:', error)
-    alert('Failed to delete network group')
+    showToast('Failed to delete network group', 'error')
   }
 }
 

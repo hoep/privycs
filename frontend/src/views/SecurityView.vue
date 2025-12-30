@@ -415,9 +415,9 @@
                   <tbody class="bg-surface divide-y divide-border">
                     <tr v-if="sortedManualBans.length === 0">
                       <td colspan="7" class="px-6 py-12 text-center">
-                        <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
+                        <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-tertiary" />
                         <p class="mt-2 text-sm text-text-secondary">No manual bans</p>
-                        <p class="text-xs text-gray-400">All manual ban decisions will appear here</p>
+                        <p class="text-xs text-text-tertiary">All manual ban decisions will appear here</p>
                       </td>
                     </tr>
                     <tr v-for="decision in paginatedManualBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-surface-hover">
@@ -589,13 +589,13 @@
                   <tbody class="bg-surface divide-y divide-border">
                     <tr v-if="sortedCrowdsecBans.length === 0">
                       <td colspan="7" class="px-6 py-12 text-center">
-                        <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
+                        <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-tertiary" />
                         <p class="mt-2 text-sm font-medium text-text">CrowdSec Automatic Bans</p>
                         <p class="text-xs text-text-secondary mt-2">
                           To view CrowdSec automatic bans, navigate to:<br/>
                           <strong>Servers → [Select Agent] → Security → CrowdSec</strong>
                         </p>
-                        <p class="text-xs text-gray-400 mt-2">
+                        <p class="text-xs text-text-tertiary mt-2">
                           Note: Database currently tracks only manual bans. View agent-specific page for CrowdSec decisions.
                         </p>
                       </td>
@@ -691,7 +691,7 @@
                       'inline-flex items-center px-2.5 py-1.5 text-xs rounded-md font-medium transition-all'
                     ]"
                   >
-                    <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', selectedSeverities.includes(severity) ? getSeverityDotClass(severity) : 'bg-gray-400']"></span>
+                    <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', selectedSeverities.includes(severity) ? getSeverityDotClass(severity) : 'bg-text-tertiary']"></span>
                     {{ severity.charAt(0).toUpperCase() + severity.slice(1) }}
                   </button>
                 </div>
@@ -883,7 +883,7 @@
           <!-- Empty State -->
           <div v-else class="bg-surface shadow-sm rounded-xl border border-border p-12">
             <div class="text-center">
-              <ShieldExclamationIcon class="mx-auto h-16 w-16 text-gray-400" />
+              <ShieldExclamationIcon class="mx-auto h-16 w-16 text-text-tertiary" />
               <h3 class="mt-4 text-lg font-medium text-text">No Alerts Detected</h3>
               <p class="mt-2 text-sm text-text-secondary">
                 Suricata is monitoring your network. Alerts will appear here when threats are detected.
@@ -1387,7 +1387,7 @@
 
           <!-- Empty State -->
           <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && historyData.length === 0) || (selectedDataSource === 'consolidated' && historyData.length === 0)" class="card p-12 text-center">
-            <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <svg class="mx-auto h-16 w-16 text-text-tertiary" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
             </svg>
             <p class="mt-4 text-text-secondary">No historical data available</p>
@@ -1569,7 +1569,7 @@
                       </div>
                       <div class="mt-2 flex items-center justify-between">
                         <p class="text-xs text-text-secondary">Click for details</p>
-                        <ChevronDownIcon class="h-3.5 w-3.5 text-gray-400" />
+                        <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
                       </div>
                     </div>
                     <div :class="['h-1 bg-gradient-to-r', getScoreGradientClass(auditData.categories?.detection || 0)]"></div>
@@ -1820,7 +1820,7 @@
                           <span v-if="!auditData.summary?.suricataCritical && !auditData.summary?.suricataHigh">0 critical</span>
                         </p>
                       </div>
-                      <ChevronRightIcon class="h-4 w-4 text-gray-400 group-hover:text-info-500 transition-colors" />
+                      <ChevronRightIcon class="h-4 w-4 text-text-tertiary group-hover:text-info-500 transition-colors" />
                     </div>
                   </div>
                 </router-link>
@@ -1842,7 +1842,7 @@
                           {{ auditData.summary?.autoBans || 0 }} from Suricata
                         </p>
                       </div>
-                      <ChevronRightIcon class="h-4 w-4 text-gray-400 group-hover:text-success-500 transition-colors" />
+                      <ChevronRightIcon class="h-4 w-4 text-text-tertiary group-hover:text-success-500 transition-colors" />
                     </div>
                   </div>
                 </router-link>
@@ -1879,7 +1879,7 @@
                         <p class="text-lg font-bold text-text">{{ auditData.summary?.agentsProtected || 0 }}/{{ stats.totalAgents || 0 }}</p>
                         <p class="text-xs text-text-secondary">fully protected</p>
                       </div>
-                      <ChevronRightIcon class="h-4 w-4 text-gray-400 group-hover:text-warning-500 transition-colors" />
+                      <ChevronRightIcon class="h-4 w-4 text-text-tertiary group-hover:text-warning-500 transition-colors" />
                     </div>
                   </div>
                 </router-link>
@@ -1912,7 +1912,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-900/75 backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -1967,7 +1967,7 @@
                           <span class="ml-3 block truncate">{{ manualBan.agentId || 'Select an agent' }}</span>
                         </span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
-                          <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
                         </span>
                       </MenuButton>
 
@@ -2057,7 +2057,7 @@
                           <span class="ml-3 block truncate">{{ selectedDurationOption.label }}</span>
                         </span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
-                          <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
                         </span>
                       </MenuButton>
 
@@ -2167,7 +2167,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-900/75 backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -3665,7 +3665,7 @@ const getSeverityDotClass = (severity: string) => {
     medium: 'bg-warning-600 dark:bg-warning-400',
     low: 'bg-info-600 dark:bg-info-400'
   }
-  return classes[severity] || 'bg-gray-400'
+  return classes[severity] || 'bg-text-tertiary'
 }
 
 // Handle ban from alert card - pre-fill IP and agent
@@ -4267,7 +4267,7 @@ const getPriorityBadgeClass = (priority) => {
   const classes = {
     critical: 'bg-error-600 text-white',
     high: 'bg-warning-500 text-white',
-    medium: 'bg-warning-500 text-gray-900',
+    medium: 'bg-warning-500 text-black',
     low: 'bg-info-500 text-white'
   }
   return classes[priority] || classes.low

@@ -28,7 +28,7 @@
         </div>
 
         <div v-else-if="accessGrants.length === 0" class="text-center py-12">
-          <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-tertiary" />
           <p class="text-sm text-text-secondary mt-2">No access grants yet</p>
           <p class="text-xs text-text-secondary mt-1">Grant access to users or groups</p>
         </div>
@@ -133,7 +133,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -247,12 +247,11 @@
                           <label class="block text-sm font-medium text-text mb-1">
                             Priority
                           </label>
-                          <input
-                            v-model.number="newGrant.priority"
-                            type="number"
-                            min="1"
-                            max="1000"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                          <NumberInput
+                            v-model="newGrant.priority"
+                            :min="1"
+                            :max="1000"
+                            size="md"
                           />
                         </div>
                       </div>
@@ -301,7 +300,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { PlusIcon, ShieldCheckIcon, UserIcon, UserGroupIcon, ServerIcon, GlobeAltIcon, FolderIcon } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { apiRequest, buildApiUrl } from '@/config/api'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 const accessGrants = ref([])
 const users = ref([])
@@ -469,19 +474,26 @@ const grantAccess = async () => {
     await loadAccessGrants()
   } catch (error) {
     console.error('Failed to grant access:', error)
-    alert('Failed to grant access')
+    showToast('Failed to grant access', 'error')
   }
 }
 
 const revokeAccess = async (grant) => {
-  if (!confirm('Revoke this access grant?')) return
+  const confirmed = await showConfirm({
+    title: 'Revoke Access',
+    message: 'Are you sure you want to revoke this access grant?',
+    confirmText: 'Revoke',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
   try {
     const url = buildApiUrl(`/api/v1/access-control/${grant.id}`)
     await apiRequest(url, { method: 'DELETE' })
     await loadAccessGrants()
   } catch (error) {
     console.error('Failed to revoke access:', error)
-    alert('Failed to revoke access')
+    showToast('Failed to revoke access', 'error')
   }
 }
 

@@ -88,7 +88,7 @@
             type="text"
             v-model="searchQuery"
             placeholder="Search templates..."
-            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
           />
           <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
             <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
@@ -319,7 +319,7 @@
                 <span :class="[
                   template.created_by === 'system'
                     ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400 ring-success-600/20 dark:ring-success-400/30'
-                    : 'bg-surface-tertiary text-text-secondary ring-gray-600/20 dark:ring-gray-400/30',
+                    : 'bg-surface-tertiary text-text-secondary ring-border',
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
                 ]">
                   {{ template.created_by === 'system' ? 'System' : 'User' }}
@@ -419,8 +419,10 @@ import PeerTemplateModal from './PeerTemplateModal.vue'
 import AddSimpleTemplateModal from './AddSimpleTemplateModal.vue'
 import { listPeerTemplates, deletePeerTemplate } from '../../services/peerTemplatesApi'
 import { useToast } from '../../composables/useToast'
+import { useDialog } from '../../composables/useDialog'
 
-const toast = useToast()
+const { showToast } = useToast()
+const { showConfirm } = useDialog()
 
 // State
 const templates = ref([])
@@ -456,7 +458,7 @@ const loadTemplates = async () => {
     templates.value = response.data || []
   } catch (error) {
     console.error('Failed to load templates:', error)
-    toast.error('Failed to load templates')
+    showToast('Failed to load templates', 'error')
   } finally {
     loading.value = false
   }
@@ -492,17 +494,22 @@ const handleTemplateSaved = () => {
 }
 
 const confirmDelete = async (template) => {
-  if (!confirm(`Are you sure you want to delete template "${template.template_name}"?`)) {
-    return
-  }
+  const confirmed = await showConfirm({
+    title: 'Delete Template',
+    message: `Are you sure you want to delete template "${template.template_name}"?`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     await deletePeerTemplate(template.id)
-    toast.success('Template deleted successfully')
+    showToast('Template deleted successfully', 'success')
     loadTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
-    toast.error(error.response?.data?.message || 'Failed to delete template')
+    showToast(error.response?.data?.message || 'Failed to delete template', 'error')
   }
 }
 

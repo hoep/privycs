@@ -21,7 +21,7 @@
         <div class="relative">
           <button
             @click="showAlertMenu = !showAlertMenu"
-            class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded"
+            class="p-1 text-text-tertiary hover:text-text rounded"
           >
             <EllipsisVerticalIcon class="w-4 h-4" />
           </button>
@@ -49,7 +49,7 @@
     </div>
 
     <!-- Alert Statistics -->
-    <div class="p-6 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-700/30 border-b border-border">
+    <div class="p-6 bg-gradient-to-r from-surface-secondary to-surface-tertiary dark:from-surface-secondary/50 dark:to-surface-tertiary/30 border-b border-border">
       <div class="grid grid-cols-4 gap-3">
         <!-- Critical Mini Card -->
         <div class="p-3 subcard rounded-lg border border-error-200 dark:border-error-800/30">
@@ -119,14 +119,14 @@
                   <button
                     v-if="!alert.acknowledgedAt"
                     @click="acknowledgeAlert(alert.id)"
-                    class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded"
+                    class="p-1 text-text-tertiary hover:text-text rounded"
                     title="Acknowledge"
                   >
                     <CheckIcon class="w-4 h-4" />
                   </button>
                   <button
                     @click="dismissAlert(alert.id)"
-                    class="p-1 text-gray-400 hover:text-error-600 rounded"
+                    class="p-1 text-text-tertiary hover:text-error-600 rounded"
                     title="Dismiss"
                   >
                     <XMarkIcon class="w-4 h-4" />

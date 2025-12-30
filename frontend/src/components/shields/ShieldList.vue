@@ -17,12 +17,12 @@
       <div class="flex flex-col sm:flex-row gap-3">
         <!-- Search -->
         <div class="flex-1 relative">
-          <MagnifyingGlassIcon class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+          <MagnifyingGlassIcon class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-text-tertiary" />
           <input
             v-model="searchQuery"
             type="text"
             placeholder="Search by peer, exit point..."
-            class="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-surface text-text placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-info-500 dark:focus:ring-info-400"
+            class="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-surface text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-info-500 dark:focus:ring-info-400"
           />
         </div>
 
@@ -201,7 +201,7 @@
                 <!-- View Details -->
                 <button
                   @click.stop="$emit('view-details', conn)"
-                  class="p-1.5 rounded-lg text-text-secondary hover:bg-surface-secondary hover:text-gray-900 dark:hover:text-gray-300 transition-colors"
+                  class="p-1.5 rounded-lg text-text-secondary hover:bg-surface-secondary hover:text-text transition-colors"
                   title="View Details"
                 >
                   <InformationCircleIcon class="w-5 h-5" />
@@ -214,7 +214,7 @@
 
       <!-- Empty State -->
       <div v-if="filteredConnections.length === 0" class="flex flex-col items-center justify-center py-12">
-        <ShieldExclamationIcon class="h-12 w-12 text-gray-400 mb-4" />
+        <ShieldExclamationIcon class="h-12 w-12 text-text-tertiary mb-4" />
         <p class="text-sm text-text-secondary">No connections found</p>
       </div>
     </div>
@@ -389,7 +389,7 @@ function formatPolicy(policy) {
 }
 
 function getLatencyColorClass(latencyMs) {
-  if (!latencyMs) return 'bg-gray-400'
+  if (!latencyMs) return 'bg-text-tertiary'
   if (latencyMs < 50) return 'bg-success-500'
   if (latencyMs < 100) return 'bg-warning-500'
   if (latencyMs < 200) return 'bg-warning-500'
@@ -401,11 +401,11 @@ function getPolicyColorClass(policy) {
     case 'geo':
       return 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
     case 'manual':
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+      return 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary'
     case 'latency':
       return 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
     default:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+      return 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary'
   }
 }
 </script>

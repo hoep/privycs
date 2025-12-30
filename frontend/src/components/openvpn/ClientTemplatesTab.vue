@@ -88,10 +88,10 @@
             type="text"
             v-model="searchQuery"
             placeholder="Search templates..."
-            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+            class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
           />
           <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-            <MagnifyingGlassIcon class="h-5 w-5 text-gray-400" />
+            <MagnifyingGlassIcon class="h-5 w-5 text-text-tertiary" />
           </div>
         </div>
       </div>
@@ -114,7 +114,7 @@
 
     <!-- Empty State -->
     <div v-else-if="filteredTemplates.length === 0" class="card py-12 text-center rounded-xl">
-      <DocumentDuplicateIcon class="mx-auto h-12 w-12 text-gray-400" />
+      <DocumentDuplicateIcon class="mx-auto h-12 w-12 text-text-tertiary" />
       <h3 class="mt-2 text-sm font-semibold text-text">No templates found</h3>
       <p class="mt-1 text-sm text-text-secondary">
         {{ searchQuery ? 'Try a different search term' : 'Get started by creating a new template' }}
@@ -212,7 +212,7 @@
                 <span :class="[
                   template.created_by === 'system'
                     ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
-                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
+                    : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary',
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
                 ]">
                   {{ template.created_by === 'system' ? 'System' : 'User' }}
@@ -316,7 +316,7 @@
                 <span :class="[
                   template.created_by === 'system'
                     ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400 ring-success-600/20 dark:ring-success-400/30'
-                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400 ring-gray-600/20 dark:ring-gray-400/30',
+                    : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary ring-border dark:ring-border',
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
                 ]">
                   {{ template.created_by === 'system' ? 'System' : 'User' }}
@@ -395,7 +395,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -471,6 +471,7 @@ import {
 import ClientTemplateModal from './ClientTemplateModal.vue'
 import { listClientTemplates, deleteClientTemplate, generateCCDFromTemplate } from '../../services/openvpnClientTemplatesApi'
 import { useToast } from '../../composables/useToast'
+import { useDialog } from '../../composables/useDialog'
 
 // Props
 const props = defineProps({
@@ -480,7 +481,8 @@ const props = defineProps({
   }
 })
 
-const toast = useToast()
+const { showToast } = useToast()
+const { showConfirm } = useDialog()
 
 // State
 const templates = ref([])
@@ -525,7 +527,7 @@ const formatClientType = (type) => {
 
 const getClientTypeBadgeClass = (type) => {
   const classes = {
-    'standard': 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400 ring-gray-600/20',
+    'standard': 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary ring-border',
     'site-to-site': 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400 ring-purple-600/20',
     'mobile': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400 ring-cyan-600/20',
     'server': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400 ring-orange-600/20',
@@ -542,7 +544,7 @@ const loadTemplates = async () => {
     templates.value = response.data || []
   } catch (error) {
     console.error('Failed to load templates:', error)
-    toast.error('Failed to load templates')
+    showToast('Failed to load templates', 'error')
   } finally {
     loading.value = false
   }
@@ -569,17 +571,22 @@ const handleTemplateSaved = () => {
 }
 
 const confirmDelete = async (template) => {
-  if (!confirm(`Are you sure you want to delete template "${template.template_name}"?`)) {
-    return
-  }
+  const confirmed = await showConfirm({
+    title: 'Delete Template',
+    message: `Are you sure you want to delete template "${template.template_name}"?`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     await deleteClientTemplate(template.id)
-    toast.success('Template deleted successfully')
+    showToast('Template deleted successfully', 'success')
     loadTemplates()
   } catch (error) {
     console.error('Failed to delete template:', error)
-    toast.error(error.response?.data?.message || 'Failed to delete template')
+    showToast(error.response?.data?.message || 'Failed to delete template', 'error')
   }
 }
 
@@ -591,7 +598,7 @@ const viewCCD = async (template) => {
     showCCDModal.value = true
   } catch (error) {
     console.error('Failed to generate CCD:', error)
-    toast.error('Failed to generate CCD configuration')
+    showToast('Failed to generate CCD configuration', 'error')
   }
 }
 
@@ -610,11 +617,11 @@ const copyCCD = async () => {
       document.execCommand('copy')
       document.body.removeChild(textArea)
     }
-    toast.success('CCD configuration copied to clipboard')
+    showToast('CCD configuration copied to clipboard', 'success')
     showCCDModal.value = false
   } catch (error) {
     console.error('Failed to copy:', error)
-    toast.error('Failed to copy to clipboard')
+    showToast('Failed to copy to clipboard', 'error')
   }
 }
 

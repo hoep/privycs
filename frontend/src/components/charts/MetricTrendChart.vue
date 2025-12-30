@@ -34,7 +34,7 @@ use([
 ])
 
 // Use chart theme for colors and dark mode
-const { isDarkMode, currentTheme, themeColors } = useChartTheme()
+const { isDarkMode, currentTheme, themeColors, tooltipColors } = useChartTheme()
 const isDark = isDarkMode
 
 // Props
@@ -135,11 +135,11 @@ const chartOption = computed(() => {
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderColor: isDark.value ? '#475569' : '#e5e7eb',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       borderWidth: 1,
       textStyle: {
-        color: isDark.value ? '#f1f5f9' : '#1f2937',
+        color: tooltipColors.value.textColor,
         fontSize: 12
       },
       padding: [6, 10],
@@ -256,19 +256,13 @@ defineExpose({
 .metric-trend-chart {
   width: 100%;
   min-height: 60px;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--ui-card, rgba(255, 255, 255, 0.7));
   border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--ui-border, rgba(0, 0, 0, 0.1));
   overflow: hidden;
   transition: background-color 0.2s ease, border-color 0.2s ease;
   position: relative;
   z-index: 50;
-}
-
-/* Dark mode with explicit class */
-.dark .metric-trend-chart {
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
 /* Global ECharts tooltip z-index fix */

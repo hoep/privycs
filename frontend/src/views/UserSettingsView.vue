@@ -174,10 +174,10 @@
                     'relative flex flex-col items-center p-4 rounded-xl border-2 transition-all',
                     uiMode === 'light'
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                      : 'border-border hover:border-text-tertiary dark:hover:border-text-secondary'
                   ]"
                 >
-                  <div class="w-16 h-12 rounded-lg bg-white border border-gray-200 shadow-sm mb-3 flex items-center justify-center">
+                  <div class="w-16 h-12 rounded-lg bg-white border border-border shadow-sm mb-3 flex items-center justify-center">
                     <SunIcon class="w-6 h-6 text-amber-500" />
                   </div>
                   <span class="text-sm font-medium text-text">Light</span>
@@ -192,10 +192,10 @@
                     'relative flex flex-col items-center p-4 rounded-xl border-2 transition-all',
                     uiMode === 'dark'
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                      : 'border-border hover:border-text-tertiary dark:hover:border-text-secondary'
                   ]"
                 >
-                  <div class="w-16 h-12 rounded-lg bg-gray-900 border border-gray-700 shadow-sm mb-3 flex items-center justify-center">
+                  <div class="w-16 h-12 rounded-lg bg-surface-tertiary dark:bg-black border border-border shadow-sm mb-3 flex items-center justify-center">
                     <MoonIcon class="w-6 h-6 text-indigo-400" />
                   </div>
                   <span class="text-sm font-medium text-text">Dark</span>
@@ -210,11 +210,11 @@
                     'relative flex flex-col items-center p-4 rounded-xl border-2 transition-all',
                     uiMode === 'system'
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                      : 'border-border hover:border-text-tertiary dark:hover:border-text-secondary'
                   ]"
                 >
-                  <div class="w-16 h-12 rounded-lg bg-gradient-to-r from-white to-gray-900 border border-gray-300 shadow-sm mb-3 flex items-center justify-center">
-                    <ComputerDesktopIcon class="w-6 h-6 text-gray-600" />
+                  <div class="w-16 h-12 rounded-lg bg-gradient-to-r from-white to-surface-tertiary border border-border shadow-sm mb-3 flex items-center justify-center">
+                    <ComputerDesktopIcon class="w-6 h-6 text-text-secondary" />
                   </div>
                   <span class="text-sm font-medium text-text">System</span>
                   <div v-if="uiMode === 'system'" class="absolute top-2 right-2">
@@ -244,7 +244,7 @@
                     'group relative flex flex-col rounded-xl border-2 overflow-hidden transition-all',
                     darkThemeId === theme.id
                       ? 'border-primary-500 ring-2 ring-primary-500/20'
-                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                      : 'border-border hover:border-text-tertiary dark:hover:border-text-secondary'
                   ]"
                 >
                   <!-- Theme Preview -->
@@ -290,7 +290,7 @@
                     'group relative flex flex-col rounded-xl border-2 overflow-hidden transition-all',
                     lightThemeId === theme.id
                       ? 'border-primary-500 ring-2 ring-primary-500/20'
-                      : 'border-border hover:border-gray-400 dark:hover:border-gray-500'
+                      : 'border-border hover:border-text-tertiary dark:hover:border-text-secondary'
                   ]"
                 >
                   <!-- Theme Preview -->
@@ -703,18 +703,11 @@
                     <h3 class="text-sm/6 font-semibold text-text">Session Timeout</h3>
                     <p class="text-sm/6 text-text-secondary">Automatically log out after inactivity</p>
                   </div>
-                  <div class="grid grid-cols-1">
-                    <select v-model="sessionTimeout" class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-surface py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
-                      <option value="5" selected>5 minutes</option>
-                      <option value="15">15 minutes</option>
-                      <option value="30">30 minutes</option>
-                      <option value="60">1 hour</option>
-                      <option value="240">4 hours</option>
-                      <option value="480">8 hours</option>
-                      <option value="never">Never</option>
-                    </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-text-secondary sm:size-4" aria-hidden="true" />
-                  </div>
+                  <ThemedSelect
+                    v-model="sessionTimeout"
+                    :options="sessionTimeoutOptions"
+                    class="w-48"
+                  />
                 </div>
 
               </div>
@@ -2097,8 +2090,10 @@ import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { useAvatar } from '@/composables/useAvatar'
 import { useToast } from '@/composables/useToast'
+import { useDialog } from '@/composables/useDialog'
 import { apiRequest } from '@/config/api'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'
@@ -2134,6 +2129,7 @@ const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 const { uploadAvatar, removeAvatar, getAvatarUrl, isUploading } = useAvatar()
 const { addToast } = useToast()
+const { showConfirm, showAlert } = useDialog()
 
 // UI Theme composable
 const {
@@ -2544,6 +2540,17 @@ const sessionTimeout = computed({
     })
   }
 })
+
+// Session timeout options for ThemedSelect
+const sessionTimeoutOptions = [
+  { value: '5', label: '5 minutes' },
+  { value: '15', label: '15 minutes' },
+  { value: '30', label: '30 minutes' },
+  { value: '60', label: '1 hour' },
+  { value: '240', label: '4 hours' },
+  { value: '480', label: '8 hours' },
+  { value: 'never', label: 'Never' }
+]
 
 // Load user settings from API
 const loadSettings = async () => {
@@ -3098,9 +3105,12 @@ const cancelTOTPSetup = () => {
 }
 
 const disableTOTP = async () => {
-  if (!confirm('Are you sure you want to disable two-factor authentication? This will reduce your account security.')) {
-    return
-  }
+  const confirmed = await showConfirm({
+    title: 'Disable Two-Factor Authentication',
+    message: 'Are you sure you want to disable two-factor authentication? This will reduce your account security.',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     const data = await apiRequest('/api/v1/user/mfa/totp/disable', {
@@ -3137,7 +3147,11 @@ const showBackupCodes = async () => {
     if (data.success && data.backup_codes) {
       // Show backup codes in a modal or dedicated view
       const codes = data.backup_codes.join('\n')
-      alert(`Your backup codes:\n\n${codes}\n\nSave these codes in a secure location.`)
+      await showAlert({
+        title: 'Backup Codes',
+        message: `Your backup codes:\n\n${codes}\n\nSave these codes in a secure location.`,
+        type: 'info'
+      })
     } else {
       throw new Error(data.message || 'No backup codes available')
     }

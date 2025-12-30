@@ -87,7 +87,7 @@
       <div class="grid grid-cols-3 gap-4">
         <!-- AbuseIPDB Status -->
         <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('abuseipdb') ? 'bg-success-500' : 'bg-gray-400'"></div>
+          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('abuseipdb') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
           <span class="text-xs font-medium text-text">AbuseIPDB</span>
           <span v-if="serviceEnabled('abuseipdb')" class="text-xs text-success-600 dark:text-success-400">Active</span>
           <span v-else class="text-xs text-text-secondary">Disabled</span>
@@ -95,7 +95,7 @@
 
         <!-- GreyNoise Status -->
         <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('greynoise') ? 'bg-success-500' : 'bg-gray-400'"></div>
+          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('greynoise') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
           <span class="text-xs font-medium text-text">GreyNoise</span>
           <span v-if="serviceEnabled('greynoise')" class="text-xs text-success-600 dark:text-success-400">Active</span>
           <span v-else class="text-xs text-text-secondary">Disabled</span>
@@ -103,7 +103,7 @@
 
         <!-- OTX Status -->
         <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('otx') ? 'bg-success-500' : 'bg-gray-400'"></div>
+          <div class="w-2 h-2 rounded-full" :class="serviceEnabled('otx') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
           <span class="text-xs font-medium text-text">OTX AlienVault</span>
           <span v-if="serviceEnabled('otx')" class="text-xs text-success-600 dark:text-success-400">Active</span>
           <span v-else class="text-xs text-text-secondary">Disabled</span>

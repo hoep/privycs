@@ -76,7 +76,7 @@
                       <Menu as="div" class="relative">
                         <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed">
                           <span class="truncate">{{ selectedInterfaceName || 'Select an interface' }}</span>
-                          <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+                          <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
                         </MenuButton>
                         <transition
                           enter-active-class="transition ease-out duration-100"
@@ -98,7 +98,7 @@
                                     'flex items-center px-4 py-2 text-sm w-full text-left'
                                   ]"
                                 >
-                                  <ServerIcon class="mr-3 h-5 w-5 text-gray-400" aria-hidden="true" />
+                                  <ServerIcon class="mr-3 h-5 w-5 text-text-tertiary" aria-hidden="true" />
                                   {{ iface.interface_name }}
                                 </button>
                               </MenuItem>
@@ -122,16 +122,10 @@
                       <label class="block text-sm font-medium text-text mb-2">
                         Client Type
                       </label>
-                      <select
+                      <ThemedSelect
                         v-model="formData.client_type"
-                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                      >
-                        <option value="standard">Standard (Remote Access)</option>
-                        <option value="site-to-site">Site-to-Site (Branch Office)</option>
-                        <option value="mobile">Mobile (Nomadic)</option>
-                        <option value="server">Server (P2P Server)</option>
-                        <option value="router">Router (Routing Node)</option>
-                      </select>
+                        :options="clientTypeOptions"
+                      />
                     </div>
 
                     <!-- Tunnel Type -->
@@ -181,7 +175,7 @@
                       id="redirect-gateway"
                       v-model="formData.redirect_gateway"
                       type="checkbox"
-                      class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                      class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
                     />
                     <label for="redirect-gateway" class="ml-2 block text-sm text-text">
                       Push redirect-gateway to client (route all traffic through VPN)
@@ -250,26 +244,22 @@
                       <label for="keepalive-ping" class="block text-sm font-medium text-text">
                         Keepalive Ping (seconds)
                       </label>
-                      <input
-                        id="keepalive-ping"
-                        v-model.number="formData.keepalive_ping"
-                        type="number"
-                        min="0"
-                        max="300"
-                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      <NumberInput
+                        v-model="formData.keepalive_ping"
+                        :min="0"
+                        :max="300"
+                        class="mt-1"
                       />
                     </div>
                     <div>
                       <label for="keepalive-timeout" class="block text-sm font-medium text-text">
                         Keepalive Timeout (seconds)
                       </label>
-                      <input
-                        id="keepalive-timeout"
-                        v-model.number="formData.keepalive_timeout"
-                        type="number"
-                        min="0"
-                        max="3600"
-                        class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      <NumberInput
+                        v-model="formData.keepalive_timeout"
+                        :min="0"
+                        :max="3600"
+                        class="mt-1"
                       />
                     </div>
                   </div>
@@ -280,7 +270,7 @@
                       id="push-reset"
                       v-model="formData.push_reset"
                       type="checkbox"
-                      class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                      class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
                     />
                     <label for="push-reset" class="ml-2 block text-sm text-text">
                       Push Reset (reset server push options for this client)
@@ -310,14 +300,14 @@
                   <button
                     type="button"
                     @click="closeModal"
-                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm border border-border hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+                    class="rounded-md bg-surface px-4 py-2 text-sm font-semibold text-text shadow-sm border border-border hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     :disabled="!isFormValid || isSubmitting"
-                    class="inline-flex justify-center items-center rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex justify-center items-center rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span v-if="!isSubmitting">{{ isEditMode ? 'Update Template' : 'Create Template' }}</span>
                     <span v-else class="flex items-center gap-2">
@@ -358,9 +348,19 @@ import {
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from '../peers/NetworkSelector.vue'
 import BypassNetworkSelector from '../peers/BypassNetworkSelector.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { getOpenVPNInterfaces } from '../../services/openvpnApi'
 import { createClientTemplate, updateClientTemplate } from '../../services/openvpnClientTemplatesApi'
 import { useToast } from '../../composables/useToast'
+import ThemedSelect from '../ui/ThemedSelect.vue'
+
+const clientTypeOptions = [
+  { value: 'standard', label: 'Standard (Remote Access)' },
+  { value: 'site-to-site', label: 'Site-to-Site (Branch Office)' },
+  { value: 'mobile', label: 'Mobile (Nomadic)' },
+  { value: 'server', label: 'Server (P2P Server)' },
+  { value: 'router', label: 'Router (Routing Node)' }
+]
 
 const props = defineProps({
   isOpen: {

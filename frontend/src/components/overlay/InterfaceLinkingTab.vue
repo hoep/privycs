@@ -14,7 +14,7 @@
 
     <!-- Empty State -->
     <div v-else-if="interfaces.length === 0" class="text-center py-12 card">
-      <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
+      <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
       <h3 class="mt-2 text-sm font-semibold text-text">No interfaces</h3>
       <p class="mt-1 text-sm text-text-secondary">Create an interface with overlay_clients role to get started.</p>
     </div>
@@ -71,7 +71,7 @@
             <select
               v-model="iface.routing_policy"
               @change="updateRoutingPolicy(iface)"
-              class="rounded-md border-0 py-1 text-sm text-gray-900 ring-1 ring-inset border-border focus:ring-2 focus:ring-primary-600 bg-surface dark:text-white"
+              class="rounded-md border-0 py-1 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-600 bg-surface"
             >
               <option value="lowest_latency">Lowest Latency</option>
               <option value="round_robin">Round Robin</option>
@@ -94,6 +94,11 @@ import {
   XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 const loading = ref(false)
 const interfaces = ref([])
@@ -129,12 +134,20 @@ const openLinkModal = (iface) => {
 }
 
 const unlinkProvider = async (iface) => {
-  if (!confirm('Unlink this provider?')) return
+  const confirmed = await showConfirm({
+    title: 'Unlink Provider',
+    message: 'Are you sure you want to unlink this provider?',
+    confirmText: 'Unlink',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
   try {
     await apiRequest(`/api/v1/overlay/interfaces/${iface.id}/unlink`, { method: 'POST' })
     await loadInterfaces()
   } catch (err) {
     console.error('Failed to unlink provider:', err)
+    showToast('Failed to unlink provider', 'error')
   }
 }
 

@@ -8,7 +8,7 @@
         :style="flagStyle"
       />
     </span>
-    <span v-else :class="sizeClass" class="inline-flex items-center justify-center text-gray-400">
+    <span v-else :class="sizeClass" class="inline-flex items-center justify-center text-text-tertiary">
       🏳️
     </span>
 
@@ -24,7 +24,7 @@
       </div>
       <!-- Tooltip arrow -->
       <div class="absolute top-full left-1/2 transform -translate-x-1/2 -mt-1">
-        <div class="border-4 border-transparent border-t-gray-900 dark:border-t-gray-700"></div>
+        <div class="border-4 border-transparent border-t-surface dark:border-t-surface-secondary"></div>
       </div>
     </div>
   </div>

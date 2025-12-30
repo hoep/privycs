@@ -7,6 +7,10 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
+import { useChartTheme } from '@/composables/useChartTheme'
+
+// Use chart theme for dynamic theming
+const { tooltipColors, isDarkMode } = useChartTheme()
 
 const props = defineProps({
   historyData: {
@@ -238,7 +242,7 @@ const chartOption = computed(() => ({
       boundaryGap: false,
       axisLine: {
         lineStyle: {
-          color: props.isDark ? '#4b5563' : '#d1d5db'
+          color: tooltipColors.value.axisLineColor
         }
       },
       axisLabel: {
@@ -255,11 +259,11 @@ const chartOption = computed(() => ({
       boundaryGap: true,
       axisLine: {
         lineStyle: {
-          color: props.isDark ? '#4b5563' : '#d1d5db'
+          color: tooltipColors.value.axisLineColor
         }
       },
       axisLabel: {
-        color: props.isDark ? '#9ca3af' : '#6b7280',
+        color: tooltipColors.value.axisLabelColor,
         fontSize: 10,
         rotate: 0,
         interval: labelInterval.value,
@@ -283,16 +287,16 @@ const chartOption = computed(() => ({
       axisLine: {
         show: true,
         lineStyle: {
-          color: props.isDark ? '#4b5563' : '#d1d5db'
+          color: tooltipColors.value.axisLineColor
         }
       },
       axisLabel: {
-        color: props.isDark ? '#9ca3af' : '#6b7280',
+        color: tooltipColors.value.axisLabelColor,
         fontSize: 11
       },
       splitLine: {
         lineStyle: {
-          color: props.isDark ? '#374151' : '#e5e7eb',
+          color: tooltipColors.value.splitLineColor,
           type: 'dashed'
         }
       }
@@ -304,11 +308,11 @@ const chartOption = computed(() => ({
       axisLine: {
         show: true,
         lineStyle: {
-          color: props.isDark ? '#4b5563' : '#d1d5db'
+          color: tooltipColors.value.axisLineColor
         }
       },
       axisLabel: {
-        color: props.isDark ? '#9ca3af' : '#6b7280',
+        color: tooltipColors.value.axisLabelColor,
         fontSize: 10,
         formatter: (value) => {
           const absValue = Math.abs(Math.floor(value))
@@ -322,11 +326,11 @@ const chartOption = computed(() => ({
   ],
   tooltip: {
     trigger: 'axis',
-    backgroundColor: props.isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: props.isDark ? '#475569' : '#e5e7eb',
+    backgroundColor: tooltipColors.value.backgroundColor,
+    borderColor: tooltipColors.value.borderColor,
     borderWidth: 1,
     textStyle: {
-      color: props.isDark ? '#f1f5f9' : '#1f2937',
+      color: tooltipColors.value.textColor,
       fontSize: 12
     },
     formatter: (params) => {
@@ -386,7 +390,7 @@ const chartOption = computed(() => ({
       if (newBansParam || expiredBansParam) {
         const net = (newBansParam?.value || 0) + (expiredBansParam?.value || 0)
         html += `
-          <div style="margin-top: 4px; padding-top: 4px; border-top: 1px solid ${props.isDark ? '#475569' : '#e5e7eb'};">
+          <div style="margin-top: 4px; padding-top: 4px; border-top: 1px solid ${tooltipColors.value.borderColor};">
             <span>Net Change: <strong>${net >= 0 ? '+' : ''}${net}</strong></span>
           </div>
         `
@@ -489,7 +493,7 @@ watch(() => props.historyData, () => {
 }, { deep: true })
 
 // Watch for theme changes
-watch(() => props.isDark, () => {
+watch(isDarkMode, () => {
   initChart()
 })
 

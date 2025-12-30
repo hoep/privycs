@@ -22,14 +22,10 @@
     <div v-if="!isEmbedded" class="border-b border-border bg-surface md:hidden">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="py-4">
-          <select
+          <ThemedSelect
             v-model="activeTab"
-            class="block w-full rounded-md bg-background px-3 py-2 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-          >
-            <option v-for="tab in settingsTabs" :key="tab.id" :value="tab.id">
-              {{ tab.name }}
-            </option>
-          </select>
+            :options="tabOptions"
+          />
         </div>
       </div>
     </div>
@@ -92,16 +88,11 @@
                     <div class="sm:col-span-3">
                       <label for="environment" class="block text-sm/6 font-medium text-text">Environment</label>
                       <div class="mt-2">
-                        <select
+                        <ThemedSelect
                           id="environment"
-                          name="environment"
                           v-model="systemConfig.environment"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        >
-                          <option value="development">Development</option>
-                          <option value="staging">Staging</option>
-                          <option value="production">Production</option>
-                        </select>
+                          :options="environmentOptions"
+                        />
                       </div>
                     </div>
 
@@ -187,11 +178,11 @@
                     <div class="sm:col-span-3">
                       <label for="db_port" class="block text-sm/6 font-medium text-text">Database Port</label>
                       <div class="mt-2">
-                        <input
-                          type="number"
+                        <NumberInput
                           id="db_port"
-                          v-model.number="systemConfig.database.port"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                          v-model="systemConfig.database.port"
+                          :min="1"
+                          :max="65535"
                         />
                       </div>
                     </div>
@@ -257,27 +248,22 @@
                     <div class="sm:col-span-3">
                       <label for="db_ssl_mode" class="block text-sm/6 font-medium text-text">SSL Mode</label>
                       <div class="mt-2">
-                        <select
+                        <ThemedSelect
                           id="db_ssl_mode"
                           v-model="systemConfig.database.ssl_mode"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                        >
-                          <option value="disable">Disable</option>
-                          <option value="require">Require</option>
-                          <option value="verify-ca">Verify CA</option>
-                          <option value="verify-full">Verify Full</option>
-                        </select>
+                          :options="sslModeOptions"
+                        />
                       </div>
                     </div>
 
                     <div class="sm:col-span-3">
                       <label for="db_max_connections" class="block text-sm/6 font-medium text-text">Max Connections</label>
                       <div class="mt-2">
-                        <input
-                          type="number"
+                        <NumberInput
                           id="db_max_connections"
-                          v-model.number="systemConfig.database.max_connections"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                          v-model="systemConfig.database.max_connections"
+                          :min="1"
+                          :max="1000"
                         />
                       </div>
                     </div>
@@ -328,11 +314,11 @@
                     <div class="sm:col-span-3">
                       <label for="gateway_port" class="block text-sm/6 font-medium text-text">Gateway Port</label>
                       <div class="mt-2">
-                        <input
-                          type="number"
+                        <NumberInput
                           id="gateway_port"
-                          v-model.number="systemConfig.gateway.port"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                          v-model="systemConfig.gateway.port"
+                          :min="1"
+                          :max="65535"
                         />
                       </div>
                     </div>
@@ -346,11 +332,11 @@
                     <div class="sm:col-span-3">
                       <label for="frontend_port" class="block text-sm/6 font-medium text-text">Frontend Port</label>
                       <div class="mt-2">
-                        <input
-                          type="number"
+                        <NumberInput
                           id="frontend_port"
-                          v-model.number="systemConfig.frontend.port"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                          v-model="systemConfig.frontend.port"
+                          :min="1"
+                          :max="65535"
                         />
                       </div>
                     </div>
@@ -644,11 +630,11 @@
                           <p class="text-xs text-text-secondary mt-1">SMTP server hostname</p>
                         </div>
                         <div>
-                          <input
-                            type="number"
+                          <NumberInput
                             v-model="smtpConfig.port"
                             placeholder="587"
-                            class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                            :min="1"
+                            :max="65535"
                           />
                           <p class="text-xs text-text-secondary mt-1">Port (587, 465, 25)</p>
                         </div>
@@ -683,11 +669,11 @@
                     <!-- Encryption -->
                     <div>
                       <label class="block text-sm/6 font-medium text-text mb-2">Encryption</label>
-                      <select v-model="smtpConfig.encryption" class="block w-40 rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
-                        <option value="TLS">TLS</option>
-                        <option value="SSL">SSL</option>
-                        <option value="NONE">None</option>
-                      </select>
+                      <ThemedSelect
+                        v-model="smtpConfig.encryption"
+                        :options="encryptionOptions"
+                        class="w-40"
+                      />
                       <p class="text-xs text-text-secondary mt-1">Connection encryption method</p>
                     </div>
 
@@ -736,7 +722,7 @@
                         <button
                           @click="testSmtpConfiguration"
                           :disabled="smtpTestLoading || !smtpConfig.host || !smtpConfig.username"
-                          class="rounded-md bg-gray-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-gray-700 disabled:opacity-50"
+                          class="rounded-md bg-surface-tertiary px-3 py-2 text-sm font-semibold text-text shadow-sm hover:bg-surface-secondary disabled:opacity-50"
                         >
                           <svg
                             v-if="smtpTestLoading"
@@ -855,7 +841,7 @@
     <div v-if="showProviderModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
       <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
         <!-- Background overlay -->
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" @click="showProviderModal = false"></div>
+        <div class="fixed inset-0 bg-black/50 transition-opacity" aria-hidden="true" @click="showProviderModal = false"></div>
 
         <!-- Center modal -->
         <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -1224,7 +1210,7 @@
               <div v-if="providerForm.provider_type === 'custom'" class="mt-1 space-y-3">
                 <!-- Icon Preview -->
                 <div v-if="providerForm.icon_url" class="flex items-center space-x-3">
-                  <div class="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100">
+                  <div class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-secondary">
                     <img :src="providerForm.icon_url" alt="Icon preview" class="w-8 h-8 rounded-full" />
                   </div>
                   <span class="text-sm text-text-secondary">Preview</span>
@@ -1338,12 +1324,16 @@ import {
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { useToast } from '@/composables/useToast'
+import { useDialog } from '@/composables/useDialog'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { apiRequest, buildApiUrl } from '@/config/api'
 
 const { showToast } = useToast()
+const { showConfirm } = useDialog()
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 const user = authStore.user
@@ -1536,6 +1526,28 @@ const settingsTabs = [
     name: 'Notifications',
     icon: BellIcon
   }
+]
+
+// Options for ThemedSelect dropdowns
+const tabOptions = computed(() => settingsTabs.map(tab => ({ value: tab.id, label: tab.name })))
+
+const environmentOptions = [
+  { value: 'development', label: 'Development' },
+  { value: 'staging', label: 'Staging' },
+  { value: 'production', label: 'Production' }
+]
+
+const sslModeOptions = [
+  { value: 'disable', label: 'Disable' },
+  { value: 'require', label: 'Require' },
+  { value: 'verify-ca', label: 'Verify CA' },
+  { value: 'verify-full', label: 'Verify Full' }
+]
+
+const encryptionOptions = [
+  { value: 'TLS', label: 'TLS' },
+  { value: 'SSL', label: 'SSL' },
+  { value: 'NONE', label: 'None' }
 ]
 
 // Load SMTP configuration
@@ -1929,9 +1941,12 @@ const testProvider = async (providerId) => {
 }
 
 const deleteProvider = async (providerId, providerName) => {
-  if (!confirm(`Are you sure you want to delete the OAuth provider "${providerName}"? This action cannot be undone.`)) {
-    return
-  }
+  const confirmed = await showConfirm({
+    title: 'Delete OAuth Provider',
+    message: `Are you sure you want to delete the OAuth provider "${providerName}"? This action cannot be undone.`,
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     const data = await apiRequest(`/api/v1/oauth/providers/${providerId}`, {

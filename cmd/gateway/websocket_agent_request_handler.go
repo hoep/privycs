@@ -28,15 +28,20 @@ func (g *Gateway) handleAgentRequest(agent *AgentConnection, msg GatewayMessage)
 // handleSyncOverlayClientRouting syncs overlay client routing for all connected peers on this agent
 // This is called when the agent starts up to ensure routing and bypass networks are applied
 // for peers that were already connected before agent restart
+// Supports both WireGuard AND OpenVPN overlay clients (cross-protocol routing)
 func (g *Gateway) handleSyncOverlayClientRouting(agent *AgentConnection) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	logger.Info("Syncing overlay client routing for agent %s", agent.ID)
+	logger.Info("Syncing overlay client routing for agent %s (WireGuard + OpenVPN)", agent.ID)
 
 	db := g.dbManager.GetDB()
+	wgSyncCount := 0
+	ovpnSyncCount := 0
 
-	// Get all peers with active routing policies on this agent's overlay_clients interfaces
+	// ============================================================================
+	// PART 1: Sync WireGuard overlay clients
+	// ============================================================================
 	rows, err := db.QueryContext(ctx, `
 		SELECT
 			p.id AS peer_id,
@@ -52,33 +57,107 @@ func (g *Gateway) handleSyncOverlayClientRouting(agent *AgentConnection) {
 	`, agent.ID)
 
 	if err != nil {
-		logger.Error("Failed to query overlay client routing for agent %s: %v", agent.ID, err)
-		return
-	}
-	defer rows.Close()
+		logger.Error("Failed to query WireGuard overlay client routing for agent %s: %v", agent.ID, err)
+	} else {
+		defer rows.Close()
 
-	syncCount := 0
-	for rows.Next() {
-		var peerID, interfaceID, exitPeerID int
-		if err := rows.Scan(&peerID, &interfaceID, &exitPeerID); err != nil {
-			logger.Error("Failed to scan routing row: %v", err)
-			continue
+		for rows.Next() {
+			var peerID, interfaceID, exitPeerID int
+			if err := rows.Scan(&peerID, &interfaceID, &exitPeerID); err != nil {
+				logger.Error("Failed to scan WireGuard routing row: %v", err)
+				continue
+			}
+
+			// Trigger routing update (which now includes bypass networks)
+			logger.Info("Syncing WireGuard routing for peer %d -> exit %d on agent %s", peerID, exitPeerID, agent.ID)
+			g.triggerRoutingUpdate(ctx, peerID, exitPeerID, interfaceID)
+			wgSyncCount++
+
+			// Small delay between commands to avoid overwhelming the agent
+			time.Sleep(100 * time.Millisecond)
 		}
 
-		// Trigger routing update (which now includes bypass networks)
-		logger.Info("Syncing routing for peer %d -> exit %d on agent %s", peerID, exitPeerID, agent.ID)
-		g.triggerRoutingUpdate(ctx, peerID, exitPeerID, interfaceID)
-		syncCount++
-
-		// Small delay between commands to avoid overwhelming the agent
-		time.Sleep(100 * time.Millisecond)
+		if err := rows.Err(); err != nil {
+			logger.Error("Error iterating WireGuard routing rows: %v", err)
+		}
 	}
 
-	if err := rows.Err(); err != nil {
-		logger.Error("Error iterating routing rows: %v", err)
+	// ============================================================================
+	// PART 2: Sync OpenVPN overlay clients with existing routing rules
+	// ============================================================================
+	ovpnRows, err := db.QueryContext(ctx, `
+		SELECT
+			c.id AS client_id,
+			c.certificate_cn AS common_name,
+			c.real_address,
+			c.virtual_address::text,
+			i.interface_name,
+			COALESCE(prr.routing_provider_peer_id, prr.openvpn_exit_id) AS exit_id,
+			CASE
+				WHEN prr.routing_provider_peer_id IS NOT NULL THEN 'wireguard'
+				WHEN prr.openvpn_exit_id IS NOT NULL THEN 'openvpn'
+				ELSE 'unknown'
+			END AS exit_protocol
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		JOIN peer_routing_rules prr ON prr.openvpn_client_id = c.id
+		WHERE i.agent_id = $1
+			AND i.interface_role = 'overlay_clients'
+			AND prr.enabled = true
+			AND (prr.routing_provider_peer_id IS NOT NULL OR prr.openvpn_exit_id IS NOT NULL)
+			AND c.is_connected = true
+	`, agent.ID)
+
+	if err != nil {
+		logger.Error("Failed to query OpenVPN overlay client routing for agent %s: %v", agent.ID, err)
+	} else {
+		defer ovpnRows.Close()
+
+		for ovpnRows.Next() {
+			var clientID, exitID int
+			var commonName, interfaceName, exitProtocol string
+			var realAddress, virtualAddress *string
+
+			if err := ovpnRows.Scan(&clientID, &commonName, &realAddress, &virtualAddress, &interfaceName, &exitID, &exitProtocol); err != nil {
+				logger.Error("Failed to scan OpenVPN routing row: %v", err)
+				continue
+			}
+
+			// Get string values with fallbacks
+			realAddr := ""
+			virtualAddr := ""
+			if realAddress != nil {
+				realAddr = *realAddress
+			}
+			if virtualAddress != nil {
+				virtualAddr = *virtualAddress
+			}
+
+			logger.Info("Syncing OpenVPN routing for client %d (%s) -> %s exit %d on agent %s",
+				clientID, commonName, exitProtocol, exitID, agent.ID)
+
+			// Trigger auto-routing process for OpenVPN client
+			// This uses the same path as when client connects
+			go g.processOpenVPNAutoRouting(
+				agent.ID,
+				interfaceName,
+				commonName,
+				realAddr,
+				virtualAddr,
+			)
+			ovpnSyncCount++
+
+			// Small delay between commands to avoid overwhelming the agent
+			time.Sleep(100 * time.Millisecond)
+		}
+
+		if err := ovpnRows.Err(); err != nil {
+			logger.Error("Error iterating OpenVPN routing rows: %v", err)
+		}
 	}
 
-	logger.Info("Overlay client routing sync completed for agent %s: %d peers synced", agent.ID, syncCount)
+	logger.Info("Overlay client routing sync completed for agent %s: %d WireGuard + %d OpenVPN clients synced",
+		agent.ID, wgSyncCount, ovpnSyncCount)
 }
 
 // handleSyncOverlayHealthStatus receives health status from agent and updates database

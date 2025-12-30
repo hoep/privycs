@@ -25,16 +25,13 @@
     <!-- Agent Selection -->
     <div class="mb-6">
       <label class="block text-sm font-medium text-text mb-2">Select Agent</label>
-      <select
+      <ThemedSelect
         v-model="selectedAgentId"
+        :options="agentOptions"
         @change="loadConfig"
-        class="input w-full md:w-96"
-      >
-        <option value="" disabled>Select an agent...</option>
-        <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
-          {{ agent.agent_id }} ({{ agent.agent_hostname || 'Unknown' }})
-        </option>
-      </select>
+        class="w-full md:w-96"
+        placeholder="Select an agent..."
+      />
       <p class="mt-1 text-xs text-text-tertiary">Choose the agent to configure overlay network settings for</p>
     </div>
 
@@ -59,16 +56,15 @@
           </div>
           <div>
             <div class="relative">
-              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 z-10">
                 <HashtagIcon class="h-5 w-5 text-text-tertiary" />
               </div>
-              <input
-                type="number"
-                v-model.number="config.overlay_veth_prefix_length"
-                min="24"
-                max="32"
+              <NumberInput
+                v-model="config.overlay_veth_prefix_length"
+                :min="24"
+                :max="32"
                 placeholder="30"
-                class="input w-full pl-10"
+                inputClass="pl-10"
               />
             </div>
             <p class="mt-1 text-xs text-text-tertiary">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</p>
@@ -109,7 +105,7 @@
         <button
           @click="resetConfig"
           :disabled="isLoading"
-          class="inline-flex items-center px-4 py-2.5 bg-surface-secondary hover:bg-surface-tertiary text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center px-4 py-2.5 bg-surface-secondary hover:bg-surface-tertiary text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-border focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <ArrowPathIcon class="h-4 w-4 mr-2" />
           Reset to Defaults
@@ -117,7 +113,7 @@
         <button
           @click="refreshConfig"
           :disabled="isLoading"
-          class="inline-flex items-center px-4 py-2.5 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center px-4 py-2.5 bg-surface-tertiary hover:bg-surface-secondary text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-border focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <ArrowPathIcon :class="['h-4 w-4 mr-2', { 'animate-spin': isLoading }]" />
           {{ isLoading ? 'Loading...' : 'Refresh' }}
@@ -158,6 +154,8 @@ import {
   ServerIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const isLoading = ref(false)
 const isSaving = ref(false)
@@ -173,6 +171,18 @@ const messageType = ref('')
 
 const hasChanges = computed(() => {
   return JSON.stringify(config) !== JSON.stringify(originalConfig.value)
+})
+
+// Agent options for ThemedSelect
+const agentOptions = computed(() => {
+  const options = [{ value: '', label: 'Select an agent...', disabled: true }]
+  agents.value.forEach(agent => {
+    options.push({
+      value: agent.agent_id,
+      label: `${agent.agent_id} (${agent.agent_hostname || 'Unknown'})`
+    })
+  })
+  return options
 })
 
 const calculatedSubnets = computed(() => {

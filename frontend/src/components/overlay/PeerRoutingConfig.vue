@@ -34,7 +34,7 @@
                   <DialogTitle class="text-lg font-semibold text-white">
                     VPN Exit Routing
                   </DialogTitle>
-                  <p class="text-sm text-gray-400">{{ peer?.peer_name }}</p>
+                  <p class="text-sm text-text-secondary">{{ peer?.peer_name }}</p>
                 </div>
               </div>
 
@@ -47,7 +47,7 @@
               <div v-else class="space-y-6">
                 <!-- Routing Policy Selection -->
                 <div>
-                  <label class="text-sm font-medium text-gray-300 mb-2 block">Routing Policy</label>
+                  <label class="text-sm font-medium text-text-secondary mb-2 block">Routing Policy</label>
                   <RadioGroup v-model="selectedPolicy">
                     <div class="grid grid-cols-2 gap-3">
                       <RadioGroupOption
@@ -64,12 +64,12 @@
                         >
                           <div class="flex w-full items-center justify-between">
                             <div class="flex items-center">
-                              <component :is="policy.icon" class="h-5 w-5 mr-3" :class="checked ? 'text-primary-400' : 'text-gray-500'" />
+                              <component :is="policy.icon" class="h-5 w-5 mr-3" :class="checked ? 'text-primary-400' : 'text-text-tertiary'" />
                               <div>
-                                <p :class="checked ? 'text-white' : 'text-gray-300'" class="text-sm font-medium">
+                                <p :class="checked ? 'text-white' : 'text-text-secondary'" class="text-sm font-medium">
                                   {{ policy.name }}
                                 </p>
-                                <p class="text-xs text-gray-500">{{ policy.description }}</p>
+                                <p class="text-xs text-text-tertiary">{{ policy.description }}</p>
                               </div>
                             </div>
                             <CheckCircleIcon v-if="checked" class="h-5 w-5 text-primary-400" />
@@ -82,18 +82,18 @@
 
                 <!-- Manual Exit Selection -->
                 <div v-if="selectedPolicy === 'manual'" class="space-y-3">
-                  <label class="text-sm font-medium text-gray-300 block">Select VPN Exit</label>
+                  <label class="text-sm font-medium text-text-secondary block">Select VPN Exit</label>
                   <Listbox v-model="selectedExit">
                     <div class="relative">
                       <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface-tertiary py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
                         <span v-if="selectedExit" class="flex items-center gap-2">
                           <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
                           <span class="text-white">{{ selectedExit.exit_peer_name }}</span>
-                          <span class="text-gray-400 text-sm">{{ selectedExit.exit_latency_ms?.toFixed(1) }}ms</span>
+                          <span class="text-text-secondary text-sm">{{ selectedExit.exit_latency_ms?.toFixed(1) }}ms</span>
                         </span>
-                        <span v-else class="text-gray-400">Select an exit...</span>
+                        <span v-else class="text-text-tertiary">Select an exit...</span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                          <ChevronUpDownIconMini class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          <ChevronUpDownIconMini class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
                         </span>
                       </ListboxButton>
                       <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface-tertiary py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
@@ -104,7 +104,7 @@
                           v-slot="{ active, selected }"
                         >
                           <li :class="[
-                            active ? 'bg-primary-600 text-white' : 'text-gray-200',
+                            active ? 'bg-primary-600 text-white' : 'text-text',
                             'relative cursor-pointer select-none py-2 pl-10 pr-4'
                           ]">
                             <div class="flex items-center justify-between">
@@ -130,13 +130,13 @@
                 <!-- Round Robin Configuration -->
                 <div v-if="selectedPolicy === 'round_robin'" class="space-y-4">
                   <div>
-                    <label class="text-sm font-medium text-gray-300 block mb-2">Region</label>
+                    <label class="text-sm font-medium text-text-secondary block mb-2">Region</label>
                     <Listbox v-model="roundRobinRegion">
                       <div class="relative">
                         <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface-tertiary py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
                           <span class="text-white">{{ getRegionName(roundRobinRegion) }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ChevronUpDownIconMini class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                            <ChevronUpDownIconMini class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
                           </span>
                         </ListboxButton>
                         <ListboxOptions class="absolute z-10 mt-1 w-full overflow-auto rounded-lg bg-surface-tertiary py-1 shadow-lg">
@@ -147,7 +147,7 @@
                             v-slot="{ active, selected }"
                           >
                             <li :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-gray-200',
+                              active ? 'bg-primary-600 text-white' : 'text-text',
                               'relative cursor-pointer select-none py-2 pl-10 pr-4'
                             ]">
                               <div class="flex justify-between">
@@ -165,40 +165,31 @@
                   </div>
 
                   <div>
-                    <label class="text-sm font-medium text-gray-300 block mb-2">Rotation Interval</label>
+                    <label class="text-sm font-medium text-text-secondary block mb-2">Rotation Interval</label>
                     <div class="flex items-center gap-3">
-                      <div class="relative">
-                        <input
-                          v-model.number="roundRobinInterval"
-                          type="number"
-                          min="60"
-                          max="86400"
-                          class="w-28 rounded-lg bg-surface-tertiary ring-1 ring-inset border-border text-white pl-3 pr-8 py-2 focus:ring-2 focus:ring-primary-500 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                        />
-                        <div class="absolute inset-y-0 right-0 flex flex-col justify-center pr-2">
-                          <button type="button" @click="roundRobinInterval = Math.min(86400, roundRobinInterval + 60)" class="text-gray-400 hover:text-white">
-                            <ChevronUpIconMini class="h-3 w-3" />
-                          </button>
-                          <button type="button" @click="roundRobinInterval = Math.max(60, roundRobinInterval - 60)" class="text-gray-400 hover:text-white">
-                            <ChevronDownIconMini class="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                      <span class="text-gray-400">seconds</span>
-                      <span class="text-gray-500 text-sm">({{ formatDuration(roundRobinInterval) }})</span>
+                      <NumberInput
+                        v-model="roundRobinInterval"
+                        :min="60"
+                        :max="86400"
+                        :step="60"
+                        size="sm"
+                        input-class="w-28"
+                      />
+                      <span class="text-text-secondary">seconds</span>
+                      <span class="text-text-tertiary text-sm">({{ formatDuration(roundRobinInterval) }})</span>
                     </div>
                   </div>
                 </div>
 
                 <!-- Current Assignment Info -->
                 <div v-if="currentRouting?.configured" class="rounded-lg bg-surface-tertiary p-4">
-                  <h4 class="text-sm font-medium text-gray-300 mb-2">Current Configuration</h4>
+                  <h4 class="text-sm font-medium text-text-secondary mb-2">Current Configuration</h4>
                   <div class="grid grid-cols-2 gap-2 text-sm">
-                    <div class="text-gray-400">Policy:</div>
+                    <div class="text-text-secondary">Policy:</div>
                     <div class="text-white">{{ getRoutingPolicyName(currentRouting.routing_policy) }}</div>
-                    <div v-if="currentRouting.exit_peer_name" class="text-gray-400">Exit:</div>
+                    <div v-if="currentRouting.exit_peer_name" class="text-text-secondary">Exit:</div>
                     <div v-if="currentRouting.exit_peer_name" class="text-white">{{ currentRouting.exit_peer_name }}</div>
-                    <div v-if="currentRouting.region" class="text-gray-400">Region:</div>
+                    <div v-if="currentRouting.region" class="text-text-secondary">Region:</div>
                     <div v-if="currentRouting.region" class="text-white">{{ getRegionName(currentRouting.region) }}</div>
                   </div>
                 </div>
@@ -206,8 +197,8 @@
                 <!-- Bypass Networks (Split Tunneling) -->
                 <div class="space-y-3">
                   <div class="flex items-center justify-between">
-                    <label class="text-sm font-medium text-gray-300">Bypass Networks</label>
-                    <span class="text-xs text-gray-500">Networks NOT routed through VPN</span>
+                    <label class="text-sm font-medium text-text-secondary">Bypass Networks</label>
+                    <span class="text-xs text-text-tertiary">Networks NOT routed through VPN</span>
                   </div>
 
                   <!-- Selected bypass networks -->
@@ -227,7 +218,7 @@
                       </button>
                     </span>
                   </div>
-                  <div v-else class="text-sm text-gray-500 italic">
+                  <div v-else class="text-sm text-text-tertiary italic">
                     No bypass networks configured
                   </div>
 
@@ -247,7 +238,7 @@
                     <div v-if="loadingNetworks" class="text-center py-2">
                       <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-500 mx-auto"></div>
                     </div>
-                    <div v-else-if="availableNetworksToAdd.length === 0" class="text-sm text-gray-500 text-center py-2">
+                    <div v-else-if="availableNetworksToAdd.length === 0" class="text-sm text-text-tertiary text-center py-2">
                       All networks already added
                     </div>
                     <div v-else class="space-y-1">
@@ -259,7 +250,7 @@
                       >
                         <div>
                           <p class="text-sm text-white">{{ network.network_name }}</p>
-                          <p class="text-xs text-gray-400 font-mono">{{ network.network_cidr }}</p>
+                          <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
                         </div>
                         <PlusCircleIcon class="h-5 w-5 text-success-400" />
                       </button>
@@ -267,7 +258,7 @@
 
                     <!-- Manual input -->
                     <div class="border-t border-border pt-2 mt-2">
-                      <p class="text-xs text-gray-500 mb-2">Or enter custom CIDR:</p>
+                      <p class="text-xs text-text-tertiary mb-2">Or enter custom CIDR:</p>
                       <div class="flex gap-2">
                         <input
                           v-model="newBypassNetwork"
@@ -298,7 +289,7 @@
               <div class="mt-6 flex justify-end gap-3">
                 <button
                   @click="close"
-                  class="rounded-lg bg-surface-tertiary px-4 py-2 text-sm font-medium text-gray-300 hover:bg-surface-secondary"
+                  class="rounded-lg bg-surface-tertiary px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-secondary"
                 >
                   Cancel
                 </button>
@@ -351,7 +342,8 @@ import {
   PlusIcon,
   PlusCircleIcon
 } from '@heroicons/vue/24/outline'
-import { ChevronUpDownIcon as ChevronUpDownIconMini, ChevronUpIcon as ChevronUpIconMini, ChevronDownIcon as ChevronDownIconMini } from '@heroicons/vue/20/solid'
+import { ChevronUpDownIcon as ChevronUpDownIconMini } from '@heroicons/vue/20/solid'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import {
   listAvailableExits,
   listAvailableRegions,

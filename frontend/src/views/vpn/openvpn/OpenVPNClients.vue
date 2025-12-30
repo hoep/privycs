@@ -185,7 +185,7 @@
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-gray-400 to-gray-500"></div>
+          <div class="h-1 bg-gradient-to-r from-text-tertiary to-text-secondary"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -478,6 +478,15 @@
                   >
                     <ArrowDownTrayIcon class="h-4 w-4" />
                   </button>
+                  <!-- VPN Exit Routing Button (only for overlay_clients interfaces) -->
+                  <button
+                    v-if="isOverlayClient(client)"
+                    @click="openRoutingConfig(client)"
+                    class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
+                    title="Configure VPN Exit Routing"
+                  >
+                    <GlobeAltIcon class="h-4 w-4" />
+                  </button>
                   <button
                     @click="openEditModal(client)"
                     class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
@@ -596,6 +605,18 @@
                   </button>
                 </div>
 
+                <!-- VPN Exit Routing (only for overlay_clients interfaces) -->
+                <div v-if="isOverlayClient(client)" class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="openRoutingConfig(client)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-secondary-600 dark:text-secondary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
+                    title="VPN Exit Routing"
+                  >
+                    <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
                 <!-- Edit Client -->
                 <div class="-ml-px flex w-0 flex-1">
                   <button
@@ -613,7 +634,10 @@
                   <button
                     type="button"
                     @click="openDeleteModal(client)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
+                    :class="[
+                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors',
+                      isOverlayClient(client) ? '' : 'rounded-br-lg'
+                    ]"
                     title="Delete Client"
                   >
                     <TrashIcon class="h-5 w-5" aria-hidden="true" />
@@ -1614,7 +1638,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-900/80 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-black/80 backdrop-blur-sm" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -1666,7 +1690,7 @@
                 </div>
                 <!-- Content -->
                 <div class="p-6 max-h-[70vh] overflow-auto">
-                  <pre class="text-xs font-mono bg-gray-900 text-gray-100 p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all">{{ configViewContent }}</pre>
+                  <pre class="text-xs font-mono bg-surface-tertiary dark:bg-black text-text p-4 rounded-lg overflow-x-auto whitespace-pre-wrap break-all">{{ configViewContent }}</pre>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -1674,6 +1698,17 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Peer Routing Config Modal (for overlay_clients interfaces) -->
+    <PeerRoutingConfig
+      v-if="selectedClientForRouting"
+      :is-open="showRoutingModal"
+      :peer="selectedClientForRouting"
+      :provider-interface-id="overlayProviderInterfaceId"
+      :server-interface-id="selectedClientForRouting?.interface_id"
+      @close="closeRoutingConfig"
+      @saved="handleRoutingConfigSaved"
+    />
 
     <!-- Geolocation Tooltip -->
     <GeolocationTooltip
@@ -1742,14 +1777,17 @@ import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeo
 import OpenVPNClientsGeoGraph from '@/components/openvpn/OpenVPNClientsGeoGraph.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import ClientTemplatesTab from '@/components/openvpn/ClientTemplatesTab.vue'
+import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import { listClientTemplates, listTemplatesByInterface } from '@/services/openvpnClientTemplatesApi'
 import { getAllPeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
 import { useToast } from '@/composables/useToast'
+import { useDialog } from '@/composables/useDialog'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import { useGeolocation } from '@/composables/useGeolocation'
 
-// Toast notifications
+// Toast notifications and dialog
 const toast = useToast()
+const { showConfirm } = useDialog()
 
 // Geolocation for client endpoints
 const { batchLookupIPs, checkGeolocationStatus, geolocationAvailable } = useGeolocation()
@@ -1835,6 +1873,11 @@ const clientToEdit = ref(null)
 const configViewClient = ref(null)
 const configViewContent = ref('')
 const configCopied = ref(false)
+
+// Routing config modal state (for overlay_clients interfaces)
+const showRoutingModal = ref(false)
+const selectedClientForRouting = ref(null)
+const overlayProviderInterfaceId = ref(null)
 
 // Validation errors
 const clientNameError = ref('')
@@ -2738,6 +2781,44 @@ const confirmDelete = async () => {
   }
 }
 
+// Check if a client is on an overlay_clients interface
+const isOverlayClient = (client) => {
+  if (!client?.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === client.interface_id)
+  return iface?.interface_role === 'overlay_clients'
+}
+
+// Open VPN Exit Routing configuration modal
+const openRoutingConfig = (client) => {
+  // Transform OpenVPN client to peer-like structure for PeerRoutingConfig
+  selectedClientForRouting.value = {
+    id: client.id,
+    peer_name: client.client_name || client.certificate_cn,
+    peer_type: 'openvpn_client',
+    interface_id: client.interface_id,
+    is_connected: client.is_connected,
+    // Mark as OpenVPN client for the routing component
+    is_openvpn_client: true,
+    openvpn_client_id: client.id
+  }
+  // Find the overlay_providers interface ID
+  const providerInterface = interfaces.value.find(i => i.interface_role === 'overlay_providers')
+  overlayProviderInterfaceId.value = providerInterface?.id || null
+  showRoutingModal.value = true
+}
+
+const closeRoutingConfig = () => {
+  showRoutingModal.value = false
+  selectedClientForRouting.value = null
+}
+
+const handleRoutingConfigSaved = (data) => {
+  closeRoutingConfig()
+  toast.success('VPN Exit Routing updated successfully')
+  // Reload clients to reflect any changes
+  loadClients()
+}
+
 // Download Config
 const downloadConfig = async (client) => {
   try {
@@ -2879,7 +2960,14 @@ const editExitPoint = (exit) => {
 }
 
 const deleteExitPoint = async (exit) => {
-  if (!confirm(`Delete exit point "${exit.exit_name}"?`)) return
+  const confirmed = await showConfirm({
+    title: 'Delete Exit Point',
+    message: `Delete exit point "${exit.exit_name}"?`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     await openvpnOverlayApi.deleteExit(exit.provider_id, exit.id)

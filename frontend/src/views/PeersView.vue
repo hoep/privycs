@@ -276,7 +276,7 @@
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ filters.interface !== 'all' ? filters.interface : 'All Interfaces' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
@@ -302,7 +302,7 @@
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
@@ -332,7 +332,7 @@
         </div>
         <!-- Search -->
         <div class="relative">
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
           <input
             v-model="filters.search"
             type="text"
@@ -812,7 +812,7 @@
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ exitPointsFilters.interface !== 'all' ? exitPointsFilters.interface : 'All Interfaces' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
@@ -838,7 +838,7 @@
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
               {{ exitPointsFilters.status !== 'all' ? exitPointsFilters.status.charAt(0).toUpperCase() + exitPointsFilters.status.slice(1) : 'All Status' }}
-              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
@@ -868,7 +868,7 @@
         </div>
         <!-- Search -->
         <div class="relative">
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
           <input
             v-model="exitPointSearch"
             @input="() => console.log('[PeersView] exitPointSearch changed:', exitPointSearch)"
@@ -1240,7 +1240,7 @@
             <Menu as="div" class="relative inline-block">
               <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
                 {{ historyFilters.eventType ? historyEventTypeLabels[historyFilters.eventType] : 'All Events' }}
-                <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                 <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
@@ -1539,7 +1539,7 @@
 
           <!-- Empty State -->
           <div v-else class="card p-12 text-center">
-            <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
+            <ClockIcon class="mx-auto h-12 w-12 text-text-tertiary" />
             <h3 class="mt-2 text-sm font-semibold text-text">No history entries</h3>
             <p class="mt-1 text-sm text-text-secondary">
               Exit point health changes and client routing will appear here once overlay routing is active.
@@ -1882,7 +1882,7 @@
                             :class="formData.overlay_autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in'"
                             class="absolute inset-0 flex h-full w-full items-center justify-center transition-opacity"
                           >
-                            <svg class="h-3 w-3 text-gray-400" fill="none" viewBox="0 0 12 12">
+                            <svg class="h-3 w-3 text-text-tertiary" fill="none" viewBox="0 0 12 12">
                               <path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                           </span>
@@ -2251,31 +2251,14 @@
                 <label class="block text-sm font-medium text-text">
                   Persistent Keepalive <span class="text-xs text-text-tertiary">(seconds)</span>
                 </label>
-                <div class="mt-1 relative">
-                  <input
-                    v-model.number="formData.persistent_keepalive"
-                    type="number"
-                    min="0"
-                    max="65535"
-                    class="block w-full rounded-md pl-3 pr-12 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                <div class="mt-1">
+                  <NumberInput
+                    v-model="formData.persistent_keepalive"
+                    :min="0"
+                    :max="65535"
                     placeholder="25"
+                    size="md"
                   />
-                  <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                    <button
-                      type="button"
-                      @click="incrementKeepalive"
-                      class="flex items-center justify-center px-2 h-1/2 hover:bg-surface-secondary rounded-tr-md transition-colors"
-                    >
-                      <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-                    </button>
-                    <button
-                      type="button"
-                      @click="decrementKeepalive"
-                      class="flex items-center justify-center px-2 h-1/2 hover:bg-surface-secondary rounded-br-md transition-colors border-t border-border"
-                    >
-                      <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-                    </button>
-                  </div>
                 </div>
                 <p class="mt-1 text-xs text-text-tertiary">Recommended: 25 for NAT traversal</p>
               </div>
@@ -2519,11 +2502,15 @@ import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
 import PeerBulkActions from '@/components/peers/PeerBulkActions.vue'
 import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
+import { useToast } from '@/composables/useToast'
+
+const { showToast } = useToast()
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 import overlayApi from '@/services/overlayApi'
 import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
@@ -3276,11 +3263,11 @@ const generateKeyPair = async () => {
       console.log('Key pair generated successfully')
     } else {
       console.error('Invalid response from key generation API')
-      alert('Failed to generate key pair: Invalid response')
+      showToast('Failed to generate key pair: Invalid response', 'error')
     }
   } catch (err: any) {
     console.error('Failed to generate key pair:', err)
-    alert('Failed to generate key pair: ' + (err.message || 'Unknown error'))
+    showToast('Failed to generate key pair: ' + (err.message || 'Unknown error'), 'error')
   }
 }
 
@@ -3290,10 +3277,10 @@ const copyPrivateKey = async () => {
   try {
     await navigator.clipboard.writeText(generatedPrivateKey.value)
     console.log('Private key copied to clipboard')
-    // Could add a toast notification here
+    showToast('Private key copied to clipboard', 'success')
   } catch (err) {
     console.error('Failed to copy private key:', err)
-    alert('Failed to copy to clipboard')
+    showToast('Failed to copy to clipboard', 'error')
   }
 }
 
@@ -3309,11 +3296,11 @@ const generatePresharedKey = async () => {
       console.log('Preshared key generated successfully')
     } else {
       console.error('Invalid response from preshared key generation API')
-      alert('Failed to generate preshared key: Invalid response')
+      showToast('Failed to generate preshared key: Invalid response', 'error')
     }
   } catch (err: any) {
     console.error('Failed to generate preshared key:', err)
-    alert('Failed to generate preshared key: ' + (err.message || 'Unknown error'))
+    showToast('Failed to generate preshared key: ' + (err.message || 'Unknown error'), 'error')
   }
 }
 
@@ -4623,14 +4610,5 @@ const loadUsers = async () => {
 </script>
 
 <style scoped>
-/* Remove default number input spinners (system chevrons) */
-input[type="number"]::-webkit-inner-spin-button,
-input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-input[type="number"] {
-  -moz-appearance: textfield;
-}
+/* Scoped styles for PeersView */
 </style>

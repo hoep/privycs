@@ -380,13 +380,10 @@
               <label class="block text-sm font-medium text-text mb-2">
                 Validity (days) <span class="text-error-500">*</span>
               </label>
-              <input
-                v-model.number="formData.validity_days"
-                type="number"
-                required
-                min="1"
+              <NumberInput
+                v-model="formData.validity_days"
+                :min="1"
                 placeholder="3650"
-                class="input"
               />
               <p class="mt-1 text-xs text-text-secondary">Default: 10 years</p>
             </div>
@@ -604,6 +601,7 @@ import { ChevronUpDownIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon } from '@h
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption, ListboxLabel } from '@headlessui/vue'
 import { getOpenVPNCAs, createOpenVPNCA, getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'
 import { useToast } from '@/composables/useToast'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const { showToast } = useToast()
 

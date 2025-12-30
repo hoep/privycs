@@ -28,7 +28,7 @@
               <div class="absolute right-0 top-0 pr-4 pt-4">
                 <button
                   type="button"
-                  class="rounded-md bg-surface text-gray-400 hover:text-text"
+                  class="rounded-md bg-surface text-text-tertiary hover:text-text"
                   @click="handleClose"
                 >
                   <span class="sr-only">Close</span>
@@ -134,7 +134,7 @@
                     placeholder="DE, US, FR, etc."
                     maxlength="2"
                     required
-                    class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
+                    class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
                   />
                   <p class="mt-1 text-xs text-text-secondary">
                     ISO 3166-1 alpha-2 country code for this peer. Each peer will run in an isolated network namespace.

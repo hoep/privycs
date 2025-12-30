@@ -29,7 +29,7 @@
               <div class="absolute right-0 top-0 pr-4 pt-4">
                 <button
                   type="button"
-                  class="rounded-md bg-surface text-gray-400 hover:text-text"
+                  class="rounded-md bg-surface text-text-tertiary hover:text-text"
                   @click="handleClose"
                 >
                   <span class="sr-only">Close</span>
@@ -299,8 +299,8 @@
                           @click="showPassword = !showPassword"
                           class="absolute inset-y-0 right-0 flex items-center pr-3"
                         >
-                          <EyeIcon v-if="!showPassword" class="h-5 w-5 text-gray-400" />
-                          <EyeSlashIcon v-else class="h-5 w-5 text-gray-400" />
+                          <EyeIcon v-if="!showPassword" class="h-5 w-5 text-text-tertiary" />
+                          <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary" />
                         </button>
                       </div>
                     </div>
@@ -319,7 +319,7 @@
                       type="text"
                       v-model="form.providerName"
                       placeholder="e.g., Mullvad Vienna"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
@@ -331,7 +331,7 @@
                       type="text"
                       v-model="form.description"
                       placeholder="Optional description"
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
@@ -344,7 +344,7 @@
                       v-model="form.countryCode"
                       maxlength="2"
                       placeholder="DE, US, AT..."
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface uppercase"
                     />
                   </div>
 
@@ -356,7 +356,7 @@
                       type="text"
                       v-model="form.city"
                       placeholder="Vienna, Frankfurt..."
-                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      class="mt-1 block w-full rounded-md border-0 py-1.5 text-text shadow-sm ring-1 ring-inset border-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                     />
                   </div>
 
@@ -381,7 +381,7 @@
                         id="use-dco"
                         type="checkbox"
                         v-model="form.useDco"
-                        class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600"
+                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
                       />
                       <label for="use-dco" class="ml-2 block text-sm text-text">
                         Enable DCO
@@ -392,7 +392,7 @@
                         id="autostart"
                         type="checkbox"
                         v-model="form.autostart"
-                        class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600"
+                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
                       />
                       <label for="autostart" class="ml-2 block text-sm text-text">
                         Autostart Exit

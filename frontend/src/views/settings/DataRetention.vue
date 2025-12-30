@@ -61,7 +61,7 @@
           <div class="p-5">
             <div class="flex items-center">
               <div class="flex-shrink-0">
-                <CircleStackIcon class="h-6 w-6 text-gray-400" />
+                <CircleStackIcon class="h-6 w-6 text-text-tertiary" />
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
@@ -241,7 +241,7 @@
                 </div>
               </div>
               <div v-else class="text-center py-8">
-                <ExclamationTriangleIcon class="mx-auto h-12 w-12 text-gray-400" />
+                <ExclamationTriangleIcon class="mx-auto h-12 w-12 text-text-tertiary" />
                 <p class="mt-2 text-sm text-text-tertiary">
                   No active retention policy configured
                 </p>
@@ -418,7 +418,7 @@
                 </div>
               </div>
               <div v-else class="text-center py-8">
-                <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
+                <ClockIcon class="mx-auto h-12 w-12 text-text-tertiary" />
                 <p class="mt-2 text-sm text-text-tertiary">
                   Loading snapshot configuration...
                 </p>
@@ -468,7 +468,7 @@
                 >
                   <span
                     :class="[
-                      activeConfig.cleanup_enabled ? 'bg-success-500' : 'bg-gray-400',
+                      activeConfig.cleanup_enabled ? 'bg-success-500' : 'bg-text-tertiary',
                       'w-2 h-2 rounded-full mr-2'
                     ]"
                   ></span>

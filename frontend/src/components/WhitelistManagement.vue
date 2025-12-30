@@ -36,7 +36,7 @@
               <th v-if="showAgentColumn" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('agent_id')" class="group inline-flex">
                   Agent
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                     <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
                     <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
                     <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -46,7 +46,7 @@
               <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('cidr_notation')" class="group inline-flex">
                   IP / CIDR
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                     <ChevronDownIcon v-if="sortColumn === 'cidr_notation' && sortOrder === 'desc'" class="h-5 w-5" />
                     <ChevronUpIcon v-else-if="sortColumn === 'cidr_notation' && sortOrder === 'asc'" class="h-5 w-5" />
                     <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -56,7 +56,7 @@
               <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('whitelist_type')" class="group inline-flex">
                   Type
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                     <ChevronDownIcon v-if="sortColumn === 'whitelist_type' && sortOrder === 'desc'" class="h-5 w-5" />
                     <ChevronUpIcon v-else-if="sortColumn === 'whitelist_type' && sortOrder === 'asc'" class="h-5 w-5" />
                     <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -66,7 +66,7 @@
               <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 <button @click="sortBy('reason')" class="group inline-flex">
                   Reason
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                  <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                     <ChevronDownIcon v-if="sortColumn === 'reason' && sortOrder === 'desc'" class="h-5 w-5" />
                     <ChevronUpIcon v-else-if="sortColumn === 'reason' && sortOrder === 'asc'" class="h-5 w-5" />
                     <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
@@ -81,9 +81,9 @@
           <tbody class="bg-surface divide-y divide-border">
             <tr v-if="sortedEntries.length === 0">
               <td :colspan="showAgentColumn ? 5 : 4" class="px-6 py-12 text-center">
-                <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
+                <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-tertiary" />
                 <p class="mt-2 text-sm text-text-secondary">No whitelist entries</p>
-                <p class="text-xs text-gray-400">All whitelist entries will appear here</p>
+                <p class="text-xs text-text-tertiary">All whitelist entries will appear here</p>
               </td>
             </tr>
             <tr v-for="entry in sortedEntries" :key="entry.id + '-' + entry.agent_id" class="hover:bg-surface-secondary/50">
@@ -150,7 +150,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-900/75 backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -199,13 +199,13 @@
                       Target Agent <span class="text-error-500">*</span>
                     </label>
                     <Menu as="div" class="relative mt-2">
-                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-success-600 dark:focus:ring-success-500 sm:text-sm sm:leading-6 hover:ring-gray-400 dark:hover:ring-gray-500 transition-all">
+                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-success-600 dark:focus:ring-success-500 sm:text-sm sm:leading-6 hover:ring-border transition-all">
                         <span class="flex items-center">
                           <ServerIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" aria-hidden="true" />
                           <span class="ml-3 block truncate">{{ formData.agent_id || 'Select an agent' }}</span>
                         </span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
-                          <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          <ChevronDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
                         </span>
                       </MenuButton>
 
@@ -346,7 +346,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-900/75 backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">

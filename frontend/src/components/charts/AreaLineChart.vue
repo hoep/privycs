@@ -3,7 +3,7 @@
   <div class="">
       <!-- Header -->
       <div class="flex items-center justify-end mb-1">
-        <div v-if="isLoading" class="w-3 h-3 border border-gray-300 border-t-primary-500 rounded-full animate-spin"></div>
+        <div v-if="isLoading" class="w-3 h-3 border border-border border-t-primary-500 rounded-full animate-spin"></div>
       </div>
 
       <!-- Subtitle showing current rates -->
@@ -126,7 +126,7 @@
                 <div class="w-2 h-2 rounded-full" :style="`background: ${colors.rx.main}`"></div>
                 <span>RX: {{ tooltip.rxValue }}</span>
               </div>
-              <div class="text-gray-300 text-center">{{ tooltip.time }}</div>
+              <div class="text-text-tertiary text-center">{{ tooltip.time }}</div>
             </div>
           </div>
 

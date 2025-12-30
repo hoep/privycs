@@ -207,13 +207,12 @@
                       Persistent Keepalive <span class="text-xs text-text-tertiary">(seconds)</span>
                     </label>
                     <div class="mt-1">
-                      <input
-                        v-model.number="formData.persistent_keepalive"
-                        type="number"
-                        min="0"
-                        max="300"
-                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      <NumberInput
+                        v-model="formData.persistent_keepalive"
+                        :min="0"
+                        :max="300"
                         placeholder="25"
+                        inputClass="w-full"
                       />
                     </div>
                     <p class="mt-1 text-xs text-text-tertiary">
@@ -273,6 +272,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { BoltIcon, ChevronDownIcon, ExclamationCircleIcon, SparklesIcon } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import { getInterfaces } from '@/services/interfacesApi'
 import { createPeerTemplate } from '@/services/peerTemplatesApi'

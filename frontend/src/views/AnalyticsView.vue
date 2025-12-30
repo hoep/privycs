@@ -78,7 +78,7 @@
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
-              <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
               <h3 class="mt-2 text-sm font-semibold text-text">No Agent Selected</h3>
               <p class="mt-1 text-sm text-text-secondary">Please select an agent to view network analytics</p>
             </div>
@@ -93,7 +93,7 @@
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
-              <LockClosedIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <LockClosedIcon class="mx-auto h-12 w-12 text-text-tertiary" />
               <h3 class="mt-2 text-sm font-semibold text-text">No Agent Selected</h3>
               <p class="mt-1 text-sm text-text-secondary">Please select an agent to view VPN analytics</p>
             </div>
@@ -108,7 +108,7 @@
           />
           <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
             <div class="text-center">
-              <UserGroupIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <UserGroupIcon class="mx-auto h-12 w-12 text-text-tertiary" />
               <h3 class="mt-2 text-sm font-semibold text-text">No Agent Selected</h3>
               <p class="mt-1 text-sm text-text-secondary">Please select an agent to view peer analytics</p>
             </div>

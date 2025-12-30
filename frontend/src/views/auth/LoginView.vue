@@ -330,7 +330,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-900/50 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -589,7 +589,7 @@ const getProviderButtonStyle = (provider) => {
 // Get provider button classes based on official brand guidelines
 const getProviderButtonClass = (provider) => {
   if (oauthLoading.value) {
-    return 'opacity-50 cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
+    return 'opacity-50 cursor-not-allowed border-border bg-surface-secondary text-text-tertiary'
   }
 
   // If custom color is set, use neutral classes (styling is handled by getProviderButtonStyle)

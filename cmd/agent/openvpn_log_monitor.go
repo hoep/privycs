@@ -118,9 +118,15 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 		"/run/openvpn/status.log",
 	}
 
-	// Also check for interface-specific status files
-	interfaceStatusGlob := "/var/log/openvpn/*/status.log"
+	// Check for interface-specific status files (e.g., status-ovnShield1.log)
+	interfaceStatusGlob := "/var/log/openvpn/status-*.log"
 	if matches, err := glob(interfaceStatusGlob); err == nil {
+		statusFiles = append(statusFiles, matches...)
+	}
+
+	// Also check for status files in interface subdirectories
+	subDirStatusGlob := "/var/log/openvpn/*/status.log"
+	if matches, err := glob(subDirStatusGlob); err == nil {
 		statusFiles = append(statusFiles, matches...)
 	}
 
@@ -257,9 +263,16 @@ func (m *OpenVPNLogMonitor) syncExistingConnections() {
 		"/run/openvpn/status.log",
 	}
 
-	// Also check for interface-specific status files
-	interfaceStatusGlob := "/var/log/openvpn/*/status.log"
+	// Check for interface-specific status files (e.g., status-ovnShield1.log)
+	interfaceStatusGlob := "/var/log/openvpn/status-*.log"
 	if matches, err := glob(interfaceStatusGlob); err == nil {
+		statusFiles = append(statusFiles, matches...)
+		log.Printf("[INFO] agent: OpenVPN startup sync: found %d interface-specific status files", len(matches))
+	}
+
+	// Also check for status files in interface subdirectories
+	subDirStatusGlob := "/var/log/openvpn/*/status.log"
+	if matches, err := glob(subDirStatusGlob); err == nil {
 		statusFiles = append(statusFiles, matches...)
 	}
 

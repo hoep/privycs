@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+        <div class="fixed inset-0 bg-black/50 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -142,7 +142,7 @@
                             {{ alert.src_ip }}{{ alert.src_port ? ':' + alert.src_port : '' }}
                           </p>
                           <button @click="copyToClipboard(alert.src_ip)" class="p-1 hover:bg-surface-tertiary rounded transition-colors">
-                            <ClipboardDocumentIcon class="h-4 w-4 text-gray-400" />
+                            <ClipboardDocumentIcon class="h-4 w-4 text-text-tertiary" />
                           </button>
                         </div>
                       </div>
@@ -153,7 +153,7 @@
                             {{ alert.dest_ip }}{{ alert.dest_port ? ':' + alert.dest_port : '' }}
                           </p>
                           <button @click="copyToClipboard(alert.dest_ip)" class="p-1 hover:bg-surface-tertiary rounded transition-colors">
-                            <ClipboardDocumentIcon class="h-4 w-4 text-gray-400" />
+                            <ClipboardDocumentIcon class="h-4 w-4 text-text-tertiary" />
                           </button>
                         </div>
                       </div>

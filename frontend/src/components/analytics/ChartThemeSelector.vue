@@ -15,7 +15,7 @@
           />
         </span>
         <span class="text-sm text-text-secondary">{{ activeTheme?.name }}</span>
-        <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-4 h-4 text-text-tertiary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
@@ -356,7 +356,7 @@
             <button
               @click="saveTheme"
               :disabled="!newThemeName.trim()"
-              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-lg transition-colors"
+              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-tertiary disabled:cursor-not-allowed rounded-lg transition-colors"
             >
               {{ editingTheme ? 'Save Changes' : 'Create Theme' }}
             </button>

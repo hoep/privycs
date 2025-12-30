@@ -109,7 +109,7 @@
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-gray-400 to-gray-500"></div>
+          <div class="h-1 bg-gradient-to-r from-text-tertiary to-text-secondary"></div>
         </div>
       </div>
 

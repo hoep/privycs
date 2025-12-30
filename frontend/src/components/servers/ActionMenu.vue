@@ -98,12 +98,14 @@ import {
   TrashIcon
 } from '@heroicons/vue/24/outline'
 import { useRouter } from 'vue-router'
+import { useDialog } from '@/composables/useDialog'
 
 const props = defineProps<{
   serverId: string
 }>()
 
 const router = useRouter()
+const { showConfirm } = useDialog()
 
 const restartServer = () => {
   console.log('Restart server:', props.serverId)
@@ -119,10 +121,16 @@ const exportConfig = () => {
   // TODO: Implement export functionality
 }
 
-const deleteServer = () => {
-  if (confirm(`Are you sure you want to delete server ${props.serverId}?`)) {
-    console.log('Delete server:', props.serverId)
-    // TODO: Implement delete functionality
-  }
+const deleteServer = async () => {
+  const confirmed = await showConfirm({
+    title: 'Delete Server',
+    message: `Are you sure you want to delete server ${props.serverId}?`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+  console.log('Delete server:', props.serverId)
+  // TODO: Implement delete functionality
 }
 </script>

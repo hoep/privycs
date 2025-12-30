@@ -78,11 +78,11 @@
                 class="relative flex cursor-pointer rounded-lg border p-4 focus:outline-none"
                 :class="form.selectionStrategy === strategy.value
                   ? 'border-primary-600 bg-primary-50 dark:bg-primary-900/20 ring-2 ring-primary-600'
-                  : 'border-border hover:border-gray-400 dark:hover:border-gray-500'"
+                  : 'border-border hover:border-text-tertiary'"
               >
                 <div class="flex flex-col flex-1">
                   <div class="flex items-center gap-2 mb-2">
-                    <component :is="strategy.icon" class="h-6 w-6" :class="form.selectionStrategy === strategy.value ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'" />
+                    <component :is="strategy.icon" class="h-6 w-6" :class="form.selectionStrategy === strategy.value ? 'text-primary-600 dark:text-primary-400' : 'text-text-tertiary'" />
                     <span class="font-medium text-text">{{ strategy.label }}</span>
                   </div>
                   <p class="text-sm text-text-secondary">{{ strategy.description }}</p>
@@ -162,13 +162,10 @@
                 <label for="rotation-interval" class="block text-sm font-medium text-text mb-2">
                   Rotation Interval (minutes)
                 </label>
-                <input
-                  type="number"
-                  id="rotation-interval"
-                  v-model.number="form.rotationIntervalMinutes"
-                  min="0"
-                  step="5"
-                  class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface"
+                <NumberInput
+                  v-model="form.rotationIntervalMinutes"
+                  :min="0"
+                  :step="5"
                 />
                 <p class="mt-2 text-xs text-text-secondary">
                   Set to 0 to disable automatic rotation. Recommended: 30-60 minutes for enhanced privacy.
@@ -306,6 +303,7 @@ import {
 import overlayApi from '@/services/overlayApi'
 import interfacesApi from '@/services/interfacesApi'
 import CountryMultiSelect from '@/components/overlay/CountryMultiSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const router = useRouter()
 const currentStep = ref(0)

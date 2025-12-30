@@ -51,7 +51,7 @@
                     <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md subcard px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
                       <span v-if="selectedInterface">{{ selectedInterface.label }}</span>
                       <span v-else class="text-text-secondary">Select network interface...</span>
-                      <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+                      <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" aria-hidden="true" />
                     </MenuButton>
                     <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                       <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left divide-y divide-border rounded-md modal border border-border shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
@@ -83,7 +83,7 @@
                     v-model="config.customInterface"
                     type="text"
                     placeholder="e.g., ens18, enp0s8, wlp3s0"
-                    class="block w-full rounded-md border-border dark:bg-gray-700 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
+                    class="block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-secondary-500 focus:ring-secondary-500"
                   />
                   <p class="mt-1 text-xs text-text-secondary">
                     Enter the exact interface name from your system
@@ -109,7 +109,7 @@
                     @input="validateCIDR"
                     rows="3"
                     placeholder="10.8.0.0/24&#10;192.168.1.0/24&#10;172.16.0.0/12"
-                    class="block w-full rounded-md border-border dark:bg-gray-700 dark:text-white shadow-sm focus:border-secondary-500 focus:ring-secondary-500 font-mono text-sm"
+                    class="block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-secondary-500 focus:ring-secondary-500 font-mono text-sm"
                   ></textarea>
                   <div class="mt-1 flex items-start justify-between">
                     <p class="text-sm text-text-secondary">
@@ -135,7 +135,7 @@
                         v-model="config.mode"
                         type="radio"
                         value="ids"
-                        class="h-4 w-4 text-secondary-600 border-gray-300 focus:ring-secondary-500"
+                        class="h-4 w-4 text-secondary-600 border-border focus:ring-secondary-500"
                       />
                       <span class="ml-2 text-sm text-text">IDS (Detection only)</span>
                     </label>
@@ -144,7 +144,7 @@
                         v-model="config.mode"
                         type="radio"
                         value="ips"
-                        class="h-4 w-4 text-secondary-600 border-gray-300 focus:ring-secondary-500"
+                        class="h-4 w-4 text-secondary-600 border-border focus:ring-secondary-500"
                       />
                       <span class="ml-2 text-sm text-text">IPS (Inline prevention)</span>
                     </label>
@@ -175,7 +175,7 @@
                   <button
                     @click="startInstallation"
                     :disabled="!isConfigValid"
-                    class="px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:bg-gray-400 rounded-lg transition-colors"
+                    class="px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:bg-text-tertiary rounded-lg transition-colors"
                   >
                     Start Installation
                   </button>
@@ -222,7 +222,7 @@
                 </div>
 
                 <!-- Log Output -->
-                <div class="bg-gray-900 rounded-lg p-4 max-h-48 overflow-y-auto">
+                <div class="bg-surface-tertiary dark:bg-black rounded-lg p-4 max-h-48 overflow-y-auto">
                   <pre class="text-xs font-mono text-success-400 whitespace-pre-wrap">{{ logOutput }}</pre>
                 </div>
 
@@ -294,6 +294,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { installSuricata, connectToInstallProgress } from '@/services/suricataApi'
 import { useToast } from '@/composables/useToast'
+import { useDialog } from '@/composables/useDialog'
 import { validateMultipleCIDRs, formatCIDRValidationError, getExampleCIDRs, RFC1918_PRIVATE_NETWORKS } from '@/utils/cidrValidation'
 
 export default {
@@ -327,6 +328,7 @@ export default {
   emits: ['close', 'deployed'],
   setup(props, { emit }) {
     const { showToast } = useToast()
+    const { showConfirm } = useDialog()
 
     // Available network interfaces (common options)
     const availableInterfaces = ref([
@@ -527,11 +529,16 @@ export default {
       return 'text-text-secondary'
     }
 
-    const handleClose = () => {
+    const handleClose = async () => {
       if (isInstalling.value && !isCompleted.value) {
-        if (!confirm('Installation is in progress. Are you sure you want to close?')) {
-          return
-        }
+        const confirmed = await showConfirm({
+          title: 'Close Installation',
+          message: 'Installation is in progress. Are you sure you want to close?',
+          confirmText: 'Close',
+          cancelText: 'Cancel',
+          danger: true
+        })
+        if (!confirmed) return
       }
       emit('close')
     }

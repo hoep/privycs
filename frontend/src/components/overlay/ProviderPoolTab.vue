@@ -103,7 +103,7 @@
 
     <!-- Empty State -->
     <div v-else-if="filteredProviders.length === 0" class="text-center py-12 card">
-      <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+      <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
       <h3 class="mt-2 text-sm font-semibold text-text">No providers</h3>
       <p class="mt-1 text-sm text-text-secondary">Import a VPN provider configuration to get started.</p>
     </div>
@@ -199,6 +199,11 @@ import {
 } from '@heroicons/vue/24/outline'
 import overlayApi from '@/services/overlayApi'
 import { apiRequest } from '@/config/api'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 const emit = defineEmits(['import'])
 
@@ -293,7 +298,14 @@ const healthCheckProvider = async (provider) => {
 
 const deleteProvider = async (provider) => {
   const name = provider.name || provider.peer_name || 'this provider'
-  if (!confirm(`Delete ${name}?`)) return
+  const confirmed = await showConfirm({
+    title: 'Delete Provider',
+    message: `Are you sure you want to delete ${name}?`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     if (provider.type === 'wireguard') {
@@ -304,6 +316,7 @@ const deleteProvider = async (provider) => {
     await loadProviders()
   } catch (err) {
     console.error('Failed to delete provider:', err)
+    showToast('Failed to delete provider', 'error')
   }
 }
 

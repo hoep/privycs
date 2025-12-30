@@ -50,7 +50,7 @@ const props = defineProps({
 const chartRef = ref(null)
 
 // Use chart theme composable for dynamic theme support
-const { currentTheme, themeColors } = useChartTheme()
+const { currentTheme, themeColors, tooltipColors, isDarkMode } = useChartTheme()
 
 // Backend already provides deltas - just convert to MB - LOGIC UNCHANGED
 const trafficData = computed(() => {
@@ -82,8 +82,22 @@ const chartOption = computed(() => {
     tooltip: {
       trigger: 'axis',
       confine: true,
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: [14, 18],
+      extraCssText: 'box-shadow: 0 10px 40px -10px rgba(0,0,0,0.3); backdrop-filter: blur(8px);',
+      textStyle: {
+        color: tooltipColors.value.textColor,
+        fontSize: 13,
+        fontFamily: 'Inter, system-ui, -apple-system, sans-serif'
+      },
       axisPointer: {
-        type: 'shadow'
+        type: 'shadow',
+        shadowStyle: {
+          color: isDarkMode.value ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)'
+        }
       },
       formatter: (params) => {
         const date = new Date(params[0].axisValue)
@@ -94,14 +108,14 @@ const chartOption = computed(() => {
           minute: '2-digit'
         })
 
-        let tooltip = `<div style="margin-bottom: 8px; font-weight: 600;">${formattedDate}</div>`
+        let tooltip = `<div style="margin-bottom: 8px; font-weight: 600; color: ${tooltipColors.value.textColor};">${formattedDate}</div>`
 
         params.forEach(param => {
           const value = Math.abs(param.value[1])
           const icon = param.seriesName.includes('RX') ? '↓' : '↑'
-          tooltip += `<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px;">
+          tooltip += `<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; color: ${tooltipColors.value.textSecondary};">
             ${param.marker}
-            <span>${icon} ${param.seriesName}: <strong>${value.toFixed(2)} MB</strong></span>
+            <span>${icon} ${param.seriesName}: <strong style="color: ${tooltipColors.value.textColor};">${value.toFixed(2)} MB</strong></span>
           </div>`
         })
 

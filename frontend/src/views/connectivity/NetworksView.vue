@@ -410,34 +410,12 @@
                     <label class="block text-sm font-medium text-text mb-1">
                       VLAN ID
                     </label>
-                    <div class="relative flex items-center">
-                      <input
-                        v-model.number="formData.vlan_id"
-                        type="number"
-                        min="1"
-                        max="4094"
-                        class="w-full px-3 py-2 pr-16 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                        placeholder="Optional VLAN ID (1-4094)"
-                      />
-                      <div class="absolute right-1 flex flex-col">
-                        <button
-                          type="button"
-                          @click="incrementVlanId"
-                          class="px-2 py-0.5 text-text-secondary hover:text-text hover:bg-surface-tertiary rounded transition-colors"
-                          :disabled="formData.vlan_id !== null && formData.vlan_id >= 4094"
-                        >
-                          <ChevronUpIcon class="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          @click="decrementVlanId"
-                          class="px-2 py-0.5 text-text-secondary hover:text-text hover:bg-surface-tertiary rounded transition-colors"
-                          :disabled="formData.vlan_id !== null && formData.vlan_id <= 1"
-                        >
-                          <ChevronDownIcon class="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
+                    <NumberInput
+                      v-model="formData.vlan_id"
+                      :min="1"
+                      :max="4094"
+                      placeholder="Optional VLAN ID (1-4094)"
+                    />
                     <p class="mt-1 text-xs text-text-secondary">Valid range: 1-4094</p>
                   </div>
 
@@ -447,7 +425,7 @@
                       v-model="formData.is_active"
                       type="checkbox"
                       id="is_active"
-                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-gray-300 rounded"
+                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-border rounded"
                     />
                     <label for="is_active" class="ml-2 block text-sm text-text">
                       Network is active
@@ -487,6 +465,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { listNetworks, createNetwork, updateNetwork, deleteNetwork as deleteNetworkApi, type Network } from '@/services/routingApi'
 import { isValidCIDR } from '@/utils/cidrValidation'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
 import {
   Dialog,
   DialogPanel,
@@ -520,6 +500,10 @@ import {
   UserGroupIcon,
   Square3Stack3DIcon
 } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 // State
 const networks = ref<Network[]>([])
@@ -645,26 +629,9 @@ function getTypeColor(type: string): string {
     management: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300',
     guest: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-300',
     iot: 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-300',
-    other: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300'
+    other: 'bg-surface-secondary text-text dark:bg-surface-tertiary dark:text-text-secondary'
   }
   return colors[type] || colors.other
-}
-
-// VLAN ID increment/decrement functions
-function incrementVlanId() {
-  if (formData.value.vlan_id === null) {
-    formData.value.vlan_id = 1
-  } else if (formData.value.vlan_id < 4094) {
-    formData.value.vlan_id++
-  }
-}
-
-function decrementVlanId() {
-  if (formData.value.vlan_id === null) {
-    formData.value.vlan_id = 4094
-  } else if (formData.value.vlan_id > 1) {
-    formData.value.vlan_id--
-  }
 }
 
 function openCreateModal() {
@@ -721,21 +688,28 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save network:', error)
-    alert(`Failed to ${isEditMode.value ? 'update' : 'create'} network. Please check the console for details.`)
+    showToast(`Failed to ${isEditMode.value ? 'update' : 'create'} network`, 'error')
   } finally {
     isSaving.value = false
   }
 }
 
 async function confirmDelete(network: Network) {
-  if (confirm(`Are you sure you want to delete network "${network.network_name}"?\n\nThis action cannot be undone.`)) {
-    try {
-      await deleteNetworkApi(network.id)
-      await loadNetworks()
-    } catch (error) {
-      console.error('Failed to delete network:', error)
-      alert('Failed to delete network. Please check the console for details.')
-    }
+  const confirmed = await showConfirm({
+    title: 'Delete Network',
+    message: `Are you sure you want to delete network "${network.network_name}"? This action cannot be undone.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+
+  try {
+    await deleteNetworkApi(network.id)
+    await loadNetworks()
+  } catch (error) {
+    console.error('Failed to delete network:', error)
+    showToast('Failed to delete network', 'error')
   }
 }
 

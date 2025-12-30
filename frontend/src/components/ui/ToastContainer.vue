@@ -34,7 +34,7 @@
                 <button
                   type="button"
                   @click="removeToast(toast.id)"
-                  class="inline-flex rounded-md text-text-secondary hover:text-gray-700 dark:hover:text-white focus:outline-2 focus:outline-offset-2 focus:outline-indigo-500"
+                  class="inline-flex rounded-md text-text-secondary hover:text-text focus:outline-2 focus:outline-offset-2 focus:outline-primary-500"
                 >
                   <span class="sr-only">Close</span>
                   <XMarkIcon class="size-5" aria-hidden="true" />

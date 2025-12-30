@@ -61,8 +61,8 @@ const props = defineProps({
 
 const chartRef = ref(null)
 
-// Use chart theme composable for dark mode detection
-const { isDarkMode, currentTheme } = useChartTheme()
+// Use chart theme composable for dark mode detection and theme colors
+const { isDarkMode, currentTheme, tooltipColors } = useChartTheme()
 
 // Configuration
 const maxPeers = 15
@@ -138,17 +138,16 @@ const heatmapData = computed(() => {
   return { data, peers, times, sortedTimestamps }
 })
 
-// Get colors based on theme
+// Get colors based on theme - uses tooltipColors from composable
 const getColors = () => {
-  const dark = isDarkMode.value
   return {
-    text: dark ? '#e5e7eb' : '#374151',
-    textMuted: dark ? '#9ca3af' : '#6b7280',
-    grid: dark ? 'rgba(75, 85, 99, 0.2)' : 'rgba(209, 213, 219, 0.5)',
-    tooltipBg: dark ? 'rgba(17, 24, 39, 0.95)' : 'rgba(255, 255, 255, 0.98)',
-    tooltipBorder: dark ? 'rgba(75, 85, 99, 0.4)' : 'rgba(229, 231, 235, 0.8)',
-    connected: dark ? '#34d399' : '#10b981',
-    disconnected: dark ? '#f87171' : '#ef4444'
+    text: tooltipColors.value.textColor,
+    textMuted: tooltipColors.value.textSecondary,
+    grid: tooltipColors.value.splitLineColor,
+    tooltipBg: tooltipColors.value.backgroundColor,
+    tooltipBorder: tooltipColors.value.borderColor,
+    connected: isDarkMode.value ? '#34d399' : '#10b981',
+    disconnected: isDarkMode.value ? '#f87171' : '#ef4444'
   }
 }
 

@@ -67,7 +67,7 @@
             <div class="p-5">
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <GlobeAltIcon class="h-6 w-6 text-gray-400" />
+                  <GlobeAltIcon class="h-6 w-6 text-text-tertiary" />
                 </div>
                 <div class="ml-5 w-0 flex-1">
                   <dl>
@@ -157,7 +157,7 @@
             <div class="p-5">
               <div class="flex items-center">
                 <div class="flex-shrink-0">
-                  <GlobeAltIcon class="h-6 w-6 text-gray-400" />
+                  <GlobeAltIcon class="h-6 w-6 text-text-tertiary" />
                 </div>
                 <div class="ml-5 w-0 flex-1">
                   <dl>

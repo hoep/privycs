@@ -9,7 +9,7 @@
               to="/vpn/openvpn/interfaces"
               class="p-2 hover:bg-surface-tertiary rounded-lg transition-colors"
             >
-              <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+              <svg class="h-5 w-5 text-text-tertiary" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
               </svg>
             </router-link>
@@ -153,7 +153,7 @@
               :class="[
                 activeTab === 'overview'
                   ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-text-secondary hover:border-gray-300 hover:text-text',
+                  : 'border-transparent text-text-secondary hover:border-border hover:text-text',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
             >
@@ -164,7 +164,7 @@
               :class="[
                 activeTab === 'clients'
                   ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-text-secondary hover:border-gray-300 hover:text-text',
+                  : 'border-transparent text-text-secondary hover:border-border hover:text-text',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
             >
@@ -178,7 +178,7 @@
               :class="[
                 activeTab === 'configuration'
                   ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-text-secondary hover:border-gray-300 hover:text-text',
+                  : 'border-transparent text-text-secondary hover:border-border hover:text-text',
                 'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
               ]"
             >
@@ -292,8 +292,8 @@
                         <p class="text-xs text-success-700 dark:text-success-400">Connected</p>
                       </span>
                       <span v-else class="inline-flex items-center gap-x-1.5">
-                        <div class="flex-none rounded-full bg-gray-500/20 p-1">
-                          <div class="h-1.5 w-1.5 rounded-full bg-gray-500"></div>
+                        <div class="flex-none rounded-full bg-text-tertiary/20 p-1">
+                          <div class="h-1.5 w-1.5 rounded-full bg-text-tertiary"></div>
                         </div>
                         <p class="text-xs text-text-secondary">Offline</p>
                       </span>
@@ -308,7 +308,7 @@
               </table>
             </div>
             <div v-else class="text-center py-12">
-              <UsersIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <UsersIcon class="mx-auto h-12 w-12 text-text-tertiary" />
               <h3 class="mt-2 text-sm font-medium text-text">No clients</h3>
               <p class="mt-1 text-sm text-text-secondary">Add clients to this interface to get started.</p>
             </div>
@@ -348,12 +348,12 @@
     </div>
 
     <!-- Add Client Modal -->
-    <div v-if="showCreateClientModal" class="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
+    <div v-if="showCreateClientModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div class="bg-surface rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-hidden flex flex-col">
         <!-- Sticky Header -->
         <div class="px-6 py-4 border-b border-border flex items-center justify-between">
           <h3 class="text-lg font-medium text-text">Add Client to Interface</h3>
-          <button @click="closeCreateClientModal" class="text-gray-400 hover:text-gray-500">
+          <button @click="closeCreateClientModal" class="text-text-tertiary hover:text-text-secondary">
             <XMarkIcon class="h-6 w-6" />
           </button>
         </div>
@@ -442,13 +442,11 @@
                 <label class="block text-sm font-medium text-text">
                   Certificate Validity (Days)
                 </label>
-                <input
-                  v-model.number="clientFormData.cert_validity_days"
-                  type="number"
-                  min="1"
-                  max="3650"
-                  required
-                  class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 bg-surface text-text sm:text-sm"
+                <NumberInput
+                  v-model="clientFormData.cert_validity_days"
+                  :min="1"
+                  :max="3650"
+                  inputClass="mt-1"
                 />
               </div>
 
@@ -509,6 +507,10 @@ import { formatStatus } from '@/types/openvpn'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
+import { useToast } from '@/composables/useToast'
+import NumberInput from '@/components/ui/NumberInput.vue'
+
+const { showToast } = useToast()
 
 const route = useRoute()
 const interfaceId = route.params.id
@@ -685,7 +687,7 @@ const submitCreateClient = async () => {
     closeCreateClientModal()
   } catch (error) {
     console.error('Failed to create OpenVPN client:', error)
-    alert('Failed to create client: ' + (error.message || 'Unknown error'))
+    showToast('Failed to create client: ' + (error.message || 'Unknown error'), 'error')
   } finally {
     creatingClient.value = false
   }

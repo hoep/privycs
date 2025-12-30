@@ -125,10 +125,10 @@
               type="text"
               v-model="filters.search"
               placeholder="Search providers..."
-              class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface dark:text-white dark:ring-gray-600"
+              class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
             />
             <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <MagnifyingGlassIcon class="h-5 w-5 text-gray-400" />
+              <MagnifyingGlassIcon class="h-5 w-5 text-text-tertiary" />
             </div>
           </div>
 
@@ -136,14 +136,14 @@
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
               {{ filters.country !== 'all' ? filters.country : 'All Countries' }}
-              <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" />
+              <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.country = 'all'" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
-                      <MapIcon class="mr-3 h-5 w-5 text-gray-400" />
+                      <MapIcon class="mr-3 h-5 w-5 text-text-tertiary" />
                       All Countries
                     </button>
                   </MenuItem>
@@ -162,14 +162,14 @@
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
               {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
-              <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" />
+              <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'all'" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
-                      <CheckCircleIcon class="mr-3 h-5 w-5 text-gray-400" />
+                      <CheckCircleIcon class="mr-3 h-5 w-5 text-text-tertiary" />
                       All Status
                     </button>
                   </MenuItem>
@@ -181,7 +181,7 @@
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.status = 'inactive'" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
-                      <XCircleIcon class="mr-3 h-5 w-5 text-gray-500" />
+                      <XCircleIcon class="mr-3 h-5 w-5 text-text-tertiary" />
                       Inactive
                     </button>
                   </MenuItem>
@@ -287,7 +287,7 @@
                     <span v-if="provider.latency_ms" class="inline-flex items-center gap-x-1.5">
                       <span :class="getLatencyColor(provider.latency_ms)">{{ provider.latency_ms }}ms</span>
                     </span>
-                    <span v-else class="text-gray-400">N/A</span>
+                    <span v-else class="text-text-tertiary">N/A</span>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span v-if="provider.last_health_check" class="inline-flex items-center gap-x-1.5">
@@ -298,7 +298,7 @@
                         {{ formatTimestamp(provider.last_health_check) }}
                       </span>
                     </span>
-                    <span v-else class="text-gray-400">Never</span>
+                    <span v-else class="text-text-tertiary">Never</span>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getStatusBadgeClass(provider.status)">
@@ -350,7 +350,7 @@
       <div v-else class="mt-8 pb-12">
         <div class="shadow ring-1 ring-border rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
-            <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+            <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
             <h3 class="mt-2 text-sm font-semibold text-text">No providers</h3>
             <p class="mt-1 text-sm text-text-secondary">Get started by importing a VPN provider configuration.</p>
             <div class="mt-6">
@@ -406,6 +406,11 @@ import {
 import overlayApi from '@/services/overlayApi'
 import ImportProviderModal from '@/components/overlay/ImportProviderModal.vue'
 import LinkProviderModal from '@/components/overlay/LinkProviderModal.vue'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 const providers = ref([])
 const loading = ref(false)
@@ -484,15 +489,22 @@ const healthCheckProvider = async (provider) => {
 
 const confirmDelete = async (provider) => {
   const displayName = provider.peer_name || provider.endpoint || `Provider ${provider.id}`
-  if (!confirm(`Are you sure you want to delete provider "${displayName}"?`)) {
-    return
-  }
+  const confirmed = await showConfirm({
+    title: 'Delete Provider',
+    message: `Are you sure you want to delete provider "${displayName}"?`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
 
   try {
     await overlayApi.deleteProvider(provider.id)
     await loadProviders()
+    showToast('Provider deleted successfully', 'success')
   } catch (err) {
     error.value = err.message || 'Failed to delete provider'
+    showToast('Failed to delete provider', 'error')
   }
 }
 
@@ -536,7 +548,7 @@ const getHealthColor = (healthStatus) => {
 const getStatusBadgeClass = (status) => {
   const classes = {
     active: 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
-    inactive: 'text-gray-700 bg-gray-50 ring-gray-600/20 dark:text-gray-400 dark:bg-gray-400/10',
+    inactive: 'text-text-secondary bg-surface-secondary ring-border dark:text-text-secondary dark:bg-surface-tertiary',
     error: 'text-error-700 bg-error-50 ring-error-600/20 dark:text-error-400 dark:bg-error-400/10'
   }
   return classes[status] || classes.inactive

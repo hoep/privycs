@@ -52,11 +52,11 @@
           type="email"
           autocomplete="email"
           placeholder="Enter your email address"
-          class="block w-full pr-10 border-gray-300 rounded-md focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+          class="block w-full pr-10 border-border rounded-md focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
           @keydown.enter="authenticateWithPasskey"
         />
         <div class="absolute inset-y-0 right-0 pr-3 flex items-center">
-          <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="h-5 w-5 text-text-tertiary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/>
           </svg>
         </div>

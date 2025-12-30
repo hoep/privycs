@@ -529,7 +529,7 @@
                       <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                         <div class="font-semibold">Non-blocking maintenance</div>
                         <div class="text-text-secondary">Reclaims dead tuple space and updates query planner statistics. Safe for production.</div>
-                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-surface-secondary"></div>
                       </div>
                     </div>
 
@@ -546,7 +546,7 @@
                       <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                         <div class="font-semibold">Update statistics only</div>
                         <div class="text-text-secondary">Updates table statistics for better query planning. Very fast, no locks.</div>
-                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-surface-secondary"></div>
                       </div>
                     </div>
 
@@ -563,7 +563,7 @@
                       <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl max-w-xs">
                         <div class="font-semibold text-warning-400">Requires exclusive lock</div>
                         <div class="text-text-secondary">Fully reclaims space by rewriting tables. Blocks ALL operations during execution. Use pg_repack instead.</div>
-                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-surface-secondary"></div>
                       </div>
                     </div>
 
@@ -580,7 +580,7 @@
                       <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                         <div class="font-semibold">Rebuild indexes concurrently</div>
                         <div class="text-text-secondary">Rebuilds bloated indexes without blocking reads/writes. Improves query performance.</div>
-                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-surface-secondary"></div>
                       </div>
                     </div>
 
@@ -597,7 +597,7 @@
                       <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-surface-secondary text-text text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl max-w-xs">
                         <div class="font-semibold text-success-400">Best option for production</div>
                         <div class="text-text-secondary">Online table reorganization without exclusive locks. Fully reclaims space while allowing normal operations.</div>
-                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-surface-secondary"></div>
                       </div>
                     </div>
                   </div>
@@ -874,7 +874,7 @@
                           </button>
                           <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-surface-secondary text-text text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                             VACUUM ANALYZE
-                            <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                            <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-surface-secondary"></div>
                           </div>
                         </div>
                         <!-- ANALYZE Button with Tooltip -->
@@ -888,7 +888,7 @@
                           </button>
                           <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-surface-secondary text-text text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                             ANALYZE only
-                            <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                            <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-surface-secondary"></div>
                           </div>
                         </div>
                       </td>
@@ -1436,7 +1436,7 @@ const getHealthGradientClass = (health) => {
     case 'critical':
       return 'bg-gradient-to-r from-error-500 to-error-600'
     default:
-      return 'bg-gradient-to-r from-gray-400 to-gray-500'
+      return 'bg-gradient-to-r from-text-tertiary to-text-secondary'
   }
 }
 

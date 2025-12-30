@@ -72,16 +72,11 @@
                 <div class="sm:col-span-3">
                   <label for="environment" class="block text-sm/6 font-medium text-text">Environment</label>
                   <div class="mt-2">
-                    <select
-                      id="environment"
-                      name="environment"
+                    <ThemedSelect
                       v-model="systemConfig.environment"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                    >
-                      <option value="development">Development</option>
-                      <option value="staging">Staging</option>
-                      <option value="production">Production</option>
-                    </select>
+                      :options="environmentOptions"
+                      placeholder="Select environment"
+                    />
                   </div>
                 </div>
 
@@ -137,17 +132,11 @@
                 <div class="sm:col-span-3">
                   <label for="log_level" class="block text-sm/6 font-medium text-text">Log Level</label>
                   <div class="mt-2">
-                    <select
-                      id="log_level"
-                      name="log_level"
+                    <ThemedSelect
                       v-model="systemConfig.logging.level"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                    >
-                      <option value="debug">Debug</option>
-                      <option value="info">Info</option>
-                      <option value="warning">Warning</option>
-                      <option value="error">Error</option>
-                    </select>
+                      :options="logLevelOptions"
+                      placeholder="Select log level"
+                    />
                   </div>
                 </div>
 
@@ -155,15 +144,11 @@
                 <div class="sm:col-span-3">
                   <label for="log_format" class="block text-sm/6 font-medium text-text">Log Format</label>
                   <div class="mt-2">
-                    <select
-                      id="log_format"
-                      name="log_format"
+                    <ThemedSelect
                       v-model="systemConfig.logging.format"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                    >
-                      <option value="json">JSON</option>
-                      <option value="text">Text</option>
-                    </select>
+                      :options="logFormatOptions"
+                      placeholder="Select log format"
+                    />
                   </div>
                 </div>
 
@@ -232,11 +217,11 @@
                 <div class="sm:col-span-3">
                   <label for="gateway_port" class="block text-sm/6 font-medium text-text">Gateway Port</label>
                   <div class="mt-2">
-                    <input
-                      type="number"
+                    <NumberInput
                       id="gateway_port"
-                      v-model.number="systemConfig.gateway.port"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                      v-model="systemConfig.gateway.port"
+                      :min="1"
+                      :max="65535"
                     />
                   </div>
                 </div>
@@ -250,11 +235,11 @@
                 <div class="sm:col-span-3">
                   <label for="frontend_port" class="block text-sm/6 font-medium text-text">Frontend Port</label>
                   <div class="mt-2">
-                    <input
-                      type="number"
+                    <NumberInput
                       id="frontend_port"
-                      v-model.number="systemConfig.frontend.port"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                      v-model="systemConfig.frontend.port"
+                      :min="1"
+                      :max="65535"
                     />
                   </div>
                 </div>
@@ -326,7 +311,7 @@
                     <label for="jwt_secret" class="block text-sm/6 font-medium text-text">JWT Secret</label>
                     <div class="relative group">
                       <InformationCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary cursor-help" />
-                      <div class="absolute left-1/2 transform -translate-x-1/2 bottom-full mb-2 w-80 px-3 py-2 text-xs text-white bg-gray-900 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-10">
+                      <div class="absolute left-1/2 transform -translate-x-1/2 bottom-full mb-2 w-80 px-3 py-2 text-xs text-white bg-surface-tertiary dark:bg-black rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-10">
                         <div class="space-y-1">
                           <div class="font-semibold">JWT Secret Requirements:</div>
                           <div>• Minimum 32 characters (recommended: 64+)</div>
@@ -334,7 +319,7 @@
                           <div>• No common words (secret, jwt, password, etc.)</div>
                           <div>• Use generated secrets for maximum security</div>
                         </div>
-                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-surface-tertiary dark:border-t-black"></div>
                       </div>
                     </div>
                   </div>
@@ -412,11 +397,11 @@
                 <div v-if="systemConfig.security.rate_limiting.enabled" class="sm:col-span-3">
                   <label for="requests_per_minute" class="block text-sm/6 font-medium text-text">Requests Per Minute</label>
                   <div class="mt-2">
-                    <input
-                      type="number"
+                    <NumberInput
                       id="requests_per_minute"
-                      v-model.number="systemConfig.security.rate_limiting.requests_per_minute"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                      v-model="systemConfig.security.rate_limiting.requests_per_minute"
+                      :min="1"
+                      :max="10000"
                     />
                   </div>
                 </div>
@@ -461,11 +446,11 @@
                 <div class="sm:col-span-3">
                   <label for="db_port" class="block text-sm/6 font-medium text-text">Database Port</label>
                   <div class="mt-2">
-                    <input
-                      type="number"
+                    <NumberInput
                       id="db_port"
-                      v-model.number="systemConfig.database.port"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                      v-model="systemConfig.database.port"
+                      :min="1"
+                      :max="65535"
                     />
                   </div>
                 </div>
@@ -530,7 +515,7 @@
                     <!-- Password Strength Indicator -->
                     <div v-if="passwordValidation && systemConfig.database.password" class="space-y-2">
                       <div class="flex items-center space-x-2">
-                        <div class="flex-1 bg-gray-200 rounded-full h-2">
+                        <div class="flex-1 bg-surface-secondary dark:bg-surface-tertiary rounded-full h-2">
                           <div
                             :class="[
                               'h-2 rounded-full transition-all duration-300',
@@ -547,7 +532,7 @@
                             passwordValidation.strength === 'weak' ? 'text-error-600' :
                             passwordValidation.strength === 'fair' ? 'text-warning-600' :
                             passwordValidation.strength === 'good' ? 'text-info-600' :
-                            passwordValidation.strength === 'strong' ? 'text-success-600' : 'text-gray-500'
+                            passwordValidation.strength === 'strong' ? 'text-success-600' : 'text-text-tertiary'
                           ]"
                         >
                           {{ passwordValidation.strength.toUpperCase() }} ({{ passwordValidation.score }}/100)
@@ -565,32 +550,32 @@
                       <!-- Requirements Checklist -->
                       <div class="grid grid-cols-2 gap-2 text-xs">
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'bg-success-500' : 'bg-gray-300']"></div>
-                          <span :class="systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'text-success-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'bg-success-500' : 'bg-surface-tertiary']"></div>
+                          <span :class="systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'text-success-600' : 'text-text-tertiary'">
                             {{ passwordValidation.requirements?.min_length || 12 }}+ characters
                           </span>
                         </div>
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', /[A-Z]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-gray-300']"></div>
-                          <span :class="/[A-Z]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', /[A-Z]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-surface-tertiary']"></div>
+                          <span :class="/[A-Z]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-text-tertiary'">
                             Uppercase letter
                           </span>
                         </div>
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', /[a-z]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-gray-300']"></div>
-                          <span :class="/[a-z]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', /[a-z]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-surface-tertiary']"></div>
+                          <span :class="/[a-z]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-text-tertiary'">
                             Lowercase letter
                           </span>
                         </div>
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', /[0-9]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-gray-300']"></div>
-                          <span :class="/[0-9]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', /[0-9]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-surface-tertiary']"></div>
+                          <span :class="/[0-9]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-text-tertiary'">
                             Number
                           </span>
                         </div>
                         <div class="flex items-center space-x-2">
-                          <div :class="['w-2 h-2 rounded-full', /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-gray-300']"></div>
-                          <span :class="/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-gray-500'">
+                          <div :class="['w-2 h-2 rounded-full', /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'bg-success-500' : 'bg-surface-tertiary']"></div>
+                          <span :class="/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'text-success-600' : 'text-text-tertiary'">
                             Special character
                           </span>
                         </div>
@@ -602,27 +587,22 @@
                 <div class="sm:col-span-3">
                   <label for="db_ssl_mode" class="block text-sm/6 font-medium text-text">SSL Mode</label>
                   <div class="mt-2">
-                    <select
-                      id="db_ssl_mode"
+                    <ThemedSelect
                       v-model="systemConfig.database.ssl_mode"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                    >
-                      <option value="disable">Disable</option>
-                      <option value="require">Require</option>
-                      <option value="verify-ca">Verify CA</option>
-                      <option value="verify-full">Verify Full</option>
-                    </select>
+                      :options="sslModeOptions"
+                      placeholder="Select SSL mode"
+                    />
                   </div>
                 </div>
 
                 <div class="sm:col-span-3">
                   <label for="db_max_connections" class="block text-sm/6 font-medium text-text">Max Connections</label>
                   <div class="mt-2">
-                    <input
-                      type="number"
+                    <NumberInput
                       id="db_max_connections"
-                      v-model.number="systemConfig.database.max_connections"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                      v-model="systemConfig.database.max_connections"
+                      :min="1"
+                      :max="1000"
                     />
                   </div>
                 </div>
@@ -660,11 +640,41 @@ import {
   ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
+import { useDialog } from '@/composables/useDialog'
+
+// Select options
+const environmentOptions = [
+  { value: 'development', label: 'Development' },
+  { value: 'staging', label: 'Staging' },
+  { value: 'production', label: 'Production' }
+]
+
+const logLevelOptions = [
+  { value: 'debug', label: 'Debug' },
+  { value: 'info', label: 'Info' },
+  { value: 'warning', label: 'Warning' },
+  { value: 'error', label: 'Error' }
+]
+
+const logFormatOptions = [
+  { value: 'json', label: 'JSON' },
+  { value: 'text', label: 'Text' }
+]
+
+const sslModeOptions = [
+  { value: 'disable', label: 'Disable' },
+  { value: 'require', label: 'Require' },
+  { value: 'verify-ca', label: 'Verify CA' },
+  { value: 'verify-full', label: 'Verify Full' }
+]
 import { useToast } from '@/composables/useToast'
 import { getAPIConfigAsync, apiRequest } from '@/config/api'
 import { useAuthStore } from '@/stores/auth'
 
 const { showToast } = useToast()
+const { showConfirm } = useDialog()
 const authStore = useAuthStore()
 
 const activeTab = ref('ssl')
@@ -855,10 +865,13 @@ const saveSecuritySettings = async () => {
 
     if (jwtSecretChanged) {
       // Show warning about JWT secret rotation
-      const confirmed = confirm(
-        'WARNING: Changing the JWT secret will log out all users immediately. ' +
-        'All active sessions will be invalidated. Do you want to continue?'
-      )
+      const confirmed = await showConfirm({
+        title: 'Rotate JWT Secret',
+        message: 'WARNING: Changing the JWT secret will log out all users immediately. All active sessions will be invalidated. Do you want to continue?',
+        confirmText: 'Rotate Secret',
+        cancelText: 'Cancel',
+        danger: true
+      })
 
       if (!confirmed) {
         isSaving.value = false
@@ -939,10 +952,13 @@ const saveDatabaseSettings = async () => {
 
     if (passwordChanged) {
       // Show warning about database password rotation
-      const confirmed = confirm(
-        'WARNING: Changing the database password will temporarily affect database connectivity. ' +
-        'The system will attempt to update the connection pool automatically. Do you want to continue?'
-      )
+      const confirmed = await showConfirm({
+        title: 'Rotate Database Password',
+        message: 'WARNING: Changing the database password will temporarily affect database connectivity. The system will attempt to update the connection pool automatically. Do you want to continue?',
+        confirmText: 'Rotate Password',
+        cancelText: 'Cancel',
+        danger: true
+      })
 
       if (!confirmed) {
         isSaving.value = false

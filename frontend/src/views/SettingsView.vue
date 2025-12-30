@@ -59,20 +59,20 @@
 
             <div class="setting-group">
               <label class="setting-label">Language</label>
-              <select class="form-select">
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-                <option value="fr">Français</option>
-              </select>
+              <ThemedSelect
+                :options="languageOptions"
+                model-value="en"
+                placeholder="Select language"
+              />
             </div>
 
             <div class="setting-group">
               <label class="setting-label">Timezone</label>
-              <select class="form-select">
-                <option value="UTC">UTC</option>
-                <option value="Europe/Berlin">Europe/Berlin</option>
-                <option value="America/New_York">America/New_York</option>
-              </select>
+              <ThemedSelect
+                :options="timezoneOptions"
+                model-value="UTC"
+                placeholder="Select timezone"
+              />
             </div>
           </div>
         </div>
@@ -137,12 +137,13 @@
                   <label class="setting-label">Session Timeout</label>
                   <p class="text-sm text-text-muted">Automatically log out after inactivity</p>
                 </div>
-                <select class="form-select w-32">
-                  <option value="30">30 minutes</option>
-                  <option value="60">1 hour</option>
-                  <option value="240">4 hours</option>
-                  <option value="never">Never</option>
-                </select>
+                <div class="w-40">
+                  <ThemedSelect
+                    :options="sessionTimeoutOptions"
+                    model-value="60"
+                    placeholder="Select timeout"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -193,11 +194,11 @@
                     <p class="text-xs text-text-muted mt-1">SMTP server hostname</p>
                   </div>
                   <div>
-                    <input
-                      type="number"
+                    <NumberInput
                       v-model="smtpConfig.port"
                       placeholder="587"
-                      class="form-input"
+                      :min="1"
+                      :max="65535"
                     />
                     <p class="text-xs text-text-muted mt-1">Port (587, 465, 25)</p>
                   </div>
@@ -232,11 +233,13 @@
               <!-- Encryption -->
               <div class="setting-group">
                 <label class="setting-label">Encryption</label>
-                <select v-model="smtpConfig.encryption" class="form-select w-40">
-                  <option value="TLS">TLS</option>
-                  <option value="SSL">SSL</option>
-                  <option value="NONE">None</option>
-                </select>
+                <div class="w-40">
+                  <ThemedSelect
+                    v-model="smtpConfig.encryption"
+                    :options="encryptionOptions"
+                    placeholder="Select encryption"
+                  />
+                </div>
                 <p class="text-xs text-text-muted mt-1">Connection encryption method</p>
               </div>
 
@@ -403,8 +406,36 @@ import {
   EnvelopeIcon
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
 import { reactive, onMounted } from 'vue'
 import { apiRequest } from '@/config/api'
+
+// Select options
+const languageOptions = [
+  { value: 'en', label: 'English' },
+  { value: 'de', label: 'Deutsch' },
+  { value: 'fr', label: 'Francais' }
+]
+
+const timezoneOptions = [
+  { value: 'UTC', label: 'UTC' },
+  { value: 'Europe/Berlin', label: 'Europe/Berlin' },
+  { value: 'America/New_York', label: 'America/New_York' }
+]
+
+const sessionTimeoutOptions = [
+  { value: '30', label: '30 minutes' },
+  { value: '60', label: '1 hour' },
+  { value: '240', label: '4 hours' },
+  { value: 'never', label: 'Never' }
+]
+
+const encryptionOptions = [
+  { value: 'TLS', label: 'TLS' },
+  { value: 'SSL', label: 'SSL' },
+  { value: 'NONE', label: 'None' }
+]
 
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()

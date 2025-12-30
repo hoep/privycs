@@ -53,11 +53,11 @@
                         <span v-if="selectedInterface" class="block truncate text-text">
                           {{ selectedInterface.interface_name }}
                         </span>
-                        <span v-else class="block truncate text-gray-400">
+                        <span v-else class="block truncate text-text-tertiary">
                           Select an interface...
                         </span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpDownIcon class="h-5 w-5 text-gray-400" />
+                          <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                         </span>
                       </ListboxButton>
                       <transition
@@ -106,7 +106,7 @@
                           {{ strategyLabels[routingStrategy] }}
                         </span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpDownIcon class="h-5 w-5 text-gray-400" />
+                          <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                         </span>
                       </ListboxButton>
                       <transition

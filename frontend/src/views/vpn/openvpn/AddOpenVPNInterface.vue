@@ -9,7 +9,7 @@
               to="/vpn/openvpn/interfaces"
               class="p-2 hover:bg-surface-tertiary rounded-lg transition-colors"
             >
-              <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+              <svg class="h-5 w-5 text-text-tertiary" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
               </svg>
             </router-link>
@@ -153,16 +153,13 @@
               <label for="overlay-provider-interface" class="block text-sm font-medium text-text">
                 Provider Interface
               </label>
-              <select
-                id="overlay-provider-interface"
-                v-model="formData.overlay_provider_interface_id"
-                class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-              >
-                <option :value="null">Select provider interface...</option>
-                <option v-for="iface in overlayProviderInterfaces" :key="`${iface.vpn_type}-${iface.id}`" :value="iface.id">
-                  {{ iface.display_name }}
-                </option>
-              </select>
+              <div class="mt-1">
+                <ThemedSelect
+                  v-model="formData.overlay_provider_interface_id"
+                  :options="overlayProviderInterfaceOptions"
+                  placeholder="Select provider interface..."
+                />
+              </div>
               <p class="mt-1 text-xs text-text-secondary">
                 Link to any overlay_providers interface (WireGuard or OpenVPN)
               </p>
@@ -173,15 +170,13 @@
               <label for="overlay-routing-policy" class="block text-sm font-medium text-text">
                 Routing Policy
               </label>
-              <select
-                id="overlay-routing-policy"
-                v-model="formData.overlay_routing_policy"
-                class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-              >
-                <option v-for="policy in overlayRoutingPolicies" :key="policy.id" :value="policy.id">
-                  {{ policy.name }}
-                </option>
-              </select>
+              <div class="mt-1">
+                <ThemedSelect
+                  v-model="formData.overlay_routing_policy"
+                  :options="overlayRoutingPolicyOptions"
+                  placeholder="Select routing policy..."
+                />
+              </div>
               <p class="mt-1 text-xs text-text-secondary">
                 {{ overlayRoutingPolicies.find(p => p.id === formData.overlay_routing_policy)?.description }}
               </p>
@@ -210,7 +205,7 @@
               <Menu as="div" class="relative">
                 <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
                   {{ selectedAgent?.name || 'Select Agent' }}
-                  <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-400" />
+                  <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" />
                 </MenuButton>
                 <transition
                   enter-active-class="transition ease-out duration-100"
@@ -231,7 +226,7 @@
                             'flex items-center px-4 py-2 text-sm w-full text-left'
                           ]"
                         >
-                          <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-gray-400', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
+                          <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-text-tertiary', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
                           {{ agent.name }}
                         </button>
                       </MenuItem>
@@ -262,14 +257,11 @@
               <label class="block text-sm font-medium text-text mb-2">
                 Listen Port <span class="text-error-500">*</span>
               </label>
-              <input
-                v-model.number="formData.port"
-                type="number"
-                min="1"
-                max="65535"
-                required
+              <NumberInput
+                v-model="formData.port"
+                :min="1"
+                :max="65535"
                 placeholder="1194"
-                class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
               <p class="mt-1 text-xs text-text-secondary">Default: 1194 (UDP) or 443 (TCP)</p>
             </div>
@@ -277,13 +269,11 @@
             <!-- Protocol -->
             <div>
               <label class="block text-sm font-medium text-text mb-2">Protocol</label>
-              <select
+              <ThemedSelect
                 v-model="formData.protocol"
-                class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
-              >
-                <option value="udp">UDP (Recommended)</option>
-                <option value="tcp">TCP</option>
-              </select>
+                :options="protocolOptions"
+                placeholder="Select protocol"
+              />
             </div>
 
             <!-- Server Network with Interface IP -->
@@ -501,6 +491,17 @@ import {
 } from '@heroicons/vue/24/outline'
 import { createOpenVPNInterface } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
+import { useToast } from '@/composables/useToast'
+
+const { showToast } = useToast()
+
+// Select options
+const protocolOptions = [
+  { value: 'udp', label: 'UDP (Recommended)' },
+  { value: 'tcp', label: 'TCP' }
+]
 
 const router = useRouter()
 
@@ -543,6 +544,19 @@ const overlayRoutingPolicies = [
   { id: 'geo_nearest', name: 'Geo Nearest', description: 'Route based on client country' },
   { id: 'manual', name: 'Manual', description: 'Use specific provider peer' }
 ]
+
+// Computed options for ThemedSelect
+const overlayProviderInterfaceOptions = computed(() => {
+  return overlayProviderInterfaces.value.map(iface => ({
+    value: iface.id,
+    label: iface.display_name
+  }))
+})
+
+const overlayRoutingPolicyOptions = overlayRoutingPolicies.map(policy => ({
+  value: policy.id,
+  label: policy.name
+}))
 
 // Fetch ALL overlay provider interfaces (both WireGuard and OpenVPN)
 const fetchOverlayProviderInterfaces = async () => {
@@ -866,7 +880,7 @@ const selectAgent = (agent) => {
 const createInterface = async () => {
   // Validate network config
   if (serverNetworkError.value) {
-    alert('Please fix the server network configuration')
+    showToast('Please fix the server network configuration', 'error')
     return
   }
 
@@ -914,7 +928,7 @@ const createInterface = async () => {
     router.push('/vpn/openvpn/interfaces')
   } catch (error) {
     console.error('Failed to create OpenVPN interface:', error)
-    alert('Failed to create interface: ' + (error.message || 'Unknown error'))
+    showToast('Failed to create interface: ' + (error.message || 'Unknown error'), 'error')
   } finally {
     creating.value = false
   }

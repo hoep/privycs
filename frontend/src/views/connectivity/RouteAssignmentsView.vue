@@ -217,7 +217,7 @@
 
         <!-- Empty State -->
         <div v-else-if="assignments.length === 0" class="p-12 text-center">
-          <ArrowsRightLeftIcon class="mx-auto h-12 w-12 text-gray-400" />
+          <ArrowsRightLeftIcon class="mx-auto h-12 w-12 text-text-tertiary" />
           <h3 class="mt-2 text-sm font-semibold text-text">No route assignments</h3>
           <p class="mt-1 text-sm text-text-secondary">Assign route templates to agents or groups.</p>
           <div class="mt-6">
@@ -261,9 +261,9 @@
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span :class="[
                     'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                    assignment.enabled ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300' : 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300'
+                    assignment.enabled ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300' : 'bg-surface-secondary text-text dark:bg-surface-tertiary dark:text-text-secondary'
                   ]">
-                    <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', assignment.enabled ? 'bg-success-500' : 'bg-gray-400']"></span>
+                    <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', assignment.enabled ? 'bg-success-500' : 'bg-text-tertiary']"></span>
                     {{ assignment.enabled ? 'Enabled' : 'Disabled' }}
                   </span>
                 </td>
@@ -481,12 +481,10 @@
                     <label class="block text-sm font-medium text-text mb-1">
                       Priority
                     </label>
-                    <input
-                      v-model.number="formData.priority"
-                      type="number"
-                      min="0"
-                      max="999"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                    <NumberInput
+                      v-model="formData.priority"
+                      :min="0"
+                      :max="999"
                       placeholder="100"
                     />
                     <p class="mt-1 text-xs text-text-secondary">Lower values have higher priority</p>
@@ -498,7 +496,7 @@
                       v-model="formData.is_enabled"
                       type="checkbox"
                       id="is_enabled"
-                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-gray-300 rounded"
+                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-border rounded"
                     />
                     <label for="is_enabled" class="ml-2 block text-sm text-text">
                       Assignment is enabled
@@ -547,6 +545,8 @@ import {
   type AgentGroup
 } from '@/services/routingApi'
 import { apiRequest } from '@/config/api'
+import { useDialog } from '@/composables/useDialog'
+import { useToast } from '@/composables/useToast'
 import {
   Dialog,
   DialogPanel,
@@ -559,6 +559,10 @@ import {
   ListboxOption
 } from '@headlessui/vue'
 import { PlusIcon, ArrowPathIcon, TrashIcon, PencilIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, PauseCircleIcon, PlayCircleIcon, Square3Stack3DIcon } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
+
+const { showConfirm } = useDialog()
+const { showToast } = useToast()
 
 interface RouteAssignmentExtended extends RouteAssignment {
   template_name?: string
@@ -763,7 +767,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save assignment:', error)
-    alert('Failed to save assignment. Please check the console for details.')
+    showToast('Failed to save assignment', 'error')
   } finally {
     isSaving.value = false
   }
@@ -775,19 +779,26 @@ async function toggleAssignment(id: string, is_enabled: boolean) {
     await loadAssignments()
   } catch (error) {
     console.error('Failed to toggle assignment:', error)
-    alert('Failed to toggle assignment status.')
+    showToast('Failed to toggle assignment status', 'error')
   }
 }
 
 async function confirmDelete(assignment: RouteAssignmentExtended) {
-  if (confirm(`Are you sure you want to delete this assignment?\n\nThis action cannot be undone.`)) {
-    try {
-      await deleteRouteAssignment(assignment.id)
-      await loadAssignments()
-    } catch (error) {
-      console.error('Failed to delete assignment:', error)
-      alert('Failed to delete assignment. Please check the console for details.')
-    }
+  const confirmed = await showConfirm({
+    title: 'Delete Assignment',
+    message: `Are you sure you want to delete this assignment? This action cannot be undone.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+
+  try {
+    await deleteRouteAssignment(assignment.id)
+    await loadAssignments()
+  } catch (error) {
+    console.error('Failed to delete assignment:', error)
+    showToast('Failed to delete assignment', 'error')
   }
 }
 

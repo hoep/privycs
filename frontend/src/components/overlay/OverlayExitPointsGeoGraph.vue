@@ -14,7 +14,7 @@
             <span class="text-xs font-medium text-text">Active</span>
           </div>
           <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-secondary">
-            <span class="w-3 h-3 rounded-full flex-shrink-0 bg-gray-500"></span>
+            <span class="w-3 h-3 rounded-full flex-shrink-0 bg-text-tertiary"></span>
             <span class="text-xs font-medium text-text">Inactive</span>
           </div>
         </div>
@@ -42,7 +42,7 @@
     <!-- Empty State -->
     <div v-else-if="exitPoints.length === 0" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
-        <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+        <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
         <p class="mt-4 text-sm font-medium text-text">No exit points with location data</p>
         <p class="mt-1 text-sm text-text-secondary">Add exit points with country codes to see them on the map</p>
       </div>
@@ -221,7 +221,7 @@ const renderChart = async () => {
           const e = params.data.exit
           return `
             <div class="font-medium">${e.exit_name}</div>
-            <div class="text-xs text-gray-400">${e.provider_name}</div>
+            <div class="text-xs opacity-70">${e.provider_name}</div>
             <div class="text-xs mt-1">${e.city || ''} ${e.country_code || ''}</div>
             <div class="text-xs">${e.remote_host}:${e.remote_port}</div>
             <div class="text-xs mt-1">${e.is_active ? 'Active' : 'Inactive'}</div>

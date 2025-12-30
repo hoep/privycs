@@ -79,16 +79,10 @@
           <div class="sm:col-span-3">
             <label for="dns_provider" class="block text-sm/6 font-medium text-text">DNS Provider</label>
             <div class="mt-2">
-              <select
-                id="dns_provider"
+              <ThemedSelect
                 v-model="config.dnsProvider"
-                class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-              >
-                <option value="">Select DNS Provider</option>
-                <option value="cloudflare">Cloudflare</option>
-                <option value="route53">AWS Route 53</option>
-                <option value="digitalocean">DigitalOcean</option>
-              </select>
+                :options="dnsProviderOptions"
+              />
             </div>
           </div>
 
@@ -170,14 +164,10 @@
           <div class="sm:col-span-3">
             <label for="key_size" class="block text-sm/6 font-medium text-text">Key Size</label>
             <div class="mt-2">
-              <select
-                id="key_size"
+              <ThemedSelect
                 v-model="config.keySize"
-                class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-              >
-                <option value="2048">2048 bits</option>
-                <option value="4096">4096 bits</option>
-              </select>
+                :options="keySizeOptions"
+              />
             </div>
           </div>
 
@@ -265,7 +255,7 @@
           </div>
         </div>
         <div class="px-6 py-4">
-          <div class="bg-gray-900 rounded-lg p-4 font-mono text-sm text-success-400 max-h-64 overflow-y-auto" ref="outputContainer">
+          <div class="bg-surface-tertiary rounded-lg p-4 font-mono text-sm text-success-400 max-h-64 overflow-y-auto" ref="outputContainer">
             <div v-for="(line, index) in liveOutput" :key="index" class="leading-relaxed">
               {{ line }}
             </div>
@@ -355,8 +345,21 @@ import {
 import { useToast } from '@/composables/useToast'
 import sslConfigAPI from '@/services/sslConfigApi'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
+import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 
 const { addToast } = useToast()
+
+const dnsProviderOptions = [
+  { value: '', label: 'Select DNS Provider' },
+  { value: 'cloudflare', label: 'Cloudflare' },
+  { value: 'route53', label: 'AWS Route 53' },
+  { value: 'digitalocean', label: 'DigitalOcean' }
+]
+
+const keySizeOptions = [
+  { value: '2048', label: '2048 bits' },
+  { value: '4096', label: '4096 bits' }
+]
 
 // Loading states
 const isLoading = ref(false)

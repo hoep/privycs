@@ -7,7 +7,7 @@
 
     <!-- Empty State -->
     <div v-else-if="providers.length === 0" class="text-center py-12">
-      <ShieldExclamationIcon class="mx-auto h-12 w-12 text-gray-400" />
+      <ShieldExclamationIcon class="mx-auto h-12 w-12 text-text-tertiary" />
       <h3 class="mt-2 text-sm font-semibold text-text">No providers</h3>
       <p class="mt-1 text-sm text-text-secondary">
         Add an OpenVPN provider to start creating overlay exits.
@@ -31,7 +31,7 @@
             >
               <ShieldCheckIcon
                 class="w-6 h-6"
-                :class="provider.is_enabled ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'"
+                :class="provider.is_enabled ? 'text-primary-600 dark:text-primary-400' : 'text-text-tertiary'"
               />
             </div>
             <div>

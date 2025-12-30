@@ -184,7 +184,7 @@
 
           <!-- Search -->
           <div class="relative">
-            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
             <input
               type="text"
               v-model="filters.search"
@@ -1486,7 +1486,7 @@ const saveInterface = async () => {
     closeModal()
   } catch (err: any) {
     console.error(`Failed to ${modalMode.value} interface:`, err)
-    alert(`Failed to ${modalMode.value} interface: ` + (err.message || 'Unknown error'))
+    showToast(`Failed to ${modalMode.value} interface: ${err.message || 'Unknown error'}`, 'error')
   } finally {
     saving.value = false
   }

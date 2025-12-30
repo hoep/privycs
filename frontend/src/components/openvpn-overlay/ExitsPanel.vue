@@ -2,7 +2,7 @@
   <div>
     <!-- No Provider Selected -->
     <div v-if="!provider" class="text-center py-12">
-      <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+      <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
       <h3 class="mt-2 text-sm font-semibold text-text">No provider selected</h3>
       <p class="mt-1 text-sm text-text-secondary">
         Select a provider from the Providers tab to view its exits.
@@ -16,7 +16,7 @@
 
     <!-- Empty State -->
     <div v-else-if="exits.length === 0" class="text-center py-12">
-      <MapPinIcon class="mx-auto h-12 w-12 text-gray-400" />
+      <MapPinIcon class="mx-auto h-12 w-12 text-text-tertiary" />
       <h3 class="mt-2 text-sm font-semibold text-text">No exits configured</h3>
       <p class="mt-1 text-sm text-text-secondary">
         Add an exit to start routing traffic through {{ provider.name }}.
@@ -91,7 +91,7 @@
               <code v-if="exit.namespace_name" class="text-xs bg-surface-tertiary px-2 py-1 rounded">
                 {{ exit.namespace_name }}
               </code>
-              <span v-else class="text-gray-400">-</span>
+              <span v-else class="text-text-tertiary">-</span>
             </td>
             <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
               <div class="flex items-center justify-end space-x-2">

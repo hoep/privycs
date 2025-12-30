@@ -12,7 +12,7 @@ import { apiRequest } from '@/config/api'
 import { useChartTheme } from '@/composables/useChartTheme'
 
 // Use chart theme composable for dynamic theme support
-const { themeColors } = useChartTheme()
+const { themeColors, tooltipColors, isDarkMode } = useChartTheme()
 
 // Props
 const props = defineProps({
@@ -125,7 +125,7 @@ const chartOption = computed(() => ({
     splitLine: {
       show: true,
       lineStyle: {
-        color: props.isDark ? '#374151' : '#E5E7EB',
+        color: tooltipColors.value.splitLineColor,
         opacity: 0.3
       }
     },
@@ -135,11 +135,11 @@ const chartOption = computed(() => ({
   },
   tooltip: {
     trigger: 'axis',
-    backgroundColor: props.isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-    borderColor: props.isDark ? '#475569' : '#e5e7eb',
+    backgroundColor: tooltipColors.value.backgroundColor,
+    borderColor: tooltipColors.value.borderColor,
     borderWidth: 1,
     textStyle: {
-      color: props.isDark ? '#f1f5f9' : '#1f2937',
+      color: tooltipColors.value.textColor,
       fontSize: 12
     },
     padding: [6, 10],
@@ -337,7 +337,7 @@ const stopAutoRefresh = () => {
 }
 
 // Watchers
-watch([() => props.isDark, processedData], () => {
+watch([isDarkMode, processedData], () => {
   updateChart()
 })
 

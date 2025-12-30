@@ -22,14 +22,14 @@
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <span class="font-medium">Table:</span>
-            <span class="font-mono text-gray-300">{{ metadata.table_name }}</span>
+            <span class="font-mono text-text-secondary">{{ metadata.table_name }}</span>
           </div>
           <div class="flex items-center justify-between">
             <span class="font-medium">Granularity:</span>
-            <span class="text-gray-300">{{ metadata.granularity }}</span>
+            <span class="text-text-secondary">{{ metadata.granularity }}</span>
           </div>
-          <div v-if="metadata.reason" class="pt-1.5 border-t border-gray-700">
-            <p class="text-gray-400 italic">{{ metadata.reason }}</p>
+          <div v-if="metadata.reason" class="pt-1.5 border-t border-border">
+            <p class="text-text-tertiary italic">{{ metadata.reason }}</p>
           </div>
         </div>
         <!-- Arrow -->

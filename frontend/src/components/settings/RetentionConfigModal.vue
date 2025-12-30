@@ -127,12 +127,11 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     Raw Data Retention (hours)
                   </label>
-                  <input
-                    v-model.number="customConfig.raw_retention_hours"
-                    type="number"
-                    min="6"
-                    max="48"
-                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                  <NumberInput
+                    v-model="customConfig.raw_retention_hours"
+                    :min="6"
+                    :max="48"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 6-48 hours</p>
                 </div>
@@ -142,12 +141,11 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     1-Minute Aggregation Retention (days)
                   </label>
-                  <input
-                    v-model.number="customConfig.one_min_retention_days"
-                    type="number"
-                    min="3"
-                    max="14"
-                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                  <NumberInput
+                    v-model="customConfig.one_min_retention_days"
+                    :min="3"
+                    :max="14"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 3-14 days</p>
                 </div>
@@ -157,12 +155,11 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     5-Minute Aggregation Retention (days)
                   </label>
-                  <input
-                    v-model.number="customConfig.five_min_retention_days"
-                    type="number"
-                    min="7"
-                    max="90"
-                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                  <NumberInput
+                    v-model="customConfig.five_min_retention_days"
+                    :min="7"
+                    :max="90"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 7-90 days</p>
                 </div>
@@ -172,12 +169,11 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     Hourly Aggregation Retention (days)
                   </label>
-                  <input
-                    v-model.number="customConfig.hourly_retention_days"
-                    type="number"
-                    min="0"
-                    max="730"
-                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                  <NumberInput
+                    v-model="customConfig.hourly_retention_days"
+                    :min="0"
+                    :max="730"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 0-730 days (0 = disabled)</p>
                 </div>
@@ -187,12 +183,11 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     Daily Aggregation Retention (days)
                   </label>
-                  <input
-                    v-model.number="customConfig.daily_retention_days"
-                    type="number"
-                    min="0"
-                    max="1825"
-                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                  <NumberInput
+                    v-model="customConfig.daily_retention_days"
+                    :min="0"
+                    :max="1825"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
                 </div>
@@ -202,12 +197,11 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     Event Logs Retention (Non-Aggregated) (days)
                   </label>
-                  <input
-                    v-model.number="customConfig.non_aggregated_retention_days"
-                    type="number"
-                    min="30"
-                    max="2555"
-                    class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-secondary-500 focus:border-secondary-500 bg-surface text-text"
+                  <NumberInput
+                    v-model="customConfig.non_aggregated_retention_days"
+                    :min="30"
+                    :max="2555"
+                    input-class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-secondary-500 focus:border-secondary-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">
                     Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)
@@ -275,6 +269,7 @@ import { ref, computed } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/solid'
 import { applyPreset, updateConfig } from '../../services/dataRetentionApi'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps({
   currentConfig: Object,

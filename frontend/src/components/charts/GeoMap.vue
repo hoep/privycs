@@ -179,7 +179,7 @@
       </div>
       <div v-else-if="hasError" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
         <div class="text-center">
-          <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg class="mx-auto h-12 w-12 text-text-tertiary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
           <p class="mt-4 text-sm text-text-secondary">Failed to load geographic data</p>
@@ -229,6 +229,7 @@ import { useGeolocation } from '@/composables/useGeolocation'
 import { useTheme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
 import { useChartThemeStore } from '@/stores/chartTheme'
+import { useChartTheme } from '@/composables/useChartTheme'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 
 interface GeoBanData {
@@ -256,6 +257,7 @@ const { isDark } = useTheme()
 const { batchLookupIPs } = useGeolocation()
 const { warning } = useToast()
 const chartThemeStore = useChartThemeStore()
+const { tooltipColors } = useChartTheme()
 
 // Get semantic colors for the heatmap
 const getHeatmapColors = () => {
@@ -702,10 +704,10 @@ const createChart = async () => {
         }
         return params.name
       },
-      backgroundColor: isDark.value ? 'rgba(0, 0, 0, 0.9)' : 'rgba(255, 255, 255, 0.9)',
-      borderColor: isDark.value ? '#444' : '#ddd',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       textStyle: {
-        color: isDark.value ? '#fff' : '#333'
+        color: tooltipColors.value.textColor
       }
     },
     visualMap: [
@@ -733,21 +735,21 @@ const createChart = async () => {
           color: getHeatmapColors() // Theme-aware gradient from warning to error
         },
         textStyle: {
-          color: isDark.value ? '#9CA3AF' : '#6B7280'
+          color: tooltipColors.value.axisLabelColor
         }
       }
     ],
     geo: {
       map: 'world',
       roam: true,
-      zoom: 1.5, // 2 Zoomstufen größer (1.0 = 100%, 1.5 = 150%)
+      zoom: 1.5,
       itemStyle: {
-        areaColor: isDark.value ? '#4B5563' : '#F3F4F6', // Hellgrau im Dark Mode, Standard im Light Mode
-        borderColor: isDark.value ? '#6B7280' : '#D1D5DB'
+        areaColor: tooltipColors.value.splitLineColor,
+        borderColor: tooltipColors.value.axisLineColor
       },
       emphasis: {
         itemStyle: {
-          areaColor: isDark.value ? '#6B7280' : '#E5E7EB'
+          areaColor: tooltipColors.value.axisLineColor
         },
         label: {
           show: false

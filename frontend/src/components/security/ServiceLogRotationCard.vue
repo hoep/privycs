@@ -24,7 +24,7 @@
           >
             <span
               class="w-2 h-2 mr-2 rounded-full"
-              :class="config.enabled ? 'bg-success-500' : 'bg-gray-400'"
+              :class="config.enabled ? 'bg-success-500' : 'bg-text-tertiary'"
             ></span>
             {{ config.enabled ? 'Enabled' : 'Disabled' }}
           </span>
@@ -101,31 +101,11 @@
           <label class="block text-sm font-medium text-text mb-2">
             Retention (Days)
           </label>
-          <div class="relative flex items-center">
-            <input
-              v-model.number="config.retention_days"
-              type="number"
-              min="1"
-              max="365"
-              class="w-full px-3 py-2.5 pr-20 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-info-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-            />
-            <div class="absolute right-1 flex flex-col">
-              <button
-                type="button"
-                @click="config.retention_days = Math.min(365, (config.retention_days || 0) + 1)"
-                class="p-1 hover:bg-surface-secondary rounded transition-colors"
-              >
-                <ChevronUpIcon class="h-4 w-4 text-text-secondary" />
-              </button>
-              <button
-                type="button"
-                @click="config.retention_days = Math.max(1, (config.retention_days || 0) - 1)"
-                class="p-1 hover:bg-surface-secondary rounded transition-colors"
-              >
-                <ChevronDownIcon class="h-4 w-4 text-text-secondary" />
-              </button>
-            </div>
-          </div>
+          <NumberInput
+            v-model="config.retention_days"
+            :min="1"
+            :max="365"
+          />
         </div>
 
         <!-- Max Size -->
@@ -133,31 +113,12 @@
           <label class="block text-sm font-medium text-text mb-2">
             Max Size (MB)
           </label>
-          <div class="relative flex items-center">
-            <input
-              v-model.number="config.max_size_mb"
-              type="number"
-              min="1"
-              max="10240"
-              class="w-full px-3 py-2.5 pr-20 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-info-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-            />
-            <div class="absolute right-1 flex flex-col">
-              <button
-                type="button"
-                @click="config.max_size_mb = Math.min(10240, (config.max_size_mb || 0) + 10)"
-                class="p-1 hover:bg-surface-secondary rounded transition-colors"
-              >
-                <ChevronUpIcon class="h-4 w-4 text-text-secondary" />
-              </button>
-              <button
-                type="button"
-                @click="config.max_size_mb = Math.max(1, (config.max_size_mb || 0) - 10)"
-                class="p-1 hover:bg-surface-secondary rounded transition-colors"
-              >
-                <ChevronDownIcon class="h-4 w-4 text-text-secondary" />
-              </button>
-            </div>
-          </div>
+          <NumberInput
+            v-model="config.max_size_mb"
+            :min="1"
+            :max="10240"
+            :step="10"
+          />
         </div>
       </div>
 
@@ -300,6 +261,7 @@ import {
   CalendarIcon,
   ClockIcon
 } from '@heroicons/vue/24/outline'
+import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps({
   modelValue: {

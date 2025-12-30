@@ -84,7 +84,7 @@
 
           <!-- Empty State -->
           <div v-if="availableInterfaces.length === 0" class="text-center py-12 card">
-            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="mx-auto h-12 w-12 text-text-tertiary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
             </svg>
             <h3 class="mt-2 text-sm font-medium text-text">No routing interfaces available</h3>
@@ -118,7 +118,7 @@
                     type="checkbox"
                     :checked="selectedInterfaces.includes(iface.id)"
                     @click.stop="toggleSelection(iface.id)"
-                    class="focus:ring-primary-500 h-4 w-4 text-primary-600 border-gray-300 rounded"
+                    class="focus:ring-primary-500 h-4 w-4 text-primary-600 border-border rounded"
                   />
                 </div>
                 <div class="ml-3 flex-1">
@@ -169,7 +169,7 @@
                   <ListboxButton class="relative w-full cursor-default rounded-md border border-border bg-surface py-2 pl-3 pr-10 text-left shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
                     <span class="block truncate text-text">{{ strategyLabels[routingStrategy] }}</span>
                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                      <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
+                      <svg class="h-5 w-5 text-text-tertiary" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M10 3a1 1 0 01.707.293l3 3a1 1 0 01-1.414 1.414L10 5.414 7.707 7.707a1 1 0 01-1.414-1.414l3-3A1 1 0 0110 3zm-3.707 9.293a1 1 0 011.414 0L10 14.586l2.293-2.293a1 1 0 011.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
                       </svg>
                     </span>
@@ -304,7 +304,7 @@ export default {
         healthy: 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400',
         degraded: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
         unhealthy: 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400',
-        unknown: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
+        unknown: 'bg-surface-secondary text-text dark:bg-surface-tertiary dark:text-text-secondary',
       };
       return statusMap[status] || statusMap.unknown;
     }

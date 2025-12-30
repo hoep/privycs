@@ -53,7 +53,7 @@ const props = defineProps({
 const chartRef = ref(null)
 
 // Use chart theme composable for theme support
-const { currentTheme, themeColors, isDarkMode } = useChartTheme()
+const { currentTheme, themeColors, isDarkMode, tooltipColors } = useChartTheme()
 
 // Check if we have data
 const hasData = computed(() => props.data && props.data.length > 0)
@@ -103,15 +103,14 @@ const formatBytes = (mb) => {
   return `${mb.toFixed(1)} MB`
 }
 
-// Get colors based on theme
+// Get colors based on theme - use tooltipColors from composable
 const getColors = () => {
-  const dark = isDarkMode.value
   return {
-    text: dark ? '#e5e7eb' : '#374151',
-    textMuted: dark ? '#9ca3af' : '#6b7280',
-    tooltipBg: dark ? 'rgba(17, 24, 39, 0.95)' : 'rgba(255, 255, 255, 0.98)',
-    tooltipBorder: dark ? 'rgba(75, 85, 99, 0.4)' : 'rgba(229, 231, 235, 0.8)',
-    centerBg: dark ? 'rgba(17, 24, 39, 0.8)' : 'rgba(255, 255, 255, 0.9)'
+    text: tooltipColors.value.textColor,
+    textMuted: tooltipColors.value.textSecondary,
+    tooltipBg: tooltipColors.value.backgroundColor,
+    tooltipBorder: tooltipColors.value.borderColor,
+    centerBg: tooltipColors.value.backgroundColor
   }
 }
 

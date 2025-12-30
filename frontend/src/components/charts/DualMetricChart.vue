@@ -32,7 +32,7 @@ use([
 ])
 
 // Use chart theme for colors and dark mode
-const { isDarkMode, themeColors } = useChartTheme()
+const { isDarkMode, themeColors, tooltipColors } = useChartTheme()
 const isDark = isDarkMode
 
 // Props
@@ -118,11 +118,11 @@ const chartOption = computed(() => {
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderColor: isDark.value ? '#475569' : '#e5e7eb',
+      backgroundColor: tooltipColors.value.backgroundColor,
+      borderColor: tooltipColors.value.borderColor,
       borderWidth: 1,
       textStyle: {
-        color: isDark.value ? '#f1f5f9' : '#1f2937',
+        color: tooltipColors.value.textColor,
         fontSize: 12
       },
       padding: [6, 10],
@@ -300,10 +300,6 @@ onUnmounted(() => {
   border-radius: 0.5rem;
   position: relative;
   z-index: 50;
-}
-
-.dual-metric-chart .dark {
-  background-color: rgba(51, 65, 85, 0.8);
 }
 
 /* Global ECharts tooltip z-index fix */

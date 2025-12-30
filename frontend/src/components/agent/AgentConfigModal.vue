@@ -71,7 +71,7 @@
                       :class="[
                         activeTab === tab.id
                           ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                          : 'border-transparent text-text-secondary hover:border-gray-300 hover:text-text',
+                          : 'border-transparent text-text-secondary hover:border-border hover:text-text',
                         'flex items-center space-x-2 border-b-2 py-4 px-1 text-sm font-medium transition-colors'
                       ]"
                     >
@@ -94,7 +94,7 @@
                     <!-- Public Endpoint Configuration -->
                     <div class="bg-info-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
                       <!-- Header -->
-                      <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-gray-900/50">
+                      <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-surface-tertiary/50">
                         <div class="flex items-center space-x-3">
                           <div class="p-2 bg-info-600 rounded-lg">
                             <GlobeAltIcon class="h-5 w-5 text-white" />
@@ -155,15 +155,10 @@
                             <label class="block text-sm font-medium text-text mb-1">
                               Preferred Endpoint
                             </label>
-                            <select
+                            <ThemedSelect
                               v-model="publicEndpoints.preference"
-                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
-                            >
-                              <option value="auto">Auto (Prefer FQDN → IPv4 → IPv6)</option>
-                              <option value="fqdn">FQDN Only</option>
-                              <option value="ipv4">IPv4 Only</option>
-                              <option value="ipv6">IPv6 Only</option>
-                            </select>
+                              :options="endpointPreferenceOptions"
+                            />
                           </div>
                         </div>
 
@@ -184,7 +179,7 @@
                     <!-- Performance Profile Selector - Modern Cards -->
                     <div class="bg-info-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
                       <!-- Header -->
-                      <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-gray-900/50">
+                      <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-surface-tertiary/50">
                         <div class="flex items-center space-x-3">
                           <div class="p-2 bg-info-600 rounded-lg">
                             <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -251,9 +246,9 @@
                                 :style="tooltipPosition.small"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
                                   <div class="font-semibold mb-2 text-info-400">Small Scale Parameters (50+)</div>
-                                  <div class="space-y-1 text-gray-300">
+                                  <div class="space-y-1 text-text-secondary">
                                     <div class="font-medium text-xs text-info-300 mt-2">Network:</div>
                                     <div>• rmem_max: 32MB, wmem_max: 32MB</div>
                                     <div>• backlog: 4096, BBR congestion</div>
@@ -268,11 +263,11 @@
                                     <div>• syncookies, dmesg_restrict</div>
                                     <div>• kptr_restrict, rp_filter</div>
                                   </div>
-                                  <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                  <div class="mt-2 pt-2 border-t border-border text-center text-text-tertiary">
                                     Memory-friendly settings
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
@@ -322,9 +317,9 @@
                                 :style="tooltipPosition.medium"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
                                   <div class="font-semibold mb-2 text-secondary-400">Medium Scale Parameters (50+)</div>
-                                  <div class="space-y-1 text-gray-300">
+                                  <div class="space-y-1 text-text-secondary">
                                     <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
                                     <div>• rmem_max: 64MB, wmem_max: 64MB</div>
                                     <div>• backlog: 8192, BBR congestion</div>
@@ -339,11 +334,11 @@
                                     <div>• fin_timeout: 15s (faster)</div>
                                     <div>• keepalive: 1h, synack: 3</div>
                                   </div>
-                                  <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                  <div class="mt-2 pt-2 border-t border-border text-center text-text-tertiary">
                                     Balanced performance
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
@@ -393,9 +388,9 @@
                                 :style="tooltipPosition.large"
                                 class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
                               >
-                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                <div class="bg-surface-secondary text-white text-xs rounded-lg shadow-xl border border-border p-3 w-72 max-h-96 overflow-hidden">
                                   <div class="font-semibold mb-2 text-secondary-400">Large Scale Parameters (50+)</div>
-                                  <div class="space-y-1 text-gray-300">
+                                  <div class="space-y-1 text-text-secondary">
                                     <div class="font-medium text-xs text-secondary-300 mt-2">Network:</div>
                                     <div>• rmem_max: 128MB, wmem_max: 128MB</div>
                                     <div>• backlog: 16384, BBR congestion</div>
@@ -411,11 +406,11 @@
                                     <div>• fin_timeout: 10s (fastest)</div>
                                     <div>• keepalive: 30min, synack: 2</div>
                                   </div>
-                                  <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                  <div class="mt-2 pt-2 border-t border-border text-center text-text-tertiary">
                                     Maximum throughput
                                   </div>
                                 </div>
-                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                                <div class="w-3 h-3 bg-surface-secondary border-r border-b border-border transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
                             </Teleport>
                           </div>
@@ -436,12 +431,11 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
                               </svg>
                             </button>
-                            <input
-                              v-model.number="expectedUserCount"
-                              type="number"
-                              min="1"
-                              step="10"
-                              class="flex-1 text-center text-lg font-semibold rounded-lg border border-border bg-surface px-4 py-2 text-text focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                            <NumberInput
+                              v-model="expectedUserCount"
+                              :min="1"
+                              :step="10"
+                              inputClass="flex-1 text-center text-lg font-semibold"
                             />
                             <button
                               @click="expectedUserCount += 10"
@@ -560,14 +554,12 @@
                             placeholder="wireguard-tools"
                             class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                           />
-                          <select
+                          <ThemedSelect
                             v-model="pkg.state"
-                            class="rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                          >
-                            <option value="present">Present</option>
-                            <option value="absent">Absent</option>
-                            <option value="latest">Latest</option>
-                          </select>
+                            :options="packageStateOptions"
+                            class="w-28"
+                            size="sm"
+                          />
                           <button
                             @click="removePackage(index)"
                             type="button"
@@ -608,13 +600,12 @@
                             placeholder="wireguard"
                             class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                           />
-                          <select
+                          <ThemedSelect
                             v-model="module.state"
-                            class="rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                          >
-                            <option value="present">Present</option>
-                            <option value="absent">Absent</option>
-                          </select>
+                            :options="moduleStateOptions"
+                            class="w-28"
+                            size="sm"
+                          />
                           <button
                             @click="removeKernelModule(index)"
                             type="button"
@@ -674,11 +665,12 @@
                             </div>
                             <div>
                               <label class="block text-xs font-medium text-text-secondary mb-1">Listen Port</label>
-                              <input
-                                v-model.number="iface.listen_port"
-                                type="number"
+                              <NumberInput
+                                v-model="iface.listen_port"
                                 placeholder="51820"
-                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                :min="0"
+                                :max="65535"
+                                size="sm"
                               />
                             </div>
                             <div>
@@ -749,21 +741,20 @@
                             </div>
                             <div>
                               <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
-                              <select
+                              <ThemedSelect
                                 v-model="instance.protocol"
-                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                              >
-                                <option value="udp">UDP</option>
-                                <option value="tcp">TCP</option>
-                              </select>
+                                :options="protocolOptions"
+                                size="sm"
+                              />
                             </div>
                             <div>
                               <label class="block text-xs font-medium text-text-secondary mb-1">Port</label>
-                              <input
-                                v-model.number="instance.port"
-                                type="number"
+                              <NumberInput
+                                v-model="instance.port"
                                 placeholder="1194"
-                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                                :min="0"
+                                :max="65535"
+                                size="sm"
                               />
                             </div>
                             <div>
@@ -808,22 +799,16 @@
                         >
                           <div class="flex items-start space-x-2">
                             <div class="flex-1 grid grid-cols-3 gap-2">
-                              <select
+                              <ThemedSelect
                                 v-model="rule.chain"
-                                class="rounded-md border border-border bg-background px-2 py-1 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                              >
-                                <option value="INPUT">INPUT</option>
-                                <option value="FORWARD">FORWARD</option>
-                                <option value="OUTPUT">OUTPUT</option>
-                              </select>
-                              <select
+                                :options="chainOptions"
+                                size="sm"
+                              />
+                              <ThemedSelect
                                 v-model="rule.action"
-                                class="rounded-md border border-border bg-background px-2 py-1 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                              >
-                                <option value="ACCEPT">ACCEPT</option>
-                                <option value="DROP">DROP</option>
-                                <option value="REJECT">REJECT</option>
-                              </select>
+                                :options="actionOptions"
+                                size="sm"
+                              />
                               <input
                                 v-model="rule.rule"
                                 type="text"
@@ -1001,7 +986,7 @@
                   <!-- History Tab -->
                   <div v-show="activeTab === 'history'" class="space-y-3">
                     <div v-if="configHistory.length === 0" class="text-center py-12">
-                      <DocumentTextIcon class="mx-auto h-12 w-12 text-gray-400" />
+                      <DocumentTextIcon class="mx-auto h-12 w-12 text-text-tertiary" />
                       <h3 class="mt-4 text-lg font-medium text-text">No Configuration History</h3>
                       <p class="mt-2 text-text-secondary">
                         Configuration changes will appear here
@@ -1059,7 +1044,7 @@
                   <button
                     type="button"
                     @click="closeModal"
-                    class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-background hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors"
+                    class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-background hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-border transition-colors"
                   >
                     Cancel
                   </button>
@@ -1101,6 +1086,49 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/config/sysctlProfiles.js'
+import { useToast } from '@/composables/useToast'
+import { useDialog } from '@/composables/useDialog'
+import ThemedSelect from '../ui/ThemedSelect.vue'
+import NumberInput from '@/components/ui/NumberInput.vue'
+
+const { showToast } = useToast()
+const { showConfirm, showAlert } = useDialog()
+
+// Options for ThemedSelect components
+const endpointPreferenceOptions = [
+  { value: 'auto', label: 'Auto (Prefer FQDN to IPv4 to IPv6)' },
+  { value: 'fqdn', label: 'FQDN Only' },
+  { value: 'ipv4', label: 'IPv4 Only' },
+  { value: 'ipv6', label: 'IPv6 Only' }
+]
+
+const packageStateOptions = [
+  { value: 'present', label: 'Present' },
+  { value: 'absent', label: 'Absent' },
+  { value: 'latest', label: 'Latest' }
+]
+
+const moduleStateOptions = [
+  { value: 'present', label: 'Present' },
+  { value: 'absent', label: 'Absent' }
+]
+
+const protocolOptions = [
+  { value: 'udp', label: 'UDP' },
+  { value: 'tcp', label: 'TCP' }
+]
+
+const chainOptions = [
+  { value: 'INPUT', label: 'INPUT' },
+  { value: 'FORWARD', label: 'FORWARD' },
+  { value: 'OUTPUT', label: 'OUTPUT' }
+]
+
+const actionOptions = [
+  { value: 'ACCEPT', label: 'ACCEPT' },
+  { value: 'DROP', label: 'DROP' },
+  { value: 'REJECT', label: 'REJECT' }
+]
 
 const props = defineProps({
   isOpen: {
@@ -1337,22 +1365,22 @@ const saveConfiguration = async () => {
     closeModal()
   } catch (error) {
     console.error('Failed to save configuration:', error)
-    alert('Failed to save configuration: ' + (error.message || 'Unknown error'))
+    showToast('Failed to save configuration: ' + (error.message || 'Unknown error'), 'error')
   } finally {
     isSaving.value = false
   }
 }
 
 // Validate configuration
-const validateConfig = () => {
+const validateConfig = async () => {
   try {
     const desiredState = getDesiredState(activeTab.value)
     // Simple validation - check if data is valid
     if (JSON.stringify(desiredState)) {
-      alert('Configuration is valid')
+      showToast('Configuration is valid', 'success')
     }
   } catch (error) {
-    alert('Invalid configuration: ' + error.message)
+    showToast('Invalid configuration: ' + error.message, 'error')
   }
 }
 
@@ -1399,7 +1427,7 @@ const updateProfileRecommendation = () => {
   }
 }
 
-const loadProfileTemplate = () => {
+const loadProfileTemplate = async () => {
   if (!selectedProfile.value) return
 
   const profile = SYSCTL_PROFILES[selectedProfile.value]
@@ -1410,7 +1438,11 @@ const loadProfileTemplate = () => {
 
   // Show confirmation
   const paramCount = systemConfigData.value.sysctl.length
-  alert(`Loaded ${profile.name}\n\n${paramCount} sysctl parameters configured for optimal performance.\n\nClick "Save Configuration" to deploy to agent.`)
+  await showAlert({
+    title: 'Profile Loaded',
+    message: `Loaded ${profile.name}\n\n${paramCount} sysctl parameters configured for optimal performance.\n\nClick "Save Configuration" to deploy to agent.`,
+    type: 'success'
+  })
 }
 
 // Watch user count changes for auto-recommendation
@@ -1431,8 +1463,13 @@ const removeSysctlParam = (index) => {
   systemConfigData.value.sysctl.splice(index, 1)
 }
 
-const clearSysctlParams = () => {
-  if (confirm('Clear all sysctl parameters?')) {
+const clearSysctlParams = async () => {
+  const confirmed = await showConfirm({
+    title: 'Clear Parameters',
+    message: 'Clear all sysctl parameters?',
+    danger: true
+  })
+  if (confirmed) {
     systemConfigData.value.sysctl = []
   }
 }
@@ -1521,7 +1558,7 @@ const resolveDrift = async (driftId, resolution) => {
     await loadConfiguration()
   } catch (error) {
     console.error('Failed to resolve drift:', error)
-    alert('Failed to resolve drift: ' + (error.message || 'Unknown error'))
+    showToast('Failed to resolve drift: ' + (error.message || 'Unknown error'), 'error')
   }
 }
 

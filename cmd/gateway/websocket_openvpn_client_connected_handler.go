@@ -262,15 +262,20 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	if err != nil {
 		logger.Error("Failed to apply routing for OpenVPN client %d: %v", clientID, err)
 		g.logOpenVPNRoutingEvent(ctx, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, false, err.Error())
-		return
+		// Continue to send bypass networks even if routing fails
+		// Bypass networks are independent and should still be applied
+	} else {
+		logger.Info("Routing applied for OpenVPN client %d: %v", clientID, response)
+		g.logOpenVPNRoutingEvent(ctx, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, true, "")
 	}
-
-	logger.Info("Routing applied for OpenVPN client %d: %v", clientID, response)
-	g.logOpenVPNRoutingEvent(ctx, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, true, "")
 
 	// 9. Send bypass networks to agent (like WireGuard does)
 	// Bypass networks are routes that should go directly, not through the VPN exit
-	bypassNetworks := g.getOpenVPNClientBypassNetworks(ctx, clientID, interfaceID)
+	// Use a fresh context since the original may have expired due to routing command timeout
+	bypassCtx, bypassCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer bypassCancel()
+
+	bypassNetworks := g.getOpenVPNClientBypassNetworks(bypassCtx, clientID, interfaceID)
 	if len(bypassNetworks) > 0 {
 		bypassCmd := map[string]interface{}{
 			"command": "update_overlay_client_bypass_networks",
@@ -285,6 +290,8 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 		g.sendOverlayRoutingCommand(agentID, bypassCmd)
 		logger.Info("Sent %d bypass networks for OpenVPN client %d", len(bypassNetworks), clientID)
+	} else {
+		logger.Debug("No bypass networks found for OpenVPN client %d", clientID)
 	}
 }
 
@@ -292,6 +299,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 // This includes:
 // 1. Client-level push_routes from openvpn_clients table
 // 2. Interface-level bypass networks from overlay_bypass_networks table
+// 3. Client-level bypass networks from peer_bypass_networks table (VPN Exit Routing modal)
 func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID, interfaceID int) []string {
 	db := g.dbManager.GetDB()
 	networkSet := make(map[string]bool)
@@ -324,6 +332,24 @@ func (g *Gateway) getOpenVPNClientBypassNetworks(ctx context.Context, clientID, 
 		for rows.Next() {
 			var network string
 			if err := rows.Scan(&network); err == nil && network != "" {
+				networkSet[network] = true
+			}
+		}
+	}
+
+	// 3. Get client-level bypass networks from peer_bypass_networks table
+	// These are configured via the VPN Exit Routing modal in the UI
+	peerRows, err := db.QueryContext(ctx, `
+		SELECT network
+		FROM peer_bypass_networks
+		WHERE openvpn_client_id = $1 AND enabled = true
+		ORDER BY priority ASC
+	`, clientID)
+	if err == nil {
+		defer peerRows.Close()
+		for peerRows.Next() {
+			var network string
+			if err := peerRows.Scan(&network); err == nil && network != "" {
 				networkSet[network] = true
 			}
 		}
