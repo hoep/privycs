@@ -172,7 +172,7 @@
               </div>
               <div class="flex items-center space-x-1.5">
                 <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
-                <span>{{ getLogCountByLevel('WARN') }} Warnings</span>
+                <span>{{ getLogCountByLevel('WARNING') }} Warnings</span>
               </div>
               <div class="flex items-center space-x-1.5">
                 <div class="w-2 h-2 bg-info-500 rounded-full"></div>
@@ -285,10 +285,11 @@ const timeRanges = [
 ]
 
 // Level filter options (using semantic theme colors)
+// Note: Database stores 'WARNING' not 'WARN'
 const levelOptions = [
   { value: 'DEBUG', label: 'Debug', colorClass: 'bg-text-tertiary' },
   { value: 'INFO', label: 'Info', colorClass: 'bg-info-500' },
-  { value: 'WARN', label: 'Warning', colorClass: 'bg-warning-500' },
+  { value: 'WARNING', label: 'Warning', colorClass: 'bg-warning-500' },
   { value: 'ERROR', label: 'Error', colorClass: 'bg-error-500' }
 ]
 
@@ -455,7 +456,7 @@ const getLevelClass = (level: string) => {
       return 'bg-surface-tertiary text-text-secondary'
     case 'INFO':
       return 'bg-info-900 text-info-300'
-    case 'WARN':
+    case 'WARNING':
       return 'bg-warning-900 text-warning-300'
     case 'ERROR':
       return 'bg-error-900 text-error-300'

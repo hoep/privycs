@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -266,4 +267,66 @@ func (g *Gateway) StartDNSConfigSyncWorker() {
 	for range ticker.C {
 		g.PushDNSConfigToAllAgents()
 	}
+}
+
+// =============================================================================
+// DEBOUNCED DNS SYNC (for namespace/veth changes)
+// =============================================================================
+//
+// When namespaces are created/destroyed, the CoreDNS Corefile needs to be
+// regenerated to include new veth IPs in the bind directive.
+// This debounce mechanism batches multiple changes into one sync to avoid
+// excessive CoreDNS reloads during mass reconnects.
+
+// debouncedDNSSyncRequest tracks pending DNS sync requests per agent
+type debouncedDNSSyncRequest struct {
+	timer    *time.Timer
+	agentID  string
+	cancel   chan struct{}
+}
+
+// debouncedDNSSyncs tracks all pending debounced sync requests
+var debouncedDNSSyncs = make(map[string]*debouncedDNSSyncRequest)
+var debouncedDNSSyncsMutex = &sync.Mutex{}
+
+// RequestDebouncedDNSSync requests a DNS config sync with debouncing
+// Multiple requests within the debounce period are batched into one sync
+// This is triggered after namespace creation to update CoreDNS bind IPs
+func (g *Gateway) RequestDebouncedDNSSync(agentID string) {
+	const debounceDelay = 5 * time.Second
+
+	debouncedDNSSyncsMutex.Lock()
+	defer debouncedDNSSyncsMutex.Unlock()
+
+	// Cancel existing timer if present
+	if existing, ok := debouncedDNSSyncs[agentID]; ok {
+		existing.timer.Stop()
+		close(existing.cancel)
+	}
+
+	// Create new debounced request
+	cancel := make(chan struct{})
+	timer := time.AfterFunc(debounceDelay, func() {
+		debouncedDNSSyncsMutex.Lock()
+		delete(debouncedDNSSyncs, agentID)
+		debouncedDNSSyncsMutex.Unlock()
+
+		select {
+		case <-cancel:
+			return
+		default:
+			logger.Info("Executing debounced DNS sync for agent %s (veth changes detected)", agentID)
+			if err := g.PushDNSConfigToAgent(agentID); err != nil {
+				logger.Error("Debounced DNS sync failed for agent %s: %v", agentID, err)
+			}
+		}
+	})
+
+	debouncedDNSSyncs[agentID] = &debouncedDNSSyncRequest{
+		timer:   timer,
+		agentID: agentID,
+		cancel:  cancel,
+	}
+
+	logger.Debug("DNS sync requested for agent %s (debounced, will execute in %v)", agentID, debounceDelay)
 }

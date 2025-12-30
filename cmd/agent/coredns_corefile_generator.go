@@ -164,6 +164,7 @@ func (m *CoreDNSManager) getBindAddress(bindMode string) string {
 // getInternalIPs returns a space-separated list of internal/private IP addresses
 // RFC 1918: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
 // Also includes loopback 127.0.0.1
+// Deduplicates IPs to prevent CoreDNS bind conflicts
 func (m *CoreDNSManager) getInternalIPs() string {
 	cmd := execCommand("ip", "-4", "addr", "show")
 	output, err := cmd.Output()
@@ -172,8 +173,13 @@ func (m *CoreDNSManager) getInternalIPs() string {
 		return "127.0.0.1"
 	}
 
+	// Use map for deduplication - CoreDNS cannot bind to same IP twice
+	seenIPs := make(map[string]bool)
 	var internalIPs []string
-	internalIPs = append(internalIPs, "127.0.0.1") // Always include loopback
+
+	// Always include loopback first
+	seenIPs["127.0.0.1"] = true
+	internalIPs = append(internalIPs, "127.0.0.1")
 
 	lines := strings.Split(string(output), "\n")
 	for _, line := range lines {
@@ -191,8 +197,9 @@ func (m *CoreDNSManager) getInternalIPs() string {
 		ipWithMask := parts[1]
 		ip := strings.Split(ipWithMask, "/")[0]
 
-		// Check if it's a private IP (RFC 1918)
-		if isPrivateIP(ip) {
+		// Check if it's a private IP (RFC 1918) and not already seen
+		if isPrivateIP(ip) && !seenIPs[ip] {
+			seenIPs[ip] = true
 			internalIPs = append(internalIPs, ip)
 		}
 	}
@@ -200,7 +207,7 @@ func (m *CoreDNSManager) getInternalIPs() string {
 	if len(internalIPs) == 1 {
 		logger.Warning("No internal IPs found, using localhost only")
 	} else {
-		logger.Info("CoreDNS will bind to %d internal IPs", len(internalIPs))
+		logger.Info("CoreDNS will bind to %d unique internal IPs", len(internalIPs))
 	}
 
 	return strings.Join(internalIPs, " ")

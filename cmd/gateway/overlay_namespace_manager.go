@@ -95,6 +95,7 @@ func (m *OverlayNamespaceManager) CreateNamespaceViaAgent(ctx context.Context, a
 }
 
 // SetupRoutingViaAgent configures veth routing via agent
+// After routing is set up, triggers a debounced DNS sync to update CoreDNS bind IPs
 func (m *OverlayNamespaceManager) SetupRoutingViaAgent(ctx context.Context, agentID, peerName string, peerID int, subnetIndex int, vpnEndpoint string) error {
 	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_setup_routing", map[string]interface{}{
 		"peer_name":    peerName,
@@ -107,6 +108,11 @@ func (m *OverlayNamespaceManager) SetupRoutingViaAgent(ctx context.Context, agen
 	}
 
 	logger.Info("Setup routing for peer %s via agent %s", peerName, agentID)
+
+	// Trigger debounced DNS sync to update CoreDNS with new veth IP
+	// This ensures CoreDNS can serve DNS for the newly created namespace
+	m.gateway.RequestDebouncedDNSSync(agentID)
+
 	return nil
 }
 

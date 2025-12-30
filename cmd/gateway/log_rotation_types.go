@@ -140,6 +140,7 @@ func DefaultCrowdSecConfig() *LogRotationServiceConfig {
 }
 
 // DefaultSuricataConfig returns default Suricata log rotation settings
+// Note: Using root:root because Suricata typically runs as root and logs are owned by root
 func DefaultSuricataConfig() *LogRotationServiceConfig {
 	return &LogRotationServiceConfig{
 		Enabled:       true,
@@ -151,8 +152,8 @@ func DefaultSuricataConfig() *LogRotationServiceConfig {
 		Missingok:     true,
 		Notifempty:    true,
 		CreateMode:    "0640",
-		CreateOwner:   "suricata",
-		CreateGroup:   "suricata",
+		CreateOwner:   "root",
+		CreateGroup:   "root",
 		PostrotateCmd: "systemctl reload suricata 2>/dev/null || true",
 		LogPaths: []string{
 			"/var/log/suricata/eve.json",

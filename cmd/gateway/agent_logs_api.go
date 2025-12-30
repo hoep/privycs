@@ -142,7 +142,7 @@ func sendLogsResponse(w http.ResponseWriter, logs []AgentLogEntry, timeRange, ag
 }
 
 // HandleGetAgentLogs retrieves agent logs from the database
-// Query parameters: agent_id, time_range (1h/24h/7d/30d), level (DEBUG/INFO/WARN/ERROR)
+// Query parameters: agent_id, time_range (1h/24h/7d/30d), level (DEBUG/INFO/WARNING/ERROR)
 func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
 	agentID := r.URL.Query().Get("agent_id")
 	timeRange := r.URL.Query().Get("time_range")

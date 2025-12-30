@@ -306,11 +306,17 @@ func (g *Gateway) activateWireGuardExitNamespace(ctx context.Context, exit *Exit
 }
 
 // activateOpenVPNExitNamespace activates an OpenVPN exit namespace
+// Triggers debounced DNS sync after activation to update CoreDNS bind IPs
 func (g *Gateway) activateOpenVPNExitNamespace(ctx context.Context, exit *ExitSelectionResult) error {
 	_, err := g.SendCommandAndWait(exit.AgentID, "ovpn_overlay_activate", map[string]interface{}{
 		"exit_id":   exit.ExitID,
 		"exit_name": exit.ExitName,
 	}, 60*time.Second)
+
+	if err == nil {
+		// Trigger debounced DNS sync to update CoreDNS with new veth IP
+		g.RequestDebouncedDNSSync(exit.AgentID)
+	}
 
 	return err
 }

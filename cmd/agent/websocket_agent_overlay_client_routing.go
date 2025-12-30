@@ -380,18 +380,56 @@ func (w *WebSocketAgent) calculateVethSubnet(gatewayIP string) string {
 }
 
 // ensureRoutingTableDefined adds entry to /etc/iproute2/rt_tables if not present
+// Creates the directory and file if they don't exist (uses sudo for all operations)
 func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName string) {
+	rtTablesPath := "/etc/iproute2/rt_tables"
+	rtTablesDir := "/etc/iproute2"
 	entry := fmt.Sprintf("%d %s", tableNum, tableName)
 
-	// Check if already defined
-	checkCmd := execCommand("grep", "-q", tableName, "/etc/iproute2/rt_tables") // #nosec G204
+	// Ensure directory exists (using sudo test for permission-safe check)
+	checkDirCmd := execCommand("sudo", "test", "-d", rtTablesDir) // #nosec G204
+	if checkDirCmd.Run() != nil {
+		mkdirCmd := execCommand("sudo", "mkdir", "-p", rtTablesDir) // #nosec G204
+		if err := mkdirCmd.Run(); err != nil {
+			logger.Warning("Failed to create iproute2 directory: %v", err)
+			return
+		}
+		logger.Info("Created directory %s", rtTablesDir)
+	}
+
+	// Ensure file exists with default entries (using sudo test)
+	checkFileCmd := execCommand("sudo", "test", "-f", rtTablesPath) // #nosec G204
+	if checkFileCmd.Run() != nil {
+		defaultEntries := `#
+# reserved values
+#
+255	local
+254	main
+253	default
+0	unspec
+#
+# local
+#
+#1	inr.ruhep
+`
+		createCmd := execCommand("sudo", "sh", "-c",
+			fmt.Sprintf("cat > %s << 'EOF'\n%sEOF", rtTablesPath, defaultEntries)) // #nosec G204
+		if err := createCmd.Run(); err != nil {
+			logger.Warning("Failed to create rt_tables file: %v", err)
+			return
+		}
+		logger.Info("Created %s with default entries", rtTablesPath)
+	}
+
+	// Check if entry already defined (using sudo grep)
+	checkCmd := execCommand("sudo", "grep", "-q", tableName, rtTablesPath) // #nosec G204
 	if checkCmd.Run() == nil {
 		return // Already defined
 	}
 
 	// Add entry
 	addCmd := execCommand("sudo", "sh", "-c",
-		fmt.Sprintf("echo '%s' >> /etc/iproute2/rt_tables", entry)) // #nosec G204
+		fmt.Sprintf("echo '%s' >> %s", entry, rtTablesPath)) // #nosec G204
 	if err := addCmd.Run(); err != nil {
 		logger.Warning("Failed to add routing table entry: %v", err)
 	}
