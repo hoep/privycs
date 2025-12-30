@@ -21,8 +21,8 @@
         <div class="bg-surface-secondary px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                <ShieldCheckIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
+              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ShieldCheckIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
               </div>
               <div>
                 <h3 class="text-lg font-semibold text-text">AbuseIPDB</h3>
@@ -30,7 +30,7 @@
               </div>
             </div>
             <div class="flex items-center space-x-2">
-              <span v-if="config.abuseipdb_api_key" class="text-xs text-success-600 dark:text-success-400 font-medium">Key configured</span>
+              <span v-if="config.abuseipdb_api_key" class="text-xs text-primary-600 dark:text-primary-400 font-medium">Key configured</span>
               <label class="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
@@ -38,7 +38,7 @@
                   :disabled="!config.abuseipdb_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
@@ -51,7 +51,7 @@
                 :type="showAbuseIPDBKey ? 'text' : 'password'"
                 v-model="config.abuseipdb_api_key"
                 placeholder="Enter your AbuseIPDB API key"
-                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500 font-mono text-sm"
+                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-mono text-sm"
               />
               <button
                 type="button"
@@ -76,8 +76,8 @@
         <div class="bg-surface-secondary px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <SignalIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
+              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <SignalIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
               </div>
               <div>
                 <h3 class="text-lg font-semibold text-text">GreyNoise</h3>
@@ -85,7 +85,7 @@
               </div>
             </div>
             <div class="flex items-center space-x-2">
-              <span v-if="config.greynoise_api_key" class="text-xs text-success-600 dark:text-success-400 font-medium">Key configured</span>
+              <span v-if="config.greynoise_api_key" class="text-xs text-primary-600 dark:text-primary-400 font-medium">Key configured</span>
               <label class="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
@@ -93,7 +93,7 @@
                   :disabled="!config.greynoise_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-secondary-300 dark:peer-focus:ring-secondary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-secondary-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
@@ -106,7 +106,7 @@
                 :type="showGreyNoiseKey ? 'text' : 'password'"
                 v-model="config.greynoise_api_key"
                 placeholder="Enter your GreyNoise API key"
-                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-secondary-500/20 focus:border-secondary-500 font-mono text-sm"
+                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-secondary-500 font-mono text-sm"
               />
               <button
                 type="button"
@@ -131,8 +131,8 @@
         <div class="bg-surface-secondary px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <GlobeAltIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
+              <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
               </div>
               <div>
                 <h3 class="text-lg font-semibold text-text">OTX AlienVault</h3>
@@ -140,7 +140,7 @@
               </div>
             </div>
             <div class="flex items-center space-x-2">
-              <span v-if="config.otx_api_key" class="text-xs text-success-600 dark:text-success-400 font-medium">Key configured</span>
+              <span v-if="config.otx_api_key" class="text-xs text-primary-600 dark:text-primary-400 font-medium">Key configured</span>
               <label class="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
@@ -148,7 +148,7 @@
                   :disabled="!config.otx_api_key"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-success-300 dark:peer-focus:ring-success-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-success-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
               </label>
             </div>
           </div>
@@ -161,7 +161,7 @@
                 :type="showOTXKey ? 'text' : 'password'"
                 v-model="config.otx_api_key"
                 placeholder="Enter your OTX AlienVault API key"
-                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-success-500/20 focus:border-success-500 font-mono text-sm"
+                class="flex-1 rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-success-500 font-mono text-sm"
               />
               <button
                 type="button"
@@ -233,8 +233,8 @@
       <!-- Status Message -->
       <div v-if="message" class="p-4 rounded-lg" :class="[
         messageType === 'success'
-          ? 'bg-success-50 dark:bg-success-900/20 text-success-800 dark:text-success-200 border border-success-200 dark:border-success-800'
-          : 'bg-error-50 dark:bg-error-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
+          ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-800'
+          : 'bg-primary-50 dark:bg-primary-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
       ]">
         {{ message }}
       </div>
@@ -253,7 +253,7 @@
         <button
           @click="saveSettings"
           :disabled="isSaving"
-          class="inline-flex items-center px-4 py-2.5 bg-info-600 hover:bg-info-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <ArrowPathIcon v-if="isSaving" class="animate-spin -ml-1 mr-2 h-4 w-4" />
           {{ isSaving ? 'Saving...' : 'Save Settings' }}
@@ -289,7 +289,7 @@
               </span>
             </div>
           </div>
-          <div v-else class="text-error-600 dark:text-error-400">
+          <div v-else class="text-primary-600 dark:text-primary-400">
             {{ testResults.error }}
           </div>
         </div>

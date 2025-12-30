@@ -140,32 +140,14 @@ const chartOption = computed(() => ({
       data: chartData.value.map(point => point.connected_clients),
       barWidth: '80%',
       itemStyle: {
-        color: {
-          type: 'linear',
-          x: 0,
-          y: 0,
-          x2: 0,
-          y2: 1,
-          colorStops: [
-            { offset: 0, color: themeColors.value[1] },
-            { offset: 1, color: themeColors.value[0] }
-          ]
-        },
-        borderRadius: [1, 1, 0, 0]
+        // Solid primary accent color (no gradient)
+        color: themeColors.value[0],
+        borderRadius: [3, 3, 0, 0]  // Slightly rounded top corners
       },
       emphasis: {
         itemStyle: {
-          color: {
-            type: 'linear',
-            x: 0,
-            y: 0,
-            x2: 0,
-            y2: 1,
-            colorStops: [
-              { offset: 0, color: themeColors.value[2] },
-              { offset: 1, color: themeColors.value[1] }
-            ]
-          }
+          // Slightly lighter on hover
+          color: themeColors.value[1]
         }
       }
     }

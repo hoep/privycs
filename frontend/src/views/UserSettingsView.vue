@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <UserCircleIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -38,7 +38,7 @@
                 class="w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors text-left"
                 :class="[
                   activeTab === tab.id
-                    ? 'bg-info-50 dark:bg-info-900/30 text-info-700 dark:text-info-300'
+                    ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
                     : 'text-text-secondary hover:bg-surface-hover'
                 ]"
               >
@@ -348,7 +348,7 @@
               <div class="space-y-8">
 
                 <!-- OAuth Notice -->
-                <div v-if="(user as any)?.oauth_enabled" class="bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-800 rounded-lg p-4">
+                <div v-if="(user as any)?.oauth_enabled" class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
                       <svg class="h-5 w-5 text-info-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -356,7 +356,7 @@
                       </svg>
                     </div>
                     <div class="ml-3 flex-1 md:flex md:justify-between">
-                      <p class="text-sm text-info-700 dark:text-info-300">
+                      <p class="text-sm text-primary-700 dark:text-primary-300">
                         You are using OAuth authentication. Please configure your password and security settings in your OAuth provider.
                       </p>
                     </div>
@@ -439,7 +439,7 @@
                             :disabled="!currentPassword"
                             :class="[
                               'block w-full rounded-md bg-surface px-3 py-1.5 pr-10 text-base text-text border placeholder:text-text-tertiary focus:outline-none focus:ring-2 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed',
-                              passwordsMatch ? 'border-success-500 focus:ring-success-500 focus:border-success-500' :
+                              passwordsMatch ? 'border-success-500 focus:ring-primary-500 focus:border-success-500' :
                               (confirmPassword && newPassword && !passwordsMatch) ? 'border-error-500 focus:ring-error-500 focus:border-error-500' :
                               'border-border focus:ring-primary-500 focus:border-primary-500'
                             ]"
@@ -493,7 +493,7 @@
                         <ExclamationTriangleIcon v-else class="h-5 w-5 text-warning-400" aria-hidden="true" />
                       </div>
                       <div class="ml-3">
-                        <h4 class="text-sm font-medium" :class="totpStatus.enabled ? 'text-success-800 dark:text-success-200' : 'text-warning-800 dark:text-warning-200'">
+                        <h4 class="text-sm font-medium" :class="totpStatus.enabled ? 'text-primary-800 dark:text-primary-200' : 'text-primary-800 dark:text-primary-200'">
                           {{ totpStatus.enabled ? 'TOTP Enabled' : 'TOTP Not Enabled' }}
                         </h4>
                         <div class="mt-2 text-sm" :class="totpStatus.enabled ? 'text-success-700 dark:text-success-300' : 'text-warning-700 dark:text-warning-300'">
@@ -510,7 +510,7 @@
                             v-if="!totpStatus.enabled"
                             @click="startTOTPSetup"
                             type="button"
-                            class="text-sm font-medium text-success-800 dark:text-success-200 hover:text-success-900 dark:hover:text-success-100"
+                            class="text-sm font-medium text-primary-800 dark:text-primary-200 hover:text-success-900 dark:hover:text-success-100"
                           >
                             Enable TOTP →
                           </button>
@@ -518,7 +518,7 @@
                             <button
                               @click="showBackupCodes"
                               type="button"
-                              class="text-sm font-medium text-success-800 dark:text-success-200 hover:text-success-900 dark:hover:text-success-100"
+                              class="text-sm font-medium text-primary-800 dark:text-primary-200 hover:text-success-900 dark:hover:text-success-100"
                             >
                               View Backup Codes
                             </button>
@@ -655,13 +655,13 @@
 
                     <!-- Step 3: Success & Backup Codes -->
                     <div v-if="totpSetupStep === 3" class="space-y-4">
-                      <div class="flex items-center space-x-2 text-sm text-success-600 dark:text-success-400">
+                      <div class="flex items-center space-x-2 text-sm text-primary-600 dark:text-primary-400">
                         <CheckIcon class="w-6 h-6 p-1 rounded-full bg-success-100 dark:bg-success-900" />
                         <span>TOTP authentication enabled successfully!</span>
                       </div>
 
-                      <div v-if="totpSetupData && totpSetupData.backup_codes" class="p-4 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-lg">
-                        <h5 class="font-medium text-warning-800 dark:text-warning-200 mb-2">Important: Save Your Backup Codes</h5>
+                      <div v-if="totpSetupData && totpSetupData.backup_codes" class="p-4 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg">
+                        <h5 class="font-medium text-primary-800 dark:text-primary-200 mb-2">Important: Save Your Backup Codes</h5>
                         <p class="text-sm text-warning-700 dark:text-warning-300 mb-3">
                           Store these backup codes in a safe place. Each can only be used once if you lose access to your authenticator app.
                         </p>
@@ -673,7 +673,7 @@
                         <button
                           @click="downloadBackupCodes"
                           type="button"
-                          class="mt-3 text-sm font-medium text-warning-800 dark:text-warning-200 hover:text-warning-900 dark:hover:text-warning-100"
+                          class="mt-3 text-sm font-medium text-primary-800 dark:text-primary-200 hover:text-warning-900 dark:hover:text-warning-100"
                         >
                           Download Backup Codes
                         </button>
@@ -683,7 +683,7 @@
                         <button
                           @click="completeTOTPSetup"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-white bg-success-600 hover:bg-success-700 focus:outline-none focus:ring-2 focus:ring-success-500 focus:ring-offset-2 rounded-md"
+                          class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md"
                         >
                           Done
                         </button>
@@ -966,7 +966,7 @@
                           v-if="theme.isUserCreated"
                           type="button"
                           @click.stop="handleEditUITheme(theme)"
-                          class="absolute -top-1.5 left-4 w-5 h-5 bg-info-500 hover:bg-info-600 rounded-full flex items-center justify-center shadow-sm transition-colors"
+                          class="absolute -top-1.5 left-4 w-5 h-5 bg-info-500 hover:bg-primary-600 rounded-full flex items-center justify-center shadow-sm transition-colors"
                           title="Edit theme"
                         >
                           <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1048,7 +1048,7 @@
                           v-if="theme.isUserCreated"
                           type="button"
                           @click.stop="handleEditUITheme(theme)"
-                          class="absolute -top-1.5 left-4 w-5 h-5 bg-info-500 hover:bg-info-600 rounded-full flex items-center justify-center shadow-sm transition-colors"
+                          class="absolute -top-1.5 left-4 w-5 h-5 bg-info-500 hover:bg-primary-600 rounded-full flex items-center justify-center shadow-sm transition-colors"
                           title="Edit theme"
                         >
                           <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1177,7 +1177,7 @@
             <div class="px-6 py-5 border-b" >
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-3">
-                  <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+                  <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                     <DevicePhoneMobileIcon class="w-5 h-5 text-white" />
                   </div>
                   <div>
@@ -1392,7 +1392,7 @@
                 </div>
 
                 <!-- Verification Status -->
-                <div v-if="pushoverConfig.verified_at" class="flex items-center p-3 bg-success-50 dark:bg-success-900/20 rounded-lg border border-success-200 dark:border-success-800">
+                <div v-if="pushoverConfig.verified_at" class="flex items-center p-3 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800">
                   <CheckCircleIcon class="h-5 w-5 text-success-500 mr-2" />
                   <span class="text-sm text-success-700 dark:text-success-300">
                     Credentials verified {{ formatDate(pushoverConfig.verified_at) }}
@@ -1599,8 +1599,8 @@
                       <p class="text-sm text-text-secondary">
                         {{ passwordCheckResult?.message || 'Checking password security...' }}
                       </p>
-                      <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount" class="mt-3 p-3 bg-error-50 dark:bg-error-900/20 rounded-md">
-                        <p class="text-sm text-error-700 dark:text-error-300">
+                      <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount" class="mt-3 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-md">
+                        <p class="text-sm text-primary-700 dark:text-primary-300">
                           This password has been found {{ passwordCheckResult.breachCount.toLocaleString() }} times in data breaches.
                         </p>
                       </div>
@@ -1927,8 +1927,8 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-xl px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 bg-surface border border-border">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/30">
-                    <SwatchIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
+                    <SwatchIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle as="h3" class="text-lg font-semibold text-text">

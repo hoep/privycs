@@ -14,7 +14,7 @@
               </svg>
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <UserIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -28,7 +28,7 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <span v-if="client && client.is_connected" class="inline-flex items-center gap-x-1.5 rounded-md bg-success-50 dark:bg-success-900/30 px-2.5 py-1 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
+            <span v-if="client && client.is_connected" class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-50 dark:bg-primary-900/30 px-2.5 py-1 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
               <div class="flex-none rounded-full bg-success-500/20 p-1">
                 <div class="h-1.5 w-1.5 rounded-full bg-success-500"></div>
               </div>
@@ -72,7 +72,7 @@
     </div>
 
     <div v-else-if="!client" class="max-w-7xl mx-auto px-6 py-12 text-center">
-      <p class="text-error-600 dark:text-error-400">Client not found</p>
+      <p class="text-primary-600 dark:text-primary-400">Client not found</p>
       <router-link to="/vpn/openvpn/clients" class="mt-4 inline-block text-primary-600">
         Back to Clients
       </router-link>
@@ -85,12 +85,12 @@
           <div class="flex items-center justify-between">
             <div>
               <p class="text-sm font-medium text-text-secondary">Connection Status</p>
-              <p class="mt-2 text-lg font-bold" :class="client.is_connected ? 'text-success-600 dark:text-success-400' : 'text-text-secondary'">
+              <p class="mt-2 text-lg font-bold" :class="client.is_connected ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary'">
                 {{ client.is_connected ? 'Connected' : 'Offline' }}
               </p>
             </div>
-            <div class="p-2.5" :class="client.is_connected ? 'bg-success-100 dark:bg-success-900/30' : 'bg-surface-tertiary'">
-              <svg class="h-7 w-7" :class="client.is_connected ? 'text-success-600 dark:text-success-400' : 'text-text-secondary'" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5" :class="client.is_connected ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-surface-tertiary'">
+              <svg class="h-7 w-7" :class="client.is_connected ? 'text-primary-600 dark:text-primary-400' : 'text-text-secondary'" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
               </svg>
             </div>
@@ -101,12 +101,12 @@
           <div class="flex items-center justify-between">
             <div>
               <p class="text-sm font-medium text-text-secondary">Certificate Status</p>
-              <p class="mt-2 text-lg font-bold" :class="client.certificate_revoked ? 'text-error-600 dark:text-error-400' : 'text-success-600 dark:text-success-400'">
+              <p class="mt-2 text-lg font-bold" :class="client.certificate_revoked ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'">
                 {{ client.certificate_revoked ? 'Revoked' : 'Valid' }}
               </p>
             </div>
-            <div class="p-2.5" :class="client.certificate_revoked ? 'bg-error-100 dark:bg-error-900/30' : 'bg-success-100 dark:bg-success-900/30'">
-              <svg class="h-7 w-7" :class="client.certificate_revoked ? 'text-error-600 dark:text-error-400' : 'text-success-600 dark:text-success-400'" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5" :class="client.certificate_revoked ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-primary-100 dark:bg-primary-900/30'">
+              <svg class="h-7 w-7" :class="client.certificate_revoked ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
               </svg>
             </div>
@@ -119,8 +119,8 @@
               <p class="text-sm font-medium text-text-secondary">Data Received</p>
               <p class="mt-2 text-lg font-bold text-text">{{ formatBytes(client.bytes_received) }}</p>
             </div>
-            <div class="p-2.5 bg-info-100 dark:bg-info-900/30">
-              <svg class="h-7 w-7 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30">
+              <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
               </svg>
             </div>
@@ -133,8 +133,8 @@
               <p class="text-sm font-medium text-text-secondary">Data Sent</p>
               <p class="mt-2 text-lg font-bold text-text">{{ formatBytes(client.bytes_sent) }}</p>
             </div>
-            <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30">
-              <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30">
+              <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
               </svg>
             </div>
@@ -206,10 +206,10 @@
                 <div class="sm:col-span-2">
                   <dt class="text-sm font-medium text-text-secondary">Status</dt>
                   <dd class="mt-1">
-                    <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-md bg-error-50 dark:bg-error-900/30 px-2 py-1 text-xs font-medium text-error-700 dark:text-error-300 ring-1 ring-inset ring-error-600/20">
+                    <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-md bg-error-50 dark:bg-error-900/30 px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-error-600/20">
                       Revoked
                     </span>
-                    <span v-else class="inline-flex items-center rounded-md bg-success-50 dark:bg-success-900/30 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
+                    <span v-else class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
                       Valid
                     </span>
                   </dd>
@@ -237,7 +237,7 @@
 
               <button
                 @click="showQRCode = true"
-                class="w-full inline-flex items-center justify-center gap-x-2 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white hover:bg-info-500"
+                class="w-full inline-flex items-center justify-center gap-x-2 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700"
               >
                 <QrCodeIcon class="h-5 w-5" />
                 Show QR Code
@@ -286,7 +286,7 @@
                   <span class="font-medium text-text">{{ formatBytes(client.bytes_received) }}</span>
                 </div>
                 <div class="w-full bg-surface-tertiary rounded-full h-2">
-                  <div class="bg-info-600 h-2 rounded-full" :style="{ width: getTrafficPercentage(client.bytes_received) + '%' }"></div>
+                  <div class="bg-primary-600 h-2 rounded-full" :style="{ width: getTrafficPercentage(client.bytes_received) + '%' }"></div>
                 </div>
               </div>
               <div>
@@ -295,7 +295,7 @@
                   <span class="font-medium text-text">{{ formatBytes(client.bytes_sent) }}</span>
                 </div>
                 <div class="w-full bg-surface-tertiary rounded-full h-2">
-                  <div class="bg-secondary-600 h-2 rounded-full" :style="{ width: getTrafficPercentage(client.bytes_sent) + '%' }"></div>
+                  <div class="bg-primary-600 h-2 rounded-full" :style="{ width: getTrafficPercentage(client.bytes_sent) + '%' }"></div>
                 </div>
               </div>
             </div>
@@ -338,12 +338,12 @@
 
           <!-- Error State -->
           <div v-else-if="qrError" class="flex flex-col items-center space-y-4 py-8">
-            <div class="rounded-full bg-error-100 dark:bg-error-900/30 p-3">
-              <svg class="h-6 w-6 text-error-600 dark:text-error-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="rounded-full bg-primary-100 dark:bg-primary-900/30 p-3">
+              <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
               </svg>
             </div>
-            <p class="text-sm text-error-600 dark:text-error-400">{{ qrError }}</p>
+            <p class="text-sm text-primary-600 dark:text-primary-400">{{ qrError }}</p>
           </div>
 
           <!-- Actions -->

@@ -96,9 +96,9 @@
               <div class="flex items-center">
                 <span
                   v-if="server.rank === 1"
-                  class="flex items-center justify-center h-8 w-8 rounded-full bg-warning-100 dark:bg-warning-900/30"
+                  class="flex items-center justify-center h-8 w-8 rounded-full bg-primary-100 dark:bg-primary-900/30"
                 >
-                  <StarIcon class="h-5 w-5 text-warning-600 dark:text-warning-400" />
+                  <StarIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                 </span>
                 <span
                   v-else
@@ -362,17 +362,17 @@ function getPacketLossColor(loss) {
 
 function getUsageColor(usage) {
   if (usage === null || usage === undefined) return 'bg-text-tertiary'
-  if (usage < 50) return 'bg-success-500'
-  if (usage < 75) return 'bg-warning-500'
-  return 'bg-error-500'
+  if (usage < 50) return 'bg-primary-500'
+  if (usage < 75) return 'bg-primary-500'
+  return 'bg-primary-500'
 }
 
 function getHealthScoreColor(score) {
   if (score === null || score === undefined) return 'bg-text-tertiary'
-  if (score < 20) return 'bg-success-500' // Lower score = better health
-  if (score < 40) return 'bg-info-500'
-  if (score < 70) return 'bg-warning-500'
-  return 'bg-error-500'
+  if (score < 20) return 'bg-primary-500' // Lower score = better health
+  if (score < 40) return 'bg-primary-500'
+  if (score < 70) return 'bg-primary-500'
+  return 'bg-primary-500'
 }
 
 function getStatusColor(status) {

@@ -76,7 +76,7 @@
               <div class="ml-5 w-0 flex-1">
                 <dl>
                   <dt class="text-sm font-medium text-text-tertiary truncate">Tables Need Vacuum</dt>
-                  <dd class="text-lg font-semibold" :class="dbHealth?.tables_need_vacuum > 0 ? 'text-warning-600 dark:text-warning-400' : 'text-success-600 dark:text-success-400'">
+                  <dd class="text-lg font-semibold" :class="dbHealth?.tables_need_vacuum > 0 ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'">
                     {{ dbHealth?.tables_need_vacuum || 0 }}
                   </dd>
                 </dl>
@@ -94,7 +94,7 @@
               <div class="ml-5 w-0 flex-1">
                 <dl>
                   <dt class="text-sm font-medium text-text-tertiary truncate">Avg Bloat</dt>
-                  <dd class="text-lg font-semibold" :class="(dbHealth?.avg_bloat_percent || 0) > 20 ? 'text-error-600 dark:text-error-400' : 'text-text'">
+                  <dd class="text-lg font-semibold" :class="(dbHealth?.avg_bloat_percent || 0) > 20 ? 'text-primary-600 dark:text-primary-400' : 'text-text'">
                     {{ (dbHealth?.avg_bloat_percent || 0).toFixed(1) }}%
                   </dd>
                 </dl>
@@ -125,7 +125,7 @@
               <button
                 @click="runVacuum(false)"
                 :disabled="operations['vacuum']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run VACUUM
@@ -145,7 +145,7 @@
               <button
                 @click="confirmVacuumFull"
                 :disabled="operations['vacuum_full']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-warning-600 hover:bg-warning-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run VACUUM FULL
@@ -165,7 +165,7 @@
               <button
                 @click="runAnalyze()"
                 :disabled="operations['analyze']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-success-600 hover:bg-success-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run ANALYZE
@@ -185,7 +185,7 @@
               <button
                 @click="runReindex()"
                 :disabled="operations['reindex']?.status === 'running'"
-                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run REINDEX
@@ -213,7 +213,7 @@
                   v-if="dbHealth?.pg_repack_installed"
                   @click="runRepack()"
                   :disabled="operations['repack']?.status === 'running'"
-                  class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <PlayIcon class="h-4 w-4 mr-2" />
                   Run pg_repack
@@ -252,8 +252,8 @@
                 <button
                   @click="toggleScheduledMaintenance"
                   :class="[
-                    scheduledConfig.enabled ? 'bg-info-600' : 'bg-surface-secondary',
-                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-600 focus:ring-offset-2'
+                    scheduledConfig.enabled ? 'bg-primary-600' : 'bg-surface-secondary',
+                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
                   ]"
                 >
                   <span
@@ -288,7 +288,7 @@
                       type="checkbox"
                       v-model="scheduledConfig.vacuum_enabled"
                       @change="updateScheduledConfig"
-                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-500"
+                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-primary-500"
                     />
                     <span class="ml-2 text-sm text-text-secondary">VACUUM ANALYZE</span>
                   </label>
@@ -298,7 +298,7 @@
                       v-model="scheduledConfig.analyze_enabled"
                       @change="updateScheduledConfig"
                       :disabled="scheduledConfig.vacuum_enabled"
-                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-500 disabled:opacity-50"
+                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-primary-500 disabled:opacity-50"
                     />
                     <span class="ml-2 text-sm text-text-secondary">ANALYZE only (if VACUUM disabled)</span>
                   </label>
@@ -307,7 +307,7 @@
                       type="checkbox"
                       v-model="scheduledConfig.reindex_enabled"
                       @change="updateScheduledConfig"
-                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-500"
+                      class="h-4 w-4 rounded border-border text-info-600 focus:ring-primary-500"
                     />
                     <span class="ml-2 text-sm text-text-secondary">REINDEX (concurrent)</span>
                   </label>
@@ -317,7 +317,7 @@
               <button
                 @click="runScheduledNow"
                 :disabled="scheduledSaving"
-                class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 disabled:opacity-50"
+                class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
               >
                 <PlayIcon class="h-4 w-4 mr-2" />
                 Run Now
@@ -337,9 +337,9 @@
                   <span class="text-text-tertiary">Status:</span>
                   <span
                     :class="{
-                      'text-success-600 dark:text-success-400': scheduledConfig.last_run_status === 'success',
-                      'text-warning-600 dark:text-warning-400': scheduledConfig.last_run_status === 'partial_failure',
-                      'text-error-600 dark:text-error-400': scheduledConfig.last_run_status === 'failed',
+                      'text-primary-600 dark:text-primary-400': scheduledConfig.last_run_status === 'success',
+                      'text-primary-600 dark:text-primary-400': scheduledConfig.last_run_status === 'partial_failure',
+                      'text-primary-600 dark:text-primary-400': scheduledConfig.last_run_status === 'failed',
                       'text-text-secondary': scheduledConfig.last_run_status === 'skipped'
                     }"
                   >
@@ -362,7 +362,7 @@
               <div v-if="scheduledConfig.enabled && scheduledConfig.next_run" class="pt-3 border-t border-border">
                 <div class="flex justify-between text-sm">
                   <span class="text-text-tertiary">Next Run:</span>
-                  <span class="text-info-600 dark:text-info-400 font-medium">{{ formatRelativeTime(scheduledConfig.next_run) }}</span>
+                  <span class="text-primary-600 dark:text-primary-400 font-medium">{{ formatRelativeTime(scheduledConfig.next_run) }}</span>
                 </div>
               </div>
             </div>
@@ -567,7 +567,7 @@
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-text-tertiary">
                   {{ formatNumber(table.live_tuples) }} /
-                  <span :class="table.dead_tuples > 1000 ? 'text-warning-600 dark:text-warning-400' : ''">
+                  <span :class="table.dead_tuples > 1000 ? 'text-primary-600 dark:text-primary-400' : ''">
                     {{ formatNumber(table.dead_tuples) }}
                   </span>
                 </td>
@@ -628,8 +628,8 @@
         <!-- Modal -->
         <div class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
           <div class="sm:flex sm:items-start">
-            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-warning-100 dark:bg-warning-900/30 sm:mx-0 sm:h-10 sm:w-10">
-              <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
+            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+              <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
             </div>
             <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
               <h3 class="text-base font-semibold leading-6 text-text">
@@ -637,7 +637,7 @@
               </h3>
               <div class="mt-2">
                 <p class="text-sm text-text-tertiary">
-                  VACUUM FULL will <strong class="text-warning-600 dark:text-warning-400">lock the entire database</strong> during execution.
+                  VACUUM FULL will <strong class="text-primary-600 dark:text-primary-400">lock the entire database</strong> during execution.
                   This means:
                 </p>
                 <ul class="mt-2 text-sm text-text-tertiary list-disc list-inside space-y-1">
@@ -656,7 +656,7 @@
             <button
               type="button"
               @click="executeVacuumFull"
-              class="inline-flex w-full justify-center rounded-md bg-warning-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-warning-500 sm:ml-3 sm:w-auto"
+              class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:ml-3 sm:w-auto"
             >
               Run VACUUM FULL
             </button>
@@ -803,28 +803,28 @@ const autovacuumTooltips = {
 const getOperationColors = (operation: string, status: string) => {
   const colorMap: Record<string, { bg: string; text: string; spinner: string }> = {
     vacuum: {
-      bg: status === 'running' ? 'bg-info-50 dark:bg-info-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
-      text: 'text-info-600 dark:text-info-400',
+      bg: status === 'running' ? 'bg-primary-50 dark:bg-primary-900/20' : status === 'completed' ? 'bg-primary-50 dark:bg-primary-900/20' : 'bg-primary-50 dark:bg-primary-900/20',
+      text: 'text-primary-600 dark:text-primary-400',
       spinner: 'text-info-500'
     },
     vacuum_full: {
-      bg: status === 'running' ? 'bg-warning-50 dark:bg-warning-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
-      text: 'text-warning-600 dark:text-warning-400',
+      bg: status === 'running' ? 'bg-primary-50 dark:bg-primary-900/20' : status === 'completed' ? 'bg-primary-50 dark:bg-primary-900/20' : 'bg-primary-50 dark:bg-primary-900/20',
+      text: 'text-primary-600 dark:text-primary-400',
       spinner: 'text-warning-500'
     },
     analyze: {
-      bg: status === 'running' ? 'bg-success-50 dark:bg-success-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
-      text: 'text-success-600 dark:text-success-400',
+      bg: status === 'running' ? 'bg-primary-50 dark:bg-primary-900/20' : status === 'completed' ? 'bg-primary-50 dark:bg-primary-900/20' : 'bg-primary-50 dark:bg-primary-900/20',
+      text: 'text-primary-600 dark:text-primary-400',
       spinner: 'text-success-500'
     },
     reindex: {
-      bg: status === 'running' ? 'bg-secondary-50 dark:bg-secondary-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
-      text: 'text-secondary-600 dark:text-secondary-400',
+      bg: status === 'running' ? 'bg-primary-50 dark:bg-primary-900/20' : status === 'completed' ? 'bg-primary-50 dark:bg-primary-900/20' : 'bg-primary-50 dark:bg-primary-900/20',
+      text: 'text-primary-600 dark:text-primary-400',
       spinner: 'text-secondary-500'
     },
     repack: {
-      bg: status === 'running' ? 'bg-secondary-50 dark:bg-secondary-900/20' : status === 'completed' ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20',
-      text: 'text-secondary-600 dark:text-secondary-400',
+      bg: status === 'running' ? 'bg-primary-50 dark:bg-primary-900/20' : status === 'completed' ? 'bg-primary-50 dark:bg-primary-900/20' : 'bg-primary-50 dark:bg-primary-900/20',
+      text: 'text-primary-600 dark:text-primary-400',
       spinner: 'text-secondary-500'
     }
   }

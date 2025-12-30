@@ -8,7 +8,7 @@
           VPN Agent:
         </label>
         <Menu as="div" class="relative min-w-[300px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-info-500">
+          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
             <span class="block truncate text-sm text-text">
               {{ selectedAgent === 'all' ? 'All Agents (Consolidated)' : (selectedAgent ? agents.find(a => a.agent_id === selectedAgent)?.hostname || selectedAgent : 'Select Agent...') }}
             </span>
@@ -94,7 +94,7 @@
             @click="timeRange = option.value; loadAgentDetails()"
             :class="[
               timeRange === option.value
-                ? 'bg-secondary-600 text-white font-semibold'
+                ? 'bg-primary-600 text-white font-semibold'
                 : 'text-text-secondary hover:bg-surface-tertiary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
@@ -141,14 +141,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <BoltIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <BoltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-tertiary truncate">To gateway server</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- CPU Usage -->
@@ -162,14 +162,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                <ServerIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ServerIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-tertiary truncate">System load</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Memory Usage -->
@@ -183,14 +183,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <ServerIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ServerIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-tertiary truncate">RAM usage</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- VPN Connections -->
@@ -204,14 +204,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                <StarIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <StarIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-tertiary truncate">Active / {{ agentStats.vpn_total_peers || 0 }} peers</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
     </div>
 

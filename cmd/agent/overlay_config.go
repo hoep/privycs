@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"net"
-	"strings"
 	"sync"
 )
 
@@ -113,15 +112,15 @@ func CalculateVethSubnetFromIndex(encodedIndex int) (string, string, string, str
 }
 
 // GetVethBasePrefix returns the base prefix for overlay veth subnets (e.g., "10.")
-// Used for filtering in route discovery
-// Note: Our veth subnets span 10.100.x.x to 10.255.x.x, so we use "10." as prefix
+// DEPRECATED: This returns only the first octet which is too broad for route filtering.
+// Use IsOverlayVethSubnet() for route filtering or GetVethAddressRange() for range info.
+// Kept for backwards compatibility with namespace gateway IP detection.
 func GetVethBasePrefix() string {
 	overlayNetConfig.mutex.RLock()
 	baseSubnet := overlayNetConfig.VethBaseSubnet
 	overlayNetConfig.mutex.RUnlock()
 
-	// Parse base subnet to extract first octet only
-	// Our subnets span 10.100.x.x to 10.255.x.x so we match on first octet
+	// Parse base subnet to get first octet
 	baseIP, _, err := net.ParseCIDR(baseSubnet)
 	if err != nil {
 		return "10."
@@ -132,14 +131,134 @@ func GetVethBasePrefix() string {
 		return "10."
 	}
 
-	// Return only first octet prefix since our subnets span multiple /16 ranges
+	// Return first octet prefix for namespace route matching
+	// Inside namespaces, the veth route is typically the only 10.x.x.x route
 	return fmt.Sprintf("%d.", baseOctets[0])
 }
 
+// GetVethAddressRange returns the calculated veth address range based on configuration
+// Returns: firstOctet, minSecondOctet, maxSecondOctet
+// The range is derived from the VethBaseSubnet config and the allocation algorithm
+func GetVethAddressRange() (int, int, int) {
+	overlayNetConfig.mutex.RLock()
+	baseSubnet := overlayNetConfig.VethBaseSubnet
+	overlayNetConfig.mutex.RUnlock()
+
+	// Parse base subnet to get first octet
+	baseIP, _, err := net.ParseCIDR(baseSubnet)
+	if err != nil {
+		// Default fallback: 10.200.0.0/16
+		return 10, 200, 255
+	}
+
+	baseOctets := baseIP.To4()
+	if baseOctets == nil {
+		return 10, 200, 255
+	}
+
+	firstOctet := int(baseOctets[0])
+	baseSecondOctet := int(baseOctets[1])
+
+	// The CalculateVethSubnet algorithm uses:
+	// thirdOctet = 100 + (uniqueIndex / 64) where uniqueIndex is 0-9983
+	// This means third octet ranges from 100 to 255 (100 + 155 = 255)
+	//
+	// However, looking at CalculateVethSubnetFromIndex, the format is:
+	// 10.thirdOctet.fourthOctet.{1,2}/30
+	//
+	// The "third octet" in the algorithm is actually the SECOND octet of the IP!
+	// IP format: 10.{thirdOctet from algo}.{fourthOctet from algo}.{1,2}
+	//
+	// So veth IPs are: 10.{100-255}.{0-252}.{0-3}
+	// The second octet of the IP ranges from 100 to 255
+
+	// Calculate the range based on the allocation algorithm
+	// CalculateVethSubnet uses: thirdOctet = 100 + (uniqueIndex / 64)
+	// With 9984 unique subnets: max thirdOctet = 100 + (9983/64) = 100 + 155 = 255
+	minSecondOctet := 100 // Starting point in the algorithm
+	maxSecondOctet := 255 // Maximum possible value
+
+	// If base subnet specifies a different range, use it
+	// E.g., if VethBaseSubnet is "10.200.0.0/16", we could restrict to 200-255
+	// But currently the algorithm always starts at 100 regardless of config
+	// So we use the actual algorithm's range
+
+	_ = baseSecondOctet // Currently unused - algorithm starts at 100 regardless
+
+	return firstOctet, minSecondOctet, maxSecondOctet
+}
+
 // IsOverlayVethSubnet checks if a CIDR is part of the overlay veth infrastructure
+// Uses the configured VethBaseSubnet and allocation algorithm to determine the veth address range
+// This function preserves legitimate routes and only filters actual veth infrastructure routes
 func IsOverlayVethSubnet(cidr string) bool {
-	prefix := GetVethBasePrefix()
-	return strings.HasPrefix(cidr, prefix)
+	// Parse the CIDR to get the network address
+	ip, ipNet, err := net.ParseCIDR(cidr)
+	if err != nil {
+		// Try parsing as plain IP (for routes without /prefix)
+		ip = net.ParseIP(cidr)
+		if ip == nil {
+			return false
+		}
+		ipNet = nil
+	}
+
+	// Convert to IPv4
+	ipv4 := ip.To4()
+	if ipv4 == nil {
+		return false
+	}
+
+	// Get the configured veth address range
+	expectedFirstOctet, minSecondOctet, maxSecondOctet := GetVethAddressRange()
+
+	firstOctet := int(ipv4[0])
+	secondOctet := int(ipv4[1])
+	thirdOctet := int(ipv4[2])
+
+	// Check if in the veth first octet range (typically 10.x.x.x)
+	if firstOctet != expectedFirstOctet {
+		return false
+	}
+
+	// Check if second octet is in the veth allocation range
+	if secondOctet < minSecondOctet || secondOctet > maxSecondOctet {
+		return false
+	}
+
+	// At this point, the IP is in the veth address space (10.100-255.x.x)
+	// But we need to distinguish veth infrastructure from legitimate subnets
+	//
+	// Veth subnets have specific characteristics:
+	// 1. They are small subnets (/28 or /30)
+	// 2. Third octet is typically aligned to /30 boundaries (multiples of 4)
+	// 3. They are dynamically allocated by CalculateVethSubnet
+	//
+	// Legitimate routes in this range might be:
+	// - WireGuard peer networks (10.100.10.0/24, etc.)
+	// - Management networks with /24 or larger prefixes
+
+	// Get prefix length if available
+	prefixLen := 32
+	if ipNet != nil {
+		prefixLen, _ = ipNet.Mask.Size()
+	}
+
+	// Small subnets (/28 or smaller, i.e., /28, /29, /30, /31, /32) in the veth range
+	// are likely veth infrastructure
+	if prefixLen >= 28 {
+		// Check if third octet follows veth allocation pattern
+		// Veth subnets use fourthOctet = (uniqueIndex % 64) * 4, so values are 0, 4, 8, ..., 252
+		// But the third octet in IP is the "fourthOctet" from the algorithm
+		if thirdOctet%4 == 0 {
+			// This matches the veth allocation pattern
+			return true
+		}
+	}
+
+	// Larger subnets (/24, /16, etc.) are likely legitimate network routes
+	// even if they're in the 10.100-255.x.x range
+	return false
 }
 
 // GetVethSubnetForPeer returns the veth subnet for a peer, using Gateway-allocated subnet if available

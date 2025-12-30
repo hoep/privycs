@@ -28,7 +28,7 @@
               <!-- Header -->
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-center space-x-3">
-                  <div class="flex-shrink-0 w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+                  <div class="flex-shrink-0 w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                     <ArrowPathRoundedSquareIcon class="w-6 h-6 text-white" />
                   </div>
                   <div>
@@ -48,7 +48,7 @@
                 <div v-if="connection" class="mb-6 p-4 bg-surface-secondary rounded-lg border border-border">
                   <div class="flex items-start space-x-3">
                     <div class="flex-shrink-0">
-                      <div class="h-10 w-10 rounded-full bg-info-600 flex items-center justify-center">
+                      <div class="h-10 w-10 rounded-full bg-primary-600 flex items-center justify-center">
                         <span class="text-sm font-medium text-white">
                           {{ getInitials(connection.peer_name) }}
                         </span>
@@ -64,7 +64,7 @@
                       </div>
                       <div class="mt-1 flex items-center space-x-2">
                         <span class="text-xs text-text-secondary">Current Exit:</span>
-                        <span class="text-xs font-medium text-info-600 dark:text-info-400">
+                        <span class="text-xs font-medium text-primary-600 dark:text-primary-400">
                           {{ connection.exit_peer_name }}
                         </span>
                       </div>
@@ -80,7 +80,7 @@
 
                   <!-- Loading State -->
                   <div v-if="loadingExitPoints" class="text-center py-8">
-                    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-info-600 dark:border-info-400"></div>
+                    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 dark:border-info-400"></div>
                     <p class="mt-2 text-sm text-text-secondary">Loading exit points...</p>
                   </div>
 
@@ -95,13 +95,13 @@
                       >
                         <div :class="[
                           exitPoint.id === connection?.exit_peer_id
-                            ? 'border-success-500 dark:border-success-400 bg-success-50 dark:bg-success-900/20'
+                            ? 'border-success-500 dark:border-success-400 bg-primary-50 dark:bg-primary-900/20'
                             : checked
-                              ? 'border-info-600 dark:border-info-400 bg-info-50 dark:bg-info-900/20'
+                              ? 'border-primary-600 dark:border-info-400 bg-primary-50 dark:bg-primary-900/20'
                               : 'border-border',
                           active ? 'ring-2 ring-info-600 dark:ring-info-400' : '',
                           exitPoint.id === connection?.exit_peer_id ? 'ring-2 ring-success-500 dark:ring-success-400' : '',
-                          'relative flex flex-col cursor-pointer rounded-lg border p-2 focus:outline-none transition-colors hover:border-info-400 dark:hover:border-info-500'
+                          'relative flex flex-col cursor-pointer rounded-lg border p-2 focus:outline-none transition-colors hover:border-info-400 dark:hover:border-primary-500'
                         ]">
                           <!-- Header: Exit Point Name with Status and Current Badge -->
                           <div class="text-center mb-2 flex items-center justify-center gap-1.5">
@@ -162,7 +162,7 @@
                           </div>
 
                           <!-- Checkmark (smaller) -->
-                          <div v-if="checked" class="absolute top-1 right-1 text-info-600 dark:text-info-400">
+                          <div v-if="checked" class="absolute top-1 right-1 text-primary-600 dark:text-primary-400">
                             <CheckCircleIcon class="h-4 w-4" />
                           </div>
                         </div>
@@ -178,9 +178,9 @@
                 </div>
 
                 <!-- Warning Message -->
-                <div v-if="selectedExitPoint" class="mt-4 p-3 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-lg">
+                <div v-if="selectedExitPoint" class="mt-4 p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg">
                   <div class="flex">
-                    <ExclamationTriangleIcon class="h-5 w-5 text-warning-600 dark:text-warning-400 flex-shrink-0" />
+                    <ExclamationTriangleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
                     <div class="ml-3">
                       <p class="text-sm text-warning-700 dark:text-warning-300">
                         Changing the exit point will briefly interrupt the peer's connection while routes are updated.
@@ -207,7 +207,7 @@
                     'px-4 py-2 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors',
                     !selectedExitPoint || submitting
                       ? 'bg-surface-tertiary cursor-not-allowed'
-                      : 'bg-info-600 hover:bg-info-700 dark:bg-info-500 dark:hover:bg-info-600'
+                      : 'bg-primary-600 hover:bg-primary-700 dark:bg-info-500 dark:hover:bg-primary-600'
                   ]"
                 >
                   <span v-if="submitting" class="flex items-center">

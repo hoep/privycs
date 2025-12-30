@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <ChartBarIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -40,10 +40,10 @@
               @click="activeTab = tab.id"
               :class="[
                 activeTab === tab.id
-                  ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-secondary-50 dark:bg-secondary-900/20'
+                activeTab === tab.id && 'bg-primary-50 dark:bg-primary-900/20'
               ]"
             >
               <component :is="tab.icon" class="h-4 w-4" />

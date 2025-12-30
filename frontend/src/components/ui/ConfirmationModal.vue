@@ -32,12 +32,12 @@
                 ]">
                   <ExclamationTriangleIcon
                     v-if="variant === 'danger'"
-                    class="h-6 w-6 text-error-600 dark:text-error-400"
+                    class="h-6 w-6 text-primary-600 dark:text-primary-400"
                     aria-hidden="true"
                   />
                   <InformationCircleIcon
                     v-else
-                    class="h-6 w-6 text-info-600 dark:text-info-400"
+                    class="h-6 w-6 text-primary-600 dark:text-primary-400"
                     aria-hidden="true"
                   />
                 </div>
@@ -60,7 +60,7 @@
                     'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:w-auto transition-colors',
                     variant === 'danger'
                       ? 'bg-error-600 hover:bg-error-500 dark:bg-error-600 dark:hover:bg-error-500'
-                      : 'bg-info-600 hover:bg-info-500 dark:bg-info-600 dark:hover:bg-info-500'
+                      : 'bg-primary-600 hover:bg-primary-700 dark:bg-primary-600 dark:hover:bg-primary-700'
                   ]"
                 >
                   {{ confirmText }}

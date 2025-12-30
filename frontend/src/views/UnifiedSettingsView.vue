@@ -572,8 +572,8 @@
                   :class="[
                     'p-4 rounded-md',
                     oauthMessageType === 'success'
-                      ? 'bg-success-50 dark:bg-success-900/20 text-success-800 dark:text-success-200 border border-success-200 dark:border-success-800'
-                      : 'bg-error-50 dark:bg-error-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
+                      ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-800'
+                      : 'bg-primary-50 dark:bg-primary-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
                   ]"
                 >
                   {{ oauthMessage }}
@@ -708,8 +708,8 @@
                         :class="[
                           'p-4 rounded-md',
                           smtpMessageType === 'success'
-                            ? 'bg-success-50 dark:bg-success-900/20 text-success-800 dark:text-success-200 border border-success-200 dark:border-success-800'
-                            : 'bg-error-50 dark:bg-error-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
+                            ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-800'
+                            : 'bg-primary-50 dark:bg-primary-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
                         ]"
                       >
                         {{ smtpMessage }}
@@ -1081,11 +1081,11 @@
             </div>
 
             <!-- Redirect URI Configuration -->
-            <div class="bg-info-50 dark:bg-info-900/20 rounded-lg p-4 border border-info-200 dark:border-info-800">
+            <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
               <h4 class="text-sm font-medium text-info-900 dark:text-info-200 mb-2">
                 OAuth Configuration Instructions
               </h4>
-              <p class="text-sm text-info-700 dark:text-info-300 mb-3">
+              <p class="text-sm text-primary-700 dark:text-primary-300 mb-3">
                 Configure this redirect URI in your OAuth provider settings:
               </p>
               <div class="bg-surface rounded border border-blue-300 dark:border-blue-700 p-2">
@@ -1093,7 +1093,7 @@
                   {{ window.location.origin }}/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
                 </code>
               </div>
-              <p v-if="!editingProvider && providerForm.id" class="text-xs text-info-600 dark:text-info-400 mt-2">
+              <p v-if="!editingProvider && providerForm.id" class="text-xs text-primary-600 dark:text-primary-400 mt-2">
                 Use this callback URL when configuring your OAuth provider. The ID will be assigned upon saving.
               </p>
             </div>

@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -21,7 +21,7 @@
           </div>
           <button
             @click="openCreateModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
           >
             <PlusIcon class="h-5 w-5 mr-2" />
             Create Group
@@ -35,7 +35,7 @@
               to="/connectivity/networks"
               :class="[
                 $route.path === '/connectivity/networks'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -47,7 +47,7 @@
               to="/connectivity/network-groups"
               :class="[
                 $route.path === '/connectivity/network-groups'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -59,7 +59,7 @@
               to="/connectivity/templates"
               :class="[
                 $route.path === '/connectivity/templates'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -71,7 +71,7 @@
               to="/connectivity/groups"
               :class="[
                 $route.path === '/connectivity/groups'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -83,7 +83,7 @@
               to="/connectivity/assignments"
               :class="[
                 $route.path === '/connectivity/assignments'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -114,7 +114,7 @@
 
         <!-- Loading -->
         <div v-if="loading" class="p-12 text-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
           <p class="mt-4 text-text-secondary">Loading groups...</p>
         </div>
 
@@ -124,7 +124,7 @@
           <h3 class="mt-2 text-sm font-semibold text-text">No agent groups</h3>
           <p class="mt-1 text-sm text-text-secondary">Create groups to organize agents for bulk assignments.</p>
           <div class="mt-6">
-            <button @click="openCreateModal" class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700">
+            <button @click="openCreateModal" class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700">
               <PlusIcon class="h-4 w-4 mr-2" />
               Create First Group
             </button>
@@ -217,7 +217,7 @@
                       v-model="formData.group_name"
                       type="text"
                       required
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="e.g., Production Servers"
                     />
                   </div>
@@ -230,7 +230,7 @@
                     <textarea
                       v-model="formData.description"
                       rows="2"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="Optional description for this group"
                     ></textarea>
                   </div>
@@ -242,7 +242,7 @@
                     </label>
                     <Listbox v-model="formData.agent_ids" multiple>
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
                           <span :class="formData.agent_ids.length > 0 ? '' : 'text-text-secondary'">
                             {{ getAgentsLabel }}
                           </span>
@@ -263,7 +263,7 @@
                                   {{ agent.name }}
                                 </span>
                                 <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
+                                  <CheckIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                                 </span>
                               </div>
                             </ListboxOption>
@@ -281,14 +281,14 @@
                     <button
                       type="button"
                       @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="isSaving"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-lg hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
                       {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Group' : 'Create Group') }}
@@ -331,8 +331,8 @@
               <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
                 <div class="flex items-start space-x-3">
                   <div class="flex-shrink-0">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30">
-                      <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
+                    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
+                      <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                     </div>
                   </div>
                   <div class="flex-1">
@@ -354,7 +354,7 @@
                   <button
                     type="button"
                     @click="cancelDelete"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                   >
                     Cancel
                   </button>

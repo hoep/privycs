@@ -91,7 +91,7 @@
 
           <!-- Error State -->
           <div v-else-if="error" class="p-6">
-            <div class="flex items-center text-error-600 dark:text-error-400 mb-2">
+            <div class="flex items-center text-primary-600 dark:text-primary-400 mb-2">
               <ExclamationCircleIcon class="h-5 w-5 mr-2" />
               <span class="text-sm font-medium">Lookup Failed</span>
             </div>
@@ -100,7 +100,7 @@
 
           <!-- Not Configured State -->
           <div v-else-if="!isConfigured" class="p-6">
-            <div class="flex items-center text-warning-600 dark:text-warning-400 mb-2">
+            <div class="flex items-center text-primary-600 dark:text-primary-400 mb-2">
               <InformationCircleIcon class="h-5 w-5 mr-2" />
               <span class="text-sm font-medium">Not Configured</span>
             </div>
@@ -144,7 +144,7 @@
               <div v-if="threatData.otx" class="text-center p-2 rounded-lg bg-surface-tertiary">
                 <div :class="[
                   'text-lg font-bold',
-                  (threatData.otx.pulse_count ?? 0) > 0 ? 'text-error-600 dark:text-error-400' : 'text-success-600 dark:text-success-400'
+                  (threatData.otx.pulse_count ?? 0) > 0 ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'
                 ]">
                   {{ threatData.otx.pulse_count ?? 0 }}
                 </div>
@@ -278,7 +278,7 @@
                       <span
                         v-for="malware in threatData.otx.malware_families.slice(0, 5)"
                         :key="malware"
-                        class="px-1.5 py-0.5 bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-400 rounded text-xs"
+                        class="px-1.5 py-0.5 bg-primary-100 dark:bg-primary-900/30 text-error-800 dark:text-error-400 rounded text-xs"
                       >
                         {{ malware }}
                       </span>
@@ -450,11 +450,11 @@ const getRiskHeaderClass = (riskLevel: string | undefined) => {
     case 'critical':
       return 'bg-error-50 dark:bg-error-900/30 border-error-200 dark:border-error-800/30'
     case 'high':
-      return 'bg-warning-50 dark:bg-warning-900/30 border-warning-200 dark:border-warning-800/30'
+      return 'bg-warning-50 dark:bg-warning-900/30 border-primary-200 dark:border-primary-800/30'
     case 'medium':
-      return 'bg-warning-50 dark:bg-warning-900/30 border-warning-200 dark:border-warning-800/30'
+      return 'bg-warning-50 dark:bg-warning-900/30 border-primary-200 dark:border-primary-800/30'
     case 'low':
-      return 'bg-success-50 dark:bg-success-900/30 border-success-200 dark:border-success-800/30'
+      return 'bg-primary-50 dark:bg-primary-900/30 border-primary-200 dark:border-primary-800/30'
     default:
       return 'bg-surface-secondary border-border'
   }
@@ -469,10 +469,10 @@ const getAbuseConfidenceClass = (score: number) => {
 
 const getAbuseConfidenceTextClass = (score: number | undefined) => {
   const s = score ?? 0
-  if (s >= 80) return 'text-error-600 dark:text-error-400'
-  if (s >= 50) return 'text-warning-600 dark:text-warning-400'
-  if (s >= 25) return 'text-warning-600 dark:text-warning-400'
-  return 'text-success-600 dark:text-success-400'
+  if (s >= 80) return 'text-primary-600 dark:text-primary-400'
+  if (s >= 50) return 'text-primary-600 dark:text-primary-400'
+  if (s >= 25) return 'text-primary-600 dark:text-primary-400'
+  return 'text-primary-600 dark:text-primary-400'
 }
 
 const getGreyNoiseClassificationClass = (classification: string) => {

@@ -42,7 +42,7 @@
                       class="flex items-start p-3 border rounded-lg cursor-pointer transition-all"
                       :class="[
                         selectedTier === tier.value
-                          ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
+                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
                           : 'border-border hover:border-text-tertiary'
                       ]"
                     >
@@ -50,7 +50,7 @@
                         type="radio"
                         :value="tier.value"
                         v-model="selectedTier"
-                        class="mt-0.5 h-4 w-4 text-info-600 focus:ring-info-500 border-border"
+                        class="mt-0.5 h-4 w-4 text-info-600 focus:ring-primary-500 border-border"
                       />
                       <div class="ml-3 flex-1">
                         <div class="text-sm font-medium text-text">
@@ -71,7 +71,7 @@
                       id="dry-run"
                       v-model="dryRun"
                       type="checkbox"
-                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-border rounded"
+                      class="h-4 w-4 text-info-600 focus:ring-primary-500 border-border rounded"
                     />
                   </div>
                   <div class="ml-3">
@@ -85,11 +85,11 @@
                 </div>
 
                 <!-- Warning Box -->
-                <div class="rounded-md bg-warning-50 dark:bg-warning-900/20 p-4">
+                <div class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                   <div class="flex">
                     <ExclamationTriangleIcon class="h-5 w-5 text-warning-400" />
                     <div class="ml-3">
-                      <h3 class="text-sm font-medium text-warning-800 dark:text-warning-200">
+                      <h3 class="text-sm font-medium text-primary-800 dark:text-primary-200">
                         Important
                       </h3>
                       <div class="mt-2 text-sm text-warning-700 dark:text-warning-300">
@@ -104,7 +104,7 @@
                 </div>
 
                 <!-- Error Display -->
-                <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+                <div v-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                   <div class="flex">
                     <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
                     <div class="ml-3">
@@ -114,11 +114,11 @@
                 </div>
 
                 <!-- Success Display -->
-                <div v-if="success" class="rounded-md bg-success-50 dark:bg-success-900/20 p-4">
+                <div v-if="success" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                   <div class="flex">
                     <CheckCircleIcon class="h-5 w-5 text-success-400" />
                     <div class="ml-3">
-                      <h3 class="text-sm font-medium text-success-800 dark:text-success-200">
+                      <h3 class="text-sm font-medium text-primary-800 dark:text-primary-200">
                         Aggregation Started
                       </h3>
                       <div class="mt-2 text-sm text-success-700 dark:text-success-300">
@@ -140,7 +140,7 @@
                 <button
                   @click="$emit('close')"
                   type="button"
-                  class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                  class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                 >
                   {{ success ? 'Close' : 'Cancel' }}
                 </button>
@@ -148,7 +148,7 @@
                   v-if="!success"
                   @click="triggerAggregation"
                   :disabled="loading || !selectedTier"
-                  class="px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-md hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span v-if="loading" class="flex items-center">
                     <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

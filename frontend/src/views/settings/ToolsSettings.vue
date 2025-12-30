@@ -26,7 +26,7 @@
             v-if="!geolocationStatus.installed"
             @click="deployGeolocation"
             :disabled="isDeploying"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 disabled:opacity-50"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
           >
             <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
             {{ isDeploying ? 'Deploying...' : 'Deploy Database' }}
@@ -46,7 +46,7 @@
               v-if="updateInfo.updateAvailable"
               @click="downloadUpdate"
               :disabled="isDownloading"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-warning-600 hover:bg-warning-700 disabled:opacity-50"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
             >
               <ArrowDownTrayIcon :class="['h-5 w-5 mr-2', isDownloading && 'animate-spin']" />
               {{ isDownloading ? 'Downloading...' : 'Download Update' }}
@@ -74,7 +74,7 @@
                     <dt class="text-sm font-medium text-text-tertiary truncate">
                       Status
                     </dt>
-                    <dd class="text-lg font-semibold" :class="geolocationStatus.installed ? 'text-success-600 dark:text-success-400' : 'text-text'">
+                    <dd class="text-lg font-semibold" :class="geolocationStatus.installed ? 'text-primary-600 dark:text-primary-400' : 'text-text'">
                       {{ geolocationStatus.installed ? 'Installed' : 'Not Installed' }}
                     </dd>
                   </dl>
@@ -164,7 +164,7 @@
                     <dt class="text-sm font-medium text-text-tertiary truncate">
                       Status
                     </dt>
-                    <dd class="text-lg font-semibold" :class="geolocationStatus.asn_installed ? 'text-success-600 dark:text-success-400' : 'text-text'">
+                    <dd class="text-lg font-semibold" :class="geolocationStatus.asn_installed ? 'text-primary-600 dark:text-primary-400' : 'text-text'">
                       {{ geolocationStatus.asn_installed ? 'Installed' : 'Not Installed' }}
                     </dd>
                   </dl>
@@ -305,13 +305,13 @@
                 v-model="lookupIP"
                 type="text"
                 placeholder="e.g., 8.8.8.8"
-                class="flex-1 rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-info-500 focus:ring-info-500"
+                class="flex-1 rounded-md border-border dark:bg-surface dark:text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
                 @keyup.enter="performLookup"
               />
               <button
                 @click="performLookup"
                 :disabled="isLookingUp || !lookupIP"
-                class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-info-600 hover:bg-info-700 disabled:opacity-50"
+                class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
               >
                 <MagnifyingGlassIcon class="h-5 w-5 mr-2" />
                 Lookup
@@ -359,7 +359,7 @@
               </div>
             </div>
 
-            <div v-if="lookupError" class="mt-4 bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 rounded-lg p-4">
+            <div v-if="lookupError" class="mt-4 bg-primary-50 dark:bg-primary-900/20 border border-error-200 dark:border-error-800 rounded-lg p-4">
               <p class="text-sm text-error-800 dark:text-error-200">{{ lookupError }}</p>
             </div>
           </div>

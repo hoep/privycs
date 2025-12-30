@@ -25,7 +25,7 @@
             :class="[
               'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
               currentMode === 'help'
-                ? 'border-info-500 text-info-600 dark:text-info-400'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border'
             ]"
           >
@@ -37,7 +37,7 @@
             :class="[
               'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
               currentMode === 'docs'
-                ? 'border-info-500 text-info-600 dark:text-info-400'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border'
             ]"
           >
@@ -61,7 +61,7 @@
                   v-model="searchQuery"
                   type="text"
                   :placeholder="currentMode === 'help' ? 'Search help...' : 'Search documentation...'"
-                  class="w-full pl-10 pr-4 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-info-500"
+                  class="w-full pl-10 pr-4 py-2 bg-surface-secondary border border-border rounded-lg text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
             </div>
@@ -74,7 +74,7 @@
                   :class="[
                     'w-full text-left px-3 py-2 rounded-md text-sm transition-colors',
                     selectedDocument?.file === doc.file
-                      ? 'bg-info-50 dark:bg-info-900/20 text-info-600 dark:text-info-400 font-medium'
+                      ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 font-medium'
                       : 'text-text hover:bg-surface-tertiary'
                   ]"
                 >
@@ -101,7 +101,7 @@
           <!-- Loading state -->
           <div v-if="loading" class="bg-surface rounded-lg shadow-sm border border-border p-8">
             <div class="flex items-center justify-center">
-              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-info-600"></div>
+              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
               <span class="ml-3 text-text-secondary">
                 {{ currentMode === 'help' ? 'Loading help...' : 'Loading documentation...' }}
               </span>
@@ -110,7 +110,7 @@
 
           <!-- Error state -->
           <div v-else-if="error" class="bg-surface rounded-lg shadow-sm border border-error-200 dark:border-error-800 p-8">
-            <div class="flex items-center gap-3 text-error-600 dark:text-error-400">
+            <div class="flex items-center gap-3 text-primary-600 dark:text-primary-400">
               <ExclamationTriangleIcon class="h-6 w-6" />
               <div>
                 <p class="font-medium">
@@ -150,7 +150,7 @@
               </p>
               <button
                 @click="selectDocument(currentDocuments[0])"
-                class="mt-6 inline-flex items-center px-4 py-2 bg-info-600 hover:bg-info-700 text-white rounded-lg text-sm font-medium transition-colors"
+                class="mt-6 inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 <BookOpenIcon class="h-5 w-5 mr-2" />
                 {{ currentMode === 'help' ? 'Start: Welcome & Overview' : 'Start with Platform Overview' }}
@@ -472,11 +472,11 @@ nav::-webkit-scrollbar-thumb:hover {
 }
 
 .prose :deep(a) {
-  @apply text-info-600 dark:text-info-400 hover:text-info-700 dark:hover:text-info-300 underline;
+  @apply text-primary-600 dark:text-primary-400 hover:text-info-700 dark:hover:text-info-300 underline;
 }
 
 .prose :deep(code) {
-  @apply bg-surface-secondary text-sm px-1.5 py-0.5 rounded font-mono text-error-600 dark:text-error-400;
+  @apply bg-surface-secondary text-sm px-1.5 py-0.5 rounded font-mono text-primary-600 dark:text-primary-400;
 }
 
 .prose :deep(pre) {

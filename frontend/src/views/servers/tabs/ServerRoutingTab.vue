@@ -14,14 +14,14 @@
             <button
               @click="loadRoutes"
               :disabled="loading"
-              class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50"
+              class="inline-flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
             >
               <ArrowPathIcon :class="['h-4 w-4 mr-2', loading ? 'animate-spin' : '']" />
               Refresh
             </button>
             <button
               @click="openAssignModal"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
             >
               <PlusIcon class="h-4 w-4 mr-2" />
               Assign Route
@@ -32,12 +32,12 @@
 
       <!-- Loading State -->
       <div v-if="loading" class="p-12 text-center">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
         <p class="mt-4 text-text-tertiary">Loading routes...</p>
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="routes.length === 0" class="p-12 text-center">
+      <div v-else-if="sortedRoutes.length === 0" class="p-12 text-center">
         <MapIcon class="mx-auto h-12 w-12 text-text-tertiary" />
         <h3 class="mt-2 text-sm font-semibold text-text">No routes configured</h3>
         <p class="mt-1 text-sm text-text-tertiary">
@@ -46,7 +46,7 @@
         <div class="mt-6">
           <button
             @click="openAssignModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
           >
             <PlusIcon class="h-4 w-4 mr-2" />
             Assign First Route
@@ -59,34 +59,69 @@
         <table class="min-w-full divide-y divide-border">
           <thead class="bg-surface-secondary">
             <tr>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
-                Destination
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="sortBy('destination_cidr')" class="group inline-flex">
+                  Destination
+                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                    <ChevronDownIcon v-if="sortColumn === 'destination_cidr' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'destination_cidr' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
-                Gateway
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="sortBy('gateway')" class="group inline-flex">
+                  Gateway
+                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                    <ChevronDownIcon v-if="sortColumn === 'gateway' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'gateway' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
-                Interface
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="sortBy('interface_name')" class="group inline-flex">
+                  Interface
+                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                    <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
-                Metric
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="sortBy('metric')" class="group inline-flex">
+                  Metric
+                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                    <ChevronDownIcon v-if="sortColumn === 'metric' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'metric' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
-                Template
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="sortBy('template_name')" class="group inline-flex">
+                  Template
+                  <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                    <ChevronDownIcon v-if="sortColumn === 'template_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'template_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
               </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Status
               </th>
-              <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-tertiary uppercase tracking-wider">
+              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody class="bg-surface-primary divide-y divide-border">
+          <tbody class="bg-surface divide-y divide-border">
             <tr
-              v-for="route in routes"
+              v-for="route in sortedRoutes"
               :key="route.id"
-              class="hover:bg-surface-secondary transition-colors"
+              class="hover:bg-surface-hover"
             >
               <td class="px-6 py-4 whitespace-nowrap">
                 <div class="flex items-center">
@@ -253,7 +288,7 @@
                               v-model="assignForm.override_gateway"
                               type="text"
                               placeholder="e.g., 10.8.0.1"
-                              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500"
+                              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                             />
                           </div>
 
@@ -280,7 +315,7 @@
                               v-model="assignForm.override_interface"
                               type="text"
                               placeholder="e.g., wg0"
-                              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500"
+                              class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                             />
                           </div>
                         </div>
@@ -298,7 +333,7 @@
                         <button
                           type="submit"
                           :disabled="isSaving || !assignForm.route_template_id"
-                          class="px-4 py-2 text-sm font-medium text-white bg-info-600 rounded-lg hover:bg-info-700 disabled:opacity-50"
+                          class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
                         >
                           <span v-if="isSaving">Assigning...</span>
                           <span v-else>Assign Route</span>
@@ -335,7 +370,9 @@ import {
   ArrowPathIcon,
   TrashIcon,
   XMarkIcon,
-  ChevronDownIcon
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ChevronUpDownIcon
 } from '@heroicons/vue/24/outline'
 import {
   listRouteTemplates,
@@ -362,6 +399,10 @@ const loading = ref(false)
 const isSaving = ref(false)
 const isAssignModalOpen = ref(false)
 
+// Sorting
+const sortColumn = ref<string>('destination_cidr')
+const sortOrder = ref<'asc' | 'desc'>('asc')
+
 const assignForm = ref({
   route_template_id: '',
   override_gateway: '',
@@ -373,6 +414,37 @@ const getTemplateLabel = computed(() => {
   const template = routeTemplates.value.find(t => t.id === assignForm.value.route_template_id)
   return template ? template.template_name : 'Select a template...'
 })
+
+// Sorted routes computed
+const sortedRoutes = computed(() => {
+  const sorted = [...routes.value].sort((a, b) => {
+    const aVal = a[sortColumn.value as keyof RouteAssignment]
+    const bVal = b[sortColumn.value as keyof RouteAssignment]
+
+    if (aVal === null || aVal === undefined) return 1
+    if (bVal === null || bVal === undefined) return -1
+
+    if (typeof aVal === 'string' && typeof bVal === 'string') {
+      return sortOrder.value === 'asc'
+        ? aVal.localeCompare(bVal)
+        : bVal.localeCompare(aVal)
+    }
+
+    return sortOrder.value === 'asc'
+      ? (aVal < bVal ? -1 : 1)
+      : (aVal > bVal ? -1 : 1)
+  })
+  return sorted
+})
+
+function sortBy(column: string) {
+  if (sortColumn.value === column) {
+    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
+}
 
 async function loadRoutes() {
   loading.value = true

@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -21,7 +21,7 @@
           </div>
           <button
             @click="openCreateModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
           >
             <PlusIcon class="h-5 w-5 mr-2" />
             Create Assignment
@@ -35,7 +35,7 @@
               to="/connectivity/networks"
               :class="[
                 $route.path === '/connectivity/networks'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -47,7 +47,7 @@
               to="/connectivity/network-groups"
               :class="[
                 $route.path === '/connectivity/network-groups'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -59,7 +59,7 @@
               to="/connectivity/templates"
               :class="[
                 $route.path === '/connectivity/templates'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -71,7 +71,7 @@
               to="/connectivity/groups"
               :class="[
                 $route.path === '/connectivity/groups'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -83,7 +83,7 @@
               to="/connectivity/assignments"
               :class="[
                 $route.path === '/connectivity/assignments'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -126,7 +126,7 @@
                         <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-text-secondary']">
                           All Templates
                         </span>
-                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                       </div>
                     </ListboxOption>
                     <ListboxOption v-for="template in templates" :key="template.id" :value="template.id" v-slot="{ active, selected }">
@@ -134,7 +134,7 @@
                         <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                           {{ template.template_name }}
                         </span>
-                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                       </div>
                     </ListboxOption>
                   </ListboxOptions>
@@ -168,7 +168,7 @@
                         <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-text-secondary']">
                           All Groups
                         </span>
-                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                       </div>
                     </ListboxOption>
                     <ListboxOption v-for="group in groups" :key="group.id" :value="group.id" v-slot="{ active, selected }">
@@ -176,7 +176,7 @@
                         <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                           {{ group.group_name }}
                         </span>
-                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                        <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                       </div>
                     </ListboxOption>
                   </ListboxOptions>
@@ -187,7 +187,7 @@
 
           <!-- Filter by Status -->
           <div class="flex items-end">
-            <button @click="applyFilters" class="w-full px-4 py-2 bg-info-600 text-white rounded-lg hover:bg-info-700">
+            <button @click="applyFilters" class="w-full px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
               Apply Filters
             </button>
           </div>
@@ -211,7 +211,7 @@
 
         <!-- Loading -->
         <div v-if="loading" class="p-12 text-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
           <p class="mt-4 text-text-secondary">Loading assignments...</p>
         </div>
 
@@ -221,7 +221,7 @@
           <h3 class="mt-2 text-sm font-semibold text-text">No route assignments</h3>
           <p class="mt-1 text-sm text-text-secondary">Assign route templates to agents or groups.</p>
           <div class="mt-6">
-            <button @click="openCreateModal" class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700">
+            <button @click="openCreateModal" class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700">
               <PlusIcon class="h-4 w-4 mr-2" />
               Create First Assignment
             </button>
@@ -332,7 +332,7 @@
                     </label>
                     <Listbox v-model="formData.route_template_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
                           <span :class="formData.route_template_id ? '' : 'text-text-secondary'">
                             {{ getTemplateLabel }}
                           </span>
@@ -352,7 +352,7 @@
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                                   {{ template.template_name }}
                                 </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                               </div>
                             </ListboxOption>
                           </ListboxOptions>
@@ -368,7 +368,7 @@
                     </label>
                     <Listbox v-model="formData.target_type">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
                           <span :class="formData.target_type ? '' : 'text-text-secondary'">
                             {{ formData.target_type === 'agent' ? 'Single Server/Agent' : formData.target_type === 'agent_group' ? 'Agent Group' : 'Select type...' }}
                           </span>
@@ -388,7 +388,7 @@
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                                   Single Server/Agent
                                 </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                               </div>
                             </ListboxOption>
                             <ListboxOption value="agent_group" v-slot="{ active, selected }">
@@ -396,7 +396,7 @@
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                                   Agent Group
                                 </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                               </div>
                             </ListboxOption>
                           </ListboxOptions>
@@ -412,7 +412,7 @@
                     </label>
                     <Listbox v-model="formData.target_agent_group_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
                           <span :class="formData.target_agent_group_id ? '' : 'text-text-secondary'">
                             {{ getGroupLabelForm }}
                           </span>
@@ -432,7 +432,7 @@
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                                   {{ group.group_name }}
                                 </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                               </div>
                             </ListboxOption>
                           </ListboxOptions>
@@ -447,7 +447,7 @@
                     </label>
                     <Listbox v-model="formData.target_agent_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
                           <span :class="formData.target_agent_id ? '' : 'text-text-secondary'">
                             {{ getAgentLabel }}
                           </span>
@@ -467,7 +467,7 @@
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                                   {{ agent.name }}
                                 </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                               </div>
                             </ListboxOption>
                           </ListboxOptions>
@@ -496,7 +496,7 @@
                       v-model="formData.is_enabled"
                       type="checkbox"
                       id="is_enabled"
-                      class="h-4 w-4 text-info-600 focus:ring-info-500 border-border rounded"
+                      class="h-4 w-4 text-info-600 focus:ring-primary-500 border-border rounded"
                     />
                     <label for="is_enabled" class="ml-2 block text-sm text-text">
                       Assignment is enabled
@@ -508,14 +508,14 @@
                     <button
                       type="button"
                       @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="isSaving || !isFormValid"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-lg hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
                       {{ isSaving ? (isEditMode ? 'Updating...' : 'Creating...') : (isEditMode ? 'Update Assignment' : 'Create Assignment') }}

@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <UserGroupIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -24,7 +24,7 @@
               v-if="activeTab === 'users'"
               @click="showAddUserModal = true"
               type="button"
-              class="inline-flex items-center px-4 py-2 bg-secondary-600 hover:bg-secondary-700 text-white text-sm font-medium rounded-lg transition-colors"
+              class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
               Add user
@@ -33,7 +33,7 @@
               v-if="activeTab === 'groups'"
               @click="showAddGroupModal = true"
               type="button"
-              class="inline-flex items-center px-4 py-2 bg-success-600 hover:bg-success-700 text-white text-sm font-medium rounded-lg transition-colors"
+              class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
               Create Group
@@ -48,10 +48,10 @@
               @click="activeTab = 'users'"
               :class="[
                 activeTab === 'users'
-                  ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'users' && 'bg-secondary-50 dark:bg-secondary-900/20'
+                activeTab === 'users' && 'bg-primary-50 dark:bg-primary-900/20'
               ]"
             >
               <UsersIcon class="h-4 w-4" />
@@ -61,10 +61,10 @@
               @click="activeTab = 'groups'"
               :class="[
                 activeTab === 'groups'
-                  ? 'text-success-600 dark:text-success-400 font-semibold'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'groups' && 'bg-success-50 dark:bg-success-900/20'
+                activeTab === 'groups' && 'bg-primary-50 dark:bg-primary-900/20'
               ]"
             >
               <UserGroupIcon class="h-4 w-4" />
@@ -90,14 +90,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <UserGroupIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <UserGroupIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">All registered users</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Active Users -->
@@ -109,14 +109,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Enabled accounts</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Online Now -->
@@ -128,14 +128,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.online_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <SignalIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <SignalIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Currently active</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- MFA Enabled -->
@@ -147,14 +147,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.mfa_enabled_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                  <ShieldCheckIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <ShieldCheckIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Multi-factor authentication</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
@@ -737,7 +737,7 @@
           <div class="card p-4 hover:shadow-md transition-all">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-success-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
                   <UserGroupIcon class="h-5 w-5" />
                 </div>
                 <div>
@@ -754,7 +754,7 @@
           <div class="card p-4 hover:shadow-md transition-all">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-info-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
                   <UsersIcon class="h-5 w-5" />
                 </div>
                 <div>
@@ -771,7 +771,7 @@
           <div class="card p-4 hover:shadow-md transition-all">
             <div class="flex items-start justify-between">
               <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-secondary-600 text-white">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
                   <CheckCircleIcon class="h-5 w-5" />
                 </div>
                 <div>
@@ -858,7 +858,7 @@
                   <td class="px-6 py-4 whitespace-nowrap">
                     <span :class="[
                       'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                      group.is_active ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary'
+                      group.is_active ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-400' : 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary'
                     ]">
                       {{ group.is_active ? 'Active' : 'Inactive' }}
                     </span>
@@ -1133,7 +1133,7 @@
                       <input
                         v-model="groupForm.name"
                         type="text"
-                        class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                        class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                         placeholder="Engineering, Admins, etc."
                       />
                     </div>
@@ -1145,7 +1145,7 @@
                       <textarea
                         v-model="groupForm.description"
                         rows="3"
-                        class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                        class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                         placeholder="Optional description..."
                       ></textarea>
                     </div>
@@ -1248,8 +1248,8 @@
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
               <div>
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-success-100 dark:bg-success-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <Square3Stack3DIcon class="h-6 w-6 text-success-600 dark:text-success-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <Square3Stack3DIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                     <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
@@ -1310,7 +1310,7 @@
                         class="p-3 border-b border-border last:border-b-0 hover:bg-surface-hover flex items-center justify-between"
                       >
                         <div class="flex items-center space-x-3">
-                          <UserIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
+                          <UserIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                           <div>
                             <p class="text-sm font-medium text-text">{{ user.first_name }} {{ user.last_name }}</p>
                             <p class="text-xs text-text-secondary">{{ user.email }}</p>
@@ -1354,8 +1354,8 @@
 
       <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
         <div class="sm:flex sm:items-start">
-          <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
-            <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
+          <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+            <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
           </div>
           <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
             <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
@@ -2101,11 +2101,11 @@ const getOAuthProviderBadgeClass = (providerType: string) => {
   const classes = {
     'github': 'bg-surface-tertiary text-text-secondary ring-border',
     'google': 'bg-error-500/10 text-error-600 ring-error-500/20',
-    'microsoft': 'bg-info-500/10 text-info-600 ring-info-500/20',
+    'microsoft': 'bg-info-500/10 text-info-600 ring-primary-500/20',
     'authentik': 'bg-secondary-500/10 text-secondary-600 ring-secondary-500/20',
     'custom': 'bg-secondary-500/10 text-secondary-600 ring-secondary-500/20'
   }
-  return classes[providerType] || 'bg-info-500/10 text-info-600 ring-info-500/20'
+  return classes[providerType] || 'bg-info-500/10 text-info-600 ring-primary-500/20'
 }
 
 const getOAuthProviderDisplayName = (providerType: string) => {

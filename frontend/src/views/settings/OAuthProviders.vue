@@ -15,7 +15,7 @@
         <button
           @click="showCreateModal = true"
           type="button"
-          class="inline-flex items-center gap-x-2 rounded-md bg-secondary-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-600"
+          class="inline-flex items-center gap-x-2 rounded-md bg-primary-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
         >
           <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
           Add OAuth Provider
@@ -146,7 +146,7 @@
             </button>
             <button
               @click="confirmDeleteProvider(provider)"
-              class="inline-flex items-center px-3 py-2 text-sm font-medium text-error-600 dark:text-error-400 hover:text-error-800 dark:hover:text-error-300"
+              class="inline-flex items-center px-3 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-error-800 dark:hover:text-error-300"
               title="Delete provider"
             >
               <TrashIcon class="h-5 w-5" />
@@ -166,7 +166,7 @@
           <button
             @click="showCreateModal = true"
             type="button"
-            class="inline-flex items-center rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-600"
+            class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
           >
             <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" aria-hidden="true" />
             Add OAuth Provider
@@ -322,11 +322,11 @@
                         </div>
 
                         <!-- Redirect URI Information (for ALL providers) -->
-                        <div class="bg-info-50 dark:bg-info-900/20 rounded-lg p-4 border border-info-200 dark:border-info-800">
+                        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
                           <h4 class="text-sm font-medium text-info-900 dark:text-info-200 mb-2">
                             OAuth Configuration Instructions
                           </h4>
-                          <p class="text-sm text-info-700 dark:text-info-300 mb-3">
+                          <p class="text-sm text-primary-700 dark:text-primary-300 mb-3">
                             Configure this redirect URI in your OAuth provider settings:
                           </p>
                           <div class="bg-surface rounded border border-info-300 dark:border-info-700 p-2">
@@ -336,7 +336,7 @@
                                 : `${locationOrigin}/api/v1/oauth/callback/{provider_id}` }}
                             </code>
                           </div>
-                          <p v-if="!isEditMode" class="text-xs text-info-600 dark:text-info-400 mt-2">
+                          <p v-if="!isEditMode" class="text-xs text-primary-600 dark:text-primary-400 mt-2">
                             The provider ID will be generated after creating this provider.
                           </p>
                         </div>
@@ -597,7 +597,7 @@
                     <button
                       type="submit"
                       :disabled="isSaving"
-                      class="inline-flex w-full justify-center rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-600 sm:col-start-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:col-start-2 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowPathIcon v-if="isSaving" class="w-4 h-4 mr-2 animate-spin" />
                       {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Provider' : 'Create Provider') }}
@@ -647,7 +647,7 @@
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="sm:flex sm:items-start">
                   <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 sm:mx-0 sm:h-10 sm:w-10 dark:bg-error-900/20">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
+                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
                     <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">

@@ -29,7 +29,7 @@
                 <div class="flex items-center justify-between mb-6">
                   <div class="flex items-center space-x-4">
                     <div class="flex h-12 w-12 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/20">
-                      <Cog6ToothIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
+                      <Cog6ToothIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                     </div>
                     <div>
                       <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
@@ -45,16 +45,16 @@
                 <!-- Drift Detection Alert -->
                 <div
                   v-if="driftItems.length > 0"
-                  class="mb-4 p-4 bg-warning-50 dark:bg-warning-900/20 rounded-lg border border-warning-200 dark:border-warning-800"
+                  class="mb-4 p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800"
                 >
                   <div class="flex items-center space-x-2">
-                    <ExclamationTriangleIcon class="h-5 w-5 text-warning-600 dark:text-warning-400" />
-                    <span class="text-sm font-medium text-warning-800 dark:text-warning-200">
+                    <ExclamationTriangleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                    <span class="text-sm font-medium text-primary-800 dark:text-primary-200">
                       {{ driftItems.length }} configuration drift(s) detected
                     </span>
                     <button
                       @click="activeTab = 'drift'"
-                      class="ml-auto text-sm text-warning-600 dark:text-warning-400 hover:text-warning-700 dark:hover:text-warning-300 font-medium"
+                      class="ml-auto text-sm text-primary-600 dark:text-primary-400 hover:text-warning-700 dark:hover:text-warning-300 font-medium"
                     >
                       View Details
                     </button>
@@ -79,7 +79,7 @@
                       <span>{{ tab.name }}</span>
                       <span
                         v-if="tab.id === 'drift' && driftItems.length > 0"
-                        class="ml-2 rounded-full bg-warning-100 dark:bg-warning-900/40 px-2 py-0.5 text-xs font-medium text-warning-600 dark:text-warning-400"
+                        class="ml-2 rounded-full bg-warning-100 dark:bg-warning-900/40 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400"
                       >
                         {{ driftItems.length }}
                       </span>
@@ -92,11 +92,11 @@
                   <!-- Public Endpoints Tab -->
                   <div v-show="activeTab === 'endpoints'" class="space-y-6">
                     <!-- Public Endpoint Configuration -->
-                    <div class="bg-info-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="bg-info-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl shadow-sm overflow-hidden">
                       <!-- Header -->
-                      <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-surface-tertiary/50">
+                      <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-white/50 dark:bg-surface-tertiary/50">
                         <div class="flex items-center space-x-3">
-                          <div class="p-2 bg-info-600 rounded-lg">
+                          <div class="p-2 bg-primary-600 rounded-lg">
                             <GlobeAltIcon class="h-5 w-5 text-white" />
                           </div>
                           <div>
@@ -120,7 +120,7 @@
                               v-model="publicEndpoints.ipv4"
                               type="text"
                               placeholder="203.0.113.42"
-                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                             />
                           </div>
 
@@ -133,7 +133,7 @@
                               v-model="publicEndpoints.ipv6"
                               type="text"
                               placeholder="2001:db8::1"
-                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                             />
                           </div>
 
@@ -146,7 +146,7 @@
                               v-model="publicEndpoints.fqdn"
                               type="text"
                               placeholder="vpn.example.com"
-                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                             />
                           </div>
 
@@ -162,7 +162,7 @@
                           </div>
                         </div>
 
-                        <div class="mt-3 flex items-start bg-info-50 dark:bg-info-900/20 rounded-lg p-3">
+                        <div class="mt-3 flex items-start bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3">
                           <svg class="w-4 h-4 text-info-500 dark:text-info-400 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
                           </svg>
@@ -177,11 +177,11 @@
                   <!-- System Configuration Tab -->
                   <div v-show="activeTab === 'system'" class="space-y-6">
                     <!-- Performance Profile Selector - Modern Cards -->
-                    <div class="bg-info-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-info-200 dark:border-info-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="bg-info-50 dark:from-info-900/30 dark:to-secondary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl shadow-sm overflow-hidden">
                       <!-- Header -->
-                      <div class="px-6 py-4 border-b border-info-200 dark:border-info-800 bg-white/50 dark:bg-surface-tertiary/50">
+                      <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-white/50 dark:bg-surface-tertiary/50">
                         <div class="flex items-center space-x-3">
-                          <div class="p-2 bg-info-600 rounded-lg">
+                          <div class="p-2 bg-primary-600 rounded-lg">
                             <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
                             </svg>
@@ -212,8 +212,8 @@
                               :class="[
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'small_scale'
-                                  ? 'border-info-500 bg-info-50 dark:bg-info-900/40 shadow-md'
-                                  : 'border-border hover:border-info-300 dark:hover:border-info-700 bg-surface/50'
+                                  ? 'border-primary-500 bg-info-50 dark:bg-info-900/40 shadow-md'
+                                  : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
@@ -283,8 +283,8 @@
                               :class="[
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'medium_scale'
-                                  ? 'border-secondary-500 bg-secondary-50 dark:bg-secondary-900/40 shadow-md'
-                                  : 'border-border hover:border-secondary-300 dark:hover:border-secondary-700 bg-surface/50'
+                                  ? 'border-secondary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
+                                  : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
@@ -354,8 +354,8 @@
                               :class="[
                                 'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
                                 selectedProfile === 'large_scale'
-                                  ? 'border-secondary-500 bg-secondary-50 dark:bg-secondary-900/40 shadow-md'
-                                  : 'border-border hover:border-secondary-300 dark:hover:border-secondary-700 bg-surface/50'
+                                  ? 'border-secondary-500 bg-primary-50 dark:bg-primary-900/40 shadow-md'
+                                  : 'border-border hover:border-primary-300 dark:hover:border-primary-700 bg-surface/50'
                               ]"
                             >
                               <div class="flex flex-col space-y-2">
@@ -447,7 +447,7 @@
                               </svg>
                             </button>
                           </div>
-                          <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-warning-600 dark:text-warning-400' : 'text-success-600 dark:text-success-400'">
+                          <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'">
                             {{ profileRecommendation }}
                           </p>
                         </div>
@@ -483,7 +483,7 @@
                             v-if="systemConfigData.sysctl.length > 0"
                             @click="clearSysctlParams"
                             type="button"
-                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                           >
                             Clear All
                           </button>
@@ -517,7 +517,7 @@
                           <button
                             @click="removeSysctlParam(index)"
                             type="button"
-                            class="p-2 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="p-2 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                           >
                             <XMarkIcon class="h-5 w-5" />
                           </button>
@@ -563,7 +563,7 @@
                           <button
                             @click="removePackage(index)"
                             type="button"
-                            class="p-2 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="p-2 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                           >
                             <XMarkIcon class="h-5 w-5" />
                           </button>
@@ -609,7 +609,7 @@
                           <button
                             @click="removeKernelModule(index)"
                             type="button"
-                            class="p-2 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="p-2 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                           >
                             <XMarkIcon class="h-5 w-5" />
                           </button>
@@ -648,7 +648,7 @@
                             <button
                               @click="removeWireGuardInterface(index)"
                               type="button"
-                              class="p-1 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                              class="p-1 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                             >
                               <XMarkIcon class="h-4 w-4" />
                             </button>
@@ -724,7 +724,7 @@
                             <button
                               @click="removeOpenVPNInstance(index)"
                               type="button"
-                              class="p-1 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                              class="p-1 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                             >
                               <XMarkIcon class="h-4 w-4" />
                             </button>
@@ -819,7 +819,7 @@
                             <button
                               @click="removeIPv4Rule(index)"
                               type="button"
-                              class="p-1 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                              class="p-1 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                             >
                               <XMarkIcon class="h-4 w-4" />
                             </button>
@@ -876,7 +876,7 @@
                           <button
                             @click="removeStaticRoute(index)"
                             type="button"
-                            class="p-2 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
+                            class="p-2 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors"
                           >
                             <XMarkIcon class="h-5 w-5" />
                           </button>
@@ -961,13 +961,13 @@
                           <div class="ml-4 flex flex-col space-y-2">
                             <button
                               @click="resolveDrift(drift.id, 'reverted')"
-                              class="px-3 py-1 text-xs font-medium text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
+                              class="px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
                             >
                               Revert
                             </button>
                             <button
                               @click="resolveDrift(drift.id, 'accepted_update_desired')"
-                              class="px-3 py-1 text-xs font-medium text-success-600 dark:text-success-400 hover:bg-success-50 dark:hover:bg-success-900/20 rounded-md transition-colors"
+                              class="px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-success-50 dark:hover:bg-success-900/20 rounded-md transition-colors"
                             >
                               Accept
                             </button>

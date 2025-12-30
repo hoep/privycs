@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <ClockIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -120,7 +120,7 @@
 
       <!-- Error State -->
       <div v-else-if="error" class="card p-12 text-center">
-        <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
+        <p class="text-sm text-primary-600 dark:text-primary-400">{{ error }}</p>
         <button
           @click="loadHistory"
           class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500"

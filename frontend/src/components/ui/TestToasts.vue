@@ -12,7 +12,7 @@
         <button @click="showWarningToast" class="btn bg-warning-500 text-white hover:bg-warning-600">
           Warning Toast
         </button>
-        <button @click="showInfoToast" class="btn bg-info-500 text-white hover:bg-info-600">
+        <button @click="showInfoToast" class="btn bg-info-500 text-white hover:bg-primary-600">
           Info Toast
         </button>
       </div>

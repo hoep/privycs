@@ -29,7 +29,7 @@
       </div>
 
       <!-- Error State -->
-      <div v-else-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+      <div v-else-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
         <div class="flex">
           <div class="flex-shrink-0">
             <svg class="h-5 w-5 text-error-400" viewBox="0 0 20 20" fill="currentColor">
@@ -40,7 +40,7 @@
             <h3 class="text-sm font-medium text-error-800 dark:text-error-200">
               Error loading routing interfaces
             </h3>
-            <p class="mt-2 text-sm text-error-700 dark:text-error-300">
+            <p class="mt-2 text-sm text-primary-700 dark:text-primary-300">
               {{ error }}
             </p>
           </div>
@@ -58,7 +58,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="mb-4 rounded-md bg-success-50 dark:bg-success-900/20 p-4">
+        <div class="mb-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
           <div class="flex">
             <div class="flex-shrink-0">
               <svg class="h-5 w-5 text-success-400" viewBox="0 0 20 20" fill="currentColor">
@@ -66,7 +66,7 @@
               </svg>
             </div>
             <div class="ml-3">
-              <p class="text-sm font-medium text-success-800 dark:text-success-200">
+              <p class="text-sm font-medium text-primary-800 dark:text-primary-200">
                 {{ successMessage }}
               </p>
             </div>

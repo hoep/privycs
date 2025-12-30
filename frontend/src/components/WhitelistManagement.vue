@@ -11,7 +11,7 @@
           <div class="flex items-center space-x-3">
             <button
               @click="openAddModal"
-              class="inline-flex items-center px-4 py-2 bg-success-600 hover:bg-success-700 text-white text-sm font-medium rounded-lg transition-colors"
+              class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
               Add Whitelist Entry
@@ -89,8 +89,8 @@
             <tr v-for="entry in sortedEntries" :key="entry.id + '-' + entry.agent_id" class="hover:bg-surface-secondary/50">
               <td v-if="showAgentColumn" class="px-6 py-4 whitespace-nowrap">
                 <div class="flex items-center">
-                  <div class="flex-shrink-0 h-8 w-8 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center">
-                    <ServerIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
+                  <div class="flex-shrink-0 h-8 w-8 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
+                    <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="ml-3">
                     <div class="text-sm font-medium text-text">{{ entry.agent_id }}</div>
@@ -169,7 +169,7 @@
                   <button
                     type="button"
                     @click="closeEntryModal"
-                    class="rounded-md bg-surface text-text-secondary hover:text-text focus:outline-none focus:ring-2 focus:ring-success-500 focus:ring-offset-2"
+                    class="rounded-md bg-surface text-text-secondary hover:text-text focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
                   >
                     <span class="sr-only">Close</span>
                     <XMarkIcon class="h-6 w-6" aria-hidden="true" />
@@ -177,8 +177,8 @@
                 </div>
 
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-success-100 dark:bg-success-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ShieldCheckIcon class="h-6 w-6 text-success-600 dark:text-success-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                     <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">
@@ -199,7 +199,7 @@
                       Target Agent <span class="text-error-500">*</span>
                     </label>
                     <Menu as="div" class="relative mt-2">
-                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-success-600 dark:focus:ring-success-500 sm:text-sm sm:leading-6 hover:ring-border transition-all">
+                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-4 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-success-600 dark:focus:ring-primary-500 sm:text-sm sm:leading-6 hover:ring-border transition-all">
                         <span class="flex items-center">
                           <ServerIcon class="h-5 w-5 flex-shrink-0 text-text-secondary" aria-hidden="true" />
                           <span class="ml-3 block truncate">{{ formData.agent_id || 'Select an agent' }}</span>
@@ -223,7 +223,7 @@
                               @click="formData.agent_id = agent.id"
                               type="button"
                               :class="[
-                                active ? 'bg-success-600 text-white' : 'text-text',
+                                active ? 'bg-primary-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
                               ]"
                             >
@@ -267,14 +267,14 @@
                         :class="[
                           'block w-full rounded-lg border-0 px-4 py-2.5 text-text shadow-sm ring-1 ring-inset focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 transition-all disabled:opacity-50 disabled:cursor-not-allowed',
                           validationError
-                            ? 'bg-error-50 dark:bg-error-900/20 ring-error-300 dark:ring-error-600 focus:ring-error-600 dark:focus:ring-error-500'
-                            : 'bg-surface ring-border placeholder:text-text-secondary focus:ring-success-600 dark:focus:ring-success-500'
+                            ? 'bg-primary-50 dark:bg-primary-900/20 ring-error-300 dark:ring-error-600 focus:ring-error-600 dark:focus:ring-error-500'
+                            : 'bg-surface ring-border placeholder:text-text-secondary focus:ring-success-600 dark:focus:ring-primary-500'
                         ]"
                       />
-                      <p v-if="validationError" class="text-sm text-error-600 dark:text-error-400">
+                      <p v-if="validationError" class="text-sm text-primary-600 dark:text-primary-400">
                         {{ validationError }}
                       </p>
-                      <p v-else-if="formData.cidr_notation && !validationError" class="text-sm text-success-600 dark:text-success-400">
+                      <p v-else-if="formData.cidr_notation && !validationError" class="text-sm text-primary-600 dark:text-primary-400">
                         Valid {{ cidrValidationStatus === 'cidr' ? 'CIDR subnet' : 'IP address' }}
                       </p>
                       <p class="text-xs text-text-secondary">
@@ -294,7 +294,7 @@
                         v-model="formData.reason"
                         rows="3"
                         placeholder="e.g., Trusted internal network, office IP range..."
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-secondary focus:ring-2 focus:ring-inset focus:ring-success-600 dark:focus:ring-success-500 sm:text-sm sm:leading-6 transition-all"
+                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-secondary focus:ring-2 focus:ring-inset focus:ring-success-600 dark:focus:ring-primary-500 sm:text-sm sm:leading-6 transition-all"
                       ></textarea>
                     </div>
                   </div>
@@ -311,7 +311,7 @@
                     <button
                       type="submit"
                       :disabled="saving"
-                      class="inline-flex w-full justify-center rounded-lg bg-success-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-success-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      class="inline-flex w-full justify-center rounded-lg bg-success-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-success-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                     >
                       <span v-if="!saving" class="flex items-center">
                         <ShieldCheckIcon class="h-5 w-5 mr-2" />
@@ -354,8 +354,8 @@
             <TransitionChild>
               <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                     <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-text">

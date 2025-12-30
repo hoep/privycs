@@ -231,7 +231,7 @@
                   </div>
 
                   <!-- Bypass Networks (only for overlay_clients interfaces) -->
-                  <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-warning-50 dark:bg-warning-900/20">
+                  <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
                     <BypassNetworkSelector v-model="formData.bypass_networks" />
                     <p class="mt-2 text-xs text-text-secondary">
                       Networks that should NOT be routed through the VPN exit (comma-separated CIDRs)

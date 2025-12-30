@@ -131,14 +131,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                <ArrowsRightLeftIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ArrowsRightLeftIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Data transfer</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Active Connections -->
@@ -152,14 +152,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <SignalIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <SignalIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Connected peers</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Avg Handshake Time -->
@@ -173,14 +173,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <ClockIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ClockIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Last handshake age</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Connection Stability -->
@@ -194,14 +194,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <BoltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <BoltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Uptime percentage</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
     </div>
 
@@ -218,14 +218,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                <ArrowDownTrayIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ArrowDownTrayIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Received data</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Total TX -->
@@ -239,14 +239,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                <ArrowUpTrayIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ArrowUpTrayIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Transmitted data</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
     </div>
 

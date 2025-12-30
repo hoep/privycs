@@ -46,7 +46,7 @@
       <div class="stat-card p-4 hover:shadow-md transition-all">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg bg-success-600 text-white">
+            <div class="p-2 rounded-lg bg-primary-600 text-white">
               <CheckCircleIcon class="h-5 w-5" />
             </div>
             <div>
@@ -69,7 +69,7 @@
       <div class="stat-card p-4 hover:shadow-md transition-all">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg bg-info-600 text-white">
+            <div class="p-2 rounded-lg bg-primary-600 text-white">
               <SignalIcon class="h-5 w-5" />
             </div>
             <div>
@@ -92,7 +92,7 @@
       <div class="stat-card p-4 hover:shadow-md transition-all">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg bg-warning-600 text-white">
+            <div class="p-2 rounded-lg bg-primary-600 text-white">
               <ShieldCheckIcon class="h-5 w-5" />
             </div>
             <div>
@@ -334,7 +334,7 @@
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <div class="flex items-center space-x-2">
-                      <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-info-500/10 px-2.5 py-0.5 text-xs font-medium text-info-600 ring-1 ring-inset ring-info-500/20">
+                      <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-info-500/10 px-2.5 py-0.5 text-xs font-medium text-info-600 ring-1 ring-inset ring-primary-500/20">
                         OAuth2
                       </span>
                       <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
@@ -433,7 +433,7 @@
                 <span v-if="user.is_online" class="inline-flex items-center rounded-full bg-success-500/10 px-2 py-1 text-xs font-medium text-success-600 ring-1 ring-inset ring-success-500/20">
                   Online
                 </span>
-                <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-info-500/10 px-2 py-1 text-xs font-medium text-info-600 ring-1 ring-inset ring-info-500/20">
+                <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-info-500/10 px-2 py-1 text-xs font-medium text-info-600 ring-1 ring-inset ring-primary-500/20">
                   OAuth2
                 </span>
                 <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2 py-1 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">

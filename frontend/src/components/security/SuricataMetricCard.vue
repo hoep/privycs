@@ -99,33 +99,33 @@ export default {
       const colors = {
         blue: {
           bg: 'bg-info-100 dark:bg-info-900/20',
-          icon: 'text-info-600 dark:text-info-400',
-          gradient: 'bg-gradient-to-r from-info-500 to-info-600'
+          icon: 'text-primary-600 dark:text-primary-400',
+          gradient: 'bg-primary-500'
         },
         green: {
           bg: 'bg-success-100 dark:bg-success-900/20',
-          icon: 'text-success-600 dark:text-success-400',
-          gradient: 'bg-gradient-to-r from-success-500 to-success-600'
+          icon: 'text-primary-600 dark:text-primary-400',
+          gradient: 'bg-success-500'
         },
         purple: {
           bg: 'bg-secondary-100 dark:bg-secondary-900/20',
-          icon: 'text-secondary-600 dark:text-secondary-400',
-          gradient: 'bg-gradient-to-r from-secondary-500 to-secondary-600'
+          icon: 'text-primary-600 dark:text-primary-400',
+          gradient: 'bg-secondary-500'
         },
         orange: {
           bg: 'bg-warning-100 dark:bg-warning-900/20',
-          icon: 'text-warning-600 dark:text-warning-400',
-          gradient: 'bg-gradient-to-r from-warning-500 to-warning-600'
+          icon: 'text-primary-600 dark:text-primary-400',
+          gradient: 'bg-warning-500'
         },
         red: {
           bg: 'bg-error-100 dark:bg-error-900/20',
-          icon: 'text-error-600 dark:text-error-400',
-          gradient: 'bg-gradient-to-r from-error-500 to-error-600'
+          icon: 'text-primary-600 dark:text-primary-400',
+          gradient: 'bg-error-500'
         },
         yellow: {
           bg: 'bg-warning-100 dark:bg-warning-900/20',
-          icon: 'text-warning-600 dark:text-warning-400',
-          gradient: 'bg-gradient-to-r from-warning-500 to-warning-600'
+          icon: 'text-primary-600 dark:text-primary-400',
+          gradient: 'bg-warning-500'
         }
       }
       return colors[props.color] || colors.blue
@@ -142,7 +142,7 @@ export default {
 
     const trendColorClass = computed(() => {
       if (props.trend === null) return ''
-      return props.trend > 0 ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'
+      return props.trend > 0 ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'
     })
 
     const formattedValue = computed(() => {

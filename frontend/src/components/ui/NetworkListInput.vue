@@ -50,7 +50,7 @@
 
       <!-- Error Messages -->
       <div v-for="(error, index) in errors" :key="`error-${index}`">
-        <p v-if="error" class="text-xs text-error-600 dark:text-error-400 mt-1">
+        <p v-if="error" class="text-xs text-primary-600 dark:text-primary-400 mt-1">
           {{ error }}
         </p>
       </div>

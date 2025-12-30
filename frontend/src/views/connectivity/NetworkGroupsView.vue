@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <Square3Stack3DIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -28,7 +28,7 @@
               to="/connectivity/networks"
               :class="[
                 $route.path === '/connectivity/networks'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -40,7 +40,7 @@
               to="/connectivity/network-groups"
               :class="[
                 $route.path === '/connectivity/network-groups'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -52,7 +52,7 @@
               to="/connectivity/templates"
               :class="[
                 $route.path === '/connectivity/templates'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -64,7 +64,7 @@
               to="/connectivity/groups"
               :class="[
                 $route.path === '/connectivity/groups'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -76,7 +76,7 @@
               to="/connectivity/assignments"
               :class="[
                 $route.path === '/connectivity/assignments'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -104,7 +104,7 @@
         </div>
         <button
           @click="openCreateModal"
-          class="inline-flex items-center px-4 py-2 bg-info-600 hover:bg-info-700 text-white text-sm font-medium rounded-lg transition-colors"
+          class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
         >
           <PlusIcon class="h-5 w-5 mr-2" />
           Create Network Group
@@ -113,7 +113,7 @@
 
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
       </div>
 
       <!-- Empty State -->
@@ -125,7 +125,7 @@
           <div class="mt-6">
             <button
               @click="openCreateModal"
-              class="inline-flex items-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
+              class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
             >
               <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" />
               Create Network Group
@@ -308,7 +308,7 @@
                         <input
                           v-model="newGroup.group_name"
                           type="text"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500"
+                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           placeholder="e.g., Cloud Networks"
                         />
                       </div>
@@ -320,7 +320,7 @@
                         <textarea
                           v-model="newGroup.description"
                           rows="3"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500"
+                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           placeholder="Optional description"
                         ></textarea>
                       </div>
@@ -396,7 +396,7 @@
                     @click="createGroup"
                     :disabled="!newGroup.group_name"
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {{ isEditMode ? 'Update Group' : 'Create Group' }}
                   </button>
@@ -444,8 +444,8 @@
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
                 <div>
                   <div class="sm:flex sm:items-start">
-                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                      <Square3Stack3DIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
+                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                      <Square3Stack3DIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                     </div>
                     <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                       <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
@@ -506,7 +506,7 @@
                           class="p-3 border-b border-border last:border-b-0 hover:bg-surface-hover flex items-center justify-between"
                         >
                           <div class="flex items-center space-x-3">
-                            <GlobeAltIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
+                            <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                             <div>
                               <p class="text-sm font-medium text-text">{{ network.network_name }}</p>
                               <p class="text-xs text-text-secondary">{{ network.network_cidr }}</p>
@@ -528,7 +528,7 @@
                   <button
                     @click="showManageModal = false"
                     type="button"
-                    class="inline-flex w-full justify-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 sm:ml-3 sm:w-auto"
+                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:ml-3 sm:w-auto"
                   >
                     Done
                   </button>

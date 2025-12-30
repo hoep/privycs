@@ -56,7 +56,7 @@
                     <button
                       type="button"
                       @click="applyPreset('splitTunnelExcludeLocal')"
-                      class="inline-flex items-center rounded-md bg-success-50 dark:bg-success-900/30 px-3 py-1.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20 hover:bg-success-100 dark:hover:bg-success-900/50 transition-colors"
+                      class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-3 py-1.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20 hover:bg-success-100 dark:hover:bg-success-900/50 transition-colors"
                     >
                       Split Tunnel (Exclude Local)
                     </button>
@@ -70,7 +70,7 @@
                     <button
                       type="button"
                       @click="applyPreset('serverOnly')"
-                      class="inline-flex items-center rounded-md bg-secondary-50 dark:bg-secondary-900/30 px-3 py-1.5 text-xs font-medium text-secondary-700 dark:text-secondary-300 ring-1 ring-inset ring-secondary-600/20 hover:bg-secondary-100 dark:hover:bg-secondary-900/50 transition-colors"
+                      class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-3 py-1.5 text-xs font-medium text-secondary-700 dark:text-secondary-300 ring-1 ring-inset ring-secondary-600/20 hover:bg-secondary-100 dark:hover:bg-secondary-900/50 transition-colors"
                     >
                       Server Network Only
                     </button>
@@ -175,7 +175,7 @@
                 </div>
 
                 <!-- Error Message -->
-                <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+                <div v-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                   <div class="flex">
                     <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
                     <div class="ml-3">
@@ -185,13 +185,13 @@
                 </div>
 
                 <!-- Result -->
-                <div v-if="result" class="rounded-lg bg-success-50 dark:bg-success-900/20 p-4 border border-success-200 dark:border-success-800">
+                <div v-if="result" class="rounded-lg bg-primary-50 dark:bg-primary-900/20 p-4 border border-primary-200 dark:border-primary-800">
                   <div class="flex items-start justify-between">
                     <div class="flex-1">
                       <div class="flex items-center justify-between mb-2">
                         <div class="flex items-center gap-2">
                           <CheckCircleIcon class="h-5 w-5 text-success-500" />
-                          <h4 class="text-sm font-semibold text-success-800 dark:text-success-200">
+                          <h4 class="text-sm font-semibold text-primary-800 dark:text-primary-200">
                             Calculated Allowed IPs
                           </h4>
                           <span class="inline-flex items-center rounded-full bg-success-100 dark:bg-success-800 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-200">

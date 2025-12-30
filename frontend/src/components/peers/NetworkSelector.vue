@@ -15,10 +15,10 @@
             <span
               v-for="network in selectedServerNetworks"
               :key="network.id"
-              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300 rounded-md"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 rounded-md"
             >
               <span>{{ network.network_name }}</span>
-              <span class="text-info-600 dark:text-info-400 font-mono">{{ network.network_cidr }}</span>
+              <span class="text-primary-600 dark:text-primary-400 font-mono">{{ network.network_cidr }}</span>
               <button
                 @click="removeServerNetwork(network)"
                 class="ml-1 hover:text-error-600 dark:hover:text-error-400"
@@ -65,7 +65,7 @@
                   <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
                 </div>
               </div>
-              <PlusCircleIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
+              <PlusCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
             </button>
           </div>
         </div>
@@ -88,10 +88,10 @@
             <span
               v-for="network in selectedPeerNetworks"
               :key="network.id"
-              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-secondary-100 dark:bg-secondary-900/30 text-secondary-800 dark:text-secondary-300 rounded-md"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 rounded-md"
             >
               <span>{{ network.network_name }}</span>
-              <span class="text-secondary-600 dark:text-secondary-400 font-mono">{{ network.network_cidr }}</span>
+              <span class="text-primary-600 dark:text-primary-400 font-mono">{{ network.network_cidr }}</span>
               <button
                 @click="removePeerNetwork(network)"
                 class="ml-1 hover:text-error-600 dark:hover:text-error-400"
@@ -138,7 +138,7 @@
                   <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
                 </div>
               </div>
-              <PlusCircleIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
+              <PlusCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
             </button>
           </div>
         </div>

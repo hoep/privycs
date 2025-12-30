@@ -16,7 +16,7 @@
             :class="[
               'px-3 py-1 text-sm font-medium rounded-lg transition-colors',
               selectedRange === range.value
-                ? 'bg-secondary-600 text-white'
+                ? 'bg-primary-600 text-white'
                 : 'subcard text-text hover:bg-surface-tertiary'
             ]"
           >

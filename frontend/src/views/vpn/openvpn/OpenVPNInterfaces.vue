@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -55,7 +55,7 @@
             </div>
             <p class="text-xs text-text-secondary truncate">All configured interfaces</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-primary-500 to-primary-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Active -->
@@ -67,14 +67,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Running interfaces</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Connected Clients -->
@@ -86,14 +86,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connectedClients }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Active connections</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Total Clients -->
@@ -105,14 +105,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.totalClients }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-surface-tertiary rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-text-secondary" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">All configured clients</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-text-tertiary to-text-secondary"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
@@ -518,7 +518,7 @@
                   <span v-if="iface.status === 'active'" class="w-1.5 h-1.5 rounded-full bg-success-600 dark:bg-success-400"></span>
                   {{ iface.status }}
                 </span>
-                <span class="inline-flex items-center rounded-full bg-info-100 dark:bg-info-900/30 px-2.5 py-0.5 text-xs font-medium text-info-700 dark:text-info-400">
+                <span class="inline-flex items-center rounded-full bg-primary-100 dark:bg-primary-900/30 px-2.5 py-0.5 text-xs font-medium text-info-700 dark:text-info-400">
                   <UsersIcon class="h-3 w-3 mr-1" />
                   {{ iface.connected_clients || 0 }}/{{ iface.client_count || 0 }}
                 </span>
@@ -557,7 +557,7 @@
               <button
                 @click="startInterface(iface)"
                 :disabled="iface.status === 'active'"
-                class="relative -mr-px inline-flex w-0 flex-1 items-center justify-center gap-x-2 rounded-bl-lg border border-transparent py-4 text-sm font-medium hover:bg-surface-tertiary transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-success-600 dark:text-success-400"
+                class="relative -mr-px inline-flex w-0 flex-1 items-center justify-center gap-x-2 rounded-bl-lg border border-transparent py-4 text-sm font-medium hover:bg-surface-tertiary transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-primary-600 dark:text-primary-400"
               >
                 <PlayIcon class="h-5 w-5" />
                 Start
@@ -567,7 +567,7 @@
               <button
                 @click="stopInterface(iface)"
                 :disabled="iface.status === 'inactive'"
-                class="relative inline-flex w-0 flex-1 items-center justify-center gap-x-2 border border-transparent py-4 text-sm font-medium hover:bg-surface-tertiary transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-error-600 dark:text-error-400"
+                class="relative inline-flex w-0 flex-1 items-center justify-center gap-x-2 border border-transparent py-4 text-sm font-medium hover:bg-surface-tertiary transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-primary-600 dark:text-primary-400"
               >
                 <StopIcon class="h-5 w-5" />
                 Stop
@@ -653,8 +653,8 @@
                 ]"
               >
                 <div class="flex flex-col items-start space-y-3">
-                  <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                    <svg class="h-6 w-6 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                  <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
                     </svg>
                   </div>
@@ -677,8 +677,8 @@
                 ]"
               >
                 <div class="flex flex-col items-start space-y-3">
-                  <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                    <svg class="h-6 w-6 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                  <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3" />
                     </svg>
                   </div>
@@ -743,7 +743,7 @@
                     </MenuItems>
                   </transition>
                 </Menu>
-                <p v-if="!formData.agent_id" class="mt-1 text-xs text-error-600 dark:text-error-400">Agent selection required</p>
+                <p v-if="!formData.agent_id" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Agent selection required</p>
               </div>
 
               <!-- Interface Name -->
@@ -837,8 +837,8 @@
                       </button>
                     </div>
                   </div>
-                  <p v-if="portConflict" class="mt-1 text-xs text-error-600 dark:text-error-400">Port {{ formData.listen_port }} bereits belegt</p>
-                  <p v-else-if="!isPortValid" class="mt-1 text-xs text-error-600 dark:text-error-400">Port muss zwischen 1-65535 sein</p>
+                  <p v-if="portConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port {{ formData.listen_port }} bereits belegt</p>
+                  <p v-else-if="!isPortValid" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port muss zwischen 1-65535 sein</p>
                   <p v-else class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
                 </div>
               </div>
@@ -871,10 +871,10 @@
                     'bg-surface text-text'
                   ]"
                 />
-                <p v-if="subnetConflict" class="mt-1 text-xs text-error-600 dark:text-error-400">
+                <p v-if="subnetConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">
                   Subnet {{ formData.subnet }} kollidiert mit {{ subnetConflict }}
                 </p>
-                <p v-else-if="!isCIDRValid(formData.subnet) && formData.subnet" class="mt-1 text-xs text-error-600 dark:text-error-400">
+                <p v-else-if="!isCIDRValid(formData.subnet) && formData.subnet" class="mt-1 text-xs text-primary-600 dark:text-primary-400">
                   Ungueltige CIDR Notation. Bitte Gateway-IP mit Prefix angeben (z.B. 10.8.0.254/24)
                 </p>
                 <p v-else class="mt-1 text-xs text-text-secondary">
@@ -899,7 +899,7 @@
                     'bg-surface text-text'
                   ]"
                 />
-                <p v-if="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6" class="mt-1 text-xs text-error-600 dark:text-error-400">
+                <p v-if="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6" class="mt-1 text-xs text-primary-600 dark:text-primary-400">
                   Ungültige IPv6 CIDR Notation
                 </p>
                 <p v-else class="mt-1 text-xs text-text-secondary">IPv6 CIDR Notation (z.B. fd00::/64)</p>
@@ -1070,8 +1070,8 @@
               </button>
             </div>
           </div>
-          <p v-if="portConflict" class="mt-1 text-xs text-error-600 dark:text-error-400">Port {{ formData.listen_port }} bereits belegt</p>
-          <p v-else-if="!isPortValid" class="mt-1 text-xs text-error-600 dark:text-error-400">Port muss zwischen 1-65535 sein</p>
+          <p v-if="portConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port {{ formData.listen_port }} bereits belegt</p>
+          <p v-else-if="!isPortValid" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port muss zwischen 1-65535 sein</p>
           <p v-else class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
         </div>
 
@@ -1124,8 +1124,8 @@
           >
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-warning-100 dark:bg-warning-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" aria-hidden="true" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                  <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
                   <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
@@ -1137,7 +1137,7 @@
                       <p class="text-sm text-text-secondary">
                         The interface <strong class="text-text">{{ blockedInterface.interface_name }}</strong>
                         cannot be deleted because it has
-                        <strong class="text-warning-600 dark:text-warning-400">{{ blockedClientCount }} {{ blockedClientCount === 1 ? 'client' : 'clients' }}</strong>
+                        <strong class="text-primary-600 dark:text-primary-400">{{ blockedClientCount }} {{ blockedClientCount === 1 ? 'client' : 'clients' }}</strong>
                         configured.
                       </p>
                       <p class="mt-3 text-sm text-text-secondary">
@@ -1152,7 +1152,7 @@
                       <ul class="mt-2 space-y-1">
                         <li v-for="iface in blockedInterfacesList" :key="iface.id" class="text-sm">
                           <strong class="text-text">{{ iface.interface_name }}</strong>
-                          <span class="text-warning-600 dark:text-warning-400"> ({{ iface.client_count }} {{ iface.client_count === 1 ? 'client' : 'clients' }})</span>
+                          <span class="text-primary-600 dark:text-primary-400"> ({{ iface.client_count }} {{ iface.client_count === 1 ? 'client' : 'clients' }})</span>
                         </li>
                       </ul>
                       <p class="mt-3 text-sm text-text-secondary">
@@ -1892,13 +1892,13 @@ const getRoleIconColor = (iface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
   switch (role.toLowerCase()) {
     case 'server':
-      return 'text-info-600 dark:text-info-400'
+      return 'text-primary-600 dark:text-primary-400'
     case 'routing':
-      return 'text-secondary-600 dark:text-secondary-400'
+      return 'text-primary-600 dark:text-primary-400'
     case 'overlay':
-      return 'text-success-600 dark:text-success-400'
+      return 'text-primary-600 dark:text-primary-400'
     case 'overlay_providers':
-      return 'text-warning-600 dark:text-warning-400'
+      return 'text-primary-600 dark:text-primary-400'
     default:
       return 'text-text-secondary'
   }

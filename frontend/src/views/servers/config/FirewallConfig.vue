@@ -22,16 +22,16 @@
     <div class="space-y-6">
 
       <!-- NAT Info Box -->
-      <div class="bg-secondary-50 dark:bg-secondary-900/20 border border-secondary-200 dark:border-secondary-800 rounded-lg p-4">
+      <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4">
         <div class="flex items-start space-x-3">
-          <svg class="w-5 h-5 text-secondary-600 dark:text-secondary-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+          <svg class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
             <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"/>
           </svg>
           <div class="flex-1">
             <h3 class="text-sm font-semibold text-secondary-900 dark:text-secondary-200 mb-1">
               NAT Rules for VPN Servers
             </h3>
-            <p class="text-xs text-secondary-800 dark:text-secondary-300">
+            <p class="text-xs text-primary-800 dark:text-primary-300">
               NAT rules (MASQUERADE, FORWARD) should be configured in the <strong>VPN Interface</strong> using
               <code class="bg-secondary-100 dark:bg-secondary-900/40 px-1 rounded">PostUp</code> and
               <code class="bg-secondary-100 dark:bg-secondary-900/40 px-1 rounded">PreDown</code> scripts.
@@ -44,18 +44,18 @@
       </div>
 
       <!-- Active Rules Display (Read-Only System State) -->
-      <div class="bg-success-50 dark:bg-success-900/20 border border-success-200 dark:border-success-800 rounded-lg overflow-hidden">
+      <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg overflow-hidden">
         <button
           @click="showActiveRules = !showActiveRules"
           class="w-full px-4 py-3 flex items-center justify-between hover:bg-success-100 dark:hover:bg-success-900/30 transition-colors"
         >
           <div class="flex items-start space-x-3">
-            <ShieldCheckIcon class="w-5 h-5 text-success-600 dark:text-success-400 mt-0.5 flex-shrink-0" />
+            <ShieldCheckIcon class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" />
             <div class="text-left">
               <h3 class="text-sm font-semibold text-success-900 dark:text-success-200">
                 Active iptables Rules (System State)
               </h3>
-              <p class="text-xs text-success-800 dark:text-success-300 mt-0.5">
+              <p class="text-xs text-primary-800 dark:text-primary-300 mt-0.5">
                 Currently running firewall rules - {{ activeRulesData.ipv4_rules.length }} IPv4, {{ activeRulesData.ipv6_rules.length }} IPv6 rules
                 <span v-if="activeRulesData.last_updated" class="text-success-700 dark:text-success-400">
                   • Last updated: {{ new Date(activeRulesData.last_updated).toLocaleString() }}
@@ -64,7 +64,7 @@
             </div>
           </div>
           <svg
-            :class="['w-5 h-5 text-success-600 dark:text-success-400 transition-transform', showActiveRules ? 'rotate-180' : '']"
+            :class="['w-5 h-5 text-primary-600 dark:text-primary-400 transition-transform', showActiveRules ? 'rotate-180' : '']"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -73,7 +73,7 @@
           </svg>
         </button>
 
-        <div v-if="showActiveRules" class="p-4 border-t border-success-200 dark:border-success-800 bg-surface-primary">
+        <div v-if="showActiveRules" class="p-4 border-t border-primary-200 dark:border-primary-800 bg-surface-primary">
           <!-- Active IPv4 Rules -->
           <div v-if="activeRulesData.ipv4_rules.length > 0" class="mb-6">
             <h4 class="text-sm font-semibold text-text mb-3">Active IPv4 Rules</h4>
@@ -114,14 +114,14 @@
                   <div class="flex flex-col gap-1.5">
                     <button
                       @click="adoptActiveRule(rule, 'ipv4')"
-                      class="px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 bg-success-50 dark:bg-success-900/30 hover:bg-success-100 dark:hover:bg-success-900/50 border border-success-300 dark:border-success-700 rounded transition-colors whitespace-nowrap"
+                      class="px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 bg-primary-50 dark:bg-primary-900/30 hover:bg-success-100 dark:hover:bg-success-900/50 border border-success-300 dark:border-success-700 rounded transition-colors whitespace-nowrap"
                       title="Add this rule to desired configuration"
                     >
                       Adopt to Config
                     </button>
                     <button
                       @click="removeActiveRule(rule, 'ipv4', index)"
-                      class="px-2 py-1 text-xs font-medium text-error-700 dark:text-error-300 bg-error-50 dark:bg-error-900/30 hover:bg-error-100 dark:hover:bg-error-900/50 border border-error-300 dark:border-error-700 rounded transition-colors whitespace-nowrap"
+                      class="px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 bg-error-50 dark:bg-error-900/30 hover:bg-error-100 dark:hover:bg-error-900/50 border border-error-300 dark:border-error-700 rounded transition-colors whitespace-nowrap"
                       title="Remove this rule from system"
                     >
                       Remove
@@ -172,14 +172,14 @@
                   <div class="flex flex-col gap-1.5">
                     <button
                       @click="adoptActiveRule(rule, 'ipv6')"
-                      class="px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 bg-success-50 dark:bg-success-900/30 hover:bg-success-100 dark:hover:bg-success-900/50 border border-success-300 dark:border-success-700 rounded transition-colors whitespace-nowrap"
+                      class="px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 bg-primary-50 dark:bg-primary-900/30 hover:bg-success-100 dark:hover:bg-success-900/50 border border-success-300 dark:border-success-700 rounded transition-colors whitespace-nowrap"
                       title="Add this rule to desired configuration"
                     >
                       Adopt to Config
                     </button>
                     <button
                       @click="removeActiveRule(rule, 'ipv6', index)"
-                      class="px-2 py-1 text-xs font-medium text-error-700 dark:text-error-300 bg-error-50 dark:bg-error-900/30 hover:bg-error-100 dark:hover:bg-error-900/50 border border-error-300 dark:border-error-700 rounded transition-colors whitespace-nowrap"
+                      class="px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 bg-error-50 dark:bg-error-900/30 hover:bg-error-100 dark:hover:bg-error-900/50 border border-error-300 dark:border-error-700 rounded transition-colors whitespace-nowrap"
                       title="Remove this rule from system"
                     >
                       Remove
@@ -201,14 +201,14 @@
 
       <!-- Firewall Rules -->
       <div>
-        <div class="bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-800 rounded-lg p-4 mb-4">
+        <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4 mb-4">
           <div class="flex items-start space-x-3">
-            <svg class="w-5 h-5 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+            <svg class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
               <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"/>
             </svg>
             <div>
               <h4 class="text-sm font-semibold text-info-900 dark:text-info-200 mb-1">Firewall Configuration</h4>
-              <p class="text-xs text-info-800 dark:text-info-300">
+              <p class="text-xs text-primary-800 dark:text-primary-300">
                 Configure iptables firewall rules for IPv4 and IPv6. <strong>Make sure to configure SSH access rules to prevent lockout!</strong>
               </p>
             </div>
@@ -226,7 +226,7 @@
             <button
               @click="addIPv4Rule"
               type="button"
-              class="inline-flex items-center px-3 py-1 text-xs font-medium text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
+              class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
             >
               <span class="mr-1">+</span> Add Rule
             </button>
@@ -244,7 +244,7 @@
                     <label class="block text-xs font-medium text-text-secondary mb-1">Chain</label>
                     <select
                       v-model="rule.chain"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     >
                       <option value="INPUT">INPUT</option>
                       <option value="FORWARD">FORWARD</option>
@@ -255,7 +255,7 @@
                     <label class="block text-xs font-medium text-text-secondary mb-1">Action</label>
                     <select
                       v-model="rule.action"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     >
                       <option value="ACCEPT">ACCEPT</option>
                       <option value="DROP">DROP</option>
@@ -266,7 +266,7 @@
                     <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
                     <select
                       v-model="rule.protocol"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     >
                       <option value="">All</option>
                       <option value="tcp">TCP</option>
@@ -284,7 +284,7 @@
                       v-model="rule.source"
                       type="text"
                       placeholder="0.0.0.0/0 (any)"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                   <div>
@@ -293,7 +293,7 @@
                       v-model="rule.destination"
                       type="text"
                       placeholder="0.0.0.0/0 (any)"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                 </div>
@@ -306,7 +306,7 @@
                       v-model="rule.source_port"
                       type="text"
                       placeholder="e.g. 1024:65535"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                   <div>
@@ -315,7 +315,7 @@
                       v-model="rule.destination_port"
                       type="text"
                       placeholder="e.g. 22 or 8000:9000"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                 </div>
@@ -328,7 +328,7 @@
                       v-model="rule.in_interface"
                       type="text"
                       placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                   <div>
@@ -337,7 +337,7 @@
                       v-model="rule.out_interface"
                       type="text"
                       placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                 </div>
@@ -350,13 +350,13 @@
                       v-model="rule.comment"
                       type="text"
                       placeholder="Rule description"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                   <button
                     @click="removeIPv4Rule(index)"
                     type="button"
-                    class="px-3 py-1.5 text-xs font-medium text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors border border-error-300 dark:border-error-600"
+                    class="px-3 py-1.5 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors border border-error-300 dark:border-error-600"
                   >
                     Delete
                   </button>
@@ -384,7 +384,7 @@
             <button
               @click="addIPv6Rule"
               type="button"
-              class="inline-flex items-center px-3 py-1 text-xs font-medium text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
+              class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 rounded-md transition-colors"
             >
               <span class="mr-1">+</span> Add Rule
             </button>
@@ -402,7 +402,7 @@
                     <label class="block text-xs font-medium text-text-secondary mb-1">Chain</label>
                     <select
                       v-model="rule.chain"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     >
                       <option value="INPUT">INPUT</option>
                       <option value="FORWARD">FORWARD</option>
@@ -413,7 +413,7 @@
                     <label class="block text-xs font-medium text-text-secondary mb-1">Action</label>
                     <select
                       v-model="rule.action"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     >
                       <option value="ACCEPT">ACCEPT</option>
                       <option value="DROP">DROP</option>
@@ -424,7 +424,7 @@
                     <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
                     <select
                       v-model="rule.protocol"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     >
                       <option value="">All</option>
                       <option value="tcp">TCP</option>
@@ -442,7 +442,7 @@
                       v-model="rule.source"
                       type="text"
                       placeholder="::/0 (any)"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                   <div>
@@ -451,7 +451,7 @@
                       v-model="rule.destination"
                       type="text"
                       placeholder="::/0 (any)"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                 </div>
@@ -464,7 +464,7 @@
                       v-model="rule.source_port"
                       type="text"
                       placeholder="e.g. 1024:65535"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                   <div>
@@ -473,7 +473,7 @@
                       v-model="rule.destination_port"
                       type="text"
                       placeholder="e.g. 22 or 8000:9000"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                 </div>
@@ -486,7 +486,7 @@
                       v-model="rule.in_interface"
                       type="text"
                       placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                   <div>
@@ -495,7 +495,7 @@
                       v-model="rule.out_interface"
                       type="text"
                       placeholder="e.g. eth0, wg0"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                 </div>
@@ -508,13 +508,13 @@
                       v-model="rule.comment"
                       type="text"
                       placeholder="Rule description"
-                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-info-500 focus:outline-none focus:ring-1 focus:ring-info-500"
+                      class="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </div>
                   <button
                     @click="removeIPv6Rule(index)"
                     type="button"
-                    class="px-3 py-1.5 text-xs font-medium text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors border border-error-300 dark:border-error-600"
+                    class="px-3 py-1.5 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-md transition-colors border border-error-300 dark:border-error-600"
                   >
                     Delete
                   </button>
@@ -539,7 +539,7 @@
         <button
           @click="validateConfiguration"
           type="button"
-          class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 transition-colors"
+          class="inline-flex items-center px-4 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
         >
           <CheckCircleIcon class="h-5 w-5 mr-2" />
           Validate
@@ -548,7 +548,7 @@
           @click="saveConfiguration"
           type="button"
           :disabled="isSaving"
-          class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <ArrowUpTrayIcon class="h-5 w-5 mr-2" />
           {{ isSaving ? 'Saving...' : 'Save Configuration' }}

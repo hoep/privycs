@@ -131,9 +131,9 @@
           </div>
 
           <!-- Role + Mode Combination Info -->
-          <div v-if="formData.interface_role && formData.interface_mode" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+          <div v-if="formData.interface_role && formData.interface_mode" class="rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 p-4">
             <div class="flex items-start space-x-3">
-              <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mt-0.5" />
+              <InformationCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 mt-0.5" />
               <div class="flex-1">
                 <h4 class="text-sm font-medium text-info-900 dark:text-info-300">Configuration: {{ getRoleModeLabel }}</h4>
                 <p class="text-sm text-info-700 dark:text-info-400 mt-1">{{ getRoleModeDescription }}</p>
@@ -182,7 +182,7 @@
               </p>
             </div>
 
-            <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-warning-600 dark:text-warning-400 flex items-center gap-2">
+            <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-primary-600 dark:text-primary-400 flex items-center gap-2">
               <XCircleIcon class="h-4 w-4" />
               No overlay provider interfaces found. Create a WireGuard or OpenVPN interface with overlay_providers role first.
             </div>
@@ -234,7 +234,7 @@
                   </MenuItems>
                 </transition>
               </Menu>
-              <p v-if="!formData.agent_id" class="mt-1 text-xs text-error-600 dark:text-error-400">Agent selection required</p>
+              <p v-if="!formData.agent_id" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Agent selection required</p>
             </div>
 
             <!-- Interface Name -->
@@ -293,10 +293,10 @@
                 ]"
               />
               <p v-if="serverNetworkError" class="mt-1 text-xs text-error-500">{{ serverNetworkError }}</p>
-              <div v-else-if="networkInfo" class="mt-2 p-3 bg-info-50 dark:bg-info-900/20 rounded-lg border border-info-200 dark:border-info-800">
+              <div v-else-if="networkInfo" class="mt-2 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800">
                 <div class="flex items-start space-x-2">
-                  <InformationCircleIcon class="h-4 w-4 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" />
-                  <div class="text-xs text-info-700 dark:text-info-300 space-y-1">
+                  <InformationCircleIcon class="h-4 w-4 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" />
+                  <div class="text-xs text-primary-700 dark:text-primary-300 space-y-1">
                     <p><span class="font-medium">Interface IP:</span> <code class="bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.interfaceIP }}</code></p>
                     <p><span class="font-medium">Network:</span> <code class="bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.network }}</code></p>
                     <p><span class="font-medium">Client IP Range:</span> <code class="bg-info-100 dark:bg-info-800 px-1 rounded">{{ networkInfo.clientRange }}</code></p>
@@ -326,9 +326,9 @@
                 ]"
               />
               <p v-if="serverNetworkIPv6Error" class="mt-1 text-xs text-error-500">{{ serverNetworkIPv6Error }}</p>
-              <div v-else-if="networkInfoIPv6" class="mt-2 p-3 bg-secondary-50 dark:bg-secondary-900/20 rounded-lg border border-secondary-200 dark:border-secondary-800">
+              <div v-else-if="networkInfoIPv6" class="mt-2 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800">
                 <div class="flex items-start space-x-2">
-                  <InformationCircleIcon class="h-4 w-4 text-secondary-600 dark:text-secondary-400 mt-0.5 flex-shrink-0" />
+                  <InformationCircleIcon class="h-4 w-4 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" />
                   <div class="text-xs text-secondary-700 dark:text-secondary-300 space-y-1">
                     <p><span class="font-medium">Interface IPv6:</span> <code class="bg-secondary-100 dark:bg-secondary-800 px-1 rounded">{{ networkInfoIPv6.interfaceIP }}</code></p>
                     <p><span class="font-medium">Network:</span> <code class="bg-secondary-100 dark:bg-secondary-800 px-1 rounded">{{ networkInfoIPv6.network }}</code></p>
@@ -761,24 +761,24 @@ const roles = [
     name: 'Site-to-Site',
     description: 'Connect remote networks and offices with transparent routing',
     icon: ShareIcon,
-    iconBg: 'bg-info-100 dark:bg-info-900/30',
-    iconColor: 'text-info-600 dark:text-info-400'
+    iconBg: 'bg-primary-100 dark:bg-primary-900/30',
+    iconColor: 'text-primary-600 dark:text-primary-400'
   },
   {
     id: 'overlay_providers',
     name: 'Overlay Providers',
     description: 'Interface for external VPN provider connections (Mullvad, NordVPN, etc.). Outgoing connections only.',
     icon: CloudIcon,
-    iconBg: 'bg-secondary-100 dark:bg-secondary-900/30',
-    iconColor: 'text-secondary-600 dark:text-secondary-400'
+    iconBg: 'bg-primary-100 dark:bg-primary-900/30',
+    iconColor: 'text-primary-600 dark:text-primary-400'
   },
   {
     id: 'overlay_clients',
     name: 'Overlay Clients',
     description: 'Server for clients that route through external VPN providers. Link to provider interface.',
     icon: CloudIcon,
-    iconBg: 'bg-warning-100 dark:bg-warning-900/30',
-    iconColor: 'text-warning-600 dark:text-warning-400'
+    iconBg: 'bg-primary-100 dark:bg-primary-900/30',
+    iconColor: 'text-primary-600 dark:text-primary-400'
   }
 ]
 

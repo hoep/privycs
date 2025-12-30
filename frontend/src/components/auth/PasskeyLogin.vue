@@ -17,7 +17,7 @@
     </button>
 
     <!-- Browser not supported warning -->
-    <div v-if="!browserCompatibility.isSupported" class="mt-3 p-3 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-md">
+    <div v-if="!browserCompatibility.isSupported" class="mt-3 p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md">
       <div class="flex">
         <div class="flex-shrink-0">
           <svg class="h-5 w-5 text-warning-400" fill="currentColor" viewBox="0 0 20 20">
@@ -25,7 +25,7 @@
           </svg>
         </div>
         <div class="ml-3">
-          <h3 class="text-sm font-medium text-warning-800 dark:text-warning-200">Passkeys Not Available</h3>
+          <h3 class="text-sm font-medium text-primary-800 dark:text-primary-200">Passkeys Not Available</h3>
           <div class="mt-1 text-sm text-warning-700 dark:text-warning-300">
             <p>{{ browserCompatibility.browserInfo }} on {{ browserCompatibility.platform }} doesn't support passkeys.</p>
             <div class="mt-2">

@@ -113,7 +113,7 @@
 
       <!-- Error Message -->
       <div v-if="error" class="mb-4">
-        <div class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+        <div class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
           <div class="flex">
             <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
             <div class="ml-3">

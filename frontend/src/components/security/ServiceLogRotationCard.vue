@@ -33,7 +33,7 @@
             v-model="config.enabled"
             :class="[
               config.enabled ? 'bg-success-600' : 'bg-surface-tertiary',
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
+              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
             ]"
           >
             <span
@@ -57,7 +57,7 @@
             Rotation Frequency
           </label>
           <Menu as="div" class="relative">
-            <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border hover:ring-info-500 focus:outline-none focus:ring-2 focus:ring-info-500 transition-all">
+            <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border hover:ring-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all">
               <span class="flex items-center">
                 <CalendarDaysIcon class="h-5 w-5 flex-shrink-0 text-text-secondary mr-2" />
                 <span class="block truncate capitalize">{{ config.frequency }}</span>
@@ -81,13 +81,13 @@
                       @click="config.frequency = freq.value"
                       :class="[
                         active ? 'bg-surface-secondary text-text' : 'text-text',
-                        config.frequency === freq.value ? 'bg-info-50 dark:bg-info-900/20' : '',
+                        config.frequency === freq.value ? 'bg-primary-50 dark:bg-primary-900/20' : '',
                         'flex items-center w-full px-4 py-2 text-sm'
                       ]"
                     >
                       <component :is="freq.icon" class="h-5 w-5 mr-3 text-text-secondary" />
                       {{ freq.label }}
-                      <CheckIcon v-if="config.frequency === freq.value" class="ml-auto h-5 w-5 text-info-600" />
+                      <CheckIcon v-if="config.frequency === freq.value" class="ml-auto h-5 w-5 text-primary-600" />
                     </button>
                   </MenuItem>
                 </div>
@@ -128,7 +128,7 @@
           <input
             v-model="config.compress"
             type="checkbox"
-            class="w-4 h-4 text-info-600 border-border rounded focus:ring-info-500"
+            class="w-4 h-4 text-info-600 border-border rounded focus:ring-primary-500"
           />
           <span class="text-sm text-text">Compress</span>
         </label>
@@ -136,7 +136,7 @@
           <input
             v-model="config.delay_compress"
             type="checkbox"
-            class="w-4 h-4 text-info-600 border-border rounded focus:ring-info-500"
+            class="w-4 h-4 text-info-600 border-border rounded focus:ring-primary-500"
           />
           <span class="text-sm text-text">Delay Compress</span>
         </label>
@@ -144,7 +144,7 @@
           <input
             v-model="config.missingok"
             type="checkbox"
-            class="w-4 h-4 text-info-600 border-border rounded focus:ring-info-500"
+            class="w-4 h-4 text-info-600 border-border rounded focus:ring-primary-500"
           />
           <span class="text-sm text-text">Missing OK</span>
         </label>
@@ -152,7 +152,7 @@
           <input
             v-model="config.notifempty"
             type="checkbox"
-            class="w-4 h-4 text-info-600 border-border rounded focus:ring-info-500"
+            class="w-4 h-4 text-info-600 border-border rounded focus:ring-primary-500"
           />
           <span class="text-sm text-text">Not If Empty</span>
         </label>
@@ -168,7 +168,7 @@
             v-model="config.create_mode"
             type="text"
             placeholder="0640"
-            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-info-500"
+            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           />
         </div>
         <div>
@@ -179,7 +179,7 @@
             v-model="config.create_owner"
             type="text"
             placeholder="root"
-            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-info-500"
+            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           />
         </div>
         <div>
@@ -190,7 +190,7 @@
             v-model="config.create_group"
             type="text"
             placeholder="adm"
-            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-info-500"
+            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           />
         </div>
       </div>
@@ -209,7 +209,7 @@
             <input
               v-model="config.log_paths[index]"
               type="text"
-              class="flex-1 px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-info-500 font-mono text-sm"
+              class="flex-1 px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-primary-500 font-mono text-sm"
             />
             <button
               @click="removePath(index)"
@@ -237,7 +237,7 @@
           v-model="config.postrotate_command"
           type="text"
           placeholder="systemctl reload service 2>/dev/null || true"
-          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-info-500 font-mono text-sm"
+          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-primary-500 font-mono text-sm"
         />
         <p class="mt-1 text-xs text-text-tertiary">
           Command to run after log rotation (e.g., reload service to release file handles)
@@ -282,11 +282,11 @@ const props = defineProps({
   },
   iconClass: {
     type: String,
-    default: 'text-info-600 dark:text-info-400'
+    default: 'text-primary-600 dark:text-primary-400'
   },
   iconBgClass: {
     type: String,
-    default: 'bg-info-50 dark:bg-info-900/30'
+    default: 'bg-primary-50 dark:bg-primary-900/30'
   }
 })
 

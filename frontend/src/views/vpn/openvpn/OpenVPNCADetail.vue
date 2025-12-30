@@ -12,7 +12,7 @@
               <ArrowLeftIcon class="h-5 w-5 text-text-secondary" />
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <LockClosedIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -52,13 +52,13 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.totalIssued }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <DocumentTextIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <DocumentTextIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -66,16 +66,16 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
-                <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.active }}</p>
+                <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.active }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -83,16 +83,16 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Revoked</p>
-                <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
+                <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                  <XCircleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -109,7 +109,7 @@
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-text-tertiary to-text-secondary"></div>
+          <div class="h-1 bg-text-tertiary"></div>
         </div>
       </div>
 
@@ -124,7 +124,7 @@
                   @click="activeTab = 'overview'"
                   :class="[
                     activeTab === 'overview'
-                      ? 'border-secondary-500 text-secondary-600 dark:text-secondary-400'
+                      ? 'border-secondary-500 text-primary-600 dark:text-primary-400'
                       : 'border-transparent text-text-secondary hover:text-text hover:border-border',
                     'w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm'
                   ]"
@@ -135,7 +135,7 @@
                   @click="activeTab = 'certificates'"
                   :class="[
                     activeTab === 'certificates'
-                      ? 'border-secondary-500 text-secondary-600 dark:text-secondary-400'
+                      ? 'border-secondary-500 text-primary-600 dark:text-primary-400'
                       : 'border-transparent text-text-secondary hover:text-text hover:border-border',
                     'w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm'
                   ]"
@@ -146,7 +146,7 @@
                   @click="activeTab = 'security'"
                   :class="[
                     activeTab === 'security'
-                      ? 'border-secondary-500 text-secondary-600 dark:text-secondary-400'
+                      ? 'border-secondary-500 text-primary-600 dark:text-primary-400'
                       : 'border-transparent text-text-secondary hover:text-text hover:border-border',
                     'w-1/3 py-4 px-1 text-center border-b-2 font-medium text-sm'
                   ]"
@@ -234,10 +234,10 @@
                         <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">{{ formatDate(cert.issued_at) }}</td>
                         <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">{{ formatDate(cert.expires_at) }}</td>
                         <td class="whitespace-nowrap px-3 py-4 text-sm">
-                          <span v-if="cert.revoked" class="inline-flex items-center rounded-md bg-error-50 dark:bg-error-900/30 px-2 py-1 text-xs font-medium text-error-700 dark:text-error-300 ring-1 ring-inset ring-error-600/20">
+                          <span v-if="cert.revoked" class="inline-flex items-center rounded-md bg-error-50 dark:bg-error-900/30 px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-error-600/20">
                             Revoked
                           </span>
-                          <span v-else class="inline-flex items-center rounded-md bg-success-50 dark:bg-success-900/30 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
+                          <span v-else class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
                             Valid
                           </span>
                         </td>
@@ -391,7 +391,7 @@
                   ]">
                     <ExclamationTriangleIcon :class="[
                       'h-6 w-6',
-                      dialogConfig.variant === 'danger' ? 'text-error-600 dark:text-error-400' : 'text-warning-600 dark:text-warning-400'
+                      dialogConfig.variant === 'danger' ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'
                     ]" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
@@ -460,8 +460,8 @@
                     'mx-auto flex h-12 w-12 items-center justify-center rounded-full',
                     alertConfig.variant === 'success' ? 'bg-success-100 dark:bg-success-900/20' : 'bg-error-100 dark:bg-error-900/20'
                   ]">
-                    <CheckCircleIcon v-if="alertConfig.variant === 'success'" class="h-6 w-6 text-success-600 dark:text-success-400" />
-                    <XCircleIcon v-else class="h-6 w-6 text-error-600 dark:text-error-400" />
+                    <CheckCircleIcon v-if="alertConfig.variant === 'success'" class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                    <XCircleIcon v-else class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">

@@ -10,7 +10,7 @@
       <button
         @click="recordSnapshot"
         :disabled="recording"
-        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <ArrowPathIcon v-if="recording" class="animate-spin -ml-1 mr-2 h-4 w-4" />
         <CameraIcon v-else class="-ml-1 mr-2 h-5 w-5" />
@@ -20,11 +20,11 @@
 
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-info-600"></div>
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
     </div>
 
     <!-- Error State -->
-    <div v-else-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+    <div v-else-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
       <div class="flex">
         <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
         <div class="ml-3">
@@ -75,11 +75,11 @@
       </div>
 
       <!-- Trend Analysis -->
-      <div v-if="trend" class="bg-info-50 dark:bg-info-900/20 rounded-lg p-4">
+      <div v-if="trend" class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4">
         <div class="flex">
           <ChartBarIcon class="h-5 w-5 text-info-400" />
           <div class="ml-3 flex-1">
-            <h4 class="text-sm font-medium text-info-800 dark:text-info-300">Growth Trend Analysis</h4>
+            <h4 class="text-sm font-medium text-primary-800 dark:text-primary-300">Growth Trend Analysis</h4>
             <div class="mt-2 text-sm text-info-700 dark:text-info-400 space-y-1">
               <p>Growth Rate: <span class="font-semibold">{{ trend.growth_rate_mb_per_day.toFixed(2) }} MB/day</span></p>
               <p>7-Day Projection: <span class="font-semibold">{{ formatSize(trend.projected_size_7days_mb) }}</span></p>
@@ -99,11 +99,11 @@
       </div>
 
       <!-- Single Snapshot Message -->
-      <div v-else-if="snapshots.length === 1" class="mt-6 bg-info-50 dark:bg-info-900/20 rounded-lg p-4">
+      <div v-else-if="snapshots.length === 1" class="mt-6 bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4">
         <div class="flex">
           <ChartBarIcon class="h-5 w-5 text-info-400" />
           <div class="ml-3">
-            <h4 class="text-sm font-medium text-info-800 dark:text-info-300">First Snapshot Recorded</h4>
+            <h4 class="text-sm font-medium text-primary-800 dark:text-primary-300">First Snapshot Recorded</h4>
             <p class="mt-1 text-sm text-info-700 dark:text-info-400">
               Record another snapshot tomorrow to see storage trends and growth projections.
               The system tracks one snapshot per day.
@@ -127,7 +127,7 @@
         <button
           @click="recordSnapshot"
           type="button"
-          class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+          class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
         >
           <CameraIcon class="-ml-1 mr-2 h-5 w-5" />
           Record First Snapshot

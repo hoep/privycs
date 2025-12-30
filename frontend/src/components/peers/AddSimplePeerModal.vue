@@ -182,10 +182,10 @@
                     </div>
 
                     <!-- Private Key (shown only when generated) -->
-                    <div v-if="generatedPrivateKey" class="rounded-md bg-warning-50 dark:bg-warning-900/20 p-3 border border-warning-200 dark:border-warning-800">
+                    <div v-if="generatedPrivateKey" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-3 border border-primary-200 dark:border-primary-800">
                       <div class="flex items-start justify-between">
                         <div class="flex-1">
-                          <label class="block text-sm font-medium text-warning-800 dark:text-warning-200">
+                          <label class="block text-sm font-medium text-primary-800 dark:text-primary-200">
                             Private Key (Client-Side Only)
                           </label>
                           <div class="mt-1">
@@ -328,7 +328,7 @@
                   />
 
                   <!-- Error Message -->
-                  <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+                  <div v-if="formError" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                     <div class="flex">
                       <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
                       <div class="ml-3">

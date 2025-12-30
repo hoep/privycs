@@ -434,11 +434,11 @@ const certificateStatusClass = computed(() => {
 const certificateStatusDot = computed(() => {
   switch (certificateStatus.value) {
     case 'Valid':
-      return 'bg-success-500'
+      return 'bg-primary-500'
     case 'Expiring':
-      return 'bg-warning-500'
+      return 'bg-primary-500'
     case 'Expired':
-      return 'bg-error-500'
+      return 'bg-primary-500'
     default:
       return 'bg-text-tertiary'
   }

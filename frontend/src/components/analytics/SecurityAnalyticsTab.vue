@@ -42,7 +42,7 @@
             @click="timeRange = option.value; loadMetrics()"
             :class="[
               timeRange === option.value
-                ? 'bg-error-600 text-white font-semibold'
+                ? 'bg-primary-600 text-white font-semibold'
                 : 'text-text hover:bg-surface-tertiary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all'
             ]"
@@ -68,14 +68,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                <ExclamationTriangleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Security alerts detected</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Events Processed -->
@@ -89,14 +89,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                <DocumentTextIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <DocumentTextIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Total events analyzed</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Success Rate -->
@@ -110,14 +110,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Processing efficiency</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Active Threats -->
@@ -131,14 +131,14 @@
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <ShieldExclamationIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ShieldExclamationIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Currently tracked</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
     </div>
 

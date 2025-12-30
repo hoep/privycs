@@ -152,7 +152,7 @@
                 </div>
 
                 <!-- Error Message -->
-                <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+                <div v-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
                       <ExclamationCircleIcon class="h-5 w-5 text-error-400" />

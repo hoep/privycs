@@ -45,14 +45,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ connections.length }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <ShieldCheckIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <ShieldCheckIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Real-time connections</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Avg Latency -->
@@ -64,14 +64,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ avgLatency.toFixed(1) }}ms</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <BoltIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <BoltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Average connection speed</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Exit Points -->
@@ -83,14 +83,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ uniqueExitPoints }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Unique exit servers</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Geo Routing -->
@@ -102,14 +102,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ geoRoutingPercent }}%</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                  <MapPinIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <MapPinIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Using geo-based routing</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
@@ -160,7 +160,7 @@
         <!-- Loading State -->
         <div v-if="loading" class="flex items-center justify-center h-96 card">
           <div class="text-center">
-            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 dark:border-info-400 mx-auto mb-4"></div>
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-info-400 mx-auto mb-4"></div>
             <p class="text-sm text-text-secondary">Loading shields...</p>
           </div>
         </div>
@@ -173,7 +173,7 @@
             <p class="text-xs text-text-secondary mb-4">{{ error }}</p>
             <button
               @click="loadShields"
-              class="px-4 py-2 bg-info-600 text-white rounded-lg hover:bg-info-700 transition-colors"
+              class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
             >
               Retry
             </button>
@@ -297,7 +297,7 @@
                           </button>
                           <button
                             @click="handleChangeExit(conn)"
-                            class="p-1 text-info-600 dark:text-info-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
+                            class="p-1 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
                             title="Change Exit Point"
                           >
                             <ArrowPathIcon class="h-4 w-4" />
@@ -435,7 +435,7 @@
                         </button>
                         <button
                           @click="handleChangeExit(conn)"
-                          class="p-1 text-info-600 dark:text-info-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
+                          class="p-1 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
                           title="Change Exit Point"
                         >
                           <ArrowPathIcon class="h-4 w-4" />
@@ -734,21 +734,21 @@ function formatRoutingPolicy(policy) {
 
 function getRoutingBadge(policy) {
   const badges = {
-    manual: 'bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400 ring-info-600/20',
-    geo: 'bg-secondary-100 dark:bg-secondary-900/30 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
-    geo_nearest: 'bg-secondary-100 dark:bg-secondary-900/30 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',  // Same as geo
-    lowest_latency: 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400 ring-success-600/20',
-    round_robin: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20'
+    manual: 'bg-primary-100 dark:bg-primary-900/30 text-info-700 dark:text-info-400 ring-info-600/20',
+    geo: 'bg-primary-100 dark:bg-primary-900/30 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
+    geo_nearest: 'bg-primary-100 dark:bg-primary-900/30 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',  // Same as geo
+    lowest_latency: 'bg-primary-100 dark:bg-primary-900/30 text-success-700 dark:text-success-400 ring-success-600/20',
+    round_robin: 'bg-primary-100 dark:bg-primary-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20'
   }
   return badges[policy] || 'bg-surface-secondary text-text-secondary ring-border'
 }
 
 function getLatencyBadge(quality) {
   const badges = {
-    excellent: 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400 ring-success-600/20',
-    good: 'bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400 ring-info-600/20',
-    acceptable: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20',
-    poor: 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-400 ring-error-600/20'
+    excellent: 'bg-primary-100 dark:bg-primary-900/30 text-success-700 dark:text-success-400 ring-success-600/20',
+    good: 'bg-primary-100 dark:bg-primary-900/30 text-info-700 dark:text-info-400 ring-info-600/20',
+    acceptable: 'bg-primary-100 dark:bg-primary-900/30 text-warning-700 dark:text-warning-400 ring-warning-600/20',
+    poor: 'bg-primary-100 dark:bg-primary-900/30 text-error-700 dark:text-error-400 ring-error-600/20'
   }
   return badges[quality] || 'bg-surface-secondary text-text-secondary ring-border'
 }
@@ -765,7 +765,7 @@ function getProtocolBadge(protocol) {
   // Distinct styling for each VPN protocol
   const badges = {
     wireguard: 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 ring-1 ring-inset ring-primary-600/20',
-    openvpn: 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-1 ring-inset ring-warning-600/20'
+    openvpn: 'bg-primary-100 dark:bg-primary-900/30 text-warning-700 dark:text-warning-400 ring-1 ring-inset ring-warning-600/20'
   }
   return badges[protocol] || 'bg-surface-secondary text-text-secondary ring-1 ring-inset ring-border'
 }

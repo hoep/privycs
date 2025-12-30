@@ -37,8 +37,8 @@
               </div>
 
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-secondary-100 dark:bg-secondary-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <ArrowUpTrayIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                  <ArrowUpTrayIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                   <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
@@ -85,13 +85,13 @@
                 </div>
 
                 <!-- Selected File Info -->
-                <div v-if="selectedFile" class="mt-4 rounded-md bg-success-50 dark:bg-success-900/20 p-4">
+                <div v-if="selectedFile" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
                       <CheckCircleIcon class="h-5 w-5 text-success-400" />
                     </div>
                     <div class="ml-3 flex-1">
-                      <p class="text-sm font-medium text-success-800 dark:text-success-300">
+                      <p class="text-sm font-medium text-primary-800 dark:text-primary-300">
                         {{ selectedFile.name }}
                       </p>
                       <p class="mt-1 text-sm text-success-700 dark:text-success-400">
@@ -101,7 +101,7 @@
                     <button
                       type="button"
                       @click="clearFile"
-                      class="ml-3 inline-flex rounded-md bg-success-50 dark:bg-success-900/20 p-1.5 text-success-500 hover:bg-success-100 dark:hover:bg-success-900/30"
+                      class="ml-3 inline-flex rounded-md bg-primary-50 dark:bg-primary-900/20 p-1.5 text-success-500 hover:bg-success-100 dark:hover:bg-success-900/30"
                     >
                       <XMarkIcon class="h-5 w-5" />
                     </button>
@@ -109,13 +109,13 @@
                 </div>
 
                 <!-- Error Display -->
-                <div v-if="error" class="mt-4 rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+                <div v-if="error" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
                       <ExclamationCircleIcon class="h-5 w-5 text-error-400" />
                     </div>
                     <div class="ml-3">
-                      <p class="text-sm text-error-800 dark:text-error-300">{{ error }}</p>
+                      <p class="text-sm text-primary-800 dark:text-primary-300">{{ error }}</p>
                     </div>
                   </div>
                 </div>

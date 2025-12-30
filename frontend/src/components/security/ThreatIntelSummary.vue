@@ -3,8 +3,8 @@
     :class="[
       'rounded-xl border p-6 transition-all',
       isConfigured
-        ? 'bg-gradient-to-r from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 border-primary-200 dark:border-primary-800/50'
-        : 'bg-gradient-to-r from-surface-secondary to-surface-tertiary border-border'
+        ? 'bg-primary-50 dark:bg-primary-900/20 border-primary-200 dark:border-primary-800/50'
+        : 'bg-surface-secondary border-border'
     ]"
   >
     <div class="flex items-center justify-between">
@@ -89,7 +89,7 @@
         <div class="flex items-center space-x-2">
           <div class="w-2 h-2 rounded-full" :class="serviceEnabled('abuseipdb') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
           <span class="text-xs font-medium text-text">AbuseIPDB</span>
-          <span v-if="serviceEnabled('abuseipdb')" class="text-xs text-success-600 dark:text-success-400">Active</span>
+          <span v-if="serviceEnabled('abuseipdb')" class="text-xs text-primary-600 dark:text-primary-400">Active</span>
           <span v-else class="text-xs text-text-secondary">Disabled</span>
         </div>
 
@@ -97,7 +97,7 @@
         <div class="flex items-center space-x-2">
           <div class="w-2 h-2 rounded-full" :class="serviceEnabled('greynoise') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
           <span class="text-xs font-medium text-text">GreyNoise</span>
-          <span v-if="serviceEnabled('greynoise')" class="text-xs text-success-600 dark:text-success-400">Active</span>
+          <span v-if="serviceEnabled('greynoise')" class="text-xs text-primary-600 dark:text-primary-400">Active</span>
           <span v-else class="text-xs text-text-secondary">Disabled</span>
         </div>
 
@@ -105,13 +105,13 @@
         <div class="flex items-center space-x-2">
           <div class="w-2 h-2 rounded-full" :class="serviceEnabled('otx') ? 'bg-success-500' : 'bg-text-tertiary'"></div>
           <span class="text-xs font-medium text-text">OTX AlienVault</span>
-          <span v-if="serviceEnabled('otx')" class="text-xs text-success-600 dark:text-success-400">Active</span>
+          <span v-if="serviceEnabled('otx')" class="text-xs text-primary-600 dark:text-primary-400">Active</span>
           <span v-else class="text-xs text-text-secondary">Disabled</span>
         </div>
       </div>
 
       <!-- Rate Limit Info -->
-      <div v-if="hasRateLimitWarning" class="mt-3 flex items-center text-xs text-warning-600 dark:text-warning-400">
+      <div v-if="hasRateLimitWarning" class="mt-3 flex items-center text-xs text-primary-600 dark:text-primary-400">
         <ExclamationTriangleIcon class="h-4 w-4 mr-1" />
         <span>Some services have low remaining requests. Consider enabling caching.</span>
       </div>

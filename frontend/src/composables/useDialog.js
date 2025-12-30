@@ -40,9 +40,9 @@ export function useDialog() {
 
   const showAlert = ({ title, message, type = 'info' }) => {
     return new Promise((resolve) => {
-      let buttonClass = 'bg-primary-600 hover:bg-primary-500 text-white'
-      if (type === 'error') buttonClass = 'bg-error-600 hover:bg-error-500 text-white'
-      if (type === 'success') buttonClass = 'bg-success-600 hover:bg-success-500 text-white'
+      let buttonClass = 'bg-primary-600 hover:bg-primary-700 text-white'
+      if (type === 'error') buttonClass = 'bg-error-600 hover:bg-error-700 text-white'
+      if (type === 'success') buttonClass = 'bg-primary-600 hover:bg-primary-700 text-white'
 
       dialog.value = {
         show: true,

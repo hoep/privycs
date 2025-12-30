@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <UsersIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -113,7 +113,7 @@
             ]"
           >
             VPN Exit Points
-            <span class="ml-2 rounded-full bg-info-100 dark:bg-info-900/30 px-2 py-0.5 text-xs font-medium text-info-600 dark:text-info-400">{{ exitPointPeersCount }}</span>
+            <span class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ exitPointPeersCount }}</span>
           </button>
           <button
             @click="activeTab = 'geo'"
@@ -161,14 +161,14 @@
                 </p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'Matching filter criteria' : 'All configured peers' }}</p>
           </div>
-          <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-info-500 to-info-600']"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Connected Peers -->
@@ -180,14 +180,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'In filtered results' : 'Active connections' }}</p>
           </div>
-          <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-success-500 to-success-600']"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Disconnected Peers -->
@@ -199,14 +199,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.disconnected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                  <XCircleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">{{ stats.isFiltered ? 'In filtered results' : 'Offline peers' }}</p>
           </div>
-          <div :class="['h-1 bg-gradient-to-r', stats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-error-500 to-error-600']"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Active Interfaces -->
@@ -218,14 +218,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.activeInterfaces }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Running interfaces</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
@@ -356,7 +356,7 @@
       <div v-else-if="error" class="mt-8 pb-12">
         <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
-            <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
+            <p class="text-sm text-primary-600 dark:text-primary-400">{{ error }}</p>
             <button
               @click="loadPeers"
               class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
@@ -503,7 +503,7 @@
                       <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                         {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                       </span>
-                      <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
+                      <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
                         ORPHANED
                       </span>
                     </div>
@@ -589,7 +589,7 @@
                   <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                     {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                   </span>
-                  <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
+                  <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
                     ORPHANED
                   </span>
                 </dd>
@@ -642,7 +642,7 @@
                   <button
                     type="button"
                     @click="deletePeer(peer)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
                     title="Delete Peer"
                   >
                     <TrashIcon class="h-5 w-5" aria-hidden="true" />
@@ -704,14 +704,14 @@
                   </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                    <GlobeAltIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'Matching filter criteria' : 'VPN exit point peers' }}</p>
             </div>
-            <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-info-500 to-info-600']"></div>
+            <div class="h-1 bg-primary-500"></div>
           </div>
 
           <!-- Connected Exit Points -->
@@ -721,18 +721,18 @@
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected / Healthy</p>
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
-                    {{ exitPointStats.connected }}<span class="text-2xl text-text-tertiary mx-1">/</span><span class="text-3xl text-success-600 dark:text-success-400">{{ exitPointStats.healthy }}</span>
+                    {{ exitPointStats.connected }}<span class="text-2xl text-text-tertiary mx-1">/</span><span class="text-3xl text-primary-600 dark:text-primary-400">{{ exitPointStats.healthy }}</span>
                   </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Active and healthy exit points' }}</p>
             </div>
-            <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-success-500 to-success-600']"></div>
+            <div class="h-1 bg-primary-500"></div>
           </div>
 
           <!-- Countries -->
@@ -744,14 +744,14 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                    <MapIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <MapIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">{{ exitPointStats.isFiltered ? 'In filtered results' : 'Geographic coverage' }}</p>
             </div>
-            <div :class="['h-1 bg-gradient-to-r', exitPointStats.isFiltered ? 'from-warning-500 to-warning-600' : 'from-secondary-500 to-secondary-600']"></div>
+            <div class="h-1 bg-primary-500"></div>
           </div>
         </div>
 
@@ -1198,7 +1198,7 @@
                     <button
                       type="button"
                       @click="deletePeer(peer)"
-                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
                       title="Delete Peer"
                     >
                       <TrashIcon class="h-5 w-5" aria-hidden="true" />
@@ -1339,8 +1339,8 @@
             <!-- Client Reroutes Card -->
             <button
               @click="filterByEventType('client_reroute')"
-              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-info-600 cursor-pointer group"
-              :class="{ 'ring-2 ring-info-500 border-info-500': historyFilters.eventType === 'client_reroute' }"
+              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-primary-600 cursor-pointer group"
+              :class="{ 'ring-2 ring-primary-500 border-primary-500': historyFilters.eventType === 'client_reroute' }"
               title="Clients rerouted to different exit (when old exit became unhealthy)"
             >
               <div class="flex items-center">
@@ -1383,7 +1383,7 @@
 
           <!-- Error State -->
           <div v-else-if="historyError" class="card p-12 text-center">
-            <p class="text-sm text-error-600 dark:text-error-400">{{ historyError }}</p>
+            <p class="text-sm text-primary-600 dark:text-primary-400">{{ historyError }}</p>
             <button
               @click="loadEndpointHistory()"
               class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500"
@@ -1589,7 +1589,7 @@
         <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible;">
           <div>
             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-info-500/10">
-              <UsersIcon class="h-6 w-6 text-info-600" aria-hidden="true" />
+              <UsersIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
             </div>
             <div class="mt-3 text-center sm:mt-5">
               <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
@@ -1783,10 +1783,10 @@
               </div>
 
               <!-- VPN Provider Config Import (only for overlay_providers interfaces) -->
-              <div v-if="isProviderInterface && modalMode === 'add'" class="rounded-lg border border-info-500/30 bg-info-500/5 p-4">
+              <div v-if="isProviderInterface && modalMode === 'add'" class="rounded-lg border border-primary-500/30 bg-info-500/5 p-4">
                 <div class="flex items-center gap-2 mb-3">
                   <CloudArrowUpIcon class="h-5 w-5 text-info-500" />
-                  <span class="text-sm font-medium text-info-600">VPN Provider Configuration</span>
+                  <span class="text-sm font-medium text-primary-600">VPN Provider Configuration</span>
                 </div>
 
                 <!-- Config File Upload with Drag & Drop -->
@@ -1810,13 +1810,13 @@
                       @click="($refs.configFileInput as HTMLInputElement)?.click()"
                       :class="[
                         'flex-1 flex items-center justify-center px-4 py-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors',
-                        dragOver ? 'border-info-500 bg-info-500/10' : 'border-border hover:border-info-400 hover:bg-info-500/5'
+                        dragOver ? 'border-primary-500 bg-info-500/10' : 'border-border hover:border-info-400 hover:bg-primary-700/5'
                       ]"
                     >
                       <div class="text-center">
                         <CloudArrowUpIcon class="mx-auto h-8 w-8 text-text-tertiary" />
                         <p class="mt-1 text-sm text-text-secondary">
-                          <span class="font-medium text-info-600">Click to upload</span> or drag and drop
+                          <span class="font-medium text-primary-600">Click to upload</span> or drag and drop
                         </p>
                         <p class="text-xs text-text-tertiary">.conf file from Mullvad, NordVPN, etc.</p>
                       </div>
@@ -1900,7 +1900,7 @@
                   </SwitchGroup>
                 </div>
 
-                <p class="mt-3 text-xs text-info-600">
+                <p class="mt-3 text-xs text-primary-600">
                   VPN Provider peers route traffic through external VPN services. The public key and endpoint will be filled from the .conf file.
                 </p>
               </div>
@@ -2007,10 +2007,10 @@
               </div>
 
               <!-- Overlay Client Info (shown instead of tunnel type selector for overlay_clients) -->
-              <div v-if="isOverlayClientInterfaceSelected" class="rounded-md bg-secondary-50 dark:bg-secondary-900/20 p-4 border border-secondary-200 dark:border-secondary-800">
+              <div v-if="isOverlayClientInterfaceSelected" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4 border border-primary-200 dark:border-primary-800">
                 <div class="flex items-start gap-3">
                   <div class="flex-shrink-0">
-                    <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
+                    <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div>
                     <h3 class="text-sm font-medium text-secondary-800 dark:text-secondary-200">VPN Exit Routing Client</h3>
@@ -2062,10 +2062,10 @@
                 </div>
 
                 <!-- Private Key (shown only when generated) -->
-                <div v-if="generatedPrivateKey" class="rounded-md bg-warning-50 dark:bg-warning-900/20 p-3 border border-warning-200 dark:border-warning-800">
+                <div v-if="generatedPrivateKey" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-3 border border-primary-200 dark:border-primary-800">
                   <div class="flex items-start justify-between">
                     <div class="flex-1">
-                      <label class="block text-sm font-medium text-warning-800 dark:text-warning-200">
+                      <label class="block text-sm font-medium text-primary-800 dark:text-primary-200">
                         Private Key (Client-Side Only)
                       </label>
                       <div class="mt-1 relative">
@@ -2220,20 +2220,20 @@
               </div>
 
               <!-- Full Tunnel Info - shown for full tunnel mode (and not for overlay_providers) -->
-              <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="rounded-md bg-info-50 dark:bg-info-900/20 p-4 border border-info-200 dark:border-info-800">
+              <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4 border border-primary-200 dark:border-primary-800">
                 <div class="flex items-start gap-3">
                   <div class="flex-shrink-0">
-                    <svg class="h-5 w-5 text-info-600 dark:text-info-400" fill="currentColor" viewBox="0 0 20 20">
+                    <svg class="h-5 w-5 text-primary-600 dark:text-primary-400" fill="currentColor" viewBox="0 0 20 20">
                       <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
                     </svg>
                   </div>
                   <div>
                     <h3 class="text-sm font-medium text-info-800 dark:text-info-200">Full Tunnel Mode</h3>
-                    <p v-if="isOverlayClientInterfaceSelected" class="mt-1 text-sm text-info-700 dark:text-info-300">
+                    <p v-if="isOverlayClientInterfaceSelected" class="mt-1 text-sm text-primary-700 dark:text-primary-300">
                       All traffic from this peer will be routed through the VPN exit provider for maximum anonymity.
                       Bypass networks (configured separately) will still be routed directly.
                     </p>
-                    <p v-else class="mt-1 text-sm text-info-700 dark:text-info-300">
+                    <p v-else class="mt-1 text-sm text-primary-700 dark:text-primary-300">
                       All traffic from this peer will be routed through the VPN. No network selection needed.
                     </p>
                   </div>
@@ -2264,7 +2264,7 @@
               </div>
 
               <!-- Error Message -->
-              <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+              <div v-if="formError" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                 <div class="flex">
                   <div class="flex-shrink-0">
                     <XCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
@@ -2333,7 +2333,7 @@
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div>
                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/20">
-                  <ExclamationCircleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
+                  <ExclamationCircleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:mt-5">
                   <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
@@ -2350,7 +2350,7 @@
                   </div>
 
                   <!-- Error Message -->
-                  <div v-if="formError" class="mt-4 rounded-md bg-error-50 dark:bg-error-900/20 p-3">
+                  <div v-if="formError" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-3">
                     <div class="flex">
                       <div class="flex-shrink-0">
                         <ExclamationCircleIcon class="h-5 w-5 text-error-400 dark:text-error-500" aria-hidden="true" />
@@ -3208,8 +3208,8 @@ const copyToClipboard = async (text: string) => {
 
 const getStatusBadge = (isConnected: boolean) => {
   return isConnected
-    ? 'bg-success-500/10 text-success-600 dark:text-success-400 ring-success-500/20'
-    : 'bg-error-500/10 text-error-600 dark:text-error-400 ring-error-500/20'
+    ? 'bg-success-500/10 text-primary-600 dark:text-primary-400 ring-success-500/20'
+    : 'bg-error-500/10 text-primary-600 dark:text-primary-400 ring-error-500/20'
 }
 
 // Health status helper functions
@@ -3236,17 +3236,17 @@ const getHealthStatusTooltip = (healthStatus?: string) => {
 
 // Latency helper functions
 const getLatencyClass = (latency: number) => {
-  if (latency < 50) return 'text-success-600 dark:text-success-400'
-  if (latency < 100) return 'text-warning-600 dark:text-warning-400'
-  if (latency < 200) return 'text-warning-600 dark:text-warning-400'
-  return 'text-error-600 dark:text-error-400'
+  if (latency < 50) return 'text-primary-600 dark:text-primary-400'
+  if (latency < 100) return 'text-primary-600 dark:text-primary-400'
+  if (latency < 200) return 'text-primary-600 dark:text-primary-400'
+  return 'text-primary-600 dark:text-primary-400'
 }
 
 const getLatencyBarClass = (latency: number) => {
-  if (latency < 50) return 'bg-success-500'
-  if (latency < 100) return 'bg-warning-500'
-  if (latency < 200) return 'bg-warning-500'
-  return 'bg-error-500'
+  if (latency < 50) return 'bg-primary-500'
+  if (latency < 100) return 'bg-primary-500'
+  if (latency < 200) return 'bg-primary-500'
+  return 'bg-primary-500'
 }
 
 // Key generation functions

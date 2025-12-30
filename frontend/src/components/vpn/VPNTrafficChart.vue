@@ -126,11 +126,11 @@
     <div v-if="showStats" class="mt-4 grid grid-cols-2 gap-4 text-sm">
       <div class="bg-surface-secondary rounded-lg p-3">
         <p class="text-xs text-text-secondary">Total Received</p>
-        <p class="text-lg font-semibold text-info-600 dark:text-info-400">{{ formatBytes(bytesReceived) }}</p>
+        <p class="text-lg font-semibold text-primary-600 dark:text-primary-400">{{ formatBytes(bytesReceived) }}</p>
       </div>
       <div class="bg-surface-secondary rounded-lg p-3">
         <p class="text-xs text-text-secondary">Total Sent</p>
-        <p class="text-lg font-semibold text-success-600 dark:text-success-400">{{ formatBytes(bytesSent) }}</p>
+        <p class="text-lg font-semibold text-primary-600 dark:text-primary-400">{{ formatBytes(bytesSent) }}</p>
       </div>
     </div>
   </div>

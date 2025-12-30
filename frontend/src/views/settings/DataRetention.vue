@@ -19,9 +19,9 @@
               :disabled="togglingAggregation"
               :class="[
                 aggregationConfig.enabled
-                  ? 'bg-info-600 hover:bg-info-700'
+                  ? 'bg-primary-600 hover:bg-primary-700'
                   : 'bg-surface-tertiary hover:bg-surface-hover',
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
               ]"
             >
               <span
@@ -43,7 +43,7 @@
           </button>
           <button
             @click="showAggregateModal = true"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
           >
             <PlayIcon class="h-5 w-5 mr-2" />
             Trigger Aggregation
@@ -110,7 +110,7 @@
                   <dt class="text-sm font-medium text-text-tertiary truncate">
                     Storage Saved
                   </dt>
-                  <dd class="text-lg font-semibold text-success-600 dark:text-success-400">
+                  <dd class="text-lg font-semibold text-primary-600 dark:text-primary-400">
                     {{ formatBytes(storageStatus?.saved_bytes || 0) }}
                   </dd>
                 </dl>
@@ -131,7 +131,7 @@
                   <dt class="text-sm font-medium text-text-tertiary truncate">
                     Savings
                   </dt>
-                  <dd class="text-lg font-semibold text-secondary-600 dark:text-secondary-400">
+                  <dd class="text-lg font-semibold text-primary-600 dark:text-primary-400">
                     {{ (storageStatus?.savings_percent || 0).toFixed(1) }}%
                   </dd>
                 </dl>
@@ -165,7 +165,7 @@
                   </div>
                   <button
                     @click="showConfigModal = true"
-                    class="text-sm text-info-600 dark:text-info-400 hover:text-info-500 font-medium"
+                    class="text-sm text-primary-600 dark:text-primary-400 hover:text-info-500 font-medium"
                   >
                     Change Policy
                   </button>
@@ -247,7 +247,7 @@
                 </p>
                 <button
                   @click="showConfigModal = true"
-                  class="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700"
+                  class="mt-4 inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
                 >
                   Configure Policy
                 </button>
@@ -343,7 +343,7 @@
                         : 'Automatic snapshot recording is currently disabled'
                       }}
                     </p>
-                    <p v-if="snapshotConfig.enabled && snapshotConfig.next_snapshot_at" class="mt-1 text-xs text-info-600 dark:text-info-400">
+                    <p v-if="snapshotConfig.enabled && snapshotConfig.next_snapshot_at" class="mt-1 text-xs text-primary-600 dark:text-primary-400">
                       Next snapshot: {{ formatDate(snapshotConfig.next_snapshot_at) }}
                     </p>
                     <p v-else-if="snapshotConfig.enabled && snapshotConfig.last_snapshot_at" class="mt-1 text-xs text-text-tertiary">
@@ -355,8 +355,8 @@
                     @update:modelValue="toggleSnapshotEnabled"
                     :disabled="updatingSnapshot"
                     :class="[
-                      snapshotConfig.enabled ? 'bg-info-600' : 'bg-surface-tertiary',
-                      'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                      snapshotConfig.enabled ? 'bg-primary-600' : 'bg-surface-tertiary',
+                      'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
                     ]"
                   >
                     <span
@@ -381,7 +381,7 @@
                   </div>
                   <button
                     @click="showSnapshotModal = true"
-                    class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                    class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                   >
                     <ClockIcon class="h-5 w-5 mr-2" />
                     Change Interval
@@ -397,7 +397,7 @@
                     :disabled="snapshotConfig.interval_minutes === preset.minutes || updatingSnapshot"
                     :class="[
                       snapshotConfig.interval_minutes === preset.minutes
-                        ? 'bg-info-100 dark:bg-info-900 border-info-500 text-info-700 dark:text-info-200'
+                        ? 'bg-info-100 dark:bg-info-900 border-primary-500 text-info-700 dark:text-info-200'
                         : 'bg-surface border-border text-text-secondary hover:bg-surface-hover',
                       'border-2 rounded-lg p-3 text-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
                     ]"
@@ -443,9 +443,9 @@
                   :disabled="loading"
                   :class="[
                     activeConfig?.cleanup_enabled
-                      ? 'bg-info-600 hover:bg-info-700'
+                      ? 'bg-primary-600 hover:bg-primary-700'
                       : 'bg-surface-tertiary hover:bg-surface-hover',
-                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
                   ]"
                 >
                   <span
@@ -481,7 +481,7 @@
 
               <div v-if="activeConfig.cleanup_enabled" class="space-y-4">
                 <!-- Dry Run Mode Toggle -->
-                <div class="bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-800 rounded-lg p-4">
+                <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4">
                   <div class="flex items-center justify-between">
                     <div class="flex-1">
                       <div class="flex items-center space-x-2">
@@ -504,9 +504,9 @@
                       :disabled="loading"
                       :class="[
                         activeConfig.dry_run
-                          ? 'bg-info-600 hover:bg-info-700'
+                          ? 'bg-primary-600 hover:bg-primary-700'
                           : 'bg-surface-tertiary hover:bg-surface-hover',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ml-4'
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ml-4'
                       ]"
                     >
                       <span
@@ -556,7 +556,7 @@
                       </div>
                     </div>
                     <div class="text-right">
-                      <div class="text-lg font-semibold text-info-600 dark:text-info-400">
+                      <div class="text-lg font-semibold text-primary-600 dark:text-primary-400">
                         {{ nextCleanupCountdown }}
                       </div>
                       <div v-if="lastCleanupTime" class="text-xs text-text-tertiary">
@@ -593,7 +593,7 @@
           <div
             v-for="table in allTables"
             :key="table.table_name"
-            class="bg-gradient-to-br from-surface-secondary to-surface border border-border rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+            class="bg-surface-secondary border border-border rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
           >
             <!-- Card Header -->
             <div class="px-5 py-4 border-b border-border">
@@ -625,7 +625,7 @@
                 </div>
                 <div class="flex justify-between items-center">
                   <span class="text-xs font-medium text-text-secondary">Target</span>
-                  <span class="text-sm font-semibold text-info-600 dark:text-info-400">
+                  <span class="text-sm font-semibold text-primary-600 dark:text-primary-400">
                     {{ table.estimated_size_mb.toFixed(1) }} MB
                   </span>
                 </div>
@@ -665,7 +665,7 @@
               <div class="pt-2 border-t border-border">
                 <div class="flex items-center justify-between">
                   <span class="text-xs font-medium text-text-secondary">Savings</span>
-                  <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-300 border border-success-200 dark:border-success-800">
+                  <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-300 border border-primary-200 dark:border-primary-800">
                     {{ table.saved_mb.toFixed(1) }} MB
                   </span>
                 </div>

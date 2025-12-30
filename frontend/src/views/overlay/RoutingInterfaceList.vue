@@ -20,7 +20,7 @@
       </div>
 
       <!-- Error State -->
-      <div v-else-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+      <div v-else-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
         <div class="flex">
           <div class="flex-shrink-0">
             <svg class="h-5 w-5 text-error-400" viewBox="0 0 20 20" fill="currentColor">
@@ -31,7 +31,7 @@
             <h3 class="text-sm font-medium text-error-800 dark:text-error-200">
               Error loading interfaces
             </h3>
-            <p class="mt-2 text-sm text-error-700 dark:text-error-300">
+            <p class="mt-2 text-sm text-primary-700 dark:text-primary-300">
               {{ error }}
             </p>
           </div>
@@ -112,11 +112,11 @@
         </div>
 
         <!-- Info Panel -->
-        <div class="mt-8 rounded-lg bg-info-50 dark:bg-info-900/20 p-6">
+        <div class="mt-8 rounded-lg bg-primary-50 dark:bg-primary-900/20 p-6">
           <h3 class="text-base font-medium text-info-900 dark:text-info-200 mb-4">
             About Routing Interfaces
           </h3>
-          <ul class="space-y-3 text-sm text-info-800 dark:text-info-300">
+          <ul class="space-y-3 text-sm text-primary-800 dark:text-primary-300">
             <li class="flex items-start">
               <svg class="h-5 w-5 text-info-500 mr-2 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />

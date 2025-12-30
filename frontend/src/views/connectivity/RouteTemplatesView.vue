@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -21,7 +21,7 @@
           </div>
           <button
             @click="openCreateModal"
-            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
           >
             <PlusIcon class="h-5 w-5 mr-2" />
             Create Template
@@ -35,7 +35,7 @@
               to="/connectivity/networks"
               :class="[
                 $route.path === '/connectivity/networks'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -47,7 +47,7 @@
               to="/connectivity/network-groups"
               :class="[
                 $route.path === '/connectivity/network-groups'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -59,7 +59,7 @@
               to="/connectivity/templates"
               :class="[
                 $route.path === '/connectivity/templates'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -71,7 +71,7 @@
               to="/connectivity/groups"
               :class="[
                 $route.path === '/connectivity/groups'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -83,7 +83,7 @@
               to="/connectivity/assignments"
               :class="[
                 $route.path === '/connectivity/assignments'
-                  ? 'text-info-600 dark:text-info-400 font-semibold bg-info-50 dark:bg-info-900/20'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
               ]"
@@ -121,7 +121,7 @@
 
         <!-- Loading State -->
         <div v-if="loading" class="p-12 text-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
           <p class="mt-4 text-text-secondary">Loading templates...</p>
         </div>
 
@@ -135,7 +135,7 @@
           <div class="mt-6">
             <button
               @click="openCreateModal"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-info-600 hover:bg-info-700"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
             >
               <PlusIcon class="h-4 w-4 mr-2" />
               Create First Template
@@ -269,7 +269,7 @@
               <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl card p-6 text-left align-middle shadow-xl transition-all">
                 <div class="flex items-start space-x-3">
                   <div class="flex-shrink-0">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
+                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="flex-1">
                     <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
@@ -287,7 +287,7 @@
                   <button
                     type="button"
                     @click="showValidationError = false"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-lg hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                   >
                     OK
                   </button>
@@ -340,7 +340,7 @@
                       v-model="formData.template_name"
                       type="text"
                       required
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="e.g., Corporate Network Route"
                     />
                   </div>
@@ -353,7 +353,7 @@
                     <textarea
                       v-model="formData.description"
                       rows="2"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="Optional description for this route template"
                     ></textarea>
                   </div>
@@ -366,7 +366,7 @@
                     <input
                       v-model="formData.destination_cidr"
                       type="text"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text font-mono focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text font-mono focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="e.g., 10.0.0.0/8"
                     />
                     <p class="mt-1 text-xs text-text-secondary">Use CIDR notation (e.g., 192.168.1.0/24) OR select a Network below</p>
@@ -382,11 +382,11 @@
                       type="text"
                       :class="[
                         'w-full px-3 py-2 border rounded-lg bg-surface text-text font-mono focus:ring-2 focus:border-transparent',
-                        gatewayError ? 'border-error-500 dark:border-error-500 focus:ring-error-500' : 'border-border focus:ring-info-500'
+                        gatewayError ? 'border-error-500 dark:border-error-500 focus:ring-error-500' : 'border-border focus:ring-primary-500'
                       ]"
                       placeholder="e.g., 192.168.1.1 or 2001:db8::1"
                     />
-                    <p v-if="gatewayError" class="mt-1 text-xs text-error-600 dark:text-error-400">{{ gatewayError }}</p>
+                    <p v-if="gatewayError" class="mt-1 text-xs text-primary-600 dark:text-primary-400">{{ gatewayError }}</p>
                     <p v-else class="mt-1 text-xs text-text-secondary">IPv4 or IPv6 address</p>
                   </div>
 
@@ -398,7 +398,7 @@
                     <input
                       v-model="formData.interface_name"
                       type="text"
-                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="e.g., eth0, wg0"
                     />
                   </div>
@@ -424,7 +424,7 @@
                     </label>
                     <Listbox v-model="formData.destination_network_id">
                       <div class="relative w-full">
-                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500">
                           <span :class="formData.destination_network_id ? '' : 'text-text-secondary'">
                             {{ getNetworkLabel }}
                           </span>
@@ -444,7 +444,7 @@
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-text-secondary']">
                                   None
                                 </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                               </div>
                             </ListboxOption>
                             <ListboxOption v-for="network in networks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
@@ -452,7 +452,7 @@
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
                                   {{ network.network_name }} ({{ network.network_cidr }})
                                 </span>
-                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-info-600 dark:text-info-400" />
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-primary-600 dark:text-primary-400" />
                               </div>
                             </ListboxOption>
                           </ListboxOptions>
@@ -467,14 +467,14 @@
                     <button
                       type="button"
                       @click="closeModal"
-                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       :disabled="isSaving"
-                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-lg hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
                       {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Template' : 'Create Template') }}

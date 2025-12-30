@@ -12,7 +12,7 @@
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <div class="w-10 h-10 bg-info-100 dark:bg-info-900 rounded-lg flex items-center justify-center">
-                <ServerStackIcon class="w-6 h-6 text-info-600 dark:text-info-400" />
+                <ServerStackIcon class="w-6 h-6 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
             <div class="ml-4">
@@ -26,7 +26,7 @@
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <div class="w-10 h-10 bg-secondary-100 dark:bg-secondary-900 rounded-lg flex items-center justify-center">
-                <ShieldCheckIcon class="w-6 h-6 text-secondary-600 dark:text-secondary-400" />
+                <ShieldCheckIcon class="w-6 h-6 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
             <div class="ml-4">
@@ -54,7 +54,7 @@
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <div class="w-10 h-10 bg-success-100 dark:bg-success-900 rounded-lg flex items-center justify-center">
-                <CheckCircleIcon class="w-6 h-6 text-success-600 dark:text-success-400" />
+                <CheckCircleIcon class="w-6 h-6 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
             <div class="ml-4">
@@ -85,7 +85,7 @@
             :class="[
               'px-3 py-1.5 text-sm font-medium rounded-lg',
               filterProtocol === 'wireguard'
-                ? 'bg-secondary-600 text-white'
+                ? 'bg-primary-600 text-white'
                 : 'bg-surface-secondary text-text hover:bg-surface-tertiary'
             ]"
           >
@@ -131,7 +131,7 @@
               >
                 <ShieldCheckIcon
                   v-if="exit.protocol === 'wireguard'"
-                  class="w-6 h-6 text-secondary-600 dark:text-secondary-400"
+                  class="w-6 h-6 text-primary-600 dark:text-primary-400"
                 />
                 <LockClosedIcon
                   v-else

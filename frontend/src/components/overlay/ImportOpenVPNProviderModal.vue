@@ -39,8 +39,8 @@
 
               <!-- Header -->
               <div class="sm:flex sm:items-start">
-                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-warning-100 dark:bg-warning-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                  <ShieldCheckIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" />
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                  <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
                   <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
@@ -124,11 +124,11 @@
                 </div>
 
                 <!-- Selected File Info -->
-                <div v-if="selectedFile" class="mt-4 rounded-md bg-success-50 dark:bg-success-900/20 p-4">
+                <div v-if="selectedFile" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                   <div class="flex items-center">
                     <CheckCircleIcon class="h-5 w-5 text-success-400 flex-shrink-0" />
                     <div class="ml-3 flex-1">
-                      <p class="text-sm font-medium text-success-800 dark:text-success-300">
+                      <p class="text-sm font-medium text-primary-800 dark:text-primary-300">
                         {{ selectedFile.name }}
                       </p>
                       <p class="mt-1 text-sm text-success-700 dark:text-success-400">
@@ -138,7 +138,7 @@
                     <button
                       type="button"
                       @click="clearFile"
-                      class="ml-3 inline-flex rounded-md bg-success-50 dark:bg-success-900/20 p-1.5 text-success-500 hover:bg-success-100 dark:hover:bg-success-900/30"
+                      class="ml-3 inline-flex rounded-md bg-primary-50 dark:bg-primary-900/20 p-1.5 text-success-500 hover:bg-success-100 dark:hover:bg-success-900/30"
                     >
                       <XMarkIcon class="h-5 w-5" />
                     </button>
@@ -146,39 +146,39 @@
                 </div>
 
                 <!-- Analysis Result -->
-                <div v-if="analysis" class="mt-4 rounded-md bg-info-50 dark:bg-info-900/20 p-4">
-                  <h4 class="text-sm font-medium text-info-800 dark:text-info-300 mb-2">Configuration Analysis</h4>
+                <div v-if="analysis" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
+                  <h4 class="text-sm font-medium text-primary-800 dark:text-primary-300 mb-2">Configuration Analysis</h4>
                   <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                     <div>
-                      <dt class="text-info-600 dark:text-info-400">Provider</dt>
+                      <dt class="text-primary-600 dark:text-primary-400">Provider</dt>
                       <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.provider.name }}</dd>
                     </div>
                     <div>
-                      <dt class="text-info-600 dark:text-info-400">Server</dt>
+                      <dt class="text-primary-600 dark:text-primary-400">Server</dt>
                       <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.config.remotes[0]?.host || 'N/A' }}</dd>
                     </div>
                     <div>
-                      <dt class="text-info-600 dark:text-info-400">Protocol</dt>
+                      <dt class="text-primary-600 dark:text-primary-400">Protocol</dt>
                       <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.summary.protocol.toUpperCase() }} {{ analysis.summary.port }}</dd>
                     </div>
                     <div>
-                      <dt class="text-info-600 dark:text-info-400">Cipher</dt>
+                      <dt class="text-primary-600 dark:text-primary-400">Cipher</dt>
                       <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.summary.cipher || 'Default' }}</dd>
                     </div>
                     <div v-if="analysis.geo.countryName">
-                      <dt class="text-info-600 dark:text-info-400">Location</dt>
+                      <dt class="text-primary-600 dark:text-primary-400">Location</dt>
                       <dd class="font-medium text-info-900 dark:text-info-200">
                         {{ analysis.geo.city ? analysis.geo.city + ', ' : '' }}{{ analysis.geo.countryName }}
                       </dd>
                     </div>
                     <div>
-                      <dt class="text-info-600 dark:text-info-400">Auth Type</dt>
+                      <dt class="text-primary-600 dark:text-primary-400">Auth Type</dt>
                       <dd class="font-medium text-info-900 dark:text-info-200">{{ analysis.summary.authType }}</dd>
                     </div>
                   </dl>
 
                   <!-- Warnings -->
-                  <div v-if="analysis.validation.warnings.length > 0" class="mt-3 border-t border-info-200 dark:border-info-800 pt-3">
+                  <div v-if="analysis.validation.warnings.length > 0" class="mt-3 border-t border-primary-200 dark:border-primary-800 pt-3">
                     <p class="text-xs font-medium text-warning-700 dark:text-warning-400 mb-1">Notes:</p>
                     <ul class="text-xs text-warning-600 dark:text-warning-500 list-disc list-inside">
                       <li v-for="warning in analysis.validation.warnings" :key="warning">{{ warning }}</li>
@@ -256,14 +256,14 @@
                   </div>
 
                   <!-- Provider-specific hint box -->
-                  <div v-if="authHints.example" class="rounded-md bg-warning-50 dark:bg-warning-900/20 p-3">
+                  <div v-if="authHints.example" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-3">
                     <div class="flex">
                       <InformationCircleIcon class="h-5 w-5 text-warning-400 flex-shrink-0" />
                       <div class="ml-3 text-sm">
                         <p class="text-warning-700 dark:text-warning-300">
                           <strong>{{ authHints.name }}</strong>: {{ authHints.usernameHint }}
                         </p>
-                        <p class="mt-1 text-warning-600 dark:text-warning-400">
+                        <p class="mt-1 text-primary-600 dark:text-primary-400">
                           Example: Username = <code class="bg-warning-100 dark:bg-warning-900/50 px-1 rounded">{{ authHints.example.username }}</code>,
                           Password = <code class="bg-warning-100 dark:bg-warning-900/50 px-1 rounded">{{ authHints.example.password }}</code>
                         </p>
@@ -403,11 +403,11 @@
               </div>
 
               <!-- Error Display -->
-              <div v-if="error" class="mt-4 rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+              <div v-if="error" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                 <div class="flex">
                   <ExclamationCircleIcon class="h-5 w-5 text-error-400 flex-shrink-0" />
                   <div class="ml-3">
-                    <p class="text-sm text-error-800 dark:text-error-300">{{ error }}</p>
+                    <p class="text-sm text-primary-800 dark:text-primary-300">{{ error }}</p>
                   </div>
                 </div>
               </div>

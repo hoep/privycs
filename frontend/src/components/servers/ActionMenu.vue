@@ -73,7 +73,7 @@
             <button
               @click="deleteServer"
               :class="[
-                active ? 'bg-error-50 dark:bg-error-900/20 text-error-700 dark:text-error-400' : 'text-error-600 dark:text-error-400',
+                active ? 'bg-primary-50 dark:bg-primary-900/20 text-error-700 dark:text-error-400' : 'text-primary-600 dark:text-primary-400',
                 'group flex items-center px-4 py-2 text-sm w-full'
               ]"
             >

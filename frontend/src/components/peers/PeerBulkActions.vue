@@ -141,8 +141,8 @@
                 class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6"
               >
                 <div class="sm:flex sm:items-start">
-                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
                     <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
@@ -220,7 +220,7 @@
                 </p>
                 <div class="mt-2 text-sm text-text-secondary space-y-1">
                   <p>Success: {{ bulkResults.success_count }} / {{ bulkResults.total_count }}</p>
-                  <p v-if="bulkResults.failure_count > 0" class="text-error-600 dark:text-error-400">
+                  <p v-if="bulkResults.failure_count > 0" class="text-primary-600 dark:text-primary-400">
                     Failed: {{ bulkResults.failure_count }}
                   </p>
                   <p class="text-xs">Duration: {{ bulkResults.duration_ms }}ms</p>

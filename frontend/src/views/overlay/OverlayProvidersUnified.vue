@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -45,8 +45,8 @@
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
-                        <div class="w-8 h-8 bg-info-100 dark:bg-info-900/30 rounded-md flex items-center justify-center mr-3">
-                          <span class="text-info-600 dark:text-info-400 font-bold text-xs">WG</span>
+                        <div class="w-8 h-8 bg-primary-100 dark:bg-primary-900/30 rounded-md flex items-center justify-center mr-3">
+                          <span class="text-primary-600 dark:text-primary-400 font-bold text-xs">WG</span>
                         </div>
                         <div class="text-left">
                           <div class="font-medium">WireGuard</div>
@@ -62,8 +62,8 @@
                           'group flex items-center px-4 py-2 text-sm w-full'
                         ]"
                       >
-                        <div class="w-8 h-8 bg-warning-100 dark:bg-warning-900/30 rounded-md flex items-center justify-center mr-3">
-                          <ShieldCheckIcon class="w-5 h-5 text-warning-600 dark:text-warning-400" />
+                        <div class="w-8 h-8 bg-primary-100 dark:bg-primary-900/30 rounded-md flex items-center justify-center mr-3">
+                          <ShieldCheckIcon class="w-5 h-5 text-primary-600 dark:text-primary-400" />
                         </div>
                         <div class="text-left">
                           <div class="font-medium">OpenVPN</div>

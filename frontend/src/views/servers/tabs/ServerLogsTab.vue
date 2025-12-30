@@ -43,7 +43,7 @@
               :class="[
                 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
                 selectedTimeRange === range.value
-                  ? 'bg-surface text-info-600 dark:text-info-400 shadow-sm'
+                  ? 'bg-surface text-primary-600 dark:text-primary-400 shadow-sm'
                   : 'text-text-tertiary hover:text-text'
               ]"
             >
@@ -64,7 +64,7 @@
           <!-- Export Button -->
           <button
             @click="exportLogs"
-            class="px-4 py-2 bg-info-600 text-white rounded-lg text-sm font-medium hover:bg-info-700 transition-colors flex items-center space-x-2"
+            class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors flex items-center space-x-2"
           >
             <ArrowDownTrayIcon class="w-4 h-4" />
             <span>Export</span>
@@ -80,7 +80,7 @@
           @input="filterLogs"
           type="text"
           placeholder="Search logs..."
-          class="w-full pl-10 pr-4 py-2 rounded-lg border border-border bg-surface text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-info-500"
+          class="w-full pl-10 pr-4 py-2 rounded-lg border border-border bg-surface text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
       </div>
     </div>
@@ -90,7 +90,7 @@
       <!-- Loading State -->
       <div v-if="loading && logs.length === 0" class="flex items-center justify-center h-96">
         <div class="flex flex-col items-center space-y-3">
-          <div class="w-12 h-12 border-4 border-info-600 border-t-transparent rounded-full animate-spin"></div>
+          <div class="w-12 h-12 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
           <p class="text-sm text-text-tertiary">Loading logs...</p>
         </div>
       </div>
@@ -204,7 +204,7 @@
                   :class="[
                     'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
                     currentPage === page
-                      ? 'bg-info-600 text-white'
+                      ? 'bg-primary-600 text-white'
                       : 'bg-surface text-text-secondary border border-border hover:bg-surface-secondary'
                   ]"
                 >
@@ -220,7 +220,7 @@
                   :class="[
                     'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
                     currentPage === page
-                      ? 'bg-info-600 text-white'
+                      ? 'bg-primary-600 text-white'
                       : page === '...'
                       ? 'bg-surface text-text-tertiary border border-border cursor-default'
                       : 'bg-surface text-text-secondary border border-border hover:bg-surface-secondary'

@@ -105,6 +105,129 @@
     @apply focus-visible:ring-danger-500;
   }
 
+  /* Outline/Ghost button - for secondary actions */
+  .btn-outline {
+    @apply bg-transparent text-text border border-border;
+    @apply hover:bg-surface-secondary active:bg-surface-tertiary;
+    @apply focus-visible:ring-primary-500;
+  }
+
+  /* =================================================================
+     STANDARDIZED INTERACTIVE COMPONENTS
+     All interactive elements use primary color for active/selected state
+     and theme-defined neutral colors for passive/unselected state.
+     ================================================================= */
+
+  /* Checkbox - uses primary color when checked */
+  .checkbox {
+    @apply h-4 w-4 rounded border-border text-primary-600;
+    @apply focus:ring-primary-500 focus:ring-offset-0;
+    @apply bg-surface;
+  }
+
+  .dark .checkbox {
+    @apply border-border bg-surface-secondary;
+  }
+
+  /* Radio button - uses primary color when selected */
+  .radio {
+    @apply h-4 w-4 border-border text-primary-600;
+    @apply focus:ring-primary-500 focus:ring-offset-0;
+    @apply bg-surface;
+  }
+
+  .dark .radio {
+    @apply border-border bg-surface-secondary;
+  }
+
+  /* Toggle/Switch - uses primary color when enabled */
+  .toggle {
+    @apply relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full;
+    @apply border-2 border-transparent transition-colors duration-200 ease-in-out;
+    @apply focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2;
+  }
+
+  .toggle-enabled {
+    @apply bg-primary-600;
+  }
+
+  .toggle-disabled {
+    @apply bg-surface-tertiary;
+  }
+
+  .dark .toggle-disabled {
+    @apply bg-surface-tertiary;
+  }
+
+  .toggle-knob {
+    @apply pointer-events-none inline-block h-5 w-5 transform rounded-full;
+    @apply bg-white shadow ring-0 transition duration-200 ease-in-out;
+  }
+
+  /* Filter/Tab buttons - primary when active, neutral when inactive */
+  .filter-btn {
+    @apply px-3 py-1.5 text-sm font-medium rounded-md transition-colors duration-150;
+  }
+
+  .filter-btn-active {
+    @apply bg-primary-600 text-white;
+  }
+
+  .filter-btn-inactive {
+    @apply bg-surface-secondary text-text-secondary hover:bg-surface-tertiary hover:text-text;
+  }
+
+  .dark .filter-btn-inactive {
+    @apply bg-surface-secondary text-text-secondary hover:bg-surface-tertiary;
+  }
+
+  /* Tab buttons - for navigation tabs */
+  .tab-btn {
+    @apply px-4 py-2 text-sm font-medium transition-colors duration-150;
+  }
+
+  .tab-btn-active {
+    @apply text-primary-600 border-b-2 border-primary-600;
+  }
+
+  .dark .tab-btn-active {
+    @apply text-primary-400 border-primary-400;
+  }
+
+  .tab-btn-inactive {
+    @apply text-text-secondary hover:text-text border-b-2 border-transparent;
+  }
+
+  /* Segmented control / Button group */
+  .segment-btn {
+    @apply px-4 py-2 text-sm font-medium border transition-colors duration-150;
+  }
+
+  .segment-btn-active {
+    @apply bg-primary-600 text-white border-primary-600;
+  }
+
+  .segment-btn-inactive {
+    @apply bg-surface text-text-secondary border-border hover:bg-surface-secondary;
+  }
+
+  /* Chip/Tag buttons */
+  .chip {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium transition-colors;
+  }
+
+  .chip-active {
+    @apply bg-primary-100 text-primary-700 border border-primary-300;
+  }
+
+  .dark .chip-active {
+    @apply bg-primary-900/30 text-primary-300 border-primary-700;
+  }
+
+  .chip-inactive {
+    @apply bg-surface-secondary text-text-secondary border border-border hover:bg-surface-tertiary;
+  }
+
   /* Input styles */
   .input {
     @apply w-full px-3 py-2 rounded-md;
@@ -376,12 +499,6 @@
 
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
-  }
-
-  /* Gradient text */
-  .gradient-text {
-    @apply bg-gradient-to-r from-primary-500 to-secondary-500;
-    @apply bg-clip-text text-transparent;
   }
 
   /* Glass effect */

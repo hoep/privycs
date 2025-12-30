@@ -11,8 +11,8 @@
         <div class="px-6 py-5 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
-              <div class="p-3 bg-secondary-50 dark:bg-secondary-900/30 rounded-lg">
-                <ShieldExclamationIcon class="h-8 w-8 text-secondary-600 dark:text-secondary-400" />
+              <div class="p-3 bg-primary-50 dark:bg-primary-900/30 rounded-lg">
+                <ShieldExclamationIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               </div>
               <div>
                 <h3 class="text-xl font-bold text-text">Suricata IDS/IPS</h3>
@@ -40,7 +40,7 @@
                   v-if="!status.installed"
                   @click="openDeploymentModal"
                   :disabled="isDeploying"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-md transition-all"
+                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-md transition-all"
                 >
                   <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
                   {{ isDeploying ? 'Deploying...' : 'Deploy Suricata' }}
@@ -52,7 +52,7 @@
                     v-if="!status.service_running"
                     @click="serviceControl('start')"
                     :disabled="isControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-success-600 hover:bg-success-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
                   >
                     <PlayIcon class="h-4 w-4 mr-1" />
                     Start
@@ -69,7 +69,7 @@
                   <button
                     @click="serviceControl('restart')"
                     :disabled="isControlling"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-warning-600 hover:bg-warning-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
                   >
                     <ArrowPathIcon :class="['h-4 w-4 mr-1', isControlling && 'animate-spin']" />
                     Restart
@@ -109,7 +109,7 @@
                     v-if="updateInfo.engine.updateAvailable"
                     @click="performEngineUpdate"
                     :disabled="isUpdatingEngine"
-                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-info-600 hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
+                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
                   >
                     <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingEngine && 'animate-spin']" />
                     Update to {{ updateInfo.engine.availableVersion }}
@@ -118,7 +118,7 @@
                     v-if="updateInfo.ruleset.updateAvailable"
                     @click="performRulesetUpdate"
                     :disabled="isUpdatingRuleset"
-                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
+                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors"
                   >
                     <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingRuleset && 'animate-spin']" />
                     Update Available
@@ -176,7 +176,7 @@
             <button
               @click="config.auto_ban_enabled = !config.auto_ban_enabled"
               :class="[
-                config.auto_ban_enabled ? 'bg-secondary-600' : 'bg-surface-secondary',
+                config.auto_ban_enabled ? 'bg-primary-600' : 'bg-surface-secondary',
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-secondary-600 focus:ring-offset-2'
               ]"
             >
@@ -203,7 +203,7 @@
                     class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
-                <input type="checkbox" v-model="config.auto_ban_critical" class="h-4 w-4 text-secondary-600 rounded" />
+                <input type="checkbox" v-model="config.auto_ban_critical" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
               </div>
 
               <!-- High -->
@@ -217,7 +217,7 @@
                     class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
-                <input type="checkbox" v-model="config.auto_ban_high" class="h-4 w-4 text-secondary-600 rounded" />
+                <input type="checkbox" v-model="config.auto_ban_high" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
               </div>
 
               <!-- Medium -->
@@ -231,7 +231,7 @@
                     class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
-                <input type="checkbox" v-model="config.auto_ban_medium" class="h-4 w-4 text-secondary-600 rounded" />
+                <input type="checkbox" v-model="config.auto_ban_medium" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
               </div>
 
               <!-- Low -->
@@ -245,14 +245,14 @@
                     class="mt-1 block w-full rounded-md border-border bg-surface text-sm"
                   />
                 </div>
-                <input type="checkbox" v-model="config.auto_ban_low" class="h-4 w-4 text-secondary-600 rounded" />
+                <input type="checkbox" v-model="config.auto_ban_low" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
               </div>
             </div>
 
             <!-- Threshold Configuration -->
-            <div class="p-4 bg-warning-50 dark:bg-warning-900/20 rounded-lg border border-warning-200 dark:border-warning-800">
+            <div class="p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800">
               <div class="flex items-start space-x-3">
-                <ExclamationTriangleIcon class="h-5 w-5 text-warning-600 dark:text-warning-400 flex-shrink-0 mt-0.5" />
+                <ExclamationTriangleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
                 <div class="flex-1">
                   <h5 class="text-sm font-semibold text-text mb-2">Alert Threshold Settings</h5>
                   <p class="text-xs text-text-secondary mb-3">Ban IP after reaching alert threshold within time window</p>
@@ -264,7 +264,7 @@
                           v-model.number="config.threshold_count"
                           type="text"
                           placeholder="3"
-                          class="block w-full pr-12 rounded-md border-border bg-surface text-sm focus:ring-2 focus:ring-secondary-500 focus:border-secondary-500"
+                          class="block w-full pr-12 rounded-md border-border bg-surface text-sm focus:ring-2 focus:ring-primary-500 focus:border-secondary-500"
                           @input="validateThresholdCount"
                         />
                         <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
@@ -302,12 +302,12 @@
             </div>
 
             <!-- Whitelist Respect -->
-            <div class="flex items-center justify-between p-4 bg-info-50 dark:bg-info-900/20 rounded-lg">
+            <div class="flex items-center justify-between p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
               <div>
                 <label class="text-sm font-medium text-text">Respect CrowdSec Whitelist</label>
                 <p class="text-xs text-text-tertiary mt-0.5">Skip auto-ban for whitelisted IPs</p>
               </div>
-              <input type="checkbox" v-model="config.respect_crowdsec_whitelist" class="h-4 w-4 text-secondary-600 rounded" />
+              <input type="checkbox" v-model="config.respect_crowdsec_whitelist" class="h-4 w-4 text-primary-600 focus:ring-primary-500 rounded" />
             </div>
 
             <!-- Save Button -->
@@ -315,7 +315,7 @@
               <button
                 @click="saveConfiguration"
                 :disabled="isSaving"
-                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-secondary-600 hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
+                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
               >
                 <CheckIcon class="h-4 w-4 mr-2" />
                 {{ isSaving ? 'Saving...' : 'Save Configuration' }}

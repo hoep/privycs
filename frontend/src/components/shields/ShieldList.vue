@@ -22,13 +22,13 @@
             v-model="searchQuery"
             type="text"
             placeholder="Search by peer, exit point..."
-            class="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-surface text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-info-500 dark:focus:ring-info-400"
+            class="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-surface text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 dark:focus:ring-primary-400"
           />
         </div>
 
         <!-- Latency Filter -->
         <Menu as="div" class="relative">
-          <MenuButton class="inline-flex items-center px-4 py-2 border border-border rounded-lg bg-surface text-sm font-medium text-text hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-info-500">
+          <MenuButton class="inline-flex items-center px-4 py-2 border border-border rounded-lg bg-surface text-sm font-medium text-text hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500">
             <FunnelIcon class="h-5 w-5 mr-2" />
             Latency
           </MenuButton>
@@ -47,7 +47,7 @@
                     @click="selectedLatencyFilter = filter.value"
                     :class="[
                       active ? 'bg-surface-secondary' : '',
-                      selectedLatencyFilter === filter.value ? 'bg-info-50 dark:bg-info-900/20 text-info-600 dark:text-info-400' : 'text-text',
+                      selectedLatencyFilter === filter.value ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400' : 'text-text',
                       'block w-full text-left px-4 py-2 text-sm'
                     ]"
                   >
@@ -61,7 +61,7 @@
 
         <!-- Sort -->
         <Menu as="div" class="relative">
-          <MenuButton class="inline-flex items-center px-4 py-2 border border-border rounded-lg bg-surface text-sm font-medium text-text hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-info-500">
+          <MenuButton class="inline-flex items-center px-4 py-2 border border-border rounded-lg bg-surface text-sm font-medium text-text hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500">
             <ArrowsUpDownIcon class="h-5 w-5 mr-2" />
             Sort
           </MenuButton>
@@ -80,7 +80,7 @@
                     @click="selectedSort = option.value"
                     :class="[
                       active ? 'bg-surface-secondary' : '',
-                      selectedSort === option.value ? 'bg-info-50 dark:bg-info-900/20 text-info-600 dark:text-info-400' : 'text-text',
+                      selectedSort === option.value ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400' : 'text-text',
                       'block w-full text-left px-4 py-2 text-sm'
                     ]"
                   >
@@ -122,7 +122,7 @@
             :key="conn.peer_id"
             :class="[
               'hover:bg-surface-secondary/50 cursor-pointer transition-colors',
-              selectedConnection?.peer_id === conn.peer_id ? 'bg-info-50 dark:bg-info-900/20' : ''
+              selectedConnection?.peer_id === conn.peer_id ? 'bg-primary-50 dark:bg-primary-900/20' : ''
             ]"
             @click="$emit('connection-click', conn)"
           >
@@ -185,7 +185,7 @@
                 <!-- Change Exit -->
                 <button
                   @click.stop="$emit('change-exit', conn)"
-                  class="p-1.5 rounded-lg text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/30 hover:text-info-900 dark:hover:text-info-300 transition-colors"
+                  class="p-1.5 rounded-lg text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/30 hover:text-info-900 dark:hover:text-info-300 transition-colors"
                   title="Change Exit Point"
                 >
                   <ArrowPathRoundedSquareIcon class="w-5 h-5" />
@@ -193,7 +193,7 @@
                 <!-- Manage Routing -->
                 <button
                   @click.stop="(event) => { console.log('Globe icon clicked!', conn); $emit('manage-routing', conn); }"
-                  class="p-1.5 rounded-lg text-secondary-600 dark:text-secondary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/30 hover:text-secondary-900 dark:hover:text-secondary-300 transition-colors"
+                  class="p-1.5 rounded-lg text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/30 hover:text-secondary-900 dark:hover:text-secondary-300 transition-colors"
                   title="Manage Routing Policy"
                 >
                   <GlobeAltIcon class="w-5 h-5" />
@@ -390,10 +390,10 @@ function formatPolicy(policy) {
 
 function getLatencyColorClass(latencyMs) {
   if (!latencyMs) return 'bg-text-tertiary'
-  if (latencyMs < 50) return 'bg-success-500'
-  if (latencyMs < 100) return 'bg-warning-500'
-  if (latencyMs < 200) return 'bg-warning-500'
-  return 'bg-error-500'
+  if (latencyMs < 50) return 'bg-primary-500'
+  if (latencyMs < 100) return 'bg-primary-500'
+  if (latencyMs < 200) return 'bg-primary-500'
+  return 'bg-primary-500'
 }
 
 function getPolicyColorClass(policy) {

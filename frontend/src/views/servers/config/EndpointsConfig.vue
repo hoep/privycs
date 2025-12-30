@@ -21,11 +21,11 @@
             placeholder="203.0.113.42"
             @blur="validateIPv4"
             :class="[
-              'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20',
-              ipv4Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-border focus:border-info-500'
+              'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20',
+              ipv4Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border focus:border-primary-500'
             ]"
           />
-          <p v-if="ipv4Error" class="mt-1 text-sm text-error-600 dark:text-error-400">{{ ipv4Error }}</p>
+          <p v-if="ipv4Error" class="mt-1 text-sm text-primary-600 dark:text-primary-400">{{ ipv4Error }}</p>
         </div>
 
         <!-- Public IPv6 -->
@@ -39,11 +39,11 @@
             placeholder="2001:db8::1"
             @blur="validateIPv6"
             :class="[
-              'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20',
-              ipv6Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-border focus:border-info-500'
+              'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20',
+              ipv6Error ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border focus:border-primary-500'
             ]"
           />
-          <p v-if="ipv6Error" class="mt-1 text-sm text-error-600 dark:text-error-400">{{ ipv6Error }}</p>
+          <p v-if="ipv6Error" class="mt-1 text-sm text-primary-600 dark:text-primary-400">{{ ipv6Error }}</p>
         </div>
 
         <!-- Public FQDN -->
@@ -59,17 +59,17 @@
               @blur="handleFQDNBlur"
               @input="dnsLookupFailed = false"
               :class="[
-                'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20',
-                fqdnError || dnsLookupFailed ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-error-50 dark:bg-error-900/20' : 'border-border focus:border-info-500'
+                'w-full rounded-lg border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20',
+                fqdnError || dnsLookupFailed ? 'border-error-500 dark:border-error-500 focus:border-error-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border focus:border-primary-500'
               ]"
             />
             <div v-if="isCheckingDNS" class="absolute right-3 top-3">
-              <div class="animate-spin rounded-full h-5 w-5 border-2 border-info-500 border-t-transparent"></div>
+              <div class="animate-spin rounded-full h-5 w-5 border-2 border-primary-500 border-t-transparent"></div>
             </div>
           </div>
-          <p v-if="fqdnError" class="mt-1 text-sm text-error-600 dark:text-error-400">{{ fqdnError }}</p>
-          <div v-if="dnsLookupResult" class="mt-2 p-3 rounded-lg bg-info-50 dark:bg-info-900/30 border border-info-200 dark:border-info-700">
-            <p class="text-sm text-info-700 dark:text-info-300 font-medium mb-1">DNS Lookup Results:</p>
+          <p v-if="fqdnError" class="mt-1 text-sm text-primary-600 dark:text-primary-400">{{ fqdnError }}</p>
+          <div v-if="dnsLookupResult" class="mt-2 p-3 rounded-lg bg-primary-50 dark:bg-primary-900/30 border border-info-200 dark:border-info-700">
+            <p class="text-sm text-primary-700 dark:text-primary-300 font-medium mb-1">DNS Lookup Results:</p>
             <p v-if="dnsLookupResult.ipv4" class="text-xs text-info-600 dark:text-info-300">IPv4: {{ dnsLookupResult.ipv4 }}</p>
             <p v-if="dnsLookupResult.ipv6" class="text-xs text-info-600 dark:text-info-300">IPv6: {{ dnsLookupResult.ipv6 }}</p>
           </div>
@@ -81,7 +81,7 @@
             Preferred Endpoint
           </label>
           <Menu as="div" class="relative inline-block w-full">
-            <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-info-500/20">
+            <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-500/20">
               <span class="flex items-center space-x-2">
                 <component :is="getPreferenceIcon(endpoints.preference)" class="h-5 w-5 text-text-tertiary" />
                 <span>{{ getPreferenceLabel(endpoints.preference) }}</span>
@@ -123,10 +123,10 @@
       </div>
 
       <!-- Info Box -->
-      <div class="bg-info-50 dark:bg-info-900/20 rounded-lg p-4 border border-info-200 dark:border-info-800">
+      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
         <div class="flex items-start space-x-3">
-          <InformationCircleIcon class="w-5 h-5 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" />
-          <div class="text-sm text-info-700 dark:text-info-300">
+          <InformationCircleIcon class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" />
+          <div class="text-sm text-primary-700 dark:text-primary-300">
             <p class="font-medium mb-1">Auto-Detection Enabled</p>
             <p>
               These values are used as WireGuard peer endpoints when generating client configurations.
@@ -141,7 +141,7 @@
         <button
           @click="resetToDefaults"
           :disabled="isDetecting"
-          class="px-4 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="px-4 py-2 border border-border rounded-lg text-sm font-medium text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span v-if="isDetecting">Detecting IP...</span>
           <span v-else>Reset to Agent Values</span>
@@ -149,7 +149,7 @@
         <button
           @click="saveConfiguration"
           :disabled="isSaving || hasValidationErrors"
-          class="px-6 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-info-600 hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          class="px-6 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <span v-if="isSaving">Saving...</span>
           <span v-else>Save Configuration</span>
@@ -170,7 +170,7 @@
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
                   <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-warning-100 dark:bg-warning-900/20">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-warning-600 dark:text-warning-400" aria-hidden="true" />
+                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
@@ -182,13 +182,13 @@
                         <div class="space-y-1 text-text-secondary">
                           <p v-if="dnsLookupResult?.ipv4">
                             <span class="font-medium">IPv4:</span> {{ dnsLookupResult.ipv4 }}
-                            <span v-if="endpoints.ipv4 && dnsLookupResult.ipv4 !== endpoints.ipv4" class="ml-2 text-warning-600 dark:text-warning-400">
+                            <span v-if="endpoints.ipv4 && dnsLookupResult.ipv4 !== endpoints.ipv4" class="ml-2 text-primary-600 dark:text-primary-400">
                               (Current: {{ endpoints.ipv4 }})
                             </span>
                           </p>
                           <p v-if="dnsLookupResult?.ipv6">
                             <span class="font-medium">IPv6:</span> {{ dnsLookupResult.ipv6 }}
-                            <span v-if="endpoints.ipv6 && dnsLookupResult.ipv6 !== endpoints.ipv6" class="ml-2 text-warning-600 dark:text-warning-400">
+                            <span v-if="endpoints.ipv6 && dnsLookupResult.ipv6 !== endpoints.ipv6" class="ml-2 text-primary-600 dark:text-primary-400">
                               (Current: {{ endpoints.ipv6 }})
                             </span>
                           </p>
@@ -204,14 +204,14 @@
                   <button
                     type="button"
                     @click="updateFromDNS"
-                    class="inline-flex w-full justify-center rounded-lg bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:col-start-2"
+                    class="inline-flex w-full justify-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:col-start-2"
                   >
                     Update from DNS
                   </button>
                   <button
                     type="button"
                     @click="confirmManualOverride"
-                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-warning-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-warning-500 sm:col-start-3 sm:mt-0"
+                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:col-start-3 sm:mt-0"
                   >
                     Keep Manual Values
                   </button>

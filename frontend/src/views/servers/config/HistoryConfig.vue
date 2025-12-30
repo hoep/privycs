@@ -9,7 +9,7 @@
 
     <!-- Loading State -->
     <div v-if="isLoading" class="text-center py-12">
-      <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
+      <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
       <p class="mt-4 text-text-secondary">Loading drift history...</p>
     </div>
 
@@ -30,16 +30,16 @@
           <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ driftHistory.length }}</div>
           <div class="text-sm text-primary-700 dark:text-primary-300">Total Drifts</div>
         </div>
-        <div class="bg-success-50 dark:bg-success-900/20 rounded-lg p-4 border border-success-200 dark:border-success-800">
-          <div class="text-2xl font-bold text-success-600 dark:text-success-400">{{ resolvedCount }}</div>
+        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
+          <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ resolvedCount }}</div>
           <div class="text-sm text-success-700 dark:text-success-300">Resolved</div>
         </div>
-        <div class="bg-warning-50 dark:bg-warning-900/20 rounded-lg p-4 border border-warning-200 dark:border-warning-800">
-          <div class="text-2xl font-bold text-warning-600 dark:text-warning-400">{{ activeCount }}</div>
+        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
+          <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ activeCount }}</div>
           <div class="text-sm text-warning-700 dark:text-warning-300">Active</div>
         </div>
-        <div class="bg-secondary-50 dark:bg-secondary-900/20 rounded-lg p-4 border border-secondary-200 dark:border-secondary-800">
-          <div class="text-2xl font-bold text-secondary-600 dark:text-secondary-400">{{ autoResolvedCount }}</div>
+        <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 border border-primary-200 dark:border-primary-800">
+          <div class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ autoResolvedCount }}</div>
           <div class="text-sm text-secondary-700 dark:text-secondary-300">Auto-Resolved</div>
         </div>
       </div>
@@ -51,7 +51,7 @@
             <input
               type="checkbox"
               v-model="showResolved"
-              class="rounded border-border text-info-600 focus:ring-info-500"
+              class="rounded border-border text-primary-600 focus:ring-primary-500"
             />
             <span class="text-sm text-text-secondary">Show Resolved</span>
           </label>
@@ -59,7 +59,7 @@
             <input
               type="checkbox"
               v-model="showActive"
-              class="rounded border-border text-info-600 focus:ring-info-500"
+              class="rounded border-border text-primary-600 focus:ring-primary-500"
             />
             <span class="text-sm text-text-secondary">Show Active</span>
           </label>
@@ -170,7 +170,7 @@
               <td class="px-4 py-3 text-right text-sm font-medium whitespace-nowrap">
                 <button
                   @click="viewDriftDetails(drift)"
-                  class="text-info-600 dark:text-info-400 hover:text-info-800 dark:hover:text-info-300 mr-3"
+                  class="text-primary-600 dark:text-primary-400 hover:text-info-800 dark:hover:text-info-300 mr-3"
                 >
                   View
                 </button>
@@ -370,9 +370,9 @@ const formatResolution = (resolution: string): string => {
 // Get resolution badge class
 const getResolutionClass = (resolution: string): string => {
   const classMap: Record<string, string> = {
-    'auto_resolved': 'text-secondary-600 dark:text-secondary-400',
+    'auto_resolved': 'text-primary-600 dark:text-primary-400',
     'reverted': 'text-primary-600 dark:text-primary-400',
-    'accepted_update_desired': 'text-success-600 dark:text-success-400',
+    'accepted_update_desired': 'text-primary-600 dark:text-primary-400',
     'ignored': 'text-text-tertiary',
     'manual': 'text-primary-600 dark:text-primary-400'
   }

@@ -204,9 +204,9 @@
                     </div>
                   </div>
 
-                  <div class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+                  <div class="rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 p-4">
                     <div class="flex">
-                      <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mr-3 flex-shrink-0 mt-0.5" />
+                      <InformationCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 mr-3 flex-shrink-0 mt-0.5" />
                       <div>
                         <h5 class="text-sm font-medium text-info-900 dark:text-info-300 mb-1">
                           What this means:
@@ -306,7 +306,7 @@
                       <p v-if="!wizardErrors.interfaceName" class="mt-1 text-xs text-text-secondary">
                         {{ suggestAvailableInterfaceName() ? `Suggested: ${suggestAvailableInterfaceName()}` : 'Example: wg0, wg1, vpn0' }}
                       </p>
-                      <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
+                      <p v-else class="mt-1 text-xs text-primary-600 dark:text-primary-400">
                         {{ wizardErrors.interfaceName }}
                       </p>
                     </div>
@@ -329,7 +329,7 @@
                       <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-text-secondary">
                         {{ wizardData.mode === 'client' ? 'Not required for client mode' : `Suggested: ${suggestedPort}` }}
                       </p>
-                      <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
+                      <p v-else class="mt-1 text-xs text-primary-600 dark:text-primary-400">
                         {{ wizardErrors.listenPort }}
                       </p>
                     </div>
@@ -354,7 +354,7 @@
                       <p v-if="!wizardErrors.ipv4Address" class="mt-1 text-xs text-text-secondary">
                         Private IPv4 address range for the VPN network
                       </p>
-                      <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
+                      <p v-else class="mt-1 text-xs text-primary-600 dark:text-primary-400">
                         {{ wizardErrors.ipv4Address }}
                       </p>
                     </div>
@@ -379,7 +379,7 @@
                       <p v-if="!wizardErrors.ipv6Address" class="mt-1 text-xs text-text-secondary">
                         Private IPv6 address range for dual-stack VPN (e.g., fd00::/64)
                       </p>
-                      <p v-else class="mt-1 text-xs text-error-600 dark:text-error-400">
+                      <p v-else class="mt-1 text-xs text-primary-600 dark:text-primary-400">
                         {{ wizardErrors.ipv6Address }}
                       </p>
                     </div>
@@ -612,7 +612,7 @@
                         <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
                           <span
                             class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                            :class="recommendedConfig.natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-text ring-border'"
+                            :class="recommendedConfig.natEnabled ? 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-text ring-border'"
                           >
                             {{ recommendedConfig.natStatus }}
                           </span>
@@ -812,7 +812,7 @@ const useCases = [
     description: 'Provide VPN access to remote clients for secure internet browsing',
     icon: GlobeAltIcon,
     badge: 'Most Common',
-    badgeClass: 'bg-info-50 dark:bg-info-900/20 text-info-700 dark:text-info-400 ring-info-600/20',
+    badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-info-700 dark:text-info-400 ring-info-600/20',
     role: 'server',
     mode: 'server'
   },
@@ -822,7 +822,7 @@ const useCases = [
     description: 'Connect two office networks transparently without NAT',
     icon: ArrowsRightLeftIcon,
     badge: 'Enterprise',
-    badgeClass: 'bg-secondary-50 dark:bg-secondary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
+    badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
     role: 'routing',
     mode: 'hybrid'
   },
@@ -832,7 +832,7 @@ const useCases = [
     description: 'Join a mesh VPN as a peer node for distributed networking',
     icon: ShareIcon,
     badge: 'Advanced',
-    badgeClass: 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-success-600/20',
+    badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20',
     role: 'overlay',
     mode: 'hybrid'
   },
@@ -842,7 +842,7 @@ const useCases = [
     description: 'Route traffic from mesh network to internet as exit point',
     icon: ServerIcon,
     badge: 'Specialized',
-    badgeClass: 'bg-warning-50 dark:bg-warning-900/20 text-warning-700 dark:text-warning-400 ring-warning-600/20',
+    badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-warning-700 dark:text-warning-400 ring-warning-600/20',
     role: 'overlay',
     mode: 'client'
   },
@@ -852,7 +852,7 @@ const useCases = [
     description: 'Multi-hop VPN with automatic provider selection and rotation',
     icon: ShareIcon,
     badge: 'Multi-Hop',
-    badgeClass: 'bg-secondary-50 dark:bg-secondary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
+    badgeClass: 'bg-primary-50 dark:bg-primary-900/20 text-secondary-700 dark:text-secondary-400 ring-secondary-600/20',
     role: 'overlay-provider',
     mode: 'client'
   }

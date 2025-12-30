@@ -5,7 +5,7 @@
       <h3 class="text-lg font-semibold text-text mb-4">Live Metrics</h3>
 
       <div v-if="loading" class="text-center py-12">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 mx-auto"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
         <p class="mt-4 text-text-tertiary">Loading metrics...</p>
       </div>
 
@@ -14,7 +14,7 @@
         <div class="subcard p-4">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-2">
-              <CpuChipIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
+              <CpuChipIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <span class="text-sm font-medium text-text-secondary">System Performance</span>
             </div>
           </div>
@@ -25,7 +25,7 @@
                 <p class="text-xs text-text-tertiary">CPU</p>
               </div>
               <div>
-                <span class="text-2xl font-bold text-secondary-600 dark:text-secondary-400">{{ formatNumber(memoryHistory[memoryHistory.length - 1] || 0) }}%</span>
+                <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatNumber(memoryHistory[memoryHistory.length - 1] || 0) }}%</span>
                 <p class="text-xs text-text-tertiary">Memory</p>
               </div>
             </div>
@@ -48,7 +48,7 @@
         <div class="subcard p-4">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-2">
-              <ArrowDownTrayIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
+              <ArrowDownTrayIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <span class="text-sm font-medium text-text-secondary">Network Traffic</span>
             </div>
           </div>
@@ -59,7 +59,7 @@
                 <p class="text-xs text-text-tertiary">RX</p>
               </div>
               <div>
-                <span class="text-2xl font-bold text-warning-600 dark:text-warning-400">{{ formatBytesPerSec(txHistory[txHistory.length - 1] || 0) }}</span>
+                <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatBytesPerSec(txHistory[txHistory.length - 1] || 0) }}</span>
                 <p class="text-xs text-text-tertiary">TX</p>
               </div>
             </div>
@@ -82,8 +82,8 @@
     <!-- System Information -->
     <div class="card p-6">
       <div class="flex items-center space-x-3 mb-6">
-        <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
-          <svg class="h-5 w-5 text-info-600 dark:text-info-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+          <svg class="h-5 w-5 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
           </svg>
         </div>
@@ -228,8 +228,8 @@
     <div class="card p-6">
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center space-x-3">
-          <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-            <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
+          <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+            <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
           </div>
           <div>
             <h3 class="text-lg font-semibold text-text">VPN Interfaces</h3>
@@ -238,7 +238,7 @@
         </div>
         <router-link
           to="/interfaces"
-          class="text-sm text-info-600 dark:text-info-400 hover:text-info-700 dark:hover:text-info-300 font-medium flex items-center space-x-1"
+          class="text-sm text-primary-600 dark:text-primary-400 hover:text-info-700 dark:hover:text-info-300 font-medium flex items-center space-x-1"
         >
           <span>Manage</span>
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -266,14 +266,14 @@
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center space-x-3">
               <div class="relative">
-                <div class="w-10 h-10 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg flex items-center justify-center">
-                  <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
+                <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
+                  <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div class="absolute -top-1 -right-1 w-3 h-3 bg-success-500 rounded-full animate-pulse border-2 border-surface"></div>
               </div>
               <div>
                 <h4 class="font-semibold text-text">{{ iface.name }}</h4>
-                <span class="text-xs px-2 py-0.5 rounded-full bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-300">
+                <span class="text-xs px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
                   {{ iface.type || 'WireGuard' }}
                 </span>
               </div>
@@ -445,11 +445,12 @@ const loadSystemMetrics = async () => {
   }
 }
 
-// Load network bandwidth history from database (last 150 values for 5min window)
+// Load network bandwidth history from database (last 50 data points)
 const loadBandwidth = async () => {
   try {
-    // Use agent-specific network metrics endpoint (data comes from network_metrics_timeseries)
-    const result = await apiRequest(`/api/v1/agents/${props.serverId}/network/history?limit=150`)
+    // Use agent-specific network metrics endpoint
+    // Limit to 50 data points for a cleaner visualization
+    const result = await apiRequest(`/api/v1/agents/${props.serverId}/network/history?limit=50`)
     if (result.success && result.data && result.data.length > 0) {
       // Data is already in chronological order (oldest first) from API
       rxHistory.value = result.data.map(d => d.rx_bytes_per_sec || 0)

@@ -10,12 +10,12 @@
       </div>
 
       <!-- Info Banner -->
-      <div class="mb-6 p-4 rounded-lg bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-800">
+      <div class="mb-6 p-4 rounded-lg bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800">
         <div class="flex">
           <InformationCircleIcon class="h-5 w-5 text-info-500 flex-shrink-0 mt-0.5" />
           <div class="ml-3">
             <h3 class="text-sm font-medium text-info-800 dark:text-info-200">About Overlay Networks</h3>
-            <p class="mt-1 text-sm text-info-700 dark:text-info-300">
+            <p class="mt-1 text-sm text-primary-700 dark:text-primary-300">
               The veth subnet is used for internal communication between the host and VPN exit namespaces.
               Each VPN provider peer gets a /{{ config.overlay_veth_prefix_length || 30 }} subnet within this range.
               Changes will apply to new namespace connections.
@@ -38,7 +38,7 @@
                   type="text"
                   v-model="config.overlay_veth_base_subnet"
                   placeholder="10.200.0.0/16"
-                  class="w-full rounded-lg border border-border pl-10 pr-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                  class="w-full rounded-lg border border-border pl-10 pr-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                 />
               </div>
               <p class="mt-1 text-xs text-text-tertiary">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</p>
@@ -74,8 +74,8 @@
         <!-- Status Message -->
         <div v-if="message" class="p-4 rounded-lg" :class="[
           messageType === 'success'
-            ? 'bg-success-50 dark:bg-success-900/20 text-success-800 dark:text-success-200 border border-success-200 dark:border-success-800'
-            : 'bg-error-50 dark:bg-error-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
+            ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-800'
+            : 'bg-primary-50 dark:bg-primary-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
         ]">
           <div class="flex items-center">
             <CheckCircleIcon v-if="messageType === 'success'" class="h-5 w-5 mr-2" />
@@ -97,7 +97,7 @@
           <button
             @click="loadConfig"
             :disabled="isLoading"
-            class="inline-flex items-center px-4 py-2.5 bg-surface-tertiary hover:bg-surface-hover text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="inline-flex items-center px-4 py-2.5 bg-surface-tertiary hover:bg-surface-hover text-text text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <ArrowPathIcon :class="['h-4 w-4 mr-2', { 'animate-spin': isLoading }]" />
             {{ isLoading ? 'Loading...' : 'Refresh' }}
@@ -105,7 +105,7 @@
           <button
             @click="saveConfig"
             :disabled="isSaving || !hasChanges"
-            class="inline-flex items-center px-4 py-2.5 bg-info-600 hover:bg-info-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <ArrowPathIcon v-if="isSaving" class="animate-spin h-4 w-4 mr-2" />
             <CheckIcon v-else class="h-4 w-4 mr-2" />

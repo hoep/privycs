@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -48,14 +48,14 @@
                 <p class="mt-3 text-4xl font-bold text-text">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <GlobeAltIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary">All imported providers</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Active Providers -->
@@ -67,14 +67,14 @@
                 <p class="mt-3 text-4xl font-bold text-text">{{ stats.active }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary">Currently active</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Healthy Providers -->
@@ -86,14 +86,14 @@
                 <p class="mt-3 text-4xl font-bold text-text">{{ stats.healthy }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <HeartIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <HeartIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary">Passing health checks</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <!-- Countries -->
@@ -105,14 +105,14 @@
                 <p class="mt-3 text-4xl font-bold text-text">{{ stats.countries }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <MapIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <MapIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary">Unique countries</p>
           </div>
-          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
@@ -212,7 +212,7 @@
       <div v-else-if="error" class="mt-8 pb-12">
         <div class="shadow ring-1 ring-border rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
-            <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
+            <p class="text-sm text-primary-600 dark:text-primary-400">{{ error }}</p>
             <button
               @click="loadProviders"
               class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
@@ -270,7 +270,7 @@
                 >
                   <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm">
                     <div class="flex items-center gap-2">
-                      <GlobeAltIcon class="h-5 w-5 text-secondary-600 dark:text-secondary-400" />
+                      <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                       <span class="font-medium text-text">{{ provider.peer_name || provider.endpoint || 'Provider ' + provider.id }}</span>
                     </div>
                   </td>
@@ -325,7 +325,7 @@
                       </button>
                       <button
                         @click="healthCheckProvider(provider)"
-                        class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-2 py-1 text-xs font-semibold text-white hover:bg-info-500"
+                        class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-2 py-1 text-xs font-semibold text-white hover:bg-primary-700"
                         title="Health Check"
                       >
                         <HeartIcon class="h-3 w-3" />
@@ -534,9 +534,9 @@ const getCountryFlag = (countryCode) => {
 }
 
 const getLatencyColor = (latency) => {
-  if (latency < 50) return 'text-success-600 dark:text-success-400'
-  if (latency < 100) return 'text-warning-600 dark:text-warning-400'
-  return 'text-error-600 dark:text-error-400'
+  if (latency < 50) return 'text-primary-600 dark:text-primary-400'
+  if (latency < 100) return 'text-primary-600 dark:text-primary-400'
+  return 'text-primary-600 dark:text-primary-400'
 }
 
 const getHealthColor = (healthStatus) => {

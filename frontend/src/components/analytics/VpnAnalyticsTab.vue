@@ -98,14 +98,14 @@
               <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_vpn_traffic_bytes) }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <LockClosedIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <LockClosedIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">VPN data transfer</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- AVG Bandwidth -->
@@ -117,14 +117,14 @@
               <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_bytes_per_sec) }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <UsersIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Average throughput</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Avg Latency -->
@@ -136,14 +136,14 @@
               <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ aggregatedMetrics.avg_latency_ms.toFixed(1) }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                <ClockIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ClockIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Response time (ms)</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Connection Stability -->
@@ -155,14 +155,14 @@
               <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ aggregatedMetrics.connection_stability.toFixed(1) }}%</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Uptime reliability</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
     </div>
 
@@ -265,8 +265,8 @@
               <!-- RX / TX -->
               <td class="px-4 py-3 whitespace-nowrap text-right">
                 <div class="text-sm text-text tabular-nums">
-                  <div class="text-success-600 dark:text-success-400 text-xs">↓ {{ formatBytes(peer.total_rx_bytes) }}</div>
-                  <div class="text-info-600 dark:text-info-400 text-xs">↑ {{ formatBytes(peer.total_tx_bytes) }}</div>
+                  <div class="text-primary-600 dark:text-primary-400 text-xs">↓ {{ formatBytes(peer.total_rx_bytes) }}</div>
+                  <div class="text-primary-600 dark:text-primary-400 text-xs">↑ {{ formatBytes(peer.total_tx_bytes) }}</div>
                 </div>
               </td>
               <!-- Avg Latency -->

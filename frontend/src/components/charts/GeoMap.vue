@@ -20,7 +20,7 @@
             :disabled="isLoading"
             :class="[
               selectedDataType === type.value
-                ? 'bg-info-600 text-white font-semibold'
+                ? 'bg-primary-600 text-white font-semibold'
                 : 'text-text hover:bg-surface-tertiary',
               'px-3 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
@@ -71,7 +71,7 @@
             :disabled="isLoading"
             :class="[
               attackVectorTimeRange === range.value
-                ? 'bg-warning-600 text-white font-semibold'
+                ? 'bg-primary-600 text-white font-semibold'
                 : 'text-text hover:bg-surface-tertiary',
               'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
@@ -95,8 +95,8 @@
               <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalBans }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-error-600 dark:text-error-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                 </svg>
               </div>
@@ -104,7 +104,7 @@
           </div>
           <p class="text-xs text-text-secondary truncate">In selected time range</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Countries -->
@@ -116,8 +116,8 @@
               <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalCountries }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
@@ -125,7 +125,7 @@
           </div>
           <p class="text-xs text-text-secondary truncate">With security events</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Top Aggressor -->
@@ -137,14 +137,14 @@
               <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ topCountry.name || '-' }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                <ShieldExclamationIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <ShieldExclamationIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">{{ topCountry.count || 0 }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- Unique IPs -->
@@ -156,8 +156,8 @@
               <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ uniqueIPs }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
                 </svg>
               </div>
@@ -165,7 +165,7 @@
           </div>
           <p class="text-xs text-text-secondary truncate">Across all {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
     </div>
 

@@ -42,7 +42,7 @@ const props = defineProps({
   },
   dataLimit: {
     type: Number,
-    default: 60
+    default: 50
   },
   agentId: {
     type: String,
@@ -76,31 +76,38 @@ const colors = computed(() => ({
 const processedData = computed(() => {
   // If history arrays are provided via props, use those directly
   if (props.uploadHistory && props.uploadHistory.length > 0) {
-    // Generate time labels for history data
+    // Generate time labels for history data (5 second intervals)
     const now = new Date()
     const times = props.uploadHistory.map((_, i) => {
-      const time = new Date(now.getTime() - (props.uploadHistory.length - 1 - i) * 2000) // 2s intervals
-      return time.toLocaleTimeString()
+      const time = new Date(now.getTime() - (props.uploadHistory.length - 1 - i) * 5000)
+      return time.toLocaleTimeString(undefined, { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
     })
 
     return {
       times,
-      tx: props.uploadHistory.map(v => Number(v) || 0),    // Positive for TX (above zero line)
-      rx: props.downloadHistory.map(v => -(Number(v) || 0))  // Negative for RX (below zero line)
+      tx: props.uploadHistory.map(v => Number(v) || 0),
+      rx: props.downloadHistory.map(v => -(Number(v) || 0))
     }
   }
 
   // Otherwise use fetched history data
   if (!historyData.value.length) return { times: [], tx: [], rx: [] }
 
-  const sorted = [...historyData.value].sort((a, b) =>
-    new Date(a.timestamp) - new Date(b.timestamp)
-  )
+  // API returns 'time' (agent-specific) or 'timestamp' (aggregate) field
+  const sorted = [...historyData.value].sort((a, b) => {
+    const timeA = a.time || a.timestamp
+    const timeB = b.time || b.timestamp
+    return new Date(timeA) - new Date(timeB)
+  })
 
   return {
-    times: sorted.map(d => new Date(d.timestamp).toLocaleTimeString()),
-    tx: sorted.map(d => Number(d.tx_bytes_per_sec) || 0),    // Positive for TX (above zero line)
-    rx: sorted.map(d => -(Number(d.rx_bytes_per_sec) || 0))  // Negative for RX (below zero line)
+    times: sorted.map(d => {
+      const timeField = d.time || d.timestamp
+      const date = new Date(timeField)
+      return date.toLocaleTimeString(undefined, { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    }),
+    tx: sorted.map(d => Number(d.tx_bytes_per_sec) || 0),
+    rx: sorted.map(d => -(Number(d.rx_bytes_per_sec) || 0))
   }
 })
 
@@ -131,7 +138,6 @@ const chartOption = computed(() => ({
     },
     axisLine: { show: false },
     splitNumber: 4
-    // Let ECharts auto-scale based on data (no forced min/max)
   },
   tooltip: {
     trigger: 'axis',
@@ -148,7 +154,6 @@ const chartOption = computed(() => ({
     formatter: (params) => {
       if (!params || params.length === 0) return ''
 
-      // Time display at top (same as DualMetricChart)
       const timeLabel = params[0]?.name || ''
       let tooltipContent = ''
 
@@ -156,7 +161,6 @@ const chartOption = computed(() => ({
         tooltipContent += `<div style="font-size: 11px; opacity: 0.7; margin-bottom: 4px;">${timeLabel}</div>`
       }
 
-      // Metrics with color indicators (same styling as DualMetricChart)
       params.forEach(param => {
         const color = param.seriesName === 'Upload' ? colors.value.tx : colors.value.rx
         const absoluteValue = Math.abs(param.value)
@@ -276,16 +280,14 @@ const fetchBandwidthHistory = async () => {
     }
     error.value = null
 
-    // Use agent-specific endpoint if agentId is provided, otherwise use global endpoint
     const endpoint = props.agentId
       ? `/api/v1/agents/${props.agentId}/network/history?limit=${props.dataLimit}`
       : `/api/v1/agents/bandwidth/history?limit=${props.dataLimit}`
 
     const data = await apiRequest(endpoint)
-    const result = data
 
-    if (result.data) {
-      historyData.value = result.data
+    if (data.data) {
+      historyData.value = data.data
       updateChart()
     } else {
       throw new Error('Invalid response format')
@@ -302,7 +304,6 @@ const fetchBandwidthHistory = async () => {
 // Chart management
 const initChart = () => {
   if (!chartRef.value) return
-
   chartInstance = echarts.init(chartRef.value)
   updateChart()
 }
@@ -345,7 +346,7 @@ watch([() => props.autoRefresh, () => props.refreshInterval], () => {
   startAutoRefresh()
 })
 
-// Lifecycle
+// Lifecycle - SIMPLE: always fetch and start refresh
 onMounted(async () => {
   await nextTick()
   initChart()

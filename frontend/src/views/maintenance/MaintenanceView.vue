@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <WrenchScrewdriverIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -23,7 +23,7 @@
             <button
               @click="backfillAll"
               :disabled="backfillAllLoading || loading || totalGapsCount === 0"
-              class="inline-flex items-center px-3 py-1.5 bg-secondary-600 border border-secondary-600 rounded-lg text-xs font-medium text-white hover:bg-secondary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="inline-flex items-center px-3 py-1.5 bg-primary-600 border border-primary-600 rounded-lg text-xs font-medium text-white hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <RocketLaunchIcon :class="['h-3.5 w-3.5 mr-1.5', backfillAllLoading && 'animate-pulse']" />
               {{ backfillAllLoading ? 'Backfilling...' : `Backfill All (${totalGapsCount})` }}
@@ -48,10 +48,10 @@
               @click="activeTab = tab.id"
               :class="[
                 activeTab === tab.id
-                  ? 'text-secondary-600 dark:text-secondary-400 font-semibold'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
                   : 'text-text-tertiary hover:text-text-secondary',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-secondary-50 dark:bg-secondary-900/20'
+                activeTab === tab.id && 'bg-primary-50 dark:bg-primary-900/20'
               ]"
             >
               <component :is="tab.icon" class="h-4 w-4" />
@@ -75,7 +75,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <!-- Worker Health with Tier Status Popover -->
             <Popover class="relative">
-              <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-secondary-500 focus:ring-offset-2 dark:focus:ring-offset-surface rounded-xl">
+              <PopoverButton class="w-full text-left focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface rounded-xl">
                 <div class="relative overflow-hidden card hover:shadow-md transition-shadow cursor-pointer">
                   <div class="p-6 h-[150px] flex flex-col justify-between">
                     <div class="flex items-start justify-between">
@@ -87,9 +87,9 @@
                       </div>
                       <div class="flex-shrink-0 ml-4">
                         <div class="p-2.5 rounded-lg" :class="getHealthBadgeClass(workerStatus?.overall_health)">
-                          <CheckCircleIcon v-if="workerStatus?.overall_health === 'healthy'" class="h-7 w-7 text-success-600 dark:text-success-400" />
-                          <ExclamationTriangleIcon v-else-if="workerStatus?.overall_health === 'degraded'" class="h-7 w-7 text-warning-600 dark:text-warning-400" />
-                          <XCircleIcon v-else class="h-7 w-7 text-error-600 dark:text-error-400" />
+                          <CheckCircleIcon v-if="workerStatus?.overall_health === 'healthy'" class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                          <ExclamationTriangleIcon v-else-if="workerStatus?.overall_health === 'degraded'" class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                          <XCircleIcon v-else class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                         </div>
                       </div>
                     </div>
@@ -97,7 +97,7 @@
                       <p class="text-xs text-text-tertiary truncate">
                         {{ workerStatus?.enabled ? 'Worker running' : 'Worker disabled' }}
                       </p>
-                      <p v-if="tierWarningsCount > 0" class="text-xs text-warning-600 dark:text-warning-400 font-medium">
+                      <p v-if="tierWarningsCount > 0" class="text-xs text-primary-600 dark:text-primary-400 font-medium">
                         {{ tierWarningsCount }} tier warning{{ tierWarningsCount > 1 ? 's' : '' }}
                       </p>
                     </div>
@@ -142,22 +142,10 @@
                           </div>
                           <div class="flex-shrink-0 ml-3">
                             <span
-                              :class="[
-                                'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
-                                tier.status === 'healthy' ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' :
-                                tier.status === 'warning' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400' :
-                                tier.status === 'critical' ? 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400' :
-                                'bg-surface-secondary text-text-secondary'
-                              ]"
+                              class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-400"
                             >
                               <span
-                                :class="[
-                                  'w-1.5 h-1.5 rounded-full mr-1.5',
-                                  tier.status === 'healthy' ? 'bg-success-500' :
-                                  tier.status === 'warning' ? 'bg-warning-500' :
-                                  tier.status === 'critical' ? 'bg-error-500' :
-                                  'bg-text-tertiary'
-                                ]"
+                                class="w-1.5 h-1.5 rounded-full mr-1.5 bg-primary-500"
                               ></span>
                               {{ tier.status }}
                             </span>
@@ -171,12 +159,7 @@
                           </div>
                           <div class="h-1.5 bg-surface-tertiary rounded-full overflow-hidden">
                             <div
-                              class="h-full rounded-full transition-all duration-300"
-                              :class="[
-                                tier.data_completeness_percent >= 95 ? 'bg-success-500' :
-                                tier.data_completeness_percent >= 80 ? 'bg-warning-500' :
-                                'bg-error-500'
-                              ]"
+                              class="h-full rounded-full transition-all duration-300 bg-primary-500"
                               :style="{ width: Math.min(tier.data_completeness_percent, 100) + '%' }"
                             ></div>
                           </div>
@@ -185,10 +168,10 @@
                     </div>
 
                     <!-- Footer with recommended action -->
-                    <div v-if="workerStatus?.recommended_action" class="bg-warning-50 dark:bg-warning-900/20 px-4 py-3 border-t border-warning-100 dark:border-warning-800/30">
+                    <div v-if="workerStatus?.recommended_action" class="bg-primary-50 dark:bg-primary-900/20 px-4 py-3 border-t border-primary-100 dark:border-primary-800/30">
                       <div class="flex items-start gap-2">
-                        <InformationCircleIcon class="h-4 w-4 text-warning-600 dark:text-warning-400 flex-shrink-0 mt-0.5" />
-                        <p class="text-xs text-warning-800 dark:text-warning-300">
+                        <InformationCircleIcon class="h-4 w-4 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
+                        <p class="text-xs text-primary-800 dark:text-primary-300">
                           {{ workerStatus.recommended_action }}
                         </p>
                       </div>
@@ -209,14 +192,14 @@
                     </p>
                   </div>
                   <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                      <TableCellsIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                    <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                      <TableCellsIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                     </div>
                   </div>
                 </div>
                 <p class="text-xs text-text-tertiary truncate">Aggregation tables</p>
               </div>
-              <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+              <div class="h-1 bg-primary-500"></div>
             </div>
 
             <!-- Complete Tables -->
@@ -230,14 +213,14 @@
                     </p>
                   </div>
                   <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                      <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                    <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                      <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                     </div>
                   </div>
                 </div>
                 <p class="text-xs text-text-tertiary truncate">No gaps found</p>
               </div>
-              <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+              <div class="h-1 bg-primary-500"></div>
             </div>
 
             <!-- Gaps Found -->
@@ -251,14 +234,14 @@
                     </p>
                   </div>
                   <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                      <ExclamationTriangleIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+                    <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                      <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                     </div>
                   </div>
                 </div>
                 <p class="text-xs text-text-tertiary truncate">Across all tables</p>
               </div>
-              <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
+              <div class="h-1 bg-primary-500"></div>
             </div>
           </div>
 
@@ -344,13 +327,13 @@
                     <td class="px-6 py-4 whitespace-nowrap">
                       <span
                         v-if="table.gap_count > 0"
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-200"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200"
                       >
                         {{ table.gap_count }} {{ table.gap_count === 1 ? 'gap' : 'gaps' }}
                       </span>
                       <span
                         v-else
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200"
                       >
                         Complete
                       </span>
@@ -359,7 +342,7 @@
                       <button
                         v-if="table.gap_count > 0"
                         @click="showGaps(table)"
-                        class="text-secondary-600 dark:text-secondary-400 hover:text-secondary-900 dark:hover:text-secondary-300 transition-colors"
+                        class="text-primary-600 dark:text-primary-400 hover:text-secondary-900 dark:hover:text-secondary-300 transition-colors"
                       >
                         View Gaps
                       </button>
@@ -387,7 +370,7 @@
           <template v-else>
             <!-- Running Operations Banner -->
             <template v-for="(op, opKey) in runningOperations" :key="opKey">
-              <div v-if="op && op.status === 'running'" class="mb-6 bg-secondary-50 dark:bg-secondary-900/20 border border-secondary-200 dark:border-secondary-700 rounded-lg p-4">
+              <div v-if="op && op.status === 'running'" class="mb-6 bg-primary-50 dark:bg-primary-900/20 border border-secondary-200 dark:border-secondary-700 rounded-lg p-4">
                 <div class="flex items-center">
                   <div class="flex-shrink-0">
                     <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary-600"></div>
@@ -396,7 +379,7 @@
                     <h3 class="text-sm font-semibold text-secondary-800 dark:text-secondary-200">
                       {{ operationDisplayNames[opKey] || opKey }} is running in background
                     </h3>
-                    <p class="text-sm text-secondary-600 dark:text-secondary-400 mt-1">
+                    <p class="text-sm text-primary-600 dark:text-primary-400 mt-1">
                       Started {{ formatRelativeTime(op.started_at) }}
                       <span v-if="op.table_name"> on table: {{ op.table_name }}</span>
                       <span v-else> on all tables</span>
@@ -422,8 +405,8 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                        <CircleStackIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                        <CircleStackIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                       </div>
                     </div>
                   </div>
@@ -431,7 +414,7 @@
                     {{ dbHealth?.database_name || 'Unknown' }}
                   </p>
                 </div>
-                <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+                <div class="h-1 bg-primary-500"></div>
               </div>
 
               <!-- Total Tables -->
@@ -445,14 +428,14 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                        <TableCellsIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                        <TableCellsIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-tertiary truncate">User tables in database</p>
                 </div>
-                <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+                <div class="h-1 bg-primary-500"></div>
               </div>
 
               <!-- Dead Tuples -->
@@ -466,9 +449,9 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-warning-100 dark:bg-warning-900/30' : 'bg-success-100 dark:bg-success-900/30'">
-                        <ExclamationTriangleIcon v-if="dbHealth?.total_dead_tuples > 100000" class="h-7 w-7 text-warning-600 dark:text-warning-400" />
-                        <CheckCircleIcon v-else class="h-7 w-7 text-success-600 dark:text-success-400" />
+                      <div class="p-2.5" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-primary-100 dark:bg-primary-900/30'">
+                        <ExclamationTriangleIcon v-if="dbHealth?.total_dead_tuples > 100000" class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                        <CheckCircleIcon v-else class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                       </div>
                     </div>
                   </div>
@@ -476,7 +459,7 @@
                     {{ dbTablesNeedingAttention }} tables need attention
                   </p>
                 </div>
-                <div class="h-1" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-gradient-to-r from-warning-500 to-warning-600' : 'bg-gradient-to-r from-success-500 to-success-600'"></div>
+                <div class="h-1 bg-primary-500"></div>
               </div>
 
               <!-- Estimated Bloat -->
@@ -490,9 +473,9 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-error-100 dark:bg-error-900/30' : 'bg-success-100 dark:bg-success-900/30'">
-                        <XCircleIcon v-if="dbHealth?.avg_bloat_percent > 15" class="h-7 w-7 text-error-600 dark:text-error-400" />
-                        <CheckCircleIcon v-else class="h-7 w-7 text-success-600 dark:text-success-400" />
+                      <div class="p-2.5" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-primary-100 dark:bg-primary-900/30'">
+                        <XCircleIcon v-if="dbHealth?.avg_bloat_percent > 15" class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                        <CheckCircleIcon v-else class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                       </div>
                     </div>
                   </div>
@@ -500,7 +483,7 @@
                     Avg {{ (dbHealth?.avg_bloat_percent || 0).toFixed(1) }}% bloat
                   </p>
                 </div>
-                <div class="h-1" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-gradient-to-r from-error-500 to-error-600' : 'bg-gradient-to-r from-success-500 to-success-600'"></div>
+                <div class="h-1 bg-primary-500"></div>
               </div>
             </div>
 
@@ -521,7 +504,7 @@
                       <button
                         @click="runQuickVacuum()"
                         :disabled="operationLoading['vacuum']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-secondary-600 text-white text-sm font-medium rounded-lg hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <ArrowPathIcon :class="['h-5 w-5 mr-2', operationLoading['vacuum'] && 'animate-spin']" />
                         {{ operationLoading['vacuum'] ? 'Running...' : 'VACUUM ANALYZE' }}
@@ -538,7 +521,7 @@
                       <button
                         @click="runQuickAnalyze()"
                         :disabled="operationLoading['analyze']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-success-600 text-white text-sm font-medium rounded-lg hover:bg-success-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <ChartBarIcon :class="['h-5 w-5 mr-2', operationLoading['analyze'] && 'animate-spin']" />
                         {{ operationLoading['analyze'] ? 'Running...' : 'ANALYZE' }}
@@ -555,7 +538,7 @@
                       <button
                         @click="confirmOperation('vacuum_full')"
                         :disabled="operationLoading['vacuum_full']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-warning-600 text-white text-sm font-medium rounded-lg hover:bg-warning-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <ExclamationTriangleIcon class="h-5 w-5 mr-2" />
                         {{ operationLoading['vacuum_full'] ? 'Running...' : 'VACUUM FULL' }}
@@ -589,7 +572,7 @@
                       <button
                         @click="confirmOperation('repack')"
                         :disabled="operationLoading['repack']"
-                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-secondary-600 text-white text-sm font-medium rounded-lg hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-3 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <RocketLaunchIcon :class="['h-5 w-5 mr-2', operationLoading['repack'] && 'animate-spin']" />
                         {{ operationLoading['repack'] ? 'Running...' : 'REPACK (Recommended)' }}
@@ -613,8 +596,8 @@
                   <span :class="[
                     'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                     pgRepackStatus?.extension_created
-                      ? 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200'
-                      : 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-200'
+                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
+                      : 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
                   ]">
                     {{ pgRepackStatus?.extension_created ? 'Active' : 'Not Installed' }}
                   </span>
@@ -654,7 +637,7 @@
                       <button
                         @click="handleInstallPgRepack"
                         :disabled="operationLoading['install-pgrepack']"
-                        class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-secondary-600 text-white text-sm font-medium rounded-lg hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         <ArrowDownTrayIcon :class="['h-4 w-4 mr-2', operationLoading['install-pgrepack'] && 'animate-spin']" />
                         {{ operationLoading['install-pgrepack'] ? 'Creating Extension...' : 'Create Extension in Database' }}
@@ -679,8 +662,8 @@
                   </div>
 
                   <!-- Benefits Info (when installed) -->
-                  <div v-else class="mt-4 bg-success-50 dark:bg-success-900/20 rounded-lg p-3">
-                    <p class="text-xs text-success-800 dark:text-success-200">
+                  <div v-else class="mt-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3">
+                    <p class="text-xs text-primary-800 dark:text-primary-200">
                       <span class="font-semibold">pg_repack</span> allows online table reorganization without exclusive locks -
                       the recommended way to reclaim space in production databases.
                     </p>
@@ -698,8 +681,8 @@
                 <span v-if="autovacuumConfig" :class="[
                   'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                   autovacuumConfig.enabled
-                    ? 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200'
-                    : 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-200'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
+                    : 'bg-primary-100 dark:bg-primary-900/30 text-error-800 dark:text-error-200'
                 ]">
                   {{ autovacuumConfig.enabled ? 'Enabled' : 'Disabled' }}
                 </span>
@@ -948,7 +931,7 @@
                       v-if="selectedTable && selectedTable.gaps && selectedTable.gaps.some(g => g.is_backfillable)"
                       @click="backfillAllGaps"
                       :disabled="backfillAllLoading"
-                      class="inline-flex items-center px-4 py-2 bg-secondary-600 text-white text-sm font-medium rounded-md hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      class="inline-flex items-center px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-md hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       <ArrowPathIcon v-if="backfillAllLoading" class="h-4 w-4 mr-2 animate-spin" />
                       <span v-if="backfillAllLoading">Backfilling Visible Gaps...</span>
@@ -982,14 +965,14 @@
                             <td class="px-4 py-3 whitespace-nowrap">
                               <span
                                 v-if="gap.is_backfillable"
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200"
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200"
                               >
                                 <CheckCircleIcon class="h-3 w-3 mr-1" />
                                 Backfillable
                               </span>
                               <span
                                 v-else
-                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-200"
+                                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-error-800 dark:text-error-200"
                                 :title="gap.gap_reason"
                               >
                                 <XCircleIcon class="h-3 w-3 mr-1" />
@@ -1001,7 +984,7 @@
                                 v-if="gap.is_backfillable"
                                 @click="confirmBackfill(selectedTable.table_name, gap, index)"
                                 :disabled="gapBackfillLoading[`${selectedTable.table_name}-${index}`]"
-                                class="inline-flex items-center px-3 py-1.5 bg-secondary-600 text-white text-xs font-medium rounded-md hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                class="inline-flex items-center px-3 py-1.5 bg-primary-600 text-white text-xs font-medium rounded-md hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                               >
                                 <span v-if="gapBackfillLoading[`${selectedTable.table_name}-${index}`]">
                                   <ArrowPathIcon class="h-3.5 w-3.5 animate-spin" />
@@ -1065,8 +1048,8 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-secondary-100 dark:bg-secondary-900/30">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle class="text-base font-semibold leading-6 text-text">
@@ -1086,7 +1069,7 @@
                   <button
                     type="button"
                     @click="executeBackfill"
-                    class="inline-flex w-full justify-center rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-600 sm:col-start-2"
+                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:col-start-2"
                   >
                     Confirm Backfill
                   </button>
@@ -1133,9 +1116,9 @@
             >
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" :class="confirmOperationModal.operation === 'vacuum_full' ? 'bg-warning-100 dark:bg-warning-900/30' : 'bg-secondary-100 dark:bg-secondary-900/30'">
-                    <ExclamationTriangleIcon v-if="confirmOperationModal.operation === 'vacuum_full'" class="h-6 w-6 text-warning-600 dark:text-warning-400" />
-                    <CogIcon v-else class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" :class="confirmOperationModal.operation === 'vacuum_full' ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-primary-100 dark:bg-primary-900/30'">
+                    <ExclamationTriangleIcon v-if="confirmOperationModal.operation === 'vacuum_full'" class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                    <CogIcon v-else class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle class="text-base font-semibold leading-6 text-text">
@@ -1145,7 +1128,7 @@
                       <p class="text-sm text-text-tertiary">
                         {{ confirmOperationModal.tableName ? `Run operation on table: ${confirmOperationModal.tableName}` : 'Run operation on all tables' }}
                       </p>
-                      <p v-if="confirmOperationModal.warning" class="text-xs text-warning-600 dark:text-warning-400 mt-3 bg-warning-50 dark:bg-warning-900/20 p-3 rounded">
+                      <p v-if="confirmOperationModal.warning" class="text-xs text-primary-600 dark:text-primary-400 mt-3 bg-primary-50 dark:bg-primary-900/20 p-3 rounded">
                         <InformationCircleIcon class="h-4 w-4 inline mr-1" />
                         {{ confirmOperationModal.warning }}
                       </p>
@@ -1159,8 +1142,8 @@
                     :class="[
                       'inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:col-start-2',
                       confirmOperationModal.operation === 'vacuum_full'
-                        ? 'bg-warning-600 hover:bg-warning-500 focus-visible:outline-warning-600'
-                        : 'bg-primary-600 hover:bg-primary-500 focus-visible:outline-secondary-600'
+                        ? 'bg-primary-600 hover:bg-primary-700 focus-visible:outline-primary-600'
+                        : 'bg-primary-600 hover:bg-primary-500 focus-visible:outline-primary-600'
                     ]"
                   >
                     Confirm
@@ -1417,33 +1400,22 @@ const sortBy = (column) => {
 const getHealthBadgeClass = (health) => {
   switch (health) {
     case 'healthy':
-      return 'bg-success-100 dark:bg-success-900/30'
+      return 'bg-primary-100 dark:bg-primary-900/30'
     case 'degraded':
-      return 'bg-warning-100 dark:bg-warning-900/30'
+      return 'bg-primary-100 dark:bg-primary-900/30'
     case 'critical':
-      return 'bg-error-100 dark:bg-error-900/30'
+      return 'bg-primary-100 dark:bg-primary-900/30'
     default:
       return 'bg-surface-secondary'
   }
 }
 
 const getHealthGradientClass = (health) => {
-  switch (health) {
-    case 'healthy':
-      return 'bg-gradient-to-r from-success-500 to-success-600'
-    case 'degraded':
-      return 'bg-gradient-to-r from-warning-500 to-warning-600'
-    case 'critical':
-      return 'bg-gradient-to-r from-error-500 to-error-600'
-    default:
-      return 'bg-gradient-to-r from-text-tertiary to-text-secondary'
-  }
+  return 'bg-primary-500'
 }
 
 const getCompletenessColor = (percent) => {
-  if (percent >= 95) return 'bg-success-500'
-  if (percent >= 80) return 'bg-warning-500'
-  return 'bg-error-500'
+  return 'bg-primary-500'
 }
 
 const formatTimestamp = (timestamp) => {
@@ -1785,15 +1757,11 @@ const refreshDBMaintenance = async (isInitialLoad = false) => {
 }
 
 const getBloatColor = (percent) => {
-  if (percent < 5) return 'bg-success-500'
-  if (percent < 15) return 'bg-warning-500'
-  return 'bg-error-500'
+  return 'bg-primary-500'
 }
 
 const getBloatBadgeClass = (percent) => {
-  if (percent < 5) return 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-200'
-  if (percent < 15) return 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-200'
-  return 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-200'
+  return 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
 }
 
 const formatRelativeTime = (timestamp) => {

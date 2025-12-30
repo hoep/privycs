@@ -23,7 +23,7 @@
             @click="activeTab = tab.id"
             :class="[
               activeTab === tab.id
-                ? 'border-info-500 text-info-600 dark:text-info-400'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                 : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border',
               'group inline-flex items-center py-4 px-1 border-b-2 font-medium text-sm'
             ]"
@@ -39,7 +39,7 @@
             <span
               v-if="tab.badge"
               :class="[
-                activeTab === tab.id ? 'bg-info-100 text-info-600 dark:bg-info-900 dark:text-info-300' : 'bg-surface-secondary text-text-tertiary',
+                activeTab === tab.id ? 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300' : 'bg-surface-secondary text-text-tertiary',
                 'ml-2 py-0.5 px-2 rounded text-xs font-medium'
               ]"
             >

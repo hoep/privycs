@@ -168,8 +168,8 @@
                       peer-help-text="Local networks that should be routed through the tunnel"
                     />
 
-                    <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-md">
-                      <p class="text-sm text-warning-800 dark:text-warning-200">
+                    <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md">
+                      <p class="text-sm text-primary-800 dark:text-primary-200">
                         Split tunnel requires at least one server or peer network
                       </p>
                     </div>
@@ -206,7 +206,7 @@
                   <!-- Overlay Client Settings (only shown for overlay_clients interfaces) -->
                   <div v-if="isOverlayClientInterface" class="space-y-6 border-t border-border pt-6">
                     <div class="flex items-center gap-2">
-                      <ShieldCheckIcon class="h-5 w-5 text-success-600 dark:text-success-400" />
+                      <ShieldCheckIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                       <h4 class="text-sm font-semibold text-text">VPN Exit Routing Settings</h4>
                     </div>
 

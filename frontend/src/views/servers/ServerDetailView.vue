@@ -21,7 +21,7 @@
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
-            <div class="w-16 h-16 bg-info-600 rounded-xl flex items-center justify-center shadow-lg">
+            <div class="w-16 h-16 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg">
               <ServerIcon class="w-8 h-8 text-white" />
             </div>
             <div>
@@ -35,7 +35,7 @@
             <div :class="[
               'flex items-center space-x-2 px-3 py-1 rounded-full',
               serverData.status === 'active'
-                ? 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300'
+                ? 'bg-primary-100 dark:bg-primary-900/30 text-success-700 dark:text-success-300'
                 : 'bg-surface-tertiary text-text-secondary'
             ]">
               <div :class="[
@@ -89,7 +89,7 @@
             class="flex items-center space-x-2 py-4 px-1 border-b-2 transition-colors"
             :class="[
               $route.path.includes(tab.id)
-                ? 'border-info-500 text-info-600 dark:text-info-400'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                 : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border'
             ]"
           >

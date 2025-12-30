@@ -12,7 +12,7 @@
               <ArrowLeftIcon class="h-5 w-5 text-text-secondary" />
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-secondary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <LockClosedIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -31,7 +31,7 @@
             </span>
             <button
               @click="openCreateModal"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
             >
               <PlusIcon class="-ml-0.5 h-5 w-5" />
               Create CA
@@ -52,13 +52,13 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                  <LockClosedIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <LockClosedIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -66,16 +66,16 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Certificates Issued</p>
-                <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.issued }}</p>
+                <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.issued }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -83,16 +83,16 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Revoked</p>
-                <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
+                <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                  <XCircleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
@@ -114,7 +114,7 @@
           <div class="mt-6">
             <button
               @click="openCreateModal"
-              class="inline-flex items-center rounded-md bg-secondary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-secondary-500"
+              class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
             >
               <PlusIcon class="-ml-0.5 mr-1.5 h-5 w-5" />
               Create CA
@@ -236,7 +236,7 @@
               Agent <span class="text-error-500">*</span>
             </ListboxLabel>
             <div class="relative">
-              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-secondary-500 sm:text-sm sm:leading-6">
+              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm sm:leading-6">
                 <span class="block truncate">{{ selectedAgent || 'Select agent...' }}</span>
                 <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                   <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
@@ -245,7 +245,7 @@
               <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
                 <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
                   <ListboxOption v-for="agent in availableAgents" :key="agent" :value="agent" v-slot="{ active, selected }">
-                    <li :class="[active ? 'bg-secondary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
+                    <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
                       <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ agent }}</span>
                       <span v-if="selected" :class="[active ? 'text-white' : 'text-secondary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
                         <CheckIcon class="h-5 w-5" aria-hidden="true" />
@@ -356,7 +356,7 @@
                 Key Size <span class="text-error-500">*</span>
               </ListboxLabel>
               <div class="relative">
-                <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-secondary-500 sm:text-sm sm:leading-6">
+                <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm sm:leading-6">
                   <span class="block truncate">{{ selectedKeySize.label }}</span>
                   <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                     <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
@@ -365,7 +365,7 @@
                 <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
                   <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
                     <ListboxOption v-for="option in keySizeOptions" :key="option.value" :value="option" v-slot="{ active, selected }">
-                      <li :class="[active ? 'bg-secondary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
+                      <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
                         <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ option.label }}</span>
                         <span v-if="selected" :class="[active ? 'text-white' : 'text-secondary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
                           <CheckIcon class="h-5 w-5" aria-hidden="true" />
@@ -486,21 +486,21 @@
                       <span class="ml-2 text-sm text-text-secondary">Loading statistics...</span>
                     </div>
                     <dl v-else class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                      <div class="bg-info-50 dark:bg-info-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-info-600 dark:text-info-400">Interfaces</dt>
-                        <dd class="mt-1 text-xl font-semibold text-info-700 dark:text-info-300">{{ caStats.interfaces }}</dd>
+                      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-primary-600 dark:text-primary-400">Interfaces</dt>
+                        <dd class="mt-1 text-xl font-semibold text-primary-700 dark:text-primary-300">{{ caStats.interfaces }}</dd>
                       </div>
-                      <div class="bg-success-50 dark:bg-success-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-success-600 dark:text-success-400">Clients Issued</dt>
+                      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-primary-600 dark:text-primary-400">Clients Issued</dt>
                         <dd class="mt-1 text-xl font-semibold text-success-700 dark:text-success-300">{{ caStats.clientsIssued }}</dd>
                       </div>
-                      <div class="bg-success-50 dark:bg-success-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-success-600 dark:text-success-400">Active</dt>
+                      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-primary-600 dark:text-primary-400">Active</dt>
                         <dd class="mt-1 text-xl font-semibold text-success-700 dark:text-success-300">{{ caStats.clientsActive }}</dd>
                       </div>
-                      <div class="bg-error-50 dark:bg-error-900/20 rounded-lg p-3 text-center">
-                        <dt class="text-xs font-medium text-error-600 dark:text-error-400">Revoked</dt>
-                        <dd class="mt-1 text-xl font-semibold text-error-700 dark:text-error-300">{{ caStats.clientsRevoked }}</dd>
+                      <div class="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-3 text-center">
+                        <dt class="text-xs font-medium text-primary-600 dark:text-primary-400">Revoked</dt>
+                        <dd class="mt-1 text-xl font-semibold text-primary-700 dark:text-primary-300">{{ caStats.clientsRevoked }}</dd>
                       </div>
                     </dl>
                   </div>

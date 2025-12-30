@@ -27,7 +27,7 @@
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
               <div class="sm:flex sm:items-start">
                 <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-info-100 dark:bg-info-900 sm:mx-0 sm:h-10 sm:w-10">
-                  <ClockIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
+                  <ClockIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                 </div>
                 <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
                   <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
@@ -56,7 +56,7 @@
                       </div>
 
                       <!-- Validation Error -->
-                      <p v-if="validationError" class="mt-2 text-sm text-error-600 dark:text-error-400">
+                      <p v-if="validationError" class="mt-2 text-sm text-primary-600 dark:text-primary-400">
                         {{ validationError }}
                       </p>
 
@@ -93,7 +93,7 @@
                         id="change-reason"
                         v-model="changeReason"
                         rows="2"
-                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-info-600 sm:text-sm sm:leading-6"
+                        class="mt-2 block w-full rounded-md border-0 py-1.5 text-text bg-surface shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6"
                         placeholder="e.g., Adjusting for production load patterns"
                       ></textarea>
                     </div>
@@ -105,7 +105,7 @@
                   type="button"
                   @click="applyInterval"
                   :disabled="!!validationError || applying"
-                  class="inline-flex w-full justify-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ArrowPathIcon v-if="applying" class="animate-spin -ml-1 mr-2 h-5 w-5" />
                   {{ applying ? 'Applying...' : 'Apply Configuration' }}

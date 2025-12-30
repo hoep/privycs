@@ -218,7 +218,7 @@
                     </DialogTitle>
                     <div class="mt-4">
                       <div v-if="loadingMembers" class="text-center py-8">
-                        <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-info-600"></div>
+                        <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
                       </div>
                       <div v-else-if="groupMembers.length === 0" class="text-center py-8">
                         <p class="text-sm text-text-secondary">No networks in this group</p>

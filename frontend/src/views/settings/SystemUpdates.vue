@@ -23,7 +23,7 @@
         v-if="upgradablePackages.length > 0"
         @click="upgradeAll"
         :disabled="isUpgrading || isCheckingUpdates"
-        class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-info-600 hover:bg-info-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         <ArrowUpCircleIcon class="h-4 w-4" />
         {{ isUpgrading ? 'Upgrading...' : `Upgrade All (${upgradablePackages.length})` }}
@@ -53,14 +53,14 @@
           <div :class="[
             'p-2 rounded-lg',
             upgradablePackages.length > 0
-              ? 'bg-warning-100 dark:bg-warning-900/30'
-              : 'bg-success-100 dark:bg-success-900/30'
+              ? 'bg-primary-100 dark:bg-primary-900/30'
+              : 'bg-primary-100 dark:bg-primary-900/30'
           ]">
             <ArrowUpCircleIcon :class="[
               'h-5 w-5',
               upgradablePackages.length > 0
-                ? 'text-warning-600 dark:text-warning-400'
-                : 'text-success-600 dark:text-success-400'
+                ? 'text-primary-600 dark:text-primary-400'
+                : 'text-primary-600 dark:text-primary-400'
             ]" />
           </div>
           <div>
@@ -75,8 +75,8 @@
       <!-- OS Version -->
       <div class="bg-surface-secondary rounded-xl border border-border p-4">
         <div class="flex items-center gap-3">
-          <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
-            <ServerIcon class="h-5 w-5 text-info-600 dark:text-info-400" />
+          <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+            <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
           </div>
           <div>
             <p class="text-xs text-text-tertiary">Operating System</p>
@@ -146,7 +146,7 @@
             <p class="text-sm text-text-secondary">
               <span class="text-text-tertiary">{{ pkg.currentVersion }}</span>
               <ArrowRightIcon class="inline h-3 w-3 mx-1 text-text-tertiary" />
-              <span class="text-success-600 dark:text-success-400">{{ pkg.newVersion }}</span>
+              <span class="text-primary-600 dark:text-primary-400">{{ pkg.newVersion }}</span>
             </p>
             <p v-if="pkg.source" class="text-xs text-text-tertiary">{{ pkg.source }}</p>
           </div>

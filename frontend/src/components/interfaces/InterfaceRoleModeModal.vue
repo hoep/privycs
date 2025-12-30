@@ -121,7 +121,7 @@
                         placeholder="wg0"
                         @blur="errors.interfaceName = validateInterfaceName(formData.interfaceName)"
                       />
-                      <p v-if="errors.interfaceName" class="mt-1 text-sm text-error-600 dark:text-error-400">
+                      <p v-if="errors.interfaceName" class="mt-1 text-sm text-primary-600 dark:text-primary-400">
                         {{ errors.interfaceName }}
                       </p>
                       <p v-else class="mt-1 text-xs text-text-secondary">
@@ -144,7 +144,7 @@
                           @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort, props.initialData.interfaceName)"
                         />
                       </div>
-                      <p v-if="errors.listenPort" class="mt-1 text-sm text-error-600 dark:text-error-400">
+                      <p v-if="errors.listenPort" class="mt-1 text-sm text-primary-600 dark:text-primary-400">
                         {{ errors.listenPort }}
                       </p>
                       <p v-else class="mt-1 text-xs text-text-secondary">
@@ -168,7 +168,7 @@
                           @blur="errors.mtu = validateMTU(formData.mtu)"
                         />
                       </div>
-                      <p v-if="errors.mtu" class="mt-1 text-sm text-error-600 dark:text-error-400">
+                      <p v-if="errors.mtu" class="mt-1 text-sm text-primary-600 dark:text-primary-400">
                         {{ errors.mtu }}
                       </p>
                       <p v-else class="mt-1 text-xs text-text-secondary">
@@ -217,7 +217,7 @@
                           <div class="mt-2 flex items-center gap-2">
                             <span
                               v-if="role.natBehavior === 'always'"
-                              class="inline-flex items-center rounded-md bg-success-50 dark:bg-success-900/20 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-green-600/20 dark:ring-green-500/20"
+                              class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-green-600/20 dark:ring-green-500/20"
                             >
                               <CheckCircleIcon class="h-3 w-3 mr-1" />
                               Always NAT
@@ -231,7 +231,7 @@
                             </span>
                             <span
                               v-else-if="role.natBehavior === 'selective'"
-                              class="inline-flex items-center rounded-md bg-info-50 dark:bg-info-900/20 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-400 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-500/20"
+                              class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-400 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-500/20"
                             >
                               <AdjustmentsHorizontalIcon class="h-3 w-3 mr-1" />
                               Selective NAT
@@ -279,7 +279,7 @@
                       </p>
                     </div>
 
-                    <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-warning-600 dark:text-warning-400 flex items-center gap-2">
+                    <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-primary-600 dark:text-primary-400 flex items-center gap-2">
                       <XCircleIcon class="h-4 w-4" />
                       No overlay provider interfaces found. Create a WireGuard or OpenVPN interface with overlay_providers role first.
                     </div>
@@ -339,7 +339,7 @@
                         </div>
                         <span
                           class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                          :class="natEnabled ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-surface-secondary text-text-secondary ring-border'"
+                          :class="natEnabled ? 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-surface-secondary text-text-secondary ring-border'"
                         >
                           {{ natEnabled ? 'Enabled' : 'Disabled' }}
                         </span>
@@ -423,7 +423,7 @@
                       placeholder="10.8.0.1/24"
                       @blur="errors.address = validateIPv4Address(formData.address)"
                     />
-                    <p v-if="errors.address" class="mt-1 text-sm text-error-600 dark:text-error-400">
+                    <p v-if="errors.address" class="mt-1 text-sm text-primary-600 dark:text-primary-400">
                       {{ errors.address }}
                     </p>
                     <p v-else class="mt-1 text-xs text-text-secondary">
@@ -449,7 +449,7 @@
                       placeholder="fd00:cafe::/64"
                       @blur="errors.ipv6Address = formData.ipv6Address ? validateIPv6Address(formData.ipv6Address) : ''"
                     />
-                    <p v-if="errors.ipv6Address" class="mt-1 text-sm text-error-600 dark:text-error-400">
+                    <p v-if="errors.ipv6Address" class="mt-1 text-sm text-primary-600 dark:text-primary-400">
                       {{ errors.ipv6Address }}
                     </p>
                     <p v-else class="mt-1 text-xs text-text-secondary">
@@ -475,7 +475,7 @@
                       placeholder="1.1.1.1, 8.8.8.8"
                       @blur="errors.dns = validateDNS(formData.dns)"
                     />
-                    <p v-if="errors.dns" class="mt-1 text-sm text-error-600 dark:text-error-400">
+                    <p v-if="errors.dns" class="mt-1 text-sm text-primary-600 dark:text-primary-400">
                       {{ errors.dns }}
                     </p>
                     <p v-else class="mt-1 text-xs text-text-secondary">

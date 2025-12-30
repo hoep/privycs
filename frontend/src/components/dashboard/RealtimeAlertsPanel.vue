@@ -49,33 +49,33 @@
     </div>
 
     <!-- Alert Statistics -->
-    <div class="p-6 bg-gradient-to-r from-surface-secondary to-surface-tertiary dark:from-surface-secondary/50 dark:to-surface-tertiary/30 border-b border-border">
+    <div class="p-6 bg-surface-secondary border-b border-border">
       <div class="grid grid-cols-4 gap-3">
         <!-- Critical Mini Card -->
         <div class="p-3 subcard rounded-lg border border-error-200 dark:border-error-800/30">
           <div class="text-center">
-            <div class="text-xs text-error-600 dark:text-error-400 font-medium mb-1">Critical</div>
+            <div class="text-xs text-primary-600 dark:text-primary-400 font-medium mb-1">Critical</div>
             <div class="text-xl font-bold text-text">{{ criticalAlertCount }}</div>
           </div>
         </div>
         <!-- Warning Mini Card -->
-        <div class="p-3 subcard rounded-lg border border-warning-200 dark:border-warning-800/30">
+        <div class="p-3 subcard rounded-lg border border-primary-200 dark:border-primary-800/30">
           <div class="text-center">
-            <div class="text-xs text-warning-600 dark:text-warning-400 font-medium mb-1">Warning</div>
+            <div class="text-xs text-primary-600 dark:text-primary-400 font-medium mb-1">Warning</div>
             <div class="text-xl font-bold text-text">{{ warningAlertCount }}</div>
           </div>
         </div>
         <!-- Last Hour Mini Card -->
-        <div class="p-3 subcard rounded-lg border border-info-200 dark:border-info-800/30">
+        <div class="p-3 subcard rounded-lg border border-primary-200 dark:border-primary-800/30">
           <div class="text-center">
-            <div class="text-xs text-info-600 dark:text-info-400 font-medium mb-1">Last Hour</div>
+            <div class="text-xs text-primary-600 dark:text-primary-400 font-medium mb-1">Last Hour</div>
             <div class="text-xl font-bold text-text">{{ alertStats.lastHour }}</div>
           </div>
         </div>
         <!-- Resolved Mini Card -->
-        <div class="p-3 subcard rounded-lg border border-success-200 dark:border-success-800/30">
+        <div class="p-3 subcard rounded-lg border border-primary-200 dark:border-primary-800/30">
           <div class="text-center">
-            <div class="text-xs text-success-600 dark:text-success-400 font-medium mb-1">Resolved</div>
+            <div class="text-xs text-primary-600 dark:text-primary-400 font-medium mb-1">Resolved</div>
             <div class="text-xl font-bold text-text">{{ alertStats.resolved }}</div>
           </div>
         </div>
@@ -174,7 +174,7 @@
           <div
             v-for="alert in recentResolvedAlerts"
             :key="alert.id"
-            class="flex items-center justify-between p-2 bg-success-50 dark:bg-success-900/20 rounded text-xs"
+            class="flex items-center justify-between p-2 bg-primary-50 dark:bg-primary-900/20 rounded text-xs"
           >
             <div class="flex items-center space-x-2">
               <CheckCircleIcon class="w-3 h-3 text-success-500" />
@@ -276,7 +276,7 @@ function alertIconClass(alert) {
   } else if (alert.severity === 'warning') {
     return 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300'
   }
-  return 'bg-info-100 text-info-600 dark:bg-info-900 dark:text-info-300'
+  return 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300'
 }
 
 function getAlertIcon(alert) {

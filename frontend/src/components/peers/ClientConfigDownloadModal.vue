@@ -29,7 +29,7 @@
               <div class="flex items-start justify-between mb-6">
                 <div class="flex items-center space-x-3">
                   <div class="flex-shrink-0">
-                    <div class="w-10 h-10 rounded-lg bg-info-600 flex items-center justify-center">
+                    <div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center">
                       <ArrowDownTrayIcon class="w-6 h-6 text-white" />
                     </div>
                   </div>
@@ -52,12 +52,12 @@
 
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
               </div>
 
               <!-- Error State: Private Key Not Available -->
               <div v-else-if="error && error.includes('private key not available')" class="space-y-6">
-                <div class="bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-800 rounded-md p-4">
+                <div class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
                       <svg class="h-5 w-5 text-warning-400" viewBox="0 0 20 20" fill="currentColor">
@@ -65,7 +65,7 @@
                       </svg>
                     </div>
                     <div class="ml-3">
-                      <h3 class="text-sm font-medium text-warning-800 dark:text-warning-200">
+                      <h3 class="text-sm font-medium text-primary-800 dark:text-primary-200">
                         Private Key Not Stored
                       </h3>
                       <div class="mt-2 text-sm text-warning-700 dark:text-warning-300">
@@ -143,7 +143,7 @@
                       <button
                         @click="importKey"
                         :disabled="!importPrivateKey || importPrivateKey.length !== 44"
-                        class="px-3 py-1.5 text-sm font-medium text-white bg-info-600 rounded-md hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         Import & Save
                       </button>
@@ -153,8 +153,8 @@
               </div>
 
               <!-- Other Errors -->
-              <div v-else-if="error" class="bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 rounded-md p-4 mb-6">
-                <p class="text-sm text-error-700 dark:text-error-300">{{ error }}</p>
+              <div v-else-if="error" class="bg-primary-50 dark:bg-primary-900/20 border border-error-200 dark:border-error-800 rounded-md p-4 mb-6">
+                <p class="text-sm text-primary-700 dark:text-primary-300">{{ error }}</p>
               </div>
 
               <!-- Content -->
@@ -171,7 +171,7 @@
                       @click="selectedPlatform = platform.value"
                       :class="[
                         selectedPlatform === platform.value
-                          ? 'bg-info-600 text-white border-info-600'
+                          ? 'bg-primary-600 text-white border-primary-600'
                           : 'bg-surface text-text border-border hover:bg-surface-tertiary',
                         'flex flex-col items-center justify-center p-3 border rounded-lg cursor-pointer transition-all'
                       ]"
@@ -237,7 +237,7 @@
                   <button
                     @click="downloadConfiguration"
                     type="button"
-                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-md hover:bg-info-700"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700"
                   >
                     <ArrowDownTrayIcon class="-ml-1 mr-2 h-5 w-5" />
                     Download .conf
@@ -289,7 +289,7 @@
             <DialogPanel class="modal w-full max-w-md transform overflow-hidden p-6 text-left align-middle shadow-xl transition-all">
               <div class="flex items-center gap-4">
                 <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/20">
-                  <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
+                  <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div class="flex-1">
                   <DialogTitle as="h3" class="text-lg font-medium leading-6 text-text">

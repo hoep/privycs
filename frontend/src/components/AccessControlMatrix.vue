@@ -12,7 +12,7 @@
           </div>
           <button
             @click="showGrantModal = true"
-            class="inline-flex items-center px-4 py-2 bg-success-600 hover:bg-success-700 text-white text-sm font-medium rounded-lg transition-colors"
+            class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
           >
             <PlusIcon class="h-5 w-5 mr-2" />
             Grant Access
@@ -162,7 +162,7 @@
                           <select
                             v-model="newGrant.subject_type"
                             @change="resetSubject"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           >
                             <option value="user">User</option>
                             <option value="group">User Group</option>
@@ -176,7 +176,7 @@
                           </label>
                           <select
                             v-model="newGrant.subject_id"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           >
                             <option value="">Select...</option>
                             <option
@@ -199,7 +199,7 @@
                           <select
                             v-model="newGrant.object_type"
                             @change="resetObject"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           >
                             <option value="network">Network</option>
                             <option value="network_group">Network Group</option>
@@ -213,7 +213,7 @@
                           </label>
                           <select
                             v-model="newGrant.object_id"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           >
                             <option value="">Select...</option>
                             <option
@@ -235,7 +235,7 @@
                           </label>
                           <select
                             v-model="newGrant.access_type"
-                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                            class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                           >
                             <option value="full">Full Access</option>
                             <option value="restricted">Restricted</option>
@@ -264,7 +264,7 @@
                         <input
                           v-model="newGrant.expires_at"
                           type="datetime-local"
-                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-success-500"
+                          class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500"
                         />
                       </div>
                     </div>

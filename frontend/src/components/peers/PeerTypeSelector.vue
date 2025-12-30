@@ -40,7 +40,7 @@
                   <p class="font-medium">{{ type.label }}</p>
                   <p class="text-xs text-text-secondary truncate">{{ type.description }}</p>
                 </div>
-                <CheckIcon v-if="modelValue === type.value" class="h-5 w-5 text-success-600 dark:text-success-400 flex-shrink-0" />
+                <CheckIcon v-if="modelValue === type.value" class="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
               </button>
             </MenuItem>
           </div>

@@ -63,7 +63,7 @@
               <button
                 @click="reloadInterface"
                 :disabled="loading"
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white hover:bg-info-500 disabled:opacity-50"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
               >
                 <ArrowPathIcon class="h-4 w-4" />
                 Reload
@@ -80,7 +80,7 @@
     </div>
 
     <div v-else-if="!interface_data" class="max-w-7xl mx-auto px-6 py-12 text-center">
-      <p class="text-error-600 dark:text-error-400">Interface not found</p>
+      <p class="text-primary-600 dark:text-primary-400">Interface not found</p>
       <router-link to="/vpn/openvpn/interfaces" class="mt-4 inline-block text-primary-600">
         Back to Interfaces
       </router-link>
@@ -95,8 +95,8 @@
               <p class="text-sm font-medium text-text-secondary">Total Clients</p>
               <p class="mt-2 text-3xl font-bold text-text">{{ interface_data.client_count || 0 }}</p>
             </div>
-            <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-              <UsersIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+            <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
             </div>
           </div>
         </div>
@@ -105,10 +105,10 @@
           <div class="flex items-center justify-between">
             <div>
               <p class="text-sm font-medium text-text-secondary">Connected</p>
-              <p class="mt-2 text-3xl font-bold text-success-600 dark:text-success-400">{{ interface_data.connected_clients || 0 }}</p>
+              <p class="mt-2 text-3xl font-bold text-primary-600 dark:text-primary-400">{{ interface_data.connected_clients || 0 }}</p>
             </div>
-            <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-success-600 dark:text-success-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
@@ -135,8 +135,8 @@
               <p class="text-sm font-medium text-text-secondary">Protocol</p>
               <p class="mt-2 text-3xl font-bold text-text">{{ interface_data.protocol?.toUpperCase() }}</p>
             </div>
-            <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-              <svg class="h-7 w-7 text-secondary-600 dark:text-secondary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <svg class="h-7 w-7 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
               </svg>
             </div>
@@ -250,7 +250,7 @@
               <h3 class="text-lg font-medium text-text">Interface Clients</h3>
               <button
                 @click="showCreateClientModal = true"
-                class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
+                class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
               >
                 <PlusIcon class="-ml-0.5 h-5 w-5" />
                 Add Client
@@ -277,10 +277,10 @@
                       {{ client.assigned_ip || client.virtual_address || '-' }}
                     </td>
                     <td class="px-3 py-4 whitespace-nowrap">
-                      <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-md bg-error-50 dark:bg-error-900/30 px-2 py-1 text-xs font-medium text-error-700 dark:text-error-300">
+                      <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-md bg-error-50 dark:bg-error-900/30 px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300">
                         Revoked
                       </span>
-                      <span v-else class="inline-flex items-center rounded-md bg-success-50 dark:bg-success-900/30 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300">
+                      <span v-else class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300">
                         Valid
                       </span>
                     </td>
@@ -330,7 +330,7 @@
               <div>
                 <h3 class="text-sm font-medium text-text mb-2">Push DNS</h3>
                 <div v-if="interface.push_dns && interface.push_dns.length > 0" class="flex flex-wrap gap-2">
-                  <span v-for="(dns, idx) in interface.push_dns" :key="idx" class="inline-flex items-center rounded-md bg-info-100 dark:bg-info-900/30 px-2 py-1 text-xs font-medium text-info-600 dark:text-info-300">
+                  <span v-for="(dns, idx) in interface.push_dns" :key="idx" class="inline-flex items-center rounded-md bg-primary-100 dark:bg-primary-900/30 px-2 py-1 text-xs font-medium text-info-600 dark:text-info-300">
                     {{ dns }}
                   </span>
                 </div>

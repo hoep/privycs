@@ -193,8 +193,8 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 		return
 	}
 
-	// Parse limit parameter (default 150 for 5min window at 2s interval)
-	limit := 150
+	// Parse limit parameter (default 50 for raw data display)
+	limit := 50
 	if limitParam := r.URL.Query().Get("limit"); limitParam != "" {
 		if _, err := fmt.Sscanf(limitParam, "%d", &limit); err != nil {
 			log.Printf("Warning: Failed to parse parameter: %v", err)
@@ -202,6 +202,7 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 	}
 
 	// Query network_metrics_timeseries aggregated by time (sum across all interfaces)
+	// No time window restriction - just get the latest N data points
 	query := `
 		WITH time_aggregated AS (
 			SELECT
@@ -212,7 +213,6 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 				SUM(tx_packets) as total_tx_packets
 			FROM network_metrics_timeseries
 			WHERE agent_id = $1
-			AND time >= NOW() - INTERVAL '10 minutes'
 			GROUP BY time
 			ORDER BY time DESC
 			LIMIT $2

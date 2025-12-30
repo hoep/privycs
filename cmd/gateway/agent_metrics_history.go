@@ -262,10 +262,10 @@ func (h *AgentMetricsAPIHandler) handleCurrentBandwidth(w http.ResponseWriter, r
 	h.sendJSON(w, response)
 }
 
-// handleBandwidthHistory returns historical bandwidth data (consolidated WireGuard + OpenVPN)
+// handleBandwidthHistory returns historical bandwidth data from raw network timeseries
 func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r *http.Request) {
 	limitStr := r.URL.Query().Get("limit")
-	limit := 30
+	limit := 50 // Default 50 raw data points (5-second intervals)
 	if limitStr != "" {
 		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
 			log.Printf("Warning: Failed to parse parameter: %v", err)
@@ -282,42 +282,55 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 		return
 	}
 
-	// Consolidated bandwidth query: WireGuard (pre-aggregated 1min) + OpenVPN (1min metrics)
-	// Uses pre-aggregated tables for optimal performance (vs raw timeseries)
-	// NOTE: Cast to bigint to ensure consistent types for Go's sql.Scan()
+	// Raw network timeseries data aggregated across all agents (5-second intervals)
+	// Fetch limit+1 rows to ensure we can calculate deltas for 'limit' rows
 	query := `
-		WITH combined_bandwidth AS (
-			-- WireGuard: uses pre-aggregated 1-minute metrics (much faster than raw timeseries)
+		WITH time_aggregated AS (
 			SELECT
-				time as time_bucket,
-				COALESCE(SUM(tx_rate_bytes_per_sec), 0)::bigint as tx_bytes_per_sec,
-				COALESCE(SUM(rx_rate_bytes_per_sec), 0)::bigint as rx_bytes_per_sec
-			FROM wireguard_metrics_1min
-			WHERE time >= NOW() - INTERVAL '2 hours'
+				time,
+				SUM(rx_bytes) as total_rx_bytes,
+				SUM(tx_bytes) as total_tx_bytes
+			FROM network_metrics_timeseries
 			GROUP BY time
-
-			UNION ALL
-
-			-- OpenVPN: uses delta metrics (bytes per minute, converted to per second)
+			ORDER BY time DESC
+			LIMIT $1
+		),
+		with_deltas AS (
 			SELECT
-				time as time_bucket,
-				COALESCE(SUM(tx_bytes) / 60, 0)::bigint as tx_bytes_per_sec,
-				COALESCE(SUM(rx_bytes) / 60, 0)::bigint as rx_bytes_per_sec
-			FROM openvpn_traffic_metrics_1min
-			WHERE time >= NOW() - INTERVAL '2 hours'
-			GROUP BY time
+				time,
+				total_rx_bytes,
+				total_tx_bytes,
+				LAG(total_rx_bytes) OVER (ORDER BY time) as prev_rx_bytes,
+				LAG(total_tx_bytes) OVER (ORDER BY time) as prev_tx_bytes,
+				LAG(time) OVER (ORDER BY time) as prev_time
+			FROM time_aggregated
 		)
 		SELECT
-			time_bucket as time,
-			COALESCE(SUM(rx_bytes_per_sec + tx_bytes_per_sec), 0) / (1024.0 * 1024.0 * 8.0) as bandwidth_mbps,
-			COALESCE(SUM(tx_bytes_per_sec), 0)::bigint as tx_bytes_per_sec,
-			COALESCE(SUM(rx_bytes_per_sec), 0)::bigint as rx_bytes_per_sec
-		FROM combined_bandwidth
-		GROUP BY time_bucket
-		ORDER BY time_bucket DESC
-		LIMIT $1`
+			time,
+			COALESCE((
+				CASE
+					WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
+					THEN (total_rx_bytes - prev_rx_bytes + total_tx_bytes - prev_tx_bytes) / GREATEST(EXTRACT(EPOCH FROM (time - prev_time)), 1)
+					ELSE 0
+				END
+			) / (1024.0 * 1024.0 * 8.0), 0) as bandwidth_mbps,
+			CASE
+				WHEN prev_tx_bytes IS NOT NULL AND prev_time IS NOT NULL
+				THEN ((total_tx_bytes - prev_tx_bytes) / GREATEST(EXTRACT(EPOCH FROM (time - prev_time)), 1))::bigint
+				ELSE 0
+			END as tx_bytes_per_sec,
+			CASE
+				WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
+				THEN ((total_rx_bytes - prev_rx_bytes) / GREATEST(EXTRACT(EPOCH FROM (time - prev_time)), 1))::bigint
+				ELSE 0
+			END as rx_bytes_per_sec
+		FROM with_deltas
+		WHERE prev_time IS NOT NULL
+		ORDER BY time ASC
+		LIMIT $2`
 
-	rows, err := h.gateway.dbManager.GetDB().Query(query, limit)
+	// Fetch limit+1 rows so LAG can calculate delta for 'limit' rows
+	rows, err := h.gateway.dbManager.GetDB().Query(query, limit+1, limit)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to query bandwidth history: %v", err), http.StatusInternalServerError)
 		return
@@ -343,16 +356,13 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 		return
 	}
 
-	// Reverse chronological order
-	for i, j := 0, len(dataPoints)-1; i < j; i, j = i+1, j-1 {
-		dataPoints[i], dataPoints[j] = dataPoints[j], dataPoints[i]
-	}
+	// Data is already in chronological order (ASC) from query
 
 	response := BandwidthHistoryResponse{
 		Timestamp: time.Now(),
 		Data:      dataPoints,
 		Count:     len(dataPoints),
-		Source:    "database_consolidated",
+		Source:    "database_raw_timeseries",
 	}
 
 	h.sendJSON(w, response)

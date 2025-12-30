@@ -40,10 +40,10 @@
               @click="activeTab = tab.id"
               :class="[
                 activeTab === tab.id
-                  ? 'text-success-600 dark:text-success-400 font-semibold'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
                   : 'text-text-secondary hover:text-text',
                 'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === tab.id && 'bg-success-50 dark:bg-success-900/20'
+                activeTab === tab.id && 'bg-primary-50 dark:bg-primary-900/20'
               ]"
             >
               <component :is="tab.icon" class="h-4 w-4" />

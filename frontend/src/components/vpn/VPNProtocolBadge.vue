@@ -46,27 +46,27 @@ const protocolConfig = computed(() => {
       label: 'WireGuard',
       icon: KeyIcon,
       colorClasses: {
-        default: 'bg-info-50 dark:bg-info-900/30 text-info-700 dark:text-info-300 ring-info-700/10',
-        outline: 'bg-transparent text-info-700 dark:text-info-300 ring-info-700 dark:ring-info-300',
-        solid: 'bg-info-600 text-white ring-0'
+        default: 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 ring-info-700/10',
+        outline: 'bg-transparent text-primary-700 dark:text-primary-300 ring-info-700 dark:ring-info-300',
+        solid: 'bg-primary-600 text-white ring-0'
       }
     },
     openvpn: {
       label: 'OpenVPN',
       icon: LockClosedIcon,
       colorClasses: {
-        default: 'bg-secondary-50 dark:bg-secondary-900/30 text-secondary-700 dark:text-secondary-300 ring-secondary-700/10',
+        default: 'bg-primary-50 dark:bg-primary-900/30 text-secondary-700 dark:text-secondary-300 ring-secondary-700/10',
         outline: 'bg-transparent text-secondary-700 dark:text-secondary-300 ring-secondary-700 dark:ring-secondary-300',
-        solid: 'bg-secondary-600 text-white ring-0'
+        solid: 'bg-primary-600 text-white ring-0'
       }
     },
     ipsec: {
       label: 'IPsec',
       icon: LockClosedIcon,
       colorClasses: {
-        default: 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 ring-success-700/10',
+        default: 'bg-primary-50 dark:bg-primary-900/30 text-success-700 dark:text-success-300 ring-success-700/10',
         outline: 'bg-transparent text-success-700 dark:text-success-300 ring-success-700 dark:ring-success-300',
-        solid: 'bg-success-600 text-white ring-0'
+        solid: 'bg-primary-600 text-white ring-0'
       }
     },
     l2tp: {
@@ -75,7 +75,7 @@ const protocolConfig = computed(() => {
       colorClasses: {
         default: 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 ring-warning-700/10',
         outline: 'bg-transparent text-warning-700 dark:text-warning-300 ring-warning-700 dark:ring-warning-300',
-        solid: 'bg-warning-600 text-white ring-0'
+        solid: 'bg-primary-600 text-white ring-0'
       }
     }
   }

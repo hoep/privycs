@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
+      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
     </div>
 
     <template v-else>
@@ -48,7 +48,7 @@
               <button
                 @click="saveConfig"
                 :disabled="isSaving || !hasChanges"
-                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-info-600 hover:bg-info-700 disabled:bg-surface-disabled disabled:text-text-tertiary rounded-lg shadow-md transition-all"
+                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-disabled disabled:text-text-tertiary rounded-lg shadow-md transition-all"
               >
                 <CheckIcon v-if="!isSaving" class="h-5 w-5 mr-2" />
                 <ArrowPathIcon v-else class="h-5 w-5 mr-2 animate-spin" />
@@ -89,8 +89,8 @@
         title="CrowdSec Logs"
         description="Rotate CrowdSec security daemon logs"
         :icon="ShieldCheckIcon"
-        icon-class="text-info-600 dark:text-info-400"
-        icon-bg-class="bg-info-50 dark:bg-info-900/30"
+        icon-class="text-primary-600 dark:text-primary-400"
+        icon-bg-class="bg-primary-50 dark:bg-primary-900/30"
       />
 
       <!-- Suricata Log Rotation -->
@@ -99,7 +99,7 @@
         title="Suricata Logs"
         description="Rotate Suricata IDS/IPS logs including EVE JSON"
         :icon="EyeIcon"
-        icon-class="text-warning-600 dark:text-warning-400"
+        icon-class="text-primary-600 dark:text-primary-400"
         icon-bg-class="bg-warning-50 dark:bg-warning-900/30"
       />
 
@@ -110,14 +110,14 @@
       >
         <div class="flex items-center space-x-3">
           <ExclamationTriangleIcon class="h-5 w-5 text-error-500" />
-          <p class="text-sm text-error-700 dark:text-error-300">{{ errorMessage }}</p>
+          <p class="text-sm text-primary-700 dark:text-primary-300">{{ errorMessage }}</p>
         </div>
       </div>
 
       <!-- Success Message -->
       <div
         v-if="successMessage"
-        class="card p-4 bg-success-50 dark:bg-success-900/30 border border-success-200 dark:border-success-800"
+        class="card p-4 bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800"
       >
         <div class="flex items-center space-x-3">
           <CheckCircleIcon class="h-5 w-5 text-success-500" />

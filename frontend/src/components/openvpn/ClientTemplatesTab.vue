@@ -10,12 +10,12 @@
               <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Templates</p>
               <p class="mt-2 text-3xl font-bold text-text">{{ templates.length }}</p>
             </div>
-            <div class="p-2 bg-info-100 dark:bg-info-900/30 rounded-lg">
-              <DocumentDuplicateIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
+            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <DocumentDuplicateIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
             </div>
           </div>
         </div>
-        <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- System Templates -->
@@ -26,12 +26,12 @@
               <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">System Templates</p>
               <p class="mt-2 text-3xl font-bold text-text">{{ stats.system }}</p>
             </div>
-            <div class="p-2 bg-success-100 dark:bg-success-900/30 rounded-lg">
-              <ShieldCheckIcon class="h-6 w-6 text-success-600 dark:text-success-400" />
+            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <ShieldCheckIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
             </div>
           </div>
         </div>
-        <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
 
       <!-- User Templates -->
@@ -42,12 +42,12 @@
               <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">User Templates</p>
               <p class="mt-2 text-3xl font-bold text-text">{{ stats.user }}</p>
             </div>
-            <div class="p-2 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-              <UserGroupIcon class="h-6 w-6 text-secondary-600 dark:text-secondary-400" />
+            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <UserGroupIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
             </div>
           </div>
         </div>
-        <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+        <div class="h-1 bg-primary-500"></div>
       </div>
     </div>
 
@@ -222,7 +222,7 @@
                 <div class="flex items-center justify-end gap-2">
                   <button
                     @click="viewCCD(template)"
-                    class="text-info-600 dark:text-info-400 hover:text-info-900 dark:hover:text-info-300"
+                    class="text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300"
                     title="View CCD Config"
                   >
                     <DocumentTextIcon class="h-5 w-5" />
@@ -237,7 +237,7 @@
                   <button
                     v-if="template.created_by !== 'system'"
                     @click="confirmDelete(template)"
-                    class="text-error-600 dark:text-error-400 hover:text-error-900 dark:hover:text-error-300"
+                    class="text-primary-600 dark:text-primary-400 hover:text-error-900 dark:hover:text-error-300"
                     title="Delete template"
                   >
                     <TrashIcon class="h-5 w-5" />
@@ -261,7 +261,7 @@
           <div class="flex flex-1 flex-col p-6">
             <!-- Icon -->
             <div class="mx-auto flex-shrink-0">
-              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-info-600">
+              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-primary-600">
                 <DocumentDuplicateIcon class="h-10 w-10 text-white" />
               </div>
             </div>
@@ -333,7 +333,7 @@
                 <button
                   type="button"
                   @click="viewCCD(template)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
+                  class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
                   title="View CCD Config"
                 >
                   <DocumentTextIcon class="h-5 w-5" aria-hidden="true" />
@@ -357,7 +357,7 @@
                 <button
                   type="button"
                   @click="confirmDelete(template)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
+                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
                   title="Delete Template"
                 >
                   <TrashIcon class="h-5 w-5" aria-hidden="true" />
@@ -412,8 +412,8 @@
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
                 <div class="bg-surface px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
                   <div class="flex items-start">
-                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-info-100 dark:bg-info-900/30 sm:mx-0 sm:h-10 sm:w-10">
-                      <DocumentTextIcon class="h-6 w-6 text-info-600 dark:text-info-400" aria-hidden="true" />
+                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                      <DocumentTextIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                     </div>
                     <div class="ml-4 text-left flex-1">
                       <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">

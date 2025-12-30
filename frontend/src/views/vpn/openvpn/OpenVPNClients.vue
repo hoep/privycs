@@ -12,7 +12,7 @@
               <ArrowLeftIcon class="h-5 w-5 text-text-secondary" />
             </router-link>
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
                 <UsersIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -35,7 +35,7 @@
             </span>
             <!-- Add Client Dropdown -->
             <Menu as="div" class="relative inline-block text-left">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500">
+              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
                 <PlusIcon class="-ml-0.5 h-5 w-5" />
                 Add Client
                 <ChevronDownIcon class="-mr-1 h-4 w-4" />
@@ -85,7 +85,7 @@
             @click="activeTab = 'clients'"
             :class="[
               activeTab === 'clients'
-                ? 'border-info-500 text-info-600 dark:text-info-400'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                 : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
@@ -93,7 +93,7 @@
             Standard Clients
             <span :class="[
               activeTab === 'clients'
-                ? 'bg-info-100 text-info-600 dark:bg-info-900/50 dark:text-info-400'
+                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
                 : 'bg-surface-tertiary text-text',
               'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
             ]">
@@ -104,7 +104,7 @@
             @click="activeTab = 'exit-points'"
             :class="[
               activeTab === 'exit-points'
-                ? 'border-warning-500 text-warning-600 dark:text-warning-400'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                 : 'border-transparent text-text-secondary hover:border-border hover:text-text',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
@@ -112,7 +112,7 @@
             Overlay Exit Points
             <span :class="[
               activeTab === 'exit-points'
-                ? 'bg-warning-100 text-warning-600 dark:bg-warning-900/50 dark:text-warning-400'
+                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
                 : 'bg-surface-tertiary text-text',
               'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
             ]">
@@ -145,13 +145,13 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-info-500 to-info-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -159,16 +159,16 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected</p>
-                <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.connected }}</p>
+                <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.connected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -185,7 +185,7 @@
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-text-tertiary to-text-secondary"></div>
+          <div class="h-1 bg-text-tertiary"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -193,16 +193,16 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Revoked</p>
-                <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
+                <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
-                  <NoSymbolIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <NoSymbolIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
           </div>
-          <div class="h-1 bg-gradient-to-r from-error-500 to-error-600"></div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
@@ -264,7 +264,7 @@
 
       <!-- Loading State -->
       <div v-if="loading" class="card p-12 text-center">
-        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-info-600 border-r-transparent"></div>
+        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
         <p class="mt-4 text-sm text-text-secondary">Loading clients...</p>
       </div>
 
@@ -275,7 +275,7 @@
         <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once added to an interface.</p>
         <button
           @click="openCreateModal"
-          class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
+          class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
         >
           <PlusIcon class="-ml-0.5 h-5 w-5" />
           Add Client
@@ -335,7 +335,7 @@
           <p class="mt-1 text-sm text-text-secondary">OpenVPN clients will appear here once added to an interface.</p>
           <button
             @click="openCreateModal"
-            class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500"
+            class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
           >
             <PlusIcon class="-ml-0.5 h-5 w-5" />
             Add Client
@@ -440,10 +440,10 @@
                 </td>
                 <!-- Certificate Status -->
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-full bg-error-50 dark:bg-error-900/30 px-2.5 py-0.5 text-xs font-medium text-error-700 dark:text-error-300 ring-1 ring-inset ring-error-600/20">
+                  <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-full bg-error-50 dark:bg-error-900/30 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-error-600/20">
                     Revoked
                   </span>
-                  <span v-else class="inline-flex items-center rounded-full bg-success-50 dark:bg-success-900/30 px-2.5 py-0.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
+                  <span v-else class="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-2.5 py-0.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
                     Valid
                   </span>
                 </td>
@@ -598,7 +598,7 @@
                     type="button"
                     @click="downloadConfig(client)"
                     :disabled="client.certificate_revoked || !client.can_download_config"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     title="Download Config"
                   >
                     <ArrowDownTrayIcon class="h-5 w-5" aria-hidden="true" />
@@ -610,7 +610,7 @@
                   <button
                     type="button"
                     @click="openRoutingConfig(client)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-secondary-600 dark:text-secondary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
                     title="VPN Exit Routing"
                   >
                     <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
@@ -622,7 +622,7 @@
                   <button
                     type="button"
                     @click="openEditModal(client)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-secondary-600 dark:text-secondary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/20 transition-colors"
                     title="Edit Client"
                   >
                     <PencilIcon class="h-5 w-5" aria-hidden="true" />
@@ -635,7 +635,7 @@
                     type="button"
                     @click="openDeleteModal(client)"
                     :class="[
-                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors',
+                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors',
                       isOverlayClient(client) ? '' : 'rounded-br-lg'
                     ]"
                     title="Delete Client"
@@ -688,7 +688,7 @@
                     {{ getGeoData(client.real_address)?.city || 'Unknown' }}, {{ getGeoData(client.real_address)?.country || 'Unknown' }}
                   </p>
                 </div>
-                <span class="inline-flex items-center rounded-full bg-success-50 dark:bg-success-900/30 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
+                <span class="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
                   Online
                 </span>
               </div>
@@ -711,13 +711,13 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exitPointStats.total }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
-                    <GlobeAltIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                   </div>
                 </div>
               </div>
             </div>
-            <div class="h-1 bg-gradient-to-r from-warning-500 to-warning-600"></div>
+            <div class="h-1 bg-primary-500"></div>
           </div>
 
           <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -725,16 +725,16 @@
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
-                  <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ exitPointStats.active }}</p>
+                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ exitPointStats.active }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                    <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                   </div>
                 </div>
               </div>
             </div>
-            <div class="h-1 bg-gradient-to-r from-success-500 to-success-600"></div>
+            <div class="h-1 bg-primary-500"></div>
           </div>
 
           <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -742,16 +742,16 @@
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Countries</p>
-                  <p class="mt-3 text-4xl font-bold text-secondary-600 dark:text-secondary-400 tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
+                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
-                    <MapPinIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <MapPinIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                   </div>
                 </div>
               </div>
             </div>
-            <div class="h-1 bg-gradient-to-r from-secondary-500 to-secondary-600"></div>
+            <div class="h-1 bg-primary-500"></div>
           </div>
         </div>
 
@@ -840,8 +840,8 @@
               <tr v-for="exit in exitPoints" :key="exit.id" class="hover:bg-surface-hover transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
-                    <div class="w-10 h-10 bg-warning-100 dark:bg-warning-900/30 rounded-full flex items-center justify-center">
-                      <GlobeAltIcon class="h-5 w-5 text-warning-600 dark:text-warning-400" />
+                    <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center">
+                      <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                     </div>
                     <div class="ml-4">
                       <div class="text-sm font-medium text-text">{{ exit.exit_name }}</div>
@@ -859,14 +859,14 @@
                   {{ exit.provider_name || 'N/A' }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center rounded-md bg-info-50 dark:bg-info-900/30 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-300 ring-1 ring-inset ring-info-600/20">
+                  <span class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-info-600/20">
                     {{ exit.protocol || 'OpenVPN' }}
                   </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span :class="[
                     exit.is_active
-                      ? 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 ring-success-600/20'
+                      ? 'bg-primary-50 dark:bg-primary-900/30 text-success-700 dark:text-success-300 ring-success-600/20'
                       : 'bg-surface-tertiary text-text ring-border',
                     'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
                   ]">
@@ -904,7 +904,7 @@
             <div class="p-6">
               <div class="flex items-start justify-between">
                 <div class="flex items-center">
-                  <div class="w-12 h-12 bg-warning-100 dark:bg-warning-900/30 rounded-full flex items-center justify-center">
+                  <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center">
                     <FlagIcon :country-code="exit.country_code" size="lg" />
                   </div>
                   <div class="ml-4">
@@ -1025,7 +1025,7 @@
                           placeholder="John's Laptop"
                           :class="[
                             'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background',
-                            clientNameError ? 'border-error-500 focus:border-error-500 focus:ring-1 focus:ring-error-500' : 'focus:border-info-500 focus:ring-1 focus:ring-info-500'
+                            clientNameError ? 'border-error-500 focus:border-error-500 focus:ring-1 focus:ring-error-500' : 'focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
                           ]"
                         />
                       </div>
@@ -1037,7 +1037,7 @@
                       <label class="block text-sm font-medium text-text">Device Type</label>
                       <div class="mt-1">
                         <Menu as="div" class="relative">
-                          <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-600 sm:text-sm">
+                          <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
                             <span class="flex items-center">
                               <PeerAvatar :peer-type="formData.client_type" size="sm" class="mr-2" />
                               <span>{{ getClientTypeLabel(formData.client_type) }}</span>
@@ -1053,7 +1053,7 @@
                                   type="button"
                                   @click="formData.client_type = type.value"
                                   :class="[
-                                    active ? 'bg-info-600 text-white' : 'text-text',
+                                    active ? 'bg-primary-600 text-white' : 'text-text',
                                     'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left flex items-center'
                                   ]"
                                 >
@@ -1076,11 +1076,11 @@
                     </label>
                     <div class="mt-1">
                       <div v-if="loadingTemplates" class="flex items-center gap-2 text-text-secondary text-sm py-2">
-                        <div class="h-4 w-4 animate-spin rounded-full border-2 border-info-500 border-t-transparent"></div>
+                        <div class="h-4 w-4 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
                         Loading templates...
                       </div>
                       <Menu v-else as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-600 sm:text-sm">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
                           <span class="block truncate">{{ selectedTemplateId ? (availableTemplates.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'Select a template to start' }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                             <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
@@ -1093,7 +1093,7 @@
                                 type="button"
                                 @click="clearTemplate"
                                 :class="[
-                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
                                   'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
                                 ]"
                               >
@@ -1105,7 +1105,7 @@
                                 type="button"
                                 @click="applyTemplate(template)"
                                 :class="[
-                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
                                   'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                                 ]"
                               >
@@ -1127,7 +1127,7 @@
                     </label>
                     <div class="mt-1">
                       <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-600 sm:text-sm">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
                           <span class="block truncate">{{ selectedInterfaceLabel || 'Select Interface' }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                             <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
@@ -1140,7 +1140,7 @@
                                 type="button"
                                 @click="selectInterface(iface)"
                                 :class="[
-                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
                                   'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                                 ]"
                               >
@@ -1160,7 +1160,7 @@
                     </label>
                     <div class="mt-1">
                       <Menu as="div" class="relative">
-                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-600 sm:text-sm">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
                           <span class="block truncate">{{ selectedUserLabel || 'No user assigned' }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                             <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
@@ -1173,7 +1173,7 @@
                                 type="button"
                                 @click="formData.user_id = ''"
                                 :class="[
-                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
                                   'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
                                 ]"
                               >
@@ -1185,7 +1185,7 @@
                                 type="button"
                                 @click="formData.user_id = user.id"
                                 :class="[
-                                  active ? 'bg-info-600 text-white' : 'text-text',
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
                                   'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
                                 ]"
                               >
@@ -1219,7 +1219,7 @@
                             :placeholder="suggestedIP || '10.8.0.50'"
                             :class="[
                               'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background',
-                              staticIPError ? 'border-error-500 focus:border-error-500 focus:ring-1 focus:ring-error-500' : 'focus:border-info-500 focus:ring-1 focus:ring-info-500'
+                              staticIPError ? 'border-error-500 focus:border-error-500 focus:ring-1 focus:ring-error-500' : 'focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
                             ]"
                           />
                         </div>
@@ -1237,7 +1237,7 @@
                             @input="validateStaticIPv6"
                             type="text"
                             :placeholder="suggestedIPv6 || 'fd00::2'"
-                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-info-500 focus:ring-1 focus:ring-info-500"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
                           />
                         </div>
                         <p class="mt-1 text-xs text-text-tertiary">Client's IPv6 address in the VPN tunnel</p>
@@ -1245,7 +1245,7 @@
                     </div>
 
                     <!-- Network info box -->
-                    <div v-if="selectedInterfaceNetwork" class="text-xs text-info-700 dark:text-info-300 bg-info-50 dark:bg-info-900/30 p-2 rounded">
+                    <div v-if="selectedInterfaceNetwork" class="text-xs text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-900/30 p-2 rounded">
                       <p><span class="font-medium">Network:</span> {{ selectedInterfaceNetwork.network }} | <span class="font-medium">Next Free:</span> {{ suggestedIP }}</p>
                     </div>
                   </div>
@@ -1260,8 +1260,8 @@
                       type="button"
                       @click="formData.persistent_tunnel = !formData.persistent_tunnel"
                       :class="[
-                        formData.persistent_tunnel ? 'bg-info-600' : 'bg-surface-tertiary',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
+                        formData.persistent_tunnel ? 'bg-primary-600' : 'bg-surface-tertiary',
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
                       ]"
                       role="switch"
                       :aria-checked="formData.persistent_tunnel"
@@ -1299,7 +1299,7 @@
                     <button
                       type="submit"
                       :disabled="creating || !formData.interface_id || !formData.client_name"
-                      class="inline-flex items-center gap-2 rounded-md bg-info-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <span v-if="creating" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-current border-r-transparent"></span>
                       {{ creating ? 'Adding...' : 'Add Client' }}
@@ -1359,7 +1359,7 @@
                     </label>
                     <Listbox v-model="editFormData.client_type">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
                           <span class="flex items-center">
                             <PeerAvatar :peer-type="editFormData.client_type" size="sm" class="mr-2" />
                             <span class="text-text">{{ getClientTypeLabel(editFormData.client_type) }}</span>
@@ -1385,7 +1385,7 @@
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-text',
+                                active ? 'bg-primary-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span class="flex items-center">
@@ -1421,7 +1421,7 @@
                     </label>
                     <Listbox v-model="editFormData.user_id">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-info-500 sm:text-sm">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
                           <span :class="[editFormData.user_id ? 'text-text' : 'text-text-secondary']">
                             {{ editSelectedUserLabel }}
                           </span>
@@ -1444,7 +1444,7 @@
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-text',
+                                active ? 'bg-primary-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
@@ -1463,7 +1463,7 @@
                               as="template"
                             >
                               <li :class="[
-                                active ? 'bg-info-600 text-white' : 'text-text',
+                                active ? 'bg-primary-600 text-white' : 'text-text',
                                 'relative cursor-pointer select-none py-2 pl-10 pr-4'
                               ]">
                                 <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
@@ -1484,7 +1484,7 @@
                   </div>
 
                   <!-- Persistent Tunnel Toggle -->
-                  <div class="flex items-start justify-between p-4 bg-info-50 dark:bg-info-900/20 rounded-lg border border-info-200 dark:border-info-800">
+                  <div class="flex items-start justify-between p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg border border-primary-200 dark:border-primary-800">
                     <div class="flex-1 mr-4">
                       <label for="edit-persistent-tunnel" class="text-sm font-medium text-text">
                         Persistent Tunnel
@@ -1497,8 +1497,8 @@
                       type="button"
                       @click="editFormData.persistent_tunnel = !editFormData.persistent_tunnel"
                       :class="[
-                        editFormData.persistent_tunnel ? 'bg-info-600' : 'bg-surface-tertiary',
-                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 dark:focus:ring-offset-surface'
+                        editFormData.persistent_tunnel ? 'bg-primary-600' : 'bg-surface-tertiary',
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface'
                       ]"
                       role="switch"
                       :aria-checked="editFormData.persistent_tunnel"
@@ -1524,7 +1524,7 @@
                       placeholder="e.g. 10.8.0.10"
                       :class="[
                         'w-full rounded-lg border-0 py-2.5 px-3 text-text bg-surface ring-1 ring-inset placeholder:text-text-tertiary focus:ring-2 focus:ring-inset sm:text-sm font-mono',
-                        editStaticIPError ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-info-500'
+                        editStaticIPError ? 'ring-error-500 focus:ring-error-500' : 'ring-border focus:ring-primary-500'
                       ]"
                     />
                     <p v-if="editStaticIPError" class="mt-1 text-xs text-error-500">{{ editStaticIPError }}</p>
@@ -1549,7 +1549,7 @@
                     <button
                       type="submit"
                       :disabled="saving"
-                      class="px-4 py-2 text-sm font-medium text-white bg-info-600 rounded-lg hover:bg-info-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       {{ saving ? 'Saving...' : 'Save Changes' }}
                     </button>
@@ -1590,8 +1590,8 @@
             >
               <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
                 <div class="p-6">
-                  <div class="flex items-center justify-center w-12 h-12 mx-auto bg-error-100 dark:bg-error-900/30 rounded-full">
-                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
+                  <div class="flex items-center justify-center w-12 h-12 mx-auto bg-primary-100 dark:bg-primary-900/30 rounded-full">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                   </div>
                   <div class="mt-4 text-center">
                     <DialogTitle class="text-lg font-medium text-text">
@@ -1675,7 +1675,7 @@
                     </button>
                     <button
                       @click="downloadConfig(configViewClient)"
-                      class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-info-600 rounded-lg hover:bg-info-500 transition-colors"
+                      class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors"
                     >
                       <ArrowDownTrayIcon class="h-4 w-4 mr-1.5" />
                       Download

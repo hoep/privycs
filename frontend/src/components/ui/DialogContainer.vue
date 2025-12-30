@@ -108,21 +108,21 @@ const getIcon = () => {
 
 const getIconBgClass = () => {
   if (dialog.value.confirmButtonClass.includes('red')) {
-    return 'bg-error-100 dark:bg-error-900/30'
+    return 'bg-primary-100 dark:bg-primary-900/30'
   }
   if (dialog.value.confirmButtonClass.includes('green')) {
-    return 'bg-success-100 dark:bg-success-900/30'
+    return 'bg-primary-100 dark:bg-primary-900/30'
   }
-  return 'bg-info-100 dark:bg-info-900/30'
+  return 'bg-primary-100 dark:bg-primary-900/30'
 }
 
 const getIconColorClass = () => {
   if (dialog.value.confirmButtonClass.includes('red')) {
-    return 'text-error-600 dark:text-error-400'
+    return 'text-primary-600 dark:text-primary-400'
   }
   if (dialog.value.confirmButtonClass.includes('green')) {
-    return 'text-success-600 dark:text-success-400'
+    return 'text-primary-600 dark:text-primary-400'
   }
-  return 'text-info-600 dark:text-info-400'
+  return 'text-primary-600 dark:text-primary-400'
 }
 </script>

@@ -20,7 +20,7 @@
             v-model="config.enabled"
             class="sr-only peer"
           />
-          <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info-300 dark:peer-focus:ring-info-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-info-600"></div>
+          <div class="w-11 h-6 bg-surface-secondary peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
         </label>
       </div>
 
@@ -34,7 +34,7 @@
                 type="text"
                 v-model="config.host"
                 placeholder="smtp.gmail.com"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
               <p class="mt-1 text-xs text-text-tertiary">SMTP server hostname</p>
             </div>
@@ -59,7 +59,7 @@
                 type="text"
                 v-model="config.username"
                 placeholder="your-email@gmail.com"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
               <p class="mt-1 text-xs text-text-tertiary">Username/Email</p>
             </div>
@@ -68,7 +68,7 @@
                 type="password"
                 v-model="config.password"
                 placeholder="••••••••••••••••"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
               <p class="mt-1 text-xs text-text-tertiary">Password/App Password</p>
             </div>
@@ -95,7 +95,7 @@
                 type="email"
                 v-model="config.fromEmail"
                 placeholder="noreply@privycs.com"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
               <p class="mt-1 text-xs text-text-tertiary">From email address</p>
             </div>
@@ -104,7 +104,7 @@
                 type="text"
                 v-model="config.fromName"
                 placeholder="Privycs System"
-                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-info-500/20 focus:border-info-500"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
               <p class="mt-1 text-xs text-text-tertiary">From display name</p>
             </div>
@@ -114,8 +114,8 @@
         <!-- Status Message -->
         <div v-if="message" class="p-4 rounded-lg" :class="[
           messageType === 'success'
-            ? 'bg-success-50 dark:bg-success-900/20 text-success-800 dark:text-success-200 border border-success-200 dark:border-success-800'
-            : 'bg-error-50 dark:bg-error-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
+            ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-800 dark:text-primary-200 border border-primary-200 dark:border-primary-800'
+            : 'bg-primary-50 dark:bg-primary-900/20 text-error-800 dark:text-error-200 border border-error-200 dark:border-error-800'
         ]">
           {{ message }}
         </div>
@@ -133,7 +133,7 @@
           <button
             @click="saveConfiguration"
             :disabled="isLoading"
-            class="inline-flex items-center px-4 py-2.5 bg-info-600 hover:bg-info-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-info-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            class="inline-flex items-center px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <ArrowPathIcon v-if="isLoading" class="animate-spin -ml-1 mr-2 h-4 w-4" />
             {{ isLoading ? 'Saving...' : 'Save Configuration' }}

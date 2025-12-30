@@ -3,7 +3,7 @@
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center h-full">
       <div class="text-center">
-        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-info-600 dark:border-info-400"></div>
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-info-400"></div>
         <p class="mt-4 text-sm text-text-secondary">Loading map data...</p>
       </div>
     </div>

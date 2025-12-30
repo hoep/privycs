@@ -10,7 +10,7 @@
 
     <!-- Loading State -->
     <div v-if="isLoading" class="flex items-center justify-center py-12">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
+      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
     </div>
 
     <!-- Configuration Form -->
@@ -32,7 +32,7 @@
                   v-model="config.metrics_collection_interval"
                   type="text"
                   placeholder="e.g., 2s, 5s, 10s"
-                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 <span class="text-sm text-text-tertiary">
                   Recommended: 2s-10s
@@ -57,7 +57,7 @@
                   v-model="config.wireguard_monitor_interval"
                   type="text"
                   placeholder="e.g., 2s, 5s, 10s"
-                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 <span class="text-sm text-text-tertiary">
                   Recommended: 2s-10s
@@ -82,7 +82,7 @@
                   v-model="config.crowdsec_report_interval"
                   type="text"
                   placeholder="e.g., 1m, 5m, 10m"
-                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 <span class="text-sm text-text-tertiary">
                   Recommended: 1m-10m
@@ -107,7 +107,7 @@
                   v-model="config.firewall_drift_check_interval"
                   type="text"
                   placeholder="e.g., 30s, 1m, 5m"
-                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-info-500 focus:border-transparent"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 <span class="text-sm text-text-tertiary">
                   Recommended: 30s-5m
@@ -118,11 +118,11 @@
         </div>
 
         <!-- Info Box -->
-        <div class="mt-6 bg-info-50 dark:bg-info-900/20 border border-info-200 dark:border-info-800 rounded-lg p-4">
+        <div class="mt-6 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4">
           <div class="flex">
-            <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mt-0.5" />
+            <InformationCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 mt-0.5" />
             <div class="ml-3">
-              <h3 class="text-sm font-medium text-info-800 dark:text-info-300">
+              <h3 class="text-sm font-medium text-primary-800 dark:text-primary-300">
                 Interval Format
               </h3>
               <div class="mt-2 text-sm text-info-700 dark:text-info-400">
@@ -159,7 +159,7 @@
           <button
             @click="saveConfig"
             :disabled="isSaving"
-            class="px-4 py-2 text-sm font-medium text-white bg-info-600 rounded-lg hover:bg-info-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
+            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
           >
             <span v-if="isSaving">Saving...</span>
             <span v-else>Save Changes</span>

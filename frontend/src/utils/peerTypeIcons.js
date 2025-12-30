@@ -125,14 +125,14 @@ export function getPeerTypeAvatarClasses(type, size = 'md') {
   }
 
   const colorClasses = {
-    blue: 'bg-info-100 text-info-600 dark:bg-info-900 dark:text-info-300',
-    indigo: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300',
-    purple: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300',
-    green: 'bg-success-100 text-success-600 dark:bg-success-900 dark:text-success-300',
-    orange: 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300',
-    cyan: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300',
-    emerald: 'bg-success-100 text-success-600 dark:bg-success-900 dark:text-success-300',
-    gray: 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-300'
+    blue: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
+    indigo: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
+    purple: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
+    green: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
+    orange: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
+    cyan: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
+    emerald: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
+    gray: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300'
   }
 
   return `${sizeClasses[size]} ${colorClasses[color]} rounded-full flex items-center justify-center flex-shrink-0`

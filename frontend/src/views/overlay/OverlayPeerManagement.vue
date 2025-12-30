@@ -28,7 +28,7 @@
       </div>
       <div class="stat-card px-4 py-5 sm:p-6">
         <dt class="truncate text-sm font-medium text-text-secondary">Active Namespaces</dt>
-        <dd class="mt-1 text-3xl font-semibold tracking-tight text-success-600 dark:text-success-400">{{ stats.active }}</dd>
+        <dd class="mt-1 text-3xl font-semibold tracking-tight text-primary-600 dark:text-primary-400">{{ stats.active }}</dd>
       </div>
       <div class="stat-card px-4 py-5 sm:p-6">
         <dt class="truncate text-sm font-medium text-text-secondary">Inactive Peers</dt>
@@ -74,7 +74,7 @@
                     #{{ peer.peer_id }}
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">
-                    <span class="inline-flex items-center rounded-md bg-info-50 dark:bg-info-900/30 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-300 ring-1 ring-inset ring-info-700/10 dark:ring-info-300/20">
+                    <span class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-info-700/10 dark:ring-info-300/20">
                       {{ peer.country_code || 'N/A' }}
                     </span>
                   </td>
@@ -170,7 +170,7 @@
                               <button
                                 @click="deletePeer(peer)"
                                 :class="[
-                                  active ? 'bg-error-50 dark:bg-error-900/20 text-error-700 dark:text-error-400' : 'text-error-600 dark:text-error-400',
+                                  active ? 'bg-primary-50 dark:bg-primary-900/20 text-error-700 dark:text-error-400' : 'text-primary-600 dark:text-primary-400',
                                   'group flex items-center px-4 py-2 text-sm w-full'
                                 ]"
                               >

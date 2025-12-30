@@ -50,7 +50,7 @@
             <span v-if="alert.dest_port" class="ml-0.5">:{{ alert.dest_port }}</span>
           </div>
           <div v-if="alert.proto" class="flex items-center">
-            <span class="px-2 py-0.5 bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300 rounded text-xs font-medium uppercase">
+            <span class="px-2 py-0.5 bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 rounded text-xs font-medium uppercase">
               {{ alert.proto }}
             </span>
           </div>
@@ -74,11 +74,11 @@
         </div>
 
         <div v-if="alert.auto_ban_triggered || isIpBanned" class="mt-2 flex items-center space-x-2">
-          <span v-if="alert.auto_ban_triggered" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300">
+          <span v-if="alert.auto_ban_triggered" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300">
             <ShieldExclamationIcon class="h-3 w-3 mr-1" />
             Auto-ban triggered
           </span>
-          <span v-if="isIpBanned" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-300">
+          <span v-if="isIpBanned" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300">
             <CheckBadgeIcon class="h-3 w-3 mr-1" />
             Banned
           </span>
@@ -159,22 +159,22 @@ export default {
     const severityMap = {
       critical: {
         label: 'Critical',
-        classes: 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300',
+        classes: 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300',
         icon: ExclamationCircleIcon
       },
       high: {
         label: 'High',
-        classes: 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300',
+        classes: 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300',
         icon: ExclamationTriangleIcon
       },
       medium: {
         label: 'Medium',
-        classes: 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300',
+        classes: 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300',
         icon: InformationCircleIcon
       },
       low: {
         label: 'Low',
-        classes: 'bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300',
+        classes: 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300',
         icon: InformationCircleIcon
       }
     }

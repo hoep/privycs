@@ -66,7 +66,7 @@
                   class="border rounded-lg p-4 cursor-pointer transition-all"
                   :class="[
                     selectedPreset === preset.preset
-                      ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
+                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
                       : 'border-border hover:border-border'
                   ]"
                 >
@@ -101,20 +101,20 @@
                         </div>
                       </div>
                       <div class="mt-2 text-xs border-t border-border pt-2">
-                        <span class="text-secondary-600 dark:text-secondary-400">Event Logs:</span>
+                        <span class="text-primary-600 dark:text-primary-400">Event Logs:</span>
                         <span class="ml-1 font-medium text-text">{{ preset.non_aggregated_days }}d</span>
                       </div>
                       <div class="mt-2 flex items-center space-x-4 text-xs">
                         <span class="text-text-secondary">
                           Target: <span class="font-medium text-text">{{ preset.estimated_size_mb }} MB</span>
                         </span>
-                        <span class="text-success-600 dark:text-success-400 font-medium">
+                        <span class="text-primary-600 dark:text-primary-400 font-medium">
                           {{ preset.estimated_savings_percent }}% savings
                         </span>
                       </div>
                     </div>
                     <div v-if="selectedPreset === preset.name" class="ml-4">
-                      <CheckCircleIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
+                      <CheckCircleIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                     </div>
                   </div>
                 </div>
@@ -131,7 +131,7 @@
                     v-model="customConfig.raw_retention_hours"
                     :min="6"
                     :max="48"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 6-48 hours</p>
                 </div>
@@ -145,7 +145,7 @@
                     v-model="customConfig.one_min_retention_days"
                     :min="3"
                     :max="14"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 3-14 days</p>
                 </div>
@@ -159,7 +159,7 @@
                     v-model="customConfig.five_min_retention_days"
                     :min="7"
                     :max="90"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 7-90 days</p>
                 </div>
@@ -173,7 +173,7 @@
                     v-model="customConfig.hourly_retention_days"
                     :min="0"
                     :max="730"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 0-730 days (0 = disabled)</p>
                 </div>
@@ -187,7 +187,7 @@
                     v-model="customConfig.daily_retention_days"
                     :min="0"
                     :max="1825"
-                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                    input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
                 </div>
@@ -201,7 +201,7 @@
                     v-model="customConfig.non_aggregated_retention_days"
                     :min="30"
                     :max="2555"
-                    input-class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-secondary-500 focus:border-secondary-500 bg-surface text-text"
+                    input-class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-secondary-500 bg-surface text-text"
                   />
                   <p class="mt-1 text-xs text-text-secondary">
                     Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)
@@ -217,13 +217,13 @@
                     v-model="changeReason"
                     rows="2"
                     placeholder="e.g., Adjusting retention for compliance requirements"
-                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-info-500 focus:border-info-500 bg-surface text-text"
+                    class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
                   ></textarea>
                 </div>
               </div>
 
               <!-- Error Display -->
-              <div v-if="error" class="mt-4 rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+              <div v-if="error" class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                 <div class="flex">
                   <ExclamationTriangleIcon class="h-5 w-5 text-error-400" />
                   <div class="ml-3">
@@ -237,14 +237,14 @@
                 <button
                   @click="$emit('close')"
                   type="button"
-                  class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
+                  class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
                 >
                   Cancel
                 </button>
                 <button
                   @click="applyConfiguration"
                   :disabled="loading || !isValid"
-                  class="px-4 py-2 text-sm font-medium text-white bg-info-600 border border-transparent rounded-md hover:bg-info-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span v-if="loading" class="flex items-center">
                     <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

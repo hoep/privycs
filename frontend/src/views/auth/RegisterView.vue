@@ -5,7 +5,7 @@
 
     <!-- Success Message -->
     <div v-if="registrationSuccess" class="text-center space-y-6">
-      <div class="rounded-lg bg-success-50 dark:bg-success-900/20 p-6">
+      <div class="rounded-lg bg-primary-50 dark:bg-primary-900/20 p-6">
         <svg class="mx-auto h-12 w-12 text-success-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
         </svg>
@@ -13,7 +13,7 @@
         <p class="mt-2 text-sm text-success-700 dark:text-success-300">
           Your account has been created successfully. An administrator will review and activate your account shortly.
         </p>
-        <p class="mt-2 text-xs text-success-600 dark:text-success-400">
+        <p class="mt-2 text-xs text-primary-600 dark:text-primary-400">
           You will receive an email notification once your account is activated.
         </p>
       </div>
@@ -300,8 +300,8 @@
           </label>
         </div>
 
-        <div v-if="error" class="rounded-md bg-error-50 dark:bg-error-900/20 p-3">
-          <p class="text-sm text-error-700 dark:text-error-300">{{ error }}</p>
+        <div v-if="error" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-3">
+          <p class="text-sm text-primary-700 dark:text-primary-300">{{ error }}</p>
         </div>
 
         <div>
@@ -472,7 +472,7 @@ const getProviderButtonClass = (provider: OAuthProvider) => {
   switch (provider.provider_type) {
     case 'google':
       // Google Identity Platform brand guidelines - white button with subtle border
-      return 'border-border text-text bg-surface hover:bg-surface-tertiary focus:ring-2 focus:ring-info-500 focus:ring-offset-2'
+      return 'border-border text-text bg-surface hover:bg-surface-tertiary focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
 
     case 'github':
       // GitHub brand guidelines - dark button for light mode, lighter for dark mode
@@ -480,11 +480,11 @@ const getProviderButtonClass = (provider: OAuthProvider) => {
 
     case 'gitlab':
       // GitLab brand guidelines - warning/red accent
-      return 'border-warning-600 dark:border-warning-500 text-white bg-warning-600 dark:bg-warning-700 hover:bg-warning-700 dark:hover:bg-warning-800 focus:ring-2 focus:ring-warning-500 focus:ring-offset-2'
+      return 'border-primary-600 dark:border-primary-500 text-white bg-primary-600 dark:bg-primary-700 hover:bg-primary-700 dark:hover:bg-primary-800 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
 
     case 'discord':
       // Discord brand guidelines - secondary color
-      return 'border-secondary-600 dark:border-secondary-500 text-white bg-secondary-600 dark:bg-secondary-700 hover:bg-secondary-700 dark:hover:bg-secondary-800 focus:ring-2 focus:ring-secondary-500 focus:ring-offset-2'
+      return 'border-primary-600 dark:border-primary-500 text-white bg-primary-600 dark:bg-primary-700 hover:bg-primary-700 dark:hover:bg-primary-800 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
 
     case 'apple':
       // Apple brand guidelines - black button for light mode, white for dark mode
@@ -492,7 +492,7 @@ const getProviderButtonClass = (provider: OAuthProvider) => {
 
     case 'authentik':
       // Authentik brand - warning accent
-      return 'border-warning-400 dark:border-warning-500 text-white bg-warning-500 dark:bg-warning-600 hover:bg-warning-600 dark:hover:bg-warning-700 focus:ring-2 focus:ring-warning-500 focus:ring-offset-2'
+      return 'border-primary-400 dark:border-primary-500 text-white bg-primary-500 dark:bg-primary-600 hover:bg-primary-600 dark:hover:bg-primary-700 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
 
     default:
       // Custom providers use neutral styling

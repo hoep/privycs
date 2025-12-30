@@ -1,11 +1,11 @@
 <template>
   <div class="card overflow-hidden hover:shadow-md transition-shadow">
     <!-- Card Header -->
-    <div class="px-6 py-4 border-b border-border bg-gradient-to-r from-secondary-50 to-primary-50 dark:from-secondary-900/20 dark:to-primary-900/20">
+    <div class="px-6 py-4 border-b border-border bg-surface-secondary">
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-3">
           <div class="flex-shrink-0">
-            <div class="w-10 h-10 bg-secondary-600 dark:bg-secondary-500 rounded-lg flex items-center justify-center">
+            <div class="w-10 h-10 bg-primary-600 dark:bg-primary-500 rounded-lg flex items-center justify-center">
               <GlobeAltIcon class="w-6 h-6 text-white" />
             </div>
           </div>
@@ -119,7 +119,7 @@
           </button>
           <button
             @click="$emit('health-check', provider)"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white hover:bg-info-500 transition-colors"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 transition-colors"
           >
             <HeartIcon class="h-4 w-4" />
             Health Check
@@ -185,9 +185,9 @@ const truncateKey = (key) => {
 }
 
 const getLatencyColor = (latency) => {
-  if (latency < 50) return 'text-success-600 dark:text-success-400'
-  if (latency < 100) return 'text-warning-600 dark:text-warning-400'
-  return 'text-error-600 dark:text-error-400'
+  if (latency < 50) return 'text-primary-600 dark:text-primary-400'
+  if (latency < 100) return 'text-primary-600 dark:text-primary-400'
+  return 'text-primary-600 dark:text-primary-400'
 }
 
 const getLatencyIndicatorClass = (latency) => {

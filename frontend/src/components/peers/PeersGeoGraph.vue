@@ -27,7 +27,7 @@
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
-        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-info-600"></div>
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
         <p class="mt-4 text-sm text-text-secondary">Loading geo-location data...</p>
       </div>
     </div>

@@ -10,7 +10,7 @@
           <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-info-600 rounded-xl">
+              <div class="p-3 bg-primary-600 rounded-xl">
                 <CpuChipIcon class="w-6 h-6 text-white" />
               </div>
               <span class="text-lg font-semibold text-text">CPU & Memory</span>
@@ -29,7 +29,7 @@
                   <span class="text-sm text-text-secondary mb-0.5">%</span>
                 </div>
                 <div v-else class="flex items-center justify-center h-8">
-                  <div class="w-4 h-4 border-2 border-info-500 border-t-transparent rounded-full animate-spin"></div>
+                  <div class="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
               </div>
               <!-- Memory Value -->
@@ -110,7 +110,7 @@
           <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-secondary-600 rounded-xl">
+              <div class="p-3 bg-primary-600 rounded-xl">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <span class="text-lg font-semibold text-text">Network</span>
@@ -163,7 +163,7 @@
           <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-secondary-600 rounded-xl">
+              <div class="p-3 bg-primary-600 rounded-xl">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <span class="text-lg font-semibold text-text">VPN Status</span>
@@ -193,7 +193,7 @@
                 <div v-if="vpnThroughputTrend"
                   :class="[
                     'absolute top-1 right-1',
-                    vpnThroughputTrend.direction === 'up' ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'
+                    vpnThroughputTrend.direction === 'up' ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'
                   ]">
                   <ArrowUpIcon v-if="vpnThroughputTrend.direction === 'up'" class="h-4 w-4" />
                   <ArrowDownIcon v-else class="h-4 w-4" />
@@ -205,7 +205,7 @@
                 <div v-if="vpnLatencyTrend"
                   :class="[
                     'absolute top-1 right-1',
-                    vpnLatencyTrend.direction === 'down' ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'
+                    vpnLatencyTrend.direction === 'down' ? 'text-primary-600 dark:text-primary-400' : 'text-primary-600 dark:text-primary-400'
                   ]">
                   <ArrowDownIcon v-if="vpnLatencyTrend.direction === 'down'" class="h-4 w-4" />
                   <ArrowUpIcon v-else class="h-4 w-4" />
@@ -233,7 +233,7 @@
       <!-- Network Interfaces - Only show if available -->
       <div v-if="metrics?.system?.network?.interfaces?.length > 0" class="subcard rounded-2xl p-6 border border-border">
         <h4 class="text-lg font-semibold text-text mb-4 flex items-center space-x-2">
-          <GlobeAltIcon class="w-5 h-5 text-info-600" />
+          <GlobeAltIcon class="w-5 h-5 text-primary-600" />
           <span>Network Interfaces</span>
         </h4>
         <div class="space-y-3">
@@ -302,7 +302,7 @@
 
     <!-- Loading State -->
     <div v-else class="p-12 text-center">
-      <div class="animate-spin rounded-full h-12 w-12 border-4 border-info-500 border-t-transparent mx-auto mb-4"></div>
+      <div class="animate-spin rounded-full h-12 w-12 border-4 border-primary-500 border-t-transparent mx-auto mb-4"></div>
       <p class="text-text-secondary font-medium">
         {{ isConnecting ? 'Connecting to metrics stream...' : 'No metrics data available' }}
       </p>
@@ -614,7 +614,7 @@ const connectionStatusClass = computed(() => {
 const statusIndicatorClass = computed(() => {
   if (isConnected.value) return 'bg-success-500 animate-pulse'
   if (isConnecting.value) return 'bg-warning-500 animate-spin'
-  if (connectionError.value) return 'bg-error-500'
+  if (connectionError.value) return 'bg-primary-500'
   return 'bg-text-tertiary'
 })
 
@@ -628,9 +628,9 @@ const connectionStatusText = computed(() => {
 // Health score styling
 const healthScoreColor = computed(() => {
   const score = systemHealth.value?.score || 0
-  if (score >= 80) return 'text-success-600 dark:text-success-400'
-  if (score >= 60) return 'text-warning-600 dark:text-warning-400'
-  return 'text-error-600 dark:text-error-400'
+  if (score >= 80) return 'text-primary-600 dark:text-primary-400'
+  if (score >= 60) return 'text-primary-600 dark:text-primary-400'
+  return 'text-primary-600 dark:text-primary-400'
 })
 
 const healthStatusBadgeClass = computed(() => {

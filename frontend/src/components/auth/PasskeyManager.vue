@@ -124,7 +124,7 @@
           </div>
 
           <!-- Error display -->
-          <div v-if="registrationError" class="mb-6 p-4 bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 rounded-lg">
+          <div v-if="registrationError" class="mb-6 p-4 bg-primary-50 dark:bg-primary-900/20 border border-error-200 dark:border-error-800 rounded-lg">
             <div class="flex">
               <div class="flex-shrink-0">
                 <svg class="h-5 w-5 text-error-400 dark:text-error-300" fill="currentColor" viewBox="0 0 20 20">
@@ -173,7 +173,7 @@
           <div class="bg-surface dark:bg-surface px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
             <div class="sm:flex sm:items-start">
               <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-error-100 dark:bg-error-900/20 sm:mx-0 sm:h-10 sm:w-10">
-                <svg class="h-6 w-6 text-error-600 dark:text-error-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="h-6 w-6 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.732 15.5c-.77.833.192 2.5 1.732 2.5z"/>
                 </svg>
               </div>

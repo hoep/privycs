@@ -92,38 +92,38 @@ const props = defineProps({
 
 const colorClasses = {
   blue: {
-    bg: 'bg-info-100 dark:bg-info-900/30',
-    icon: 'text-info-600 dark:text-info-400',
+    bg: 'bg-primary-100 dark:bg-primary-900/30',
+    icon: 'text-primary-600 dark:text-primary-400',
     value: 'text-text'
   },
   green: {
-    bg: 'bg-success-100 dark:bg-success-900/30',
-    icon: 'text-success-600 dark:text-success-400',
+    bg: 'bg-primary-100 dark:bg-primary-900/30',
+    icon: 'text-primary-600 dark:text-primary-400',
     value: 'text-text'
   },
   cyan: {
-    bg: 'bg-secondary-100 dark:bg-secondary-900/30',
-    icon: 'text-secondary-600 dark:text-secondary-400',
+    bg: 'bg-primary-100 dark:bg-primary-900/30',
+    icon: 'text-primary-600 dark:text-primary-400',
     value: 'text-text'
   },
   purple: {
-    bg: 'bg-secondary-100 dark:bg-secondary-900/30',
-    icon: 'text-secondary-600 dark:text-secondary-400',
+    bg: 'bg-primary-100 dark:bg-primary-900/30',
+    icon: 'text-primary-600 dark:text-primary-400',
     value: 'text-text'
   },
   amber: {
-    bg: 'bg-warning-100 dark:bg-warning-900/30',
-    icon: 'text-warning-600 dark:text-warning-400',
+    bg: 'bg-primary-100 dark:bg-primary-900/30',
+    icon: 'text-primary-600 dark:text-primary-400',
     value: 'text-text'
   },
   orange: {
-    bg: 'bg-warning-100 dark:bg-warning-900/30',
-    icon: 'text-warning-600 dark:text-warning-400',
+    bg: 'bg-primary-100 dark:bg-primary-900/30',
+    icon: 'text-primary-600 dark:text-primary-400',
     value: 'text-text'
   },
   red: {
-    bg: 'bg-error-100 dark:bg-error-900/30',
-    icon: 'text-error-600 dark:text-error-400',
+    bg: 'bg-primary-100 dark:bg-primary-900/30',
+    icon: 'text-primary-600 dark:text-primary-400',
     value: 'text-text'
   }
 }
@@ -140,8 +140,8 @@ const changeIcon = computed(() => {
 const changeColorClass = computed(() => {
   if (props.change === undefined) return ''
   return props.change >= 0
-    ? 'text-success-600 dark:text-success-400'
-    : 'text-error-600 dark:text-error-400'
+    ? 'text-primary-600 dark:text-primary-400'
+    : 'text-primary-600 dark:text-primary-400'
 })
 
 const formattedValue = computed(() => {
