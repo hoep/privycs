@@ -3208,8 +3208,8 @@ const copyToClipboard = async (text: string) => {
 
 const getStatusBadge = (isConnected: boolean) => {
   return isConnected
-    ? 'bg-success-500/10 text-primary-600 dark:text-primary-400 ring-success-500/20'
-    : 'bg-error-500/10 text-primary-600 dark:text-primary-400 ring-error-500/20'
+    ? 'bg-primary-600/10 text-primary-700 ring-primary-600/20 dark:bg-primary-400/10 dark:text-primary-400 dark:ring-primary-400/30'
+    : 'bg-surface-tertiary text-text-secondary ring-border'
 }
 
 // Health status helper functions

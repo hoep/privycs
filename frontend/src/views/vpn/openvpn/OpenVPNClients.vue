@@ -2049,7 +2049,7 @@ const getInterfaceName = (interfaceId) => {
 
 const getStatusBadge = (isConnected) => {
   if (isConnected) {
-    return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30'
+    return 'bg-primary-600/10 text-primary-700 ring-primary-600/20 dark:bg-primary-400/10 dark:text-primary-400 dark:ring-primary-400/30'
   }
   return 'bg-surface-tertiary text-text-secondary ring-border'
 }
