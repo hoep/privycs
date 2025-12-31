@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -176,37 +178,47 @@ func (r *SuricataReporter) monitorEVELog() {
 	}
 }
 
-// tailEVELog tails the EVE log file from last known position
+// tailEVELog tails the EVE log file from last known position using sudo
 func (r *SuricataReporter) tailEVELog() error {
-	file, err := os.Open(r.eveLogPath)
-	if err != nil {
-		return fmt.Errorf("failed to open EVE log: %w", err)
-	}
-	defer func() {
-		if err := file.Close(); err != nil {
-			// Failed to close file
-		}
-	}()
-
-	// Get current file size
-	stat, err := file.Stat()
+	// Get current file size using sudo stat
+	statCmd := exec.Command("sudo", "stat", "-c", "%s", r.eveLogPath)
+	statOutput, err := statCmd.Output()
 	if err != nil {
 		return fmt.Errorf("failed to stat EVE log: %w", err)
 	}
 
+	fileSize, err := strconv.ParseInt(strings.TrimSpace(string(statOutput)), 10, 64)
+	if err != nil {
+		return fmt.Errorf("failed to parse file size: %w", err)
+	}
+
 	// Check if log was rotated (size decreased)
-	if stat.Size() < r.lastPosition {
+	if fileSize < r.lastPosition {
 		logger.Info("EVE log rotated, resetting position")
 		r.lastPosition = 0
 	}
 
-	// Seek to last known position
-	if _, err := file.Seek(r.lastPosition, 0); err != nil {
-		return fmt.Errorf("failed to seek EVE log: %w", err)
+	// If no new data, return early
+	if fileSize <= r.lastPosition {
+		time.Sleep(100 * time.Millisecond)
+		return nil
 	}
 
-	// Read new lines
-	scanner := bufio.NewScanner(file)
+	// Read from last position using sudo tail -c +<position>
+	// tail -c +N means start from byte N (1-indexed)
+	startPos := r.lastPosition + 1
+	if r.lastPosition == 0 {
+		startPos = 1
+	}
+
+	tailCmd := exec.Command("sudo", "tail", "-c", fmt.Sprintf("+%d", startPos), r.eveLogPath)
+	output, err := tailCmd.Output()
+	if err != nil {
+		return fmt.Errorf("failed to read EVE log with sudo: %w", err)
+	}
+
+	// Process each line
+	scanner := bufio.NewScanner(strings.NewReader(string(output)))
 	for scanner.Scan() {
 		select {
 		case <-r.stopChan:
