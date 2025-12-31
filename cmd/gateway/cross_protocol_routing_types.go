@@ -255,6 +255,9 @@ type CrossProtocolRoutingCommand struct {
 	TunnelIP   string `json:"tunnel_ip,omitempty"`
 	GatewayIP  string `json:"gateway_ip,omitempty"`
 
+	// MTU configuration - OpenVPN clients need to match overlay provider MTU
+	OverlayMTU int `json:"overlay_mtu,omitempty"`
+
 	// Request ID for response correlation
 	RequestID string `json:"request_id,omitempty"`
 }

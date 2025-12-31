@@ -166,12 +166,27 @@ func isIPAddress(s string) bool {
 
 // ensureEndpointRouteForRunningNamespace checks and adds endpoint route for an already running namespace
 // This is called during startup to fix namespaces that survived a reboot but lost their routes
+// Also restores DNS network routes and NAT MASQUERADE rules
 func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName string, peerID int) {
 	namespace := namespacePrefix + peerName
 
 	// Calculate veth gateway IP from peer ID
 	_, _, vethHostIPNoMask, _ := CalculateVethSubnet(peerID)
 
+	// Step 1: Ensure endpoint route exists
+	m.ensureEndpointRoute(namespace, peerName, vethHostIPNoMask)
+
+	// Step 2: Ensure DNS network routes exist (critical for DNS resolution)
+	m.ensureDNSRoutes(namespace, vethHostIPNoMask)
+
+	// Step 3: Ensure NAT MASQUERADE rule exists
+	m.ensureNamespaceNAT(namespace, peerName)
+
+	logger.Info("Reboot recovery completed for namespace %s", namespace)
+}
+
+// ensureEndpointRoute ensures the VPN endpoint route exists
+func (m *OverlayStartupManager) ensureEndpointRoute(namespace, peerName, vethHostIPNoMask string) {
 	// Check if endpoint route already exists
 	// #nosec G204 -- namespace and peer name are derived from validated data
 	checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
@@ -212,6 +227,72 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 				return
 			}
 		}
+	}
+}
+
+// ensureDNSRoutes ensures DNS network routes exist in the namespace
+// These routes are needed so DNS queries go back to host instead of through VPN exit
+func (m *OverlayStartupManager) ensureDNSRoutes(namespace, vethHostIPNoMask string) {
+	// Get DNS networks from agent config (received from Gateway)
+	// Falls back to defaults if not configured
+	var dnsNetworks []string
+	if m.agent != nil {
+		dnsNetworks = m.agent.GetDNSNetworks()
+	}
+	if len(dnsNetworks) == 0 {
+		// Default DNS networks - these are the standard Privycs DNS server networks
+		dnsNetworks = []string{"10.100.10.0/24", "10.100.11.0/24"}
+	}
+
+	for _, dnsNetwork := range dnsNetworks {
+		// Check if route exists
+		// #nosec G204 -- namespace and dnsNetwork are validated data
+		checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+			"ip", "route", "show", dnsNetwork)
+		output, _ := checkCmd.Output()
+
+		// If route already exists and goes via veth, skip
+		if strings.Contains(string(output), dnsNetwork) && strings.Contains(string(output), "via") {
+			continue
+		}
+
+		// Add route for DNS network
+		// #nosec G204 -- namespace, dnsNetwork, and gateway IP are validated data
+		addCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+			"ip", "route", "add", dnsNetwork, "via", vethHostIPNoMask)
+		if err := addCmd.Run(); err != nil {
+			// Try replace if add fails
+			replaceCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+				"ip", "route", "replace", dnsNetwork, "via", vethHostIPNoMask)
+			if replaceErr := replaceCmd.Run(); replaceErr != nil {
+				logger.Warning("Failed to add DNS route %s in namespace %s: %v", dnsNetwork, namespace, replaceErr)
+			} else {
+				logger.Info("Replaced DNS route in namespace %s: %s via %s", namespace, dnsNetwork, vethHostIPNoMask)
+			}
+		} else {
+			logger.Info("Added DNS route in namespace %s: %s via %s", namespace, dnsNetwork, vethHostIPNoMask)
+		}
+	}
+}
+
+// ensureNamespaceNAT ensures NAT MASQUERADE rule exists for the WireGuard interface
+func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
+	// Check if MASQUERADE rule exists
+	// #nosec G204 -- namespace and peerName are derived from validated data
+	checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+		"iptables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	if checkCmd.Run() == nil {
+		return // Rule already exists
+	}
+
+	// Add MASQUERADE rule
+	// #nosec G204 -- namespace and peerName are derived from validated data
+	addCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+		"iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	if err := addCmd.Run(); err != nil {
+		logger.Warning("Failed to add MASQUERADE rule in namespace %s: %v", namespace, err)
+	} else {
+		logger.Info("Added MASQUERADE rule in namespace %s for interface %s", namespace, peerName)
 	}
 }
 

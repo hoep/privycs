@@ -242,12 +242,12 @@
                   </div>
                 </div>
 
-                <!-- OpenVPN -->
+                <!-- OpenVPN (unified primary theme with WireGuard) -->
                 <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
-                  <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
+                  <div class="w-2 h-2 bg-primary-500 rounded-full"></div>
                   <div class="flex-1 min-w-0">
-                    <p class="text-xs font-medium text-warning-700 dark:text-warning-300">OpenVPN</p>
-                    <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ stat.vpnBreakdown.openvpn }}</p>
+                    <p class="text-xs font-medium text-primary-700 dark:text-primary-300">OpenVPN</p>
+                    <p class="text-sm font-bold text-primary-900 dark:text-primary-100">{{ stat.vpnBreakdown.openvpn }}</p>
                   </div>
                 </div>
               </div>

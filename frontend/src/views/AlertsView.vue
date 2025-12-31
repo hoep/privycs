@@ -74,34 +74,17 @@
       </div>
 
       <template v-else>
-        <!-- Stats Summary -->
+        <!-- Stats Summary - Severity-based cards like Security/Intrusion view -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <!-- Total Alerts -->
-          <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <!-- Critical Alerts -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Alerts</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalAlerts }}</p>
-                </div>
-                <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <BellIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                  </div>
-                </div>
-              </div>
-              <p class="text-xs text-text-secondary truncate">In selected time range</p>
-            </div>
-            <div class="h-1 bg-primary-500"></div>
-          </div>
-
-          <!-- Active Alerts -->
-          <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
-            <div class="p-6 h-[150px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Alerts</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeAlerts }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Critical</p>
+                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                    {{ criticalAlerts }}
+                  </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
@@ -109,37 +92,62 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-text-secondary truncate">Last hour only</p>
+              <p class="text-xs text-text-secondary truncate">Highest severity threats</p>
             </div>
             <div class="h-1 bg-primary-500"></div>
           </div>
 
-          <!-- Affected Agents -->
-          <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <!-- High Severity Alerts -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Affected Agents</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ affectedAgents }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">High</p>
+                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                    {{ highAlerts }}
+                  </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                    <ServerIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                    <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-text-secondary truncate">With security events</p>
+              <p class="text-xs text-text-secondary truncate">High priority threats</p>
             </div>
             <div class="h-1 bg-primary-500"></div>
           </div>
 
-          <!-- Total Events -->
-          <div class="relative overflow-hidden card rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <!-- Medium Severity Alerts -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Events</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalEvents }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Medium</p>
+                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                    {{ mediumAlerts }}
+                  </p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <BellIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">Moderate threats</p>
+            </div>
+            <div class="h-1 bg-primary-500"></div>
+          </div>
+
+          <!-- Total Alerts -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total</p>
+                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                    {{ totalAlerts }}
+                  </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
@@ -147,7 +155,7 @@
                   </div>
                 </div>
               </div>
-              <p class="text-xs text-text-secondary truncate">Across all alerts</p>
+              <p class="text-xs text-text-secondary truncate">All alerts in time range</p>
             </div>
             <div class="h-1 bg-primary-500"></div>
           </div>
@@ -367,7 +375,22 @@ const filteredAlerts = computed(() => {
   })
 })
 
-const totalAlerts = computed(() => filteredAlerts.value.length)
+const totalAlerts = computed(() => alerts.value.length)
+
+// Severity-based counts (from all alerts, not filtered)
+const criticalAlerts = computed(() => {
+  return alerts.value.filter(a => a.severity?.toLowerCase() === 'critical').length
+})
+const highAlerts = computed(() => {
+  return alerts.value.filter(a => a.severity?.toLowerCase() === 'high').length
+})
+const mediumAlerts = computed(() => {
+  return alerts.value.filter(a => a.severity?.toLowerCase() === 'medium').length
+})
+const lowAlerts = computed(() => {
+  return alerts.value.filter(a => a.severity?.toLowerCase() === 'low').length
+})
+
 const activeAlerts = computed(() => {
   const now = new Date()
   const oneHour = 60 * 60 * 1000 // 1 hour in milliseconds
@@ -696,7 +719,13 @@ const getSeverityButtonActiveClass = (severity) => {
 }
 
 const getSeverityDotClass = (severity) => {
-  // Using unified primary theme colors for severity indicator dots
-  return 'bg-primary-600 dark:bg-primary-400'
+  // Using distinct colors per severity level (matching Security/Intrusion view)
+  const classes = {
+    critical: 'bg-error-600 dark:bg-error-400',
+    high: 'bg-warning-600 dark:bg-warning-400',
+    medium: 'bg-warning-600 dark:bg-warning-400',
+    low: 'bg-primary-600 dark:bg-info-400'
+  }
+  return classes[severity] || 'bg-surface-tertiary'
 }
 </script>

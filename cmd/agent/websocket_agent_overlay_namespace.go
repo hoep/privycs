@@ -160,6 +160,18 @@ func (w *WebSocketAgent) createVethPairByID(namespace string, peerID int) error 
 		return fmt.Errorf("move veth to namespace failed: %w, output: %s", err, string(output))
 	}
 
+	// Set MTU to 1420 to match WireGuard tunnel MTU (prevents fragmentation issues)
+	// Host side veth0
+	mtuCmd0 := execCommand("sudo", "ip", "link", "set", veth0, "mtu", "1420") // #nosec G204
+	if output, err := mtuCmd0.CombinedOutput(); err != nil {
+		logger.Warning("Failed to set MTU on %s: %v, output: %s", veth0, err, string(output))
+	}
+	// Namespace side veth1
+	mtuCmd1 := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "mtu", "1420") // #nosec G204
+	if output, err := mtuCmd1.CombinedOutput(); err != nil {
+		logger.Warning("Failed to set MTU on %s: %v, output: %s", veth1, err, string(output))
+	}
+
 	// Bring up veth0 in host (requires sudo)
 	upCmd0 := execCommand("sudo", "ip", "link", "set", veth0, "up") // #nosec G204
 	if output, err := upCmd0.CombinedOutput(); err != nil {

@@ -878,6 +878,7 @@ func (g *Gateway) HandleCrossProtocolApplyRouting(w http.ResponseWriter, r *http
 		"veth_ns":         cmd.VethNs,
 		"veth_subnet":     cmd.VethSubnet,
 		"tunnel_ip":       cmd.TunnelIP,
+		"overlay_mtu":     cmd.OverlayMTU,
 		"request_id":      cmd.RequestID,
 	}, 30*time.Second)
 
@@ -1010,7 +1011,7 @@ func (g *Gateway) getClientDetailsForRouting(clientID int, protocol ClientProtoc
 	}
 
 	err := db.QueryRowContext(ctx, `
-		SELECT i.agent_id, COALESCE(c.virtual_address, '')
+		SELECT i.agent_id, COALESCE(host(c.virtual_address), '')
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE c.id = $1

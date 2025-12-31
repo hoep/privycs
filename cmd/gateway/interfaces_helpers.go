@@ -114,6 +114,10 @@ func (g *Gateway) buildLegacyWireGuardConfig(req InterfaceCreateRequest) string 
 
 // sendCommandWithTimeout sends command to agent and waits for response
 func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMessage, timeout time.Duration) (*GatewayMessage, error) {
+	// Extract command name for logging
+	cmdName, _ := msg.Data["command"].(string)
+	log.Printf("[DEBUG] sendCommandWithTimeout: Starting for agent %s, command=%s, requestID=%s", agent.ID, cmdName, msg.RequestID)
+
 	// Create response channel
 	responseChan := make(chan *GatewayMessage, 1)
 
@@ -124,6 +128,7 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 	}
 	g.pendingCommands[msg.RequestID] = responseChan
 	g.pendingCommandsMutex.Unlock()
+	log.Printf("[DEBUG] sendCommandWithTimeout: Registered response channel for requestID=%s", msg.RequestID)
 
 	// Cleanup on exit
 	defer func() {
@@ -131,18 +136,24 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 		delete(g.pendingCommands, msg.RequestID)
 		g.pendingCommandsMutex.Unlock()
 		close(responseChan)
+		log.Printf("[DEBUG] sendCommandWithTimeout: Cleaned up response channel for requestID=%s", msg.RequestID)
 	}()
 
 	// Send command using SendMessage for thread-safe write (uses writeMutex)
+	log.Printf("[DEBUG] sendCommandWithTimeout: Calling agent.SendMessage for agent %s, msgType=%s", agent.ID, msg.Type)
 	if err := agent.SendMessage(msg); err != nil {
+		log.Printf("[ERROR] sendCommandWithTimeout: SendMessage failed for agent %s: %v", agent.ID, err)
 		return nil, fmt.Errorf("failed to send command: %w", err)
 	}
+	log.Printf("[DEBUG] sendCommandWithTimeout: SendMessage succeeded for agent %s, waiting for response...", agent.ID)
 
 	// Wait for response with timeout
 	select {
 	case response := <-responseChan:
+		log.Printf("[DEBUG] sendCommandWithTimeout: Received response for requestID=%s, success=%v", msg.RequestID, response.Data["success"])
 		return response, nil
 	case <-time.After(timeout):
+		log.Printf("[ERROR] sendCommandWithTimeout: Timeout after %v for agent %s, command=%s, requestID=%s", timeout, agent.ID, cmdName, msg.RequestID)
 		return nil, fmt.Errorf("command timeout after %v", timeout)
 	}
 }

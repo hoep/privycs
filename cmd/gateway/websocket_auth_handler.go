@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"log"
+	"net"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -155,6 +156,9 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		overlayVethPrefixLength = 30
 	}
 
+	// Load DNS networks from agent_configurations or derive from common bypass networks
+	dnsNetworks := g.getDNSNetworksForAgent(agent.ID)
+
 	systemConfigMsg := GatewayMessage{
 		Type:      "system_config",
 		Timestamp: time.Now(),
@@ -165,11 +169,12 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 			"firewall_drift_check_interval": firewallInterval,
 			"overlay_veth_base_subnet":      overlayVethBaseSubnet,
 			"overlay_veth_prefix_length":    overlayVethPrefixLength,
+			"dns_networks":                  dnsNetworks,
 		},
 	}
 
-	logger.Info("Sending system config to agent %s: Metrics=%s, WireGuard=%s, CrowdSec=%s, Firewall=%s, OverlaySubnet=%s/%d",
-		agent.ID, metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval, overlayVethBaseSubnet, overlayVethPrefixLength)
+	logger.Info("Sending system config to agent %s: Metrics=%s, WireGuard=%s, CrowdSec=%s, Firewall=%s, OverlaySubnet=%s/%d, DNSNetworks=%v",
+		agent.ID, metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval, overlayVethBaseSubnet, overlayVethPrefixLength, dnsNetworks)
 
 	if err := agent.SendMessage(systemConfigMsg); err != nil {
 		logger.Error("Failed to send system config to agent %s: %v", agent.ID, err)
@@ -177,6 +182,82 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		logger.Debug("System config sent successfully to agent %s", agent.ID)
 	}
 }
+
+// getDNSNetworksForAgent derives DNS networks from the configured DNS servers
+// Uses existing dns_ipv4_primary/secondary from agent_configurations
+// Converts DNS server IPs to /24 networks for namespace routing
+func (g *Gateway) getDNSNetworksForAgent(agentID string) []string {
+	if g.dbManager == nil {
+		return []string{}
+	}
+
+	db := g.dbManager.GetDB()
+	if db == nil {
+		return []string{}
+	}
+
+	// Read existing DNS server configuration from agent_configurations
+	var dnsPrimary, dnsSecondary sql.NullString
+	err := db.QueryRow(`
+		SELECT dns_ipv4_primary, dns_ipv4_secondary
+		FROM agent_configurations
+		WHERE agent_id = $1
+	`, agentID).Scan(&dnsPrimary, &dnsSecondary)
+
+	if err != nil {
+		logger.Warning("Failed to query DNS servers for agent %s: %v", agentID, err)
+		return []string{}
+	}
+
+	// Convert DNS server IPs to /24 networks
+	// e.g., 10.100.10.8 -> 10.100.10.0/24
+	networkSet := make(map[string]bool)
+
+	if dnsPrimary.Valid && dnsPrimary.String != "" {
+		if network := ipToNetwork(dnsPrimary.String); network != "" {
+			networkSet[network] = true
+		}
+	}
+
+	if dnsSecondary.Valid && dnsSecondary.String != "" {
+		if network := ipToNetwork(dnsSecondary.String); network != "" {
+			networkSet[network] = true
+		}
+	}
+
+	// Convert map to slice
+	var dnsNetworks []string
+	for network := range networkSet {
+		dnsNetworks = append(dnsNetworks, network)
+	}
+
+	logger.Debug("Derived DNS networks for agent %s from configured servers: %v", agentID, dnsNetworks)
+	return dnsNetworks
+}
+
+// ipToNetwork converts an IP address to its /24 network
+// e.g., "10.100.10.8" -> "10.100.10.0/24"
+func ipToNetwork(ipStr string) string {
+	ip := net.ParseIP(ipStr)
+	if ip == nil {
+		return ""
+	}
+
+	// Convert to IPv4 if possible
+	ip4 := ip.To4()
+	if ip4 == nil {
+		return "" // Skip IPv6 for now
+	}
+
+	// Create /24 network
+	network := net.IPNet{
+		IP:   net.IPv4(ip4[0], ip4[1], ip4[2], 0),
+		Mask: net.CIDRMask(24, 32),
+	}
+
+	return network.String()
+}
+
 
 // sendOverlayPeersToAgent sends overlay VPN exit point configuration from DB to agent
 // This replaces the need for /var/lib/privycs/overlay-state.json file

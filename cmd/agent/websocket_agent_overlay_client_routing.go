@@ -257,29 +257,57 @@ func (w *WebSocketAgent) getClientSubnet(clientIP string) string {
 	return fmt.Sprintf("%s.%s.%s.0/24", parts[0], parts[1], parts[2])
 }
 
-// ensureNamespaceReturnRoute adds a route in the namespace for return traffic to the client subnet
+// ensureNamespaceReturnRoute adds routes in the namespace for return traffic to the client subnet
+// Also adds DNS network routes so DNS queries go back to host instead of through VPN exit
 func (w *WebSocketAgent) ensureNamespaceReturnRoute(namespace, clientSubnet, vethGatewayIP string) error {
 	// Calculate host-side veth IP from namespace-side gateway IP
 	// vethGatewayIP is .2 (namespace side), we need .1 (host side) as the gateway for return traffic
 	hostSideIP := w.namespaceToHostIP(vethGatewayIP)
 
+	// Collect all subnets that need routes back to host
+	subnetsToRoute := []string{clientSubnet}
+
+	// Add DNS networks to the list
+	dnsNetworks := w.GetDNSNetworks()
+	subnetsToRoute = append(subnetsToRoute, dnsNetworks...)
+
+	// Add routes for each subnet
+	for _, subnet := range subnetsToRoute {
+		if err := w.addSingleNamespaceRoute(namespace, subnet, hostSideIP); err != nil {
+			// Log warning but continue with other routes
+			logger.Warning("Failed to add route for %s in namespace %s: %v", subnet, namespace, err)
+		}
+	}
+
+	return nil
+}
+
+// addSingleNamespaceRoute adds a single route in the namespace
+func (w *WebSocketAgent) addSingleNamespaceRoute(namespace, subnet, hostSideIP string) error {
 	// Check if route already exists
 	checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
-		"ip", "route", "show", clientSubnet) // #nosec G204
+		"ip", "route", "show", subnet) // #nosec G204
 	output, _ := checkCmd.Output()
-	if strings.Contains(string(output), clientSubnet) {
-		logger.Debug("Return route for %s already exists in namespace %s", clientSubnet, namespace)
+	if strings.Contains(string(output), subnet) && strings.Contains(string(output), "via") {
+		logger.Debug("Route for %s already exists in namespace %s", subnet, namespace)
 		return nil
 	}
 
-	// Add route: clientSubnet via hostSideIP dev v1-*
+	// Add route: subnet via hostSideIP
 	addCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
-		"ip", "route", "add", clientSubnet, "via", hostSideIP) // #nosec G204
-	if output, err := addCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to add return route: %w (%s)", err, string(output))
+		"ip", "route", "add", subnet, "via", hostSideIP) // #nosec G204
+	if _, err := addCmd.CombinedOutput(); err != nil {
+		// Try replace if add fails (route might exist with wrong gateway)
+		replaceCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+			"ip", "route", "replace", subnet, "via", hostSideIP) // #nosec G204
+		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
+			return fmt.Errorf("failed to add/replace route: %v (%s)", err2, string(output2))
+		}
+		logger.Info("Replaced route in namespace %s: %s via %s", namespace, subnet, hostSideIP)
+		return nil
 	}
 
-	logger.Info("Added return route in namespace %s: %s via %s", namespace, clientSubnet, hostSideIP)
+	logger.Info("Added route in namespace %s: %s via %s", namespace, subnet, hostSideIP)
 	return nil
 }
 
@@ -364,19 +392,31 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 	return nil
 }
 
-// calculateVethSubnet calculates the /30 subnet from a gateway IP
-// e.g., X.X.85.1 -> X.X.85.0/30
+// calculateVethSubnet calculates the veth subnet from a gateway IP using global config
+// Uses overlayNetConfig.VethPrefixLength instead of hardcoded value
+// e.g., with /28: X.X.85.1 -> X.X.80.0/28, with /30: X.X.85.1 -> X.X.84.0/30
 func (w *WebSocketAgent) calculateVethSubnet(gatewayIP string) string {
+	// Get prefix length from global config
+	_, prefixLength := GetOverlayNetworkConfig()
+	if prefixLength == 0 {
+		prefixLength = 28 // Default to /28 if not configured
+	}
+
 	parts := strings.Split(gatewayIP, ".")
 	if len(parts) != 4 {
-		return gatewayIP + "/30" // Fallback
+		return fmt.Sprintf("%s/%d", gatewayIP, prefixLength)
 	}
+
 	lastOctet := 0
 	_, _ = fmt.Sscanf(parts[3], "%d", &lastOctet)
-	// For a /30 subnet, the network address has last octet as multiple of 4
-	// Gateway .1 means network is .0, gateway .2 means network is .0, etc.
-	networkOctet := (lastOctet / 4) * 4
-	return fmt.Sprintf("%s.%s.%s.%d/30", parts[0], parts[1], parts[2], networkOctet)
+
+	// Calculate network alignment based on prefix length
+	// /28 = 16 addresses, align to multiples of 16
+	// /30 = 4 addresses, align to multiples of 4
+	hostsPerSubnet := 1 << (32 - prefixLength) // 2^(32-prefix)
+	networkOctet := (lastOctet / hostsPerSubnet) * hostsPerSubnet
+
+	return fmt.Sprintf("%s.%s.%s.%d/%d", parts[0], parts[1], parts[2], networkOctet, prefixLength)
 }
 
 // ensureRoutingTableDefined adds entry to /etc/iproute2/rt_tables if not present

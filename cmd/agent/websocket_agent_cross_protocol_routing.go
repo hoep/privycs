@@ -38,6 +38,7 @@ import (
 // This is the unified routing command that handles all protocol combinations
 func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interface{}) *CommandResult {
 	startTime := time.Now()
+	logger.Info("applyCrossProtocolRoutingCommand received with args: %v", args)
 
 	// Parse client information
 	clientID, _ := args["client_id"].(float64)
@@ -54,6 +55,9 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 	vethNs, _ := args["veth_ns"].(string)
 	tunnelIP, _ := args["tunnel_ip"].(string)
 	gatewayIP, _ := args["gateway_ip"].(string)
+
+	// Parse MTU configuration for overlay routing
+	overlayMTU, _ := args["overlay_mtu"].(float64)
 
 	// Request tracking
 	requestID, _ := args["request_id"].(string)
@@ -155,25 +159,46 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		}
 	}
 
+	// Step 6: Apply overlay MTU to OpenVPN tun interface when routing through WireGuard exit
+	// This prevents fragmentation issues when OpenVPN (default MTU 1500) traffic
+	// goes through WireGuard overlay (typically MTU 1420)
+	var appliedMTU int
+	if clientProtocol == "openvpn" && exitProtocol == "wireguard" && overlayMTU > 0 {
+		mtuInt := int(overlayMTU)
+		if err := w.applyOpenVPNInterfaceMTU(clientNetwork, mtuInt); err != nil {
+			logger.Warning("Failed to apply MTU %d to OpenVPN interface: %v", mtuInt, err)
+		} else {
+			appliedMTU = mtuInt
+			logger.Info("Applied MTU %d to OpenVPN interface for client network %s", mtuInt, clientNetwork)
+		}
+	}
+
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Cross-protocol routing applied: %s client %d -> %s exit %d via table %d in %dms",
 		clientProtocol, clientIDInt, exitProtocol, exitIDInt, tableNum, executionTime)
 
+	result := map[string]interface{}{
+		"request_id":        requestID,
+		"client_id":         clientIDInt,
+		"client_protocol":   clientProtocol,
+		"client_network":    clientNetwork,
+		"client_ip":         clientIP,
+		"exit_id":           exitIDInt,
+		"exit_protocol":     exitProtocol,
+		"namespace":         namespace,
+		"routing_table":     tableNum,
+		"veth_gateway":      vethGatewayIP,
+		"execution_time_ms": executionTime,
+	}
+
+	// Include applied MTU if set
+	if appliedMTU > 0 {
+		result["applied_mtu"] = appliedMTU
+	}
+
 	return &CommandResult{
 		Success: true,
-		Result: map[string]interface{}{
-			"request_id":        requestID,
-			"client_id":         clientIDInt,
-			"client_protocol":   clientProtocol,
-			"client_network":    clientNetwork,
-			"client_ip":         clientIP,
-			"exit_id":           exitIDInt,
-			"exit_protocol":     exitProtocol,
-			"namespace":         namespace,
-			"routing_table":     tableNum,
-			"veth_gateway":      vethGatewayIP,
-			"execution_time_ms": executionTime,
-		},
+		Result:  result,
 	}
 }
 
@@ -350,7 +375,33 @@ func (w *WebSocketAgent) ensureOpenVPNClientRouting(clientIP, clientNetwork stri
 		logger.Warning("Failed to add FORWARD rule for OpenVPN client: %v (%s)", err, string(output))
 	}
 
+	// Add MSS clamping for traffic going to veth interfaces (prevents MTU fragmentation issues)
+	// This is needed because WireGuard tunnels in namespaces have MTU 1420, but OpenVPN uses 1500
+	w.ensureMSSClamping()
+
 	return nil
+}
+
+// ensureMSSClamping adds MSS clamping rule to prevent TCP fragmentation issues
+// when traffic crosses from high-MTU interfaces (OpenVPN 1500) to low-MTU tunnels (WireGuard 1420)
+func (w *WebSocketAgent) ensureMSSClamping() {
+	// Check if MSS clamping rule already exists
+	// #nosec G204 -- no user input in this command
+	checkCmd := execCommand("sudo", "iptables", "-t", "mangle", "-C", "FORWARD",
+		"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
+	if checkCmd.Run() == nil {
+		return // Rule already exists
+	}
+
+	// Add MSS clamping rule
+	// #nosec G204 -- no user input in this command
+	addCmd := execCommand("sudo", "iptables", "-t", "mangle", "-A", "FORWARD",
+		"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to add MSS clamping rule: %v (%s)", err, string(output))
+	} else {
+		logger.Info("Added MSS clamping rule for TCP fragmentation prevention")
+	}
 }
 
 // removeCrossProtocolRoutingCommand removes cross-protocol routing for a client
@@ -418,4 +469,126 @@ func (w *WebSocketAgent) removeCrossProtocolRoutingCommand(args map[string]inter
 			"execution_time_ms": executionTime,
 		},
 	}
+}
+
+// ============================================================================
+// MTU MANAGEMENT FOR CROSS-PROTOCOL ROUTING
+// ============================================================================
+
+// applyOpenVPNInterfaceMTU finds the OpenVPN tun interface serving a client network
+// and sets its MTU to match the overlay provider MTU (e.g., WireGuard 1420)
+// This prevents packet fragmentation when OpenVPN traffic transits WireGuard overlay
+func (w *WebSocketAgent) applyOpenVPNInterfaceMTU(clientNetwork string, mtu int) error {
+	if mtu <= 0 || mtu > 65535 {
+		return fmt.Errorf("invalid MTU value: %d", mtu)
+	}
+
+	// Find the tun interface that serves this client network
+	tunInterface, err := w.findTunInterfaceForNetwork(clientNetwork)
+	if err != nil {
+		return fmt.Errorf("failed to find tun interface: %w", err)
+	}
+
+	if tunInterface == "" {
+		return fmt.Errorf("no tun interface found for network %s", clientNetwork)
+	}
+
+	// Get current MTU
+	currentMTU, err := w.getInterfaceMTU(tunInterface)
+	if err != nil {
+		logger.Warning("Could not get current MTU for %s: %v", tunInterface, err)
+	}
+
+	// Only apply if MTU is different
+	if currentMTU == mtu {
+		logger.Debug("MTU already set to %d on %s, skipping", mtu, tunInterface)
+		return nil
+	}
+
+	// Apply MTU using ip link set
+	cmd := execCommand("sudo", "ip", "link", "set", tunInterface, "mtu", strconv.Itoa(mtu)) // #nosec G204
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to set MTU on %s: %v (output: %s)", tunInterface, err, string(output))
+	}
+
+	logger.Info("Set MTU %d on OpenVPN interface %s (was %d)", mtu, tunInterface, currentMTU)
+	return nil
+}
+
+// findTunInterfaceForNetwork finds the tun interface that has an IP in the same subnet as clientNetwork
+// e.g., clientNetwork "10.100.121.1/24" -> find interface with IP in 10.100.121.0/24
+func (w *WebSocketAgent) findTunInterfaceForNetwork(clientNetwork string) (string, error) {
+	// Parse client network to get subnet
+	clientIP := extractClientIPFromNetwork(clientNetwork)
+	if clientIP == "" {
+		return "", fmt.Errorf("invalid client network format: %s", clientNetwork)
+	}
+
+	// Get subnet prefix (first 3 octets for /24)
+	parts := strings.Split(clientIP, ".")
+	if len(parts) < 3 {
+		return "", fmt.Errorf("invalid client IP format: %s", clientIP)
+	}
+	subnetPrefix := strings.Join(parts[:3], ".") + "."
+
+	// List all tun interfaces and find one with matching subnet
+	cmd := execCommand("ip", "-o", "addr", "show") // #nosec G204
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("failed to list interfaces: %v", err)
+	}
+
+	// Parse output to find tun interface with matching subnet
+	// Format: "5: tun1    inet 10.100.121.254/24 brd 10.100.121.255 scope global tun1"
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if !strings.Contains(line, "tun") {
+			continue
+		}
+		if !strings.Contains(line, " inet ") {
+			continue
+		}
+
+		// Extract interface name and IP
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+
+		ifName := strings.TrimSuffix(fields[1], ":")
+		if !strings.HasPrefix(ifName, "tun") {
+			continue
+		}
+
+		// Find inet address
+		for i, f := range fields {
+			if f == "inet" && i+1 < len(fields) {
+				ipAddr := fields[i+1]
+				// Check if IP is in the same subnet as client
+				ip := strings.Split(ipAddr, "/")[0]
+				if strings.HasPrefix(ip, subnetPrefix) {
+					return ifName, nil
+				}
+			}
+		}
+	}
+
+	return "", fmt.Errorf("no tun interface found for subnet %s*", subnetPrefix)
+}
+
+// getInterfaceMTU returns the current MTU of an interface
+func (w *WebSocketAgent) getInterfaceMTU(ifName string) (int, error) {
+	cmd := execCommand("cat", fmt.Sprintf("/sys/class/net/%s/mtu", ifName)) // #nosec G204
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return 0, err
+	}
+
+	mtu, err := strconv.Atoi(strings.TrimSpace(string(output)))
+	if err != nil {
+		return 0, fmt.Errorf("invalid MTU value: %s", string(output))
+	}
+
+	return mtu, nil
 }

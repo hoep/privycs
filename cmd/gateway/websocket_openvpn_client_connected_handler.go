@@ -256,6 +256,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 		"veth_ns":         cmd.VethNs,
 		"veth_subnet":     cmd.VethSubnet,
 		"tunnel_ip":       cmd.TunnelIP,
+		"overlay_mtu":     cmd.OverlayMTU,
 		"request_id":      cmd.RequestID,
 	}, 30*time.Second)
 
@@ -576,6 +577,7 @@ func (g *Gateway) rerouteUnhealthyClient(
 		"veth_ns":         cmd.VethNs,
 		"veth_subnet":     cmd.VethSubnet,
 		"tunnel_ip":       cmd.TunnelIP,
+		"overlay_mtu":     cmd.OverlayMTU,
 		"request_id":      cmd.RequestID,
 		"trigger_reason":  "unhealthy_exit",
 	}, 15*time.Second)

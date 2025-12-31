@@ -116,6 +116,7 @@ func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 	a.mutex.RUnlock()
 
 	if conn == nil {
+		log.Printf("[DEBUG] SendMessage: Connection is nil for agent %s", a.ID)
 		return ErrAgentNotFound
 	}
 
@@ -123,7 +124,17 @@ func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 	a.writeMutex.Lock()
 	defer a.writeMutex.Unlock()
 
-	return conn.WriteJSON(message)
+	// Debug: log message type before sending
+	cmdName, _ := message.Data["command"].(string)
+	if cmdName != "" {
+		log.Printf("[DEBUG] SendMessage: Writing to WebSocket for agent %s, type=%s, command=%s, requestID=%s", a.ID, message.Type, cmdName, message.RequestID)
+	}
+
+	err := conn.WriteJSON(message)
+	if err != nil {
+		log.Printf("[ERROR] SendMessage: WriteJSON failed for agent %s: %v", a.ID, err)
+	}
+	return err
 }
 
 // Close closes the agent connection

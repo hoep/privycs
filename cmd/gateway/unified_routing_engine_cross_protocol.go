@@ -128,7 +128,7 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 		query = `SELECT last_seen_ip, client_country_code FROM wireguard_peers WHERE id = $1`
 	} else {
 		query = `
-			SELECT c.real_address, ocp.client_country_code
+			SELECT split_part(c.real_address, '/', 1), ocp.client_country_code
 			FROM openvpn_clients c
 			LEFT JOIN openvpn_overlay_client_peers ocp ON c.id = ocp.openvpn_client_id
 			WHERE c.id = $1
@@ -335,7 +335,7 @@ func (e *UnifiedRoutingEngine) findClientsOnUnhealthyExitsInline(ctx context.Con
 			'openvpn'::VARCHAR(20) AS client_protocol,
 			r.openvpn_client_id AS client_id,
 			c.client_name,
-			COALESCE(c.virtual_address, '') AS client_network,
+			COALESCE(host(c.virtual_address), '') AS client_network,
 			oi.agent_id,
 			'wireguard'::VARCHAR(20) AS current_exit_protocol,
 			r.routing_provider_peer_id AS current_exit_id,
@@ -358,7 +358,7 @@ func (e *UnifiedRoutingEngine) findClientsOnUnhealthyExitsInline(ctx context.Con
 			'openvpn'::VARCHAR(20) AS client_protocol,
 			r.openvpn_client_id AS client_id,
 			c.client_name,
-			COALESCE(c.virtual_address, '') AS client_network,
+			COALESCE(host(c.virtual_address), '') AS client_network,
 			oi.agent_id,
 			'openvpn'::VARCHAR(20) AS current_exit_protocol,
 			r.openvpn_exit_id AS current_exit_id,
@@ -616,6 +616,7 @@ func (e *UnifiedRoutingEngine) BuildRoutingCommand(
 		VethNs:         exit.VethNs,
 		VethSubnet:     exit.VethSubnet,
 		TunnelIP:       exit.TunnelIP,
+		OverlayMTU:     exit.OverlayMTU,
 		RequestID:      fmt.Sprintf("route-%s-%d-%d", clientProtocol, clientID, time.Now().UnixNano()),
 	}
 }

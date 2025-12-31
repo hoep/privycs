@@ -55,8 +55,8 @@ const protocolConfig = computed(() => {
       label: 'OpenVPN',
       icon: LockClosedIcon,
       colorClasses: {
-        default: 'bg-primary-50 dark:bg-primary-900/30 text-secondary-700 dark:text-secondary-300 ring-secondary-700/10',
-        outline: 'bg-transparent text-secondary-700 dark:text-secondary-300 ring-secondary-700 dark:ring-secondary-300',
+        default: 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 ring-primary-700/10',
+        outline: 'bg-transparent text-primary-700 dark:text-primary-300 ring-primary-700 dark:ring-primary-300',
         solid: 'bg-primary-600 text-white ring-0'
       }
     },

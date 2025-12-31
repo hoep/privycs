@@ -34,6 +34,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	query := `
 		SELECT * FROM (
 			-- WireGuard Overlay Clients
+			-- Note: latency_ms comes from exit peer (exit_wp) since osc.latency_ms may be NULL
 			SELECT DISTINCT ON (osc.peer_id)
 				osc.id, osc.peer_id, COALESCE(wp.peer_name, osc.peer_name) as peer_name, osc.peer_public_key,
 				'wireguard'::text as client_protocol,
@@ -42,15 +43,15 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				osc.exit_peer_id, osc.exit_peer_name,
 				osc.exit_country_code, osc.exit_country_name, osc.exit_city,
 				osc.exit_latitude, osc.exit_longitude,
-				osc.connection_status, osc.latency_ms,
+				osc.connection_status, COALESCE(exit_wp.latency_ms, osc.latency_ms) as latency_ms,
 				osc.bandwidth_up_mbps, osc.bandwidth_down_mbps, osc.packet_loss_percent,
 				osc.routing_policy, osc.routing_via,
 				wi.interface_name, wi.interface_role,
 				osc.connected_at, osc.last_handshake, osc.updated_at,
 				CASE
-					WHEN osc.latency_ms < 50 THEN 'excellent'
-					WHEN osc.latency_ms < 100 THEN 'good'
-					WHEN osc.latency_ms < 200 THEN 'acceptable'
+					WHEN COALESCE(exit_wp.latency_ms, osc.latency_ms) < 50 THEN 'excellent'
+					WHEN COALESCE(exit_wp.latency_ms, osc.latency_ms) < 100 THEN 'good'
+					WHEN COALESCE(exit_wp.latency_ms, osc.latency_ms) < 200 THEN 'acceptable'
 					ELSE 'poor'
 				END as latency_quality,
 				EXTRACT(EPOCH FROM (NOW() - osc.last_handshake))::INTEGER as seconds_since_handshake,
@@ -58,6 +59,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			FROM overlay_shield_connections osc
 			JOIN wireguard_interfaces wi ON osc.interface_id = wi.id
 			LEFT JOIN wireguard_peers wp ON osc.peer_id = wp.id
+			LEFT JOIN wireguard_peers exit_wp ON osc.exit_peer_id = exit_wp.id
 			WHERE osc.connection_status = 'active'
 			  AND osc.updated_at > NOW() - INTERVAL '5 minutes'
 			  AND wi.interface_role = 'overlay_clients'
@@ -92,7 +94,10 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				0::float8 as bandwidth_down_mbps,
 				0::float8 as packet_loss_percent,
 				COALESCE(prr.routing_policy, i.overlay_routing_policy, 'manual'::text) as routing_policy,
-				COALESCE(prr.exit_protocol, 'wireguard'::text) as routing_via,
+				CASE
+					WHEN exit_peer.peer_name IS NOT NULL THEN 'wireguard -> ' || exit_peer.peer_name
+					ELSE COALESCE(prr.exit_protocol, 'wireguard'::text)
+				END as routing_via,
 				i.interface_name::text,
 				i.interface_role::text,
 				COALESCE(c.connected_since, c.last_connection, NOW()) as connected_at,

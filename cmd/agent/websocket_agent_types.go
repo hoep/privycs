@@ -61,8 +61,10 @@ type AgentRuntimeConfig struct {
 	CrowdSecReportInterval     time.Duration
 	FirewallDriftCheckInterval time.Duration
 	// Overlay namespace configuration
-	OverlayVethBaseSubnet   string // Base subnet for veth pairs (e.g., "10.200.0.0/16")
-	OverlayVethPrefixLength int    // Prefix length for individual veth subnets (e.g., 30 for /30)
+	OverlayVethBaseSubnet   string   // Base subnet for veth pairs (e.g., "10.200.0.0/16")
+	OverlayVethPrefixLength int      // Prefix length for individual veth subnets (e.g., 28 for /28)
+	// DNS networks that need to be routed back to host from namespaces
+	DNSNetworks []string // e.g., ["10.100.10.0/24", "10.100.11.0/24"]
 }
 
 // GatewayClientConfig configuration for gateway connection
@@ -160,7 +162,7 @@ func (w *WebSocketAgent) GetOverlayConfig() (string, int) {
 	defer w.runtimeConfigMutex.RUnlock()
 
 	if w.runtimeConfig == nil {
-		return "10.200.0.0/16", 30 // Defaults
+		return "10.200.0.0/16", 28 // Defaults - /28 is the new standard
 	}
 
 	baseSubnet := w.runtimeConfig.OverlayVethBaseSubnet
@@ -171,8 +173,36 @@ func (w *WebSocketAgent) GetOverlayConfig() (string, int) {
 		baseSubnet = "10.200.0.0/16"
 	}
 	if prefixLength == 0 {
-		prefixLength = 30
+		prefixLength = 28 // Default to /28
 	}
 
 	return baseSubnet, prefixLength
+}
+
+// SetDNSNetworks updates the DNS networks configuration
+// These networks need to be routed back to host from exit namespaces
+func (w *WebSocketAgent) SetDNSNetworks(networks []string) {
+	w.runtimeConfigMutex.Lock()
+	defer w.runtimeConfigMutex.Unlock()
+
+	if w.runtimeConfig == nil {
+		w.runtimeConfig = &AgentRuntimeConfig{}
+	}
+
+	w.runtimeConfig.DNSNetworks = networks
+}
+
+// GetDNSNetworks returns the configured DNS networks from Gateway config
+// Returns empty slice if not configured - DNS networks are sent from Gateway database
+func (w *WebSocketAgent) GetDNSNetworks() []string {
+	w.runtimeConfigMutex.RLock()
+	defer w.runtimeConfigMutex.RUnlock()
+
+	if w.runtimeConfig == nil || len(w.runtimeConfig.DNSNetworks) == 0 {
+		// No DNS networks configured - Gateway should send these from database
+		// Return empty slice, namespace routes will be skipped
+		return []string{}
+	}
+
+	return w.runtimeConfig.DNSNetworks
 }

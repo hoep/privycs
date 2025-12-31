@@ -60,6 +60,9 @@ type UnifiedExitSelection struct {
 	VethSubnet string `json:"veth_subnet,omitempty"`
 	TunnelIP   string `json:"tunnel_ip,omitempty"`
 
+	// MTU from overlay provider - used to adjust client interface MTU
+	OverlayMTU int `json:"overlay_mtu,omitempty"`
+
 	// Selection metadata
 	SelectionReason string `json:"selection_reason"`
 	IsActive        bool   `json:"is_active"`
@@ -332,6 +335,7 @@ func (e *UnifiedRoutingEngine) getWireGuardExitDetails(ctx context.Context, peer
 	var latencyMs sql.NullFloat64
 	var isConnected bool
 	var healthStatus sql.NullString
+	var mtu sql.NullInt64
 
 	err := db.QueryRowContext(ctx, `
 		SELECT
@@ -342,12 +346,15 @@ func (e *UnifiedRoutingEngine) getWireGuardExitDetails(ctx context.Context, peer
 			p.latency_ms,
 			p.is_connected,
 			p.health_status,
-			p.interface_id
+			p.interface_id,
+			COALESCE(i.mtu, 1420)
 		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.id = $1
 	`, peerID).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
 		&latencyMs, &isConnected, &healthStatus, &exit.ProviderID,
+		&mtu,
 	)
 
 	if err != nil {
@@ -362,6 +369,7 @@ func (e *UnifiedRoutingEngine) getWireGuardExitDetails(ctx context.Context, peer
 	exit.HealthStatus = healthStatus.String
 	exit.SelectionReason = reason
 	exit.Namespace = fmt.Sprintf("ns-%s", exit.ExitName)
+	exit.OverlayMTU = int(mtu.Int64)
 
 	return &exit, nil
 }
@@ -430,7 +438,8 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 			p.provider_city,
 			p.latency_ms,
 			p.health_status,
-			p.interface_id
+			p.interface_id,
+			COALESCE(i.mtu, 1420)
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.agent_id = $1
@@ -453,10 +462,11 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 		var country, city sql.NullString
 		var latencyMs sql.NullFloat64
 		var healthStatus sql.NullString
+		var mtu sql.NullInt64
 
 		if err := rows.Scan(
 			&exit.ExitID, &exit.ExitName, &country, &city,
-			&latencyMs, &healthStatus, &exit.ProviderID,
+			&latencyMs, &healthStatus, &exit.ProviderID, &mtu,
 		); err != nil {
 			continue
 		}
@@ -468,6 +478,7 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 		exit.HealthStatus = healthStatus.String
 		exit.IsActive = true
 		exit.Namespace = fmt.Sprintf("ns-%s", exit.ExitName)
+		exit.OverlayMTU = int(mtu.Int64)
 
 		exits = append(exits, &exit)
 	}
@@ -573,6 +584,7 @@ func (e *UnifiedRoutingEngine) findWireGuardExitByCountry(ctx context.Context, a
 	var country, city sql.NullString
 	var latencyMs sql.NullFloat64
 	var healthStatus sql.NullString
+	var mtu sql.NullInt64
 
 	err := db.QueryRowContext(ctx, `
 		SELECT
@@ -582,7 +594,8 @@ func (e *UnifiedRoutingEngine) findWireGuardExitByCountry(ctx context.Context, a
 			p.provider_city,
 			p.latency_ms,
 			p.health_status,
-			p.interface_id
+			p.interface_id,
+			COALESCE(i.mtu, 1420)
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.agent_id = $1
@@ -594,7 +607,7 @@ func (e *UnifiedRoutingEngine) findWireGuardExitByCountry(ctx context.Context, a
 		LIMIT 1
 	`, agentID, countryCode).Scan(
 		&exit.ExitID, &exit.ExitName, &country, &city,
-		&latencyMs, &healthStatus, &exit.ProviderID,
+		&latencyMs, &healthStatus, &exit.ProviderID, &mtu,
 	)
 
 	if err == sql.ErrNoRows {
@@ -611,6 +624,7 @@ func (e *UnifiedRoutingEngine) findWireGuardExitByCountry(ctx context.Context, a
 	exit.HealthStatus = healthStatus.String
 	exit.IsActive = true
 	exit.Namespace = fmt.Sprintf("ns-%s", exit.ExitName)
+	exit.OverlayMTU = int(mtu.Int64)
 
 	return &exit, nil
 }
@@ -714,7 +728,8 @@ func (e *UnifiedRoutingEngine) getWireGuardExitsInRegion(ctx context.Context, ag
 			p.provider_city,
 			p.latency_ms,
 			p.health_status,
-			p.interface_id
+			p.interface_id,
+			COALESCE(i.mtu, 1420)
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
@@ -737,10 +752,11 @@ func (e *UnifiedRoutingEngine) getWireGuardExitsInRegion(ctx context.Context, ag
 		var country, city sql.NullString
 		var latencyMs sql.NullFloat64
 		var healthStatus sql.NullString
+		var mtu sql.NullInt64
 
 		if err := rows.Scan(
 			&exit.ExitID, &exit.ExitName, &country, &city,
-			&latencyMs, &healthStatus, &exit.ProviderID,
+			&latencyMs, &healthStatus, &exit.ProviderID, &mtu,
 		); err != nil {
 			continue
 		}
@@ -752,6 +768,7 @@ func (e *UnifiedRoutingEngine) getWireGuardExitsInRegion(ctx context.Context, ag
 		exit.HealthStatus = healthStatus.String
 		exit.IsActive = true
 		exit.Namespace = fmt.Sprintf("ns-%s", exit.ExitName)
+		exit.OverlayMTU = int(mtu.Int64)
 
 		exits = append(exits, &exit)
 	}

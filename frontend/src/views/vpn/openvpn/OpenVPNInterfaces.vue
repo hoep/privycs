@@ -330,7 +330,7 @@
                 <td class="whitespace-nowrap px-3 py-4 text-sm">
                   <div class="flex items-center gap-2">
                     <component :is="getRoleIcon(iface)" class="h-4 w-4" :class="getRoleIconColor(iface)" />
-                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getRoleBadgeClass(iface)">
+                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset whitespace-pre-line text-center leading-tight" :class="getRoleBadgeClass(iface)">
                       {{ getRoleDisplay(iface) }}
                     </span>
                   </div>
@@ -1883,6 +1883,8 @@ const getRoleIcon = (iface) => {
       return ShareIcon
     case 'overlay_providers':
       return GlobeAltIcon
+    case 'overlay_clients':
+      return GlobeAltIcon
     default:
       return ServerIcon
   }
@@ -1898,6 +1900,8 @@ const getRoleIconColor = (iface) => {
     case 'overlay':
       return 'text-primary-600 dark:text-primary-400'
     case 'overlay_providers':
+      return 'text-primary-600 dark:text-primary-400'
+    case 'overlay_clients':
       return 'text-primary-600 dark:text-primary-400'
     default:
       return 'text-text-secondary'
@@ -1915,6 +1919,8 @@ const getRoleBadgeClass = (iface) => {
       return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-400 dark:ring-success-400/30'
     case 'overlay_providers':
       return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400 dark:ring-warning-400/30'
+    case 'overlay_clients':
+      return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-400 dark:ring-success-400/30'
     default:
       return 'bg-surface-secondary text-text-secondary ring-border'
   }
@@ -1922,6 +1928,12 @@ const getRoleBadgeClass = (iface) => {
 
 const getRoleDisplay = (iface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
+  if (role.toLowerCase() === 'overlay_providers') {
+    return 'Overlay\nProviders'
+  }
+  if (role.toLowerCase() === 'overlay_clients') {
+    return 'Overlay\nClients'
+  }
   return role.charAt(0).toUpperCase() + role.slice(1)
 }
 

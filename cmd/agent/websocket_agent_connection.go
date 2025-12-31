@@ -181,6 +181,7 @@ func (w *WebSocketAgent) messageHandler() {
 		case "auth":
 			w.handleAuth(msg)
 		case "command":
+			logger.Info("messageHandler: Received COMMAND message, forwarding to handleCommand")
 			w.handleCommand(msg)
 		case "heartbeat":
 			w.handleHeartbeat(msg)

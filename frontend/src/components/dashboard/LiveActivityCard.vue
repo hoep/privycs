@@ -63,14 +63,14 @@
           <div v-else-if="activity.type === 'peer'" class="flex-shrink-0">
             <PeerAvatar :peer-type="activity.peer_type || 'other'" size="md" />
           </div>
-          <!-- OpenVPN client events - orange theme -->
+          <!-- OpenVPN client events - primary theme (unified with WireGuard) -->
           <div v-else-if="activity.type === 'openvpn_client'" class="flex-shrink-0">
             <div
               :class="[
                 'h-8 w-8 rounded-full flex items-center justify-center',
                 activity.event_type === 'openvpn_client_connected'
-                  ? 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300'
-                  : 'bg-warning-100 text-warning-600 dark:bg-warning-900 dark:text-warning-300'
+                  ? 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300'
+                  : 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300'
               ]"
             >
               <component :is="getActivityIcon(activity.type, activity.event_type)" class="h-4 w-4" />
@@ -649,12 +649,12 @@ const getActivityColor = (eventType, severity) => {
     return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
   }
 
-  // OpenVPN client events (warning theme - distinguishes from WireGuard)
+  // OpenVPN client events (primary theme - unified with WireGuard)
   if (eventType === 'openvpn_client_connected') {
-    return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
+    return 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200'
   }
   if (eventType === 'openvpn_client_disconnected') {
-    return 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200'
+    return 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200'
   }
 
   // Success events (green)

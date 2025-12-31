@@ -71,6 +71,7 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 
 	// Legacy command handling (backward compatibility)
 	command, _ := msg.Data["command"].(string)
+	logger.Info("handleCommand executing legacy command: %s", command)
 
 	// Check if args are nested under "arguments" or "args" key or directly in Data
 	var args map[string]interface{}
@@ -247,6 +248,16 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 	overlayVethBaseSubnet, _ := msg.Data["overlay_veth_base_subnet"].(string)
 	overlayVethPrefixLength, _ := msg.Data["overlay_veth_prefix_length"].(float64) // JSON numbers are float64
 
+	// Extract DNS networks configuration (networks that need return routes from exit namespaces)
+	var dnsNetworks []string
+	if dnsNetworksRaw, ok := msg.Data["dns_networks"].([]interface{}); ok {
+		for _, network := range dnsNetworksRaw {
+			if networkStr, ok := network.(string); ok {
+				dnsNetworks = append(dnsNetworks, networkStr)
+			}
+		}
+	}
+
 	// Parse intervals with defaults
 	metricsInterval := 2 * time.Second
 	if metricsIntervalStr != "" {
@@ -294,6 +305,12 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 			overlayVethBaseSubnet, int(overlayVethPrefixLength))
 	}
 
+	// Update DNS networks configuration
+	if len(dnsNetworks) > 0 {
+		w.SetDNSNetworks(dnsNetworks)
+		logger.Info("DNS networks configuration applied: %v", dnsNetworks)
+	}
+
 	logger.Info("System configuration applied - Metrics: %v, WireGuard: %v, CrowdSec: %v, Firewall: %v",
 		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
 }
@@ -306,6 +323,22 @@ func (w *WebSocketAgent) handleOverlayConfigUpdate(msg GatewayMessage) {
 	// Extract overlay configuration
 	newBaseSubnet, _ := msg.Data["overlay_veth_base_subnet"].(string)
 	newPrefixLength, _ := msg.Data["overlay_veth_prefix_length"].(float64) // JSON numbers are float64
+
+	// Extract DNS networks configuration (networks that need return routes from exit namespaces)
+	var dnsNetworks []string
+	if dnsNetworksRaw, ok := msg.Data["dns_networks"].([]interface{}); ok {
+		for _, network := range dnsNetworksRaw {
+			if networkStr, ok := network.(string); ok {
+				dnsNetworks = append(dnsNetworks, networkStr)
+			}
+		}
+	}
+
+	// Update DNS networks if provided (can be updated independently of veth subnet)
+	if len(dnsNetworks) > 0 {
+		w.SetDNSNetworks(dnsNetworks)
+		logger.Info("DNS networks configuration updated: %v", dnsNetworks)
+	}
 
 	if newBaseSubnet == "" {
 		logger.Warning("Empty overlay config received, ignoring")

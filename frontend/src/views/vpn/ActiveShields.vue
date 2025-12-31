@@ -762,10 +762,10 @@ function formatProtocol(protocol) {
 }
 
 function getProtocolBadge(protocol) {
-  // Distinct styling for each VPN protocol
+  // Unified styling for VPN protocols - same primary color for consistency
   const badges = {
     wireguard: 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 ring-1 ring-inset ring-primary-600/20',
-    openvpn: 'bg-primary-100 dark:bg-primary-900/30 text-warning-700 dark:text-warning-400 ring-1 ring-inset ring-warning-600/20'
+    openvpn: 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 ring-1 ring-inset ring-primary-600/20'
   }
   return badges[protocol] || 'bg-surface-secondary text-text-secondary ring-1 ring-inset ring-border'
 }

@@ -1073,6 +1073,7 @@ func (w *RoundRobinRotationWorker) rotateOpenVPNClient(
 		"veth_ns":         cmd.VethNs,
 		"veth_subnet":     cmd.VethSubnet,
 		"tunnel_ip":       cmd.TunnelIP,
+		"overlay_mtu":     cmd.OverlayMTU,
 		"request_id":      cmd.RequestID,
 	}, 15*time.Second)
 
