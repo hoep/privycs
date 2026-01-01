@@ -580,8 +580,10 @@ const fetchOverlayProviderInterfaces = async () => {
     // Fetch OpenVPN overlay provider interfaces
     try {
       const ovpnResponse = await apiRequest('/api/v1/openvpn/interfaces')
-      if (ovpnResponse && Array.isArray(ovpnResponse)) {
-        const ovpnInterfaces = ovpnResponse
+      // API returns { interfaces: [...], total, limit, offset }
+      const ovpnInterfacesList = ovpnResponse?.interfaces || []
+      if (Array.isArray(ovpnInterfacesList)) {
+        const ovpnInterfaces = ovpnInterfacesList
           .filter(iface => iface.interface_role === 'overlay_providers')
           .map(iface => ({
             ...iface,
@@ -765,14 +767,6 @@ const roles = [
     iconColor: 'text-primary-600 dark:text-primary-400'
   },
   {
-    id: 'overlay_providers',
-    name: 'Overlay Providers',
-    description: 'Interface for external VPN provider connections (Mullvad, NordVPN, etc.). Outgoing connections only.',
-    icon: CloudIcon,
-    iconBg: 'bg-primary-100 dark:bg-primary-900/30',
-    iconColor: 'text-primary-600 dark:text-primary-400'
-  },
-  {
     id: 'overlay_clients',
     name: 'Overlay Clients',
     description: 'Server for clients that route through external VPN providers. Link to provider interface.',
@@ -834,9 +828,6 @@ const getRoleModeDescription = computed(() => {
     'routing-server': 'Site-to-site VPN listening for connections. Routes between local and remote networks.',
     'routing-client': 'Site-to-site VPN connecting to remote site. Establishes network-to-network tunnel.',
     'routing-hybrid': 'Site-to-site VPN with bidirectional connections. Both sites can initiate the tunnel.',
-    'overlay_providers-server': 'Provider interface listening for overlay client connections.',
-    'overlay_providers-client': 'Connect to external VPN provider (Mullvad, NordVPN, etc.) in isolated namespace.',
-    'overlay_providers-hybrid': 'Provider interface with both incoming and outgoing connections.',
     'overlay_clients-server': 'Server for end-users whose traffic routes through overlay providers.',
     'overlay_clients-client': 'Client connecting to overlay routing infrastructure.',
     'overlay_clients-hybrid': 'Overlay client with hybrid connectivity to provider interfaces.'
@@ -853,7 +844,6 @@ const getInterfaceTypeFromRole = (role, mode) => {
     'client': 'client',
     'routing': 'p2p',
     'overlay': mode === 'client' ? 'client' : 'server',
-    'overlay_providers': 'client', // Connects to external VPN providers
     'overlay_clients': 'server'    // VPN server for end-users
   }
   return typeMapping[role] || 'server'

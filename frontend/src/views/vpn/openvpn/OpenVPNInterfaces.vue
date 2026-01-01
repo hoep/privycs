@@ -837,8 +837,8 @@
                       </button>
                     </div>
                   </div>
-                  <p v-if="portConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port {{ formData.listen_port }} bereits belegt</p>
-                  <p v-else-if="!isPortValid" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port muss zwischen 1-65535 sein</p>
+                  <p v-if="portConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port {{ formData.listen_port }} is already in use</p>
+                  <p v-else-if="!isPortValid" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port must be between 1-65535</p>
                   <p v-else class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
                 </div>
               </div>
@@ -900,9 +900,9 @@
                   ]"
                 />
                 <p v-if="!isCIDRv6Valid(formData.subnet_ipv6) && formData.subnet_ipv6" class="mt-1 text-xs text-primary-600 dark:text-primary-400">
-                  Ungültige IPv6 CIDR Notation
+                  Invalid IPv6 CIDR notation
                 </p>
-                <p v-else class="mt-1 text-xs text-text-secondary">IPv6 CIDR Notation (z.B. fd00::/64)</p>
+                <p v-else class="mt-1 text-xs text-text-secondary">IPv6 CIDR notation (e.g., fd00::/64)</p>
               </div>
 
               <!-- DNS Servers -->
@@ -916,7 +916,7 @@
                   placeholder="8.8.8.8, 8.8.4.4"
                   class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
                 />
-                <p class="mt-1 text-xs text-text-secondary">Komma-separierte DNS Server</p>
+                <p class="mt-1 text-xs text-text-secondary">Comma-separated DNS servers</p>
               </div>
             </DisclosurePanel>
           </Disclosure>
@@ -936,10 +936,10 @@
                 <input
                   v-model="formData.ca_id"
                   type="text"
-                  placeholder="Leer lassen für neue CA"
+                  placeholder="Leave empty for new CA"
                   class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
                 />
-                <p class="mt-1 text-xs text-text-secondary">Leer lassen für automatische CA-Erstellung</p>
+                <p class="mt-1 text-xs text-text-secondary">Leave empty for automatic CA creation</p>
               </div>
             </DisclosurePanel>
           </Disclosure>
@@ -951,7 +951,7 @@
               @click="wizardStep = 1"
               class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
             >
-              Zurück
+              Back
             </button>
             <div class="flex space-x-3">
               <button
@@ -959,7 +959,7 @@
                 @click="closeCreateModal"
                 class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
               >
-                Abbrechen
+                Cancel
               </button>
               <button
                 type="submit"
@@ -1070,9 +1070,52 @@
               </button>
             </div>
           </div>
-          <p v-if="portConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port {{ formData.listen_port }} bereits belegt</p>
-          <p v-else-if="!isPortValid" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port muss zwischen 1-65535 sein</p>
+          <p v-if="portConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port {{ formData.listen_port }} is already in use</p>
+          <p v-else-if="!isPortValid" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port must be between 1-65535</p>
           <p v-else class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
+        </div>
+
+        <!-- Server Network (IP Range) -->
+        <div>
+          <label class="block text-sm font-medium text-text mb-2">
+            Server Network <span class="text-error-500">*</span>
+          </label>
+          <input
+            v-model="formData.subnet"
+            type="text"
+            required
+            placeholder="10.8.0.254/24"
+            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
+          />
+          <p class="mt-1 text-xs text-text-secondary">Interface IP with CIDR notation (e.g., 10.8.0.254/24)</p>
+        </div>
+
+        <!-- DNS Servers -->
+        <div>
+          <label class="block text-sm font-medium text-text mb-2">
+            DNS Servers
+          </label>
+          <input
+            v-model="formData.dns"
+            type="text"
+            placeholder="8.8.8.8, 8.8.4.4"
+            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+          />
+          <p class="mt-1 text-xs text-text-secondary">Comma-separated DNS servers to push to clients</p>
+        </div>
+
+        <!-- Push Routes -->
+        <div>
+          <label class="block text-sm font-medium text-text mb-2">
+            Push Routes
+          </label>
+          <input
+            v-model="formData.push_routes"
+            type="text"
+            placeholder="192.168.1.0/24, 10.0.0.0/8"
+            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+          />
+          <p class="mt-1 text-xs text-text-secondary">Comma-separated routes to push to clients</p>
         </div>
 
         <!-- Actions -->
@@ -1082,14 +1125,14 @@
             @click="closeEditModal"
             class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
           >
-            Abbrechen
+            Cancel
           </button>
           <button
             type="submit"
             :disabled="creating"
             class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {{ creating ? 'Speichere...' : 'Änderungen Speichern' }}
+            {{ creating ? 'Saving...' : 'Save Changes' }}
           </button>
         </div>
       </form>
@@ -1357,10 +1400,10 @@ const wireguardInterfaces = ref([])
 const autostartLoading = ref({})
 
 const protocolOptions = [
-  { value: 'udp', label: 'UDP', description: 'Schneller, empfohlen für die meisten Fälle' },
-  { value: 'tcp', label: 'TCP', description: 'Zuverlässiger, funktioniert durch restriktive Firewalls' },
-  { value: 'udp6', label: 'UDP6', description: 'UDP über IPv6' },
-  { value: 'tcp6', label: 'TCP6', description: 'TCP über IPv6' }
+  { value: 'udp', label: 'UDP', description: 'Faster, recommended for most use cases' },
+  { value: 'tcp', label: 'TCP', description: 'More reliable, works through restrictive firewalls' },
+  { value: 'udp6', label: 'UDP6', description: 'UDP over IPv6' },
+  { value: 'tcp6', label: 'TCP6', description: 'TCP over IPv6' }
 ]
 
 const formData = ref({
@@ -1373,6 +1416,7 @@ const formData = ref({
   subnet: '', // Gateway IP/CIDR - user MUST provide this value
   subnet_ipv6: '',
   dns: '',
+  push_routes: '',
   ca_id: ''
 })
 
@@ -1444,6 +1488,44 @@ const validatePort = () => {
   if (isPortValid.value) {
     checkPortConflict()
   }
+}
+
+// Get all used ports for a specific agent (both OpenVPN and WireGuard)
+const getUsedPorts = (agentId) => {
+  const usedPorts = new Set()
+
+  // Collect OpenVPN ports
+  interfaces.value.forEach(iface => {
+    if (iface.agent_id === agentId && iface.listen_port) {
+      usedPorts.add(iface.listen_port)
+    }
+  })
+
+  // Collect WireGuard ports
+  wireguardInterfaces.value.forEach(iface => {
+    if (iface.agent_id === agentId && iface.listen_port) {
+      usedPorts.add(iface.listen_port)
+    }
+  })
+
+  return usedPorts
+}
+
+// Find next free port starting from basePort
+const getNextFreePort = (basePort, agentId) => {
+  const usedPorts = getUsedPorts(agentId)
+  let port = basePort
+
+  // Find next available port (max 100 attempts to avoid infinite loop)
+  for (let i = 0; i < 100; i++) {
+    if (!usedPorts.has(port)) {
+      return port
+    }
+    port++
+  }
+
+  // Fallback: return basePort + interfaces count
+  return basePort + interfaces.value.length
 }
 
 // Check Port Conflicts
@@ -1592,19 +1674,19 @@ const startInterface = async (iface) => {
 
     if (response && response.success) {
       await loadInterfaces()
-      showToast(response.message || `Interface "${iface.interface_name}" gestartet`, 'success')
+      showToast(response.message || `Interface "${iface.interface_name}" started`, 'success')
     } else {
       showAlert({
-        title: 'Fehler beim Starten',
-        message: response?.message || `Interface "${iface.interface_name}" konnte nicht gestartet werden`,
+        title: 'Failed to Start',
+        message: response?.message || `Could not start interface "${iface.interface_name}"`,
         type: 'error'
       })
     }
   } catch (error) {
     console.error('Failed to start interface:', error)
     showAlert({
-      title: 'Fehler beim Starten',
-      message: `Interface "${iface.interface_name}" konnte nicht gestartet werden:\n${error.message || 'Unbekannter Fehler'}`,
+      title: 'Failed to Start',
+      message: `Could not start interface "${iface.interface_name}":\n${error.message || 'Unknown error'}`,
       type: 'error'
     })
   }
@@ -1616,19 +1698,19 @@ const stopInterface = async (iface) => {
 
     if (response && response.success) {
       await loadInterfaces()
-      showToast(response.message || `Interface "${iface.interface_name}" gestoppt`, 'success')
+      showToast(response.message || `Interface "${iface.interface_name}" stopped`, 'success')
     } else {
       showAlert({
-        title: 'Fehler beim Stoppen',
-        message: response?.message || `Interface "${iface.interface_name}" konnte nicht gestoppt werden`,
+        title: 'Failed to Stop',
+        message: response?.message || `Could not stop interface "${iface.interface_name}"`,
         type: 'error'
       })
     }
   } catch (error) {
     console.error('Failed to stop interface:', error)
     showAlert({
-      title: 'Fehler beim Stoppen',
-      message: `Interface "${iface.interface_name}" konnte nicht gestoppt werden:\n${error.message || 'Unbekannter Fehler'}`,
+      title: 'Failed to Stop',
+      message: `Could not stop interface "${iface.interface_name}":\n${error.message || 'Unknown error'}`,
       type: 'error'
     })
   }
@@ -1640,19 +1722,19 @@ const restartInterface = async (iface) => {
 
     if (response && response.success) {
       await loadInterfaces()
-      showToast(response.message || `Interface "${iface.interface_name}" neu gestartet`, 'success')
+      showToast(response.message || `Interface "${iface.interface_name}" restarted`, 'success')
     } else {
       showAlert({
-        title: 'Fehler beim Neustarten',
-        message: response?.message || `Interface "${iface.interface_name}" konnte nicht neu gestartet werden`,
+        title: 'Failed to Restart',
+        message: response?.message || `Could not restart interface "${iface.interface_name}"`,
         type: 'error'
       })
     }
   } catch (error) {
     console.error('Failed to restart interface:', error)
     showAlert({
-      title: 'Fehler beim Neustarten',
-      message: `Interface "${iface.interface_name}" konnte nicht neu gestartet werden:\n${error.message || 'Unbekannter Fehler'}`,
+      title: 'Failed to Restart',
+      message: `Could not restart interface "${iface.interface_name}":\n${error.message || 'Unknown error'}`,
       type: 'error'
     })
   }
@@ -1674,8 +1756,8 @@ const toggleAutostart = async (iface) => {
     if (response && response.success) {
       showToast(
         newAutostart
-          ? `Autostart für "${iface.interface_name}" aktiviert`
-          : `Autostart für "${iface.interface_name}" deaktiviert`,
+          ? `Autostart enabled for "${iface.interface_name}"`
+          : `Autostart disabled for "${iface.interface_name}"`,
         'success'
       )
       // Reload to ensure we have the latest data
@@ -1684,8 +1766,8 @@ const toggleAutostart = async (iface) => {
       // Revert on failure
       iface.autostart = oldAutostart
       showAlert({
-        title: 'Fehler beim Ändern der Autostart-Einstellung',
-        message: response?.message || 'Autostart-Einstellung konnte nicht geändert werden',
+        title: 'Autostart Toggle Failed',
+        message: response?.message || 'Could not change autostart setting',
         type: 'error'
       })
     }
@@ -1694,8 +1776,8 @@ const toggleAutostart = async (iface) => {
     iface.autostart = oldAutostart
     console.error('Failed to toggle autostart:', error)
     showAlert({
-      title: 'Fehler beim Ändern der Autostart-Einstellung',
-      message: error.message || 'Unbekannter Fehler',
+      title: 'Autostart Toggle Failed',
+      message: error.message || 'Unknown error',
       type: 'error'
     })
   } finally {
@@ -1716,6 +1798,7 @@ const openEditModal = (iface) => {
     subnet: iface.server_network || '',  // Gateway IP/CIDR format
     subnet_ipv6: '',
     dns: iface.push_dns ? iface.push_dns.join(', ') : '',
+    push_routes: iface.push_routes ? iface.push_routes.join(', ') : '',
     ca_id: iface.ca_id || null
   }
   wizardStep.value = 1
@@ -1737,18 +1820,21 @@ const updateInterface = async () => {
       interface_role: formData.value.interface_role,
       protocol: formData.value.protocol,
       listen_port: parseInt(formData.value.listen_port),
+      server_network: formData.value.subnet,
+      push_dns: formData.value.dns ? formData.value.dns.split(',').map(d => d.trim()).filter(d => d) : [],
+      push_routes: formData.value.push_routes ? formData.value.push_routes.split(',').map(r => r.trim()).filter(r => r) : [],
       ca_id: formData.value.ca_id || null
     }
 
     await updateOpenVPNInterface(editingInterface.value.id, payload)
     await loadInterfaces()
     closeEditModal()
-    showToast('Interface erfolgreich aktualisiert', 'success')
+    showToast('Interface updated successfully', 'success')
   } catch (error) {
     console.error('Failed to update interface:', error)
     showAlert({
-      title: 'Fehler beim Aktualisieren',
-      message: `Interface konnte nicht aktualisiert werden:\n${error.message || 'Unbekannter Fehler'}`,
+      title: 'Update Failed',
+      message: `Could not update interface:\n${error.message || 'Unknown error'}`,
       type: 'error'
     })
   } finally {
@@ -1767,10 +1853,10 @@ const confirmDeleteInterface = async (iface) => {
   }
 
   const confirmed = await showConfirm({
-    title: 'Interface löschen?',
-    message: `Möchten Sie das Interface "${iface.interface_name}" wirklich löschen?\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,
-    confirmText: 'Löschen',
-    cancelText: 'Abbrechen',
+    title: 'Delete Interface?',
+    message: `Are you sure you want to delete the interface "${iface.interface_name}"?\n\nThis action cannot be undone.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
     danger: true
   })
 
@@ -1779,12 +1865,12 @@ const confirmDeleteInterface = async (iface) => {
   try {
     await deleteOpenVPNInterface(iface.id)
     await loadInterfaces()
-    showToast(`Interface "${iface.interface_name}" gelöscht`, 'success')
+    showToast(`Interface "${iface.interface_name}" deleted`, 'success')
   } catch (error) {
     console.error('Failed to delete interface:', error)
     showAlert({
-      title: 'Fehler beim Löschen',
-      message: `Interface "${iface.interface_name}" konnte nicht gelöscht werden:\n${error.message || 'Unbekannter Fehler'}`,
+      title: 'Delete Failed',
+      message: `Could not delete interface "${iface.interface_name}":\n${error.message || 'Unknown error'}`,
       type: 'error'
     })
   }
@@ -1834,10 +1920,10 @@ const confirmBulkDelete = async () => {
   }
 
   const confirmed = await showConfirm({
-    title: `${count} Interface${count > 1 ? 's' : ''} löschen?`,
-    message: `Möchten Sie wirklich ${count} ausgewählte${count > 1 ? '' : 's'} Interface${count > 1 ? 's' : ''} löschen?\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,
-    confirmText: 'Alle löschen',
-    cancelText: 'Abbrechen',
+    title: `Delete ${count} Interface${count > 1 ? 's' : ''}?`,
+    message: `Are you sure you want to delete ${count} selected interface${count > 1 ? 's' : ''}?\n\nThis action cannot be undone.`,
+    confirmText: 'Delete All',
+    cancelText: 'Cancel',
     danger: true
   })
 
@@ -1853,12 +1939,12 @@ const confirmBulkDelete = async () => {
 
     clearSelection()
     await loadInterfaces()
-    showToast(`${count} Interface${count > 1 ? 's' : ''} gelöscht: ${interfaceNames}`, 'success')
+    showToast(`${count} interface${count > 1 ? 's' : ''} deleted: ${interfaceNames}`, 'success')
   } catch (error) {
     console.error('Failed to delete interfaces:', error)
     showAlert({
-      title: 'Fehler beim Löschen',
-      message: `Einige Interfaces konnten nicht gelöscht werden:\n${error.message || 'Unbekannter Fehler'}`,
+      title: 'Delete Failed',
+      message: `Some interfaces could not be deleted:\n${error.message || 'Unknown error'}`,
       type: 'error'
     })
     // Reload to refresh state
@@ -1958,19 +2044,32 @@ const getModeDisplay = (iface) => {
 
 const selectRole = (role) => {
   formData.value.interface_role = role
+  const agentId = formData.value.agent_id
+
   if (role === 'server') {
     formData.value.interface_type = 'server'
-    formData.value.listen_port = '1194'
+    // Auto-assign next free port starting from 1194
+    formData.value.listen_port = String(getNextFreePort(1194, agentId))
     formData.value.subnet = '10.8.0.254/24'  // Gateway IP/CIDR
   } else if (role === 'routing') {
     formData.value.interface_type = 'p2p'
-    formData.value.listen_port = '1195'
+    // Auto-assign next free port starting from 1195
+    formData.value.listen_port = String(getNextFreePort(1195, agentId))
     formData.value.subnet = '10.9.0.1/30'  // Gateway IP/CIDR
   } else if (role === 'overlay') {
     formData.value.interface_type = 'server'
-    formData.value.listen_port = '1196'
+    // Auto-assign next free port starting from 1196
+    formData.value.listen_port = String(getNextFreePort(1196, agentId))
     formData.value.subnet = '10.10.0.254/16'  // Gateway IP/CIDR
+  } else if (role === 'overlay_clients') {
+    formData.value.interface_type = 'server'
+    // Overlay clients use port range starting from 1210
+    formData.value.listen_port = String(getNextFreePort(1210, agentId))
+    formData.value.subnet = '10.210.0.254/24'  // Gateway IP/CIDR
   }
+
+  // Re-check for conflicts after port assignment
+  checkPortConflict()
 }
 
 const selectAgent = (agent) => {
@@ -1979,6 +2078,20 @@ const selectAgent = (agent) => {
   if (agent.dns && !formData.value.dns) {
     formData.value.dns = agent.dns
   }
+
+  // Re-assign port if current port conflicts with new agent's ports
+  const currentPort = parseInt(formData.value.listen_port)
+  const usedPorts = getUsedPorts(agent.id)
+  if (usedPorts.has(currentPort)) {
+    // Find next free port based on role
+    const role = formData.value.interface_role
+    let basePort = 1194
+    if (role === 'routing') basePort = 1195
+    else if (role === 'overlay') basePort = 1196
+    else if (role === 'overlay_clients') basePort = 1210
+    formData.value.listen_port = String(getNextFreePort(basePort, agent.id))
+  }
+
   // Re-check conflicts when agent changes
   checkPortConflict()
   checkSubnetConflict()
@@ -2029,8 +2142,8 @@ const closeCreateModal = () => {
 const submitCreate = async () => {
   if (!canSubmit.value) {
     showAlert({
-      title: 'Validierungsfehler',
-      message: 'Bitte beheben Sie alle Validierungsfehler bevor Sie fortfahren.',
+      title: 'Validation Error',
+      message: 'Please fix all validation errors before proceeding.',
       type: 'error'
     })
     return
@@ -2057,7 +2170,7 @@ const submitCreate = async () => {
     closeCreateModal()
   } catch (error) {
     console.error('Failed to create OpenVPN interface:', error)
-    showToast('Fehler beim Erstellen: ' + (error.message || 'Unbekannter Fehler'), 'error')
+    showToast('Failed to create: ' + (error.message || 'Unknown error'), 'error')
   } finally {
     creating.value = false
   }
