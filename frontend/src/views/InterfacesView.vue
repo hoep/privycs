@@ -560,6 +560,17 @@
                         <ArrowPathIcon class="h-5 w-5" />
                       </button>
 
+                      <!-- View Details Button (only for overlay_clients) -->
+                      <button
+                        v-if="iface.interface_role === 'overlay_clients'"
+                        type="button"
+                        @click="viewInterfaceDetails(iface)"
+                        class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors"
+                        title="View Details"
+                      >
+                        <EyeIcon class="h-5 w-5" />
+                      </button>
+
                       <!-- Edit Button -->
                       <button
                         type="button"
@@ -981,6 +992,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { useToast } from '@/composables/useToast.js'
@@ -1047,6 +1059,8 @@ const interfaceTypes = [
   { value: 'client', label: 'Client', icon: ComputerDesktopIcon, color: 'green' },
   { value: 'routing', label: 'Routing', icon: ArrowPathIcon, color: 'purple' }
 ]
+
+const router = useRouter()
 
 const interfaces = ref<WireGuardInterface[]>([])
 const loading = ref(false)
@@ -1578,6 +1592,11 @@ const toggleAutostart = async (iface: WireGuardInterface) => {
   } finally {
     autostartLoading.value[iface.id] = false
   }
+}
+
+// Navigate to interface detail view
+const viewInterfaceDetails = (iface: WireGuardInterface) => {
+  router.push(`/vpn/wireguard/interfaces/${iface.id}`)
 }
 
 const confirmDeleteInterface = (iface: WireGuardInterface) => {

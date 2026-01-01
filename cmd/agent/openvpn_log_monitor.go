@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -34,6 +35,11 @@ type OpenVPNLogMonitor struct {
 	tailCmd    *exec.Cmd
 	stopCh     chan struct{}
 	useJournal bool
+
+	// Debounce mechanism for disconnect events to prevent flapping
+	// Mobile clients often briefly disconnect during network switches
+	pendingDisconnects     map[string]time.Time
+	pendingDisconnectMutex sync.Mutex
 }
 
 // ============================================================================
@@ -62,10 +68,11 @@ func NewOpenVPNLogMonitor(agent *WebSocketAgent, logFile string) *OpenVPNLogMoni
 	}
 
 	return &OpenVPNLogMonitor{
-		agent:      agent,
-		logFile:    actualLogFile,
-		stopCh:     make(chan struct{}),
-		useJournal: useJournal,
+		agent:              agent,
+		logFile:            actualLogFile,
+		stopCh:             make(chan struct{}),
+		useJournal:         useJournal,
+		pendingDisconnects: make(map[string]time.Time),
 	}
 }
 
@@ -582,6 +589,9 @@ func (m *OpenVPNLogMonitor) detectClientConnect(line string) bool {
 
 		logger.Info("OpenVPN client connected: %s from %s", commonName, realAddress)
 
+		// Cancel any pending disconnect for this client (prevents flapping)
+		m.cancelPendingDisconnect(commonName)
+
 		// Extract interface name from line context (if available)
 		interfaceName := m.extractInterfaceName(line)
 
@@ -614,6 +624,9 @@ func (m *OpenVPNLogMonitor) detectClientConnect(line string) bool {
 
 		logger.Info("OpenVPN client connected (legacy format): %s from %s (peer_id: %s)", commonName, realAddress, peerID)
 
+		// Cancel any pending disconnect for this client (prevents flapping)
+		m.cancelPendingDisconnect(commonName)
+
 		// Extract interface name from line context (if available)
 		interfaceName := m.extractInterfaceName(line)
 
@@ -642,6 +655,7 @@ func (m *OpenVPNLogMonitor) detectClientConnect(line string) bool {
 }
 
 // detectClientDisconnect detects client disconnection events
+// Uses a debounce mechanism to prevent flapping during mobile client reconnects
 func (m *OpenVPNLogMonitor) detectClientDisconnect(line string) bool {
 	var commonName string
 
@@ -670,28 +684,83 @@ func (m *OpenVPNLogMonitor) detectClientDisconnect(line string) bool {
 
 		interfaceName := m.extractInterfaceName(line)
 
-		logger.Info("OpenVPN client disconnected: %s", commonName)
-
-		// Send event to Gateway
-		err := m.agent.SendMessage(GatewayMessage{
-			Type: "openvpn_client_disconnect",
-			Data: map[string]interface{}{
-				"interface_name": interfaceName,
-				"common_name":    commonName,
-				"client_name":    commonName,
-				"timestamp":      time.Now().Unix(),
-			},
-		})
-		if err != nil {
-			logger.Error("Failed to send openvpn_client_disconnect for %s: %v", commonName, err)
-		} else {
-			logger.Info("Sent openvpn_client_disconnect event for client %s", commonName)
-		}
+		// Use debounce mechanism - schedule disconnect for later verification
+		// This prevents flapping when clients briefly disconnect and reconnect
+		m.scheduleDisconnect(commonName, interfaceName)
 
 		return true
 	}
 
 	return false
+}
+
+// scheduleDisconnect schedules a disconnect event with debounce
+// The actual disconnect will only be sent if the client is still disconnected after a delay
+func (m *OpenVPNLogMonitor) scheduleDisconnect(commonName, interfaceName string) {
+	m.pendingDisconnectMutex.Lock()
+	// Only schedule if not already pending
+	if _, exists := m.pendingDisconnects[commonName]; !exists {
+		m.pendingDisconnects[commonName] = time.Now()
+		m.pendingDisconnectMutex.Unlock()
+
+		log.Printf("[DEBUG] agent: Scheduling debounced disconnect for %s (waiting 3s)", commonName)
+
+		// Check again after 3 seconds to confirm disconnect
+		go func() {
+			time.Sleep(3 * time.Second)
+			m.confirmDisconnect(commonName, interfaceName)
+		}()
+	} else {
+		m.pendingDisconnectMutex.Unlock()
+		log.Printf("[DEBUG] agent: Disconnect already pending for %s", commonName)
+	}
+}
+
+// confirmDisconnect confirms and sends the disconnect event if client is still disconnected
+func (m *OpenVPNLogMonitor) confirmDisconnect(commonName, interfaceName string) {
+	m.pendingDisconnectMutex.Lock()
+	_, wasPending := m.pendingDisconnects[commonName]
+	delete(m.pendingDisconnects, commonName)
+	m.pendingDisconnectMutex.Unlock()
+
+	if !wasPending {
+		// Was cancelled by a connect event
+		return
+	}
+
+	// Final check - verify client is really disconnected
+	if m.isClientStillConnected(commonName) {
+		log.Printf("[DEBUG] agent: Cancelled debounced disconnect for %s - client reconnected", commonName)
+		return
+	}
+
+	logger.Info("OpenVPN client disconnected (confirmed): %s", commonName)
+
+	// Send event to Gateway
+	err := m.agent.SendMessage(GatewayMessage{
+		Type: "openvpn_client_disconnect",
+		Data: map[string]interface{}{
+			"interface_name": interfaceName,
+			"common_name":    commonName,
+			"client_name":    commonName,
+			"timestamp":      time.Now().Unix(),
+		},
+	})
+	if err != nil {
+		logger.Error("Failed to send openvpn_client_disconnect for %s: %v", commonName, err)
+	} else {
+		logger.Info("Sent openvpn_client_disconnect event for client %s", commonName)
+	}
+}
+
+// cancelPendingDisconnect cancels a pending disconnect when client reconnects
+func (m *OpenVPNLogMonitor) cancelPendingDisconnect(commonName string) {
+	m.pendingDisconnectMutex.Lock()
+	if _, exists := m.pendingDisconnects[commonName]; exists {
+		delete(m.pendingDisconnects, commonName)
+		log.Printf("[DEBUG] agent: Cancelled pending disconnect for %s (client reconnected)", commonName)
+	}
+	m.pendingDisconnectMutex.Unlock()
 }
 
 // isClientStillConnected checks if a client is currently connected in any status file

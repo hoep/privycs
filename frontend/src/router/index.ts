@@ -263,6 +263,15 @@ const routes: RouteRecordRaw[] = [
       title: 'WireGuard Peers'
     }
   },
+  {
+    path: '/vpn/wireguard/interfaces/:id',
+    name: 'WireGuardInterfaceDetail',
+    component: () => import('@/views/vpn/wireguard/WireGuardInterfaceDetail.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'WireGuard Interface Details'
+    }
+  },
 
   // OpenVPN Management
   {

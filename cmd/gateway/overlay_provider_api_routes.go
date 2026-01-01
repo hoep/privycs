@@ -22,6 +22,7 @@ func RegisterOverlayProviderRoutes(
 	registerRoutingPolicyRoutes(router, handler, authMiddleware)
 	registerHistoryRoutes(router, historyHandler, authMiddleware)
 	registerInterfaceImportRoutes(router, interfaceImportHandler, authMiddleware)
+	registerExitAssignmentRoutes(router, gateway, authMiddleware)
 }
 
 // registerProviderManagementRoutes registers provider management endpoints
@@ -103,4 +104,34 @@ func createAuthChain(authMiddleware *AuthMiddleware) func(http.HandlerFunc) http
 				authMiddleware.RateLimitMiddleware(
 					authMiddleware.RequireAuthentication(handler))))
 	}
+}
+
+// registerExitAssignmentRoutes registers m:n exit-to-interface assignment endpoints
+func registerExitAssignmentRoutes(
+	router *mux.Router,
+	gateway *Gateway,
+	authMiddleware *AuthMiddleware,
+) {
+	authChain := createAuthChain(authMiddleware)
+
+	// Exit assignments for a provider interface
+	router.HandleFunc("/api/v1/overlay/interface-exits",
+		authChain(gateway.HandleGetExitAssignments)).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/overlay/interface-exits",
+		authChain(gateway.HandleCreateExitAssignment)).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/overlay/interface-exits/{id}",
+		authChain(gateway.HandleUpdateExitAssignment)).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/overlay/interface-exits/{id}",
+		authChain(gateway.HandleDeleteExitAssignment)).Methods("DELETE", "OPTIONS")
+
+	// Interfaces using an exit (reverse lookup)
+	router.HandleFunc("/api/v1/overlay/exit-interfaces",
+		authChain(gateway.HandleGetInterfacesForExit)).Methods("GET", "OPTIONS")
+
+	// Available exits for assignment
+	router.HandleFunc("/api/v1/overlay/available-exits",
+		authChain(gateway.HandleGetAvailableExits)).Methods("GET", "OPTIONS")
 }

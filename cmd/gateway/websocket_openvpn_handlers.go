@@ -383,7 +383,10 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 
 	disconnectedCount := 0
 	connectedCount := 0
-	gracePeriod := 60 * time.Second
+	// Increased grace period to prevent flapping during mobile client reconnects
+	// Mobile clients (iPhone, etc.) often briefly disconnect during network switches
+	gracePeriodConnect := 90 * time.Second  // Grace period since connected_since
+	gracePeriodActivity := 45 * time.Second // Grace period since last_ref (activity)
 	now := time.Now()
 
 	for _, iface := range interfaces {
@@ -406,12 +409,23 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 			}
 
 			if !connectedSet[clientName] {
-				// Check grace period - don't disconnect clients that just connected
+				// Check grace period based on connected_since - don't disconnect clients that just connected
 				if client.ConnectedSince != nil {
 					timeSinceConnect := now.Sub(*client.ConnectedSince)
-					if timeSinceConnect < gracePeriod {
-						log.Printf("DEBUG: OpenVPN status sync - skipping disconnect %s (connected %v ago, within grace period)",
+					if timeSinceConnect < gracePeriodConnect {
+						log.Printf("DEBUG: OpenVPN status sync - skipping disconnect %s (connected %v ago, within connect grace period)",
 							clientName, timeSinceConnect.Round(time.Second))
+						continue
+					}
+				}
+
+				// Also check grace period based on last_ref (activity) - prevents flapping during quick reconnects
+				// This catches cases where the client reconnected but connected_since was not updated yet
+				if client.LastRef != nil {
+					timeSinceActivity := now.Sub(*client.LastRef)
+					if timeSinceActivity < gracePeriodActivity {
+						log.Printf("DEBUG: OpenVPN status sync - skipping disconnect %s (last activity %v ago, within activity grace period)",
+							clientName, timeSinceActivity.Round(time.Second))
 						continue
 					}
 				}

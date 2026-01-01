@@ -152,10 +152,13 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	// Get interface details
 	query := `
 		SELECT
-			i.id, i.agent_id, i.interface_name, i.interface_type, i.listen_port,
-			i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,
+			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
+			i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,
 			i.pre_down, i.post_down, i.config_file_path, i.status,
 			i.created_at, i.updated_at,
+			i.overlay_provider_interface_id, i.overlay_routing_policy,
+			COALESCE(i.autostart, false) as autostart,
+			COALESCE(i.systemd_enabled, false) as systemd_enabled,
 			COUNT(p.id) as peer_count,
 			COUNT(CASE WHEN tm.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
@@ -170,19 +173,44 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 			LIMIT 1
 		) tm ON true
 		WHERE i.id = $1
-		GROUP BY i.id
+		GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
+			i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,
+			i.pre_down, i.post_down, i.config_file_path, i.status,
+			i.created_at, i.updated_at, i.overlay_provider_interface_id, i.overlay_routing_policy,
+			i.autostart, i.systemd_enabled
 	`
 
 	var iface InterfaceResponse
 	var addressStr, dnsStr sql.NullString
+	var interfaceRole, interfaceMode sql.NullString
+	var overlayProviderInterfaceID sql.NullInt64
+	var overlayRoutingPolicy sql.NullString
 
 	err := g.dbManager.GetDB().QueryRow(query, interfaceID).Scan(
 		&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType,
+		&interfaceRole, &interfaceMode,
 		&iface.ListenPort, &iface.PublicKey, &addressStr, &dnsStr, &iface.MTU,
 		&iface.PreUp, &iface.PostUp, &iface.PreDown, &iface.PostDown,
 		&iface.ConfigFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
+		&overlayProviderInterfaceID, &overlayRoutingPolicy,
+		&iface.Autostart, &iface.SystemdEnabled,
 		&iface.PeerCount, &iface.ConnectedPeers,
 	)
+
+	// Set interface role and mode from nullable values
+	if interfaceRole.Valid {
+		iface.InterfaceRole = interfaceRole.String
+	}
+	if interfaceMode.Valid {
+		iface.InterfaceMode = interfaceMode.String
+	}
+	if overlayProviderInterfaceID.Valid {
+		id := int(overlayProviderInterfaceID.Int64)
+		iface.OverlayProviderInterfaceID = &id
+	}
+	if overlayRoutingPolicy.Valid {
+		iface.OverlayRoutingPolicy = overlayRoutingPolicy.String
+	}
 
 	if err == sql.ErrNoRows {
 		http.Error(w, "Interface not found", http.StatusNotFound)

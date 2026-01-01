@@ -252,8 +252,8 @@
               <p class="mt-1 text-xs text-text-secondary">OpenVPN interface name (e.g., ovpn0, ovpn1)</p>
             </div>
 
-            <!-- Port -->
-            <div>
+            <!-- Port (hidden for overlay_providers) -->
+            <div v-if="!isVirtualRole">
               <label class="block text-sm font-medium text-text mb-2">
                 Listen Port <span class="text-error-500">*</span>
               </label>
@@ -266,8 +266,8 @@
               <p class="mt-1 text-xs text-text-secondary">Default: 1194 (UDP) or 443 (TCP)</p>
             </div>
 
-            <!-- Protocol -->
-            <div>
+            <!-- Protocol (hidden for overlay_providers) -->
+            <div v-if="!isVirtualRole">
               <label class="block text-sm font-medium text-text mb-2">Protocol</label>
               <ThemedSelect
                 v-model="formData.protocol"
@@ -276,8 +276,23 @@
               />
             </div>
 
-            <!-- Server Network with Interface IP -->
-            <div>
+            <!-- Virtual Role Info Box -->
+            <div v-if="isVirtualRole" class="rounded-lg border border-warning-200 dark:border-warning-800 bg-warning-50 dark:bg-warning-900/20 p-4">
+              <div class="flex items-start space-x-3">
+                <GlobeAltIcon class="h-5 w-5 text-warning-600 dark:text-warning-400 mt-0.5" />
+                <div class="flex-1">
+                  <h4 class="text-sm font-medium text-warning-900 dark:text-warning-300">Virtual Provider Interface</h4>
+                  <p class="text-sm text-warning-700 dark:text-warning-400 mt-1">
+                    This is a virtual container for grouping external VPN exit points.
+                    No port or network configuration is required. After creation, you can assign
+                    WireGuard or OpenVPN exits to this provider interface.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Server Network with Interface IP (hidden for overlay_providers) -->
+            <div v-if="!isVirtualRole">
               <label class="block text-sm font-medium text-text mb-2">
                 Interface IP / Server Network <span class="text-error-500">*</span>
               </label>
@@ -310,8 +325,8 @@
               </p>
             </div>
 
-            <!-- IPv6 Server Network -->
-            <div>
+            <!-- IPv6 Server Network (hidden for overlay_providers) -->
+            <div v-if="!isVirtualRole">
               <label class="block text-sm font-medium text-text mb-2">
                 IPv6 Interface IP / Server Network
               </label>
@@ -340,8 +355,8 @@
               </p>
             </div>
 
-            <!-- DNS Servers -->
-            <div>
+            <!-- DNS Servers (hidden for overlay_providers) -->
+            <div v-if="!isVirtualRole">
               <label class="block text-sm font-medium text-text mb-2">DNS Servers</label>
               <input
                 v-model="formData.dns_servers"
@@ -352,8 +367,8 @@
               <p class="mt-1 text-xs text-text-secondary">Comma-separated DNS server IPs to push to clients</p>
             </div>
 
-            <!-- Push Routes -->
-            <div>
+            <!-- Push Routes (hidden for overlay_providers) -->
+            <div v-if="!isVirtualRole">
               <label class="block text-sm font-medium text-text mb-2">Push Routes</label>
               <input
                 v-model="formData.push_routes"
@@ -767,6 +782,14 @@ const roles = [
     iconColor: 'text-primary-600 dark:text-primary-400'
   },
   {
+    id: 'overlay_providers',
+    name: 'Overlay Providers',
+    description: 'Virtual container for grouping external VPN exit points. No network config needed.',
+    icon: GlobeAltIcon,
+    iconBg: 'bg-warning-100 dark:bg-warning-900/30',
+    iconColor: 'text-warning-600 dark:text-warning-400'
+  },
+  {
     id: 'overlay_clients',
     name: 'Overlay Clients',
     description: 'Server for clients that route through external VPN providers. Link to provider interface.',
@@ -801,6 +824,10 @@ const canProceed = computed(() => {
     return formData.value.interface_role && formData.value.interface_mode
   }
   if (currentStep.value === 2) {
+    // overlay_providers is a virtual container - no port/network required
+    if (formData.value.interface_role === 'overlay_providers') {
+      return formData.value.agent_id && formData.value.interface_name
+    }
     return formData.value.agent_id &&
            formData.value.interface_name &&
            formData.value.port &&
@@ -828,6 +855,9 @@ const getRoleModeDescription = computed(() => {
     'routing-server': 'Site-to-site VPN listening for connections. Routes between local and remote networks.',
     'routing-client': 'Site-to-site VPN connecting to remote site. Establishes network-to-network tunnel.',
     'routing-hybrid': 'Site-to-site VPN with bidirectional connections. Both sites can initiate the tunnel.',
+    'overlay_providers-server': 'Virtual container for external VPN exit points. No port/network needed - just a logical grouping.',
+    'overlay_providers-client': 'Virtual container for external VPN exit points. No port/network needed.',
+    'overlay_providers-hybrid': 'Virtual container for external VPN exit points. No port/network needed.',
     'overlay_clients-server': 'Server for end-users whose traffic routes through overlay providers.',
     'overlay_clients-client': 'Client connecting to overlay routing infrastructure.',
     'overlay_clients-hybrid': 'Overlay client with hybrid connectivity to provider interfaces.'
@@ -844,10 +874,16 @@ const getInterfaceTypeFromRole = (role, mode) => {
     'client': 'client',
     'routing': 'p2p',
     'overlay': mode === 'client' ? 'client' : 'server',
+    'overlay_providers': 'server', // Virtual container - no real network config
     'overlay_clients': 'server'    // VPN server for end-users
   }
   return typeMapping[role] || 'server'
 }
+
+// Check if role is virtual (no port/network needed)
+const isVirtualRole = computed(() => {
+  return formData.value.interface_role === 'overlay_providers'
+})
 
 // Methods
 const nextStep = () => {
@@ -868,8 +904,9 @@ const selectAgent = (agent) => {
 }
 
 const createInterface = async () => {
-  // Validate network config
-  if (serverNetworkError.value) {
+  // Validate network config only for non-virtual roles
+  const isVirtual = formData.value.interface_role === 'overlay_providers'
+  if (!isVirtual && serverNetworkError.value) {
     showToast('Please fix the server network configuration', 'error')
     return
   }
@@ -877,29 +914,37 @@ const createInterface = async () => {
   try {
     creating.value = true
 
-    // Parse DNS servers and push routes
-    const push_dns = formData.value.dns_servers
+    // Parse DNS servers and push routes (skip for virtual roles)
+    const push_dns = (!isVirtual && formData.value.dns_servers)
       ? formData.value.dns_servers.split(',').map(s => s.trim()).filter(s => s)
       : []
 
-    const push_routes = formData.value.push_routes
+    const push_routes = (!isVirtual && formData.value.push_routes)
       ? formData.value.push_routes.split(',').map(s => s.trim()).filter(s => s)
       : []
 
-    const payload = {
+    // Build payload based on role type
+    let payload = {
       agent_id: formData.value.agent_id,
       interface_name: formData.value.interface_name,
       interface_type: getInterfaceTypeFromRole(formData.value.interface_role, formData.value.interface_mode),
       interface_role: formData.value.interface_role,
-      interface_mode: formData.value.interface_mode,
-      listen_port: formData.value.port,
-      protocol: formData.value.protocol,
-      server_network: formData.value.server_network,
-      server_network_ipv6: formData.value.server_network_ipv6 || undefined,
-      push_dns: push_dns.length > 0 ? push_dns : undefined,
-      push_routes: push_routes.length > 0 ? push_routes : undefined,
-      device_type: 'tun',
-      topology: 'subnet'
+      interface_mode: formData.value.interface_mode
+    }
+
+    // Add network config only for non-virtual roles
+    if (!isVirtual) {
+      payload = {
+        ...payload,
+        listen_port: formData.value.port,
+        protocol: formData.value.protocol,
+        server_network: formData.value.server_network,
+        server_network_ipv6: formData.value.server_network_ipv6 || undefined,
+        push_dns: push_dns.length > 0 ? push_dns : undefined,
+        push_routes: push_routes.length > 0 ? push_routes : undefined,
+        device_type: 'tun',
+        topology: 'subnet'
+      }
     }
 
     // Add overlay provider configuration if overlay_clients role

@@ -184,6 +184,31 @@
             >
               Configuration
             </button>
+            <button
+              v-if="isOverlayClientInterface"
+              @click="activeTab = 'exitpool'"
+              :class="[
+                activeTab === 'exitpool'
+                  ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                  : 'border-transparent text-text-secondary hover:border-border hover:text-text',
+                'flex items-center gap-2 whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
+              ]"
+            >
+              <LinkIcon class="h-4 w-4" />
+              Exit Pool
+            </button>
+            <button
+              v-if="isOverlayProviderInterface"
+              @click="activeTab = 'exits'"
+              :class="[
+                activeTab === 'exits'
+                  ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                  : 'border-transparent text-text-secondary hover:border-border hover:text-text',
+                'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium'
+              ]"
+            >
+              Exits
+            </button>
           </nav>
         </div>
 
@@ -343,6 +368,123 @@
               </div>
             </div>
           </div>
+
+          <!-- Exit Pool Tab (overlay_clients only) -->
+          <div v-if="activeTab === 'exitpool' && isOverlayClientInterface" class="space-y-6">
+            <!-- Primary Provider Section -->
+            <div class="bg-surface rounded-xl shadow-sm border border-border">
+              <div class="px-6 py-4 border-b border-border">
+                <div class="flex items-center space-x-3">
+                  <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <LinkIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                  </div>
+                  <div>
+                    <h3 class="text-lg font-semibold text-text">Primary Provider</h3>
+                    <p class="text-sm text-text-secondary">
+                      All exits from this provider are automatically available
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-6">
+                <!-- Loading state -->
+                <div v-if="primaryProviderLoading" class="flex items-center justify-center py-4">
+                  <div class="animate-spin h-6 w-6 border-2 border-primary-500 border-t-transparent rounded-full"></div>
+                </div>
+
+                <!-- No provider linked -->
+                <div v-else-if="!interface_data.overlay_provider_interface_id" class="text-center py-4">
+                  <GlobeAltIcon class="h-10 w-10 text-text-tertiary mx-auto mb-2" />
+                  <p class="text-sm text-text-secondary">No primary provider configured</p>
+                  <p class="text-xs text-text-tertiary mt-1">
+                    Link this client interface to a provider interface to access exits
+                  </p>
+                </div>
+
+                <!-- Provider info -->
+                <div v-else-if="primaryProvider" class="space-y-4">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                      <div class="w-12 h-12 bg-primary-600 rounded-lg flex items-center justify-center">
+                        <GlobeAltIcon class="w-7 h-7 text-white" />
+                      </div>
+                      <div>
+                        <div class="font-medium text-text text-lg">{{ primaryProvider.interface_name }}</div>
+                        <div class="flex items-center space-x-3 text-sm text-text-secondary">
+                          <span>{{ primaryProvider.agent_id }}</span>
+                          <span class="text-text-tertiary">|</span>
+                          <span>{{ primaryProvider.interface_type === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      @click="navigateToProvider"
+                      class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-50 dark:bg-primary-900/20 px-3 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors"
+                    >
+                      <ArrowTopRightOnSquareIcon class="h-4 w-4" />
+                      View Provider
+                    </button>
+                  </div>
+
+                  <!-- Provider stats -->
+                  <div class="grid grid-cols-3 gap-4 pt-4 border-t border-border">
+                    <div class="text-center">
+                      <div class="text-2xl font-bold text-text">{{ primaryProvider.peer_count || primaryProvider.client_count || 0 }}</div>
+                      <div class="text-xs text-text-secondary">Total Exits</div>
+                    </div>
+                    <div class="text-center">
+                      <div class="text-2xl font-bold text-success-600">{{ primaryProvider.connected_peers || primaryProvider.connected_clients || 0 }}</div>
+                      <div class="text-xs text-text-secondary">Connected</div>
+                    </div>
+                    <div class="text-center">
+                      <div class="text-2xl font-bold text-text-tertiary">
+                        {{ (primaryProvider.peer_count || primaryProvider.client_count || 0) - (primaryProvider.connected_peers || primaryProvider.connected_clients || 0) }}
+                      </div>
+                      <div class="text-xs text-text-secondary">Offline</div>
+                    </div>
+                  </div>
+
+                  <!-- Routing policy -->
+                  <div v-if="interface_data.overlay_routing_policy" class="pt-4 border-t border-border">
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm text-text-secondary">Routing Policy</span>
+                      <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-info-50 text-info-700 dark:bg-info-900/20 dark:text-info-400">
+                        {{ interface_data.overlay_routing_policy }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cross-Protocol Additional Exits Section -->
+            <div class="space-y-2">
+              <div class="flex items-center space-x-2 px-1">
+                <h3 class="text-sm font-medium text-text-secondary">Additional Cross-Protocol Exits</h3>
+                <div class="flex-1 h-px bg-border"></div>
+              </div>
+              <p class="text-xs text-text-tertiary px-1 mb-4">
+                Assign exits from other providers or protocols to extend your exit pool beyond the primary provider.
+              </p>
+
+              <!-- ExitAssignmentPanel for cross-protocol assignments -->
+              <ExitAssignmentPanel
+                :interface-id="interface_data.id"
+                vpn-type="openvpn"
+                @updated="loadInterface"
+              />
+            </div>
+          </div>
+
+          <!-- Exits Tab (overlay_providers only) -->
+          <div v-if="activeTab === 'exits' && isOverlayProviderInterface">
+            <ExitAssignmentPanel
+              :interface-id="interface_data.id"
+              vpn-type="openvpn"
+              @updated="loadInterface"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -492,8 +634,8 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { useRoute } from 'vue-router'
-import { GlobeAltIcon, UsersIcon, PlayIcon, StopIcon, ArrowPathIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { useRoute, useRouter } from 'vue-router'
+import { GlobeAltIcon, UsersIcon, PlayIcon, StopIcon, ArrowPathIcon, PlusIcon, XMarkIcon, LinkIcon, ArrowTopRightOnSquareIcon } from '@heroicons/vue/24/outline'
 import {
   getOpenVPNInterface,
   startOpenVPNInterface,
@@ -509,10 +651,13 @@ import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import { useToast } from '@/composables/useToast'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import ExitAssignmentPanel from '@/components/overlay/ExitAssignmentPanel.vue'
+import { apiRequest } from '@/config/api.js'
 
 const { showToast } = useToast()
 
 const route = useRoute()
+const router = useRouter()
 const interfaceId = route.params.id
 
 // WebSocket real-time updates for this interface
@@ -560,9 +705,18 @@ const clientFormData = ref({
   key_size: 4096
 })
 
+// Primary provider state (for overlay_clients)
+const primaryProvider = ref(null)
+const primaryProviderLoading = ref(false)
+
 // Check if this interface is an overlay_clients interface
 const isOverlayClientInterface = computed(() => {
   return interface_data.value?.interface_role === 'overlay_clients'
+})
+
+// Check if this interface is an overlay_providers interface
+const isOverlayProviderInterface = computed(() => {
+  return interface_data.value?.interface_role === 'overlay_providers'
 })
 
 const loadInterface = async () => {
@@ -572,7 +726,19 @@ const loadInterface = async () => {
 
     // Response IS the interface object directly (not wrapped)
     if (response && response.id) {
+      // Only allow overlay_clients interfaces - redirect others
+      if (response.interface_role !== 'overlay_clients') {
+        console.warn('Interface detail view only available for overlay_clients interfaces')
+        router.push('/interfaces')
+        return
+      }
+
       interface_data.value = response
+
+      // Load primary provider for overlay_clients
+      if (response.overlay_provider_interface_id) {
+        loadPrimaryProvider()
+      }
     }
   } catch (error) {
     console.error('Failed to load OpenVPN interface:', error)
@@ -696,6 +862,38 @@ const submitCreateClient = async () => {
 const getStatusClass = (status) => {
   const statusInfo = formatStatus(status)
   return `${statusInfo.bgColor} ${statusInfo.textColor}`
+}
+
+// Load primary provider details for overlay_clients
+const loadPrimaryProvider = async () => {
+  if (!interface_data.value?.overlay_provider_interface_id) {
+    primaryProvider.value = null
+    return
+  }
+
+  primaryProviderLoading.value = true
+  try {
+    const response = await apiRequest(`/api/v1/interfaces/${interface_data.value.overlay_provider_interface_id}`)
+    primaryProvider.value = response
+  } catch (err) {
+    console.error('Failed to load primary provider:', err)
+    primaryProvider.value = null
+  } finally {
+    primaryProviderLoading.value = false
+  }
+}
+
+// Navigate to provider interface
+const navigateToProvider = () => {
+  if (primaryProvider.value?.id) {
+    // Route to WireGuard or OpenVPN detail view based on interface type
+    const interfaceType = primaryProvider.value.interface_type
+    if (interfaceType === 'wireguard') {
+      router.push(`/interfaces/wireguard/${primaryProvider.value.id}`)
+    } else {
+      router.push(`/interfaces/openvpn/${primaryProvider.value.id}`)
+    }
+  }
 }
 
 onMounted(() => {
