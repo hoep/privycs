@@ -48,7 +48,8 @@ class IPv4Network {
     if (this.prefixLength <= other.prefixLength) return false
 
     // Check if this network falls within the other network
-    return (this.networkInt & other.mask) === other.networkInt
+    // Use >>> 0 to ensure unsigned comparison (JavaScript treats high bit as sign)
+    return ((this.networkInt & other.mask) >>> 0) === other.networkInt
   }
 
   /**
@@ -69,28 +70,35 @@ class IPv4Network {
   /**
    * Exclude a subnet from this network, returning the remaining subnets
    * This is the key algorithm for subnet exclusion
+   *
+   * Algorithm: For each prefix level from the excluded network down to the parent,
+   * find the sibling subnet by flipping the bit at that prefix position.
+   * At prefix N, flip bit N (0-indexed from left) = bit (32-N) from right.
    */
   addressExclude(other) {
     if (this.version !== other.version) return [this]
     if (!other.subnetOf(this) && !this.equals(other)) return [this]
 
     const results = []
-    let currentPrefix = other.prefixLength - 1
+    let currentPrefix = other.prefixLength
     let currentNetwork = other.networkInt
 
     // Work backwards from the excluded network to this network
-    while (currentPrefix >= this.prefixLength) {
-      const mask = currentPrefix === 0 ? 0 : (0xFFFFFFFF << (32 - currentPrefix)) >>> 0
-      const siblingBit = 1 << (31 - currentPrefix)
+    while (currentPrefix > this.prefixLength) {
+      // The bit to flip is at position (32 - currentPrefix) from the right
+      const siblingBit = (1 << (32 - currentPrefix)) >>> 0
       const siblingNetwork = (currentNetwork ^ siblingBit) >>> 0
 
       // Ensure sibling is within our network
-      if ((siblingNetwork & this.mask) === this.networkInt) {
+      // Use >>> 0 to ensure unsigned comparison (JavaScript treats high bit as sign)
+      if (((siblingNetwork & this.mask) >>> 0) === this.networkInt) {
         results.push(IPv4Network.fromInt(siblingNetwork, currentPrefix))
       }
 
-      currentNetwork = (currentNetwork & mask) >>> 0
+      // Mask down to the parent prefix level
       currentPrefix--
+      const mask = currentPrefix === 0 ? 0 : (0xFFFFFFFF << (32 - currentPrefix)) >>> 0
+      currentNetwork = (currentNetwork & mask) >>> 0
     }
 
     return results
@@ -255,26 +263,32 @@ class IPv6Network {
 
   /**
    * Exclude a subnet from this network
+   *
+   * Algorithm: For each prefix level from the excluded network down to the parent,
+   * find the sibling subnet by flipping the bit at that prefix position.
+   * At prefix N, flip bit N (0-indexed from left) = bit (128-N) from right.
    */
   addressExclude(other) {
     if (this.version !== other.version) return [this]
     if (!other.subnetOf(this) && !this.equals(other)) return [this]
 
     const results = []
-    let currentPrefix = other.prefixLength - 1
+    let currentPrefix = other.prefixLength
     let currentNetwork = other.networkBigInt
 
-    while (currentPrefix >= this.prefixLength) {
-      const mask = currentPrefix === 0 ? 0n : ((1n << 128n) - 1n) << BigInt(128 - currentPrefix)
-      const siblingBit = 1n << BigInt(127 - currentPrefix)
+    while (currentPrefix > this.prefixLength) {
+      // The bit to flip is at position (128 - currentPrefix) from the right
+      const siblingBit = 1n << BigInt(128 - currentPrefix)
       const siblingNetwork = currentNetwork ^ siblingBit
 
       if ((siblingNetwork & this.mask) === this.networkBigInt) {
         results.push(IPv6Network.fromBigInt(siblingNetwork, currentPrefix))
       }
 
-      currentNetwork = currentNetwork & mask
+      // Mask down to the parent prefix level
       currentPrefix--
+      const mask = currentPrefix === 0 ? 0n : ((1n << 128n) - 1n) << BigInt(128 - currentPrefix)
+      currentNetwork = currentNetwork & mask
     }
 
     return results
