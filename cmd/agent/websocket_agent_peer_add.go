@@ -134,7 +134,7 @@ func getWireGuardConfigPath(interfaceName string) string {
 
 // readConfigFile reads the WireGuard configuration file with sudo
 func readConfigFile(path string) (string, error) {
-	cmd := execCommand("sudo", "cat", path)
+	cmd := execCommand("cat", path)
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to read %s: %w", path, err)
@@ -144,7 +144,7 @@ func readConfigFile(path string) (string, error) {
 
 // writeConfigFile writes the WireGuard configuration file with sudo
 func writeConfigFile(path, content string) error {
-	cmd := execCommand("sudo", "tee", path)
+	cmd := execCommand("tee", path)
 	cmd.Stdin = strings.NewReader(content)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -152,7 +152,7 @@ func writeConfigFile(path, content string) error {
 	}
 
 	// Set proper permissions after writing
-	chmodCmd := execCommand("sudo", "chmod", "600", path)
+	chmodCmd := execCommand("chmod", "600", path)
 	if err := chmodCmd.Run(); err != nil {
 		return fmt.Errorf("failed to set permissions on %s: %w", path, err)
 	}
@@ -186,13 +186,13 @@ func buildPeerSection(payload *AddPeerPayload) string {
 
 // syncWireGuardConfig applies the new configuration without interface restart
 func syncWireGuardConfig(interfaceName string) error {
-	stripCmd := execCommand("sudo", "wg-quick", "strip", interfaceName)
+	stripCmd := execCommand("wg-quick", "strip", interfaceName)
 	stripOutput, err := stripCmd.Output()
 	if err != nil {
 		return fmt.Errorf("wg-quick strip failed: %w", err)
 	}
 
-	syncCmd := execCommand("sudo", "wg", "syncconf", interfaceName, "/dev/stdin")
+	syncCmd := execCommand("wg", "syncconf", interfaceName, "/dev/stdin")
 	syncCmd.Stdin = strings.NewReader(string(stripOutput))
 
 	if output, err := syncCmd.CombinedOutput(); err != nil {

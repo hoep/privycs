@@ -255,18 +255,20 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 	for _, clientStat := range statsUpdate.Clients {
 		connectedClients[clientStat.CommonName] = true
 
-		// Parse real_address to extract IP (format: "udp4:IP:PORT" or "IP:PORT")
+		// Parse real_address to extract IP (format: "udp4:IP:PORT", "udp6:[IPv6]:PORT", or "IP:PORT")
 		realAddr := clientStat.RealAddress
-		if idx := strings.LastIndex(realAddr, ":"); idx > 0 {
-			// Try to extract just the IP part
-			addrPart := realAddr
-			if strings.HasPrefix(addrPart, "udp4:") || strings.HasPrefix(addrPart, "tcp4:") {
-				addrPart = addrPart[5:]
-			}
-			if colonIdx := strings.LastIndex(addrPart, ":"); colonIdx > 0 {
-				realAddr = addrPart[:colonIdx]
-			}
+		// Strip protocol prefix (udp4:, tcp4:, udp6:, tcp6:)
+		if strings.HasPrefix(realAddr, "udp4:") || strings.HasPrefix(realAddr, "tcp4:") {
+			realAddr = realAddr[5:]
+		} else if strings.HasPrefix(realAddr, "udp6:") || strings.HasPrefix(realAddr, "tcp6:") {
+			realAddr = realAddr[5:]
 		}
+		// Strip port suffix (for IPv4 or IPv6 with brackets)
+		if idx := strings.LastIndex(realAddr, ":"); idx > 0 {
+			realAddr = realAddr[:idx]
+		}
+		// Strip brackets from IPv6 addresses (e.g., [2001:db8::1] -> 2001:db8::1)
+		realAddr = strings.Trim(realAddr, "[]")
 
 		// If client appears in management status, they're CONNECTED
 		// Convert Unix timestamp to time.Time pointer
@@ -408,7 +410,25 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 				clientName = *client.CertificateCN
 			}
 
+			// Create unique key for missed sync tracking
+			missedSyncKey := agent.ID + ":" + clientName
+
 			if !connectedSet[clientName] {
+				// Client missing from this sync - increment missed sync counter
+				g.openvpnMissedSyncsMutex.Lock()
+				g.openvpnMissedSyncs[missedSyncKey]++
+				missedCount := g.openvpnMissedSyncs[missedSyncKey]
+				g.openvpnMissedSyncsMutex.Unlock()
+
+				// Require 3 consecutive missed syncs before marking as disconnected
+				// With 30s sync interval, this means client must be missing for ~90 seconds
+				const requiredMissedSyncs = 3
+				if missedCount < requiredMissedSyncs {
+					log.Printf("DEBUG: OpenVPN status sync - client %s missing (%d/%d syncs), waiting for confirmation",
+						clientName, missedCount, requiredMissedSyncs)
+					continue
+				}
+
 				// Check grace period based on connected_since - don't disconnect clients that just connected
 				if client.ConnectedSince != nil {
 					timeSinceConnect := now.Sub(*client.ConnectedSince)
@@ -430,7 +450,7 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 					}
 				}
 
-				// Client is no longer connected - update database
+				// Client confirmed disconnected after 3 missed syncs - update database
 				statusUpdate := &ConnectionStatusUpdate{
 					IsConnected:    false,
 					ConnectedSince: nil,
@@ -439,9 +459,22 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 				if err := clientRepo.UpdateConnectionStatus(ctx, client.ID, statusUpdate); err != nil {
 					log.Printf("ERROR: Failed to mark client %s as disconnected: %v", clientName, err)
 				} else {
-					log.Printf("INFO: OpenVPN status sync - marked client %s as disconnected", clientName)
+					log.Printf("INFO: OpenVPN status sync - marked client %s as disconnected (after %d missed syncs)", clientName, missedCount)
 					disconnectedCount++
+
+					// Clear the missed sync counter after successful disconnect
+					g.openvpnMissedSyncsMutex.Lock()
+					delete(g.openvpnMissedSyncs, missedSyncKey)
+					g.openvpnMissedSyncsMutex.Unlock()
 				}
+			} else {
+				// Client is present in sync - reset missed sync counter
+				g.openvpnMissedSyncsMutex.Lock()
+				if _, exists := g.openvpnMissedSyncs[missedSyncKey]; exists {
+					log.Printf("DEBUG: OpenVPN status sync - client %s reconnected, resetting missed sync counter", clientName)
+					delete(g.openvpnMissedSyncs, missedSyncKey)
+				}
+				g.openvpnMissedSyncsMutex.Unlock()
 			}
 		}
 
@@ -487,6 +520,8 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 					if idx := strings.LastIndex(realAddress, ":"); idx > 0 {
 						realAddress = realAddress[:idx]
 					}
+					// Strip brackets from IPv6 addresses (e.g., [2001:db8::1] -> 2001:db8::1)
+					realAddress = strings.Trim(realAddress, "[]")
 					virtualAddress = details.VirtualAddress
 					statusUpdate.RealAddress = realAddress
 					statusUpdate.VirtualAddress = virtualAddress
@@ -503,6 +538,22 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 
 					// Broadcast connection to frontend
 					g.broadcastOpenVPNClientConnected(iface.ID, iface.InterfaceName, clientName, clientName, realAddress, virtualAddress)
+				}
+			}
+		}
+
+		// PART 3: Update last_ref for clients that are already connected and still in the agent's list
+		// This prevents the grace period timeout from marking them as disconnected
+		for _, client := range connectedClients {
+			clientName := client.ClientName
+			if client.CertificateCN != nil && *client.CertificateCN != "" {
+				clientName = *client.CertificateCN
+			}
+
+			if connectedSet[clientName] {
+				// Client is still connected - update last_ref to keep it alive
+				if err := clientRepo.UpdateLastRef(ctx, client.ID); err != nil {
+					log.Printf("ERROR: Failed to update last_ref for client %s: %v", clientName, err)
 				}
 			}
 		}

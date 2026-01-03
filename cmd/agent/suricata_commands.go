@@ -59,7 +59,7 @@ func (w *WebSocketAgent) suricataStart(args map[string]interface{}) *CommandResu
 	}
 
 	// Start Suricata service
-	cmd := execCommand("sudo", "systemctl", "start", "suricata") // #nosec G204
+	cmd := execCommand("systemctl", "start", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
@@ -100,7 +100,7 @@ func (w *WebSocketAgent) suricataStop(args map[string]interface{}) *CommandResul
 	}
 
 	// Stop Suricata service
-	cmd := execCommand("sudo", "systemctl", "stop", "suricata") // #nosec G204
+	cmd := execCommand("systemctl", "stop", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
@@ -141,7 +141,7 @@ func (w *WebSocketAgent) suricataRestart(args map[string]interface{}) *CommandRe
 	}
 
 	// Restart Suricata service
-	cmd := execCommand("sudo", "systemctl", "restart", "suricata") // #nosec G204
+	cmd := execCommand("systemctl", "restart", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
@@ -263,7 +263,7 @@ func (w *WebSocketAgent) suricataGetAlerts(args map[string]interface{}) *Command
 	}
 
 	// Use tail to get last N lines (approximate - each alert is one line)
-	cmd := execCommand("sudo", "tail", "-n", fmt.Sprintf("%d", int(limit)), evePath) // #nosec G204
+	cmd := execCommand("tail", "-n", fmt.Sprintf("%d", int(limit)), evePath) // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -328,7 +328,7 @@ func (w *WebSocketAgent) suricataReloadRules(args map[string]interface{}) *Comma
 	}
 
 	// Send USR2 signal to Suricata to reload rules
-	cmd := execCommand("sudo", "killall", "-USR2", "suricata") // #nosec G204
+	cmd := execCommand("killall", "-USR2", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {

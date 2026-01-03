@@ -90,12 +90,12 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 	mark := fmt.Sprintf("0x%x", tableNum)
 
 	// Remove old mangle rule
-	delMarkCmd := execCommand("sudo", "iptables", "-t", "mangle", "-D", "PREROUTING",
+	delMarkCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
 		"-s", clientWGIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
 	_ = delMarkCmd.Run() // Ignore errors - might not exist
 
 	// Add new mangle rule
-	addMarkCmd := execCommand("sudo", "iptables", "-t", "mangle", "-A", "PREROUTING",
+	addMarkCmd := execCommand("iptables", "-t", "mangle", "-A", "PREROUTING",
 		"-s", clientWGIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
 	if output, err := addMarkCmd.CombinedOutput(); err != nil {
 		logger.Warning("[ROUND-ROBIN] Failed to add mangle mark rule: %v (%s)", err, string(output))

@@ -71,8 +71,8 @@ func (c *WSMetricsCollector) updateWireGuardCache() {
 		return
 	}
 
-	// Single wg show all dump call for all interfaces and peers in root namespace
-	cmd := execCommand("sudo", "wg", "show", "all", "dump")
+	// Single wg show all dump call for all interfaces and peers in root namespace (execCommand adds sudo)
+	cmd := execCommand("wg", "show", "all", "dump")
 	output, err := cmd.Output()
 	if err != nil {
 		output = []byte{}
@@ -98,8 +98,8 @@ func (c *WSMetricsCollector) updateWireGuardCache() {
 // Interface names are tagged with namespace: "AT-VIE-001@ns-AT-VIE-001" for gateway identification
 // Uses parallel execution for performance with many namespaces
 func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
-	// Get list of network namespaces
-	cmd := execCommand("sudo", "ip", "netns", "list")
+	// Get list of network namespaces (execCommand adds sudo)
+	cmd := execCommand("ip", "netns", "list")
 	nsOutput, err := cmd.Output()
 	if err != nil || len(strings.TrimSpace(string(nsOutput))) == 0 {
 		return ""
@@ -132,14 +132,14 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 		return ""
 	}
 
-	// Parallel execution with worker pool (max 20 concurrent)
+	// Parallel execution with worker pool (max 50 concurrent)
 	type nsResult struct {
 		nsName string
 		output string
 	}
 
 	resultChan := make(chan nsResult, len(namespaces))
-	semaphore := make(chan struct{}, 20) // Limit concurrent goroutines
+	semaphore := make(chan struct{}, 50) // Limit concurrent goroutines
 
 	var wg sync.WaitGroup
 	for _, nsName := range namespaces {
@@ -149,8 +149,8 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 			semaphore <- struct{}{}        // Acquire
 			defer func() { <-semaphore }() // Release
 
-			// Run wg show all dump inside namespace
-			nsCmd := execCommand("sudo", "ip", "netns", "exec", ns, "wg", "show", "all", "dump")
+			// Run wg show all dump inside namespace (execCommand already adds sudo)
+			nsCmd := execCommand("ip", "netns", "exec", ns, "wg", "show", "all", "dump")
 			output, err := nsCmd.Output()
 			if err != nil || len(strings.TrimSpace(string(output))) == 0 {
 				return
@@ -400,9 +400,9 @@ func (c *WSMetricsCollector) collectAllLatenciesBatch(interfaces []WireGuardInte
 		close(done)
 	}()
 
-	// Global 2-second timeout for ALL pings combined
+	// Global 1-second timeout for ALL pings combined
 	// With 30 parallel workers and 800ms individual timeouts, this should capture most results
-	timeout := time.After(2 * time.Second)
+	timeout := time.After(1 * time.Second)
 
 	// Collect results until done or timeout
 collectLoop:

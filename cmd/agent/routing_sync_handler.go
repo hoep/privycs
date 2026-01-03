@@ -425,8 +425,8 @@ func (w *WebSocketAgent) addRoute(route AgentRouteExpanded) error {
 		args = append(args, "table", strconv.Itoa(route.RoutingTableID))
 	}
 
-	// Execute ip route add command with sudo - arguments are validated
-	cmd := execCommand("sudo", append([]string{"ip"}, args...)...) // #nosec G204 -- destination, gateway, and interface validated by security.Validate* functions above, metric and tableID are integers
+	// Execute ip route add command with sudo - arguments are validated (execCommand adds sudo)
+	cmd := execCommand("ip", args...) // #nosec G204 -- destination, gateway, and interface validated by security.Validate* functions above, metric and tableID are integers
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ip route add failed: %w, output: %s", err, string(output))
@@ -449,8 +449,8 @@ func (w *WebSocketAgent) removeRoute(route RouteEntry) error {
 		args = append(args, "table", strconv.Itoa(route.RoutingTableID))
 	}
 
-	// Execute ip route del command with sudo - arguments are validated
-	cmd := execCommand("sudo", append([]string{"ip"}, args...)...) // #nosec G204 -- destination validated by security.ValidateIPOrCIDR above, tableID is integer
+	// Execute ip route del command with sudo - arguments are validated (execCommand adds sudo)
+	cmd := execCommand("ip", args...) // #nosec G204 -- destination validated by security.ValidateIPOrCIDR above, tableID is integer
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Ignore "No such process" errors (route already removed)

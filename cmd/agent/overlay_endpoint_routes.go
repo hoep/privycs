@@ -189,7 +189,7 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 func (m *OverlayStartupManager) ensureEndpointRoute(namespace, peerName, vethHostIPNoMask string) {
 	// Check if endpoint route already exists
 	// #nosec G204 -- namespace and peer name are derived from validated data
-	checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
+	checkCmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
 	output, err := checkCmd.Output()
 	if err != nil {
 		return // WireGuard not running or error
@@ -206,7 +206,7 @@ func (m *OverlayStartupManager) ensureEndpointRoute(namespace, peerName, vethHos
 
 				// Check if route already exists
 				// #nosec G204 -- namespace and endpoint IP are derived from validated data
-				routeCheckCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+				routeCheckCmd := execCommand("ip", "netns", "exec", namespace,
 					"ip", "route", "get", endpointIP)
 				routeOutput, _ := routeCheckCmd.Output()
 
@@ -217,7 +217,7 @@ func (m *OverlayStartupManager) ensureEndpointRoute(namespace, peerName, vethHos
 
 				// Route is missing or incorrect - add it
 				// #nosec G204 -- namespace, endpoint IP, and gateway IP are derived from validated data
-				addRouteCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+				addRouteCmd := execCommand("ip", "netns", "exec", namespace,
 					"ip", "route", "add", endpointIP, "via", vethHostIPNoMask)
 				if addErr := addRouteCmd.Run(); addErr != nil {
 					logger.Debug("Endpoint route for %s might already exist: %v", endpointIP, addErr)
@@ -247,7 +247,7 @@ func (m *OverlayStartupManager) ensureDNSRoutes(namespace, vethHostIPNoMask stri
 	for _, dnsNetwork := range dnsNetworks {
 		// Check if route exists
 		// #nosec G204 -- namespace and dnsNetwork are validated data
-		checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+		checkCmd := execCommand("ip", "netns", "exec", namespace,
 			"ip", "route", "show", dnsNetwork)
 		output, _ := checkCmd.Output()
 
@@ -258,11 +258,11 @@ func (m *OverlayStartupManager) ensureDNSRoutes(namespace, vethHostIPNoMask stri
 
 		// Add route for DNS network
 		// #nosec G204 -- namespace, dnsNetwork, and gateway IP are validated data
-		addCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+		addCmd := execCommand("ip", "netns", "exec", namespace,
 			"ip", "route", "add", dnsNetwork, "via", vethHostIPNoMask)
 		if err := addCmd.Run(); err != nil {
 			// Try replace if add fails
-			replaceCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+			replaceCmd := execCommand("ip", "netns", "exec", namespace,
 				"ip", "route", "replace", dnsNetwork, "via", vethHostIPNoMask)
 			if replaceErr := replaceCmd.Run(); replaceErr != nil {
 				logger.Warning("Failed to add DNS route %s in namespace %s: %v", dnsNetwork, namespace, replaceErr)
@@ -279,7 +279,7 @@ func (m *OverlayStartupManager) ensureDNSRoutes(namespace, vethHostIPNoMask stri
 func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
 	// Check if MASQUERADE rule exists
 	// #nosec G204 -- namespace and peerName are derived from validated data
-	checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+	checkCmd := execCommand("ip", "netns", "exec", namespace,
 		"iptables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	if checkCmd.Run() == nil {
 		return // Rule already exists
@@ -287,7 +287,7 @@ func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
 
 	// Add MASQUERADE rule
 	// #nosec G204 -- namespace and peerName are derived from validated data
-	addCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+	addCmd := execCommand("ip", "netns", "exec", namespace,
 		"iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	if err := addCmd.Run(); err != nil {
 		logger.Warning("Failed to add MASQUERADE rule in namespace %s: %v", namespace, err)
@@ -302,7 +302,7 @@ func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
 func (m *OverlayStartupManager) addEndpointRouteAfterWGStart(namespace, peerName, vethGatewayIP string) error {
 	// Get endpoint from wg show
 	// #nosec G204 -- namespace and peer name are derived from validated data
-	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
+	cmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
 	output, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("failed to get endpoints: %w", err)
@@ -319,7 +319,7 @@ func (m *OverlayStartupManager) addEndpointRouteAfterWGStart(namespace, peerName
 
 				// Add route for endpoint via veth gateway
 				// #nosec G204 -- namespace, endpoint IP, and gateway IP are derived from validated data
-				routeCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+				routeCmd := execCommand("ip", "netns", "exec", namespace,
 					"ip", "route", "add", endpointIP, "via", vethGatewayIP)
 				if routeErr := routeCmd.Run(); routeErr != nil {
 					// Route might already exist, check if it's correct

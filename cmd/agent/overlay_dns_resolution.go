@@ -15,7 +15,7 @@ import (
 func resolveAndUpdateEndpoint(configPath string) ([]string, string, error) {
 	// Read config file with sudo (WireGuard configs are owned by root)
 	// #nosec G204 -- config path is derived from validated peer name
-	cmd := execCommand("sudo", "cat", configPath)
+	cmd := execCommand("cat", configPath)
 	configData, err := cmd.Output()
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to read config: %w", err)
@@ -86,14 +86,14 @@ func resolveAndUpdateEndpoint(configPath string) ([]string, string, error) {
 
 		// Use sudo to move temp file to final location
 		// #nosec G204 -- config path is derived from validated peer name
-		cmd := execCommand("sudo", "mv", tmpPath, configPath)
+		cmd := execCommand("mv", tmpPath, configPath)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return nil, "", fmt.Errorf("failed to update config with sudo: %s", string(output))
 		}
 
 		// Ensure proper permissions
 		// #nosec G204 -- config path is derived from validated peer name
-		cmd = execCommand("sudo", "chmod", "600", configPath)
+		cmd = execCommand("chmod", "600", configPath)
 		_ = cmd.Run()
 
 		logger.Info("Updated %s: Endpoint = %s:%s (resolved from %s)", configPath, ipv4s[0], port, hostname)
@@ -115,7 +115,7 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 
 	// Get peer public key from wg show
 	// #nosec G204 -- namespace and peer name are validated
-	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName, "peers")
+	cmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName, "peers")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to get peer public key: %s", string(output))
@@ -133,7 +133,7 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 		// If not first IP, update endpoint with wg set
 		if i > 0 {
 			// #nosec G204 -- validated parameters
-			setCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "set", peerName,
+			setCmd := execCommand("ip", "netns", "exec", namespace, "wg", "set", peerName,
 				"peer", peerPublicKey, "endpoint", fmt.Sprintf("%s:%s", ip, port))
 			if output, err := setCmd.CombinedOutput(); err != nil {
 				logger.Warning("Failed to set endpoint %s:%s: %s", ip, port, string(output))
@@ -147,7 +147,7 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 
 		// Check for handshake and transfer
 		// #nosec G204 -- validated parameters
-		showCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg", "show", peerName)
+		showCmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName)
 		showOutput, err := showCmd.CombinedOutput()
 		if err != nil {
 			logger.Warning("Failed to check WireGuard status: %s", string(showOutput))

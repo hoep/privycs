@@ -26,6 +26,8 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator -->
+            <MassDeleteIndicator />
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -1784,6 +1786,7 @@ import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import { useGeolocation } from '@/composables/useGeolocation'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
 // Toast notifications and dialog
 const toast = useToast()
@@ -2055,10 +2058,29 @@ const getStatusBadge = (isConnected) => {
 }
 
 // Extract IP from address (remove port and CIDR notation)
+// Handles both IPv4 (1.2.3.4:port) and IPv6 (2001:db8::1 or [2001:db8::1]:port)
 const extractIP = (address) => {
   if (!address) return null
-  let ip = address.split(':')[0]  // Remove port
-  ip = ip.split('/')[0]            // Remove CIDR notation (e.g., /32)
+  let ip = address
+
+  // Handle IPv6 with brackets [2001:db8::1]:port
+  if (ip.includes('[')) {
+    const match = ip.match(/\[([^\]]+)\]/)
+    if (match) {
+      ip = match[1]
+    }
+  } else if (ip.includes(':')) {
+    // Check if this is IPv6 (multiple colons) or IPv4:port (single colon)
+    const colonCount = (ip.match(/:/g) || []).length
+    if (colonCount === 1) {
+      // IPv4 with port: 1.2.3.4:1234
+      ip = ip.split(':')[0]
+    }
+    // else: IPv6 without brackets, keep as is
+  }
+
+  // Remove CIDR notation (e.g., /32 or /128)
+  ip = ip.split('/')[0]
   return ip
 }
 

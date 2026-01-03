@@ -318,16 +318,34 @@ func (dmw *DatabaseMetricsWriter) WriteVPNMetrics(agentID string, metrics []Gate
 		return nil
 	}
 
+	log.Printf("[DEBUG] WriteVPNMetrics called for agent %s with %d metrics", agentID, len(metrics))
+
 	for _, metric := range metrics {
-		if metric.Data["metric_type"] != "vpn" && metric.Data["metric_type"] != "agent_metrics" && metric.Data["metric_type"] != "" {
+		metricType := metric.Data["metric_type"]
+		log.Printf("[DEBUG] WriteVPNMetrics: Processing metric_type=%v", metricType)
+
+		if metricType != "vpn" && metricType != "vpn_comprehensive" && metricType != "agent_metrics" && metricType != "" {
+			log.Printf("[DEBUG] WriteVPNMetrics: Skipping metric_type=%v", metricType)
 			continue
 		}
 
-		// Handle new agent_metrics structure with nested VPN data
-		if metric.Data["metric_type"] == "agent_metrics" {
-			_ = dmw.writeAgentMetricsVPNData(agentID, metric)
-		} else {
+		// Handle different VPN metric structures
+		switch metricType {
+		case "agent_metrics":
+			// New nested structure with vpn sub-object
+			log.Printf("[DEBUG] WriteVPNMetrics: Processing agent_metrics, has vpn=%v", metric.Data["vpn"] != nil)
+			if err := dmw.writeAgentMetricsVPNData(agentID, metric); err != nil {
+				log.Printf("[ERROR] WriteVPNMetrics: writeAgentMetricsVPNData failed: %v", err)
+			}
+		case "vpn_comprehensive":
+			// Comprehensive VPN metrics with interfaces array directly in Data
+			log.Printf("[DEBUG] WriteVPNMetrics: Processing vpn_comprehensive")
+			if err := dmw.writeVPNComprehensiveData(agentID, metric); err != nil {
+				log.Printf("[ERROR] WriteVPNMetrics: writeVPNComprehensiveData failed: %v", err)
+			}
+		default:
 			// Legacy flat structure for backward compatibility
+			log.Printf("[DEBUG] WriteVPNMetrics: Processing legacy flat structure")
 			_ = dmw.writeFlatVPNMetric(agentID, metric)
 		}
 	}
@@ -340,14 +358,20 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 	// Extract VPN data from nested structure
 	vpnData, ok := metric.Data["vpn"].(map[string]interface{})
 	if !ok {
+		log.Printf("[DEBUG] writeAgentMetricsVPNData: vpn data not found or wrong type for agent %s", agentID)
 		return nil
 	}
+
+	log.Printf("[DEBUG] writeAgentMetricsVPNData: Found vpn data with keys: %v", getMapKeys(vpnData))
 
 	// Extract interfaces array
 	interfacesRaw, ok := vpnData["interfaces"].([]interface{})
 	if !ok {
+		log.Printf("[DEBUG] writeAgentMetricsVPNData: interfaces not found in vpn data for agent %s", agentID)
 		return nil
 	}
+
+	log.Printf("[DEBUG] writeAgentMetricsVPNData: Found %d interfaces for agent %s", len(interfacesRaw), agentID)
 
 	// Process each interface
 	for _, interfaceRaw := range interfacesRaw {
@@ -500,6 +524,144 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 
 				// Update overlay peer status if this is a namespace interface (wg0@ns-{peer_name})
 				dmw.updateOverlayPeerStatus(interfaceName, peerData, metric.Timestamp)
+			}
+		}
+	}
+
+	return nil
+}
+
+// writeVPNComprehensiveData processes vpn_comprehensive metrics from the agent
+// This format has interfaces directly in Data (not nested under vpn)
+func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metric GatewayMessage) error {
+	// Extract interfaces array directly from Data
+	interfacesRaw, ok := metric.Data["interfaces"].([]interface{})
+	if !ok {
+		return nil
+	}
+
+	// Process each interface
+	for _, interfaceRaw := range interfacesRaw {
+		interfaceData, ok := interfaceRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		interfaceName := getDBStringValue(interfaceData, "name", "")
+		if interfaceName == "" {
+			continue
+		}
+
+		// Count connected peers from the peers array
+		peersRaw, hasPeers := interfaceData["peers"].([]interface{})
+		connectedPeers := 0
+		totalPeers := 0
+		var totalRxBytes, totalTxBytes int64
+
+		if hasPeers {
+			totalPeers = len(peersRaw)
+			for _, peerRaw := range peersRaw {
+				peerData, ok := peerRaw.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				if isActive, ok := peerData["is_active"].(bool); ok && isActive {
+					connectedPeers++
+				}
+				// Accumulate traffic
+				totalRxBytes += getDBInt64Value(peerData, "transfer_rx", 0)
+				totalTxBytes += getDBInt64Value(peerData, "transfer_tx", 0)
+			}
+		}
+
+		// Calculate rates from previous values
+		metricKey := fmt.Sprintf("%s:%s:", agentID, interfaceName)
+		rxRate, txRate, _ := dmw.calculateRates(metricKey, metric.Timestamp, totalRxBytes, totalTxBytes)
+
+		// Get latency from namespace cache if available (for overlay interfaces)
+		latencyMs := getDBFloat64Value(interfaceData, "latency_ms", 0.0)
+		packetLoss := getDBFloat64Value(interfaceData, "packet_loss", 0.0)
+
+		// Write interface-level summary metric
+		_, err := dmw.connectionPool.GetDB().Exec(`
+			INSERT INTO wireguard_metrics_timeseries (
+				time, agent_id, interface_name, peer_public_key,
+				rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
+				latency_ms, last_handshake_seconds_ago, connected_peers, total_peers, packet_loss_percent
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		`,
+			metric.Timestamp, agentID,
+			interfaceName,
+			nil, // peer_public_key - interface level metric
+			totalRxBytes,
+			totalTxBytes,
+			rxRate,
+			txRate,
+			latencyMs,
+			0, // last_handshake - not applicable for interface summary
+			connectedPeers,
+			totalPeers,
+			packetLoss)
+
+		if err != nil {
+			log.Printf("ERROR: Failed to write vpn_comprehensive metric for %s: %v", interfaceName, err)
+			continue
+		}
+
+		// Process individual peers
+		if hasPeers {
+			for _, peerRaw := range peersRaw {
+				peerData, ok := peerRaw.(map[string]interface{})
+				if !ok {
+					continue
+				}
+
+				peerPublicKey := getDBStringValue(peerData, "public_key", "")
+				if peerPublicKey == "" {
+					continue
+				}
+
+				// Get transfer values
+				peerRxBytes := getDBInt64Value(peerData, "transfer_rx", 0)
+				peerTxBytes := getDBInt64Value(peerData, "transfer_tx", 0)
+
+				// Calculate peer rates
+				peerKey := fmt.Sprintf("%s:%s:%s", agentID, interfaceName, peerPublicKey)
+				peerRxRate, peerTxRate, _ := dmw.calculateRates(peerKey, metric.Timestamp, peerRxBytes, peerTxBytes)
+
+				// Parse handshake string to seconds ago
+				handshakeSecondsAgo := 0
+				if handshakeStr := getDBStringValue(peerData, "last_handshake", ""); handshakeStr != "" && handshakeStr != "never" {
+					handshakeSecondsAgo = parseHandshakeSecondsAgo(handshakeStr)
+				}
+
+				// Get peer latency if available
+				peerLatency := getDBFloat64Value(peerData, "latency_ms", 0.0)
+
+				// Write peer metric
+				_, err := dmw.connectionPool.GetDB().Exec(`
+					INSERT INTO wireguard_metrics_timeseries (
+						time, agent_id, interface_name, peer_public_key,
+						rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
+						latency_ms, last_handshake_seconds_ago, connected_peers, total_peers, packet_loss_percent
+					) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+				`,
+					metric.Timestamp, agentID,
+					interfaceName,
+					peerPublicKey,
+					peerRxBytes,
+					peerTxBytes,
+					peerRxRate,
+					peerTxRate,
+					peerLatency,
+					handshakeSecondsAgo,
+					0, // connected_peers not applicable at peer level
+					0, // total_peers not applicable at peer level
+					0.0) // packet_loss not available per-peer
+
+				if err != nil {
+					log.Printf("ERROR: Failed to write vpn_comprehensive peer metric for %s: %v", peerPublicKey[:8], err)
+				}
 			}
 		}
 	}

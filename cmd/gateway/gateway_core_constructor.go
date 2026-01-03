@@ -114,6 +114,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		startupGracePeriod:         StartupGracePeriodDuration,
 		pendingPeerStateChanges:    make(map[string]*PendingPeerStateChange),
 		subnetAllocator:            subnetAllocator,
+		openvpnMissedSyncs:         make(map[string]int), // OpenVPN client flapping prevention
 	}
 
 	// Initialize system agent manager for local/hybrid deployment support

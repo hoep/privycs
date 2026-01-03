@@ -258,10 +258,10 @@ func CleanupOvpnOverlayNamespaceWithIPTables(exitName string, exitID int) error 
 		pid := strings.TrimSpace(string(pidBytes))
 		if pid != "" {
 			// #nosec G204 -- pid is read from trusted PID file
-			_ = execCommand("sudo", "kill", pid).Run()
+			_ = execCommand("kill", pid).Run()
 			time.Sleep(time.Second)
 			// #nosec G204 -- pid is read from trusted PID file
-			_ = execCommand("sudo", "kill", "-9", pid).Run()
+			_ = execCommand("kill", "-9", pid).Run()
 		}
 	}
 
@@ -271,7 +271,7 @@ func CleanupOvpnOverlayNamespaceWithIPTables(exitName string, exitID int) error 
 	// Step 3: Remove NAT rule for this namespace's veth IP
 	if vethNsIP != "" {
 		// #nosec G204 -- vethNsIP is calculated from validated exitID and internal subnet logic
-		cmd := execCommand("sudo", "iptables", "-t", "nat", "-D", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+		cmd := execCommand("iptables", "-t", "nat", "-D", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 		if err := cmd.Run(); err != nil {
 			logger.Debug("iptables NAT rule removal (might not exist): %v", err)
 		} else {
@@ -281,7 +281,7 @@ func CleanupOvpnOverlayNamespaceWithIPTables(exitName string, exitID int) error 
 
 	// Step 4: Delete namespace
 	// #nosec G204 -- namespace is validated internal identifier with fixed prefix
-	cmd := execCommand("sudo", "ip", "netns", "delete", namespace)
+	cmd := execCommand("ip", "netns", "delete", namespace)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to delete namespace %s: %v", namespace, err)
 	}
@@ -289,19 +289,19 @@ func CleanupOvpnOverlayNamespaceWithIPTables(exitName string, exitID int) error 
 	// Step 5: Delete host-side veth
 	veth0, _ := GetOvpnVethNames(exitID)
 	// #nosec G204 -- veth0 is constructed from validated integer exitID with fixed format
-	cmd = execCommand("sudo", "ip", "link", "delete", veth0)
+	cmd = execCommand("ip", "link", "delete", veth0)
 	_ = cmd.Run()
 
 	// Step 6: Remove routes
 	_, _, vethHostIPNoMask, subnetCIDR := CalculateOvpnVethSubnet(exitID)
 	if subnetCIDR != "" {
 		// #nosec G204 -- subnetCIDR is calculated from validated exitID and internal subnet logic
-		cmd = execCommand("sudo", "ip", "route", "del", subnetCIDR)
+		cmd = execCommand("ip", "route", "del", subnetCIDR)
 		_ = cmd.Run()
 	}
 	if vethHostIPNoMask != "" {
 		// #nosec G204 -- vethHostIPNoMask is calculated from validated exitID and internal subnet logic
-		cmd = execCommand("sudo", "ip", "route", "del", vethHostIPNoMask+"/32")
+		cmd = execCommand("ip", "route", "del", vethHostIPNoMask+"/32")
 		_ = cmd.Run()
 	}
 
@@ -330,14 +330,14 @@ func VerifyOvpnOverlayConnection(exitName string) (bool, error) {
 	}
 
 	// Check if tun interface exists
-	tunCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "show", "tun0") // #nosec G204
+	tunCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", "tun0") // #nosec G204
 	if tunCmd.Run() != nil {
 		return false, fmt.Errorf("tun0 interface not found")
 	}
 
 	// Try to ping a known good IP through the tunnel
 	// This verifies actual connectivity
-	pingCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8") // #nosec G204
+	pingCmd := execCommand("ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8") // #nosec G204
 	if pingCmd.Run() != nil {
 		return false, fmt.Errorf("ping test failed - tunnel might be down")
 	}

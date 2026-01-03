@@ -148,7 +148,7 @@ func (w *CrowdSecParserWriter) writeParserFile(content string) error {
 
 	// Use sudo to move file to CrowdSec parser directory
 	// #nosec G204 -- tempPath and w.parserPath are validated internal paths
-	cmd := execCommand("sudo", "mv", tempPath, w.parserPath)
+	cmd := execCommand("mv", tempPath, w.parserPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("sudo mv failed: %w - output: %s", err, string(output))
@@ -156,7 +156,7 @@ func (w *CrowdSecParserWriter) writeParserFile(content string) error {
 
 	// Set correct permissions via sudo
 	// #nosec G204 -- w.parserPath is validated internal path
-	cmd = execCommand("sudo", "chmod", "644", w.parserPath)
+	cmd = execCommand("chmod", "644", w.parserPath)
 	if err := cmd.Run(); err != nil {
 		logger.Info("Warning: failed to chmod parser file: %v", err)
 	}

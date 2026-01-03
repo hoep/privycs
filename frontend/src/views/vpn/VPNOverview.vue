@@ -19,9 +19,13 @@
               </div>
             </div>
           </div>
-          <div class="flex items-center space-x-2 text-sm text-text-secondary">
-            <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-            <span>Live</span>
+          <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator -->
+            <MassDeleteIndicator />
+            <div class="flex items-center space-x-2 text-sm text-text-secondary">
+              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
+              <span>Live</span>
+            </div>
           </div>
         </div>
       </div>
@@ -280,6 +284,7 @@ import { getInterfaces } from '@/services/interfacesApi'
 import { getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'
 import { VPNProtocolBadge } from '@/components/vpn'
 import { apiRequest } from '@/config/api'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
 // WireGuard stats
 const wireguardStats = ref({

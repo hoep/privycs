@@ -98,7 +98,7 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 	logger.Info("Creating OpenVPN interface with role=%s mode=%s", interfaceRole, interfaceMode)
 
 	// Create server config directory if needed (with sudo)
-	cmd := execCommand("sudo", "mkdir", "-p", openVPNServerConfigDir)
+	cmd := execCommand("mkdir", "-p", openVPNServerConfigDir)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -108,7 +108,7 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 
 	// Create CCD directory for client-specific configs (with sudo)
 	ccdDir := filepath.Join(openVPNServerConfigDir, interfaceName, "ccd")
-	cmd = execCommand("sudo", "mkdir", "-p", ccdDir)
+	cmd = execCommand("mkdir", "-p", ccdDir)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -164,7 +164,7 @@ func (w *WebSocketAgent) createOpenVPNInterfaceCommand(args map[string]interface
 	}
 
 	// Set secure permissions (root only) with sudo
-	cmd = execCommand("sudo", "chmod", "0600", configPath)
+	cmd = execCommand("chmod", "0600", configPath)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to set config permissions: %v", err)
 	}
@@ -321,21 +321,21 @@ func (w *WebSocketAgent) deleteOpenVPNInterfaceCommand(args map[string]interface
 
 	// Disable systemd service
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
-	cmd := execCommand("sudo", "systemctl", "disable", serviceName)
+	cmd := execCommand("systemctl", "disable", serviceName)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to disable service: %v", err)
 	}
 
 	// Remove config file (with sudo)
 	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
-	cmd = execCommand("sudo", "rm", "-f", configPath)
+	cmd = execCommand("rm", "-f", configPath)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to remove config: %v", err)
 	}
 
 	// Remove CCD directory (with sudo)
 	ccdDir := filepath.Join(openVPNServerConfigDir, interfaceName)
-	cmd = execCommand("sudo", "rm", "-rf", ccdDir)
+	cmd = execCommand("rm", "-rf", ccdDir)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to remove ccd directory: %v", err)
 	}
@@ -452,7 +452,7 @@ func (w *WebSocketAgent) restartOpenVPNInterfaceCommand(args map[string]interfac
 	logger.Info("Restarting OpenVPN interface: %s", interfaceName)
 
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
-	cmd := execCommand("sudo", "systemctl", "restart", serviceName)
+	cmd := execCommand("systemctl", "restart", serviceName)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -502,12 +502,12 @@ func (w *WebSocketAgent) reloadOpenVPNInterfaceCommand(args map[string]interface
 	logger.Info("Reloading OpenVPN interface: %s", interfaceName)
 
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
-	cmd := execCommand("sudo", "systemctl", "reload", serviceName)
+	cmd := execCommand("systemctl", "reload", serviceName)
 	if err := cmd.Run(); err != nil {
 		// If reload not supported, try kill -SIGHUP
 		pid := getOpenVPNServicePID(interfaceName)
 		if pid > 0 {
-			killCmd := execCommand("sudo", "kill", "-SIGHUP", strconv.Itoa(pid))
+			killCmd := execCommand("kill", "-SIGHUP", strconv.Itoa(pid))
 			if err := killCmd.Run(); err != nil {
 				return &CommandResult{
 					Success: false,
@@ -607,11 +607,11 @@ func (w *WebSocketAgent) setOpenVPNAutostartCommand(args map[string]interface{})
 	var cmd *exec.Cmd
 	if autostart {
 		// Enable autostart
-		cmd = execCommand("sudo", "systemctl", "enable", serviceName)
+		cmd = execCommand("systemctl", "enable", serviceName)
 		logger.Info("[AUTOSTART] Executing: sudo systemctl enable %s", serviceName)
 	} else {
 		// Disable autostart
-		cmd = execCommand("sudo", "systemctl", "disable", serviceName)
+		cmd = execCommand("systemctl", "disable", serviceName)
 		logger.Info("[AUTOSTART] Executing: sudo systemctl disable %s", serviceName)
 	}
 
@@ -677,7 +677,7 @@ func isValidInterfaceName(name string) bool {
 // isOpenVPNServiceRunning checks if OpenVPN service is active
 func isOpenVPNServiceRunning(interfaceName string) bool {
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
-	cmd := execCommand("sudo", "systemctl", "is-active", serviceName)
+	cmd := execCommand("systemctl", "is-active", serviceName)
 	output, _ := cmd.Output()
 	return strings.TrimSpace(string(output)) == "active"
 }
@@ -685,7 +685,7 @@ func isOpenVPNServiceRunning(interfaceName string) bool {
 // isOpenVPNServiceEnabled checks if OpenVPN service is enabled (autostart)
 func isOpenVPNServiceEnabled(interfaceName string) bool {
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
-	cmd := execCommand("sudo", "systemctl", "is-enabled", serviceName)
+	cmd := execCommand("systemctl", "is-enabled", serviceName)
 	output, _ := cmd.Output()
 	return strings.TrimSpace(string(output)) == "enabled"
 }
@@ -693,7 +693,7 @@ func isOpenVPNServiceEnabled(interfaceName string) bool {
 // startOpenVPNService starts OpenVPN service
 func startOpenVPNService(interfaceName string) error {
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
-	cmd := execCommand("sudo", "systemctl", "start", serviceName)
+	cmd := execCommand("systemctl", "start", serviceName)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("systemctl start failed: %v", err)
 	}
@@ -712,7 +712,7 @@ func startOpenVPNService(interfaceName string) error {
 // stopOpenVPNService stops OpenVPN service
 func stopOpenVPNService(interfaceName string) error {
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
-	cmd := execCommand("sudo", "systemctl", "stop", serviceName)
+	cmd := execCommand("systemctl", "stop", serviceName)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("systemctl stop failed: %v", err)
 	}
@@ -726,7 +726,7 @@ func stopOpenVPNService(interfaceName string) error {
 // getOpenVPNServicePID gets the PID of OpenVPN service
 func getOpenVPNServicePID(interfaceName string) int {
 	serviceName := fmt.Sprintf("openvpn-server@%s", interfaceName)
-	cmd := execCommand("sudo", "systemctl", "show", "--property=MainPID", serviceName)
+	cmd := execCommand("systemctl", "show", "--property=MainPID", serviceName)
 	output, err := cmd.Output()
 	if err != nil {
 		return 0
@@ -852,7 +852,7 @@ func generateNATScripts(interfaceName string, serverNetwork string) error {
 	logger.Info("Generating NAT scripts for interface %s with network %s", interfaceName, networkCIDR)
 
 	// Create scripts directory with sudo
-	cmd := execCommand("sudo", "mkdir", "-p", scriptsDir)
+	cmd := execCommand("mkdir", "-p", scriptsDir)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to create scripts directory: %v", err)
 	}
@@ -918,18 +918,18 @@ exit 0
 	}
 
 	// Make scripts executable
-	cmd = execCommand("sudo", "chmod", "0755", natUpPath)
+	cmd = execCommand("chmod", "0755", natUpPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to set nat-up permissions: %v", err)
 	}
 
-	cmd = execCommand("sudo", "chmod", "0755", natDownPath)
+	cmd = execCommand("chmod", "0755", natDownPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to set nat-down permissions: %v", err)
 	}
 
 	// Set ownership to root:root
-	cmd = execCommand("sudo", "chown", "root:root", natUpPath, natDownPath)
+	cmd = execCommand("chown", "root:root", natUpPath, natDownPath)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to set script ownership: %v", err)
 	}

@@ -45,13 +45,19 @@ func (a *Agent) InitializeStructuredLogging() error {
 	}
 
 	// Parse the configured log level
-	logLevel := logger.ParseLogLevel(remoteLogLevel)
+	// CRITICAL: Use INFO for global level so console shows INFO logs
+	// The remote_log_level only affects what goes to WebSocket/database
+	// Using WARNING as global level would filter out all INFO logs from console!
+	globalLevel := logger.INFO // Console always shows INFO and above
+	if cfg != nil && cfg.Logging.EnableDebug {
+		globalLevel = logger.DEBUG
+	}
 
 	// Configure structured logger
 	config := logger.LoggerConfig{
 		Component:    "agent",
 		AgentID:      a.serverID,
-		Level:        logLevel,
+		Level:        globalLevel, // Use INFO for console, not remote_log_level
 		Outputs:      outputs,
 		EnableLocal:  true,
 		EnableRemote: enableRemoteLogging,

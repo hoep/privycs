@@ -163,30 +163,30 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	// Step 2: Create namespace if not exists
 	if !IsOvpnOverlayNamespaceRunning(exitName) {
 		// #nosec G204 -- namespace name is derived from validated exit name with fixed prefix
-		cmd := execCommand("sudo", "ip", "netns", "add", namespace)
+		cmd := execCommand("ip", "netns", "add", namespace)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			if !strings.Contains(string(output), "exists") {
 				return fmt.Errorf("failed to create namespace: %s", string(output))
 			}
 		}
 		// Enable loopback
-		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up").Run() // #nosec G204
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up").Run() // #nosec G204
 	}
 
 	// Step 3: Create veth pair if not exists
 	// #nosec G204 -- veth interface name is calculated from validated exit ID
-	cmd := execCommand("sudo", "ip", "link", "show", veth0)
+	cmd := execCommand("ip", "link", "show", veth0)
 	if cmd.Run() != nil {
 		// veth doesn't exist, create it
 		// #nosec G204 -- veth interface names are calculated from validated exit ID
-		cmd = execCommand("sudo", "ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1)
+		cmd = execCommand("ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to create veth pair: %s", string(output))
 		}
 
 		// Move namespace end to namespace
 		// #nosec G204 -- veth interface name and namespace are derived from validated exit data
-		cmd = execCommand("sudo", "ip", "link", "set", veth1, "netns", namespace)
+		cmd = execCommand("ip", "link", "set", veth1, "netns", namespace)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to move veth to namespace: %s", string(output))
 		}
@@ -194,39 +194,39 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 
 	// Step 4: Configure host side veth
 	// #nosec G204 -- IP address and interface name are calculated from validated exit ID
-	_ = execCommand("sudo", "ip", "addr", "add", vethHostIP, "dev", veth0).Run()
+	_ = execCommand("ip", "addr", "add", vethHostIP, "dev", veth0).Run()
 	// #nosec G204 -- veth interface name is calculated from validated exit ID
-	cmd = execCommand("sudo", "ip", "link", "set", veth0, "up")
+	cmd = execCommand("ip", "link", "set", veth0, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up host veth: %s", string(output))
 	}
 
 	// Step 5: Configure namespace side veth
 	// #nosec G204 -- namespace, IP address, and interface name are derived from validated exit data
-	_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", vethNsIP, "dev", veth1).Run()
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", vethNsIP, "dev", veth1).Run()
 	// #nosec G204 -- namespace and interface name are derived from validated exit data
-	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up")
+	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up namespace veth: %s", string(output))
 	}
 
 	// Step 6: Add default route in namespace via veth
 	// #nosec G204 -- namespace and IP address are derived from validated exit data
-	_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask).Run()
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask).Run()
 
 	// Step 7: Configure DNS in namespace
 	netnsDir := GetOvpnOverlayNamespaceDir(exitName)
 	resolvConfPath := filepath.Join(netnsDir, "resolv.conf")
 
 	// Create directory on HOST
-	mkdirCmd := execCommand("sudo", "mkdir", "-p", netnsDir)
+	mkdirCmd := execCommand("mkdir", "-p", netnsDir)
 	if output, err := mkdirCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to create /etc/netns/%s: %v (output: %s)", namespace, err, string(output))
 	}
 
 	// Write resolv.conf pointing to veth gateway
 	resolvConfContent := fmt.Sprintf("nameserver %s\n", vethHostIPNoMask)
-	writeCmd := execCommand("sudo", "tee", resolvConfPath)
+	writeCmd := execCommand("tee", resolvConfPath)
 	writeCmd.Stdin = strings.NewReader(resolvConfContent)
 	if output, err := writeCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to write %s: %v (output: %s)", resolvConfPath, err, string(output))
@@ -235,24 +235,24 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	}
 
 	// Step 8: Enable IP forwarding
-	_ = execCommand("sudo", "sysctl", "-w", "net.ipv4.ip_forward=1").Run()
+	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run()
 
 	// Step 9: Add NAT rule for namespace traffic
 	// #nosec G204 -- IP address is calculated from validated exit ID
-	cmd = execCommand("sudo", "iptables", "-t", "nat", "-C", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+	cmd = execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 	if cmd.Run() != nil {
 		// Rule doesn't exist, add it
 		// #nosec G204 -- IP address is calculated from validated exit ID
-		cmd = execCommand("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+		cmd = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 		_ = cmd.Run()
 	}
 
 	// Step 10: Add DNS redirect rules for CoreDNS integration
 	// #nosec G204 -- veth interface name is calculated from validated exit ID
-	cmd = execCommand("sudo", "iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	cmd = execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 	if cmd.Run() != nil {
 		// #nosec G204 -- veth interface name is calculated from validated exit ID
-		cmd = execCommand("sudo", "iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to add DNS redirect rule for %s: %s", veth0, string(output))
 		} else {
@@ -261,10 +261,10 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	}
 	// Also redirect TCP DNS queries
 	// #nosec G204 -- veth interface name is calculated from validated exit ID
-	cmd = execCommand("sudo", "iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	cmd = execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 	if cmd.Run() != nil {
 		// #nosec G204 -- veth interface name is calculated from validated exit ID
-		cmd = execCommand("sudo", "iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 		_ = cmd.Run()
 	}
 
@@ -282,7 +282,7 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	}
 
 	// #nosec G204 -- all arguments are constructed from validated exit data
-	cmd = execCommand("sudo", openvpnArgs...)
+	cmd = execCommand(openvpnArgs[0], openvpnArgs[1:]...)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to start OpenVPN: %s", string(output))
 	}
@@ -299,7 +299,7 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 
 	// Step 12: Add NAT MASQUERADE for OpenVPN traffic inside namespace
 	// #nosec G204 -- namespace is derived from validated exit name
-	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
+	cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
 	_ = cmd.Run()
 
 	logger.Info("Successfully started OpenVPN overlay exit %s in namespace %s", exitName, namespace)
@@ -402,7 +402,7 @@ func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName s
 
 	// Set ownership to root:root
 	// #nosec G204 -- config path is derived from validated exit name
-	chownCmd := execCommand("sudo", "chown", "root:root", configPath)
+	chownCmd := execCommand("chown", "root:root", configPath)
 	if output, err := chownCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to set config ownership to root: %s", string(output))
 	}
@@ -414,7 +414,7 @@ func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName s
 			return fmt.Errorf("failed to write auth file: %w", err)
 		}
 		// #nosec G204 -- auth path is derived from validated exit name
-		chownAuthCmd := execCommand("sudo", "chown", "root:root", authPath)
+		chownAuthCmd := execCommand("chown", "root:root", authPath)
 		_ = chownAuthCmd.Run()
 	}
 

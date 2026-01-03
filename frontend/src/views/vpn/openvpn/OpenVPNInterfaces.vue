@@ -20,6 +20,8 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator -->
+            <MassDeleteIndicator />
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -1232,6 +1234,7 @@ import { apiRequest } from '@/config/api'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()

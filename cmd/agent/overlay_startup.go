@@ -167,7 +167,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	// Step 2: Create namespace if not exists
 	if !IsNamespaceRunning(peerName) {
 		// #nosec G204 -- namespace name is derived from validated peer name with fixed prefix
-		cmd := execCommand("sudo", "ip", "netns", "add", namespace)
+		cmd := execCommand("ip", "netns", "add", namespace)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			if !strings.Contains(string(output), "exists") {
 				return fmt.Errorf("failed to create namespace: %s", string(output))
@@ -177,18 +177,18 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 
 	// Step 3: Create veth pair if not exists
 	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd := execCommand("sudo", "ip", "link", "show", vethHost)
+	cmd := execCommand("ip", "link", "show", vethHost)
 	if cmd.Run() != nil {
 		// veth doesn't exist, create it
 		// #nosec G204 -- veth interface names are calculated from validated peer ID
-		cmd = execCommand("sudo", "ip", "link", "add", vethHost, "type", "veth", "peer", "name", vethNs)
+		cmd = execCommand("ip", "link", "add", vethHost, "type", "veth", "peer", "name", vethNs)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to create veth pair: %s", string(output))
 		}
 
 		// Move namespace end to namespace
 		// #nosec G204 -- veth interface name and namespace are derived from validated peer data
-		cmd = execCommand("sudo", "ip", "link", "set", vethNs, "netns", namespace)
+		cmd = execCommand("ip", "link", "set", vethNs, "netns", namespace)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to move veth to namespace: %s", string(output))
 		}
@@ -196,33 +196,33 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 
 	// Step 4: Configure host side veth
 	// #nosec G204 -- IP address and interface name are calculated from validated peer ID
-	cmd = execCommand("sudo", "ip", "addr", "add", vethHostIP, "dev", vethHost)
+	cmd = execCommand("ip", "addr", "add", vethHostIP, "dev", vethHost)
 	_ = cmd.Run() // Ignore error if already configured
 
 	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd = execCommand("sudo", "ip", "link", "set", vethHost, "up")
+	cmd = execCommand("ip", "link", "set", vethHost, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up host veth: %s", string(output))
 	}
 
 	// Step 5: Configure namespace side veth
 	// #nosec G204 -- namespace name is derived from validated peer name with fixed prefix
-	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
+	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
 	_ = cmd.Run()
 
 	// #nosec G204 -- namespace, IP address, and interface name are derived from validated peer data
-	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", vethNsIP, "dev", vethNs)
+	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", vethNsIP, "dev", vethNs)
 	_ = cmd.Run() // Ignore error if already configured
 
 	// #nosec G204 -- namespace and interface name are derived from validated peer data
-	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", vethNs, "up")
+	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", vethNs, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up namespace veth: %s", string(output))
 	}
 
 	// Step 6: Add default route in namespace via veth
 	// #nosec G204 -- namespace and IP address are derived from validated peer data
-	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask)
+	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask)
 	_ = cmd.Run() // Ignore error if already exists
 
 	// Step 6.5: Configure DNS in namespace (point to veth gateway where unbound listens)
@@ -232,14 +232,14 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	resolvConfPath := filepath.Join(netnsDir, "resolv.conf")
 
 	// Create directory on HOST (not in namespace) - requires sudo
-	mkdirCmd := execCommand("sudo", "mkdir", "-p", netnsDir)
+	mkdirCmd := execCommand("mkdir", "-p", netnsDir)
 	if output, err := mkdirCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to create /etc/netns/%s: %v (output: %s)", namespace, err, string(output))
 	}
 
 	// Write resolv.conf on HOST pointing to veth gateway IP - requires sudo
 	resolvConfContent := fmt.Sprintf("nameserver %s\n", vethHostIPNoMask)
-	writeCmd := execCommand("sudo", "tee", resolvConfPath)
+	writeCmd := execCommand("tee", resolvConfPath)
 	writeCmd.Stdin = strings.NewReader(resolvConfContent)
 	if output, err := writeCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to write %s: %v (output: %s)", resolvConfPath, err, string(output))
@@ -248,16 +248,16 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	}
 
 	// Step 7: Enable IP forwarding
-	cmd = execCommand("sudo", "sysctl", "-w", "net.ipv4.ip_forward=1")
+	cmd = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1")
 	_ = cmd.Run()
 
 	// Step 8: Add NAT rule for namespace traffic
 	// #nosec G204 -- IP address is calculated from validated peer ID
-	cmd = execCommand("sudo", "iptables", "-t", "nat", "-C", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+	cmd = execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 	if cmd.Run() != nil {
 		// Rule doesn't exist, add it
 		// #nosec G204 -- IP address is calculated from validated peer ID
-		cmd = execCommand("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+		cmd = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 		_ = cmd.Run()
 	}
 
@@ -265,11 +265,11 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	// Redirect DNS queries (port 53) from namespaces via veth to CoreDNS (port 5353)
 	// This allows namespaces to use site-specific DNS servers configured in CoreDNS
 	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd = execCommand("sudo", "iptables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	cmd = execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 	if cmd.Run() != nil {
 		// Rule doesn't exist, add it
 		// #nosec G204 -- veth interface name is calculated from validated peer ID
-		cmd = execCommand("sudo", "iptables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to add DNS redirect rule for %s: %s", vethHost, string(output))
 		} else {
@@ -278,10 +278,10 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	}
 	// Also redirect TCP DNS queries
 	// #nosec G204 -- veth interface name is calculated from validated peer ID
-	cmd = execCommand("sudo", "iptables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	cmd = execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 	if cmd.Run() != nil {
 		// #nosec G204 -- veth interface name is calculated from validated peer ID
-		cmd = execCommand("sudo", "iptables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 		_ = cmd.Run()
 	}
 
@@ -295,7 +295,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 
 	// Step 9: Start WireGuard in namespace (skip if already running)
 	// #nosec G204 -- namespace and peer name are derived from validated data
-	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
+	cmd = execCommand("ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Check if error is because interface already exists (after reboot/restart)
 		if !strings.Contains(string(output), "already exists") {
@@ -308,7 +308,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	// This enables internet connectivity for traffic routed through this overlay exit point
 	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
 	// #nosec G204 -- namespace and interface name are derived from validated peer name
-	cmd = execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	_ = cmd.Run() // Ignore error if rule already exists
 
 	// Step 9.6: Verify handshake and implement failover if multiple IPs available
@@ -423,7 +423,7 @@ func (m *OverlayStartupManager) ActivateNamespace(ctx context.Context, peerName 
 	// Set ownership to root:root (UID=0, GID=0)
 	// WireGuard configs must be owned by root for security
 	// #nosec G204 -- config path is derived from validated peer name
-	chownCmd := execCommand("sudo", "chown", "root:root", configPath)
+	chownCmd := execCommand("chown", "root:root", configPath)
 	if output, err := chownCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to set config ownership to root: %s", string(output))
 	}

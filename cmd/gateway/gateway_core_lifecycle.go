@@ -38,11 +38,16 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 		case "health_status":
 			healthMetrics = append(healthMetrics, m)
 		case "agent_metrics":
-			// New consolidated metrics structure - send to all writers
-			// Each writer will extract its relevant data from the nested structure
-			systemMetrics = append(systemMetrics, m)
-			networkMetrics = append(networkMetrics, m)
-			vpnMetrics = append(vpnMetrics, m)
+			// Consolidated metrics - only send to writers that have relevant data
+			if m.Data["system"] != nil {
+				systemMetrics = append(systemMetrics, m)
+			}
+			if m.Data["network"] != nil {
+				networkMetrics = append(networkMetrics, m)
+			}
+			if m.Data["vpn"] != nil {
+				vpnMetrics = append(vpnMetrics, m)
+			}
 		case "vpn", "":
 			// Legacy VPN metrics or empty type
 			vpnMetrics = append(vpnMetrics, m)

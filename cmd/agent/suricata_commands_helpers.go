@@ -187,7 +187,7 @@ func getSuricataMetrics() map[string]interface{} {
 	}
 
 	// Get stats from suricatasc (Suricata socket command)
-	cmd := execCommand("sudo", "suricatasc", "-c", "dump-counters") // #nosec G204
+	cmd := execCommand("suricatasc", "-c", "dump-counters") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Warning("Failed to get Suricata metrics: %v", err)

@@ -107,13 +107,13 @@ func GeneratePKI(interfaceName string) (*PKIPaths, error) {
 
 // createPKIDirectory creates PKI directory with secure permissions
 func createPKIDirectory(dir string) error {
-	cmd := execCommand("sudo", "mkdir", "-p", dir)
+	cmd := execCommand("mkdir", "-p", dir)
 	if err := cmd.Run(); err != nil {
 		return err
 	}
 
 	// Set secure permissions (root only)
-	cmd = execCommand("sudo", "chmod", "0700", dir)
+	cmd = execCommand("chmod", "0700", dir)
 	return cmd.Run()
 }
 
@@ -241,13 +241,13 @@ func generateDHParams(paths PKIPaths) error {
 	}
 
 	// Move to final location with sudo
-	cmd = execCommand("sudo", "mv", tmpFile, paths.DHParamsPath)
+	cmd = execCommand("mv", tmpFile, paths.DHParamsPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to move DH params: %v", err)
 	}
 
 	// Set permissions
-	cmd = execCommand("sudo", "chmod", "0644", paths.DHParamsPath)
+	cmd = execCommand("chmod", "0644", paths.DHParamsPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to set DH params permissions: %v", err)
 	}
@@ -268,13 +268,13 @@ func generateTLSAuthKey(paths PKIPaths) error {
 	}
 
 	// Move to final location with sudo
-	cmd = execCommand("sudo", "mv", tmpFile, paths.TLSAuthKeyPath)
+	cmd = execCommand("mv", tmpFile, paths.TLSAuthKeyPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to move TLS-Auth key: %v", err)
 	}
 
 	// Set permissions
-	cmd = execCommand("sudo", "chmod", "0600", paths.TLSAuthKeyPath)
+	cmd = execCommand("chmod", "0600", paths.TLSAuthKeyPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to set TLS-Auth key permissions: %v", err)
 	}
@@ -368,18 +368,18 @@ func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
 	}
 
 	// Move with sudo
-	cmd := execCommand("sudo", "mv", tmpFile, path)
+	cmd := execCommand("mv", tmpFile, path)
 	if err := cmd.Run(); err != nil {
 		return err
 	}
 
 	// Set permissions
-	cmd = execCommand("sudo", "chmod", fmt.Sprintf("%o", perm), path)
+	cmd = execCommand("chmod", fmt.Sprintf("%o", perm), path)
 	return cmd.Run()
 }
 
 // readFileWithSudo reads file using sudo cat
 func readFileWithSudo(path string) ([]byte, error) {
-	cmd := execCommand("sudo", "cat", path)
+	cmd := execCommand("cat", path)
 	return cmd.Output()
 }

@@ -262,7 +262,7 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 		}
 
 		// Apply parameter immediately - use sudo since agent runs as non-root user
-		cmd := execCommand("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+		cmd := execCommand(cmdArgs[0], cmdArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			errMsg := fmt.Sprintf("%s: %v (output: %s)", key, err, string(output))
@@ -333,7 +333,7 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	if err := security.ValidateArguments(cpArgs); err != nil {
 		return fmt.Errorf("argument validation failed for cp: %w", err)
 	}
-	cmd := execCommand("sudo", cpArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand(cpArgs[0], cpArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to copy sysctl config file: %v (output: %s)", err, string(output))
 	}
@@ -343,7 +343,7 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	if err := security.ValidateArguments(chmodArgs); err != nil {
 		logger.Warning("Argument validation failed for chmod: %v", err)
 	} else {
-		cmd = execCommand("sudo", chmodArgs...)
+		cmd = execCommand(chmodArgs[0], chmodArgs[1:]...)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to set permissions on sysctl config: %v (output: %s)", err, string(output))
 		}
@@ -356,7 +356,7 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	if err := security.ValidateArguments(sysctlArgs); err != nil {
 		logger.Warning("Argument validation failed for sysctl reload: %v", err)
 	} else {
-		cmd = execCommand("sudo", sysctlArgs...)
+		cmd = execCommand(sysctlArgs[0], sysctlArgs[1:]...)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to reload sysctl config: %v (output: %s)", err, string(output))
 			// Don't fail here - parameters are already applied

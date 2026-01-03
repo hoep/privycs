@@ -273,22 +273,22 @@ func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP 
 	vethSubnet := w.calculateVethSubnet(gatewayIP)
 
 	// Flush existing routes in the table
-	flushCmd := execCommand("sudo", "ip", "route", "flush", "table", table) // #nosec G204
+	flushCmd := execCommand("ip", "route", "flush", "table", table) // #nosec G204
 	_ = flushCmd.Run()
 
 	// Add route to veth subnet
-	subnetCmd := execCommand("sudo", "ip", "route", "add", vethSubnet,
+	subnetCmd := execCommand("ip", "route", "add", vethSubnet,
 		"dev", vethDev, "table", table) // #nosec G204
 	if output, err := subnetCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to add veth subnet route: %v (%s)", err, string(output))
 	}
 
 	// Add default route via veth gateway
-	routeCmd := execCommand("sudo", "ip", "route", "add", "default",
+	routeCmd := execCommand("ip", "route", "add", "default",
 		"via", gatewayIP, "dev", vethDev, "table", table) // #nosec G204
 	if output, err := routeCmd.CombinedOutput(); err != nil {
 		// Try replace if add fails
-		replaceCmd := execCommand("sudo", "ip", "route", "replace", "default",
+		replaceCmd := execCommand("ip", "route", "replace", "default",
 			"via", gatewayIP, "dev", vethDev, "table", table) // #nosec G204
 		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
 			return fmt.Errorf("add route failed: %v (%s), replace also failed: %v (%s)",
@@ -312,7 +312,7 @@ func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtoco
 		// OpenVPN: namespace is ovpn-{exit_name}, interface is typically tun0 or tap0
 		tunnelInterface = "tun0"
 		// Try to detect actual interface in namespace
-		detectCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+		detectCmd := execCommand("ip", "netns", "exec", namespace,
 			"ip", "link", "show", "type", "tun") // #nosec G204
 		if output, err := detectCmd.Output(); err == nil {
 			// Parse output to find tun/tap interface
@@ -333,7 +333,7 @@ func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtoco
 	}
 
 	// Check if MASQUERADE rule exists
-	checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+	checkCmd := execCommand("ip", "netns", "exec", namespace,
 		"iptables", "-t", "nat", "-C", "POSTROUTING",
 		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if checkCmd.Run() == nil {
@@ -342,7 +342,7 @@ func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtoco
 	}
 
 	// Add MASQUERADE rule
-	addCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+	addCmd := execCommand("ip", "netns", "exec", namespace,
 		"iptables", "-t", "nat", "-A", "POSTROUTING",
 		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
@@ -357,19 +357,19 @@ func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtoco
 // OpenVPN clients connect to the server interface, and their traffic needs routing
 func (w *WebSocketAgent) ensureOpenVPNClientRouting(clientIP, clientNetwork string) error {
 	// Enable IP forwarding (should already be enabled)
-	sysctlCmd := execCommand("sudo", "sysctl", "-w", "net.ipv4.ip_forward=1") // #nosec G204
+	sysctlCmd := execCommand("sysctl", "-w", "net.ipv4.ip_forward=1") // #nosec G204
 	_ = sysctlCmd.Run()
 
 	// For OpenVPN clients, we might need additional iptables FORWARD rules
 	// Check if FORWARD rule exists
-	checkCmd := execCommand("sudo", "iptables", "-C", "FORWARD",
+	checkCmd := execCommand("iptables", "-C", "FORWARD",
 		"-s", clientIP, "-j", "ACCEPT") // #nosec G204
 	if checkCmd.Run() == nil {
 		return nil // Rule exists
 	}
 
 	// Add FORWARD accept rule for client
-	addCmd := execCommand("sudo", "iptables", "-I", "FORWARD",
+	addCmd := execCommand("iptables", "-I", "FORWARD",
 		"-s", clientIP, "-j", "ACCEPT") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to add FORWARD rule for OpenVPN client: %v (%s)", err, string(output))
@@ -387,7 +387,7 @@ func (w *WebSocketAgent) ensureOpenVPNClientRouting(clientIP, clientNetwork stri
 func (w *WebSocketAgent) ensureMSSClamping() {
 	// Check if MSS clamping rule already exists
 	// #nosec G204 -- no user input in this command
-	checkCmd := execCommand("sudo", "iptables", "-t", "mangle", "-C", "FORWARD",
+	checkCmd := execCommand("iptables", "-t", "mangle", "-C", "FORWARD",
 		"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
 	if checkCmd.Run() == nil {
 		return // Rule already exists
@@ -395,7 +395,7 @@ func (w *WebSocketAgent) ensureMSSClamping() {
 
 	// Add MSS clamping rule
 	// #nosec G204 -- no user input in this command
-	addCmd := execCommand("sudo", "iptables", "-t", "mangle", "-A", "FORWARD",
+	addCmd := execCommand("iptables", "-t", "mangle", "-A", "FORWARD",
 		"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
 	if output, err := addCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to add MSS clamping rule: %v (%s)", err, string(output))
@@ -435,25 +435,25 @@ func (w *WebSocketAgent) removeCrossProtocolRoutingCommand(args map[string]inter
 
 		// Remove main routing rule
 		priority := strconv.Itoa(overlayClientRulePriority)
-		delCmd := execCommand("sudo", "ip", "rule", "del", "from", clientIP+"/32",
+		delCmd := execCommand("ip", "rule", "del", "from", clientIP+"/32",
 			"priority", priority) // #nosec G204
 		_ = delCmd.Run()
 
 		// Remove fwmark rule
 		mark := fmt.Sprintf("0x%x", tableNum)
 		fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)
-		delFwmarkCmd := execCommand("sudo", "ip", "rule", "del", "fwmark", mark,
+		delFwmarkCmd := execCommand("ip", "rule", "del", "fwmark", mark,
 			"priority", fwmarkPriority) // #nosec G204
 		_ = delFwmarkCmd.Run()
 
 		// Remove mangle mark rule
-		delMarkCmd := execCommand("sudo", "iptables", "-t", "mangle", "-D", "PREROUTING",
+		delMarkCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
 			"-s", clientIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
 		_ = delMarkCmd.Run()
 	}
 
 	// Flush routing table
-	flushCmd := execCommand("sudo", "ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
+	flushCmd := execCommand("ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
 	_ = flushCmd.Run()
 
 	executionTime := time.Since(startTime).Milliseconds()
@@ -506,7 +506,7 @@ func (w *WebSocketAgent) applyOpenVPNInterfaceMTU(clientNetwork string, mtu int)
 	}
 
 	// Apply MTU using ip link set
-	cmd := execCommand("sudo", "ip", "link", "set", tunInterface, "mtu", strconv.Itoa(mtu)) // #nosec G204
+	cmd := execCommand("ip", "link", "set", tunInterface, "mtu", strconv.Itoa(mtu)) // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to set MTU on %s: %v (output: %s)", tunInterface, err, string(output))

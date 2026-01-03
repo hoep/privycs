@@ -20,6 +20,8 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator -->
+            <MassDeleteIndicator />
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -2502,6 +2504,7 @@ import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
 import PeerBulkActions from '@/components/peers/PeerBulkActions.vue'
 import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'

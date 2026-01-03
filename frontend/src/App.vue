@@ -27,8 +27,29 @@ import { useWebSocket } from '@/composables/useWebSocket'
 import { useChartTheme } from '@/composables/useChartTheme'
 import { useUITheme } from '@/composables/useUITheme'
 import { useAuthStore } from '@/stores/auth'
+import { useMassDeleteStore } from '@/stores/massDelete'
 
 const route = useRoute()
+const massDeleteStore = useMassDeleteStore()
+
+// Expose test function globally for browser console testing
+if (typeof window !== 'undefined') {
+  window.testMassDelete = () => {
+    console.log('[TEST] Starting simulated mass delete...')
+    massDeleteStore.startOperation(10, 'peers')
+
+    let count = 0
+    const interval = setInterval(() => {
+      count++
+      massDeleteStore.incrementProgress()
+      console.log('[TEST] Simulated delete ' + count + '/10')
+      if (count >= 10) {
+        clearInterval(interval)
+        console.log('[TEST] Mass delete simulation complete!')
+      }
+    }, 500)
+  }
+}
 const authStore = useAuthStore()
 const { connect, disconnect, on } = useWebSocket()
 const { syncFromServer: syncChartThemeFromServer } = useChartTheme()

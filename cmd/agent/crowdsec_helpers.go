@@ -9,7 +9,7 @@ import (
 
 // getCollectionsCount counts installed CrowdSec collections
 func getCollectionsCount() int {
-	cmd := execCommand("sudo", "cscli", "collections", "list", "-o", "raw")
+	cmd := execCommand("cscli", "collections", "list", "-o", "raw")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Debug("CrowdSec Reporter: Failed to get collections: %v", err)
@@ -31,7 +31,7 @@ func getCollectionsCount() int {
 
 // getCollectionsList returns full list of installed CrowdSec collections
 func getCollectionsList() []map[string]interface{} {
-	cmd := execCommand("sudo", "cscli", "collections", "list", "-o", "raw")
+	cmd := execCommand("cscli", "collections", "list", "-o", "raw")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Debug("CrowdSec Reporter: Failed to get collections list: %v", err)
@@ -66,7 +66,7 @@ func getCollectionsList() []map[string]interface{} {
 
 // getScenariosCount counts installed CrowdSec scenarios
 func getScenariosCount() int {
-	cmd := execCommand("sudo", "cscli", "scenarios", "list", "-o", "raw")
+	cmd := execCommand("cscli", "scenarios", "list", "-o", "raw")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Debug("CrowdSec Reporter: Failed to get scenarios: %v", err)
@@ -88,7 +88,7 @@ func getScenariosCount() int {
 
 // getScenariosList returns full list of installed CrowdSec scenarios
 func getScenariosList() []map[string]interface{} {
-	cmd := execCommand("sudo", "cscli", "scenarios", "list", "-o", "raw")
+	cmd := execCommand("cscli", "scenarios", "list", "-o", "raw")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Debug("CrowdSec Reporter: Failed to get scenarios list: %v", err)

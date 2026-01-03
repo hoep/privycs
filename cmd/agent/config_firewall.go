@@ -181,7 +181,7 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 			return nil, fmt.Errorf("argument validation failed for flush: %w", err)
 		}
 
-		cmd := execCommand("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
+		cmd := execCommand(args[0], args[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			logger.Warning("Failed to flush %s %s chain: %v (output: %s)", command, chain, err, string(output))
@@ -199,7 +199,7 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 			return nil, fmt.Errorf("argument validation failed for policy: %w", err)
 		}
 
-		cmd := execCommand("sudo", policyArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+		cmd := execCommand(policyArgs[0], policyArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			logger.Warning("Failed to set %s %s policy: %v (output: %s)", command, chain, err, string(output))
@@ -237,7 +237,7 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 				return applied, fmt.Errorf("argument validation failed for rule %d: %w", i, err)
 			}
 
-			cmd := execCommand("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
+			cmd := execCommand(args[0], args[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 			output, err := cmd.CombinedOutput()
 			if err != nil {
 				return applied, fmt.Errorf("failed to apply rule %d: %w (output: %s)", i, err, string(output))
@@ -283,7 +283,7 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 			return applied, fmt.Errorf("argument validation failed for rule %d: %w", i, err)
 		}
 
-		cmd := execCommand("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
+		cmd := execCommand(args[0], args[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			return applied, fmt.Errorf("failed to apply rule %d: %w (output: %s)", i, err, string(output))
@@ -320,7 +320,7 @@ func (w *WebSocketAgent) makeIptablesPersistent(method string) error {
 
 	// Try netfilter-persistent service
 	if method == "netfilter-persistent" {
-		cmd := execCommand("sudo", "netfilter-persistent", "save")
+		cmd := execCommand("netfilter-persistent", "save")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("netfilter-persistent save failed: %v (output: %s)", err, string(output))
 		} else {
@@ -336,7 +336,7 @@ func (w *WebSocketAgent) getActiveIptablesRules(command string) ([]IptablesRule,
 	var rules []IptablesRule
 
 	// Get all rules in save format (easier to parse)
-	cmd := execCommand("sudo", command, "-S")
+	cmd := execCommand(command, "-S")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get %s rules: %w (output: %s)", command, err, string(output))
@@ -524,7 +524,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	}
 
 	// Execute the delete command
-	cmd := execCommand("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand(args[0], args[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 
 	var success bool

@@ -166,7 +166,7 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 	}
 
 	// Get decisions from cscli (--limit 0 removes the 100 decision default limit)
-	cmd := execCommand("sudo", "cscli", "decisions", "list", "-o", "raw", "--limit", "0")
+	cmd := execCommand("cscli", "decisions", "list", "-o", "raw", "--limit", "0")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Debug("CrowdSec Reporter: Failed to get decisions: %v", err)
@@ -322,7 +322,7 @@ func (r *CrowdSecReporter) reportRecentAlerts() {
 	logger.Debug("CrowdSec Reporter: Collecting recent alerts...")
 
 	// Get alerts from last hour in JSON format
-	cmd := execCommand("sudo", "cscli", "alerts", "list", "-o", "json", "--limit", "100")
+	cmd := execCommand("cscli", "alerts", "list", "-o", "json", "--limit", "100")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Debug("CrowdSec Reporter: Failed to get alerts: %v", err)
@@ -361,7 +361,7 @@ func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
 	ipsFromIPSet := make(map[string]int)
 
 	// Read IPv4 ipset
-	cmd := execCommand("sudo", "ipset", "list", "crowdsec-blacklists")
+	cmd := execCommand("ipset", "list", "crowdsec-blacklists")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Warning("CrowdSec Reporter: Failed to read ipset crowdsec-blacklists: %v", err)
@@ -388,7 +388,7 @@ func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
 	}
 
 	// Read IPv6 ipset
-	cmd = execCommand("sudo", "ipset", "list", "crowdsec6-blacklists")
+	cmd = execCommand("ipset", "list", "crowdsec6-blacklists")
 	output, err = cmd.CombinedOutput()
 	if err != nil {
 		logger.Warning("CrowdSec Reporter: Failed to read ipset crowdsec6-blacklists: %v", err)
@@ -425,7 +425,7 @@ func (r *CrowdSecReporter) syncDecisions() {
 	ipsetIPs := r.getIPsFromIPSet()
 
 	// Get all active decisions from CrowdSec (--limit 0 removes the 100 decision default limit)
-	cmd := execCommand("sudo", "cscli", "decisions", "list", "-o", "json", "--limit", "0")
+	cmd := execCommand("cscli", "decisions", "list", "-o", "json", "--limit", "0")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("CrowdSec Reporter: Failed to get decisions: %v", err)

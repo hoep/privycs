@@ -252,7 +252,7 @@ func (w *WebSocketAgent) executeOverlayRename(
 // renameConfigFile renames a WireGuard config file
 func renameConfigFile(oldPath, newPath string) error {
 	// Use sudo mv since /etc/wireguard requires root
-	cmd := execCommand("sudo", "mv", oldPath, newPath)
+	cmd := execCommand("mv", oldPath, newPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("mv config failed: %v (output: %s)", err, string(output))
@@ -268,18 +268,18 @@ func renameNamespace(oldNamespace, newNamespace string) error {
 	// However, for WireGuard overlay this is simpler because we stopped the interface
 
 	// Create new namespace
-	cmd := execCommand("sudo", "ip", "netns", "add", newNamespace)
+	cmd := execCommand("ip", "netns", "add", newNamespace)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to create new namespace: %v (output: %s)", err, string(output))
 	}
 
 	// Delete old namespace
-	cmd = execCommand("sudo", "ip", "netns", "delete", oldNamespace)
+	cmd = execCommand("ip", "netns", "delete", oldNamespace)
 	output, err = cmd.CombinedOutput()
 	if err != nil {
 		// Try to cleanup new namespace
-		_ = execCommand("sudo", "ip", "netns", "delete", newNamespace).Run()
+		_ = execCommand("ip", "netns", "delete", newNamespace).Run()
 		return fmt.Errorf("failed to delete old namespace: %v (output: %s)", err, string(output))
 	}
 
@@ -289,11 +289,11 @@ func renameNamespace(oldNamespace, newNamespace string) error {
 // startWgInNamespace starts WireGuard interface inside a namespace
 func startWgInNamespace(namespace, interfaceName string) error {
 	// First, ensure the namespace has lo up
-	loCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
+	loCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
 	loCmd.Run() // Ignore errors - may already be up
 
 	// sudo ip netns exec ns-PEER wg-quick up PEER
-	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName)
+	cmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("wg-quick up failed: %v (output: %s)", err, string(output))
@@ -398,7 +398,7 @@ func updateConfigInterfaceRefs(configPath, oldName, newName string) error {
 	}
 
 	// Move temp file to config path using sudo
-	cmd := execCommand("sudo", "mv", tmpFile, configPath)
+	cmd := execCommand("mv", tmpFile, configPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		os.Remove(tmpFile)

@@ -297,6 +297,17 @@ func (r *OpenVPNClientsRepository) DisconnectAllClients(ctx context.Context, int
 	return nil
 }
 
+// UpdateLastRef updates the last_ref timestamp for a connected client
+// This is called periodically to keep the connection status fresh
+func (r *OpenVPNClientsRepository) UpdateLastRef(ctx context.Context, clientID int) error {
+	query := `UPDATE openvpn_clients SET last_ref = NOW() WHERE id = $1`
+	_, err := r.db.ExecContext(ctx, query, clientID)
+	if err != nil {
+		return fmt.Errorf("failed to update last_ref: %w", err)
+	}
+	return nil
+}
+
 // ReconcileConnectionStatus marks clients as disconnected if they're not in the
 // currently connected set. This is used by the metrics collector to keep the
 // database in sync with the actual OpenVPN management interface status.

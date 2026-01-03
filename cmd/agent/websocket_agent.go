@@ -219,7 +219,9 @@ func (w *WebSocketAgent) Start() error {
 
 	// Robust initial connection with retry mechanism for post-reboot scenarios
 	// Network stack and DNS may not be fully ready immediately after system boot
-	go w.establishInitialConnection()
+	// CRITICAL: This MUST be synchronous so metrics collectors start AFTER connection is established
+	// Otherwise metrics are lost during the initial connection delay (1-2 minutes)
+	w.establishInitialConnection()
 
 	return nil
 }

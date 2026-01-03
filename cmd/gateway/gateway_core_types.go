@@ -116,6 +116,10 @@ type Gateway struct {
 	agentUpdatesHandler  *AgentUpdatesAPIHandler
 	// Overlay subnet allocator for collision-free veth subnet allocation
 	subnetAllocator *OverlaySubnetAllocator
+	// OpenVPN client sync debouncing - tracks consecutive missed syncs before marking disconnected
+	// Key: "agentID:clientName", Value: count of consecutive syncs where client was missing
+	openvpnMissedSyncs      map[string]int
+	openvpnMissedSyncsMutex sync.Mutex
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

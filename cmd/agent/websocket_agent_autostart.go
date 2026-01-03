@@ -45,12 +45,12 @@ func (w *WebSocketAgent) setInterfaceAutostartCommand(args map[string]interface{
 		// Enable systemd service
 		action = "enable"
 		// #nosec G204 -- interface name validated from database and sanitized
-		cmd = execCommand("sudo", "systemctl", "enable", fmt.Sprintf("wg-quick@%s", interfaceName))
+		cmd = execCommand("systemctl", "enable", fmt.Sprintf("wg-quick@%s", interfaceName))
 	} else {
 		// Disable systemd service
 		action = "disable"
 		// #nosec G204 -- interface name validated from database and sanitized
-		cmd = execCommand("sudo", "systemctl", "disable", fmt.Sprintf("wg-quick@%s", interfaceName))
+		cmd = execCommand("systemctl", "disable", fmt.Sprintf("wg-quick@%s", interfaceName))
 	}
 
 	output, err := cmd.CombinedOutput()
@@ -190,7 +190,7 @@ func (w *WebSocketAgent) StartAutostartInterfaces() error {
 			// Start the interface
 			logger.Info("Starting autostart interface: %s", iface)
 			// #nosec G204 -- interface name extracted from systemd service list
-			startCmd := execCommand("sudo", "systemctl", "start", fmt.Sprintf("wg-quick@%s", iface))
+			startCmd := execCommand("systemctl", "start", fmt.Sprintf("wg-quick@%s", iface))
 			if output, err := startCmd.CombinedOutput(); err != nil {
 				logger.Error("Failed to start %s: %v, output: %s", iface, err, string(output))
 			} else {
@@ -292,7 +292,7 @@ func (w *WebSocketAgent) handleAutostartOverlayPeersResponse(msg GatewayMessage)
 			// Read config from /etc/wireguard/{peerName}.conf
 			configPath := fmt.Sprintf("/etc/wireguard/%s.conf", peerName)
 			// #nosec G204 -- peer name validated from database and sanitized
-			configBytes, err := execCommand("sudo", "cat", configPath).Output()
+			configBytes, err := execCommand("cat", configPath).Output()
 			if err != nil {
 				logger.Error("Failed to read config for %s: %v", peerName, err)
 				countMu.Lock()

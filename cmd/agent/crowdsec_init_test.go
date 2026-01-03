@@ -72,7 +72,7 @@ func TestEnsureIPSet(t *testing.T) {
 			ensureIPSet(tt.setName, tt.family)
 
 			// Cleanup test ipset
-			execCommand("sudo", "ipset", "destroy", tt.setName).Run()
+			execCommand("ipset", "destroy", tt.setName).Run()
 		})
 	}
 }
@@ -100,17 +100,17 @@ func TestEnsureIPTablesRule(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// First create test ipset
 			if tt.command == "iptables" {
-				execCommand("sudo", "ipset", "create", tt.ipsetName, "hash:ip", "timeout", "0").Run()
+				execCommand("ipset", "create", tt.ipsetName, "hash:ip", "timeout", "0").Run()
 			} else {
-				execCommand("sudo", "ipset", "create", tt.ipsetName, "hash:ip", "family", "inet6", "timeout", "0").Run()
+				execCommand("ipset", "create", tt.ipsetName, "hash:ip", "family", "inet6", "timeout", "0").Run()
 			}
 
 			// Test rule creation
 			ensureIPTablesRule(tt.command, tt.ipsetName)
 
 			// Cleanup
-			execCommand("sudo", tt.command, "-D", "INPUT", "-m", "set", "--match-set", tt.ipsetName, "src", "-j", "DROP").Run()
-			execCommand("sudo", "ipset", "destroy", tt.ipsetName).Run()
+			execCommand(tt.command, "-D", "INPUT", "-m", "set", "--match-set", tt.ipsetName, "src", "-j", "DROP").Run()
+			execCommand("ipset", "destroy", tt.ipsetName).Run()
 		})
 	}
 }

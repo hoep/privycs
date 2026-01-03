@@ -76,6 +76,12 @@ func (c *WSMetricsCollector) Start() {
 	logger.Info("VPN metrics collection interval: %v (offset: 500ms)", vpnInterval)
 
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				logger.Error("VPN metrics goroutine PANIC: %v", r)
+			}
+		}()
+
 		// CRITICAL FIX: Send initial VPN metrics IMMEDIATELY after offset
 		// Don't wait for first ticker interval to avoid 30+ second delay in frontend
 		c.collectAndSendVPNMetrics()
@@ -377,27 +383,31 @@ func (c *WSMetricsCollector) collectAndSendSystemMetrics() {
 // collectAndSendVPNMetrics collects and sends VPN metrics only
 func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 	startTime := time.Now()
-	logger.Debug("collectAndSendVPNMetrics() STARTED at %v", startTime)
+	logger.Info("collectAndSendVPNMetrics() STARTED")
 	defer func() {
 		duration := time.Since(startTime)
-		logger.Debug("collectAndSendVPNMetrics() COMPLETED - took %v", duration)
+		logger.Info("collectAndSendVPNMetrics() COMPLETED - took %v", duration)
 	}()
 
 	ctx := context.Background()
 
 	// Update WireGuard cache
+	logger.Info("collectAndSendVPNMetrics() -> calling updateWireGuardCache()")
 	c.updateWireGuardCache()
+	logger.Info("collectAndSendVPNMetrics() -> updateWireGuardCache() done")
 
 	// Collect VPN metrics from cache (parallel with batched latency collection)
+	logger.Info("collectAndSendVPNMetrics() -> calling collectVPNInterfaceMetricsFromCache()")
 	vpnMetrics := c.collectVPNInterfaceMetricsFromCache(ctx)
+	logger.Info("collectAndSendVPNMetrics() -> got %d VPN metrics", len(vpnMetrics))
 
 	if len(vpnMetrics) == 0 {
 		// No VPN metrics to send
-		logger.Debug("collectAndSendVPNMetrics() - No VPN metrics collected, skipping send")
+		logger.Info("collectAndSendVPNMetrics() - No VPN metrics collected, skipping send")
 		return
 	}
 
-	logger.Debug("collectAndSendVPNMetrics() - Collected %d VPN interface metrics", len(vpnMetrics))
+	logger.Info("collectAndSendVPNMetrics() - Collected %d VPN interface metrics", len(vpnMetrics))
 
 	// Create consolidated metrics message for VPN only
 	consolidatedMetrics := map[string]interface{}{
@@ -481,8 +491,13 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 	}
 
 	// Send VPN metrics
-	logger.Debug("collectAndSendVPNMetrics() - Sending VPN metrics: connected_peers=%d, total_peers=%d", totalConnected, totalPeers)
-	_ = c.wsAgent.SendMetrics(consolidatedMetrics)
+	logger.Info("collectAndSendVPNMetrics() - SENDING VPN metrics: connected_peers=%d, total_peers=%d", totalConnected, totalPeers)
+	err := c.wsAgent.SendMetrics(consolidatedMetrics)
+	if err != nil {
+		logger.Error("collectAndSendVPNMetrics() - FAILED to send: %v", err)
+	} else {
+		logger.Info("collectAndSendVPNMetrics() - SENT successfully")
+	}
 }
 
 // UpdateVPNInterval updates the VPN metrics collection interval at runtime

@@ -20,6 +20,9 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator (appears during bulk operations) -->
+            <MassDeleteIndicator />
+            <!-- Live Connection Status -->
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -406,6 +409,7 @@ import {
 import overlayApi from '@/services/overlayApi'
 import ImportProviderModal from '@/components/overlay/ImportProviderModal.vue'
 import LinkProviderModal from '@/components/overlay/LinkProviderModal.vue'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 

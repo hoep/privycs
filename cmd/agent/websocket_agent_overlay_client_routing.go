@@ -157,7 +157,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 // getClientWireGuardIP retrieves the WireGuard IP assigned to a client peer
 func (w *WebSocketAgent) getClientWireGuardIP(interfaceName string, peerID int) (string, error) {
 	// Use wg show to get peer allowed-ips (which is the client's tunnel IP from our perspective)
-	cmd := execCommand("sudo", "wg", "show", interfaceName, "allowed-ips") // #nosec G204
+	cmd := execCommand("wg", "show", interfaceName, "allowed-ips") // #nosec G204
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("wg show failed: %w", err)
@@ -197,7 +197,7 @@ func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
 	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
 
 	// Get IP address assigned to veth0 (host side)
-	cmd := execCommand("sudo", "ip", "addr", "show", veth0) // #nosec G204
+	cmd := execCommand("ip", "addr", "show", veth0) // #nosec G204
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to get veth0 IP: %w", err)
@@ -285,7 +285,7 @@ func (w *WebSocketAgent) ensureNamespaceReturnRoute(namespace, clientSubnet, vet
 // addSingleNamespaceRoute adds a single route in the namespace
 func (w *WebSocketAgent) addSingleNamespaceRoute(namespace, subnet, hostSideIP string) error {
 	// Check if route already exists
-	checkCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+	checkCmd := execCommand("ip", "netns", "exec", namespace,
 		"ip", "route", "show", subnet) // #nosec G204
 	output, _ := checkCmd.Output()
 	if strings.Contains(string(output), subnet) && strings.Contains(string(output), "via") {
@@ -294,11 +294,11 @@ func (w *WebSocketAgent) addSingleNamespaceRoute(namespace, subnet, hostSideIP s
 	}
 
 	// Add route: subnet via hostSideIP
-	addCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+	addCmd := execCommand("ip", "netns", "exec", namespace,
 		"ip", "route", "add", subnet, "via", hostSideIP) // #nosec G204
 	if _, err := addCmd.CombinedOutput(); err != nil {
 		// Try replace if add fails (route might exist with wrong gateway)
-		replaceCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+		replaceCmd := execCommand("ip", "netns", "exec", namespace,
 			"ip", "route", "replace", subnet, "via", hostSideIP) // #nosec G204
 		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
 			return fmt.Errorf("failed to add/replace route: %v (%s)", err2, string(output2))
@@ -337,10 +337,10 @@ func (w *WebSocketAgent) ensureHostRouteForClient(wgInterface, clientSubnet stri
 	}
 
 	// Add route
-	addCmd := execCommand("sudo", "ip", "route", "add", clientSubnet, "dev", wgInterface) // #nosec G204
+	addCmd := execCommand("ip", "route", "add", clientSubnet, "dev", wgInterface) // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
 		// Try replace if add fails
-		replaceCmd := execCommand("sudo", "ip", "route", "replace", clientSubnet, "dev", wgInterface) // #nosec G204
+		replaceCmd := execCommand("ip", "route", "replace", clientSubnet, "dev", wgInterface) // #nosec G204
 		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
 			return fmt.Errorf("failed to add host route: %w (%s), replace also failed: %v (%s)",
 				err, string(output), err2, string(output2))
@@ -365,22 +365,22 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 	vethSubnet := w.calculateVethSubnet(gatewayIP)
 
 	// Flush existing routes in the table
-	flushCmd := execCommand("sudo", "ip", "route", "flush", "table", table) // #nosec G204
+	flushCmd := execCommand("ip", "route", "flush", "table", table) // #nosec G204
 	_ = flushCmd.Run()                                                      // Ignore errors - table might be empty
 
 	// Step 1: Add route to veth subnet (required for gateway to be reachable)
-	subnetCmd := execCommand("sudo", "ip", "route", "add", vethSubnet,
+	subnetCmd := execCommand("ip", "route", "add", vethSubnet,
 		"dev", veth0, "table", table) // #nosec G204
 	if output, err := subnetCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to add veth subnet route: %v (%s)", err, string(output))
 	}
 
 	// Step 2: Add default route via veth gateway
-	routeCmd := execCommand("sudo", "ip", "route", "add", "default",
+	routeCmd := execCommand("ip", "route", "add", "default",
 		"via", gatewayIP, "dev", veth0, "table", table) // #nosec G204
 	if output, err := routeCmd.CombinedOutput(); err != nil {
 		// Try replace if add fails (route might exist)
-		replaceCmd := execCommand("sudo", "ip", "route", "replace", "default",
+		replaceCmd := execCommand("ip", "route", "replace", "default",
 			"via", gatewayIP, "dev", veth0, "table", table) // #nosec G204
 		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
 			return fmt.Errorf("add route failed: %v (%s), replace also failed: %v (%s)",
@@ -427,9 +427,9 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 	entry := fmt.Sprintf("%d %s", tableNum, tableName)
 
 	// Ensure directory exists (using sudo test for permission-safe check)
-	checkDirCmd := execCommand("sudo", "test", "-d", rtTablesDir) // #nosec G204
+	checkDirCmd := execCommand("test", "-d", rtTablesDir) // #nosec G204
 	if checkDirCmd.Run() != nil {
-		mkdirCmd := execCommand("sudo", "mkdir", "-p", rtTablesDir) // #nosec G204
+		mkdirCmd := execCommand("mkdir", "-p", rtTablesDir) // #nosec G204
 		if err := mkdirCmd.Run(); err != nil {
 			logger.Warning("Failed to create iproute2 directory: %v", err)
 			return
@@ -438,7 +438,7 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 	}
 
 	// Ensure file exists with default entries (using sudo test)
-	checkFileCmd := execCommand("sudo", "test", "-f", rtTablesPath) // #nosec G204
+	checkFileCmd := execCommand("test", "-f", rtTablesPath) // #nosec G204
 	if checkFileCmd.Run() != nil {
 		defaultEntries := `#
 # reserved values
@@ -452,7 +452,7 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 #
 #1	inr.ruhep
 `
-		createCmd := execCommand("sudo", "sh", "-c",
+		createCmd := execCommand("sh", "-c",
 			fmt.Sprintf("cat > %s << 'EOF'\n%sEOF", rtTablesPath, defaultEntries)) // #nosec G204
 		if err := createCmd.Run(); err != nil {
 			logger.Warning("Failed to create rt_tables file: %v", err)
@@ -462,13 +462,13 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 	}
 
 	// Check if entry already defined (using sudo grep)
-	checkCmd := execCommand("sudo", "grep", "-q", tableName, rtTablesPath) // #nosec G204
+	checkCmd := execCommand("grep", "-q", tableName, rtTablesPath) // #nosec G204
 	if checkCmd.Run() == nil {
 		return // Already defined
 	}
 
 	// Add entry
-	addCmd := execCommand("sudo", "sh", "-c",
+	addCmd := execCommand("sh", "-c",
 		fmt.Sprintf("echo '%s' >> %s", entry, rtTablesPath)) // #nosec G204
 	if err := addCmd.Run(); err != nil {
 		logger.Warning("Failed to add routing table entry: %v", err)
@@ -483,11 +483,11 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 
 	// Step 1: Add mangle PREROUTING rule to mark packets from this client
 	// First check if rule exists
-	checkMarkCmd := execCommand("sudo", "iptables", "-t", "mangle", "-C", "PREROUTING",
+	checkMarkCmd := execCommand("iptables", "-t", "mangle", "-C", "PREROUTING",
 		"-s", clientIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
 	if checkMarkCmd.Run() != nil {
 		// Rule doesn't exist, add it
-		addMarkCmd := execCommand("sudo", "iptables", "-t", "mangle", "-A", "PREROUTING",
+		addMarkCmd := execCommand("iptables", "-t", "mangle", "-A", "PREROUTING",
 			"-s", clientIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
 		if output, err := addMarkCmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to add mangle mark rule: %v (%s)", err, string(output))
@@ -498,10 +498,10 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 
 	// Step 2: Add ip rule for fwmark (for forwarded traffic)
 	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)                                        // Higher priority than source-based rule
-	delFwmarkCmd := execCommand("sudo", "ip", "rule", "del", "fwmark", mark, "priority", fwmarkPriority) // #nosec G204
+	delFwmarkCmd := execCommand("ip", "rule", "del", "fwmark", mark, "priority", fwmarkPriority) // #nosec G204
 	_ = delFwmarkCmd.Run()                                                                               // Ignore errors
 
-	addFwmarkCmd := execCommand("sudo", "ip", "rule", "add", "fwmark", mark,
+	addFwmarkCmd := execCommand("ip", "rule", "add", "fwmark", mark,
 		"table", table, "priority", fwmarkPriority) // #nosec G204
 	if output, err := addFwmarkCmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to add fwmark rule: %v (%s)", err, string(output))
@@ -511,10 +511,10 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 
 	// Step 3: Add source-based ip rule (for locally originated traffic, less common)
 	srcPriority := strconv.Itoa(overlayClientRulePriority)
-	delSrcCmd := execCommand("sudo", "ip", "rule", "del", "from", clientIP+"/32", "priority", srcPriority) // #nosec G204
+	delSrcCmd := execCommand("ip", "rule", "del", "from", clientIP+"/32", "priority", srcPriority) // #nosec G204
 	_ = delSrcCmd.Run()                                                                                    // Ignore errors
 
-	addSrcCmd := execCommand("sudo", "ip", "rule", "add", "from", clientIP+"/32",
+	addSrcCmd := execCommand("ip", "rule", "add", "from", clientIP+"/32",
 		"table", table, "priority", srcPriority) // #nosec G204
 	if output, err := addSrcCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip rule add (source) failed: %w (%s)", err, string(output))
@@ -535,7 +535,7 @@ func (w *WebSocketAgent) disableRpFilter() {
 		"net.ipv4.conf.default.rp_filter=0",
 	}
 	for _, sysctl := range sysctls {
-		cmd := execCommand("sudo", "sysctl", "-w", sysctl) // #nosec G204
+		cmd := execCommand("sysctl", "-w", sysctl) // #nosec G204
 		_ = cmd.Run()                                      // Ignore errors
 	}
 }
@@ -551,7 +551,7 @@ func (w *WebSocketAgent) ensureNATMasquerade(exitPeerID int, exitNamespace strin
 	}
 
 	// Check if MASQUERADE rule exists in namespace
-	checkCmd := execCommand("sudo", "ip", "netns", "exec", exitNamespace,
+	checkCmd := execCommand("ip", "netns", "exec", exitNamespace,
 		"iptables", "-t", "nat", "-C", "POSTROUTING",
 		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if checkCmd.Run() == nil {
@@ -560,7 +560,7 @@ func (w *WebSocketAgent) ensureNATMasquerade(exitPeerID int, exitNamespace strin
 	}
 
 	// Add MASQUERADE rule in the namespace for traffic exiting through VPN tunnel
-	addCmd := execCommand("sudo", "ip", "netns", "exec", exitNamespace,
+	addCmd := execCommand("ip", "netns", "exec", exitNamespace,
 		"iptables", "-t", "nat", "-A", "POSTROUTING",
 		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
@@ -862,7 +862,7 @@ func (w *WebSocketAgent) updateInterfaceBypassNetworks(interfaceName string, int
 // getInterfaceSubnet retrieves the subnet for a WireGuard interface
 func (w *WebSocketAgent) getInterfaceSubnet(interfaceName string) (string, error) {
 	// Try to get from wg show allowed-ips or interface address
-	cmd := execCommand("sudo", "ip", "addr", "show", interfaceName) // #nosec G204
+	cmd := execCommand("ip", "addr", "show", interfaceName) // #nosec G204
 	output, err := cmd.Output()
 	if err != nil {
 		return "", err
@@ -889,7 +889,7 @@ func (w *WebSocketAgent) clearInterfaceBypassRules(interfaceName string) error {
 	comment := fmt.Sprintf("privycs-bypass-%s", interfaceName)
 
 	// List rules and delete matching ones
-	listCmd := execCommand("sudo", "iptables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
+	listCmd := execCommand("iptables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
 	output, err := listCmd.Output()
 	if err != nil {
 		return nil
@@ -901,7 +901,7 @@ func (w *WebSocketAgent) clearInterfaceBypassRules(interfaceName string) error {
 			delRule := strings.Replace(line, "-A ", "-D ", 1)
 			parts := strings.Fields(delRule)
 			if len(parts) > 1 {
-				delCmd := execCommand("sudo", "iptables", "-t", "mangle") // #nosec G204
+				delCmd := execCommand("iptables", "-t", "mangle") // #nosec G204
 				delCmd.Args = append(delCmd.Args, parts[1:]...)
 				_ = delCmd.Run()
 			}
@@ -928,7 +928,7 @@ func (w *WebSocketAgent) addInterfaceBypassRule(interfaceName, sourceSubnet, des
 		"--comment", comment,
 	}
 
-	cmd := execCommand("sudo", "iptables") // #nosec G204
+	cmd := execCommand("iptables") // #nosec G204
 	cmd.Args = append(cmd.Args, args...)
 
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -946,7 +946,7 @@ func (w *WebSocketAgent) addInterfaceBypassRule(interfaceName, sourceSubnet, des
 // ensureBypassMarkRule ensures ip rule exists for bypass-marked packets
 func (w *WebSocketAgent) ensureBypassMarkRule() {
 	// Check if rule already exists
-	checkCmd := execCommand("sudo", "ip", "rule", "list") // #nosec G204
+	checkCmd := execCommand("ip", "rule", "list") // #nosec G204
 	output, err := checkCmd.Output()
 	if err != nil {
 		return
@@ -958,7 +958,7 @@ func (w *WebSocketAgent) ensureBypassMarkRule() {
 	}
 
 	// Add rule: marked packets use main table with high priority
-	addCmd := execCommand("sudo", "ip", "rule", "add",
+	addCmd := execCommand("ip", "rule", "add",
 		"fwmark", "0x100", "lookup", "main", "priority", "100") // #nosec G204
 	if err := addCmd.Run(); err != nil {
 		logger.Warning("Failed to add bypass mark rule: %v", err)
@@ -984,9 +984,9 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 	removeRulesForVersion := func(useIPv6 bool) {
 		var listCmd, delCmd *exec.Cmd
 		if useIPv6 {
-			listCmd = execCommand("sudo", "ip", "-6", "rule", "list") // #nosec G204
+			listCmd = execCommand("ip", "-6", "rule", "list") // #nosec G204
 		} else {
-			listCmd = execCommand("sudo", "ip", "rule", "list") // #nosec G204
+			listCmd = execCommand("ip", "rule", "list") // #nosec G204
 		}
 		output, err := listCmd.Output()
 		if err != nil {
@@ -1010,10 +1010,10 @@ func (w *WebSocketAgent) removeBypassRulesForClient(clientIP string) error {
 					}
 					if from != "" && to != "" {
 						if useIPv6 {
-							delCmd = execCommand("sudo", "ip", "-6", "rule", "del", "from", from, "to", to,
+							delCmd = execCommand("ip", "-6", "rule", "del", "from", from, "to", to,
 								"priority", bypassPriority) // #nosec G204
 						} else {
-							delCmd = execCommand("sudo", "ip", "rule", "del", "from", from, "to", to,
+							delCmd = execCommand("ip", "rule", "del", "from", from, "to", to,
 								"priority", bypassPriority) // #nosec G204
 						}
 						_ = delCmd.Run()
@@ -1036,7 +1036,7 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 	bypassTable := strconv.Itoa(bypassRoutingTable)
 
 	// Check if bypass table already has routes
-	checkCmd := execCommand("sudo", "ip", "route", "show", "table", bypassTable)
+	checkCmd := execCommand("ip", "route", "show", "table", bypassTable)
 	output, _ := checkCmd.Output()
 	if len(output) > 10 {
 		// Table already initialized - but still sync routing interface routes
@@ -1049,7 +1049,7 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 
 	// Copy local network routes from main table to bypass table
 	// Get all routes from main table (excluding default route)
-	mainRoutesCmd := execCommand("sudo", "ip", "route", "show", "table", "main")
+	mainRoutesCmd := execCommand("ip", "route", "show", "table", "main")
 	mainOutput, err := mainRoutesCmd.Output()
 	if err != nil {
 		return fmt.Errorf("failed to get main routing table: %w", err)
@@ -1076,7 +1076,7 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 			continue
 		}
 		// Build route add command
-		addRouteCmd := execCommand("sudo", "ip", "route", "add", "table", bypassTable)
+		addRouteCmd := execCommand("ip", "route", "add", "table", bypassTable)
 		addRouteCmd.Args = append(addRouteCmd.Args, parts...) // #nosec G204
 		if output, err := addRouteCmd.CombinedOutput(); err != nil {
 			// Ignore errors for routes that already exist
@@ -1106,7 +1106,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
 	bypassTable := strconv.Itoa(bypassRoutingTable)
 
 	// Get all routes from main table that go through wgRouter interfaces
-	mainRoutesCmd := execCommand("sudo", "ip", "route", "show", "table", "main")
+	mainRoutesCmd := execCommand("ip", "route", "show", "table", "main")
 	mainOutput, err := mainRoutesCmd.Output()
 	if err != nil {
 		logger.Warning("Failed to get main routing table for sync: %v", err)
@@ -1114,7 +1114,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
 	}
 
 	// Get existing routes in bypass table to avoid duplicates
-	bypassRoutesCmd := execCommand("sudo", "ip", "route", "show", "table", bypassTable)
+	bypassRoutesCmd := execCommand("ip", "route", "show", "table", bypassTable)
 	bypassOutput, _ := bypassRoutesCmd.Output()
 	existingRoutes := make(map[string]bool)
 	for _, line := range strings.Split(string(bypassOutput), "\n") {
@@ -1159,7 +1159,7 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
 		}
 
 		// Add this route to bypass table
-		addRouteCmd := execCommand("sudo", "ip", "route", "add", "table", bypassTable) // #nosec G204
+		addRouteCmd := execCommand("ip", "route", "add", "table", bypassTable) // #nosec G204
 		addRouteCmd.Args = append(addRouteCmd.Args, parts...)
 		if output, err := addRouteCmd.CombinedOutput(); err != nil {
 			// Ignore "File exists" errors
@@ -1243,11 +1243,11 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 	var addCmd *exec.Cmd
 	if isNetworkIPv6 {
 		// IPv6: use ip -6 rule and /128 prefix for single host
-		addCmd = execCommand("sudo", "ip", "-6", "rule", "add", "from", clientIP+"/128",
+		addCmd = execCommand("ip", "-6", "rule", "add", "from", clientIP+"/128",
 			"to", network, "lookup", bypassTable, "priority", priority) // #nosec G204
 	} else {
 		// IPv4: use standard ip rule and /32 prefix
-		addCmd = execCommand("sudo", "ip", "rule", "add", "from", clientIP+"/32",
+		addCmd = execCommand("ip", "rule", "add", "from", clientIP+"/32",
 			"to", network, "lookup", bypassTable, "priority", priority) // #nosec G204
 	}
 
@@ -1292,13 +1292,13 @@ func (w *WebSocketAgent) removeOverlayClientRoutingCommand(args map[string]inter
 	// Step 2: Remove main routing rule
 	if clientIP != "" {
 		priority := strconv.Itoa(overlayClientRulePriority)
-		delCmd := execCommand("sudo", "ip", "rule", "del", "from", clientIP+"/32",
+		delCmd := execCommand("ip", "rule", "del", "from", clientIP+"/32",
 			"priority", priority) // #nosec G204
 		_ = delCmd.Run() // Ignore errors
 	}
 
 	// Step 3: Flush routing table
-	flushCmd := execCommand("sudo", "ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
+	flushCmd := execCommand("ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
 	_ = flushCmd.Run()                                                                       // Ignore errors
 
 	executionTime := time.Since(startTime).Milliseconds()
@@ -1335,13 +1335,13 @@ func (w *WebSocketAgent) getOverlayClientRoutingStatusCommand(args map[string]in
 	}
 
 	// Get routing table contents
-	routeCmd := execCommand("sudo", "ip", "route", "show", "table", strconv.Itoa(tableNum)) // #nosec G204
+	routeCmd := execCommand("ip", "route", "show", "table", strconv.Itoa(tableNum)) // #nosec G204
 	if output, err := routeCmd.Output(); err == nil {
 		status["routes"] = strings.TrimSpace(string(output))
 	}
 
 	// Get ip rules for this table
-	ruleCmd := execCommand("sudo", "ip", "rule", "list") // #nosec G204
+	ruleCmd := execCommand("ip", "rule", "list") // #nosec G204
 	if output, err := ruleCmd.Output(); err == nil {
 		var clientRules []string
 		tableStr := fmt.Sprintf("lookup %d", tableNum)
@@ -1355,7 +1355,7 @@ func (w *WebSocketAgent) getOverlayClientRoutingStatusCommand(args map[string]in
 
 	// Get bypass rules
 	priority := strconv.Itoa(bypassNetworkRulePriority)
-	ruleCmd2 := execCommand("sudo", "ip", "rule", "list") // #nosec G204
+	ruleCmd2 := execCommand("ip", "rule", "list") // #nosec G204
 	if output, err := ruleCmd2.Output(); err == nil {
 		var bypassRules []string
 		for _, line := range strings.Split(string(output), "\n") {

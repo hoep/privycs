@@ -117,7 +117,7 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 
 	// Update package cache first
 	logger.Info("Updating package cache")
-	cmd := execCommand("sudo", "apt-get", "update") // #nosec G204
+	cmd := execCommand("apt-get", "update") // #nosec G204
 	if output, err := cmd.CombinedOutput(); err != nil {
 		logger.Error("Failed to update package cache: %v, output: %s", err, string(output))
 		return &CommandResult{
@@ -129,7 +129,7 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 
 	// Upgrade Suricata package
 	logger.Info("Upgrading Suricata package")
-	cmd = execCommand("sudo", "apt-get", "install", "--only-upgrade", "-y", "suricata") // #nosec G204
+	cmd = execCommand("apt-get", "install", "--only-upgrade", "-y", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Failed to upgrade Suricata: %v, output: %s", err, string(output))
@@ -186,7 +186,7 @@ func (w *WebSocketAgent) suricataCheckRulesetUpdate(args map[string]interface{})
 
 	// Run suricata-update --list-sources to check availability
 	// Note: actual version check requires running update with --no-merge
-	cmd := execCommand("sudo", "suricata-update", "list-sources") // #nosec G204
+	cmd := execCommand("suricata-update", "list-sources") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Failed to check ruleset sources: %v", err)
@@ -262,7 +262,7 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 
 	// Run suricata-update with explicit 'update' subcommand to fetch latest rulesets
 	logger.Info("Running suricata-update update")
-	cmd := execCommand("sudo", "suricata-update", "update") // #nosec G204
+	cmd := execCommand("suricata-update", "update") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Failed to update rulesets: %v, output: %s", err, string(output))
@@ -291,7 +291,7 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 	// Reload rules in running Suricata instance
 	if isSuricataRunning() {
 		logger.Info("Reloading Suricata rules after update")
-		cmd = execCommand("sudo", "killall", "-USR2", "suricata") // #nosec G204
+		cmd = execCommand("killall", "-USR2", "suricata") // #nosec G204
 		if reloadOutput, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to reload rules: %v, output: %s", err, string(reloadOutput))
 		}

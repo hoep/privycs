@@ -23,7 +23,7 @@ func (w *WebSocketAgent) getFirewallSystemInfo() FirewallSystemInfo {
 
 // checkIptablesActive checks if iptables has any rules configured
 func (w *WebSocketAgent) checkIptablesActive(command string) bool {
-	cmd := execCommand("sudo", command, "-L", "INPUT", "-n")
+	cmd := execCommand(command, "-L", "INPUT", "-n")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return false

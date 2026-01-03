@@ -63,7 +63,7 @@ func (w *WebSocketAgent) generateWireguardKeypair(args map[string]interface{}) *
 		}
 	}
 
-	genkeyCmd := execCommand("sudo", genkeyArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	genkeyCmd := execCommand(genkeyArgs[0], genkeyArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	privateKeyBytes, err := genkeyCmd.Output()
 	if err != nil {
 		return &CommandResult{
@@ -91,7 +91,7 @@ func (w *WebSocketAgent) generateWireguardKeypair(args map[string]interface{}) *
 		}
 	}
 
-	pubkeyCmd := execCommand("sudo", pubkeyArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	pubkeyCmd := execCommand(pubkeyArgs[0], pubkeyArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	pubkeyCmd.Stdin = bytes.NewBufferString(privateKey + "\n")
 	publicKeyBytes, err := pubkeyCmd.Output()
 	if err != nil {
@@ -120,7 +120,7 @@ func (w *WebSocketAgent) generateWireguardKeypair(args map[string]interface{}) *
 		}
 	}
 
-	genpskCmd := execCommand("sudo", genpskArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	genpskCmd := execCommand(genpskArgs[0], genpskArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	presharedKeyBytes, err := genpskCmd.Output()
 	if err != nil {
 		return &CommandResult{

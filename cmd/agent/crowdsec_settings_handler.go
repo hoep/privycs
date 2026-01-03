@@ -238,7 +238,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 
 	// Copy temp file to a test location
 	testFile := "/tmp/crowdsec_profiles_test.yaml"
-	cmdCopy := execCommand("sudo", "cp", tmpFile, testFile)
+	cmdCopy := execCommand("cp", tmpFile, testFile)
 	if output, err := cmdCopy.CombinedOutput(); err != nil {
 		_ = os.Remove(tmpFile) // Best-effort cleanup
 		return fmt.Errorf("failed to create test file: %v - %s", err, string(output))
@@ -247,7 +247,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	// Validate with CrowdSec config test (using actual profiles.yaml path for now, will replace after validation)
 	// First, backup current profiles.yaml
 	backupFile := profilesPath + ".backup"
-	cmdBackup := execCommand("sudo", "cp", profilesPath, backupFile)
+	cmdBackup := execCommand("cp", profilesPath, backupFile)
 	if output, err := cmdBackup.CombinedOutput(); err != nil {
 		_ = os.Remove(tmpFile)  // Best-effort cleanup
 		_ = os.Remove(testFile) // Best-effort cleanup
@@ -255,7 +255,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	}
 
 	// Replace profiles.yaml with new version for testing
-	cmdReplace := execCommand("sudo", "cp", tmpFile, profilesPath)
+	cmdReplace := execCommand("cp", tmpFile, profilesPath)
 	if output, err := cmdReplace.CombinedOutput(); err != nil {
 		_ = os.Remove(tmpFile)  // Best-effort cleanup
 		_ = os.Remove(testFile) // Best-effort cleanup
@@ -263,13 +263,13 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	}
 
 	// Run CrowdSec config validation
-	cmdValidate := execCommand("sudo", "crowdsec", "-c", "/etc/crowdsec/config.yaml", "-t")
+	cmdValidate := execCommand("crowdsec", "-c", "/etc/crowdsec/config.yaml", "-t")
 	validateOutput, validateErr := cmdValidate.CombinedOutput()
 
 	if validateErr != nil {
 		// VALIDATION FAILED - RESTORE BACKUP!
 		logger.Error("CrowdSec config validation FAILED! Restoring backup...")
-		cmdRestore := execCommand("sudo", "cp", backupFile, profilesPath)
+		cmdRestore := execCommand("cp", backupFile, profilesPath)
 		if restoreOutput, restoreErr := cmdRestore.CombinedOutput(); restoreErr != nil {
 			logger.Error("Failed to restore backup: %v - %s", restoreErr, string(restoreOutput))
 		} else {
@@ -279,7 +279,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 		// Cleanup
 		_ = os.Remove(tmpFile)                           // Best-effort cleanup
 		_ = os.Remove(testFile)                          // Best-effort cleanup
-		_ = execCommand("sudo", "rm", backupFile).Run() // Best-effort cleanup
+		_ = execCommand("rm", backupFile).Run() // Best-effort cleanup
 
 		return fmt.Errorf("CrowdSec config validation failed: %v - %s", validateErr, string(validateOutput))
 	}
@@ -288,7 +288,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	logger.Info("CrowdSec config validation PASSED!")
 
 	// Clean up backup and temp files
-	_ = execCommand("sudo", "rm", backupFile).Run() // Best-effort cleanup
+	_ = execCommand("rm", backupFile).Run() // Best-effort cleanup
 	_ = os.Remove(tmpFile)                           // Best-effort cleanup
 	_ = os.Remove(testFile)                          // Best-effort cleanup
 
@@ -301,13 +301,13 @@ func (w *WebSocketAgent) reloadCrowdSecService() error {
 	logger.Info("Reloading CrowdSec service...")
 
 	// Try reload first (if supported)
-	cmd := execCommand("sudo", "systemctl", "reload", "crowdsec")
+	cmd := execCommand("systemctl", "reload", "crowdsec")
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
 		// Reload not supported, try restart
 		logger.Warning("CrowdSec reload not supported, performing restart: %v", err)
-		cmd = execCommand("sudo", "systemctl", "restart", "crowdsec")
+		cmd = execCommand("systemctl", "restart", "crowdsec")
 		output, err = cmd.CombinedOutput()
 
 		if err != nil {

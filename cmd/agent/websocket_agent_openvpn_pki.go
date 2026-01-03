@@ -331,7 +331,7 @@ func (w *WebSocketAgent) generateOpenVPNTLSAuthCommand(args map[string]interface
 	taKeyPath := filepath.Join(tmpDir, "ta.key")
 
 	// Generate TLS-Auth key using openvpn --genkey
-	cmd := execCommand("sudo", "openvpn", "--genkey", "secret", taKeyPath)
+	cmd := execCommand("openvpn", "--genkey", "secret", taKeyPath)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,

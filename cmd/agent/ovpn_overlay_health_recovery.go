@@ -291,37 +291,37 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 		logger.Info("Recovery: Namespace missing for %s, recreating", exitName)
 		// Namespace is missing, need to recreate
 		// #nosec G204 -- namespace is validated
-		createCmd := execCommand("sudo", "ip", "netns", "add", namespace)
+		createCmd := execCommand("ip", "netns", "add", namespace)
 		if output, err := createCmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("recreate namespace failed: %s", string(output))
 		}
 		// Enable loopback
 		// #nosec G204
-		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up").Run()
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up").Run()
 
 		// Recreate veth pair
 		veth0, veth1 := GetOvpnVethNames(entry.ExitID)
 		// #nosec G204
-		vethCmd := execCommand("sudo", "ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1)
+		vethCmd := execCommand("ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1)
 		if output, err := vethCmd.CombinedOutput(); err != nil {
 			logger.Warning("Veth creation during recovery: %s", string(output))
 		}
 		// Move veth1 to namespace
 		// #nosec G204
-		_ = execCommand("sudo", "ip", "link", "set", veth1, "netns", namespace).Run()
+		_ = execCommand("ip", "link", "set", veth1, "netns", namespace).Run()
 		// #nosec G204
-		_ = execCommand("sudo", "ip", "link", "set", veth0, "up").Run()
+		_ = execCommand("ip", "link", "set", veth0, "up").Run()
 		// #nosec G204
-		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run()
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run()
 
 		// Re-setup routing
 		hostIPWithMask, nsIPWithMask, hostIPNoMask, _ := CalculateOvpnVethSubnet(entry.ExitID)
 		// #nosec G204
-		_ = execCommand("sudo", "ip", "addr", "add", hostIPWithMask, "dev", veth0).Run()
+		_ = execCommand("ip", "addr", "add", hostIPWithMask, "dev", veth0).Run()
 		// #nosec G204
-		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run()
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run()
 		// #nosec G204
-		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", hostIPNoMask).Run()
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", hostIPNoMask).Run()
 	}
 
 	// Step 4: Start OpenVPN in namespace
@@ -338,7 +338,7 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	}
 
 	// #nosec G204 -- all arguments are constructed from validated exit data
-	startCmd := execCommand("sudo", openvpnArgs...)
+	startCmd := execCommand(openvpnArgs[0], openvpnArgs[1:]...)
 	if output, err := startCmd.CombinedOutput(); err != nil {
 		entry.RetryCount++
 		return fmt.Errorf("openvpn start failed: %s", string(output))
@@ -349,7 +349,7 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 
 	// Step 6: Re-add NAT MASQUERADE rule
 	// #nosec G204
-	natCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
+	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
 	_ = natCmd.Run()
 
 	// Step 7: Verify connectivity with ping
@@ -378,9 +378,9 @@ func (r *OvpnOverlayHealthRecovery) stopOpenVPN(exitName, pidPath string) {
 		return
 	}
 	// #nosec G204
-	_ = execCommand("sudo", "kill", pid).Run()
+	_ = execCommand("kill", pid).Run()
 	time.Sleep(time.Second)
 	// #nosec G204
-	_ = execCommand("sudo", "kill", "-9", pid).Run()
+	_ = execCommand("kill", "-9", pid).Run()
 	_ = os.Remove(pidPath)
 }

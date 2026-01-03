@@ -171,7 +171,7 @@ func (w *WebSocketAgent) executeOverlayDelete(peerName, namespace, configPath, i
 // stopWgInNamespace stops WireGuard interface inside a namespace
 func (w *WebSocketAgent) stopWgInNamespace(namespace, interfaceName string) error {
 	// sudo ip netns exec ns-PEER wg-quick down PEER
-	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName)
+	cmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("wg-quick down failed: %v (output: %s)", err, string(output))
@@ -190,14 +190,14 @@ func (w *WebSocketAgent) deleteVethPair(peerID int) error {
 	veth0 := fmt.Sprintf("v0-%d", peerID)
 
 	// Check if veth exists
-	checkCmd := execCommand("sudo", "ip", "link", "show", veth0)
+	checkCmd := execCommand("ip", "link", "show", veth0)
 	if err := checkCmd.Run(); err != nil {
 		// Veth doesn't exist - that's fine
 		return nil
 	}
 
 	// Delete veth (deleting one end deletes the pair)
-	cmd := execCommand("sudo", "ip", "link", "delete", veth0)
+	cmd := execCommand("ip", "link", "delete", veth0)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ip link delete failed: %v (output: %s)", err, string(output))
@@ -207,7 +207,7 @@ func (w *WebSocketAgent) deleteVethPair(peerID int) error {
 
 // deleteNamespace deletes a network namespace
 func (w *WebSocketAgent) deleteNamespace(namespace string) error {
-	cmd := execCommand("sudo", "ip", "netns", "delete", namespace)
+	cmd := execCommand("ip", "netns", "delete", namespace)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ip netns delete failed: %v (output: %s)", err, string(output))
@@ -218,7 +218,7 @@ func (w *WebSocketAgent) deleteNamespace(namespace string) error {
 // deleteConfigFile deletes a WireGuard config file with backup
 func (w *WebSocketAgent) deleteConfigFile(configPath string) error {
 	// Use sudo rm since /etc/wireguard requires root
-	cmd := execCommand("sudo", "rm", "-f", configPath)
+	cmd := execCommand("rm", "-f", configPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("rm config failed: %v (output: %s)", err, string(output))
@@ -242,7 +242,7 @@ func (w *WebSocketAgent) verifyOverlayDeleted(namespace, configPath string, peer
 
 	// Check veth
 	veth0 := fmt.Sprintf("v0-%d", peerID)
-	checkCmd := execCommand("sudo", "ip", "link", "show", veth0)
+	checkCmd := execCommand("ip", "link", "show", veth0)
 	if checkCmd.Run() == nil {
 		stillExists = append(stillExists, fmt.Sprintf("veth %s still exists", veth0))
 	}
@@ -259,7 +259,7 @@ func (w *WebSocketAgent) verifyOverlayDeleted(namespace, configPath string, peer
 
 // namespaceExists checks if a network namespace exists
 func namespaceExists(namespace string) bool {
-	cmd := execCommand("sudo", "ip", "netns", "list")
+	cmd := execCommand("ip", "netns", "list")
 	output, err := cmd.Output()
 	if err != nil {
 		return false
@@ -270,7 +270,7 @@ func namespaceExists(namespace string) bool {
 // overlayFileExists checks if a file exists (using sudo for /etc/wireguard)
 // Named differently from openvpn_log_monitor.go's fileExists to avoid redeclaration
 func overlayFileExists(path string) bool {
-	cmd := execCommand("sudo", "test", "-f", path)
+	cmd := execCommand("test", "-f", path)
 	return cmd.Run() == nil
 }
 
@@ -280,12 +280,12 @@ func CleanupIptablesForPeer(peerID int) error {
 	veth0 := fmt.Sprintf("v0-%d", peerID)
 
 	// Remove FORWARD rules
-	execCommand("sudo", "iptables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
-	execCommand("sudo", "iptables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
+	execCommand("iptables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
+	execCommand("iptables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
 
 	// Remove NAT rules - need to find and delete by matching veth interface
 	// List all NAT rules and delete ones matching our veth
-	cmd := execCommand("sudo", "iptables", "-t", "nat", "-S", "POSTROUTING")
+	cmd := execCommand("iptables", "-t", "nat", "-S", "POSTROUTING")
 	output, err := cmd.Output()
 	if err == nil {
 		lines := strings.Split(string(output), "\n")
@@ -297,7 +297,7 @@ func CleanupIptablesForPeer(peerID int) error {
 					args := strings.Fields(rule)
 					if len(args) > 0 {
 						deleteArgs := append([]string{"iptables", "-t", "nat", "-D"}, args...)
-						execCommand("sudo", deleteArgs...).Run()
+						execCommand(deleteArgs[0], deleteArgs[1:]...).Run()
 					}
 				}
 			}
@@ -309,7 +309,7 @@ func CleanupIptablesForPeer(peerID int) error {
 
 // Legacy function for backward compatibility - redirects to new implementation
 func deleteNetworkNamespace(namespace string) error {
-	cmd := execCommand("sudo", "ip", "netns", "delete", namespace)
+	cmd := execCommand("ip", "netns", "delete", namespace)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ip netns delete failed: %v (output: %s)", err, string(output))
@@ -345,7 +345,7 @@ func extractInterfaceFromNamespace(namespace string) string {
 
 // stopWireGuardInNamespace is a legacy wrapper
 func stopWireGuardInNamespace(namespace, interfaceName string) error {
-	cmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName)
+	cmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("wg-quick down failed: %v (output: %s)", err, string(output))
@@ -356,7 +356,7 @@ func stopWireGuardInNamespace(namespace, interfaceName string) error {
 // removeConfigFile removes a WireGuard config file
 func removeConfigFile(interfaceName string) error {
 	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
-	cmd := execCommand("sudo", "rm", "-f", configPath)
+	cmd := execCommand("rm", "-f", configPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("rm config failed: %v (output: %s)", err, string(output))

@@ -129,7 +129,7 @@ func (m *CoreDNSManager) EnsureInstalled() error {
 	}
 
 	// Try apt-get first (Debian/Ubuntu)
-	cmd := execCommand("sudo", "apt-get", "install", "-y", "coredns")
+	cmd := execCommand("apt-get", "install", "-y", "coredns")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Warning("apt-get install failed: %v, trying manual download", err)
@@ -162,7 +162,7 @@ func (m *CoreDNSManager) EnsureDirectories() error {
 	for _, dir := range dirs {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			// Try with sudo
-			cmd := execCommand("sudo", "mkdir", "-p", dir)
+			cmd := execCommand("mkdir", "-p", dir)
 			if output, err := cmd.CombinedOutput(); err != nil {
 				return fmt.Errorf("failed to create directory %s: %v, output: %s", dir, err, string(output))
 			}
@@ -218,11 +218,11 @@ func (m *CoreDNSManager) startWithSystemd() error {
 	}
 
 	// Enable service
-	cmd := execCommand("sudo", "systemctl", "enable", "coredns")
+	cmd := execCommand("systemctl", "enable", "coredns")
 	cmd.CombinedOutput() // Ignore error - service might not exist yet
 
 	// Start service
-	cmd = execCommand("sudo", "systemctl", "start", "coredns")
+	cmd = execCommand("systemctl", "start", "coredns")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to start CoreDNS service: %v, output: %s", err, string(output))
@@ -284,7 +284,7 @@ func (m *CoreDNSManager) stopWithSystemd() error {
 		return fmt.Errorf("sudo validation failed: %w", err)
 	}
 
-	cmd := execCommand("sudo", "systemctl", "stop", "coredns")
+	cmd := execCommand("systemctl", "stop", "coredns")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to stop CoreDNS service: %v, output: %s", err, string(output))
@@ -337,7 +337,7 @@ func (m *CoreDNSManager) Reload() error {
 
 	// Try systemd reload
 	if m.isSystemdAvailable() {
-		cmd := execCommand("sudo", "systemctl", "reload", "coredns")
+		cmd := execCommand("systemctl", "reload", "coredns")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Reload failed, doing restart: %v, output: %s", err, string(output))
 			return m.Restart()

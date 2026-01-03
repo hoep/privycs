@@ -208,7 +208,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 	case "debian":
 		// Debian: Use standard repositories (no PPA needed)
 		w.sendProgress("packages", 26, "Updating package lists", "in_progress")
-		cmd = execCommand("sudo", "apt-get", "update", "-qq") // #nosec G204
+		cmd = execCommand("apt-get", "update", "-qq") // #nosec G204
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("apt-get update failed: %v, output: %s", err, string(output))
@@ -217,7 +217,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 		// Install Suricata from standard Debian repositories
 		w.sendProgress("packages", 30, "Installing Suricata from Debian repositories", "in_progress")
-		cmd = execCommand("sudo", "apt-get", "install", "-y", "-qq", "suricata", "jq") // #nosec G204
+		cmd = execCommand("apt-get", "install", "-y", "-qq", "suricata", "jq") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("Failed to install Suricata: %v, output: %s", err, string(output))
@@ -227,7 +227,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 	case "ubuntu":
 		// Ubuntu: Try PPA for latest version, fallback to standard repos
 		w.sendProgress("packages", 26, "Updating package lists", "in_progress")
-		cmd = execCommand("sudo", "apt-get", "update", "-qq") // #nosec G204
+		cmd = execCommand("apt-get", "update", "-qq") // #nosec G204
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("apt-get update failed: %v, output: %s", err, string(output))
@@ -236,7 +236,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 		// Install software-properties-common for PPA support
 		w.sendProgress("packages", 28, "Installing prerequisites", "in_progress")
-		cmd = execCommand("sudo", "apt-get", "install", "-y", "-qq", "software-properties-common") // #nosec G204
+		cmd = execCommand("apt-get", "install", "-y", "-qq", "software-properties-common") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			logger.Warning("Failed to install prerequisites: %v, output: %s", err, string(output))
@@ -244,20 +244,20 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 		// Try to add Suricata PPA (Ubuntu only)
 		w.sendProgress("packages", 30, "Adding Suricata repository", "in_progress")
-		cmd = execCommand("sudo", "add-apt-repository", "-y", "ppa:oisf/suricata-stable") // #nosec G204
+		cmd = execCommand("add-apt-repository", "-y", "ppa:oisf/suricata-stable") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			logger.Warning("Failed to add Suricata PPA: %v, output: %s - will use standard repos", err, string(output))
 			w.sendProgress("packages", 30, "PPA unavailable, using standard repositories", "in_progress")
 		} else {
 			// Update after PPA
-			cmd = execCommand("sudo", "apt-get", "update", "-qq") // #nosec G204
+			cmd = execCommand("apt-get", "update", "-qq") // #nosec G204
 			_, _ = cmd.CombinedOutput()
 		}
 
 		// Install Suricata (from PPA or standard repos)
 		w.sendProgress("packages", 35, "Installing Suricata", "in_progress")
-		cmd = execCommand("sudo", "apt-get", "install", "-y", "-qq", "suricata", "jq") // #nosec G204
+		cmd = execCommand("apt-get", "install", "-y", "-qq", "suricata", "jq") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("Failed to install Suricata: %v, output: %s", err, string(output))
@@ -267,11 +267,11 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 	case "centos", "rhel", "rocky", "almalinux":
 		// Install EPEL
 		w.sendProgress("packages", 28, "Installing EPEL repository", "in_progress")
-		cmd = execCommand("sudo", "yum", "install", "-y", "-q", "epel-release") // #nosec G204
+		cmd = execCommand("yum", "install", "-y", "-q", "epel-release") // #nosec G204
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			// Try dnf
-			cmd = execCommand("sudo", "dnf", "install", "-y", "-q", "epel-release") // #nosec G204
+			cmd = execCommand("dnf", "install", "-y", "-q", "epel-release") // #nosec G204
 			output, err = cmd.CombinedOutput()
 			if err != nil {
 				logger.Error("Failed to install EPEL: %v, output: %s", err, string(output))
@@ -281,11 +281,11 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 		// Install Suricata
 		w.sendProgress("packages", 35, "Installing Suricata", "in_progress")
-		cmd = execCommand("sudo", "yum", "install", "-y", "-q", "suricata", "jq") // #nosec G204
+		cmd = execCommand("yum", "install", "-y", "-q", "suricata", "jq") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			// Try dnf
-			cmd = execCommand("sudo", "dnf", "install", "-y", "-q", "suricata", "jq") // #nosec G204
+			cmd = execCommand("dnf", "install", "-y", "-q", "suricata", "jq") // #nosec G204
 			output, err = cmd.CombinedOutput()
 			if err != nil {
 				logger.Error("Failed to install Suricata: %v, output: %s", err, string(output))
@@ -295,7 +295,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 	case "fedora":
 		w.sendProgress("packages", 30, "Installing Suricata", "in_progress")
-		cmd = execCommand("sudo", "dnf", "install", "-y", "-q", "suricata", "jq") // #nosec G204
+		cmd = execCommand("dnf", "install", "-y", "-q", "suricata", "jq") // #nosec G204
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("Failed to install Suricata: %v, output: %s", err, string(output))
@@ -321,14 +321,14 @@ func (w *WebSocketAgent) configureSuricata(interfaceName, homeNet, mode string) 
 
 	// Backup original config
 	backupPath := fmt.Sprintf("%s.backup.%s", configPath, time.Now().Format("20060102_150405"))
-	cmd := execCommand("sudo", "cp", configPath, backupPath) // #nosec G204
+	cmd := execCommand("cp", configPath, backupPath) // #nosec G204
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to backup config: %v", err)
 	}
 
 	// Configure interface
 	w.sendProgress("config", 52, fmt.Sprintf("Setting interface to %s", interfaceName), "in_progress")
-	cmd = execCommand("sudo", "sed", "-i", fmt.Sprintf("s/interface: .*/interface: %s/", interfaceName), configPath) // #nosec G204
+	cmd = execCommand("sed", "-i", fmt.Sprintf("s/interface: .*/interface: %s/", interfaceName), configPath) // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to configure interface: %v", err)
 	}
@@ -337,18 +337,18 @@ func (w *WebSocketAgent) configureSuricata(interfaceName, homeNet, mode string) 
 	w.sendProgress("config", 55, fmt.Sprintf("Setting HOME_NET to %s", homeNet), "in_progress")
 	homeNetEscaped := strings.ReplaceAll(homeNet, "/", "\\/")
 	sedCmd := fmt.Sprintf("s|HOME_NET:.*|HOME_NET: \"[%s]\"|", homeNetEscaped)
-	cmd = execCommand("sudo", "sed", "-i", sedCmd, configPath) // #nosec G204
+	cmd = execCommand("sed", "-i", sedCmd, configPath) // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to configure HOME_NET: %v", err)
 	}
 
 	// Create log directory
-	cmd = execCommand("sudo", "mkdir", "-p", "/var/log/suricata") // #nosec G204
+	cmd = execCommand("mkdir", "-p", "/var/log/suricata") // #nosec G204
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to create log directory: %v", err)
 	}
 
-	cmd = execCommand("sudo", "chmod", "755", "/var/log/suricata") // #nosec G204
+	cmd = execCommand("chmod", "755", "/var/log/suricata") // #nosec G204
 	_ = cmd.Run()
 
 	return nil
@@ -361,7 +361,7 @@ func (w *WebSocketAgent) updateSuricataRules() error {
 	if err := cmd.Run(); err == nil {
 		// Use suricata-update
 		w.sendProgress("rules", 70, "Running suricata-update", "in_progress")
-		cmd = execCommand("sudo", "suricata-update") // #nosec G204
+		cmd = execCommand("suricata-update") // #nosec G204
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("suricata-update failed: %v, output: %s", err, string(output))
@@ -374,7 +374,7 @@ func (w *WebSocketAgent) updateSuricataRules() error {
 		configPath := "/etc/suricata/suricata.yaml"
 
 		// Replace rule-files section to use only suricata-update rules
-		sedCmd := execCommand("sudo", "sed", "-i",
+		sedCmd := execCommand("sed", "-i",
 			"s|  - suricata.rules|  - /var/lib/suricata/rules/suricata.rules|g",
 			configPath) // #nosec G204
 		if err := sedCmd.Run(); err != nil {
@@ -382,7 +382,7 @@ func (w *WebSocketAgent) updateSuricataRules() error {
 		}
 
 		// Disable default-rule-path to avoid duplicate rules with suricata-update
-		sedCmd = execCommand("sudo", "sed", "-i",
+		sedCmd = execCommand("sed", "-i",
 			"s|^default-rule-path: /etc/suricata/rules|#default-rule-path: /etc/suricata/rules  # Disabled to avoid duplicates|g",
 			configPath) // #nosec G204
 		if err := sedCmd.Run(); err != nil {
@@ -394,7 +394,7 @@ func (w *WebSocketAgent) updateSuricataRules() error {
 
 	// Test configuration
 	w.sendProgress("rules", 73, "Testing Suricata configuration", "in_progress")
-	cmd = execCommand("sudo", "suricata", "-T", "-c", "/etc/suricata/suricata.yaml") // #nosec G204
+	cmd = execCommand("suricata", "-T", "-c", "/etc/suricata/suricata.yaml") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Configuration test failed: %v, output: %s", err, string(output))
@@ -409,14 +409,14 @@ func (w *WebSocketAgent) updateSuricataRules() error {
 func (w *WebSocketAgent) configureSuricataService(interfaceName string) error {
 	// Enable service
 	w.sendProgress("service", 82, "Enabling Suricata service", "in_progress")
-	cmd := execCommand("sudo", "systemctl", "enable", "suricata") // #nosec G204
+	cmd := execCommand("systemctl", "enable", "suricata") // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to enable service: %v", err)
 	}
 
 	// Create override directory
 	overrideDir := "/etc/systemd/system/suricata.service.d"
-	cmd = execCommand("sudo", "mkdir", "-p", overrideDir) // #nosec G204
+	cmd = execCommand("mkdir", "-p", overrideDir) // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to create override directory: %v", err)
 	}
@@ -432,7 +432,7 @@ TimeoutStartSec=180
 `, interfaceName)
 
 	// Write override file (using echo and sudo tee)
-	cmd = execCommand("sudo", "tee", fmt.Sprintf("%s/override.conf", overrideDir)) // #nosec G204
+	cmd = execCommand("tee", fmt.Sprintf("%s/override.conf", overrideDir)) // #nosec G204
 	cmd.Stdin = strings.NewReader(overrideContent)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to write override config: %v", err)
@@ -440,7 +440,7 @@ TimeoutStartSec=180
 
 	// Reload systemd
 	w.sendProgress("service", 85, "Reloading systemd", "in_progress")
-	cmd = execCommand("sudo", "systemctl", "daemon-reload") // #nosec G204
+	cmd = execCommand("systemctl", "daemon-reload") // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to reload systemd: %v", err)
 	}
@@ -450,7 +450,7 @@ TimeoutStartSec=180
 
 // startSuricataService starts Suricata service
 func (w *WebSocketAgent) startSuricataService() error {
-	cmd := execCommand("sudo", "systemctl", "start", "suricata") // #nosec G204
+	cmd := execCommand("systemctl", "start", "suricata") // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to start service: %v", err)
 	}
@@ -459,7 +459,7 @@ func (w *WebSocketAgent) startSuricataService() error {
 	// With Type=simple and TimeoutStartSec=180, systemd handles the timeout
 	w.sendProgress("service", 92, "Waiting for service to start (may take up to 3 minutes)", "in_progress")
 	for i := 0; i < 60; i++ {
-		cmd = execCommand("sudo", "systemctl", "is-active", "suricata") // #nosec G204
+		cmd = execCommand("systemctl", "is-active", "suricata") // #nosec G204
 		if err := cmd.Run(); err == nil {
 			return nil
 		}
@@ -472,7 +472,7 @@ func (w *WebSocketAgent) startSuricataService() error {
 // verifySuricataInstallation verifies installation
 func (w *WebSocketAgent) verifySuricataInstallation() error {
 	// Check service status
-	cmd := execCommand("sudo", "systemctl", "is-active", "suricata") // #nosec G204
+	cmd := execCommand("systemctl", "is-active", "suricata") // #nosec G204
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("service is not running")
 	}

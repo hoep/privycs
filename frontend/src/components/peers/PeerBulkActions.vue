@@ -258,8 +258,10 @@ import {
 import axios from 'axios'
 import { buildApiUrl } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import { useMassDeleteStore } from '@/stores/massDelete'
 
 const { showToast } = useToast()
+const massDeleteStore = useMassDeleteStore()
 
 const props = defineProps({
   selectedPeers: {
@@ -306,6 +308,9 @@ const executeBulkDelete = async () => {
       processed: 0
     }
 
+    // Start global mass delete indicator (shows in header on all pages)
+    massDeleteStore.startOperation(props.selectedPeers.length, 'peers')
+
     // Build bulk operation request
     const requestData = {
       type: 'remove',
@@ -349,6 +354,8 @@ const executeBulkDelete = async () => {
   } catch (error) {
     console.error('Bulk delete failed:', error)
     showToast(`Bulk delete failed: ${error.response?.data?.message || error.message}`, 'error')
+    // Reset global indicator on error
+    massDeleteStore.reset()
   } finally {
     processing.value = false
   }

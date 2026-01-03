@@ -25,9 +25,13 @@
               </div>
             </div>
           </div>
-          <div class="flex items-center space-x-2 text-sm text-text-secondary">
-            <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
-            <span>Live</span>
+          <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator -->
+            <MassDeleteIndicator />
+            <div class="flex items-center space-x-2 text-sm text-text-secondary">
+              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
+              <span>Live</span>
+            </div>
           </div>
         </div>
       </div>
@@ -506,6 +510,7 @@ import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import { getActiveShields } from '@/services/shieldApi'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { getInterfaces } from '@/services/interfacesApi'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
 // View mode
 const viewMode = ref('both')

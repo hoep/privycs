@@ -272,7 +272,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	logger.Debug("Writing CCD file: %s with content length: %d", ccdPath, len(ccdContent))
 
 	// Use sudo tee to write as root since /etc/openvpn is owned by root
-	cmd := execCommand("sudo", "tee", ccdPath)
+	cmd := execCommand("tee", ccdPath)
 	cmd.Stdin = strings.NewReader(ccdContent)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		logger.Error("Failed to write CCD file: %v, output: %s", err, string(output))
@@ -283,7 +283,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	}
 
 	// Set proper permissions
-	chmodCmd := execCommand("sudo", "chmod", "644", ccdPath)
+	chmodCmd := execCommand("chmod", "644", ccdPath)
 	if err := chmodCmd.Run(); err != nil {
 		logger.Warning("Failed to set ccd file permissions: %v", err)
 	}
@@ -449,7 +449,7 @@ func (w *WebSocketAgent) disconnectOpenVPNClientCommand(args map[string]interfac
 
 	// Send kill command via management interface
 	killCmd := fmt.Sprintf("kill %s\n", commonName)
-	cmd := execCommand("sudo", "bash", "-c",
+	cmd := execCommand("bash", "-c",
 		fmt.Sprintf("echo '%s' | nc localhost %d", killCmd, managementPort))
 
 	output, err := cmd.CombinedOutput()
@@ -493,7 +493,7 @@ func (w *WebSocketAgent) deleteOpenVPNClientCommand(args map[string]interface{})
 
 	// Helper to remove file with sudo
 	removeWithSudo := func(path string) error {
-		cmd := execCommand("sudo", "rm", "-f", path)
+		cmd := execCommand("rm", "-f", path)
 		return cmd.Run()
 	}
 
@@ -598,7 +598,7 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 
 	// Ensure directory exists with sudo
 	crlDir := filepath.Dir(crlPath)
-	cmd := execCommand("sudo", "mkdir", "-p", crlDir)
+	cmd := execCommand("mkdir", "-p", crlDir)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -627,7 +627,7 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 	tmpFile.Close()
 
 	// Move with sudo
-	cmd = execCommand("sudo", "mv", tmpPath, crlPath)
+	cmd = execCommand("mv", tmpPath, crlPath)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -636,7 +636,7 @@ func (w *WebSocketAgent) updateOpenVPNCRLCommand(args map[string]interface{}) *C
 	}
 
 	// Set permissions with sudo
-	cmd = execCommand("sudo", "chmod", "644", crlPath)
+	cmd = execCommand("chmod", "644", crlPath)
 	cmd.Run()
 
 	logger.Info("CRL updated for interface %s at %s", interfaceName, crlPath)

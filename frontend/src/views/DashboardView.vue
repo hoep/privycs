@@ -22,6 +22,8 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator -->
+            <MassDeleteIndicator />
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -483,6 +485,7 @@ import { useHybridMetrics } from '@/composables/useHybridMetrics'
 import { useTheme } from '@/composables/useTheme'
 import { API_ENDPOINTS, buildApiUrl, getAPIBaseURL } from '@/config/api'
 import sslConfigAPI from '@/services/sslConfigApi'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
 // Initialize hybrid metrics (Gateway WebSocket + Agent Database)
 // This provides the best of both data sources:

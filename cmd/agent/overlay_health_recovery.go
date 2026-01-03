@@ -271,7 +271,7 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 
 	// Step 1: Stop WireGuard in namespace (ignore errors - might not be running)
 	// #nosec G204 -- namespace and peerName are validated internal identifiers
-	stopCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", peerName)
+	stopCmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", peerName)
 	_ = stopCmd.Run() // Ignore error
 
 	// Step 2: Wait briefly for clean shutdown
@@ -293,7 +293,7 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 			_, _, vethGatewayIP, _ := CalculateVethSubnet(entry.PeerID)
 			// Add route for new endpoint IP
 			// #nosec G204 -- namespace and IPs are validated
-			routeCmd := execCommand("sudo", "ip", "netns", "exec", namespace,
+			routeCmd := execCommand("ip", "netns", "exec", namespace,
 				"ip", "route", "replace", resolvedIPs[0], "via", vethGatewayIP)
 			if routeErr := routeCmd.Run(); routeErr != nil {
 				logger.Debug("Endpoint route update for %s: %v", resolvedIPs[0], routeErr)
@@ -305,7 +305,7 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 
 	// Step 3: Start WireGuard in namespace
 	// #nosec G204 -- namespace and peerName are validated internal identifiers
-	startCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
+	startCmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
 	if output, err := startCmd.CombinedOutput(); err != nil {
 		entry.RetryCount++
 		return fmt.Errorf("wg-quick up failed: %s", string(output))
@@ -313,7 +313,7 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 
 	// Step 4: Re-add NAT MASQUERADE rule (might have been lost)
 	// #nosec G204 -- namespace and peerName are validated internal identifiers
-	natCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 	_ = natCmd.Run() // Ignore error if rule already exists
 
 	// Step 5: Wait for connection to establish (handshake needs time)

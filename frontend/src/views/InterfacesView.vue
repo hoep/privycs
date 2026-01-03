@@ -20,6 +20,8 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator -->
+            <MassDeleteIndicator />
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -1028,6 +1030,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import InterfaceSetupWizard from '@/components/interfaces/InterfaceSetupWizard.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
 const { showToast } = useToast()
 

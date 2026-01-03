@@ -177,7 +177,7 @@ func (m *WireGuardKernelMonitor) initializeKernelTime() {
 	}
 
 	// Get dmesg with monotonic timestamps - include debug level for WireGuard events
-	cmd := execCommand("sudo", "dmesg") // #nosec G204
+	cmd := execCommand("dmesg") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Warning("Failed to read dmesg for kernel time init: %v", err)
@@ -220,7 +220,7 @@ func (m *WireGuardKernelMonitor) scanKernelLogs() {
 	}
 
 	// Run dmesg with sudo - no level filter because WireGuard events are at debug level
-	cmd := execCommand("sudo", "dmesg") // #nosec G204
+	cmd := execCommand("dmesg") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Failed to read kernel logs: %v", err)

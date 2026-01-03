@@ -214,7 +214,7 @@ func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandR
 		}
 	}
 
-	cmd := execCommand("sudo", fullArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand(fullArgs[0], fullArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -289,7 +289,7 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 
 	// Build sudo command: sudo wg set interface peer publicKey remove
 	sudoArgs := append([]string{"wg"}, cmdArgs...)
-	cmd := execCommand("sudo", sudoArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand(sudoArgs[0], sudoArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		outputStr := string(output)

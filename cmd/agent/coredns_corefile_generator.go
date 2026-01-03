@@ -318,7 +318,7 @@ func (m *CoreDNSManager) WriteCorefile(config *CoreDNSConfig) error {
 	tmpPath := m.configPath + ".tmp"
 	if err := os.WriteFile(tmpPath, []byte(content), 0644); err != nil {
 		// Try with sudo
-		cmd := execCommand("sudo", "tee", tmpPath)
+		cmd := execCommand("tee", tmpPath)
 		cmd.Stdin = strings.NewReader(content)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to write Corefile: %v, output: %s", err, string(output))
@@ -334,7 +334,7 @@ func (m *CoreDNSManager) WriteCorefile(config *CoreDNSConfig) error {
 	// Move to final location
 	if err := os.Rename(tmpPath, m.configPath); err != nil {
 		// Try with sudo
-		cmd := execCommand("sudo", "mv", tmpPath, m.configPath)
+		cmd := execCommand("mv", tmpPath, m.configPath)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to move Corefile: %v, output: %s", err, string(output))
 		}

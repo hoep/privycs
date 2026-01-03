@@ -20,6 +20,8 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <!-- Mass Delete Indicator -->
+            <MassDeleteIndicator />
             <div class="flex items-center space-x-2 text-sm text-text-tertiary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -277,17 +279,17 @@
               </p>
             </div>
           </div>
-          <!-- Chart -->
+          <!-- Chart - WebSocket-based, no polling -->
           <div class="mt-1">
             <BandwidthEChart
-            :upload-bytes="bandwidthData.uploadBytes"
-            :download-bytes="bandwidthData.downloadBytes"
-            :max-bandwidth="bandwidthData.maxBandwidth"
-            :is-dark="isDarkMode"
-            :auto-refresh="true"
-            :refresh-interval="5000"
-            :data-limit="60"
-          />
+              :upload-bytes="bandwidthData.uploadBytes"
+              :download-bytes="bandwidthData.downloadBytes"
+              :max-bandwidth="bandwidthData.maxBandwidth"
+              :is-dark="isDarkMode"
+              :auto-refresh="false"
+              :upload-history="bandwidthHistory.upload"
+              :download-history="bandwidthHistory.download"
+            />
           </div>
         </div>
       </div>
@@ -589,6 +591,7 @@ import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
 import AgentConfigModal from '@/components/agent/AgentConfigModal.vue'
 import SiteHealth from './servers/SiteHealth.vue'
 import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
+import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
 // Tab management
 const activeTab = ref('overview')
@@ -636,9 +639,10 @@ const {
   enableAgentStatus: false
 })
 
-// Keep Gateway system metrics on WebSocket for potential future use
+// Gateway system metrics via WebSocket - used for real-time bandwidth updates
 const {
   performanceMetrics,
+  rawMetrics,
   isConnected: gatewayConnected,
   connect: connectGateway
 } = useRealtimeMetrics()
@@ -863,38 +867,95 @@ const isDarkMode = computed(() => {
   return document.documentElement.classList.contains('dark')
 })
 
-// Bandwidth data state
+// Bandwidth history for chart (WebSocket-based, no polling)
+const BANDWIDTH_HISTORY_SIZE = 50
+const bandwidthHistory = ref({
+  upload: [] as number[],
+  download: [] as number[],
+  initialized: false
+})
+
+// Current bandwidth values from WebSocket
 const bandwidthState = ref({
   uploadBytes: 0,
   downloadBytes: 0,
-  lastUpdate: null,
-  isLoading: false,
-  error: null
+  lastUpdate: null as Date | null
 })
 
-// Fetch latest bandwidth data from same API as chart
-const fetchLatestBandwidthData = async () => {
-  try {
-    bandwidthState.value.isLoading = true
-    bandwidthState.value.error = null
+// Previous byte counters for rate calculation (WebSocket sends absolute values)
+const prevByteCounts = ref({
+  tx: 0,
+  rx: 0
+})
 
-    const result = await apiRequest('/api/v1/agents/bandwidth/history?limit=1')
+// Load initial bandwidth history from DB (once on mount)
+const loadInitialBandwidthHistory = async () => {
+  try {
+    const result = await apiRequest(`/api/v1/agents/bandwidth/history?limit=${BANDWIDTH_HISTORY_SIZE}`)
     if (result.data && result.data.length > 0) {
-      const latestData = result.data[0]
-      bandwidthState.value.uploadBytes = latestData.tx_bytes_per_sec || 0
-      bandwidthState.value.downloadBytes = latestData.rx_bytes_per_sec || 0
-      // API returns 'time' not 'timestamp'
-      bandwidthState.value.lastUpdate = new Date(latestData.time || latestData.timestamp)
+      // Sort by time ascending (oldest first)
+      const sorted = [...result.data].sort((a, b) =>
+        new Date(a.time || a.timestamp).getTime() - new Date(b.time || b.timestamp).getTime()
+      )
+      bandwidthHistory.value.upload = sorted.map(d => d.tx_bytes_per_sec || 0)
+      bandwidthHistory.value.download = sorted.map(d => d.rx_bytes_per_sec || 0)
+
+      // Set current values from latest
+      const latest = sorted[sorted.length - 1]
+      bandwidthState.value.uploadBytes = latest.tx_bytes_per_sec || 0
+      bandwidthState.value.downloadBytes = latest.rx_bytes_per_sec || 0
+      bandwidthState.value.lastUpdate = new Date(latest.time || latest.timestamp)
     }
+    bandwidthHistory.value.initialized = true
   } catch (error) {
-    console.error('Failed to fetch bandwidth data:', error)
-    bandwidthState.value.error = error.message
-  } finally {
-    bandwidthState.value.isLoading = false
+    console.error('Failed to load initial bandwidth history:', error)
+    bandwidthHistory.value.initialized = true // Mark as initialized even on error
   }
 }
 
-// Bandwidth data for dual-ring chart
+// Watch WebSocket metrics and update bandwidth history
+watch(rawMetrics, (newMetrics) => {
+  if (!newMetrics?.data || !bandwidthHistory.value.initialized) return
+
+  // Extract network bytes from WebSocket message (absolute counters since boot)
+  const data = newMetrics.data
+  const txBytes = data.network_bytes_sent || 0
+  const rxBytes = data.network_bytes_received || 0
+
+  // Skip if no valid data
+  if (txBytes === 0 && rxBytes === 0) return
+
+  // Calculate bytes per second from absolute counters
+  const now = Date.now()
+  if (bandwidthState.value.lastUpdate && prevByteCounts.value.tx > 0) {
+    const timeDiff = (now - bandwidthState.value.lastUpdate.getTime()) / 1000
+
+    // Only calculate rate if time diff is reasonable (1-15 seconds)
+    if (timeDiff >= 1 && timeDiff < 15) {
+      const txDelta = txBytes - prevByteCounts.value.tx
+      const rxDelta = rxBytes - prevByteCounts.value.rx
+
+      // Only update if we have positive delta (counters should only increase)
+      if (txDelta >= 0 && rxDelta >= 0) {
+        const txRate = txDelta / timeDiff
+        const rxRate = rxDelta / timeDiff
+
+        // Add to history (keep last BANDWIDTH_HISTORY_SIZE values)
+        bandwidthHistory.value.upload = [...bandwidthHistory.value.upload.slice(-(BANDWIDTH_HISTORY_SIZE - 1)), txRate]
+        bandwidthHistory.value.download = [...bandwidthHistory.value.download.slice(-(BANDWIDTH_HISTORY_SIZE - 1)), rxRate]
+        bandwidthState.value.uploadBytes = txRate
+        bandwidthState.value.downloadBytes = rxRate
+      }
+    }
+  }
+
+  // Store current values for next rate calculation
+  prevByteCounts.value.tx = txBytes
+  prevByteCounts.value.rx = rxBytes
+  bandwidthState.value.lastUpdate = new Date(now)
+}, { deep: true })
+
+// Bandwidth data for dual-ring chart display
 const bandwidthData = computed(() => {
   const uploadBytes = bandwidthState.value.uploadBytes
   const downloadBytes = bandwidthState.value.downloadBytes
@@ -910,20 +971,6 @@ const bandwidthData = computed(() => {
   }
 })
 
-// Auto-refresh bandwidth data every 5 seconds
-let bandwidthInterval = null
-const startBandwidthRefresh = () => {
-  fetchLatestBandwidthData() // Initial fetch
-  bandwidthInterval = setInterval(fetchLatestBandwidthData, 5000)
-}
-
-const stopBandwidthRefresh = () => {
-  if (bandwidthInterval) {
-    clearInterval(bandwidthInterval)
-    bandwidthInterval = null
-  }
-}
-
 // Auto-refresh latency data every 5 minutes
 let latencyInterval = null
 
@@ -931,15 +978,15 @@ onMounted(() => {
   loadServersData()
   loadHealthRankingData() // Load health ranking for metrics summary
   loadSitesLatencyHistory() // Load latency summary for mini chart
-  startBandwidthRefresh() // Start fetching same API as chart
+  loadInitialBandwidthHistory() // Load initial 50 values, then WebSocket takes over
   // Note: useAgentMetrics automatically starts fetching data on mount
+  // Note: useRealtimeMetrics automatically connects WebSocket on mount
 
   // Refresh latency chart data every 30 seconds
   latencyInterval = setInterval(loadSitesLatencyHistory, 30000)
 })
 
 onUnmounted(() => {
-  stopBandwidthRefresh()
   if (latencyInterval) {
     clearInterval(latencyInterval)
   }

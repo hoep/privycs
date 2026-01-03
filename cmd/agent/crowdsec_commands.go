@@ -166,7 +166,7 @@ func buildCscliCommand(target string, isIP, isCIDR bool, decisionType, duration,
 
 // executeBlockCommand executes the cscli block command
 func executeBlockCommand(cmdArgs []string, ipAddress, decisionType, duration, reason string) *CommandResult {
-	cmd := execCommand("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand(cmdArgs[0], cmdArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("CrowdSec block failed for %s: %v - %s", ipAddress, err, string(output))
@@ -256,7 +256,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 	}
 
 	// Execute cscli command
-	cmd := execCommand("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand(cmdArgs[0], cmdArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Check if error is "no decision found" - this is not a failure
@@ -294,7 +294,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 // getCrowdSecDecisions retrieves current CrowdSec decisions
 func getCrowdSecDecisions() ([]map[string]interface{}, error) {
 	// Execute: cscli decisions list -o json
-	cmd := execCommand("sudo", "cscli", "decisions", "list", "-o", "json")
+	cmd := execCommand("cscli", "decisions", "list", "-o", "json")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get decisions: %v - %s", err, string(output))
@@ -315,7 +315,7 @@ func getCrowdSecDecisions() ([]map[string]interface{}, error) {
 // getCrowdSecAlerts retrieves recent CrowdSec alerts
 func getCrowdSecAlerts() ([]map[string]interface{}, error) {
 	// Execute: cscli alerts list -o json
-	cmd := execCommand("sudo", "cscli", "alerts", "list", "-o", "json")
+	cmd := execCommand("cscli", "alerts", "list", "-o", "json")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get alerts: %v - %s", err, string(output))
@@ -333,7 +333,7 @@ func getCrowdSecAlerts() ([]map[string]interface{}, error) {
 
 // getIPSetSize gets the size of CrowdSec ipsets
 func getIPSetSize(ipsetName string) int {
-	cmd := execCommand("sudo", "ipset", "list", ipsetName)
+	cmd := execCommand("ipset", "list", ipsetName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return 0
@@ -371,7 +371,7 @@ func getCrowdSecServiceStatus() bool {
 // getCrowdSecBouncerMode gets the bouncer mode from config
 func getCrowdSecBouncerMode() string {
 	// Try to read bouncer config
-	cmd := execCommand("sudo", "grep", "^mode:", "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml")
+	cmd := execCommand("grep", "^mode:", "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Fallback: check which ipsets exist to determine mode
@@ -408,7 +408,7 @@ func (w *WebSocketAgent) crowdsecServiceStart() *CommandResult {
 	}
 
 	// Execute systemctl start command
-	cmd := execCommand("sudo", "systemctl", "start", "crowdsec")
+	cmd := execCommand("systemctl", "start", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("CrowdSec service start failed: %v - %s", err, string(output))
@@ -444,7 +444,7 @@ func (w *WebSocketAgent) crowdsecServiceStop() *CommandResult {
 	}
 
 	// Execute systemctl stop command
-	cmd := execCommand("sudo", "systemctl", "stop", "crowdsec")
+	cmd := execCommand("systemctl", "stop", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("CrowdSec service stop failed: %v - %s", err, string(output))
@@ -480,7 +480,7 @@ func (w *WebSocketAgent) crowdsecServiceRestart() *CommandResult {
 	}
 
 	// Execute systemctl restart command
-	cmd := execCommand("sudo", "systemctl", "restart", "crowdsec")
+	cmd := execCommand("systemctl", "restart", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("CrowdSec service restart failed: %v - %s", err, string(output))
@@ -516,7 +516,7 @@ func (w *WebSocketAgent) crowdsecServiceEnable() *CommandResult {
 	}
 
 	// Execute systemctl enable command
-	cmd := execCommand("sudo", "systemctl", "enable", "crowdsec")
+	cmd := execCommand("systemctl", "enable", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("CrowdSec service enable failed: %v - %s", err, string(output))
@@ -549,7 +549,7 @@ func (w *WebSocketAgent) crowdsecServiceDisable() *CommandResult {
 	}
 
 	// Execute systemctl disable command
-	cmd := execCommand("sudo", "systemctl", "disable", "crowdsec")
+	cmd := execCommand("systemctl", "disable", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("CrowdSec service disable failed: %v - %s", err, string(output))
@@ -693,7 +693,7 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 
 	// Step 4: Enable service on boot
 	logger.Info("Step 4/5: Enabling CrowdSec service")
-	cmd := execCommand("sudo", "systemctl", "enable", "crowdsec")
+	cmd := execCommand("systemctl", "enable", "crowdsec")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to enable CrowdSec service: %v - %s", err, string(output))
 	} else {
@@ -703,7 +703,7 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 	// Step 5: Start service if requested
 	if startService {
 		logger.Info("Step 5/5: Starting CrowdSec service")
-		cmd := execCommand("sudo", "systemctl", "start", "crowdsec")
+		cmd := execCommand("systemctl", "start", "crowdsec")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Error("Failed to start CrowdSec service: %v - %s", err, string(output))
 			return &CommandResult{
@@ -821,12 +821,12 @@ func installCrowdSecBouncer() error {
 
 	switch distro {
 	case "debian", "ubuntu":
-		cmd := execCommand("sudo", "apt-get", "install", "-y", "crowdsec-firewall-bouncer-iptables")
+		cmd := execCommand("apt-get", "install", "-y", "crowdsec-firewall-bouncer-iptables")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to install bouncer: %v - %s", err, string(output))
 		}
 	case "rhel", "centos", "rocky", "alma":
-		cmd := execCommand("sudo", "yum", "install", "-y", "crowdsec-firewall-bouncer-iptables")
+		cmd := execCommand("yum", "install", "-y", "crowdsec-firewall-bouncer-iptables")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to install bouncer: %v - %s", err, string(output))
 		}
@@ -842,13 +842,13 @@ func configureCrowdSecIPSetMode() error {
 	configPath := "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml"
 
 	// Use sed to update the mode configuration
-	cmd := execCommand("sudo", "sed", "-i", "s/^mode:.*/mode: ipset/", configPath)
+	cmd := execCommand("sed", "-i", "s/^mode:.*/mode: ipset/", configPath)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to configure ipset mode: %v - %s", err, string(output))
 	}
 
 	// Verify the change
-	cmd = execCommand("sudo", "grep", "^mode:", configPath)
+	cmd = execCommand("grep", "^mode:", configPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to verify ipset mode configuration: %v", err)
@@ -1055,7 +1055,7 @@ func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *Com
 	switch distro {
 	case "debian":
 		// Update CrowdSec on Debian/Ubuntu
-		cmd = execCommand("sudo", "apt-get", "update")
+		cmd = execCommand("apt-get", "update")
 		if err := cmd.Run(); err != nil {
 			return &CommandResult{
 				Success: false,
@@ -1063,7 +1063,7 @@ func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *Com
 			}
 		}
 
-		cmd = execCommand("sudo", "apt-get", "install", "--only-upgrade", "-y", "crowdsec", "crowdsec-firewall-bouncer-iptables")
+		cmd = execCommand("apt-get", "install", "--only-upgrade", "-y", "crowdsec", "crowdsec-firewall-bouncer-iptables")
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			return &CommandResult{
@@ -1074,7 +1074,7 @@ func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *Com
 
 	case "rhel":
 		// Update CrowdSec on RedHat/CentOS
-		cmd = execCommand("sudo", "yum", "update", "-y", "crowdsec", "crowdsec-firewall-bouncer-iptables")
+		cmd = execCommand("yum", "update", "-y", "crowdsec", "crowdsec-firewall-bouncer-iptables")
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			return &CommandResult{
@@ -1091,7 +1091,7 @@ func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *Com
 	}
 
 	// Restart CrowdSec service to apply update
-	cmd = execCommand("sudo", "systemctl", "restart", "crowdsec")
+	cmd = execCommand("systemctl", "restart", "crowdsec")
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to restart CrowdSec service: %v", err)
 	}

@@ -109,7 +109,7 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 	} else if config.CrowdSec != nil && !config.CrowdSec.Enabled {
 		// Remove config if disabled using sudo
 		configFile := filepath.Join(LogrotateDir, "crowdsec")
-		cmd := execCommand("sudo", "rm", "-f", configFile)
+		cmd := execCommand("rm", "-f", configFile)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to remove CrowdSec logrotate config: %v: %s", err, string(output))
 		} else {
@@ -131,7 +131,7 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 	} else if config.Suricata != nil && !config.Suricata.Enabled {
 		// Remove config if disabled using sudo
 		configFile := filepath.Join(LogrotateDir, "suricata")
-		cmd := execCommand("sudo", "rm", "-f", configFile)
+		cmd := execCommand("rm", "-f", configFile)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to remove Suricata logrotate config: %v: %s", err, string(output))
 		} else {
@@ -166,21 +166,21 @@ func (w *WebSocketAgent) applyLogRotateConfig(serviceName string, config *LogRot
 	content := w.generateLogrotateContent(config)
 
 	// Ensure logrotate.d directory exists using sudo
-	cmd := execCommand("sudo", "mkdir", "-p", LogrotateDir)
+	cmd := execCommand("mkdir", "-p", LogrotateDir)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("failed to create logrotate.d directory: %v: %s", err, string(output))
 	}
 
 	// Write configuration file using sudo tee
 	configFile := filepath.Join(LogrotateDir, serviceName)
-	cmd = execCommand("sudo", "tee", configFile)
+	cmd = execCommand("tee", configFile)
 	cmd.Stdin = strings.NewReader(content)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("failed to write logrotate config: %v: %s", err, string(output))
 	}
 
 	// Set correct permissions using sudo chmod
-	cmd = execCommand("sudo", "chmod", "0644", configFile)
+	cmd = execCommand("chmod", "0644", configFile)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to set permissions on %s: %v: %s", configFile, err, string(output))
 	}
@@ -188,7 +188,7 @@ func (w *WebSocketAgent) applyLogRotateConfig(serviceName string, config *LogRot
 	// Validate configuration with logrotate -d using sudo
 	if err := w.validateLogrotateConfig(configFile); err != nil {
 		// Remove invalid config file using sudo
-		execCommand("sudo", "rm", "-f", configFile).Run()
+		execCommand("rm", "-f", configFile).Run()
 		return "", fmt.Errorf("logrotate validation failed: %w", err)
 	}
 
@@ -273,7 +273,7 @@ func (w *WebSocketAgent) generateLogrotateContent(config *LogRotationConfig) str
 // validateLogrotateConfig validates a logrotate config file using sudo logrotate -d
 // Returns nil if config is valid or has only non-critical warnings (unknown group/user)
 func (w *WebSocketAgent) validateLogrotateConfig(configFile string) error {
-	cmd := execCommand("sudo", "logrotate", "-d", configFile)
+	cmd := execCommand("logrotate", "-d", configFile)
 	output, err := cmd.CombinedOutput()
 	outputStr := string(output)
 

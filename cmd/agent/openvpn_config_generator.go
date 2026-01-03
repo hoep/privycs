@@ -130,6 +130,7 @@ const serverConfigTemplate = `# OpenVPN Server Configuration
 tls-server{{end}}
 port {{.Port}}
 proto {{.Protocol}}
+{{if ne .InterfaceMode "client"}}multihome{{end}}
 dev {{.DeviceType}}
 {{if ne .InterfaceMode "client"}}topology {{.Topology}}
 push "topology {{.Topology}}"{{end}}
@@ -418,7 +419,7 @@ func getServerConfigDefaults() ServerConfigData {
 	return ServerConfigData{
 		BasicServerConfig: BasicServerConfig{
 			Port:       1194,
-			Protocol:   "udp",
+			Protocol:   "udp6", // udp6 enables dual-stack (IPv4 + IPv6) on Linux
 			DeviceType: "tun",
 			Topology:   "subnet",
 		},

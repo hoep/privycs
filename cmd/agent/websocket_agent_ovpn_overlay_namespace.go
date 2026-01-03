@@ -94,7 +94,7 @@ func (w *WebSocketAgent) ovpnOverlayNamespaceCreateCommand(args map[string]inter
 // createOvpnNetworkNamespace creates a network namespace for OpenVPN overlay
 func (w *WebSocketAgent) createOvpnNetworkNamespace(namespace string) error {
 	// Check if namespace already exists - requires sudo
-	checkCmd := execCommand("sudo", "ip", "netns", "list") // #nosec G204
+	checkCmd := execCommand("ip", "netns", "list") // #nosec G204
 	output, err := checkCmd.Output()
 	if err == nil && strings.Contains(string(output), namespace) {
 		logger.Info("OpenVPN overlay namespace already exists: %s", namespace)
@@ -115,7 +115,7 @@ func (w *WebSocketAgent) createOvpnNetworkNamespace(namespace string) error {
 		return fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := execCommand("sudo", createArgs...) // #nosec G204 -- validated
+	cmd := execCommand(createArgs[0], createArgs[1:]...) // #nosec G204 -- validated
 	cmdOutput, cmdErr := cmd.CombinedOutput()
 	if cmdErr != nil {
 		return fmt.Errorf("ip netns add failed: %w, output: %s", cmdErr, string(cmdOutput))
@@ -123,7 +123,7 @@ func (w *WebSocketAgent) createOvpnNetworkNamespace(namespace string) error {
 
 	// Enable loopback in namespace (requires sudo)
 	loArgs := []string{"ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up"}
-	loCmd := execCommand("sudo", loArgs...) // #nosec G204 -- validated
+	loCmd := execCommand(loArgs[0], loArgs[1:]...) // #nosec G204 -- validated
 	if err := loCmd.Run(); err != nil {
 		logger.Warning("Failed to enable loopback in %s: %v", namespace, err)
 	}
@@ -138,35 +138,35 @@ func (w *WebSocketAgent) createOvpnVethPairByID(namespace string, exitID int) er
 	veth0, veth1 := GetOvpnVethNames(exitID)
 
 	// Check if veth pair already exists
-	checkCmd := execCommand("sudo", "ip", "link", "show", veth0) // #nosec G204
+	checkCmd := execCommand("ip", "link", "show", veth0) // #nosec G204
 	if err := checkCmd.Run(); err == nil {
 		logger.Info("OpenVPN overlay veth pair %s already exists", veth0)
 		// Ensure interfaces are up
-		_ = execCommand("sudo", "ip", "link", "set", veth0, "up").Run()                                   // #nosec G204
-		_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run() // #nosec G204
+		_ = execCommand("ip", "link", "set", veth0, "up").Run()                                   // #nosec G204
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run() // #nosec G204
 		return nil
 	}
 
 	// Create veth pair (requires sudo)
-	createCmd := execCommand("sudo", "ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1) // #nosec G204
+	createCmd := execCommand("ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1) // #nosec G204
 	if output, err := createCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("create veth pair failed: %w, output: %s", err, string(output))
 	}
 
 	// Move veth1 into namespace (requires sudo)
-	moveCmd := execCommand("sudo", "ip", "link", "set", veth1, "netns", namespace) // #nosec G204
+	moveCmd := execCommand("ip", "link", "set", veth1, "netns", namespace) // #nosec G204
 	if output, err := moveCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("move veth to namespace failed: %w, output: %s", err, string(output))
 	}
 
 	// Bring up veth0 in host (requires sudo)
-	upCmd0 := execCommand("sudo", "ip", "link", "set", veth0, "up") // #nosec G204
+	upCmd0 := execCommand("ip", "link", "set", veth0, "up") // #nosec G204
 	if output, err := upCmd0.CombinedOutput(); err != nil {
 		return fmt.Errorf("bring up veth0 failed: %w, output: %s", err, string(output))
 	}
 
 	// Bring up veth1 in namespace (requires sudo)
-	upCmd1 := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up") // #nosec G204
+	upCmd1 := execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up") // #nosec G204
 	if output, err := upCmd1.CombinedOutput(); err != nil {
 		return fmt.Errorf("bring up veth1 failed: %w, output: %s", err, string(output))
 	}
@@ -219,13 +219,13 @@ func (w *WebSocketAgent) setupOvpnVethRoutingByID(namespace string, exitID int, 
 	nsIPNoMask := strings.Split(nsIPWithMask, "/")[0]
 
 	// Add IP to veth0 in host (ignore if already set) - requires sudo
-	_ = execCommand("sudo", "ip", "addr", "add", hostIPWithMask, "dev", veth0).Run() // #nosec G204
+	_ = execCommand("ip", "addr", "add", hostIPWithMask, "dev", veth0).Run() // #nosec G204
 
 	// Add IP to veth1 in namespace - requires sudo
-	_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run() // #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run() // #nosec G204
 
 	// Add default route in namespace via veth
-	_ = execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", hostIPNoMask).Run() // #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", hostIPNoMask).Run() // #nosec G204
 
 	// Extract endpoint IP (remove port)
 	endpointIP := vpnEndpoint
@@ -235,18 +235,18 @@ func (w *WebSocketAgent) setupOvpnVethRoutingByID(namespace string, exitID int, 
 
 	// Add route to VPN endpoint via veth in namespace - requires sudo
 	if endpointIP != "" {
-		routeCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", hostIPNoMask) // #nosec G204
+		routeCmd := execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", hostIPNoMask) // #nosec G204
 		if err := routeCmd.Run(); err != nil {
 			logger.Info("OpenVPN endpoint route to %s might already exist: %v", endpointIP, err)
 		}
 	}
 
 	// Add NAT for namespace traffic - requires sudo
-	natCmd := execCommand("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
+	natCmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
 	_ = natCmd.Run()                                                                                                             // Ignore if already exists
 
 	// Enable IP forwarding
-	_ = execCommand("sudo", "sysctl", "-w", "net.ipv4.ip_forward=1").Run() // #nosec G204
+	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run() // #nosec G204
 
 	logger.Info("Setup OpenVPN overlay veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil
@@ -339,7 +339,7 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 		pidBytes, _ := os.ReadFile(pidPath)
 		if len(pidBytes) > 0 {
 			pid := strings.TrimSpace(string(pidBytes))
-			checkCmd := execCommand("sudo", "kill", "-0", pid) // #nosec G204
+			checkCmd := execCommand("kill", "-0", pid) // #nosec G204
 			if checkCmd.Run() == nil {
 				logger.Info("OpenVPN %s already running in namespace %s (PID: %s)", exitName, namespace, pid)
 				return nil
@@ -364,7 +364,7 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 	}
 
 	// Start OpenVPN - requires sudo
-	cmd := execCommand("sudo", cmdArgs...) // #nosec G204
+	cmd := execCommand(cmdArgs[0], cmdArgs[1:]...) // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("openvpn start failed: %w (output: %s)", err, string(output))
@@ -384,7 +384,7 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 
 	// Add NAT MASQUERADE for OpenVPN traffic inside namespace
 	// #nosec G204 -- namespace and tun interface are derived from validated exit name
-	natCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
+	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
 	_ = natCmd.Run() // Ignore error if rule already exists
 
 	return nil
@@ -430,7 +430,7 @@ func (w *WebSocketAgent) stopOpenVPNInNamespace(namespace, exitName, pidPath str
 	}
 
 	// Send SIGTERM
-	killCmd := execCommand("sudo", "kill", pid) // #nosec G204
+	killCmd := execCommand("kill", pid) // #nosec G204
 	if err := killCmd.Run(); err != nil {
 		// Process might already be dead
 		_ = os.Remove(pidPath)
@@ -441,10 +441,10 @@ func (w *WebSocketAgent) stopOpenVPNInNamespace(namespace, exitName, pidPath str
 	time.Sleep(2 * time.Second)
 
 	// Check if still running, force kill if necessary
-	checkCmd := execCommand("sudo", "kill", "-0", pid) // #nosec G204
+	checkCmd := execCommand("kill", "-0", pid) // #nosec G204
 	if checkCmd.Run() == nil {
 		// Still running, force kill
-		forceKillCmd := execCommand("sudo", "kill", "-9", pid) // #nosec G204
+		forceKillCmd := execCommand("kill", "-9", pid) // #nosec G204
 		_ = forceKillCmd.Run()
 	}
 
@@ -482,13 +482,13 @@ func (w *WebSocketAgent) ovpnOverlayNamespaceDeleteCommand(args map[string]inter
 	_ = w.stopOpenVPNInNamespace(namespace, exitName, pidPath)
 
 	// Delete config, auth, and log files
-	_ = execCommand("sudo", "rm", "-f", configPath).Run() // #nosec G204
-	_ = execCommand("sudo", "rm", "-f", authPath).Run()   // #nosec G204
-	_ = execCommand("sudo", "rm", "-f", logPath).Run()    // #nosec G204
+	_ = execCommand("rm", "-f", configPath).Run() // #nosec G204
+	_ = execCommand("rm", "-f", authPath).Run()   // #nosec G204
+	_ = execCommand("rm", "-f", logPath).Run()    // #nosec G204
 
 	// Delete veth pair using exit_id - requires sudo
 	veth0, _ := GetOvpnVethNames(exitIDInt)
-	_ = execCommand("sudo", "ip", "link", "del", veth0).Run() // #nosec G204
+	_ = execCommand("ip", "link", "del", veth0).Run() // #nosec G204
 
 	// Delete namespace
 	if err := w.deleteOvpnNetworkNamespace(namespace); err != nil {
@@ -505,7 +505,7 @@ func (w *WebSocketAgent) ovpnOverlayNamespaceDeleteCommand(args map[string]inter
 // deleteOvpnNetworkNamespace deletes an OpenVPN overlay network namespace
 func (w *WebSocketAgent) deleteOvpnNetworkNamespace(namespace string) error {
 	// requires sudo
-	cmd := execCommand("sudo", "ip", "netns", "del", namespace) // #nosec G204
+	cmd := execCommand("ip", "netns", "del", namespace) // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Namespace might not exist
@@ -543,7 +543,7 @@ func (w *WebSocketAgent) ovpnOverlayStatusCommand(args map[string]interface{}) *
 	status["namespace"] = namespace
 
 	// Check if namespace exists - requires sudo
-	checkCmd := execCommand("sudo", "ip", "netns", "list") // #nosec G204
+	checkCmd := execCommand("ip", "netns", "list") // #nosec G204
 	output, err := checkCmd.Output()
 	status["namespace_exists"] = err == nil && strings.Contains(string(output), namespace)
 
@@ -553,14 +553,14 @@ func (w *WebSocketAgent) ovpnOverlayStatusCommand(args map[string]interface{}) *
 		if pidBytes, err := os.ReadFile(pidPath); err == nil {
 			pid := strings.TrimSpace(string(pidBytes))
 			if pid != "" {
-				checkPidCmd := execCommand("sudo", "kill", "-0", pid) // #nosec G204
+				checkPidCmd := execCommand("kill", "-0", pid) // #nosec G204
 				openvpnUp = checkPidCmd.Run() == nil
 			}
 		}
 		status["openvpn_up"] = openvpnUp
 
 		// Check for tun interface in namespace
-		tunCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "show", "tun0") // #nosec G204
+		tunCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", "tun0") // #nosec G204
 		status["tun_exists"] = tunCmd.Run() == nil
 
 		// Get last log lines if available
@@ -573,7 +573,7 @@ func (w *WebSocketAgent) ovpnOverlayStatusCommand(args map[string]interface{}) *
 		}
 
 		// Check interfaces in namespace - requires sudo
-		ifCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "addr") // #nosec G204
+		ifCmd := execCommand("ip", "netns", "exec", namespace, "ip", "addr") // #nosec G204
 		ifOutput, _ := ifCmd.Output()
 		status["interfaces"] = string(ifOutput)
 
@@ -582,7 +582,7 @@ func (w *WebSocketAgent) ovpnOverlayStatusCommand(args map[string]interface{}) *
 		vethHostCmd := execCommand("ip", "link", "show", veth0) // #nosec G204
 		status["veth_host_up"] = vethHostCmd.Run() == nil
 
-		vethNsCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "show", veth1) // #nosec G204
+		vethNsCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", veth1) // #nosec G204
 		status["veth_ns_up"] = vethNsCmd.Run() == nil
 	}
 
@@ -821,7 +821,7 @@ func IsOpenVPNRunningInNamespace(exitName string) bool {
 		return false
 	}
 	// #nosec G204 -- pid is read from trusted PID file
-	checkCmd := execCommand("sudo", "kill", "-0", pid)
+	checkCmd := execCommand("kill", "-0", pid)
 	return checkCmd.Run() == nil
 }
 
@@ -848,7 +848,7 @@ func GetOvpnOverlayStatus(exitName string) map[string]interface{} {
 	status["openvpn_up"] = IsOpenVPNRunningInNamespace(exitName)
 
 	// Check tun interface
-	tunCmd := execCommand("sudo", "ip", "netns", "exec", namespace, "ip", "link", "show", "tun0") // #nosec G204
+	tunCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", "tun0") // #nosec G204
 	status["tun_exists"] = tunCmd.Run() == nil
 
 	return status
@@ -869,16 +869,16 @@ func CleanupOvpnOverlayNamespace(exitName string, exitID int) error {
 		pid := strings.TrimSpace(string(pidBytes))
 		if pid != "" {
 			// #nosec G204 -- pid is read from trusted PID file
-			_ = execCommand("sudo", "kill", pid).Run()
+			_ = execCommand("kill", pid).Run()
 			time.Sleep(time.Second)
 			// #nosec G204 -- pid is read from trusted PID file
-			_ = execCommand("sudo", "kill", "-9", pid).Run()
+			_ = execCommand("kill", "-9", pid).Run()
 		}
 	}
 
 	// Step 2: Delete namespace
 	// #nosec G204 -- namespace is validated internal identifier with fixed prefix
-	cmd := execCommand("sudo", "ip", "netns", "delete", namespace)
+	cmd := execCommand("ip", "netns", "delete", namespace)
 	if err := cmd.Run(); err != nil {
 		logger.Warning("Failed to delete namespace %s: %v", namespace, err)
 	}
@@ -886,7 +886,7 @@ func CleanupOvpnOverlayNamespace(exitName string, exitID int) error {
 	// Step 3: Delete host-side veth
 	veth0, _ := GetOvpnVethNames(exitID)
 	// #nosec G204 -- veth0 is constructed from validated integer exitID with fixed format
-	cmd = execCommand("sudo", "ip", "link", "delete", veth0)
+	cmd = execCommand("ip", "link", "delete", veth0)
 	_ = cmd.Run()
 
 	// Step 4: Delete config, auth, pid, and log files

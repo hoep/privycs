@@ -181,7 +181,7 @@ func (c *OpenVPNMetricsCollector) discoverInterfaces() {
 
 		// Check if service is running
 		serviceName := "openvpn-server@" + interfaceName
-		cmd := execCommand("sudo", "systemctl", "is-active", serviceName)
+		cmd := execCommand("systemctl", "is-active", serviceName)
 		output, _ := cmd.Output()
 
 		if strings.TrimSpace(string(output)) == "active" {
@@ -210,7 +210,7 @@ func (c *OpenVPNMetricsCollector) discoverInterfaces() {
 // parseManagementPort extracts management port from config file using sudo
 func (c *OpenVPNMetricsCollector) parseManagementPort(confPath string) int {
 	// Use sudo cat to read root-owned config files
-	cmd := execCommand("sudo", "cat", confPath)
+	cmd := execCommand("cat", confPath)
 	data, err := cmd.Output()
 	if err != nil {
 		log.Printf("[ERROR] agent: Failed to read config %s: %v", confPath, err)

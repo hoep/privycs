@@ -90,10 +90,16 @@ func (b *MetricsBatcher) AddMetrics(agentID string, metrics []GatewayMessage) {
 		case "health_status":
 			batch.HealthMetrics = append(batch.HealthMetrics, m)
 		case "agent_metrics":
-			// Consolidated metrics - send to all
-			batch.SystemMetrics = append(batch.SystemMetrics, m)
-			batch.NetworkMetrics = append(batch.NetworkMetrics, m)
-			batch.VPNMetrics = append(batch.VPNMetrics, m)
+			// Consolidated metrics - only send to writers that have relevant data
+			if m.Data["system"] != nil {
+				batch.SystemMetrics = append(batch.SystemMetrics, m)
+			}
+			if m.Data["network"] != nil {
+				batch.NetworkMetrics = append(batch.NetworkMetrics, m)
+			}
+			if m.Data["vpn"] != nil {
+				batch.VPNMetrics = append(batch.VPNMetrics, m)
+			}
 		case "vpn", "":
 			batch.VPNMetrics = append(batch.VPNMetrics, m)
 		default:

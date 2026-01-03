@@ -149,8 +149,8 @@ func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
 
 // pingIP pings an IP address and returns latency in milliseconds
 func (c *WSMetricsCollector) pingIP(ip string) float64 {
-	// 800ms context timeout allows for high-latency servers while keeping collection fast
-	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	// 500ms context timeout - with 30 parallel workers, most pings complete quickly
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 
 	// 1 second ping timeout - context will cancel earlier if needed
@@ -183,8 +183,8 @@ func (c *WSMetricsCollector) pingIP(ip string) float64 {
 // collectNamespaceLatency pings 1.1.1.1 from inside a network namespace to measure VPN tunnel latency
 // This is used for overlay/VPN exit points where the traffic goes through the VPN provider's tunnel
 func (c *WSMetricsCollector) collectNamespaceLatency(namespace string) float64 {
-	// 800ms context timeout allows for high-latency servers (AU, SA) while keeping collection fast
-	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	// 500ms context timeout - with 30 parallel workers, most pings complete quickly
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 
 	// Ping 1.1.1.1 through the VPN tunnel inside the namespace
