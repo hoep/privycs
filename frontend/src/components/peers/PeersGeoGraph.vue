@@ -488,18 +488,18 @@ const renderChart = (graphData) => {
         if (!targetNode.is_connected) {
           // Disconnected: RED (from theme)
           lineColor = statusColors.value.disconnected
-          lineWidth = 1.5
+          lineWidth = 0.5
           lineOpacity = 0.6
         } else if (targetNode.health_status === 'unhealthy') {
           // Unhealthy: WARNING (from theme)
           lineColor = statusColors.value.unhealthy
-          lineWidth = 2.5
+          lineWidth = 0.8
           lineOpacity = 0.7
         } else {
           // Healthy: Interface color (from theme)
           const role = sourceNode.interface_role || sourceNode.interface_type || 'unknown'
           lineColor = interfaceColors.value[role] || interfaceColors.value.unknown
-          lineWidth = 2.5
+          lineWidth = 0.8
           lineOpacity = 0.8
         }
 

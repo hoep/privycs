@@ -258,7 +258,7 @@ function createChart() {
         ],
         lineStyle: {
           color: latencyColor,
-          width: 2,
+          width: 0.8,
           opacity: 0.8,
           curveness: 0.2
         }

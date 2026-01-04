@@ -349,7 +349,7 @@ const renderChart = (graphData) => {
       if (sourceNode.type === 'interface' && targetNode.type === 'peer') {
         const client = targetNode
         const lineColor = client.is_connected ? statusColors.connected : statusColors.disconnected
-        const lineWidth = client.is_connected ? 2.5 : 1.5
+        const lineWidth = client.is_connected ? 0.8 : 0.5
         const lineOpacity = client.is_connected ? 0.8 : 0.5
 
         const lineData = {
