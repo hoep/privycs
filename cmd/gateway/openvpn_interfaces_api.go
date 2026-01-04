@@ -791,6 +791,15 @@ func convertOpenVPNInterfaceToResponse(iface OpenVPNInterface) OpenVPNInterfaceR
 		resp.ProcessID = iface.ProcessID
 	}
 
+	// Overlay configuration (for overlay_clients role)
+	if iface.OverlayProviderInterfaceID != nil {
+		resp.OverlayProviderInterfaceID = iface.OverlayProviderInterfaceID
+	}
+	if iface.OverlayProviderVPNType != nil {
+		resp.OverlayProviderVPNType = *iface.OverlayProviderVPNType
+	}
+	resp.OverlayRoutingPolicy = iface.OverlayRoutingPolicy
+
 	return resp
 }
 

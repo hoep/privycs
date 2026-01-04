@@ -126,6 +126,7 @@ func (m *OverlayClientRoutingManager) selectManualExit(ctx context.Context, clie
 }
 
 // selectGeoExit selects exit based on client's geographic location
+// Supports both WireGuard peers and OpenVPN clients
 func (m *OverlayClientRoutingManager) selectGeoExit(
 	ctx context.Context,
 	clientPeerID int,
@@ -134,17 +135,36 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 	db := m.getDB()
 
 	// Get client's last seen IP and stored country
+	// Try WireGuard peers first, then OpenVPN clients
 	var lastSeenIP sql.NullString
 	var storedCountry sql.NullString
+	var clientProtocol string
+
 	err := db.QueryRowContext(ctx, `
 		SELECT last_seen_ip, client_country_code
 		FROM wireguard_peers
 		WHERE id = $1
 	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
 
+	if err == sql.ErrNoRows {
+		// Try OpenVPN clients - use real_address for geolocation
+		err = db.QueryRowContext(ctx, `
+			SELECT split_part(real_address, '/', 1), ''
+			FROM openvpn_clients
+			WHERE id = $1
+		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+		if err == nil {
+			clientProtocol = "openvpn"
+		}
+	} else if err == nil {
+		clientProtocol = "wireguard"
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to get client info: %w", err)
 	}
+
+	_ = clientProtocol // Used for logging if needed
 
 	// ALWAYS perform fresh GeoIP lookup based on current IP
 	// This ensures correct routing when client reconnects from different country

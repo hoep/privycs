@@ -430,7 +430,10 @@
                         size="lg"
                       />
                     </span>
-                    <code class="text-sm font-mono text-text">{{ client.real_address }}</code>
+                    <code
+                        class="text-sm font-mono text-text"
+                        :title="client.real_address"
+                      >{{ truncateEndpoint(client.real_address) }}</code>
                   </div>
                   <div v-else class="text-sm text-text-secondary">-</div>
                 </td>
@@ -583,9 +586,9 @@
                         size="md"
                       />
                     </span>
-                    <code class="font-mono">{{ client.real_address }}</code>
+                    <code class="font-mono" :title="client.real_address">{{ truncateEndpoint(client.real_address) }}</code>
                   </div>
-                  <div v-else-if="client.real_address" class="font-mono">{{ client.real_address }}</div>
+                  <div v-else-if="client.real_address" class="font-mono" :title="client.real_address">{{ truncateEndpoint(client.real_address) }}</div>
                   <div v-else class="text-text-secondary">No endpoint</div>
                 </dd>
               </dl>
@@ -1317,7 +1320,7 @@
 
     <!-- Edit Client Modal -->
     <TransitionRoot appear :show="showEditModal" as="template">
-      <Dialog as="div" class="relative z-50" @close="closeEditModal">
+      <Dialog as="div" class="relative z-50" @close="handleEditDialogClose">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -1539,6 +1542,32 @@
                     v-model="editFormData.bypass_networks"
                   />
 
+                  <!-- Client-specific Push Routes (for overlay_clients) -->
+                  <div v-if="isEditingOverlayClient">
+                    <div class="flex items-center justify-between mb-2">
+                      <label class="block text-sm font-medium text-text">
+                        Client Push Routes
+                      </label>
+                      <button
+                        type="button"
+                        @click.stop="showClientPushRoutesCalculator = true"
+                        class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500"
+                      >
+                        <CalculatorIcon class="h-4 w-4" />
+                        Calculator
+                      </button>
+                    </div>
+                    <textarea
+                      v-model="editFormData.push_routes"
+                      rows="3"
+                      placeholder="route 192.168.1.0 255.255.255.0&#10;route 10.0.0.0 255.0.0.0"
+                      class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono text-sm"
+                    ></textarea>
+                    <p class="mt-1 text-xs text-text-secondary">
+                      Client-specific routes (one per line, format: route &lt;network&gt; &lt;netmask&gt;)
+                    </p>
+                  </div>
+
                   <!-- Actions -->
                   <div class="flex justify-end space-x-3 pt-4 border-t border-border">
                     <button
@@ -1563,6 +1592,14 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Client Push Routes Calculator Modal (outside Edit Modal, uses handleEditDialogClose pattern) -->
+    <AllowedIpsGeneratorModal
+      :open="showClientPushRoutesCalculator"
+      mode="openvpn"
+      @close="showClientPushRoutesCalculator = false"
+      @apply="applyClientPushRoutes"
+    />
 
     <!-- Delete Confirmation Modal -->
     <TransitionRoot appear :show="showDeleteModal" as="template">
@@ -1765,7 +1802,8 @@ import {
   MapPinIcon,
   TableCellsIcon,
   Squares2X2Icon,
-  DocumentDuplicateIcon
+  DocumentDuplicateIcon,
+  CalculatorIcon
 } from '@heroicons/vue/24/outline'
 import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpenVPNClient, deleteOpenVPNClient, downloadOpenVPNClientConfig, regenerateOpenVPNClientCert } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
@@ -1773,6 +1811,7 @@ import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
@@ -1936,8 +1975,12 @@ const editFormData = ref({
   server_networks: '',
   peer_networks: '',
   persistent_tunnel: true,
-  bypass_networks: ''
+  bypass_networks: '',
+  push_routes: ''
 })
+
+// Push Routes Calculator Modal state
+const showClientPushRoutesCalculator = ref(false)
 
 const stats = ref({
   total: 0,
@@ -2082,6 +2125,15 @@ const extractIP = (address) => {
   // Remove CIDR notation (e.g., /32 or /128)
   ip = ip.split('/')[0]
   return ip
+}
+
+// Truncate long IPv6 endpoints for display, preserving full address in tooltip
+// IPv6 addresses can be up to 45 chars with port: [2001:db8::1]:1234
+const truncateEndpoint = (endpoint, maxLength = 24) => {
+  if (!endpoint) return '-'
+  if (endpoint.length <= maxLength) return endpoint
+  // Show first 12 and last 8 chars with ellipsis
+  return endpoint.substring(0, 12) + '...' + endpoint.substring(endpoint.length - 8)
 }
 
 const getGeoData = (endpoint) => {
@@ -2670,6 +2722,11 @@ const submitCreate = async () => {
 const openEditModal = async (client) => {
   await loadUsers()
   clientToEdit.value = client
+
+  // Check if this is an overlay_clients interface
+  const iface = interfaces.value.find(i => i.id === client.interface_id)
+  const isOverlay = iface?.interface_role === 'overlay_clients'
+
   editFormData.value = {
     client_type: client.client_type || 'laptop',
     user_id: client.user_id || '',
@@ -2677,12 +2734,13 @@ const openEditModal = async (client) => {
     server_networks: (client.push_routes || []).join(', '),
     peer_networks: (client.iroutes || []).join(', '),
     persistent_tunnel: client.persistent_tunnel !== false, // Default to true if undefined
-    bypass_networks: ''
+    bypass_networks: '',
+    // For overlay clients, show push_routes in multi-line format
+    push_routes: isOverlay ? (client.push_routes || []).join('\n') : ''
   }
 
   // Load bypass networks for overlay_clients interfaces
-  const iface = interfaces.value.find(i => i.id === client.interface_id)
-  if (iface?.interface_role === 'overlay_clients') {
+  if (isOverlay) {
     try {
       const bypassData = await listPeerBypassNetworks(client.id)
       if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
@@ -2702,6 +2760,19 @@ const closeEditModal = () => {
   editStaticIPError.value = ''
 }
 
+// Handle Dialog close event - only close if calculator is not open
+const handleEditDialogClose = () => {
+  if (!showClientPushRoutesCalculator.value) {
+    closeEditModal()
+  }
+}
+
+// Apply calculated push routes from the calculator modal
+const applyClientPushRoutes = (routes) => {
+  editFormData.value.push_routes = routes
+  showClientPushRoutesCalculator.value = false
+}
+
 const submitEdit = async () => {
   if (!clientToEdit.value) return
 
@@ -2714,14 +2785,25 @@ const submitEdit = async () => {
   try {
     saving.value = true
 
+    // Check if this is an overlay_clients interface
+    const iface = interfaces.value.find(i => i.id === clientToEdit.value.interface_id)
+    const isOverlay = iface?.interface_role === 'overlay_clients'
+
+    // For overlay clients, use the dedicated push_routes field (newline-separated)
+    // For regular clients, use server_networks (comma-separated)
+    let pushRoutesArray = []
+    if (isOverlay && editFormData.value.push_routes) {
+      pushRoutesArray = editFormData.value.push_routes.split(/[\n,]/).map(n => n.trim()).filter(n => n)
+    } else if (editFormData.value.server_networks) {
+      pushRoutesArray = editFormData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
+    }
+
     const payload = {
       client_type: editFormData.value.client_type,
       user_id: editFormData.value.user_id || undefined,
       static_ip: editFormData.value.static_ip || undefined,
       persistent_tunnel: editFormData.value.persistent_tunnel,
-      push_routes: editFormData.value.server_networks
-        ? editFormData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
-        : [],
+      push_routes: pushRoutesArray,
       iroutes: editFormData.value.peer_networks
         ? editFormData.value.peer_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
@@ -2731,7 +2813,6 @@ const submitEdit = async () => {
     await updateOpenVPNClient(clientToEdit.value.id, payload)
 
     // Handle bypass networks for overlay_clients interfaces
-    const iface = interfaces.value.find(i => i.id === clientToEdit.value.interface_id)
     if (iface?.interface_role === 'overlay_clients') {
       try {
         // Get existing bypass networks
@@ -2823,9 +2904,14 @@ const openRoutingConfig = (client) => {
     is_openvpn_client: true,
     openvpn_client_id: client.id
   }
-  // Find the overlay_providers interface ID
-  const providerInterface = interfaces.value.find(i => i.interface_role === 'overlay_providers')
-  overlayProviderInterfaceId.value = providerInterface?.id || null
+  // Get the overlay_provider_interface_id from the client's OpenVPN interface
+  // This is the WireGuard interface that provides VPN exits for this overlay
+  const clientInterface = interfaces.value.find(i => i.id === client.interface_id)
+  console.log('OpenVPN Routing: interfaces loaded:', interfaces.value.map(i => ({ id: i.id, name: i.interface_name, overlay_provider_interface_id: i.overlay_provider_interface_id })))
+  console.log('OpenVPN Routing: clientInterface found:', clientInterface)
+  overlayProviderInterfaceId.value = clientInterface?.overlay_provider_interface_id || null
+  console.log('OpenVPN Routing: client_id=%d, interface_id=%d, overlay_provider_interface_id=%d',
+    client.id, client.interface_id, overlayProviderInterfaceId.value)
   showRoutingModal.value = true
 }
 

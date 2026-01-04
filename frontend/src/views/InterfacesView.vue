@@ -436,11 +436,11 @@
                     {{ iface.listen_port || 'N/A' }}
                   </td>
                   <td class="px-3 py-4 text-sm text-text">
-                    <div class="flex flex-col gap-0.5">
-                      <div>{{ iface.address[0] || 'N/A' }}</div>
-                      <div v-if="iface.address.length > 1" class="text-xs text-text-secondary">
-                        {{ iface.address.slice(1).join(', ') }}
+                    <div class="flex flex-col gap-0.5" :title="iface.address?.join(', ')">
+                      <div v-for="(addr, idx) in iface.address" :key="idx" :class="idx > 0 ? 'text-xs text-text-secondary' : ''">
+                        {{ truncateIP(addr) }}
                       </div>
+                      <div v-if="!iface.address?.length">N/A</div>
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
@@ -1704,6 +1704,22 @@ const handleInterfaceStatusUpdate = (data: any) => {
     console.log('[InterfacesView] Interface not found locally - reloading full list')
     loadInterfaces()
   }
+}
+
+// Truncate IP address for display (especially IPv6)
+const truncateIP = (ip: string | undefined): string => {
+  if (!ip) return ''
+  // IPv4 addresses are short enough, return as-is
+  if (!ip.includes(':')) return ip
+  // IPv6 addresses: truncate if longer than 20 chars
+  if (ip.length > 20) {
+    const parts = ip.split('/')
+    const addr = parts[0]
+    const cidr = parts[1] ? `/${parts[1]}` : ''
+    // Show first 8 chars + ... + last 6 chars + CIDR
+    return `${addr.substring(0, 8)}...${addr.slice(-6)}${cidr}`
+  }
+  return ip
 }
 
 // Helper functions for badge styling (Card View)

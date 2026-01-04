@@ -198,6 +198,14 @@
             <div class="lg:col-span-2 h-[600px] overflow-auto">
               <!-- Connections Table (Access Control Style) -->
               <div class="card overflow-hidden">
+                <div class="p-6 border-b border-border">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <h3 class="text-lg font-semibold text-text">Active Connections</h3>
+                      <p class="mt-1 text-sm text-text-secondary">{{ sortedConnections.length }} shield(s)</p>
+                    </div>
+                  </div>
+                </div>
                 <div class="overflow-x-auto">
                   <table class="min-w-full divide-y divide-border">
                   <thead class="bg-surface-secondary sticky top-0">
@@ -277,12 +285,12 @@
                           </div>
                         </div>
                       </td>
-                      <td class="px-3 py-4 text-sm">
+                      <td class="px-3 py-4 text-sm min-w-[120px]">
                         <div class="flex flex-col gap-0.5">
-                          <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit">
+                          <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit whitespace-nowrap">
                             {{ formatRoutingPolicy(conn.routing_policy) }}
                           </span>
-                          <span v-if="conn.routing_via" class="text-xs text-text-secondary">via {{ conn.routing_via }}</span>
+                          <span v-if="conn.routing_via" class="text-xs text-text-secondary break-words whitespace-normal">via {{ conn.routing_via }}</span>
                         </div>
                       </td>
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -336,6 +344,14 @@
           <div v-else>
             <!-- Connections Table (Access Control Style) -->
             <div class="card overflow-hidden">
+              <div class="p-6 border-b border-border">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="text-lg font-semibold text-text">Active Connections</h3>
+                    <p class="mt-1 text-sm text-text-secondary">{{ sortedConnections.length }} shield(s)</p>
+                  </div>
+                </div>
+              </div>
               <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-border">
                 <thead class="bg-surface-secondary">
@@ -415,12 +431,12 @@
                         </div>
                       </div>
                     </td>
-                    <td class="px-3 py-4 text-sm">
+                    <td class="px-3 py-4 text-sm min-w-[120px]">
                       <div class="flex flex-col gap-0.5">
-                        <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit">
+                        <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit whitespace-nowrap">
                           {{ formatRoutingPolicy(conn.routing_policy) }}
                         </span>
-                        <span v-if="conn.routing_via" class="text-xs text-text-secondary">via {{ conn.routing_via }}</span>
+                        <span v-if="conn.routing_via" class="text-xs text-text-secondary break-words whitespace-normal">via {{ conn.routing_via }}</span>
                       </div>
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -767,10 +783,10 @@ function formatProtocol(protocol) {
 }
 
 function getProtocolBadge(protocol) {
-  // Unified styling for VPN protocols - same primary color for consistency
+  // Distinct styling for VPN protocols: WireGuard=error(red), OpenVPN=warning(orange)
   const badges = {
-    wireguard: 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 ring-1 ring-inset ring-primary-600/20',
-    openvpn: 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 ring-1 ring-inset ring-primary-600/20'
+    wireguard: 'bg-error-50 dark:bg-error-900/30 text-error-700 dark:text-error-400 ring-1 ring-inset ring-error-600/20',
+    openvpn: 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-1 ring-inset ring-warning-600/20'
   }
   return badges[protocol] || 'bg-surface-secondary text-text-secondary ring-1 ring-inset ring-border'
 }

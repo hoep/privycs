@@ -531,4 +531,64 @@ export const DEFAULT_ALLOWED = {
   fullTunnelIPv6Only: '::/0'
 }
 
+/**
+ * Convert CIDR prefix length to dotted decimal netmask
+ * @param {number} prefix - CIDR prefix length (0-32)
+ * @returns {string} Dotted decimal netmask (e.g., "255.255.255.0")
+ */
+export function prefixToNetmask(prefix) {
+  if (prefix < 0 || prefix > 32) return '0.0.0.0'
+  const mask = prefix === 0 ? 0 : (0xFFFFFFFF << (32 - prefix)) >>> 0
+  const o1 = (mask >>> 24) & 0xFF
+  const o2 = (mask >>> 16) & 0xFF
+  const o3 = (mask >>> 8) & 0xFF
+  const o4 = mask & 0xFF
+  return `${o1}.${o2}.${o3}.${o4}`
+}
+
+/**
+ * Format networks as OpenVPN push route commands
+ * @param {Array} networks - Array of Network objects
+ * @returns {string[]} Array of push route strings
+ */
+export function formatAsOpenVPNPushRoutes(networks) {
+  const routes = []
+  for (const net of networks) {
+    if (net.version === 4) {
+      const netmask = prefixToNetmask(net.prefixLength)
+      const o1 = (net.networkInt >>> 24) & 0xFF
+      const o2 = (net.networkInt >>> 16) & 0xFF
+      const o3 = (net.networkInt >>> 8) & 0xFF
+      const o4 = net.networkInt & 0xFF
+      routes.push(`route ${o1}.${o2}.${o3}.${o4} ${netmask}`)
+    }
+    // Note: IPv6 push routes use different format, skip for now
+  }
+  return routes
+}
+
+/**
+ * Calculate allowed IPs and format for OpenVPN push routes
+ * @param {string} allowedIPs - Comma-separated allowed CIDRs
+ * @param {string} excludedIPs - Comma-separated excluded CIDRs
+ * @returns {{pushRoutes: string[], cidrRoutes: string[], error: string|null}}
+ */
+export function calculateOpenVPNPushRoutes(allowedIPs, excludedIPs) {
+  const result = calculateAllowedIPs(allowedIPs, excludedIPs)
+
+  if (result.error) {
+    return {
+      pushRoutes: [],
+      cidrRoutes: [],
+      error: result.error
+    }
+  }
+
+  return {
+    pushRoutes: formatAsOpenVPNPushRoutes(result.networks),
+    cidrRoutes: result.networks.map(n => n.toString()),
+    error: null
+  }
+}
+
 export { IPv4Network, IPv6Network }

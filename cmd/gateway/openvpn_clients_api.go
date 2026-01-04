@@ -345,6 +345,10 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		if len(dbReq.IRoute) > 0 {
 			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
 		}
+		// Send interface DNS servers (needed when push-reset is used for split tunneling)
+		if len(iface.PushDNS) > 0 {
+			ccdData["push_dns"] = strings.Join(iface.PushDNS, ",")
+		}
 
 		if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {
 			log.Printf("WARN: Failed to send CCD create to agent: %v", err)
@@ -491,6 +495,10 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
 			// Always send iroutes (even if empty) so agent can clear them
 			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
+			// Send interface DNS servers (needed when push-reset is used for split tunneling)
+			if len(iface.PushDNS) > 0 {
+				ccdData["push_dns"] = strings.Join(iface.PushDNS, ",")
+			}
 
 			if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {
 				log.Printf("WARN: Failed to send CCD update to agent: %v", err)

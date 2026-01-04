@@ -219,7 +219,7 @@
                       <div>
                         <div class="font-medium text-text">{{ peer.peer_name }}</div>
                         <div class="flex items-center space-x-3 text-xs text-text-secondary mt-0.5">
-                          <span v-if="peer.endpoint">{{ peer.endpoint }}</span>
+                          <span v-if="peer.endpoint" :title="peer.endpoint">{{ truncateEndpoint(peer.endpoint) }}</span>
                           <span v-if="peer.latency_ms" class="flex items-center">
                             <ClockIcon class="h-3 w-3 mr-1" />
                             {{ peer.latency_ms }}ms
@@ -511,6 +511,13 @@ const formatBytes = (bytes) => {
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
+}
+
+// Truncate long IPv6 endpoints for display, preserving full address in tooltip
+const truncateEndpoint = (endpoint, maxLength = 24) => {
+  if (!endpoint) return '-'
+  if (endpoint.length <= maxLength) return endpoint
+  return endpoint.substring(0, 12) + '...' + endpoint.substring(endpoint.length - 8)
 }
 
 // Get CSS class for health status badge

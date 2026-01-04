@@ -46,18 +46,18 @@ const protocolConfig = computed(() => {
       label: 'WireGuard',
       icon: KeyIcon,
       colorClasses: {
-        default: 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 ring-info-700/10',
-        outline: 'bg-transparent text-primary-700 dark:text-primary-300 ring-info-700 dark:ring-info-300',
-        solid: 'bg-primary-600 text-white ring-0'
+        default: 'bg-error-50 dark:bg-error-900/30 text-error-700 dark:text-error-300 ring-error-700/10',
+        outline: 'bg-transparent text-error-700 dark:text-error-300 ring-error-700 dark:ring-error-300',
+        solid: 'bg-error-600 text-white ring-0'
       }
     },
     openvpn: {
       label: 'OpenVPN',
       icon: LockClosedIcon,
       colorClasses: {
-        default: 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 ring-primary-700/10',
-        outline: 'bg-transparent text-primary-700 dark:text-primary-300 ring-primary-700 dark:ring-primary-300',
-        solid: 'bg-primary-600 text-white ring-0'
+        default: 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 ring-warning-700/10',
+        outline: 'bg-transparent text-warning-700 dark:text-warning-300 ring-warning-700 dark:ring-warning-300',
+        solid: 'bg-warning-600 text-white ring-0'
       }
     },
     ipsec: {

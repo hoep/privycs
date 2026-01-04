@@ -62,25 +62,35 @@ func (g *Gateway) RegisterOverlayClientRoutingRoutes(router *mux.Router) {
 // SelectExitRequest represents a request to select an exit
 type SelectExitRequest struct {
 	ClientPeerID        int    `json:"client_peer_id"`
-	Policy              string `json:"policy"` // manual, geo, lowest_latency, round_robin
+	Policy              string `json:"policy"`           // manual, geo, lowest_latency, round_robin
 	ProviderInterfaceID int    `json:"provider_interface_id"`
 	ServerInterfaceID   int    `json:"server_interface_id"` // Optional: overlay_clients interface ID
+	ClientProtocol      string `json:"client_protocol"`     // wireguard or openvpn (optional, auto-detected if not provided)
 }
 
 // HandleSelectExit selects the best VPN exit for a client peer
+// Supports both WireGuard peers and OpenVPN clients
 func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
+	logger.Info("SelectExit: Handler called from %s", r.RemoteAddr)
+
 	var req SelectExitRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		logger.Error("SelectExit: Invalid request body: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
+	logger.Debug("SelectExit: Received request: client_peer_id=%d, policy=%s, provider_interface_id=%d, server_interface_id=%d",
+		req.ClientPeerID, req.Policy, req.ProviderInterfaceID, req.ServerInterfaceID)
+
 	if req.ClientPeerID == 0 {
+		logger.Error("SelectExit: client_peer_id is required")
 		http.Error(w, "client_peer_id is required", http.StatusBadRequest)
 		return
 	}
 
 	if req.ProviderInterfaceID == 0 {
+		logger.Error("SelectExit: provider_interface_id is required (client_peer_id=%d)", req.ClientPeerID)
 		http.Error(w, "provider_interface_id is required", http.StatusBadRequest)
 		return
 	}
@@ -90,8 +100,34 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		policy = RoutingPolicyLowestLatency
 	}
 
+	ctx := r.Context()
+	db := g.dbManager.GetDB()
+
+	// Auto-detect client protocol if not provided
+	clientProtocol := req.ClientProtocol
+	if clientProtocol == "" {
+		// Try WireGuard first
+		var wgExists bool
+		err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM wireguard_peers WHERE id = $1)`, req.ClientPeerID).Scan(&wgExists)
+		if err == nil && wgExists {
+			clientProtocol = "wireguard"
+		} else {
+			// Check OpenVPN
+			var ovpnExists bool
+			err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM openvpn_clients WHERE id = $1)`, req.ClientPeerID).Scan(&ovpnExists)
+			if err == nil && ovpnExists {
+				clientProtocol = "openvpn"
+			}
+		}
+	}
+
+	if clientProtocol == "" {
+		http.Error(w, "Client not found in wireguard_peers or openvpn_clients", http.StatusBadRequest)
+		return
+	}
+
 	routingManager := NewOverlayClientRoutingManager(g)
-	exit, err := routingManager.SelectExitForPeer(r.Context(), req.ClientPeerID, policy, req.ProviderInterfaceID)
+	exit, err := routingManager.SelectExitForPeer(ctx, req.ClientPeerID, policy, req.ProviderInterfaceID)
 
 	if err != nil {
 		logger.Error("Failed to select exit: %v", err)
@@ -101,41 +137,79 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 	// Store the routing policy and selected exit in database
 	serverInterfaceID := req.ServerInterfaceID
-	if serverInterfaceID == 0 {
-		// Get server_interface_id from the peer
-		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
-			SELECT interface_id FROM wireguard_peers WHERE id = $1
+
+	if clientProtocol == "openvpn" {
+		// OpenVPN client: ALWAYS get the overlay_provider_interface_id (WireGuard interface)
+		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
+		// The frontend may send the OpenVPN interface ID, but we need the WireGuard provider ID
+		err := db.QueryRowContext(ctx, `
+			SELECT i.overlay_provider_interface_id
+			FROM openvpn_clients c
+			JOIN openvpn_interfaces i ON c.interface_id = i.id
+			WHERE c.id = $1 AND i.overlay_provider_interface_id IS NOT NULL
 		`, req.ClientPeerID).Scan(&serverInterfaceID)
 		if err != nil {
-			logger.Error("Failed to get peer interface: %v", err)
-			http.Error(w, "Failed to get peer interface", http.StatusInternalServerError)
+			logger.Error("Failed to get OpenVPN client overlay provider interface: %v", err)
+			http.Error(w, "Failed to get client interface (no overlay provider configured)", http.StatusBadRequest)
 			return
 		}
+		logger.Debug("SelectExit: OpenVPN client %d using overlay_provider_interface_id=%d", req.ClientPeerID, serverInterfaceID)
+
+		// Upsert the routing rule for OpenVPN client
+		// Note: unique index is on (openvpn_client_id) only, not (server_interface_id, openvpn_client_id)
+		_, err = db.ExecContext(ctx, `
+			INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
+			VALUES ($1, $2, $3, $4, 'openvpn', true)
+			ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
+			DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, server_interface_id = $1, updated_at = NOW()
+		`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+
+		if err != nil {
+			logger.Error("Failed to store routing rule for OpenVPN client: %v", err)
+			http.Error(w, "Failed to store routing rule", http.StatusInternalServerError)
+			return
+		}
+
+		logger.Info("Stored routing policy '%s' for OpenVPN client %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
+
+	} else {
+		// WireGuard peer: original logic
+		if serverInterfaceID == 0 {
+			err := db.QueryRowContext(ctx, `
+				SELECT interface_id FROM wireguard_peers WHERE id = $1
+			`, req.ClientPeerID).Scan(&serverInterfaceID)
+			if err != nil {
+				logger.Error("Failed to get peer interface: %v", err)
+				http.Error(w, "Failed to get peer interface", http.StatusInternalServerError)
+				return
+			}
+		}
+
+		// Upsert the routing rule for WireGuard peer
+		_, err = db.ExecContext(ctx, `
+			INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
+			VALUES ($1, $2, $3, $4, 'wireguard', true)
+			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+			DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, updated_at = NOW()
+		`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+
+		if err != nil {
+			logger.Error("Failed to store routing rule: %v", err)
+			http.Error(w, "Failed to store routing rule", http.StatusInternalServerError)
+			return
+		}
+
+		logger.Info("Stored routing policy '%s' for WireGuard peer %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
+
+		// Trigger routing update via agent (only for WireGuard, OpenVPN uses different mechanism)
+		g.triggerRoutingUpdate(ctx, req.ClientPeerID, exit.ExitPeerID, serverInterfaceID)
 	}
-
-	// Upsert the routing rule with policy and selected exit
-	_, err = g.dbManager.GetDB().ExecContext(r.Context(), `
-		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled)
-		VALUES ($1, $2, $3, $4, true)
-		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, updated_at = NOW()
-	`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
-
-	if err != nil {
-		logger.Error("Failed to store routing rule: %v", err)
-		http.Error(w, "Failed to store routing rule", http.StatusInternalServerError)
-		return
-	}
-
-	logger.Info("Stored routing policy '%s' for peer %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
-
-	// Trigger routing update via agent to apply the new policy immediately
-	g.triggerRoutingUpdate(r.Context(), req.ClientPeerID, exit.ExitPeerID, serverInterfaceID)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"exit":    exit,
-		"policy":  string(policy),
+		"success":         true,
+		"exit":            exit,
+		"policy":          string(policy),
+		"client_protocol": clientProtocol,
 	})
 }
 

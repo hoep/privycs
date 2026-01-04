@@ -114,6 +114,9 @@ topology subnet
 # Keep alive
 {{if .KeepAlive}}keepalive {{.KeepAlive}}{{else}}keepalive 10 120{{end}}
 
+# NAT Traversal - Allow client IP/port to change without disconnect
+float
+
 # Compression
 {{if .CompLZO}}comp-lzo{{end}}
 

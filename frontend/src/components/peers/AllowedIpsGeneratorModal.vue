@@ -31,11 +31,14 @@
                 </div>
                 <div class="mt-3 text-center sm:mt-5">
                   <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
-                    Generate Allowed IPs
+                    {{ mode === 'openvpn' ? 'Generate Push Routes' : 'Generate Allowed IPs' }}
                   </DialogTitle>
                   <div class="mt-2">
                     <p class="text-sm text-text-secondary">
-                      Calculate Allowed IPs by excluding specific networks from base networks
+                      {{ mode === 'openvpn'
+                        ? 'Calculate OpenVPN push routes by excluding specific networks'
+                        : 'Calculate Allowed IPs by excluding specific networks from base networks'
+                      }}
                     </p>
                   </div>
                 </div>
@@ -80,7 +83,7 @@
                 <!-- Allowed IPs (Base) -->
                 <div>
                   <label for="allowedIPs" class="block text-sm font-medium text-text">
-                    Allowed IPs (Base Networks)
+                    {{ mode === 'openvpn' ? 'Base Routes (Networks to Route)' : 'Allowed IPs (Base Networks)' }}
                   </label>
                   <div class="mt-1">
                     <textarea
@@ -88,11 +91,14 @@
                       v-model="allowedIPs"
                       rows="2"
                       class="block w-full rounded-md border border-border px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono bg-surface focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="0.0.0.0/0, ::/0"
+                      :placeholder="mode === 'openvpn' ? '0.0.0.0/0' : '0.0.0.0/0, ::/0'"
                     ></textarea>
                   </div>
                   <p class="mt-1 text-xs text-text-tertiary">
-                    Networks to include (e.g., 0.0.0.0/0 for all IPv4, ::/0 for all IPv6)
+                    {{ mode === 'openvpn'
+                      ? 'Networks to route through VPN (e.g., 0.0.0.0/0 for all traffic, IPv4 only for OpenVPN)'
+                      : 'Networks to include (e.g., 0.0.0.0/0 for all IPv4, ::/0 for all IPv6)'
+                    }}
                   </p>
                 </div>
 
@@ -192,10 +198,10 @@
                         <div class="flex items-center gap-2">
                           <CheckCircleIcon class="h-5 w-5 text-success-500" />
                           <h4 class="text-sm font-semibold text-primary-800 dark:text-primary-200">
-                            Calculated Allowed IPs
+                            {{ mode === 'openvpn' ? 'Calculated Push Routes' : 'Calculated Allowed IPs' }}
                           </h4>
                           <span class="inline-flex items-center rounded-full bg-success-100 dark:bg-success-800 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-200">
-                            {{ networkCount }} networks
+                            {{ networkCount }} {{ mode === 'openvpn' ? 'routes' : 'networks' }}
                           </span>
                         </div>
                         <button
@@ -207,11 +213,15 @@
                           {{ copySuccess ? 'Copied!' : 'Copy' }}
                         </button>
                       </div>
+                      <!-- OpenVPN mode hint -->
+                      <p v-if="mode === 'openvpn'" class="text-xs text-primary-600 dark:text-primary-400 mb-2">
+                        Format: route &lt;network&gt; &lt;netmask&gt; (ready for OpenVPN config)
+                      </p>
                       <div class="mt-2">
                         <textarea
                           :value="result"
                           readonly
-                          rows="4"
+                          :rows="mode === 'openvpn' ? 6 : 4"
                           class="block w-full rounded-md px-3 py-2 text-success-900 dark:text-success-100 shadow-sm sm:text-sm font-mono bg-success-100 dark:bg-success-900/40 border-success-300 dark:border-success-700 resize-none"
                         ></textarea>
                       </div>
@@ -236,7 +246,7 @@
                   class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   <ArrowDownTrayIcon class="h-4 w-4" />
-                  Apply to Allowed IPs
+                  {{ mode === 'openvpn' ? 'Apply Push Routes' : 'Apply to Allowed IPs' }}
                 </button>
               </div>
             </DialogPanel>
@@ -254,6 +264,7 @@ import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, Cl
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import {
   calculateAllowedIPs,
+  calculateOpenVPNPushRoutes,
   COMMON_EXCLUSIONS,
   DEFAULT_ALLOWED
 } from '@/utils/ipSubnetCalculator'
@@ -263,12 +274,15 @@ interface Props {
   initialAllowedIPs?: string
   tunnelType?: 'full' | 'split'
   serverNetwork?: string
+  /** Mode: 'wireguard' for AllowedIPs (CIDR), 'openvpn' for push routes (route X.X.X.X Y.Y.Y.Y) */
+  mode?: 'wireguard' | 'openvpn'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   initialAllowedIPs: '',
   tunnelType: 'full',
-  serverNetwork: ''
+  serverNetwork: '',
+  mode: 'wireguard'
 })
 
 const emit = defineEmits<{
@@ -280,6 +294,7 @@ const emit = defineEmits<{
 const allowedIPs = ref('')
 const excludedIPs = ref('')
 const result = ref('')
+const cidrResult = ref('') // CIDR format for storage (used in OpenVPN mode)
 const error = ref('')
 const networkCount = ref(0)
 const showExclusionMenu = ref(false)
@@ -288,9 +303,13 @@ const copySuccess = ref(false)
 // Watch for modal open to initialize values
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
-    // Initialize based on tunnel type
+    // Initialize based on tunnel type and mode
+    const defaultAllowed = props.mode === 'openvpn'
+      ? DEFAULT_ALLOWED.fullTunnelIPv4Only  // OpenVPN: IPv4 only
+      : DEFAULT_ALLOWED.fullTunnel           // WireGuard: IPv4 + IPv6
+
     if (props.tunnelType === 'full') {
-      allowedIPs.value = props.initialAllowedIPs || DEFAULT_ALLOWED.fullTunnel
+      allowedIPs.value = props.initialAllowedIPs || defaultAllowed
       excludedIPs.value = ''
     } else {
       // Split tunnel - use server network if provided
@@ -298,6 +317,7 @@ watch(() => props.open, (isOpen) => {
       excludedIPs.value = ''
     }
     result.value = ''
+    cidrResult.value = ''
     error.value = ''
     showExclusionMenu.value = false
   }
@@ -305,17 +325,22 @@ watch(() => props.open, (isOpen) => {
 
 // Apply preset configurations
 const applyPreset = (preset: string) => {
+  // Use IPv4 only default for OpenVPN mode
+  const defaultFull = props.mode === 'openvpn'
+    ? DEFAULT_ALLOWED.fullTunnelIPv4Only
+    : DEFAULT_ALLOWED.fullTunnel
+
   switch (preset) {
     case 'fullTunnel':
-      allowedIPs.value = DEFAULT_ALLOWED.fullTunnel
+      allowedIPs.value = defaultFull
       excludedIPs.value = ''
       break
     case 'splitTunnelExcludeLocal':
-      allowedIPs.value = DEFAULT_ALLOWED.fullTunnel
+      allowedIPs.value = defaultFull
       excludedIPs.value = COMMON_EXCLUSIONS.allLocal
       break
     case 'splitTunnelComprehensive':
-      allowedIPs.value = DEFAULT_ALLOWED.fullTunnel
+      allowedIPs.value = defaultFull
       excludedIPs.value = COMMON_EXCLUSIONS.comprehensive
       break
     case 'serverOnly':
@@ -350,32 +375,58 @@ const addExclusionAndClose = (exclusionKey: keyof typeof COMMON_EXCLUSIONS) => {
   showExclusionMenu.value = false
 }
 
-// Calculate the allowed IPs
+// Calculate the allowed IPs or push routes based on mode
 const calculate = () => {
   error.value = ''
   result.value = ''
+  cidrResult.value = ''
   networkCount.value = 0
 
   if (!allowedIPs.value.trim()) {
-    error.value = 'Please enter allowed IPs'
+    error.value = props.mode === 'openvpn' ? 'Please enter base routes' : 'Please enter allowed IPs'
     return
   }
 
-  const calcResult = calculateAllowedIPs(allowedIPs.value, excludedIPs.value)
+  if (props.mode === 'openvpn') {
+    // OpenVPN mode: generate push routes
+    const calcResult = calculateOpenVPNPushRoutes(allowedIPs.value, excludedIPs.value)
 
-  if (calcResult.error) {
-    error.value = calcResult.error
-    return
+    if (calcResult.error) {
+      error.value = calcResult.error
+      return
+    }
+
+    if (calcResult.pushRoutes.length === 0) {
+      error.value = 'No IPv4 routes calculated (OpenVPN push routes only support IPv4)'
+      return
+    }
+
+    // Display OpenVPN format for preview (user sees what will be pushed)
+    result.value = calcResult.pushRoutes.join('\n')
+    // Store CIDR format for backend storage (agent will convert to OpenVPN format)
+    cidrResult.value = calcResult.cidrRoutes.join(',')
+    networkCount.value = calcResult.pushRoutes.length
+  } else {
+    // WireGuard mode: generate CIDR allowed IPs
+    const calcResult = calculateAllowedIPs(allowedIPs.value, excludedIPs.value)
+
+    if (calcResult.error) {
+      error.value = calcResult.error
+      return
+    }
+
+    result.value = calcResult.result
+    networkCount.value = calcResult.networks.length
   }
-
-  result.value = calcResult.result
-  networkCount.value = calcResult.networks.length
 }
 
 // Apply the result to the parent modal
 const applyResult = () => {
   if (result.value) {
-    emit('apply', result.value)
+    // For OpenVPN mode, emit CIDR format (backend/agent will convert)
+    // For WireGuard mode, emit the result as-is (already CIDR)
+    const valueToEmit = props.mode === 'openvpn' ? cidrResult.value : result.value
+    emit('apply', valueToEmit)
   }
 }
 

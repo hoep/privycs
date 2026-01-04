@@ -174,6 +174,12 @@ keepalive {{.KeepaliveInterval}} {{.KeepaliveTimeout}}
 {{if ne .InterfaceMode "client"}}max-clients {{.MaxClients}}{{end}}
 {{if .DuplicateCN}}duplicate-cn{{end}}
 
+# NAT Traversal - Allow client IP/port to change without disconnect
+{{if ne .InterfaceMode "client"}}float{{end}}
+
+# Faster reconnect detection for NAT environments
+explicit-exit-notify 1
+
 # Privileges
 user nobody
 group nogroup
@@ -233,6 +239,9 @@ remote-cert-tls server
 
 # Logging
 verb 3
+
+# NAT Traversal and reconnect
+explicit-exit-notify
 
 {{if .EmbedCerts}}
 # Embedded Certificates

@@ -1108,16 +1108,26 @@
 
         <!-- Push Routes -->
         <div>
-          <label class="block text-sm font-medium text-text mb-2">
-            Push Routes
-          </label>
-          <input
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-sm font-medium text-text">
+              Push Routes
+            </label>
+            <button
+              type="button"
+              @click.stop="showPushRoutesCalculator = true"
+              class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500"
+            >
+              <CalculatorIcon class="h-4 w-4" />
+              Calculator
+            </button>
+          </div>
+          <textarea
             v-model="formData.push_routes"
-            type="text"
-            placeholder="192.168.1.0/24, 10.0.0.0/8"
-            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
-          />
-          <p class="mt-1 text-xs text-text-secondary">Comma-separated routes to push to clients</p>
+            rows="3"
+            placeholder="route 192.168.1.0 255.255.255.0&#10;route 10.0.0.0 255.0.0.0"
+            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono text-sm"
+          ></textarea>
+          <p class="mt-1 text-xs text-text-secondary">Push routes to clients (one per line, format: route &lt;network&gt; &lt;netmask&gt;)</p>
         </div>
 
         <!-- Actions -->
@@ -1222,11 +1232,19 @@
       </div>
     </Dialog>
   </TransitionRoot>
+
+  <!-- Push Routes Calculator Modal -->
+  <AllowedIpsGeneratorModal
+    :open="showPushRoutesCalculator"
+    mode="openvpn"
+    @close="showPushRoutesCalculator = false"
+    @apply="applyPushRoutes"
+  />
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
@@ -1235,6 +1253,7 @@ import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()
@@ -1392,6 +1411,7 @@ const sortBy = (column) => {
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
 const editingInterface = ref(null)
+const showPushRoutesCalculator = ref(false)
 const creating = ref(false)
 const wizardStep = ref(1)
 const agents = ref([])
@@ -1801,7 +1821,7 @@ const openEditModal = (iface) => {
     subnet: iface.server_network || '',  // Gateway IP/CIDR format
     subnet_ipv6: '',
     dns: iface.push_dns ? iface.push_dns.join(', ') : '',
-    push_routes: iface.push_routes ? iface.push_routes.join(', ') : '',
+    push_routes: iface.push_routes ? iface.push_routes.join('\n') : '',
     ca_id: iface.ca_id || null
   }
   wizardStep.value = 1
@@ -1809,9 +1829,18 @@ const openEditModal = (iface) => {
 }
 
 const closeEditModal = () => {
+  // Don't close if the calculator modal is open (prevents HeadlessUI focus trap issues)
+  if (showPushRoutesCalculator.value) return
+
   showEditModal.value = false
   editingInterface.value = null
   wizardStep.value = 1
+}
+
+// Apply calculated push routes from the calculator modal
+const applyPushRoutes = (routes) => {
+  formData.value.push_routes = routes
+  showPushRoutesCalculator.value = false
 }
 
 const updateInterface = async () => {
@@ -1825,7 +1854,7 @@ const updateInterface = async () => {
       listen_port: parseInt(formData.value.listen_port),
       server_network: formData.value.subnet,
       push_dns: formData.value.dns ? formData.value.dns.split(',').map(d => d.trim()).filter(d => d) : [],
-      push_routes: formData.value.push_routes ? formData.value.push_routes.split(',').map(r => r.trim()).filter(r => r) : [],
+      push_routes: formData.value.push_routes ? formData.value.push_routes.split(/[\n,]/).map(r => r.trim()).filter(r => r) : [],
       ca_id: formData.value.ca_id || null
     }
 

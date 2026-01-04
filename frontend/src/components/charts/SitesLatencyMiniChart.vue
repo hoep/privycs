@@ -135,10 +135,15 @@ const chartOption = computed(() => {
           timeStr = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
         }
 
+        // Use theme-aware text color for the value (bold)
+        const textColor = tooltipColors.value.textColor
+
         return `
-          <div style="font-size: 10px; opacity: 0.7; margin-bottom: 2px;">${timeStr || 'Latency'}</div>
-          <div style="font-weight: 600; font-size: 12px; color: ${primaryColor};">
-            ${formatLatency(point.value)}
+          <div style="font-size: 10px; opacity: 0.7; margin-bottom: 4px;">${timeStr}</div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${primaryColor};"></span>
+            <span style="font-weight: 600; font-size: 12px; color: ${textColor};">Latency:</span>
+            <span style="font-weight: 700; font-size: 12px; color: ${textColor};">${formatLatency(point.value)}</span>
           </div>
         `
       },

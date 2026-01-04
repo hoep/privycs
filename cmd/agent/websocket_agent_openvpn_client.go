@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -32,6 +33,19 @@ import (
 const (
 	openVPNPKIDir = "/etc/openvpn/pki"
 )
+
+// cidrToOpenVPNRoute converts CIDR notation (e.g., "10.0.0.0/8") to OpenVPN route format
+// (e.g., "10.0.0.0 255.0.0.0"). Returns the original string if parsing fails.
+func cidrToOpenVPNRoute(cidr string) string {
+	_, ipNet, err := net.ParseCIDR(cidr)
+	if err != nil {
+		// If not CIDR format, return as-is (might already be in correct format)
+		return cidr
+	}
+	// Convert the mask to dotted-decimal format
+	mask := net.IP(ipNet.Mask).String()
+	return fmt.Sprintf("%s %s", ipNet.IP.String(), mask)
+}
 
 // ============================================================================
 // TODO-4.2.1: Generate OpenVPN Client Certificate
@@ -232,7 +246,23 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	}
 
 	// Client routes to push (push "route ..." for IPv4, push "route-ipv6 ..." for IPv6)
+	// When custom push_routes are defined, we add push-reset to clear server defaults
+	// (like redirect-gateway) so only the specific routes are applied (split tunneling)
 	if pushRoutes, ok := args["push_routes"].(string); ok && pushRoutes != "" {
+		// Reset server defaults to enable split tunneling
+		ccdConfig.WriteString("push-reset\n")
+
+		// Re-add DNS servers after push-reset (they were cleared by push-reset)
+		if pushDNS, ok := args["push_dns"].(string); ok && pushDNS != "" {
+			dnsServers := strings.Split(pushDNS, ",")
+			for _, dns := range dnsServers {
+				dns = strings.TrimSpace(dns)
+				if dns != "" {
+					ccdConfig.WriteString(fmt.Sprintf("push \"dhcp-option DNS %s\"\n", dns))
+				}
+			}
+		}
+
 		routes := strings.Split(pushRoutes, ",")
 		for _, route := range routes {
 			route = strings.TrimSpace(route)
@@ -241,7 +271,8 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				if strings.Contains(route, ":") {
 					ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s\"\n", route))
 				} else {
-					ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", route))
+					// Convert CIDR notation (e.g., "10.0.0.0/8") to OpenVPN format (e.g., "10.0.0.0 255.0.0.0")
+					ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", cidrToOpenVPNRoute(route)))
 				}
 			}
 		}

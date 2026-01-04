@@ -902,7 +902,7 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 
 	// Get latency if available - this is the REAL connectivity check
 	// latency > 0 means successful ping to 1.1.1.1 through the VPN tunnel
-	// latency = 0 means the ping failed - exit has no internet connectivity
+	// latency = 0 means ping failed OR latency not yet collected (async)
 	var latencyValue float64
 	if lat := getDBFloat64Value(peerData, "latency_ms", 0.0); lat > 0 {
 		latencyMs = &lat
@@ -912,10 +912,27 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 			healthStatus = "healthy"
 		}
 	} else if isConnected {
-		// WireGuard handshake works but ping to 1.1.1.1 failed
-		// This means the exit server has no internet connectivity
-		healthStatus = "unhealthy"
-		log.Printf("[OVERLAY] Exit %s has WireGuard handshake but NO internet connectivity (ping failed)", peerName)
+		// No latency in current metrics - check if DB has existing latency
+		// This handles the async latency collection case where latency_ms
+		// wasn't in this batch but was collected in a previous one
+		var existingLatency *float64
+		checkLatencyQuery := `
+			SELECT latency_ms FROM wireguard_peers
+			WHERE peer_name = $1 AND network_namespace IS NOT NULL
+		`
+		_ = dmw.connectionPool.GetDB().QueryRow(checkLatencyQuery, peerName).Scan(&existingLatency)
+
+		if existingLatency != nil && *existingLatency > 0 {
+			// DB has valid latency from previous collection, keep healthy
+			healthStatus = "healthy"
+			latencyValue = *existingLatency
+			log.Printf("[OVERLAY] Exit %s: no new latency, using cached %.1fms (healthy)", peerName, *existingLatency)
+		} else {
+			// WireGuard handshake works but no successful ping ever recorded
+			// This means the exit server has no internet connectivity
+			healthStatus = "unhealthy"
+			log.Printf("[OVERLAY] Exit %s has WireGuard handshake but NO internet connectivity (ping failed)", peerName)
+		}
 	}
 
 	// Query current health_status BEFORE update to detect changes

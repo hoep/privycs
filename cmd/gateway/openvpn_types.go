@@ -89,6 +89,11 @@ type OpenVPNInterfaceResponse struct {
 	Autostart      bool `json:"autostart"`
 	SystemdEnabled bool `json:"systemd_enabled"`
 
+	// Overlay Configuration (for overlay_clients role)
+	OverlayProviderInterfaceID *int   `json:"overlay_provider_interface_id,omitempty"`
+	OverlayProviderVPNType     string `json:"overlay_provider_vpn_type,omitempty"`
+	OverlayRoutingPolicy       string `json:"overlay_routing_policy,omitempty"`
+
 	// Computed Fields
 	ClientCount          int `json:"client_count"`
 	ConnectedClientCount int `json:"connected_client_count"`

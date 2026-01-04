@@ -826,8 +826,9 @@ const loadSitesLatencyHistory = async () => {
 }
 
 // Format bandwidth using same function as chart
+// Bandwidth can never be negative, so we always use absolute value
 const formatBandwidth = (bytes) => {
-  if (bytes === 0) return '0 B/s'
+  if (!bytes || bytes <= 0) return '0 B/s'
 
   const units = ['B/s', 'KB/s', 'MB/s', 'GB/s']
   const factor = 1024
@@ -840,7 +841,19 @@ const formatBandwidth = (bytes) => {
   }
 
   const formatted = size.toFixed(size < 10 ? 1 : 0)
-  return `${bytes < 0 ? '-' : ''}${formatted} ${units[unitIndex]}`
+  return `${formatted} ${units[unitIndex]}`
+}
+
+// Validate bandwidth rate - must be positive and reasonable (max 1 Gbps = 125 MB/s)
+const MAX_REASONABLE_BANDWIDTH = 1 * 1024 * 1024 * 1024 / 8 // 1 Gbps in bytes/s (~125 MB/s)
+const validateBandwidthRate = (rate, label = '') => {
+  if (!rate || rate < 0 || !Number.isFinite(rate)) return 0
+  // Log suspicious values for debugging
+  if (rate > MAX_REASONABLE_BANDWIDTH) {
+    console.warn(`[Bandwidth] Unrealistic rate detected${label ? ' for ' + label : ''}: ${(rate / 1024 / 1024).toFixed(1)} MB/s - clamping to max`)
+    return MAX_REASONABLE_BANDWIDTH
+  }
+  return rate
 }
 
 // Total bandwidth computed from same real-time data as chart and main bandwidth card
@@ -897,13 +910,13 @@ const loadInitialBandwidthHistory = async () => {
       const sorted = [...result.data].sort((a, b) =>
         new Date(a.time || a.timestamp).getTime() - new Date(b.time || b.timestamp).getTime()
       )
-      bandwidthHistory.value.upload = sorted.map(d => d.tx_bytes_per_sec || 0)
-      bandwidthHistory.value.download = sorted.map(d => d.rx_bytes_per_sec || 0)
+      bandwidthHistory.value.upload = sorted.map(d => validateBandwidthRate(d.tx_bytes_per_sec))
+      bandwidthHistory.value.download = sorted.map(d => validateBandwidthRate(d.rx_bytes_per_sec))
 
-      // Set current values from latest
+      // Set current values from latest (with validation)
       const latest = sorted[sorted.length - 1]
-      bandwidthState.value.uploadBytes = latest.tx_bytes_per_sec || 0
-      bandwidthState.value.downloadBytes = latest.rx_bytes_per_sec || 0
+      bandwidthState.value.uploadBytes = validateBandwidthRate(latest.tx_bytes_per_sec)
+      bandwidthState.value.downloadBytes = validateBandwidthRate(latest.rx_bytes_per_sec)
       bandwidthState.value.lastUpdate = new Date(latest.time || latest.timestamp)
     }
     bandwidthHistory.value.initialized = true
@@ -925,9 +938,10 @@ watch(rawMetrics, (newMetrics) => {
   // Skip if no valid data
   if (txBytes === 0 && rxBytes === 0) return
 
-  // Calculate bytes per second from absolute counters
   const now = Date.now()
-  if (bandwidthState.value.lastUpdate && prevByteCounts.value.tx > 0) {
+  const hasPreviousData = bandwidthState.value.lastUpdate && prevByteCounts.value.tx > 0
+
+  if (hasPreviousData) {
     const timeDiff = (now - bandwidthState.value.lastUpdate.getTime()) / 1000
 
     // Only calculate rate if time diff is reasonable (1-15 seconds)
@@ -935,10 +949,37 @@ watch(rawMetrics, (newMetrics) => {
       const txDelta = txBytes - prevByteCounts.value.tx
       const rxDelta = rxBytes - prevByteCounts.value.rx
 
-      // Only update if we have positive delta (counters should only increase)
-      if (txDelta >= 0 && rxDelta >= 0) {
-        const txRate = txDelta / timeDiff
-        const rxRate = rxDelta / timeDiff
+      // Detect counter reset: when new value is significantly less than previous
+      // This happens on system reboot or counter overflow
+      const txCounterReset = txBytes < prevByteCounts.value.tx * 0.5 // Reset if dropped by more than 50%
+      const rxCounterReset = rxBytes < prevByteCounts.value.rx * 0.5
+
+      if (txCounterReset || rxCounterReset) {
+        // Counter reset detected - skip this measurement, reset baseline
+        // Keep the last valid rates displayed until we get a new valid measurement
+        console.log('[Bandwidth] Counter reset detected, resetting baseline')
+      } else if (txDelta >= 0 && rxDelta >= 0) {
+        // Normal case: calculate rate from positive deltas
+        const rawTxRate = txDelta / timeDiff
+        const rawRxRate = rxDelta / timeDiff
+
+        // Debug log for investigating unrealistic values
+        if (rawTxRate > MAX_REASONABLE_BANDWIDTH || rawRxRate > MAX_REASONABLE_BANDWIDTH) {
+          console.warn('[Bandwidth Debug] Unrealistic rate calculation:', {
+            timeDiff: timeDiff.toFixed(2) + 's',
+            txDelta: (txDelta / 1024 / 1024).toFixed(2) + ' MB',
+            rxDelta: (rxDelta / 1024 / 1024).toFixed(2) + ' MB',
+            rawTxRate: (rawTxRate / 1024 / 1024).toFixed(2) + ' MB/s',
+            rawRxRate: (rawRxRate / 1024 / 1024).toFixed(2) + ' MB/s',
+            prevTx: prevByteCounts.value.tx,
+            prevRx: prevByteCounts.value.rx,
+            newTx: txBytes,
+            newRx: rxBytes
+          })
+        }
+
+        const txRate = validateBandwidthRate(rawTxRate, 'TX')
+        const rxRate = validateBandwidthRate(rawRxRate, 'RX')
 
         // Add to history (keep last BANDWIDTH_HISTORY_SIZE values)
         bandwidthHistory.value.upload = [...bandwidthHistory.value.upload.slice(-(BANDWIDTH_HISTORY_SIZE - 1)), txRate]
@@ -946,10 +987,12 @@ watch(rawMetrics, (newMetrics) => {
         bandwidthState.value.uploadBytes = txRate
         bandwidthState.value.downloadBytes = rxRate
       }
+      // If deltas are slightly negative but not a reset, skip this measurement
+      // (could be timing jitter or minor counter adjustment)
     }
   }
 
-  // Store current values for next rate calculation
+  // Always store current values for next rate calculation
   prevByteCounts.value.tx = txBytes
   prevByteCounts.value.rx = rxBytes
   bandwidthState.value.lastUpdate = new Date(now)

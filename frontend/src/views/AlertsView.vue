@@ -193,17 +193,17 @@
             </div>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
+          <div>
+            <table class="w-full table-fixed divide-y divide-border">
               <thead class="bg-surface-tertiary">
                 <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Agent</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Scenario</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Threat Category</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">IP Address</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Events</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Time</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
+                  <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Agent</th>
+                  <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Scenario</th>
+                  <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Category</th>
+                  <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">IP</th>
+                  <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Events</th>
+                  <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Time</th>
+                  <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
                 </tr>
               </thead>
               <tbody class="card divide-y divide-border">
@@ -215,21 +215,21 @@
                   </td>
                 </tr>
                 <tr v-for="alert in paginatedAlerts" :key="alert.id" class="hover:bg-surface-tertiary transition-colors">
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td class="px-3 py-3">
                     <div class="flex items-center">
-                      <div class="flex-shrink-0 h-8 w-8 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
-                        <ServerIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                      <div class="flex-shrink-0 h-7 w-7 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
+                        <ServerIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
                       </div>
-                      <div class="ml-3">
-                        <div class="text-sm font-medium text-text">{{ getAgentName(alert.agent_id) }}</div>
+                      <div class="ml-2">
+                        <div class="text-sm font-medium text-text truncate">{{ getAgentName(alert.agent_id) }}</div>
                       </div>
                     </div>
                   </td>
-                  <td class="px-6 py-4">
-                    <div class="text-sm text-text">{{ formatAlertTitle(alert) }}</div>
-                    <div class="text-xs text-text-secondary">{{ formatAlertReason(alert) }}</div>
+                  <td class="px-3 py-3">
+                    <div class="text-sm text-text truncate">{{ formatAlertTitle(alert) }}</div>
+                    <div class="text-xs text-text-secondary truncate">{{ formatAlertReason(alert) }}</div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td class="px-3 py-3">
                     <ThreatCategoryBadge
                       v-if="alert.threat_category_name"
                       :domain="alert.threat_domain"
@@ -239,45 +239,34 @@
                       :subcategory-name="alert.threat_subcategory_name"
                       :severity="alert.threat_severity"
                     />
-                    <span v-else class="text-xs text-text-secondary">Not classified</span>
+                    <span v-else class="text-xs text-text-secondary">N/A</span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td class="px-3 py-3">
                     <div
-                      class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-surface-tertiary"
+                      class="flex items-center space-x-1 cursor-pointer rounded-md transition-colors hover:bg-surface-tertiary"
                       @mouseenter="showTooltip($event, alert.ip_address)"
                       @mouseleave="hideTooltip"
                     >
-                      <!-- Whitelist flag for Suricata alerts (before country flag) -->
-                      <svg
-                        v-if="alert._suricata?.whitelisted_source"
-                        xmlns="http://www.w3.org/2000/svg"
-                        class="h-5 w-5 text-text-secondary flex-shrink-0"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                        title="Whitelisted Source"
-                      >
-                        <path fill-rule="evenodd" d="M3 6a3 3 0 013-3h10a1 1 0 01.8 1.6L14.25 8l2.55 3.4A1 1 0 0116 13H6a1 1 0 00-1 1v3a1 1 0 11-2 0V6z" clip-rule="evenodd" />
-                      </svg>
                       <FlagIcon
                         v-if="geolocationAvailable && getGeoData(alert.ip_address)"
                         :country-code="getGeoData(alert.ip_address)?.country_code"
                         :show-tooltip="false"
-                        size="lg"
+                        size="sm"
                       />
-                      <code class="text-sm font-mono text-text bg-surface-secondary px-2 py-1 rounded">
+                      <code class="text-xs font-mono text-text truncate">
                         {{ formatIP(alert.ip_address) || 'N/A' }}
                       </code>
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300">
-                      {{ alert.events_count }} events
+                  <td class="px-3 py-3">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300">
+                      {{ alert.events_count }}
                     </span>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
+                  <td class="px-3 py-3 text-xs text-text-secondary">
                     {{ formatDate(alert.created_at) }}
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td class="px-3 py-3">
                     <span v-if="alert.simulated" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300">
                       Simulated
                     </span>

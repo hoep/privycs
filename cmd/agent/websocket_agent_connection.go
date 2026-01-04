@@ -48,9 +48,12 @@ func (w *WebSocketAgent) connect() error {
 	}
 
 	// Create dialer with TLS config - shorter timeout for faster reconnection on failures
+	// Buffer sizes increased to 64KB to handle large VPN metrics messages (169+ interfaces)
 	dialer := &websocket.Dialer{
 		TLSClientConfig:  tlsConfig,
 		HandshakeTimeout: 10 * time.Second,
+		ReadBufferSize:   65536, // 64KB for large incoming messages
+		WriteBufferSize:  65536, // 64KB for large VPN metrics (169 interfaces ~50-100KB)
 	}
 
 	logger.Info("connect() - Dialing WebSocket... (timeout: 10s)")

@@ -207,22 +207,29 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 
 	logger.Info("Processed %d rows, successfully scanned %d shields", rowCount, len(shields))
 
-	// Enrich OpenVPN clients with geolocation data
-	// OpenVPN clients don't have geo data stored, so we look it up from their real IP
-	if g.unifiedRoutingEngine != nil {
+	// Enrich ALL clients with geolocation data if missing
+	// Both WireGuard and OpenVPN clients may not have geo data stored
+	// Use getUnifiedRoutingEngine() to ensure it's initialized (lazy init)
+	routingEngine := g.getUnifiedRoutingEngine()
+	if routingEngine != nil && routingEngine.geoIP != nil {
 		for i := range shields {
-			if shields[i].ClientProtocol == "openvpn" && shields[i].ClientCountryCode == "" && shields[i].ClientIP != "" {
-				geoInfo := g.unifiedRoutingEngine.geoIP.Lookup(shields[i].ClientIP)
+			// Enrich client geo data if missing
+			if shields[i].ClientCountryCode == "" && shields[i].ClientIP != "" {
+				geoInfo := routingEngine.geoIP.Lookup(shields[i].ClientIP)
 				if geoInfo != nil {
 					shields[i].ClientCountryCode = geoInfo.CountryCode
 					shields[i].ClientCountry = geoInfo.Country
 					shields[i].ClientCity = geoInfo.City
 					shields[i].ClientLatitude = geoInfo.Latitude
 					shields[i].ClientLongitude = geoInfo.Longitude
-					logger.Debug("Enriched OpenVPN client %s with geo: %s, %s", shields[i].PeerName, geoInfo.City, geoInfo.CountryCode)
+					logger.Debug("Enriched %s client %s with geo: %s, %s", shields[i].ClientProtocol, shields[i].PeerName, geoInfo.City, geoInfo.CountryCode)
+				} else {
+					logger.Debug("GeoIP lookup returned nil for %s client %s IP: %s", shields[i].ClientProtocol, shields[i].PeerName, shields[i].ClientIP)
 				}
 			}
 		}
+	} else {
+		logger.Warning("GeoIP enrichment skipped: routing engine or geoIP not available")
 	}
 
 	// Calculate statistics

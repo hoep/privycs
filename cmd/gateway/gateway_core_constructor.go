@@ -4,11 +4,21 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// wsBufferPool is a shared buffer pool for WebSocket connections
+// This reduces memory allocations and GC pressure when handling multiple agents
+var wsBufferPool = &sync.Pool{
+	New: func() interface{} {
+		buf := make([]byte, 65536) // 64KB buffers
+		return &buf
+	},
+}
 
 // NewGateway creates a new gateway instance
 func NewGateway(config *GatewayConfig) (*Gateway, error) {
@@ -87,8 +97,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		config:    config,
 		upgrader: websocket.Upgrader{
 			CheckOrigin:     checkOrigin,
-			ReadBufferSize:  16384, // 16KB for large VPN metrics
-			WriteBufferSize: 16384, // 16KB for large VPN metrics
+			ReadBufferSize:  65536,       // 64KB for large VPN metrics (169+ interfaces)
+			WriteBufferSize: 65536,       // 64KB for large VPN metrics (169+ interfaces)
+			WriteBufferPool: wsBufferPool, // Reuse buffers across connections to reduce GC
 		},
 		tlsConfig:              tlsConfig,
 		browserClients:         make(map[*BrowserClient]bool),
