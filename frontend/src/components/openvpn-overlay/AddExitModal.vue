@@ -96,6 +96,53 @@
                     </select>
                   </div>
 
+                  <!-- Authentication (Optional - overrides provider auth) -->
+                  <div class="border-t border-border pt-4">
+                    <div class="flex items-center justify-between mb-3">
+                      <h4 class="text-sm font-medium text-text">Authentication</h4>
+                      <span class="text-xs text-text-tertiary">Optional - overrides provider credentials</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Username
+                        </label>
+                        <input
+                          v-model="form.auth_username"
+                          type="text"
+                          autocomplete="off"
+                          class="mt-1 block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm"
+                          placeholder="VPN username"
+                        />
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Password
+                        </label>
+                        <div class="relative mt-1">
+                          <input
+                            v-model="form.auth_password"
+                            :type="showPassword ? 'text' : 'password'"
+                            autocomplete="new-password"
+                            class="block w-full rounded-md border-border shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-surface-secondary dark:border-border dark:text-white sm:text-sm pr-10"
+                            placeholder="VPN password"
+                          />
+                          <button
+                            type="button"
+                            @click="showPassword = !showPassword"
+                            class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text-secondary"
+                          >
+                            <EyeSlashIcon v-if="showPassword" class="h-4 w-4" />
+                            <EyeIcon v-else class="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <p class="mt-2 text-xs text-text-tertiary">
+                      Leave empty to use provider-level authentication. Required for most commercial VPN providers.
+                    </p>
+                  </div>
+
                   <!-- Location -->
                   <div class="grid grid-cols-3 gap-4">
                     <div>
@@ -201,7 +248,7 @@ import {
   TransitionChild,
   TransitionRoot
 } from '@headlessui/vue'
-import { XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ExclamationCircleIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 
@@ -222,11 +269,14 @@ const form = ref({
   country_code: '',
   city: '',
   region: '',
-  extra_config: ''
+  extra_config: '',
+  auth_username: '',
+  auth_password: ''
 })
 
 const submitting = ref(false)
 const error = ref('')
+const showPassword = ref(false)
 
 async function handleSubmit() {
   submitting.value = true
@@ -250,6 +300,13 @@ async function handleSubmit() {
     }
     if (form.value.extra_config) {
       data.extra_config = form.value.extra_config
+    }
+    // Add per-exit authentication credentials if provided
+    if (form.value.auth_username) {
+      data.auth_username = form.value.auth_username
+    }
+    if (form.value.auth_password) {
+      data.auth_password = form.value.auth_password
     }
 
     await openvpnOverlayApi.createExit(data)

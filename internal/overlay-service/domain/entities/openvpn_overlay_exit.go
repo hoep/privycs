@@ -29,6 +29,13 @@ type OpenVPNOverlayExit struct {
 	Cipher *string // Override provider default
 	Auth   *string // Override provider default
 
+	// Per-exit authentication (overrides provider auth if set)
+	AuthUsername          *string
+	AuthPasswordEncrypted *string // AES-256-GCM encrypted
+
+	// Extra OpenVPN configuration directives
+	ExtraConfig *string
+
 	// Geo Location
 	CountryCode *string
 	CountryName *string
@@ -274,6 +281,38 @@ func (e *OpenVPNOverlayExit) SetServerIP(ip string) error {
 func (e *OpenVPNOverlayExit) SetOverrides(cipher, auth *string) {
 	e.Cipher = cipher
 	e.Auth = auth
+	e.UpdatedAt = time.Now()
+}
+
+// SetAuthCredentials sets per-exit authentication credentials
+// The password should be pre-encrypted before passing to this method
+func (e *OpenVPNOverlayExit) SetAuthCredentials(username, passwordEncrypted string) {
+	if username == "" {
+		e.AuthUsername = nil
+	} else {
+		e.AuthUsername = &username
+	}
+	if passwordEncrypted == "" {
+		e.AuthPasswordEncrypted = nil
+	} else {
+		e.AuthPasswordEncrypted = &passwordEncrypted
+	}
+	e.UpdatedAt = time.Now()
+}
+
+// HasAuthCredentials checks if per-exit auth credentials are set
+func (e *OpenVPNOverlayExit) HasAuthCredentials() bool {
+	return e.AuthUsername != nil && *e.AuthUsername != "" &&
+		e.AuthPasswordEncrypted != nil && *e.AuthPasswordEncrypted != ""
+}
+
+// SetExtraConfig sets extra OpenVPN configuration directives
+func (e *OpenVPNOverlayExit) SetExtraConfig(config string) {
+	if config == "" {
+		e.ExtraConfig = nil
+	} else {
+		e.ExtraConfig = &config
+	}
 	e.UpdatedAt = time.Now()
 }
 

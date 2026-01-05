@@ -272,6 +272,7 @@ import {
   ChevronLeftIcon,
   ArrowsRightLeftIcon,
   LockClosedIcon,
+  CalculatorIcon,
 } from '@heroicons/vue/24/outline'
 import packageJson from '../../../package.json'
 
@@ -687,6 +688,11 @@ const navigationItems = computed(() => [
     name: 'Maintenance',
     to: '/maintenance',
     icon: WrenchScrewdriverIcon,
+  },
+  {
+    name: 'Tools',
+    to: '/tools/subnet-calculator',
+    icon: CalculatorIcon,
   },
   {
     name: 'Documentation',

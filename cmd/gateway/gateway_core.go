@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"time"
 
 	"github.com/gorilla/mux"
 )
@@ -66,6 +67,19 @@ func (g *Gateway) startBackgroundServices() {
 	if g.metricsBatcher != nil {
 		g.metricsBatcher.Start()
 	}
+
+	// Trigger missing routing for already-connected OpenVPN clients after startup
+	// This handles cases where clients were connected before gateway restart
+	go func() {
+		// Wait for agents to reconnect after gateway restart
+		time.Sleep(10 * time.Second)
+		triggered, err := g.TriggerMissingOpenVPNRouting()
+		if err != nil {
+			log.Printf("[Gateway] Failed to trigger missing OpenVPN routing: %v", err)
+		} else if triggered > 0 {
+			log.Printf("[Gateway] Triggered routing for %d already-connected OpenVPN client(s)", triggered)
+		}
+	}()
 }
 
 // registerAllRoutes registers all API route groups with authentication middleware
@@ -95,6 +109,7 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	g.RegisterPeerKeyImportRoutes(router, authMiddleware)
 	g.RegisterWireGuardPeerCreateRoutes(router, authMiddleware)
 	g.RegisterStaticMapsRoutes(router)
+	g.registerToolsRoutes(router, authMiddleware)
 	// Overlay provider API with exit assignment routes
 	RegisterOverlayProviderRoutes(router, g.dbManager.GetDB, g, authMiddleware)
 	// Overlay namespace routes for VPN exit node management

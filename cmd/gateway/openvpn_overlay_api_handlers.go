@@ -429,9 +429,11 @@ type OpenVPNOverlayExitRequest struct {
 	ExitName       string  `json:"exit_name"`
 	Description    string  `json:"description,omitempty"`
 	ServerHostname string  `json:"server_hostname"`
+	RemoteHost     string  `json:"remote_host,omitempty"` // Alternative field name from frontend
 	ServerIP       string  `json:"server_ip,omitempty"`
 	Port           int     `json:"port"`
-	Protocol       string  `json:"protocol"` // udp, tcp
+	RemotePort     int     `json:"remote_port,omitempty"` // Alternative field name from frontend
+	Protocol       string  `json:"protocol"`              // udp, tcp
 	Cipher         string  `json:"cipher,omitempty"`
 	Auth           string  `json:"auth,omitempty"`
 	CountryCode    string  `json:"country_code,omitempty"`
@@ -442,6 +444,10 @@ type OpenVPNOverlayExitRequest struct {
 	Longitude      float64 `json:"longitude,omitempty"`
 	Weight         int     `json:"weight"`
 	Autostart      bool    `json:"autostart"`
+	ExtraConfig    string  `json:"extra_config,omitempty"`
+	// Per-exit authentication (overrides provider auth if set)
+	AuthUsername string `json:"auth_username,omitempty"`
+	AuthPassword string `json:"auth_password,omitempty"`
 }
 
 // HandleListOpenVPNOverlayExits lists all exits for a provider
@@ -528,16 +534,25 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if req.ProviderID <= 0 || req.ExitName == "" || req.ServerHostname == "" {
-		http.Error(w, "provider_id, exit_name, and server_hostname are required", http.StatusBadRequest)
+	// Support both field name conventions (server_hostname OR remote_host)
+	serverHostname := req.ServerHostname
+	if serverHostname == "" {
+		serverHostname = req.RemoteHost
+	}
+
+	if req.ProviderID <= 0 || req.ExitName == "" || serverHostname == "" {
+		http.Error(w, "provider_id, exit_name, and server_hostname (or remote_host) are required", http.StatusBadRequest)
 		return
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	// Set default port and protocol
+	// Set default port and protocol (support both port and remote_port)
 	port := req.Port
+	if port == 0 {
+		port = req.RemotePort
+	}
 	if port == 0 {
 		port = 1194
 	}
@@ -547,7 +562,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	}
 
 	// Create exit entity
-	exit, err := entities.NewOpenVPNOverlayExit(req.ProviderID, req.ExitName, req.ServerHostname, port, protocol)
+	exit, err := entities.NewOpenVPNOverlayExit(req.ProviderID, req.ExitName, serverHostname, port, protocol)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Validation failed: %v", err), http.StatusBadRequest)
 		return
@@ -587,6 +602,26 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		}
 	}
 	exit.Autostart = req.Autostart
+
+	// Handle per-exit authentication credentials
+	if req.AuthUsername != "" {
+		exit.AuthUsername = &req.AuthUsername
+	}
+	if req.AuthPassword != "" {
+		// Encrypt the password before storing using AgentKeyManager
+		encryptedPassword, err := g.agentKeyManager.EncryptKey(req.AuthPassword)
+		if err != nil {
+			log.Printf("ERROR: Failed to encrypt exit auth password: %v", err)
+			http.Error(w, "Failed to encrypt credentials", http.StatusInternalServerError)
+			return
+		}
+		exit.AuthPasswordEncrypted = &encryptedPassword
+	}
+
+	// Handle extra config
+	if req.ExtraConfig != "" {
+		exit.ExtraConfig = &req.ExtraConfig
+	}
 
 	// Create exit
 	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
@@ -751,18 +786,58 @@ func (g *Gateway) HandleActivateOpenVPNOverlayExit(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Prepare auth content: prioritize per-exit credentials, fall back to provider credentials
+	var authContent string
+	authUsername := ""
+	authPassword := ""
+
+	// Check for per-exit auth credentials first
+	if exit.AuthUsername != nil && *exit.AuthUsername != "" &&
+		exit.AuthPasswordEncrypted != nil && *exit.AuthPasswordEncrypted != "" {
+		authUsername = *exit.AuthUsername
+		decryptedPwd, err := g.agentKeyManager.decryptKey(*exit.AuthPasswordEncrypted)
+		if err != nil {
+			log.Printf("WARN: Failed to decrypt exit auth password: %v", err)
+		} else {
+			authPassword = decryptedPwd
+		}
+	} else if provider.AuthUsername != nil && *provider.AuthUsername != "" &&
+		provider.AuthPasswordEncrypted != nil && *provider.AuthPasswordEncrypted != "" {
+		// Fall back to provider-level credentials
+		authUsername = *provider.AuthUsername
+		decryptedPwd, err := g.agentKeyManager.decryptKey(*provider.AuthPasswordEncrypted)
+		if err != nil {
+			log.Printf("WARN: Failed to decrypt provider auth password: %v", err)
+		} else {
+			authPassword = decryptedPwd
+		}
+	}
+
+	// Format auth content as "username\npassword\n" for OpenVPN auth-user-pass file
+	if authUsername != "" && authPassword != "" {
+		authContent = authUsername + "\n" + authPassword + "\n"
+	}
+
+	// Build command arguments
+	cmdArgs := map[string]interface{}{
+		"exit_id":   exit.ID,
+		"exit_name": exit.ExitName,
+		"autostart": exit.Autostart,
+	}
+
+	// Add auth_content if credentials are available
+	if authContent != "" {
+		cmdArgs["auth_content"] = authContent
+	}
+
 	// Send activation command to agent
 	commandMsg := GatewayMessage{
 		Type:      "command",
 		AgentID:   provider.AgentID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"command": "ovpn_overlay_activate",
-			"arguments": map[string]interface{}{
-				"exit_id":   exit.ID,
-				"exit_name": exit.ExitName,
-				"autostart": exit.Autostart,
-			},
+			"command":   "ovpn_overlay_activate",
+			"arguments": cmdArgs,
 		},
 		RequestID: fmt.Sprintf("activate-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
 	}
@@ -964,6 +1039,9 @@ func (g *Gateway) formatExitResponse(exit *entities.OpenVPNOverlayExit) map[stri
 		"protocol":             exit.Protocol,
 		"cipher":               exit.Cipher,
 		"auth":                 exit.Auth,
+		"auth_username":        exit.AuthUsername,
+		"has_auth_password":    exit.AuthPasswordEncrypted != nil && *exit.AuthPasswordEncrypted != "",
+		"extra_config":         exit.ExtraConfig,
 		"country_code":         exit.CountryCode,
 		"country_name":         exit.CountryName,
 		"city":                 exit.City,

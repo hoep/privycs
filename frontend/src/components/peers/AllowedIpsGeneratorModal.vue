@@ -122,12 +122,20 @@
                         class="absolute right-0 z-[9999] mt-2 w-56 origin-top-right rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
                       >
                         <div class="py-1">
+                          <div class="px-3 py-1 text-xs font-semibold text-text-tertiary uppercase">Dual-Stack</div>
                           <button
                             type="button"
                             @click="addExclusionAndClose('privateNetworks')"
                             class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
                           >
-                            Private Networks (RFC1918)
+                            Private Networks (RFC1918 + ULA)
+                          </button>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('allLocal')"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
+                          >
+                            All Local Networks
                           </button>
                           <button
                             type="button"
@@ -149,6 +157,45 @@
                             class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
                           >
                             Multicast
+                          </button>
+                          <div class="border-t border-border my-1"></div>
+                          <div class="px-3 py-1 text-xs font-semibold text-text-tertiary uppercase">IPv4 Only</div>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('privateNetworksIPv4')"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
+                          >
+                            Private Networks (RFC1918)
+                          </button>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('allLocalIPv4')"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
+                          >
+                            All Local (IPv4)
+                          </button>
+                          <div class="border-t border-border my-1"></div>
+                          <div class="px-3 py-1 text-xs font-semibold text-text-tertiary uppercase">IPv6 Only</div>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('privateNetworksIPv6')"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
+                          >
+                            ULA (fc00::/7)
+                          </button>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('allLocalIPv6')"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
+                          >
+                            All Local (IPv6)
+                          </button>
+                          <button
+                            type="button"
+                            @click="addExclusionAndClose('comprehensiveIPv6')"
+                            class="block w-full px-4 py-2 text-left text-sm text-text hover:bg-surface-secondary"
+                          >
+                            All Special-Use (IPv6)
                           </button>
                         </div>
                       </div>

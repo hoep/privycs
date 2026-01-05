@@ -531,6 +531,23 @@ const routes: RouteRecordRaw[] = [
       title: 'Maintenance'
     }
   },
+  // Tools
+  {
+    path: '/tools',
+    redirect: '/tools/subnet-calculator',
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/tools/subnet-calculator',
+    name: 'SubnetCalculator',
+    component: () => import('@/views/tools/SubnetCalculatorView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Subnet Calculator'
+    }
+  },
   // Settings (Unified Settings)
   {
     path: '/settings',
