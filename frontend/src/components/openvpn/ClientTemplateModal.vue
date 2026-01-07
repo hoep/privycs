@@ -98,8 +98,13 @@
                                     'flex items-center px-4 py-2 text-sm w-full text-left'
                                   ]"
                                 >
-                                  <ServerIcon class="mr-3 h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                                  {{ iface.interface_name }}
+                                  <component
+                                    :is="iface.interface_role === 'overlay_providers' ? GlobeAltIcon : ServerIcon"
+                                    class="mr-3 h-5 w-5 text-text-tertiary"
+                                    aria-hidden="true"
+                                  />
+                                  <span class="flex-1">{{ iface.interface_name }}</span>
+                                  <span v-if="iface.interface_role === 'overlay_providers'" class="ml-2 text-xs text-primary-500">VPN Provider</span>
                                 </button>
                               </MenuItem>
                               <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-text-secondary">
@@ -115,8 +120,55 @@
                     </div>
                   </div>
 
-                  <!-- Client Type & Tunnel Type -->
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <!-- VPN Provider Exit Point Template Settings (for overlay_providers interfaces) -->
+                  <div v-if="isProviderInterface" class="space-y-6">
+                    <div class="p-4 rounded-lg border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20">
+                      <h4 class="text-sm font-semibold text-text flex items-center gap-2 mb-2">
+                        <GlobeAltIcon class="h-5 w-5 text-primary-500" />
+                        VPN Provider Exit Point Template
+                      </h4>
+                      <p class="text-xs text-text-secondary mb-4">
+                        Define default settings for VPN exit points. These values will be pre-filled when creating new exit points.
+                      </p>
+
+                      <!-- Default Provider Credentials -->
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label class="block text-sm font-medium text-text mb-1">
+                            Default Username
+                            <span class="text-xs text-text-tertiary">(Optional)</span>
+                          </label>
+                          <input
+                            v-model="providerFormData.username"
+                            type="text"
+                            placeholder="VPN provider username"
+                            class="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <p class="mt-1 text-xs text-text-secondary">
+                            Pre-filled when creating new exit points
+                          </p>
+                        </div>
+                        <div>
+                          <label class="block text-sm font-medium text-text mb-1">
+                            Default Password
+                            <span class="text-xs text-text-tertiary">(Optional)</span>
+                          </label>
+                          <input
+                            v-model="providerFormData.password"
+                            type="password"
+                            placeholder="VPN provider password"
+                            class="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text placeholder-text-tertiary focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <p class="mt-1 text-xs text-text-secondary">
+                            Pre-filled when creating new exit points
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Client Type & Tunnel Type (hidden for overlay_providers) -->
+                  <div v-if="!isProviderInterface" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Client Type -->
                     <div>
                       <label class="block text-sm font-medium text-text mb-2">
@@ -169,8 +221,8 @@
                     </div>
                   </div>
 
-                  <!-- Redirect Gateway (for full tunnel) -->
-                  <div v-if="formData.tunnel_type === 'full'" class="flex items-center">
+                  <!-- Redirect Gateway (for full tunnel, hidden for overlay_providers) -->
+                  <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="flex items-center">
                     <input
                       id="redirect-gateway"
                       v-model="formData.redirect_gateway"
@@ -182,8 +234,8 @@
                     </label>
                   </div>
 
-                  <!-- Networks (for split tunnel) -->
-                  <div v-if="formData.tunnel_type === 'split'" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <!-- Networks (for split tunnel, hidden for overlay_providers) -->
+                  <div v-if="formData.tunnel_type === 'split' && !isProviderInterface" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Push Routes -->
                     <div>
                       <label for="push-routes" class="block text-sm font-medium text-text">
@@ -213,8 +265,8 @@
                     </div>
                   </div>
 
-                  <!-- DNS Servers -->
-                  <div>
+                  <!-- DNS Servers (hidden for overlay_providers) -->
+                  <div v-if="!isProviderInterface">
                     <label for="push-dns" class="block text-sm font-medium text-text">
                       DNS Servers
                     </label>
@@ -238,8 +290,8 @@
                     </p>
                   </div>
 
-                  <!-- Keepalive -->
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <!-- Keepalive (hidden for overlay_providers) -->
+                  <div v-if="!isProviderInterface" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                       <label for="keepalive-ping" class="block text-sm font-medium text-text">
                         Keepalive Ping (seconds)
@@ -264,8 +316,8 @@
                     </div>
                   </div>
 
-                  <!-- Push Reset -->
-                  <div class="flex items-center">
+                  <!-- Push Reset (hidden for overlay_providers) -->
+                  <div v-if="!isProviderInterface" class="flex items-center">
                     <input
                       id="push-reset"
                       v-model="formData.push_reset"
@@ -344,7 +396,8 @@ import {
 import {
   DocumentDuplicateIcon,
   ChevronDownIcon,
-  ServerIcon
+  ServerIcon,
+  GlobeAltIcon
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from '../peers/NetworkSelector.vue'
 import BypassNetworkSelector from '../peers/BypassNetworkSelector.vue'
@@ -406,6 +459,19 @@ const isOverlayClientInterface = computed(() => {
   return iface?.interface_role === 'overlay_clients'
 })
 
+// Check if selected interface is an overlay_providers interface (VPN Exit Points)
+const isProviderInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.interface_role === 'overlay_providers'
+})
+
+// VPN Provider template defaults
+const providerFormData = ref({
+  username: '',
+  password: ''
+})
+
 // Computed
 const selectedInterfaceName = computed(() => {
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
@@ -415,6 +481,13 @@ const selectedInterfaceName = computed(() => {
 const isFormValid = computed(() => {
   if (!formData.value.template_name.trim()) return false
   if (!formData.value.interface_id) return false
+
+  // For VPN Provider templates, only name and interface required
+  if (isProviderInterface.value) {
+    return true
+  }
+
+  // For regular templates, require networks for split tunnel
   if (formData.value.tunnel_type === 'split') {
     if (!formData.value.push_routes && !formData.value.iroute) {
       return false
@@ -460,6 +533,11 @@ const loadTemplateData = () => {
       description: props.template.description || '',
       bypass_networks: Array.isArray(props.template.bypass_networks) ? props.template.bypass_networks.join(',') : (props.template.bypass_networks || '')
     }
+    // Load VPN Provider defaults
+    providerFormData.value = {
+      username: props.template.default_username || '',
+      password: props.template.default_password || ''
+    }
   }
 }
 
@@ -487,26 +565,58 @@ const parseNetworks = (networksStr) => {
   return networksStr.split(',').map(n => n.trim()).filter(n => n)
 }
 
+const resetProviderForm = () => {
+  providerFormData.value = {
+    username: '',
+    password: ''
+  }
+}
+
 const handleSubmit = async () => {
   if (!isFormValid.value) return
 
   isSubmitting.value = true
   try {
-    const templateData = {
-      template_name: formData.value.template_name.trim(),
-      interface_id: formData.value.interface_id,
-      tunnel_type: formData.value.tunnel_type,
-      redirect_gateway: formData.value.redirect_gateway,
-      push_routes: parseNetworks(formData.value.push_routes),
-      iroute: parseNetworks(formData.value.iroute),
-      push_dns: parseNetworks(formData.value.push_dns),
-      push_options: parseNetworks(formData.value.push_options),
-      client_type: formData.value.client_type,
-      keepalive_ping: formData.value.keepalive_ping,
-      keepalive_timeout: formData.value.keepalive_timeout,
-      push_reset: formData.value.push_reset,
-      description: formData.value.description.trim(),
-      bypass_networks: isOverlayClientInterface.value ? parseNetworks(formData.value.bypass_networks) : []
+    let templateData
+
+    // For VPN Provider templates, use same structure but with sensible defaults
+    if (isProviderInterface.value) {
+      templateData = {
+        template_name: formData.value.template_name.trim(),
+        interface_id: formData.value.interface_id,
+        description: formData.value.description.trim(),
+        tunnel_type: 'full',
+        client_type: 'standard',
+        redirect_gateway: false,
+        push_routes: [],
+        iroute: [],
+        push_dns: [],
+        push_options: [],
+        keepalive_ping: 10,
+        keepalive_timeout: 60,
+        push_reset: false,
+        bypass_networks: [],
+        // VPN Provider template defaults
+        default_username: providerFormData.value.username.trim(),
+        default_password: providerFormData.value.password
+      }
+    } else {
+      templateData = {
+        template_name: formData.value.template_name.trim(),
+        interface_id: formData.value.interface_id,
+        tunnel_type: formData.value.tunnel_type,
+        redirect_gateway: formData.value.redirect_gateway,
+        push_routes: parseNetworks(formData.value.push_routes),
+        iroute: parseNetworks(formData.value.iroute),
+        push_dns: parseNetworks(formData.value.push_dns),
+        push_options: parseNetworks(formData.value.push_options),
+        client_type: formData.value.client_type,
+        keepalive_ping: formData.value.keepalive_ping,
+        keepalive_timeout: formData.value.keepalive_timeout,
+        push_reset: formData.value.push_reset,
+        description: formData.value.description.trim(),
+        bypass_networks: isOverlayClientInterface.value ? parseNetworks(formData.value.bypass_networks) : []
+      }
     }
 
     if (isEditMode.value) {
@@ -538,6 +648,7 @@ watch(() => props.isOpen, (newVal) => {
       loadTemplateData()
     } else {
       resetForm()
+      resetProviderForm()
     }
   }
 })

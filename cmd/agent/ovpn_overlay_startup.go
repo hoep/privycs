@@ -388,34 +388,32 @@ func (m *OvpnOverlayStartupManager) ActivateExit(ctx context.Context, exitName s
 		}
 	}
 
-	// Ensure config directory exists
+	// Ensure config directory exists (use sudo via execCommand)
 	configDir := GetOvpnOverlayConfigDir()
-	if err := os.MkdirAll(configDir, 0755); err != nil {
-		return fmt.Errorf("failed to create config directory: %w", err)
+	mkdirCmd := execCommand("mkdir", "-p", configDir)
+	if output, err := mkdirCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to create config directory: %w, output: %s", err, string(output))
 	}
 
-	// Write config file
+	// Prepare config content - replace placeholder auth path with actual path
+	authPath := GetOvpnAuthPath(exitName)
+	finalConfig := configContent
+	if authContent != "" {
+		// Replace the placeholder auth path with the actual auth file path
+		finalConfig = strings.Replace(configContent, "auth-user-pass /tmp/ovpn-auth.txt", "auth-user-pass "+authPath, 1)
+	}
+
+	// Write config file (via sudo using writeFileWithSudo from openvpn_pki.go)
 	configPath := GetOvpnConfigPath(exitName)
-	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+	if err := writeFileWithSudo(configPath, []byte(finalConfig), 0600); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
 	}
 
-	// Set ownership to root:root
-	// #nosec G204 -- config path is derived from validated exit name
-	chownCmd := execCommand("chown", "root:root", configPath)
-	if output, err := chownCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to set config ownership to root: %s", string(output))
-	}
-
-	// Write auth file if provided
+	// Write auth file if provided (via sudo)
 	if authContent != "" {
-		authPath := GetOvpnAuthPath(exitName)
-		if err := os.WriteFile(authPath, []byte(authContent), 0600); err != nil {
+		if err := writeFileWithSudo(authPath, []byte(authContent), 0600); err != nil {
 			return fmt.Errorf("failed to write auth file: %w", err)
 		}
-		// #nosec G204 -- auth path is derived from validated exit name
-		chownAuthCmd := execCommand("chown", "root:root", authPath)
-		_ = chownAuthCmd.Run()
 	}
 
 	// Create state entry

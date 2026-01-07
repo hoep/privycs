@@ -21,3 +21,5 @@ func execCommand(name string, args ...string) *exec.Cmd {
 func execCommandWithoutSudo(name string, args ...string) *exec.Cmd {
 	return exec.Command(name, args...)
 }
+
+// Note: writeFileWithSudo is defined in openvpn_pki.go and uses a temp file + sudo mv approach

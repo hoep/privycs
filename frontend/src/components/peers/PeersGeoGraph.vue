@@ -111,7 +111,11 @@ const interfaceColors = computed(() => ({
 // Status colors - computed from theme semantic colors
 const statusColors = computed(() => ({
   disconnected: semanticColors.value?.error || '#ef4444',   // Theme error color
-  unhealthy: semanticColors.value?.warning || '#f97316'     // Theme warning color
+  unhealthy: semanticColors.value?.warning || '#f97316',    // Theme warning color
+  // Exit point status colors (matching OpenVPN overlay geo view)
+  healthy: semanticColors.value?.success || '#10b981',      // Green for healthy
+  degraded: semanticColors.value?.warning || '#f59e0b',     // Yellow/orange for degraded
+  inactive: '#6b7280'                                        // Gray for inactive
 }))
 
 // Helper function to mix two hex colors (50/50 blend)
@@ -132,6 +136,25 @@ const mixColors = (color1, color2) => {
 
 // Helper function to get peer color based on connection and health status
 const getPeerColor = (peer, opacity = 'DD') => {
+  // For exit points filter, use status-based coloring (matching OpenVPN overlay geo view)
+  if (props.filter === 'exitpoints') {
+    if (!peer.is_connected) {
+      // Inactive (not connected)
+      return statusColors.value.inactive + opacity
+    }
+    if (peer.health_status === 'healthy') {
+      // Active and healthy - green
+      return statusColors.value.healthy + opacity
+    }
+    if (peer.health_status === 'degraded' || peer.health_status === 'unhealthy') {
+      // Active but degraded/unhealthy - yellow/orange
+      return statusColors.value.degraded + opacity
+    }
+    // Default to healthy for connected without explicit status
+    return statusColors.value.healthy + opacity
+  }
+
+  // For clients or all filter, use interface type colors (original behavior)
   if (!peer.is_connected) {
     // Disconnected: RED (from theme)
     return statusColors.value.disconnected + opacity
@@ -445,8 +468,18 @@ const renderChart = (graphData) => {
     })
   })
 
-  // Update legend items with unique interfaces
-  legendItems.value = Array.from(uniqueInterfaces.values()).sort((a, b) => a.name.localeCompare(b.name))
+  // Update legend items
+  if (props.filter === 'exitpoints') {
+    // For exit points, show status-based legend (matching OpenVPN overlay geo view)
+    legendItems.value = [
+      { name: 'Active (Healthy)', color: statusColors.value.healthy },
+      { name: 'Active (Degraded)', color: statusColors.value.degraded },
+      { name: 'Inactive', color: statusColors.value.inactive }
+    ]
+  } else {
+    // For clients or all, show interface type legend
+    legendItems.value = Array.from(uniqueInterfaces.values()).sort((a, b) => a.name.localeCompare(b.name))
+  }
 
   // Create peer data points with grouped peers
   peersByLocation.forEach((location) => {
@@ -485,7 +518,30 @@ const renderChart = (graphData) => {
         let lineWidth
         let lineOpacity
 
-        if (!targetNode.is_connected) {
+        // For exit points filter, use health status-based coloring (like OpenVPN overlay)
+        if (props.filter === 'exitpoints') {
+          if (!targetNode.is_connected) {
+            // Inactive: GRAY
+            lineColor = statusColors.value.inactive
+            lineWidth = 0.5
+            lineOpacity = 0.5
+          } else if (targetNode.health_status === 'healthy') {
+            // Active + Healthy: GREEN
+            lineColor = statusColors.value.healthy
+            lineWidth = 0.8
+            lineOpacity = 0.8
+          } else if (targetNode.health_status === 'degraded' || targetNode.health_status === 'unhealthy') {
+            // Active + Degraded/Unhealthy: ORANGE
+            lineColor = statusColors.value.degraded
+            lineWidth = 0.8
+            lineOpacity = 0.7
+          } else {
+            // Connected without explicit status - default to healthy
+            lineColor = statusColors.value.healthy
+            lineWidth = 0.8
+            lineOpacity = 0.8
+          }
+        } else if (!targetNode.is_connected) {
           // Disconnected: RED (from theme)
           lineColor = statusColors.value.disconnected
           lineWidth = 0.5

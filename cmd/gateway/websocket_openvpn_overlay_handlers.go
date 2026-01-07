@@ -30,6 +30,11 @@ type OvpnOverlayExitStatusUpdate struct {
 	BytesReceived int64  `json:"bytes_rx,omitempty"`
 	BytesSent     int64  `json:"bytes_tx,omitempty"`
 	LastError     string `json:"last_error,omitempty"`
+	// Namespace info for connected count tracking
+	Namespace     string `json:"namespace,omitempty"`
+	VethHost      string `json:"veth_host,omitempty"`
+	VethNamespace string `json:"veth_namespace,omitempty"`
+	VethSubnet    string `json:"veth_subnet,omitempty"`
 }
 
 // OvpnOverlaySyncMessage represents a full state sync from agent
@@ -157,6 +162,19 @@ func (g *Gateway) handleOvpnOverlaySync(agent *AgentConnection, msg GatewayMessa
 					log.Printf("ERROR: Failed to sync exit %d traffic stats: %v", dbExit.ID, err)
 				}
 			}
+			// Update namespace info for connected count tracking (requires namespace != '' for connected status)
+			if isActive && agentStatus.Namespace != "" {
+				if err := exitRepo.SetNamespace(ctx, dbExit.ID,
+					agentStatus.Namespace, agentStatus.VethHost,
+					agentStatus.VethNamespace, agentStatus.VethSubnet); err != nil {
+					log.Printf("ERROR: Failed to sync exit %d namespace: %v", dbExit.ID, err)
+				}
+			} else if !isActive {
+				// Clear namespace when exit is not active
+				if err := exitRepo.ClearNamespace(ctx, dbExit.ID); err != nil {
+					log.Printf("ERROR: Failed to clear exit %d namespace: %v", dbExit.ID, err)
+				}
+			}
 		} else {
 			// Exit not on agent - mark as inactive if it was active
 			if dbExit.IsActive {
@@ -166,6 +184,10 @@ func (g *Gateway) handleOvpnOverlaySync(agent *AgentConnection, msg GatewayMessa
 				}
 				if err := exitRepo.UpdateHealth(ctx, dbExit.ID, 0, value_objects.Unknown); err != nil {
 					log.Printf("ERROR: Failed to update exit %d health: %v", dbExit.ID, err)
+				}
+				// Clear namespace info when exit goes inactive
+				if err := exitRepo.ClearNamespace(ctx, dbExit.ID); err != nil {
+					log.Printf("ERROR: Failed to clear exit %d namespace: %v", dbExit.ID, err)
 				}
 			}
 		}

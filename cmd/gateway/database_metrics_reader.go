@@ -204,15 +204,15 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		log.Printf("WARN: Failed to get OpenVPN client stats: %v", err)
 	}
 
-	// Query for OpenVPN Exit Point statistics (overlay_providers interfaces)
+	// Query for OpenVPN Overlay Exit Point statistics (from openvpn_overlay_exits table)
+	// An exit is "connected" when it has a network_namespace assigned (means the tunnel is up)
+	// An exit is "healthy" when health_status = 'healthy'
 	openvpnExitsQuery := `
 		SELECT
 			COALESCE(COUNT(*), 0) as total,
-			COALESCE(SUM(CASE WHEN c.is_connected = true THEN 1 ELSE 0 END), 0) as connected,
-			COALESCE(SUM(CASE WHEN c.is_connected = true AND c.certificate_revoked = false THEN 1 ELSE 0 END), 0) as healthy
-		FROM openvpn_clients c
-		JOIN openvpn_interfaces i ON c.interface_id = i.id
-		WHERE i.interface_role = 'overlay_providers'
+			COALESCE(SUM(CASE WHEN is_active = true AND network_namespace != '' THEN 1 ELSE 0 END), 0) as connected,
+			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
+		FROM openvpn_overlay_exits
 	`
 	err = dmr.connectionPool.GetDB().QueryRow(openvpnExitsQuery).Scan(
 		&summary.OpenVPNExitsTotal,
@@ -221,7 +221,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 	)
 	if err != nil {
 		// Non-fatal: just log and continue with zero values
-		log.Printf("WARN: Failed to get OpenVPN exit stats: %v", err)
+		log.Printf("WARN: Failed to get OpenVPN overlay exit stats: %v", err)
 	}
 
 	return &summary, nil

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
+
+// Placeholder pattern for client name validation (same as WireGuard peer validation)
+var clientNamePlaceholderPattern = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
 
 // ============================================================================
 // OpenVPN Clients API Handlers
@@ -126,6 +130,25 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	if req.ClientName == "" {
 		http.Error(w, "client_name is required", http.StatusBadRequest)
+		return
+	}
+
+	// Validate client name for namespace-safe characters (same as WireGuard peer validation)
+	// These characters could cause issues in namespace naming, shell commands, or config files
+	if strings.ContainsAny(req.ClientName, "<>\"'\\;&|`$(){}[] ") {
+		http.Error(w, "client_name contains invalid characters (spaces and special characters not allowed)", http.StatusBadRequest)
+		return
+	}
+
+	// Validate against placeholder patterns
+	if clientNamePlaceholderPattern.MatchString(req.ClientName) {
+		http.Error(w, "client_name appears to be a placeholder - please provide a meaningful name", http.StatusBadRequest)
+		return
+	}
+
+	// Validate naming convention compliance (alphanumeric, dash, underscore only)
+	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(req.ClientName) {
+		http.Error(w, "client_name must contain only letters, numbers, dashes, and underscores", http.StatusBadRequest)
 		return
 	}
 

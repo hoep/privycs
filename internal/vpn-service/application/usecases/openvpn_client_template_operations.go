@@ -39,6 +39,9 @@ type CreateOpenVPNClientTemplateRequest struct {
 	PushReset        bool     `json:"push_reset"`
 	Description      string   `json:"description"`
 	CreatedBy        string   `json:"created_by"`
+	// VPN Provider Template Defaults (for overlay_providers interfaces)
+	DefaultUsername string `json:"default_username,omitempty"`
+	DefaultPassword string `json:"default_password,omitempty"`
 }
 
 // UpdateOpenVPNClientTemplateRequest represents a request to update an OpenVPN client template
@@ -56,6 +59,9 @@ type UpdateOpenVPNClientTemplateRequest struct {
 	KeepaliveTimeout *int     `json:"keepalive_timeout,omitempty"`
 	PushReset        *bool    `json:"push_reset,omitempty"`
 	Description      *string  `json:"description,omitempty"`
+	// VPN Provider Template Defaults (for overlay_providers interfaces)
+	DefaultUsername *string `json:"default_username,omitempty"`
+	DefaultPassword *string `json:"default_password,omitempty"`
 }
 
 // CreateTemplate creates a new OpenVPN client template
@@ -83,6 +89,10 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 	template.PushReset = req.PushReset
 	template.CreatedBy = req.CreatedBy
 	template.SetDescription(req.Description)
+
+	// Set VPN Provider defaults
+	template.DefaultUsername = req.DefaultUsername
+	template.DefaultPassword = req.DefaultPassword
 
 	// Set keepalive if provided
 	if req.KeepalivePing > 0 || req.KeepaliveTimeout > 0 {
@@ -148,9 +158,11 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 			push_reset,
 			description,
 			created_by,
+			default_username,
+			default_password,
 			created_at,
 			updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -172,6 +184,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) CreateTemplate(ctx context.Con
 		template.PushReset,
 		template.Description,
 		template.CreatedBy,
+		template.DefaultUsername,
+		template.DefaultPassword,
 		template.CreatedAt,
 		template.UpdatedAt,
 	).Scan(&template.ID, &template.CreatedAt, &template.UpdatedAt)
@@ -205,6 +219,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 			oct.push_reset,
 			oct.description,
 			oct.created_by,
+			oct.default_username,
+			oct.default_password,
 			oct.created_at,
 			oct.updated_at
 		FROM openvpn_client_templates oct
@@ -214,7 +230,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 
 	var template entities.OpenVPNClientTemplate
 	var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
-	var interfaceName, interfaceRole sql.NullString
+	var interfaceName, interfaceRole, defaultUsername, defaultPassword sql.NullString
 
 	err := uc.db.QueryRowContext(ctx, query, id).Scan(
 		&template.ID,
@@ -235,6 +251,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 		&template.PushReset,
 		&template.Description,
 		&template.CreatedBy,
+		&defaultUsername,
+		&defaultPassword,
 		&template.CreatedAt,
 		&template.UpdatedAt,
 	)
@@ -256,6 +274,12 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) GetTemplate(ctx context.Contex
 	}
 	if interfaceRole.Valid {
 		template.InterfaceRole = interfaceRole.String
+	}
+	if defaultUsername.Valid {
+		template.DefaultUsername = defaultUsername.String
+	}
+	if defaultPassword.Valid {
+		template.DefaultPassword = defaultPassword.String
 	}
 
 	return &template, nil
@@ -283,6 +307,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 			oct.push_reset,
 			oct.description,
 			oct.created_by,
+			oct.default_username,
+			oct.default_password,
 			oct.created_at,
 			oct.updated_at
 		FROM openvpn_client_templates oct
@@ -301,7 +327,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 	for rows.Next() {
 		var template entities.OpenVPNClientTemplate
 		var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
-		var interfaceName, interfaceRole sql.NullString
+		var interfaceName, interfaceRole, defaultUsername, defaultPassword sql.NullString
 
 		err := rows.Scan(
 			&template.ID,
@@ -322,6 +348,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 			&template.PushReset,
 			&template.Description,
 			&template.CreatedBy,
+			&defaultUsername,
+			&defaultPassword,
 			&template.CreatedAt,
 			&template.UpdatedAt,
 		)
@@ -339,6 +367,12 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplates(ctx context.Cont
 		}
 		if interfaceRole.Valid {
 			template.InterfaceRole = interfaceRole.String
+		}
+		if defaultUsername.Valid {
+			template.DefaultUsername = defaultUsername.String
+		}
+		if defaultPassword.Valid {
+			template.DefaultPassword = defaultPassword.String
 		}
 
 		templates = append(templates, &template)
@@ -369,6 +403,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 			oct.push_reset,
 			oct.description,
 			oct.created_by,
+			oct.default_username,
+			oct.default_password,
 			oct.created_at,
 			oct.updated_at
 		FROM openvpn_client_templates oct
@@ -388,7 +424,7 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 	for rows.Next() {
 		var template entities.OpenVPNClientTemplate
 		var pushRoutes, iroute, bypassNetworks, pushDNS, pushOptions pq.StringArray
-		var interfaceName, interfaceRole sql.NullString
+		var interfaceName, interfaceRole, defaultUsername, defaultPassword sql.NullString
 
 		err := rows.Scan(
 			&template.ID,
@@ -409,6 +445,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 			&template.PushReset,
 			&template.Description,
 			&template.CreatedBy,
+			&defaultUsername,
+			&defaultPassword,
 			&template.CreatedAt,
 			&template.UpdatedAt,
 		)
@@ -426,6 +464,12 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) ListTemplatesByInterface(ctx c
 		}
 		if interfaceRole.Valid {
 			template.InterfaceRole = interfaceRole.String
+		}
+		if defaultUsername.Valid {
+			template.DefaultUsername = defaultUsername.String
+		}
+		if defaultPassword.Valid {
+			template.DefaultPassword = defaultPassword.String
 		}
 
 		templates = append(templates, &template)
@@ -513,6 +557,14 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 		existing.SetDescription(*req.Description)
 	}
 
+	// Update VPN Provider defaults
+	if req.DefaultUsername != nil {
+		existing.DefaultUsername = *req.DefaultUsername
+	}
+	if req.DefaultPassword != nil {
+		existing.DefaultPassword = *req.DefaultPassword
+	}
+
 	existing.UpdatedAt = time.Now().UTC()
 
 	// Validate updated template
@@ -537,8 +589,10 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 			keepalive_timeout = $11,
 			push_reset = $12,
 			description = $13,
-			updated_at = $14
-		WHERE id = $15
+			default_username = $14,
+			default_password = $15,
+			updated_at = $16
+		WHERE id = $17
 		RETURNING updated_at
 	`
 
@@ -558,6 +612,8 @@ func (uc *OpenVPNClientTemplateOperationsUseCase) UpdateTemplate(ctx context.Con
 		existing.KeepaliveTimeout,
 		existing.PushReset,
 		existing.Description,
+		existing.DefaultUsername,
+		existing.DefaultPassword,
 		existing.UpdatedAt,
 		id,
 	).Scan(&existing.UpdatedAt)

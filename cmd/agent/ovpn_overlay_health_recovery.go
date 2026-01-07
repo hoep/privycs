@@ -99,8 +99,11 @@ type ovpnUnhealthyEntry struct {
 
 // checkAndRecoverExits checks all exits and restarts unhealthy ones in parallel
 func (r *OvpnOverlayHealthRecovery) checkAndRecoverExits() {
+	logger.Info("OpenVPN overlay health check: starting check cycle")
 	exits := r.state.GetAllExits()
+	logger.Info("OpenVPN overlay health check: found %d exits in state", len(exits))
 	if len(exits) == 0 {
+		logger.Info("OpenVPN overlay health check: no exits to check")
 		return
 	}
 
@@ -126,7 +129,7 @@ func (r *OvpnOverlayHealthRecovery) checkAndRecoverExits() {
 	r.syncHealthStatusToGateway()
 }
 
-// updateHealthyExitStatus marks exits as active if ping succeeds
+// updateHealthyExitStatus marks exits as active if ping succeeds and measures latency
 func (r *OvpnOverlayHealthRecovery) updateHealthyExitStatus(exits []*OvpnOverlayExitEntry) {
 	for _, entry := range exits {
 		if !entry.Autostart {
@@ -138,10 +141,17 @@ func (r *OvpnOverlayHealthRecovery) updateHealthyExitStatus(exits []*OvpnOverlay
 			// Verify actual connectivity with ping
 			if r.checkConnectivity(entry.ExitName) {
 				entry.Status = "active"
+				// Measure latency for healthy exits
+				entry.LatencyMs = r.measureLatency(entry.ExitName)
+				logger.Info("OpenVPN exit %s health check: active, latency=%d ms", entry.ExitName, entry.LatencyMs)
 			} else {
 				// Will be picked up by identifyUnhealthyExits
 				entry.Status = "disconnected"
+				entry.LatencyMs = 0
 			}
+		} else {
+			// Not running - clear latency
+			entry.LatencyMs = 0
 		}
 	}
 }
@@ -268,6 +278,52 @@ func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 
 	logger.Debug("OpenVPN health check ping succeeded for %s", exitName)
 	return true
+}
+
+// measureLatency pings 1.1.1.1 through the VPN tunnel and returns latency in milliseconds
+// Returns 0 if ping fails or cannot be parsed
+func (r *OvpnOverlayHealthRecovery) measureLatency(exitName string) int {
+	namespace := GetOvpnNamespaceName(exitName)
+
+	// Use 1 second timeout for latency measurement
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	// Ping 1.1.1.1 (Cloudflare DNS) through the VPN tunnel inside the namespace
+	// #nosec G204 -- namespace is validated internal identifier derived from exitName
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
+	output, err := cmd.Output()
+
+	if err != nil {
+		logger.Debug("OpenVPN latency measurement failed for %s: %v", exitName, err)
+		return 0
+	}
+
+	// Parse ping output for latency (format: "time=X.X ms")
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				timeStr = strings.TrimSuffix(timeStr, "ms")
+				if latency, parseErr := parseFloat(timeStr); parseErr == nil {
+					latencyMs := int(latency)
+					logger.Debug("OpenVPN latency for %s: %d ms", exitName, latencyMs)
+					return latencyMs
+				}
+			}
+		}
+	}
+
+	return 0
+}
+
+// parseFloat is a helper to parse float from string
+func parseFloat(s string) (float64, error) {
+	var f float64
+	_, err := fmt.Sscanf(s, "%f", &f)
+	return f, err
 }
 
 // recoverExit attempts to restart OpenVPN inside an existing namespace

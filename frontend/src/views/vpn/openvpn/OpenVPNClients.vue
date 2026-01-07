@@ -131,6 +131,7 @@
             ]"
           >
             Templates
+            <span v-if="allClientTemplates.length > 0" class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ allClientTemplates.length }}</span>
           </button>
         </nav>
       </div>
@@ -706,14 +707,23 @@
 
       <!-- Exit Points Tab Content -->
       <div v-if="activeTab === 'exit-points'">
-        <!-- Exit Points Stats -->
+        <!-- Exit Points Stats (matching WireGuard style) -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[130px] flex flex-col justify-between">
+          <!-- Total Exit Points -->
+          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Exit Points</p>
-                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exitPointStats.total }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center gap-2">
+                    Total Exit Points
+                    <span v-if="exitPointSearch" class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400">
+                      Filtered
+                    </span>
+                  </p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
+                    {{ exitPointStats.total }}
+                    <span v-if="exitPointSearch" class="text-lg text-text-tertiary">/ {{ exitPoints.length }}</span>
+                  </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
@@ -721,16 +731,20 @@
                   </div>
                 </div>
               </div>
+              <p class="text-xs text-text-secondary truncate">{{ exitPointSearch ? 'Matching filter criteria' : 'OpenVPN overlay exit points' }}</p>
             </div>
             <div class="h-1 bg-primary-500"></div>
           </div>
 
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[130px] flex flex-col justify-between">
+          <!-- Connected / Healthy (like WireGuard) -->
+          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
-                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ exitPointStats.active }}</p>
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected / Healthy</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
+                    {{ exitPointStats.active }}<span class="text-2xl text-text-tertiary mx-1">/</span><span class="text-3xl text-primary-600 dark:text-primary-400">{{ exitPointStats.healthy }}</span>
+                  </p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
@@ -738,16 +752,18 @@
                   </div>
                 </div>
               </div>
+              <p class="text-xs text-text-secondary truncate">Active and healthy exit points</p>
             </div>
             <div class="h-1 bg-primary-500"></div>
           </div>
 
-          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-            <div class="p-6 h-[130px] flex flex-col justify-between">
+          <!-- Countries -->
+          <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Countries</p>
-                  <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
@@ -755,14 +771,14 @@
                   </div>
                 </div>
               </div>
+              <p class="text-xs text-text-secondary truncate">Geographic coverage</p>
             </div>
             <div class="h-1 bg-primary-500"></div>
           </div>
         </div>
 
-        <!-- View Toggle for Exit Points -->
-        <div class="flex items-center justify-between mb-6">
-          <h3 class="text-lg font-semibold text-text">Exit Points</h3>
+        <!-- View Toggle and Search for Exit Points (matching WireGuard) -->
+        <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div class="flex items-center space-x-2 flex-wrap gap-2">
             <!-- View Toggle -->
             <nav class="flex space-x-1" aria-label="View toggle">
@@ -802,7 +818,52 @@
               >
                 <GlobeAltIcon class="h-5 w-5" />
               </button>
+              <button
+                @click="exitPointsView = 'history'; loadExitPointHistory()"
+                :class="[
+                  exitPointsView === 'history'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
+                ]"
+                title="History View"
+              >
+                <ClockIcon class="h-5 w-5" />
+              </button>
             </nav>
+
+            <!-- Status Filter -->
+            <Menu as="div" class="relative inline-block">
+              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+                {{ exitPointStatusFilter !== 'all' ? exitPointStatusFilter.charAt(0).toUpperCase() + exitPointStatusFilter.slice(1) : 'All Status' }}
+                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+              </MenuButton>
+              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button @click="exitPointStatusFilter = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        All Status
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button @click="exitPointStatusFilter = 'active'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        Active
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button @click="exitPointStatusFilter = 'inactive'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        Inactive
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+
             <!-- Refresh -->
             <button
               @click="loadExitPoints"
@@ -812,6 +873,17 @@
               <ArrowPathIcon :class="['h-4 w-4 mr-2', loadingExitPoints && 'animate-spin']" />
               Refresh
             </button>
+          </div>
+
+          <!-- Search -->
+          <div class="relative">
+            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
+            <input
+              v-model="exitPointSearch"
+              type="text"
+              placeholder="Search exit points..."
+              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
+            />
           </div>
         </div>
 
@@ -828,143 +900,541 @@
           <p class="mt-1 text-sm text-text-secondary">Configure overlay exit points in the Overlay Configuration settings.</p>
         </div>
 
-        <!-- Exit Points Table View -->
-        <div v-else-if="exitPointsView === 'table'" class="card overflow-hidden">
-          <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
-              <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Exit Point</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Country</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Provider</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="bg-surface divide-y divide-border">
-              <tr v-for="exit in exitPoints" :key="exit.id" class="hover:bg-surface-hover transition-colors">
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex items-center">
-                    <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center">
-                      <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                    </div>
-                    <div class="ml-4">
-                      <div class="text-sm font-medium text-text">{{ exit.exit_name }}</div>
-                      <div class="text-xs text-text-secondary">{{ exit.server_address }}</div>
-                    </div>
-                  </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex items-center">
-                    <FlagIcon :country-code="exit.country_code" size="sm" class="mr-2" />
-                    <span class="text-sm text-text">{{ exit.country_code }}</span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
-                  {{ exit.provider_name || 'N/A' }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-info-600/20">
-                    {{ exit.protocol || 'OpenVPN' }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span :class="[
-                    exit.is_active
-                      ? 'bg-primary-50 dark:bg-primary-900/30 text-success-700 dark:text-success-300 ring-success-600/20'
-                      : 'bg-surface-tertiary text-text ring-border',
-                    'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
-                  ]">
-                    {{ exit.is_active ? 'Active' : 'Inactive' }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                  <button
-                    @click="editExitPoint(exit)"
-                    class="text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
-                    title="Edit exit point"
-                  >
-                    <PencilIcon class="h-4 w-4" />
-                  </button>
-                  <button
-                    @click="deleteExitPoint(exit)"
-                    class="text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
-                    title="Delete exit point"
-                  >
-                    <TrashIcon class="h-4 w-4" />
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Exit Points Card View -->
-        <div v-else-if="exitPointsView === 'cards'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <div
-            v-for="exit in exitPoints"
-            :key="exit.id"
-            class="card hover:shadow-md transition-shadow overflow-hidden"
-          >
-            <div class="p-6">
-              <div class="flex items-start justify-between">
-                <div class="flex items-center">
-                  <div class="w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center">
-                    <FlagIcon :country-code="exit.country_code" size="lg" />
-                  </div>
-                  <div class="ml-4">
-                    <h4 class="text-lg font-semibold text-text">{{ exit.exit_name }}</h4>
-                    <p class="text-sm text-text-secondary">{{ exit.provider_name }}</p>
-                  </div>
-                </div>
-                <span :class="[
-                  exit.is_active
-                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-300'
-                    : 'bg-surface-tertiary text-text-secondary',
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-                ]">
-                  {{ exit.is_active ? 'Active' : 'Inactive' }}
-                </span>
-              </div>
-              <div class="mt-4 space-y-2">
-                <div class="flex items-center justify-between text-sm">
-                  <span class="text-text-secondary">Server</span>
-                  <span class="font-mono text-text">{{ exit.server_address }}</span>
-                </div>
-                <div class="flex items-center justify-between text-sm">
-                  <span class="text-text-secondary">Protocol</span>
-                  <span class="text-text">{{ exit.protocol || 'OpenVPN' }}</span>
-                </div>
-                <div class="flex items-center justify-between text-sm">
-                  <span class="text-text-secondary">Country</span>
-                  <span class="text-text">{{ exit.country_code }}</span>
+        <!-- Exit Points Table View (matching WireGuard) -->
+        <div v-else-if="exitPointsView === 'table'" class="mt-8 pb-12">
+          <div class="card">
+            <div class="p-6 border-b border-border">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-semibold text-text">OpenVPN Exit Points</h3>
+                  <p class="mt-1 text-sm text-text-secondary">{{ sortedExitPoints.length }} exit point(s) total</p>
                 </div>
               </div>
             </div>
-            <div class="px-6 py-3 bg-surface-secondary border-t border-border flex justify-end space-x-3">
-              <button
-                @click="editExitPoint(exit)"
-                class="text-sm text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 font-medium"
-              >
-                Edit
-              </button>
-              <button
-                @click="deleteExitPoint(exit)"
-                class="text-sm text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 font-medium"
-              >
-                Delete
-              </button>
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-border">
+                <thead class="bg-surface-secondary">
+                  <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('exit_name')" class="group inline-flex">
+                        Exit Point
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'exit_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'exit_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('provider_name')" class="group inline-flex">
+                        Provider
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'provider_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'provider_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      Endpoint
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('is_active')" class="group inline-flex">
+                        Status
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'is_active' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'is_active' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-2 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('health_status')" class="group inline-flex justify-center w-full">
+                        Health
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'health_status' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('latency_ms')" class="group inline-flex">
+                        Latency
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="bg-surface divide-y divide-border">
+                  <tr v-for="exit in sortedExitPoints" :key="exit.id" class="hover:bg-surface-hover transition-colors">
+                    <!-- Exit Point Name -->
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-warning-100 dark:bg-warning-900/30 rounded-full flex items-center justify-center">
+                          <GlobeAltIcon class="h-5 w-5 text-warning-600 dark:text-warning-400" />
+                        </div>
+                        <div class="text-sm font-medium text-text">{{ exit.exit_name }}</div>
+                      </div>
+                    </td>
+                    <!-- Provider -->
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="text-sm text-text">{{ exit.provider_name || 'N/A' }}</div>
+                    </td>
+                    <!-- Endpoint (Flag + IP:port with tooltip) -->
+                    <td class="px-4 py-4 whitespace-nowrap">
+                      <div
+                        class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-tertiary"
+                        @mouseenter="showExitTooltip($event, exit)"
+                        @mouseleave="hideTooltip"
+                      >
+                        <FlagIcon
+                          v-if="exit.country_code"
+                          :country-code="exit.country_code"
+                          :show-tooltip="false"
+                          size="md"
+                        />
+                        <code class="text-xs font-mono text-text">{{ exit.server_hostname || exit.server_ip }}:{{ exit.port || 1194 }}</code>
+                      </div>
+                    </td>
+                    <!-- Status -->
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="flex items-center gap-2">
+                        <span :class="[
+                          exit.is_active
+                            ? 'bg-success-50 dark:bg-success-900/30 text-success-700 dark:text-success-300 ring-success-600/20'
+                            : 'bg-surface-tertiary text-text-secondary ring-border',
+                          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
+                        ]">
+                          {{ exit.is_active ? 'Active' : 'Inactive' }}
+                        </span>
+                      </div>
+                    </td>
+                    <!-- Health Status -->
+                    <td class="px-2 py-4 whitespace-nowrap">
+                      <div class="flex items-center justify-center" :title="exit.health_status || 'unknown'">
+                        <CheckCircleIcon v-if="exit.is_active && exit.health_status === 'healthy'" class="h-4 w-4 text-success-600 dark:text-success-400" />
+                        <ExclamationTriangleIcon v-else-if="exit.is_active && exit.health_status === 'degraded'" class="h-4 w-4 text-warning-600 dark:text-warning-400" />
+                        <XCircleIcon v-else-if="exit.is_active && (exit.health_status === 'unhealthy' || exit.health_status === 'unreachable')" class="h-4 w-4 text-error-600 dark:text-error-400" />
+                        <MinusCircleIcon v-else class="h-4 w-4 text-text-tertiary" />
+                      </div>
+                    </td>
+                    <!-- Latency -->
+                    <td class="px-2 py-4 whitespace-nowrap">
+                      <span v-if="exit.is_active && exit.health_status === 'healthy' && exit.latency_ms != null && exit.latency_ms > 0" :class="getLatencyClass(exit.latency_ms)" class="text-sm">
+                        {{ exit.latency_ms.toFixed ? exit.latency_ms.toFixed(0) : exit.latency_ms }} ms
+                      </span>
+                      <span v-else class="text-sm text-text-tertiary">-</span>
+                    </td>
+                    <!-- Actions -->
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                      <button
+                        @click="editExitPoint(exit)"
+                        class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
+                        title="Edit Exit Point"
+                      >
+                        <PencilIcon class="h-4 w-4" />
+                      </button>
+                      <button
+                        @click="deleteExitPoint(exit)"
+                        class="inline-flex items-center text-error-600 hover:text-error-900 dark:text-error-400 dark:hover:text-error-300 transition-colors"
+                        title="Delete Exit Point"
+                      >
+                        <TrashIcon class="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        <!-- Exit Points Geo View -->
-        <div v-else-if="exitPointsView === 'geo'">
+        <!-- Exit Points Card View (matching WireGuard) -->
+        <div v-else-if="exitPointsView === 'cards'" class="mt-8 pb-12">
+          <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <li
+              v-for="exit in sortedExitPoints"
+              :key="exit.id"
+              class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
+            >
+              <div class="flex flex-1 flex-col p-6">
+                <!-- Icon -->
+                <div class="mx-auto w-16 h-16 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center mb-3">
+                  <FlagIcon :country-code="exit.country_code" size="lg" />
+                </div>
+                <!-- Name and Provider -->
+                <h3 class="text-base font-semibold text-text">{{ exit.exit_name }}</h3>
+                <dl class="mt-1 flex flex-grow flex-col justify-between">
+                  <dt class="sr-only">Provider</dt>
+                  <dd class="text-sm text-text-secondary">{{ exit.provider_name || 'Unknown Provider' }}</dd>
+                  <dt class="sr-only">Server</dt>
+                  <dd class="mt-1 text-xs font-mono text-text-tertiary">{{ exit.server_hostname }}:{{ exit.port }}</dd>
+                  <dt class="sr-only">Status</dt>
+                  <dd class="mt-3">
+                    <span :class="[
+                      exit.is_active
+                        ? 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/30 dark:text-success-300'
+                        : 'bg-surface-tertiary text-text ring-border',
+                      'inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset'
+                    ]">
+                      {{ exit.is_active ? 'Active' : 'Inactive' }}
+                    </span>
+                  </dd>
+                </dl>
+                <!-- Health and Latency Row -->
+                <div class="mt-4 flex items-center justify-center space-x-4">
+                  <!-- Health Status -->
+                  <div class="flex items-center space-x-1">
+                    <span v-if="exit.is_active && exit.health_status === 'healthy'" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-success-100 dark:bg-success-900/30" title="Healthy">
+                      <CheckCircleIcon class="h-3 w-3 text-success-600 dark:text-success-400" />
+                    </span>
+                    <span v-else-if="exit.is_active && exit.health_status === 'degraded'" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-warning-100 dark:bg-warning-900/30" title="Degraded">
+                      <ExclamationTriangleIcon class="h-3 w-3 text-warning-600 dark:text-warning-400" />
+                    </span>
+                    <span v-else-if="exit.is_active && (exit.health_status === 'unhealthy' || exit.health_status === 'unreachable')" class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-error-100 dark:bg-error-900/30" title="Unhealthy">
+                      <XCircleIcon class="h-3 w-3 text-error-600 dark:text-error-400" />
+                    </span>
+                    <span v-else class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-tertiary" title="Unknown">
+                      <MinusCircleIcon class="h-3 w-3 text-text-tertiary" />
+                    </span>
+                    <span class="text-xs text-text-secondary">{{ exit.health_status || 'unknown' }}</span>
+                  </div>
+                  <!-- Latency -->
+                  <div class="flex items-center space-x-1">
+                    <ClockIcon class="h-4 w-4 text-text-tertiary" />
+                    <span v-if="exit.is_active && exit.health_status === 'healthy' && exit.latency_ms != null && exit.latency_ms > 0" :class="getLatencyClass(exit.latency_ms)" class="text-xs font-medium tabular-nums">
+                      {{ exit.latency_ms.toFixed ? exit.latency_ms.toFixed(0) : exit.latency_ms }} ms
+                    </span>
+                    <span v-else class="text-xs text-text-tertiary">-</span>
+                  </div>
+                </div>
+              </div>
+              <!-- Actions (matching WireGuard: Edit and Delete only) -->
+              <div>
+                <div class="-mt-px flex divide-x divide-border/20">
+                  <div class="flex w-0 flex-1">
+                    <button
+                      @click="editExitPoint(exit)"
+                      class="relative -mr-px inline-flex w-0 flex-1 items-center justify-center gap-x-3 rounded-bl-lg border border-transparent py-4 text-sm font-semibold text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20"
+                    >
+                      <PencilIcon class="h-5 w-5" />
+                      Edit
+                    </button>
+                  </div>
+                  <div class="-ml-px flex w-0 flex-1">
+                    <button
+                      @click="deleteExitPoint(exit)"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center gap-x-3 rounded-br-lg border border-transparent py-4 text-sm font-semibold text-error-600 hover:bg-error-50 dark:hover:bg-error-900/20"
+                    >
+                      <TrashIcon class="h-5 w-5" />
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Exit Points Geo View (matching WireGuard size) -->
+        <div v-else-if="exitPointsView === 'geo'" class="mt-8 pb-12">
           <OverlayExitPointsGeoGraph
             title="Exit Points Geographic Distribution"
             subtitle="Global distribution of overlay exit points"
             @exit-click="editExitPoint"
           />
+        </div>
+
+        <!-- Exit Points History View (matching WireGuard table format exactly) -->
+        <div v-else-if="exitPointsView === 'history'" class="mt-8 pb-12">
+          <!-- History Filters Row -->
+          <div class="mb-6 flex flex-col sm:flex-row sm:items-center gap-4">
+            <!-- Active Filter Badge -->
+            <div v-if="historyFilters.eventType" class="flex items-center gap-2">
+              <span class="inline-flex items-center gap-x-1.5 rounded-full px-3 py-1.5 text-sm font-medium bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300">
+                <span>Filtered: {{ historyEventTypeLabels[historyFilters.eventType] }}</span>
+                <button @click="filterHistoryByEventType(historyFilters.eventType)" class="hover:text-primary-900 dark:hover:text-primary-100">
+                  <XMarkIcon class="h-4 w-4" />
+                </button>
+              </span>
+            </div>
+
+            <!-- Event Type Filter Dropdown -->
+            <Menu as="div" class="relative inline-block">
+              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+                {{ historyFilters.eventType ? historyEventTypeLabels[historyFilters.eventType] : 'All Events' }}
+                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+              </MenuButton>
+              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button @click="historyFilters.eventType = ''; loadExitPointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <ClockIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        All Events
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button @click="historyFilters.eventType = 'health_change'; loadExitPointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <HeartIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        Health Changes
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button @click="historyFilters.eventType = 'client_assignment'; loadExitPointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <UserGroupIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        Client Assignments
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button @click="historyFilters.eventType = 'client_reroute'; loadExitPointHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <ArrowPathRoundedSquareIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        Client Reroutes
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+
+            <!-- Time Range Filter -->
+            <div class="flex rounded-lg bg-surface-tertiary p-1">
+              <button
+                v-for="range in historyTimeRanges"
+                :key="range.value"
+                @click="historyFilters.hours = range.value; loadExitPointHistory()"
+                :class="[
+                  'px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
+                  historyFilters.hours === range.value
+                    ? 'bg-surface text-text shadow-sm'
+                    : 'text-text-secondary hover:text-text'
+                ]"
+              >
+                {{ range.label }}
+              </button>
+            </div>
+
+            <!-- Spacer -->
+            <div class="flex-1"></div>
+
+            <!-- Refresh Button -->
+            <button
+              @click="loadExitPointHistory"
+              :disabled="loadingHistory"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loadingHistory }" />
+              Refresh
+            </button>
+
+            <!-- Export Button -->
+            <button
+              @click="exportHistoryToCSV"
+              :disabled="exitPointHistory.length === 0"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ArrowDownTrayIcon class="h-4 w-4" />
+              Export CSV
+            </button>
+          </div>
+
+          <!-- Stats Cards (clickable to filter) -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <!-- Health Changes Card -->
+            <button
+              @click="filterHistoryByEventType('health_change')"
+              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-success-300 dark:hover:border-success-600 cursor-pointer group"
+              :class="{ 'ring-2 ring-success-500 border-success-500': historyFilters.eventType === 'health_change' }"
+              title="Exit-Point Status Changes (healthy/unhealthy/offline)"
+            >
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <HeartIcon class="h-8 w-8 text-success-500 group-hover:scale-110 transition-transform" />
+                </div>
+                <div class="ml-4">
+                  <p class="text-sm font-medium text-text-secondary">Health Changes</p>
+                  <p class="text-2xl font-semibold text-text">{{ historyStats.healthChanges }}</p>
+                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+                </div>
+              </div>
+            </button>
+
+            <!-- Client Reroutes Card -->
+            <button
+              @click="filterHistoryByEventType('client_reroute')"
+              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-info-300 dark:hover:border-primary-600 cursor-pointer group"
+              :class="{ 'ring-2 ring-primary-500 border-primary-500': historyFilters.eventType === 'client_reroute' }"
+              title="Clients rerouted to different exit (when old exit became unhealthy)"
+            >
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <ArrowPathRoundedSquareIcon class="h-8 w-8 text-info-500 group-hover:scale-110 transition-transform" />
+                </div>
+                <div class="ml-4">
+                  <p class="text-sm font-medium text-text-secondary">Client Reroutes</p>
+                  <p class="text-2xl font-semibold text-text">{{ historyStats.reroutes }}</p>
+                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+                </div>
+              </div>
+            </button>
+
+            <!-- Client Assignments Card -->
+            <button
+              @click="filterHistoryByEventType('client_assignment')"
+              class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-secondary-300 dark:hover:border-secondary-600 cursor-pointer group"
+              :class="{ 'ring-2 ring-secondary-500 border-secondary-500': historyFilters.eventType === 'client_assignment' }"
+              title="First-time client assignments to an exit point"
+            >
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <UserGroupIcon class="h-8 w-8 text-secondary-500 group-hover:scale-110 transition-transform" />
+                </div>
+                <div class="ml-4">
+                  <p class="text-sm font-medium text-text-secondary">Initial Assignments</p>
+                  <p class="text-2xl font-semibold text-text">{{ historyStats.assignments }}</p>
+                  <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Loading State -->
+          <div v-if="loadingHistory" class="card p-12 text-center">
+            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+            <p class="mt-2 text-sm text-text-secondary">Loading history...</p>
+          </div>
+
+          <!-- History Table (matching WireGuard exactly) -->
+          <div v-else-if="exitPointHistory.length > 0" class="card">
+            <div class="p-6 border-b border-border">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-semibold text-text">History Entries</h3>
+                  <p class="mt-1 text-sm text-text-secondary">{{ exitPointHistory.length }} total entries</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-border">
+                <thead class="bg-surface-secondary">
+                  <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortHistoryBy('created_at')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                        Timestamp
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
+                          <ChevronDownIcon v-if="historySortColumn === 'created_at' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'created_at' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortHistoryBy('event_type')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                        Event Type
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
+                          <ChevronDownIcon v-if="historySortColumn === 'event_type' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'event_type' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      Summary
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      Trigger
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortHistoryBy('latency_ms')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                        Latency
+                        <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
+                          <ChevronDownIcon v-if="historySortColumn === 'latency_ms' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpIcon v-else-if="historySortColumn === 'latency_ms' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </span>
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="bg-surface divide-y divide-border">
+                  <tr
+                    v-for="entry in sortedHistoryData"
+                    :key="entry.id"
+                    class="hover:bg-surface-hover transition-colors"
+                  >
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="flex flex-col">
+                        <span class="text-sm font-medium text-text">{{ formatHistoryDate(entry.created_at) }}</span>
+                        <span class="text-sm text-text-secondary">{{ formatHistoryTimeOnly(entry.created_at) }}</span>
+                      </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset" :class="getHealthChangeBadgeClass(entry)">
+                        {{ formatHealthChangeLabel(entry) }}
+                      </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="flex items-center space-x-2">
+                        <FlagIcon v-if="entry.exit_country" :country-code="entry.exit_country" size="lg" :show-tooltip="true" />
+                        <div class="flex flex-col">
+                          <span class="text-sm font-medium text-text">{{ entry.event_summary || formatEventSummary(entry) }}</span>
+                          <span v-if="entry.exit_endpoint" class="text-sm text-text-secondary">{{ entry.exit_endpoint }}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset" :class="getTriggerBadgeClass(entry.trigger_reason)">
+                        {{ formatTrigger(entry.trigger_reason) }}
+                      </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div v-if="entry.latency_ms && entry.latency_ms > 0" class="flex items-center gap-1.5">
+                        <span :class="getLatencyColorClass(entry.latency_ms)" class="text-sm font-mono">
+                          {{ entry.latency_ms.toFixed(1) }} ms
+                        </span>
+                        <div class="w-16 h-1.5 bg-surface-tertiary rounded-full overflow-hidden">
+                          <div
+                            :class="getLatencyBarClass(entry.latency_ms)"
+                            class="h-full rounded-full transition-all"
+                            :style="{ width: Math.min(100, (entry.latency_ms / 300) * 100) + '%' }"
+                          ></div>
+                        </div>
+                      </div>
+                      <span v-else class="text-sm text-text-tertiary">-</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+              <div class="text-sm text-text-secondary">
+                Showing {{ exitPointHistory.length }} entries
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty State - No history entries -->
+          <div v-else class="card p-12 text-center">
+            <ClockIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+            <h3 class="mt-2 text-sm font-semibold text-text">No History Entries</h3>
+            <p class="mt-1 text-sm text-text-secondary">
+              No OpenVPN overlay exit point history entries found.
+            </p>
+            <p class="mt-2 text-xs text-text-tertiary">
+              History entries are recorded when exit points change status or health.
+            </p>
+          </div>
         </div>
       </div>
       <!-- End Exit Points Tab Content -->
@@ -1150,6 +1620,8 @@
                                 ]"
                               >
                                 {{ iface.interface_name }}
+                                <span v-if="iface.interface_role === 'overlay_providers'" class="ml-2 text-xs text-primary-500">(VPN Provider)</span>
+                                <span v-else-if="iface.interface_role === 'overlay_clients'" class="ml-2 text-xs text-primary-500">(Overlay)</span>
                               </button>
                             </MenuItem>
                           </MenuItems>
@@ -1158,8 +1630,152 @@
                     </div>
                   </div>
 
-                  <!-- Row 4: Assigned User (Optional) -->
-                  <div>
+                  <!-- VPN Provider Configuration (only for overlay_providers interfaces) -->
+                  <div v-if="isCreatingOverlayProvider" class="rounded-lg border border-primary-500/30 bg-primary-500/5 p-4">
+                    <div class="flex items-center gap-2 mb-3">
+                      <CloudArrowUpIcon class="h-5 w-5 text-primary-500" />
+                      <span class="text-sm font-medium text-primary-600 dark:text-primary-400">VPN Provider Configuration</span>
+                    </div>
+
+                    <!-- .ovpn File Upload with Drag & Drop -->
+                    <div class="mb-4">
+                      <label class="block text-sm font-medium text-text mb-2">
+                        Import from .ovpn file <span class="text-error-500">*</span>
+                      </label>
+                      <input
+                        ref="providerConfigFileInput"
+                        type="file"
+                        accept=".ovpn"
+                        class="hidden"
+                        @change="handleProviderOvpnUpload"
+                      />
+                      <div class="flex items-center gap-3">
+                        <!-- Drag & Drop Zone -->
+                        <div
+                          @dragover.prevent="providerDragOver = true"
+                          @dragleave.prevent="providerDragOver = false"
+                          @drop.prevent="handleProviderOvpnDrop"
+                          @click="providerConfigFileInput?.click()"
+                          :class="[
+                            'flex-1 flex items-center justify-center px-4 py-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors',
+                            providerDragOver ? 'border-primary-500 bg-primary-500/10' : 'border-border hover:border-primary-400 hover:bg-primary-700/5'
+                          ]"
+                        >
+                          <div class="text-center">
+                            <CloudArrowUpIcon class="mx-auto h-8 w-8 text-text-tertiary" />
+                            <p class="mt-1 text-sm text-text-secondary">
+                              <span class="font-medium text-primary-600">Click to upload</span> or drag and drop
+                            </p>
+                            <p class="text-xs text-text-tertiary">.ovpn file from Mullvad, NordVPN, Surfshark, etc.</p>
+                          </div>
+                        </div>
+                      </div>
+                      <!-- Show uploaded filename -->
+                      <div v-if="providerOvpnFileName" class="mt-2 flex items-center gap-2 text-sm text-success-600">
+                        <CheckCircleIcon class="h-4 w-4" />
+                        <span>{{ providerOvpnFileName }}</span>
+                      </div>
+                    </div>
+
+                    <!-- Username & Password -->
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 mb-4">
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Username <span class="text-xs text-text-tertiary">(if required)</span>
+                        </label>
+                        <div class="mt-1">
+                          <input
+                            v-model="providerFormData.username"
+                            type="text"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            placeholder="VPN username"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Password <span class="text-xs text-text-tertiary">(if required)</span>
+                        </label>
+                        <div class="mt-1 relative">
+                          <input
+                            v-model="providerFormData.password"
+                            :type="showProviderPassword ? 'text' : 'password'"
+                            class="block w-full rounded-md px-3 py-2 pr-10 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            placeholder="VPN password"
+                          />
+                          <button
+                            type="button"
+                            @click="showProviderPassword = !showProviderPassword"
+                            class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text"
+                          >
+                            <EyeSlashIcon v-if="showProviderPassword" class="h-5 w-5" />
+                            <EyeIcon v-else class="h-5 w-5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Provider Location -->
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 mb-4">
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Country Code <span class="text-xs text-text-tertiary">(e.g., DE, US)</span>
+                        </label>
+                        <div class="mt-1">
+                          <input
+                            v-model="providerFormData.country_code"
+                            type="text"
+                            maxlength="2"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500 uppercase"
+                            placeholder="DE"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          City <span class="text-xs text-text-tertiary">(Optional)</span>
+                        </label>
+                        <div class="mt-1">
+                          <input
+                            v-model="providerFormData.city"
+                            type="text"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            placeholder="Berlin"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Autostart Toggle -->
+                    <div class="flex items-center justify-between">
+                      <div>
+                        <span class="text-sm font-medium text-text">Autostart on Boot</span>
+                        <p class="text-xs text-text-tertiary">Start this exit point automatically when agent starts</p>
+                      </div>
+                      <button
+                        type="button"
+                        @click="providerFormData.autostart = !providerFormData.autostart"
+                        :class="[
+                          providerFormData.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                        ]"
+                      >
+                        <span
+                          :class="[
+                            providerFormData.autostart ? 'translate-x-5' : 'translate-x-0',
+                            'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                          ]"
+                        />
+                      </button>
+                    </div>
+
+                    <p class="mt-3 text-xs text-primary-600 dark:text-primary-400">
+                      VPN Provider exit points route traffic through external VPN services. Configuration will be parsed from the .ovpn file.
+                    </p>
+                  </div>
+
+                  <!-- Row 4: Assigned User (Optional) - hide for overlay_providers -->
+                  <div v-if="!isCreatingOverlayProvider">
                     <label class="block text-sm font-medium text-text">
                       Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
                     </label>
@@ -1205,8 +1821,8 @@
                     <p class="mt-1 text-xs text-text-tertiary">Assign this client to a specific user</p>
                   </div>
 
-                  <!-- IP Addresses Section (like WireGuard Keys section) -->
-                  <div class="space-y-4 rounded-lg bg-surface-secondary p-4">
+                  <!-- IP Addresses Section (like WireGuard Keys section) - hide for overlay_providers -->
+                  <div v-if="!isCreatingOverlayProvider" class="space-y-4 rounded-lg bg-surface-secondary p-4">
                     <h4 class="text-sm font-semibold text-text">Client IP Address</h4>
 
                     <!-- IP Addresses Row (2 columns like WireGuard) -->
@@ -1255,8 +1871,8 @@
                     </div>
                   </div>
 
-                  <!-- Persistent Tunnel (simplified) -->
-                  <div class="flex items-center justify-between py-2">
+                  <!-- Persistent Tunnel (simplified) - hide for overlay_providers -->
+                  <div v-if="!isCreatingOverlayProvider" class="flex items-center justify-between py-2">
                     <div>
                       <label class="text-sm font-medium text-text">Persistent Tunnel</label>
                       <p class="text-xs text-text-tertiary">Keep connection active when device sleeps</p>
@@ -1749,6 +2365,15 @@
       @saved="handleRoutingConfigSaved"
     />
 
+    <!-- Edit Exit Point Modal -->
+    <AddExitModal
+      v-if="showEditExitModal && editingExitProvider"
+      :provider="editingExitProvider"
+      :exit="editingExit"
+      @close="showEditExitModal = false; editingExit = null"
+      @updated="handleExitUpdated"
+    />
+
     <!-- Geolocation Tooltip -->
     <GeolocationTooltip
       :geo-data="tooltipGeoData"
@@ -1759,7 +2384,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import {
   Dialog,
   DialogPanel,
@@ -1796,6 +2421,7 @@ import {
   ExclamationTriangleIcon,
   KeyIcon,
   EyeIcon,
+  EyeSlashIcon,
   ClipboardIcon,
   ClipboardDocumentCheckIcon,
   GlobeAltIcon,
@@ -1803,11 +2429,21 @@ import {
   TableCellsIcon,
   Squares2X2Icon,
   DocumentDuplicateIcon,
-  CalculatorIcon
+  CalculatorIcon,
+  CloudArrowUpIcon,
+  MagnifyingGlassIcon,
+  PlayIcon,
+  StopIcon,
+  MinusCircleIcon,
+  ClockIcon,
+  HeartIcon,
+  UserGroupIcon,
+  ArrowPathRoundedSquareIcon
 } from '@heroicons/vue/24/outline'
 import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpenVPNClient, deleteOpenVPNClient, downloadOpenVPNClientConfig, regenerateOpenVPNClientCert } from '@/services/openvpnApi'
 import { apiRequest } from '@/config/api'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
+import { getExitHistory as getOpenVPNOverlayExitHistory } from '@/services/openvpnOverlayApi'
 import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
@@ -1816,6 +2452,7 @@ import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
 import OpenVPNClientsGeoGraph from '@/components/openvpn/OpenVPNClientsGeoGraph.vue'
+import AddExitModal from '@/components/openvpn-overlay/AddExitModal.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import ClientTemplatesTab from '@/components/openvpn/ClientTemplatesTab.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
@@ -1890,11 +2527,144 @@ const clientsView = ref('table') // 'table' | 'cards' | 'geo'
 const exitPoints = ref([])
 const loadingExitPoints = ref(false)
 const exitPointsView = ref('table')
+const exitProviders = ref([]) // Providers for exit modal
+const showEditExitModal = ref(false)
+const editingExit = ref(null)
+
+// Watch for geo view changes to trigger resize (fixes resize bug when switching views)
+watch(exitPointsView, (newView) => {
+  if (newView === 'geo') {
+    // Use nextTick to ensure DOM is updated, then trigger resize
+    nextTick(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+  }
+})
+
 const exitPointStats = ref({
   total: 0,
   active: 0,
+  healthy: 0,
   countries: 0
 })
+
+// Exit Points Sorting (default: latency ascending like WireGuard)
+const exitPointSortColumn = ref('latency_ms')
+const exitPointSortOrder = ref('asc')
+
+// Exit Points Search and Filters
+const exitPointSearch = ref('')
+const exitPointStatusFilter = ref('all')
+
+// Exit Points History State (matching WireGuard)
+const exitPointHistory = ref([])
+const loadingHistory = ref(false)
+const historyFilters = ref({
+  eventType: '',
+  hours: 24
+})
+const historyTimeRanges = [
+  { label: '1h', value: 1 },
+  { label: '6h', value: 6 },
+  { label: '24h', value: 24 },
+  { label: '7d', value: 168 },
+  { label: '30d', value: 720 }
+]
+const historyEventTypeLabels = {
+  'health_change': 'Health Changes',
+  'client_assignment': 'Client Assignments',
+  'client_reroute': 'Client Reroutes'
+}
+
+// Computed: Filtered exit points (with search and status filter)
+const filteredExitPoints = computed(() => {
+  let result = exitPoints.value
+
+  // Apply status filter
+  if (exitPointStatusFilter.value !== 'all') {
+    if (exitPointStatusFilter.value === 'active') {
+      result = result.filter(exit => exit.is_active)
+    } else if (exitPointStatusFilter.value === 'inactive') {
+      result = result.filter(exit => !exit.is_active)
+    }
+  }
+
+  // Apply search filter
+  if (exitPointSearch.value) {
+    const search = exitPointSearch.value.toLowerCase()
+    result = result.filter(exit =>
+      exit.exit_name?.toLowerCase().includes(search) ||
+      exit.provider_name?.toLowerCase().includes(search) ||
+      exit.country_code?.toLowerCase().includes(search) ||
+      exit.server_hostname?.toLowerCase().includes(search)
+    )
+  }
+
+  return result
+})
+
+// Computed: Sorted and filtered exit points
+const sortedExitPoints = computed(() => {
+  let sorted = [...filteredExitPoints.value]
+
+  if (exitPointSortColumn.value && exitPointSortOrder.value) {
+    sorted.sort((a, b) => {
+      let aVal = a[exitPointSortColumn.value]
+      let bVal = b[exitPointSortColumn.value]
+
+      // Special handling for latency_ms: treat inactive/unhealthy as 0
+      if (exitPointSortColumn.value === 'latency_ms') {
+        const aIsValid = a.is_active && a.health_status === 'healthy'
+        const bIsValid = b.is_active && b.health_status === 'healthy'
+        if (!aIsValid) aVal = 0
+        if (!bIsValid) bVal = 0
+      }
+
+      // Handle null/undefined
+      if (aVal == null) aVal = ''
+      if (bVal == null) bVal = ''
+
+      if (typeof aVal === 'string' && typeof bVal === 'string') {
+        return exitPointSortOrder.value === 'asc'
+          ? aVal.localeCompare(bVal)
+          : bVal.localeCompare(aVal)
+      }
+
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return exitPointSortOrder.value === 'asc' ? aVal - bVal : bVal - aVal
+      }
+
+      // Boolean sorting for is_active
+      if (typeof aVal === 'boolean' && typeof bVal === 'boolean') {
+        return exitPointSortOrder.value === 'asc'
+          ? (aVal === bVal ? 0 : aVal ? -1 : 1)
+          : (aVal === bVal ? 0 : aVal ? 1 : -1)
+      }
+
+      return 0
+    })
+  }
+
+  return sorted
+})
+
+// Sort function for exit points
+const sortExitPointsBy = (column) => {
+  if (exitPointSortColumn.value === column) {
+    // Same column clicked: cycle through states
+    if (exitPointSortOrder.value === 'asc') {
+      exitPointSortOrder.value = 'desc'
+    } else if (exitPointSortOrder.value === 'desc') {
+      // Third click: clear sorting
+      exitPointSortColumn.value = null
+      exitPointSortOrder.value = null
+    }
+  } else {
+    // Different column clicked: start with ascending
+    exitPointSortColumn.value = column
+    exitPointSortOrder.value = 'asc'
+  }
+}
 
 // State
 const loading = ref(true)
@@ -1930,6 +2700,7 @@ const editStaticIPError = ref('')
 
 // Template state
 const availableTemplates = ref([])
+const allClientTemplates = ref([]) // For badge count
 const selectedTemplateId = ref(null)
 const templateFirstMode = ref(false)
 const loadingTemplates = ref(false)
@@ -1982,6 +2753,21 @@ const editFormData = ref({
 // Push Routes Calculator Modal state
 const showClientPushRoutesCalculator = ref(false)
 
+// VPN Provider Config (for overlay_providers interfaces)
+const providerOvpnFile = ref(null)
+const providerOvpnFileName = ref('')
+const providerOvpnContent = ref('')
+const providerDragOver = ref(false)
+const providerConfigFileInput = ref(null)
+const showProviderPassword = ref(false)
+const providerFormData = ref({
+  username: '',
+  password: '',
+  country_code: '',
+  city: '',
+  autostart: true
+})
+
 const stats = ref({
   total: 0,
   connected: 0,
@@ -2004,6 +2790,14 @@ const isCreatingOverlayClient = computed(() => {
   if (!formData.value.interface_id) return false
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface?.interface_role === 'overlay_clients'
+})
+
+// Check if selected interface in create modal is overlay_providers (VPN Provider)
+// Note: This should not happen anymore since we filter out overlay_providers from dropdown
+const isCreatingOverlayProvider = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.interface_role === 'overlay_providers'
 })
 
 const selectedUserLabel = computed(() => {
@@ -2162,6 +2956,54 @@ const showTooltip = (event, endpoint) => {
   tooltipGeoData.value = geoData
   tooltipTargetElement.value = event.currentTarget
   tooltipVisible.value = true
+}
+
+// Show tooltip for exit point - formats data exactly like standard client tooltips
+const showExitTooltip = (event, exit) => {
+  if (!exit.country_code) return
+
+  // Try to get cached geo data from server_ip lookup
+  const cachedGeoData = exit.server_ip ? geoDataCache.value[exit.server_ip] : null
+
+  // Debug: Log cache lookup
+  console.log('[OpenVPNClients] showExitTooltip:', {
+    exit_name: exit.name,
+    server_ip: exit.server_ip,
+    cachedGeoData,
+    cacheKeys: Object.keys(geoDataCache.value)
+  })
+
+  // Build geo data matching the standard client tooltip format
+  tooltipGeoData.value = {
+    // IP field shows server address (hostname or IP)
+    ip: exit.server_ip || exit.server_hostname || '',
+    // Country info
+    country_code: exit.country_code,
+    country: exit.country_name || getCountryName(exit.country_code) || exit.country_code,
+    // Location info - use exit's explicit data or fallback to cached geo data
+    city: exit.city || cachedGeoData?.city || '',
+    region: exit.region || cachedGeoData?.region || '',
+    // Organization shows provider name
+    organization: exit.provider_name || cachedGeoData?.organization || '',
+    // Coordinates from cached geo data (enables map display if available)
+    latitude: cachedGeoData?.latitude || null,
+    longitude: cachedGeoData?.longitude || null
+  }
+  tooltipTargetElement.value = event.currentTarget
+  tooltipVisible.value = true
+}
+
+// Helper to get country name from code
+const getCountryName = (code) => {
+  const countries = {
+    'AT': 'Austria', 'AU': 'Australia', 'BE': 'Belgium', 'BR': 'Brazil', 'CA': 'Canada',
+    'CH': 'Switzerland', 'CZ': 'Czech Republic', 'DE': 'Germany', 'DK': 'Denmark', 'ES': 'Spain',
+    'FI': 'Finland', 'FR': 'France', 'GB': 'United Kingdom', 'HK': 'Hong Kong', 'HU': 'Hungary',
+    'IE': 'Ireland', 'IT': 'Italy', 'JP': 'Japan', 'KR': 'South Korea', 'LU': 'Luxembourg',
+    'NL': 'Netherlands', 'NO': 'Norway', 'NZ': 'New Zealand', 'PL': 'Poland', 'PT': 'Portugal',
+    'RO': 'Romania', 'SE': 'Sweden', 'SG': 'Singapore', 'US': 'United States', 'ZA': 'South Africa'
+  }
+  return countries[code?.toUpperCase()] || null
 }
 
 const hideTooltip = () => {
@@ -2382,10 +3224,17 @@ const validateClientName = () => {
     return false
   }
 
-  // Only allow alphanumeric, hyphens, and underscores
+  // Only allow alphanumeric, hyphens, and underscores (namespace-safe)
   const validPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/
   if (!validPattern.test(name)) {
     clientNameError.value = 'Client name can only contain letters, numbers, hyphens, and underscores. Must start with a letter or number.'
+    return false
+  }
+
+  // Detect placeholder patterns - client names are used for namespace naming
+  const placeholderPattern = /^(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|test|client|user|name)$/i
+  if (placeholderPattern.test(name)) {
+    clientNameError.value = 'Please provide a meaningful client name (not a placeholder)'
     return false
   }
 
@@ -2528,10 +3377,13 @@ const loadAllTemplates = async () => {
   loadingTemplates.value = true
   try {
     const response = await listClientTemplates()
-    availableTemplates.value = response.data || []
+    const templates = response.data || []
+    availableTemplates.value = templates
+    allClientTemplates.value = templates // For badge count
   } catch (error) {
     console.error('Failed to load all templates:', error)
     availableTemplates.value = []
+    allClientTemplates.value = []
   } finally {
     loadingTemplates.value = false
   }
@@ -2580,6 +3432,14 @@ const applyTemplate = (template) => {
   // Apply bypass networks if present
   if (template.bypass_networks?.length > 0) {
     formData.value.bypass_networks = template.bypass_networks.join(', ')
+  }
+
+  // Apply VPN Provider defaults (username/password) if present
+  if (template.default_username) {
+    providerFormData.value.username = template.default_username
+  }
+  if (template.default_password) {
+    providerFormData.value.password = template.default_password
   }
 
   // Exit template-first mode after applying
@@ -2641,6 +3501,62 @@ const closeCreateModal = () => {
     bypass_networks: '',
     persistent_tunnel: true
   }
+  // Reset provider config
+  providerOvpnFile.value = null
+  providerOvpnFileName.value = ''
+  providerOvpnContent.value = ''
+  showProviderPassword.value = false
+  providerFormData.value = {
+    username: '',
+    password: '',
+    country_code: '',
+    city: '',
+    autostart: true
+  }
+}
+
+// Handle .ovpn file upload for VPN Provider
+const handleProviderOvpnUpload = (event) => {
+  const file = event.target.files?.[0]
+  if (file) {
+    processProviderOvpnFile(file)
+  }
+}
+
+// Handle drag & drop for .ovpn file
+const handleProviderOvpnDrop = (event) => {
+  providerDragOver.value = false
+  const file = event.dataTransfer?.files?.[0]
+  if (file && file.name.endsWith('.ovpn')) {
+    processProviderOvpnFile(file)
+  } else {
+    toast.error('Please drop a valid .ovpn file')
+  }
+}
+
+// Process the .ovpn file
+const processProviderOvpnFile = (file) => {
+  providerOvpnFile.value = file
+  providerOvpnFileName.value = file.name
+
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const content = e.target?.result
+    providerOvpnContent.value = content
+
+    // Try to extract country code from filename (e.g., "mullvad-de1.ovpn" -> "DE")
+    const match = file.name.match(/[-_]([a-z]{2})\d*\.ovpn$/i)
+    if (match && !providerFormData.value.country_code) {
+      providerFormData.value.country_code = match[1].toUpperCase()
+    }
+
+    // Auto-generate client name from filename
+    if (!formData.value.client_name) {
+      const baseName = file.name.replace('.ovpn', '').replace(/[^a-zA-Z0-9-_]/g, '-')
+      formData.value.client_name = baseName
+    }
+  }
+  reader.readAsText(file)
 }
 
 const submitCreate = async () => {
@@ -2655,11 +3571,6 @@ const submitCreate = async () => {
     return
   }
 
-  if (!validateStaticIP()) {
-    toast.error(staticIPError.value)
-    return
-  }
-
   if (!formData.value.client_name || formData.value.client_name.length < 3) {
     toast.error('Client name is required (minimum 3 characters)')
     return
@@ -2667,6 +3578,22 @@ const submitCreate = async () => {
 
   try {
     creating.value = true
+
+    // =====================================================================
+    // OVERLAY PROVIDERS: Create Exit Point (with namespace, veth, OpenVPN)
+    // =====================================================================
+    if (isCreatingOverlayProvider.value) {
+      await submitCreateOverlayExit()
+      return
+    }
+
+    // =====================================================================
+    // STANDARD CLIENTS: Create normal OpenVPN client
+    // =====================================================================
+    if (!validateStaticIP()) {
+      toast.error(staticIPError.value)
+      return
+    }
 
     const payload = {
       client_name: formData.value.client_name,
@@ -2716,6 +3643,196 @@ const submitCreate = async () => {
   } finally {
     creating.value = false
   }
+}
+
+// Create Overlay Exit Point for VPN Provider interfaces
+const submitCreateOverlayExit = async () => {
+  const exitName = formData.value.client_name
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+
+  if (!iface?.agent_id) {
+    toast.error('Interface has no agent assigned')
+    creating.value = false
+    return
+  }
+
+  // Validate .ovpn file is uploaded
+  if (!providerOvpnContent.value) {
+    toast.error('Please upload a .ovpn configuration file')
+    creating.value = false
+    return
+  }
+
+  try {
+    // Parse .ovpn file to extract required data
+    const ovpnConfig = parseOvpnConfig(providerOvpnContent.value)
+
+    if (!ovpnConfig.remote_host) {
+      toast.error('Could not extract remote host from .ovpn file')
+      creating.value = false
+      return
+    }
+
+    // Step 1: Get or create provider for this agent
+    let providerId = null
+    const existingProviders = await openvpnOverlayApi.getProviders(iface.agent_id)
+    // Backend returns {"providers": [...], "total": N}
+    const providers = existingProviders?.providers || existingProviders?.data?.providers || []
+    console.log('Existing providers response:', existingProviders)
+    console.log('Extracted providers array:', providers)
+
+    if (Array.isArray(providers) && providers.length > 0) {
+      // Use first existing provider for this agent
+      providerId = providers[0].id
+      console.log('Using existing provider:', providerId)
+    } else {
+      // Create new provider with CA and auth from .ovpn
+      console.log('Creating new provider for agent:', iface.agent_id)
+      const providerData = {
+        name: iface.interface_name + ' Provider',
+        provider_type: 'commercial',
+        auth_type: ovpnConfig.auth_type || 'userpass',
+        ca_certificate: ovpnConfig.ca_certificate || '',
+        tls_auth_key: ovpnConfig.tls_auth_key || undefined,
+        tls_auth_direction: ovpnConfig.tls_auth_direction,
+        tls_crypt_key: ovpnConfig.tls_crypt_key || undefined,
+        default_port: ovpnConfig.remote_port || 1194,
+        default_protocol: ovpnConfig.protocol || 'udp',
+        default_cipher: ovpnConfig.cipher || 'AES-256-GCM'
+      }
+
+      // Add auth credentials if provided
+      if (providerFormData.value.username) {
+        providerData.username = providerFormData.value.username
+        providerData.password = providerFormData.value.password
+      }
+
+      const newProvider = await openvpnOverlayApi.createProvider(iface.agent_id, providerData)
+      providerId = newProvider?.data?.id || newProvider?.id
+      console.log('Created provider:', providerId)
+    }
+
+    if (!providerId) {
+      toast.error('Failed to get or create provider')
+      creating.value = false
+      return
+    }
+
+    // Step 2: Create the exit point
+    const exitData = {
+      provider_id: providerId,
+      exit_name: exitName,
+      remote_host: ovpnConfig.remote_host,
+      remote_port: ovpnConfig.remote_port || 1194,
+      protocol: ovpnConfig.protocol || 'udp',
+      country_code: providerFormData.value.country_code || 'XX',
+      city: providerFormData.value.city || undefined,
+      autostart: providerFormData.value.autostart,
+      extra_config: ovpnConfig.extra_config || undefined
+    }
+
+    // Add per-exit auth credentials if different from provider
+    if (providerFormData.value.username) {
+      exitData.auth_username = providerFormData.value.username
+      exitData.auth_password = providerFormData.value.password
+    }
+
+    console.log('Creating exit:', exitData)
+    const exitResult = await openvpnOverlayApi.createExit(exitData)
+    const exitId = exitResult?.data?.id || exitResult?.id
+
+    if (!exitId) {
+      toast.error('Failed to create exit point')
+      creating.value = false
+      return
+    }
+
+    // Step 3: Activate the exit (creates namespace, starts OpenVPN)
+    toast.info(`Activating exit point "${exitName}"...`)
+    try {
+      await openvpnOverlayApi.activateExit(exitId)
+      toast.success(`Exit point "${exitName}" created and activated!`)
+    } catch (activateError) {
+      console.error('Activation failed:', activateError)
+      toast.warning(`Exit "${exitName}" created but activation failed. You can activate it manually.`)
+    }
+
+    await loadClients()
+    closeCreateModal()
+  } catch (error) {
+    console.error('Failed to create overlay exit:', error)
+    toast.error('Failed to create exit: ' + (error.message || 'Unknown error'))
+  } finally {
+    creating.value = false
+  }
+}
+
+// Parse .ovpn configuration file
+const parseOvpnConfig = (content) => {
+  const config = {
+    remote_host: null,
+    remote_port: 1194,
+    protocol: 'udp',
+    ca_certificate: null,
+    tls_auth_key: null,
+    tls_auth_direction: null,
+    tls_crypt_key: null,
+    cipher: null,
+    auth_type: 'userpass',
+    extra_config: ''
+  }
+
+  const lines = content.split('\n')
+  let inCa = false, inTlsAuth = false, inTlsCrypt = false
+  let caLines = [], tlsAuthLines = [], tlsCryptLines = []
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+
+    // Parse remote host
+    const remoteMatch = trimmed.match(/^remote\s+(\S+)(?:\s+(\d+))?(?:\s+(udp|tcp))?/)
+    if (remoteMatch) {
+      config.remote_host = remoteMatch[1]
+      if (remoteMatch[2]) config.remote_port = parseInt(remoteMatch[2])
+      if (remoteMatch[3]) config.protocol = remoteMatch[3]
+      continue
+    }
+
+    // Parse protocol
+    if (trimmed.startsWith('proto ')) {
+      config.protocol = trimmed.split(' ')[1]?.replace('4', '').replace('6', '') || 'udp'
+      continue
+    }
+
+    // Parse cipher
+    if (trimmed.startsWith('cipher ')) {
+      config.cipher = trimmed.split(' ')[1]
+      continue
+    }
+
+    // Parse CA certificate
+    if (trimmed === '<ca>') { inCa = true; continue }
+    if (trimmed === '</ca>') { inCa = false; config.ca_certificate = caLines.join('\n'); continue }
+    if (inCa) { caLines.push(line); continue }
+
+    // Parse TLS auth key
+    if (trimmed === '<tls-auth>') { inTlsAuth = true; continue }
+    if (trimmed === '</tls-auth>') { inTlsAuth = false; config.tls_auth_key = tlsAuthLines.join('\n'); continue }
+    if (inTlsAuth) { tlsAuthLines.push(line); continue }
+
+    // Parse TLS crypt key
+    if (trimmed === '<tls-crypt>') { inTlsCrypt = true; continue }
+    if (trimmed === '</tls-crypt>') { inTlsCrypt = false; config.tls_crypt_key = tlsCryptLines.join('\n'); continue }
+    if (inTlsCrypt) { tlsCryptLines.push(line); continue }
+
+    // Parse key-direction
+    if (trimmed.startsWith('key-direction ')) {
+      config.tls_auth_direction = parseInt(trimmed.split(' ')[1])
+      continue
+    }
+  }
+
+  return config
 }
 
 // Edit Modal
@@ -3026,6 +4143,7 @@ const loadExitPoints = async () => {
     // Load all providers first
     const providersResponse = await openvpnOverlayApi.getProviders()
     const providers = providersResponse.providers || []
+    exitProviders.value = providers // Store for edit modal
 
     // Load all exits from all providers
     const allExits = []
@@ -3044,14 +4162,42 @@ const loadExitPoints = async () => {
 
     exitPoints.value = allExits
 
-    // Calculate stats
+    // Calculate stats (matching WireGuard style)
     const activeCount = allExits.filter(e => e.is_active).length
+    const healthyCount = allExits.filter(e => e.is_active && e.health_status === 'healthy').length
     const uniqueCountries = new Set(allExits.map(e => e.country_code).filter(Boolean))
 
     exitPointStats.value = {
       total: allExits.length,
       active: activeCount,
+      healthy: healthyCount,
       countries: uniqueCountries.size
+    }
+
+    // Geolocation lookup for exit point server IPs (for consistent tooltip display)
+    // Must check status first to initialize geolocationAvailable
+    if (allExits.length > 0) {
+      await checkGeolocationStatus()
+
+      if (geolocationAvailable.value) {
+        const serverIps = allExits
+          .map(exit => exit.server_ip)
+          .filter(ip => ip && !geoDataCache.value[ip])
+
+        if (serverIps.length > 0) {
+          try {
+            const results = await batchLookupIPs(serverIps)
+            const cacheObj = {}
+            results.forEach((data, ip) => {
+              cacheObj[ip] = data
+            })
+            geoDataCache.value = { ...geoDataCache.value, ...cacheObj }
+            console.log('[OpenVPNClients] Cached geo data for exit IPs:', Object.keys(cacheObj))
+          } catch (err) {
+            console.warn('[OpenVPNClients] Failed to lookup exit point server IPs:', err)
+          }
+        }
+      }
     }
   } catch (error) {
     console.error('Failed to load exit points:', error)
@@ -3061,10 +4207,254 @@ const loadExitPoints = async () => {
   }
 }
 
+// History sorting state
+const historySortColumn = ref('created_at')
+const historySortOrder = ref('desc')
+
+// Load exit point history for OpenVPN overlay
+// Uses the OpenVPN-specific history endpoint that returns current exit states
+const loadExitPointHistory = async () => {
+  console.log('[OpenVPNClients] Loading exit point history...')
+  loadingHistory.value = true
+  try {
+    const response = await getOpenVPNOverlayExitHistory({
+      hours: historyFilters.value.hours,
+      event_type: historyFilters.value.eventType || undefined
+    })
+    console.log('[OpenVPNClients] History API response:', response)
+
+    // Map response to match WireGuard history format for consistent UI
+    exitPointHistory.value = (response.history || []).map(entry => ({
+      id: entry.id,
+      event_type: entry.event_type,
+      created_at: entry.created_at,
+      peer_id: entry.exit_id,
+      peer_name: entry.exit_name,
+      peer_country: entry.exit_country,
+      old_status: entry.old_status,
+      new_status: entry.new_status,
+      exit_peer_id: entry.exit_id,
+      exit_peer_name: entry.exit_name,
+      exit_endpoint: '',
+      exit_country: entry.exit_country,
+      latency_ms: entry.latency_ms,
+      routing_policy: '',
+      trigger_reason: entry.trigger_reason || 'health_check',
+      agent_id: entry.agent_id,
+      event_summary: entry.event_summary,
+      provider_name: entry.provider_name
+    }))
+    console.log('[OpenVPNClients] Mapped history entries:', exitPointHistory.value.length)
+  } catch (error) {
+    console.error('[OpenVPNClients] Failed to load exit point history:', error)
+    exitPointHistory.value = []
+  } finally {
+    loadingHistory.value = false
+  }
+}
+
+// Filter history by event type (toggle)
+const filterHistoryByEventType = (eventType) => {
+  if (historyFilters.value.eventType === eventType) {
+    historyFilters.value.eventType = ''
+  } else {
+    historyFilters.value.eventType = eventType
+  }
+  loadExitPointHistory()
+}
+
+// History stats computed from data
+const historyStats = computed(() => {
+  const healthChanges = exitPointHistory.value.filter(e => e.event_type === 'health_change').length
+  const reroutes = exitPointHistory.value.filter(e => e.event_type === 'client_reroute').length
+  const assignments = exitPointHistory.value.filter(e => e.event_type === 'client_assignment').length
+  return { healthChanges, reroutes, assignments }
+})
+
+// Sorted history data
+const sortedHistoryData = computed(() => {
+  if (!historySortColumn.value) return exitPointHistory.value
+
+  return [...exitPointHistory.value].sort((a, b) => {
+    let aVal = a[historySortColumn.value]
+    let bVal = b[historySortColumn.value]
+
+    if (historySortColumn.value === 'created_at') {
+      aVal = new Date(aVal).getTime()
+      bVal = new Date(bVal).getTime()
+    }
+
+    if (aVal < bVal) return historySortOrder.value === 'asc' ? -1 : 1
+    if (aVal > bVal) return historySortOrder.value === 'asc' ? 1 : -1
+    return 0
+  })
+})
+
+// Sort history by column
+const sortHistoryBy = (column) => {
+  if (historySortColumn.value === column) {
+    historySortOrder.value = historySortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    historySortColumn.value = column
+    historySortOrder.value = 'desc'
+  }
+}
+
+// Format date for history table
+const formatHistoryDate = (timestamp) => {
+  if (!timestamp) return ''
+  return new Date(timestamp).toLocaleDateString()
+}
+
+// Format time for history table
+const formatHistoryTimeOnly = (timestamp) => {
+  if (!timestamp) return ''
+  return new Date(timestamp).toLocaleTimeString()
+}
+
+// Get health change direction
+const getHealthChangeDirection = (oldStatus, newStatus) => {
+  const priority = { 'healthy': 3, 'degraded': 2, 'unhealthy': 1, 'unknown': 0 }
+  const oldP = priority[oldStatus] ?? 0
+  const newP = priority[newStatus] ?? 0
+  if (newP > oldP) return 'upgrade'
+  if (newP < oldP) return 'downgrade'
+  return 'unknown'
+}
+
+// Format health change label
+const formatHealthChangeLabel = (entry) => {
+  if (entry.event_type !== 'health_change') {
+    const labels = { 'client_assignment': 'Assignment', 'client_reroute': 'Reroute' }
+    return labels[entry.event_type] || entry.event_type
+  }
+  const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
+  if (direction === 'upgrade') return 'Upgrade'
+  if (direction === 'downgrade') return 'Downgrade'
+  return 'Health Change'
+}
+
+// Get health change badge class
+const getHealthChangeBadgeClass = (entry) => {
+  if (entry.event_type === 'client_assignment') {
+    return 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10'
+  }
+  if (entry.event_type === 'client_reroute') {
+    return 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10'
+  }
+  if (entry.event_type !== 'health_change') {
+    return 'text-text-secondary bg-surface-tertiary ring-border'
+  }
+  const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
+  if (direction === 'upgrade') {
+    return 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10'
+  }
+  if (direction === 'downgrade') {
+    return 'text-error-700 bg-error-50 ring-error-600/20 dark:text-error-400 dark:bg-error-400/10'
+  }
+  return 'text-warning-700 bg-warning-50 ring-warning-600/20 dark:text-warning-400 dark:bg-warning-400/10'
+}
+
+// Format trigger reason
+const formatTrigger = (trigger) => {
+  const labels = {
+    'health_check': 'Health Check',
+    'health_check_stabilized': 'Health Check',
+    'unhealthy_exit': 'Unhealthy Exit',
+    'round_robin_rotation': 'Round Robin',
+    'manual': 'Manual'
+  }
+  return labels[trigger || ''] || trigger || '-'
+}
+
+// Get trigger badge class
+const getTriggerBadgeClass = (trigger) => {
+  const classes = {
+    'health_check': 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
+    'health_check_stabilized': 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
+    'unhealthy_exit': 'text-error-700 bg-error-50 ring-error-600/20 dark:text-error-400 dark:bg-error-400/10',
+    'round_robin_rotation': 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10',
+    'manual': 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10'
+  }
+  return classes[trigger || ''] || 'text-text-secondary bg-surface-tertiary ring-border'
+}
+
+// Format event summary fallback
+const formatEventSummary = (entry) => {
+  if (entry.event_type === 'health_change') {
+    return `${entry.peer_name || 'Exit'}: ${entry.old_status || '?'} → ${entry.new_status || '?'}`
+  }
+  if (entry.event_type === 'client_assignment') {
+    return `${entry.peer_name || 'Client'} → ${entry.exit_peer_name || '?'}`
+  }
+  if (entry.event_type === 'client_reroute') {
+    return `${entry.peer_name || 'Client'} rerouted → ${entry.exit_peer_name || '?'}`
+  }
+  return entry.event_type || 'Unknown event'
+}
+
+// Get latency color class
+const getLatencyColorClass = (latencyMs) => {
+  if (!latencyMs || latencyMs <= 0) return 'text-text-tertiary'
+  if (latencyMs < 50) return 'text-success-600 dark:text-success-400'
+  if (latencyMs < 100) return 'text-yellow-600 dark:text-yellow-400'
+  if (latencyMs < 200) return 'text-warning-600 dark:text-warning-400'
+  return 'text-error-600 dark:text-error-400'
+}
+
+// Get latency bar class
+const getLatencyBarClass = (latencyMs) => {
+  if (!latencyMs || latencyMs <= 0) return 'bg-text-tertiary'
+  if (latencyMs < 50) return 'bg-success-500'
+  if (latencyMs < 100) return 'bg-yellow-500'
+  if (latencyMs < 200) return 'bg-warning-500'
+  return 'bg-error-500'
+}
+
+// Export history to CSV
+const exportHistoryToCSV = () => {
+  const headers = ['Timestamp', 'Event Type', 'Peer Name', 'Exit Point', 'Exit Country', 'Latency (ms)', 'Trigger', 'Summary']
+  const rows = exitPointHistory.value.map(entry => [
+    new Date(entry.created_at).toISOString(),
+    entry.event_type,
+    entry.peer_name || '',
+    entry.exit_peer_name || '',
+    entry.exit_country || '',
+    entry.latency_ms ? entry.latency_ms.toFixed(1) : '',
+    entry.trigger_reason || '',
+    entry.event_summary || ''
+  ])
+
+  const csvContent = [
+    headers.join(','),
+    ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+  ].join('\n')
+
+  const blob = new Blob([csvContent], { type: 'text/csv' })
+  const url = window.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `openvpn-exit-history-${new Date().toISOString()}.csv`
+  a.click()
+  window.URL.revokeObjectURL(url)
+}
+
 const editExitPoint = (exit) => {
-  // Navigate to overlay config or open modal
-  toast.info(`Editing exit point: ${exit.exit_name}`)
-  // TODO: Implement edit modal or navigation
+  editingExit.value = exit
+  showEditExitModal.value = true
+}
+
+// Get provider for the editing exit
+const editingExitProvider = computed(() => {
+  if (!editingExit.value) return null
+  return exitProviders.value.find(p => p.id === editingExit.value.provider_id) || { id: editingExit.value.provider_id, name: editingExit.value.provider_name || 'Unknown' }
+})
+
+const handleExitUpdated = async () => {
+  showEditExitModal.value = false
+  editingExit.value = null
+  toast.success('Exit point updated successfully')
+  await loadExitPoints()
 }
 
 const deleteExitPoint = async (exit) => {
@@ -3087,9 +4477,45 @@ const deleteExitPoint = async (exit) => {
   }
 }
 
+// Get latency color class based on value (matching WireGuard style)
+const getLatencyClass = (latencyMs) => {
+  if (!latencyMs || latencyMs <= 0) return 'text-text-tertiary'
+  if (latencyMs < 50) return 'text-success-600 dark:text-success-400'
+  if (latencyMs < 100) return 'text-yellow-600 dark:text-yellow-400'
+  if (latencyMs < 200) return 'text-warning-600 dark:text-warning-400'
+  return 'text-error-600 dark:text-error-400'
+}
+
+// Activate exit point (start OpenVPN tunnel)
+const activateExitPoint = async (exit) => {
+  try {
+    toast.info(`Activating exit point "${exit.exit_name}"...`)
+    await openvpnOverlayApi.activateExit(exit.provider_id, exit.id)
+    toast.success(`Exit point "${exit.exit_name}" activated`)
+    await loadExitPoints()
+  } catch (error) {
+    console.error('Failed to activate exit point:', error)
+    toast.error('Failed to activate exit point: ' + (error.message || 'Unknown error'))
+  }
+}
+
+// Deactivate exit point (stop OpenVPN tunnel)
+const deactivateExitPoint = async (exit) => {
+  try {
+    toast.info(`Deactivating exit point "${exit.exit_name}"...`)
+    await openvpnOverlayApi.deactivateExit(exit.provider_id, exit.id)
+    toast.success(`Exit point "${exit.exit_name}" deactivated`)
+    await loadExitPoints()
+  } catch (error) {
+    console.error('Failed to deactivate exit point:', error)
+    toast.error('Failed to deactivate exit point: ' + (error.message || 'Unknown error'))
+  }
+}
+
 onMounted(async () => {
   await loadInterfaces()
   await loadClients()
   await loadExitPoints()
+  await loadAllTemplates() // Load templates for badge count
 })
 </script>

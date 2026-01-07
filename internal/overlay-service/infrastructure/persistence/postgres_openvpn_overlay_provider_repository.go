@@ -35,7 +35,7 @@ func (r *PostgresOpenVPNOverlayProviderRepository) Create(
 
 	query := `
 		INSERT INTO openvpn_overlay_providers (
-			id, agent_id, name, description,
+			agent_id, name, description,
 			provider_type, auth_type,
 			ca_certificate, client_certificate, client_key_encrypted,
 			tls_auth_key, tls_auth_direction, tls_crypt_key,
@@ -44,19 +44,19 @@ func (r *PostgresOpenVPNOverlayProviderRepository) Create(
 			extra_options, enabled,
 			created_at, updated_at, created_by
 		) VALUES (
-			$1, $2, $3, $4,
-			$5, $6,
-			$7, $8, $9,
-			$10, $11, $12,
-			$13, $14,
-			$15, $16, $17,
-			$18, $19,
-			$20, $21, $22
-		)`
+			$1, $2, $3,
+			$4, $5,
+			$6, $7, $8,
+			$9, $10, $11,
+			$12, $13,
+			$14, $15, $16,
+			$17, $18,
+			$19, $20, $21
+		) RETURNING id`
 
-	_, err := r.db.ExecContext(
+	err := r.db.QueryRowContext(
 		ctx, query,
-		provider.ID, provider.AgentID, provider.Name, provider.Description,
+		provider.AgentID, provider.Name, provider.Description,
 		provider.ProviderType.String(), provider.AuthType.String(),
 		provider.CACertificate, provider.ClientCertificate, provider.ClientKeyEncrypted,
 		provider.TLSAuthKey, provider.TLSAuthDirection, provider.TLSCryptKey,
@@ -64,7 +64,7 @@ func (r *PostgresOpenVPNOverlayProviderRepository) Create(
 		provider.DefaultCipher, provider.DefaultAuth, provider.UseDCO,
 		provider.ExtraOptions, provider.Enabled,
 		provider.CreatedAt, provider.UpdatedAt, provider.CreatedBy,
-	)
+	).Scan(&provider.ID)
 
 	if err != nil {
 		if pqErr, ok := err.(*pq.Error); ok {

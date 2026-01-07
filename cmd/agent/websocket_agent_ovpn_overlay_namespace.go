@@ -32,7 +32,7 @@ import (
 //
 // Key differences from WireGuard overlay:
 // - Uses 10.201.x.x subnet (vs 10.200.x.x for WireGuard)
-// - Namespace naming: ns-ovpn-{exit_name}
+// - Namespace naming: ns-{exit_name} (same as WireGuard)
 // - Veth naming: v0-ovpn-{exit_id}, v1-ovpn-{exit_id}
 // - OpenVPN runs as daemon with PID file
 // - Supports DCO (Data Channel Offload) kernel module for performance
@@ -42,7 +42,7 @@ import (
 // ============================================================================
 
 // ovpnOverlayNamespaceCreateCommand creates a network namespace for OpenVPN overlay exit
-// Naming convention: namespace = ns-ovpn-{exit_name}, veth = v0-ovpn-{exit_id}, v1-ovpn-{exit_id}
+// Naming convention: namespace = ns-{exit_name}, veth = v0-ovpn-{exit_id}, v1-ovpn-{exit_id}
 func (w *WebSocketAgent) ovpnOverlayNamespaceCreateCommand(args map[string]interface{}) *CommandResult {
 	startTime := time.Now()
 
@@ -279,35 +279,25 @@ func (w *WebSocketAgent) ovpnOverlayStartCommand(args map[string]interface{}) *C
 	pidPath := GetOvpnPidPath(exitName)
 	logPath := GetOvpnLogPath(exitName)
 
-	// Ensure config directory exists
+	// Ensure config directory exists (use sudo via execCommand)
 	configDir := GetOvpnOverlayConfigDir()
-	if err := os.MkdirAll(configDir, 0755); err != nil {
-		return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir config dir failed: %v", err)}
+	mkdirCmd := execCommand("mkdir", "-p", configDir)
+	if output, err := mkdirCmd.CombinedOutput(); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to create config directory: %v, output: %s", err, string(output))}
 	}
 
-	// Write config file
+	// Write config file (via sudo)
 	if configContent != "" {
-		if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+		if err := writeFileWithSudo(configPath, []byte(configContent), 0600); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
 		}
-
-		// Set ownership to root:root
-		if os.Getuid() == 0 {
-			if err := os.Chown(configPath, 0, 0); err != nil {
-				logger.Warning("Failed to set config ownership to root (non-critical): %v", err)
-			}
-		}
-
 		logger.Info("Wrote OpenVPN overlay config to %s", configPath)
 	}
 
-	// Write auth file if provided
+	// Write auth file if provided (via sudo)
 	if authContent != "" {
-		if err := os.WriteFile(authPath, []byte(authContent), 0600); err != nil {
+		if err := writeFileWithSudo(authPath, []byte(authContent), 0600); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write auth file failed: %v", err)}
-		}
-		if os.Getuid() == 0 {
-			_ = os.Chown(authPath, 0, 0)
 		}
 		logger.Info("Wrote OpenVPN auth file to %s", authPath)
 	}
@@ -636,27 +626,28 @@ func (w *WebSocketAgent) ovpnOverlayActivateCommand(args map[string]interface{})
 		pidPath := GetOvpnPidPath(exitName)
 		logPath := GetOvpnLogPath(exitName)
 
-		// Ensure config directory exists
+		// Ensure config directory exists (use sudo via execCommand)
 		configDir := GetOvpnOverlayConfigDir()
-		if err := os.MkdirAll(configDir, 0755); err != nil {
-			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
+		mkdirCmd := execCommand("mkdir", "-p", configDir)
+		if output, err := mkdirCmd.CombinedOutput(); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to create config directory: %v, output: %s", err, string(output))}
 		}
 
-		// Write config
-		if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+		// Prepare config content - replace placeholder auth path with actual path
+		finalConfig := configContent
+		if authContent != "" {
+			finalConfig = strings.Replace(configContent, "auth-user-pass /tmp/ovpn-auth.txt", "auth-user-pass "+authPath, 1)
+		}
+
+		// Write config using sudo (via writeFileWithSudo from openvpn_pki.go)
+		if err := writeFileWithSudo(configPath, []byte(finalConfig), 0600); err != nil {
 			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
 		}
-		if os.Getuid() == 0 {
-			_ = os.Chown(configPath, 0, 0)
-		}
 
-		// Write auth file if provided
+		// Write auth file if provided (via sudo)
 		if authContent != "" {
-			if err := os.WriteFile(authPath, []byte(authContent), 0600); err != nil {
+			if err := writeFileWithSudo(authPath, []byte(authContent), 0600); err != nil {
 				return &CommandResult{Success: false, Error: fmt.Sprintf("write auth failed: %v", err)}
-			}
-			if os.Getuid() == 0 {
-				_ = os.Chown(authPath, 0, 0)
 			}
 		}
 
@@ -773,11 +764,94 @@ func (w *WebSocketAgent) ovpnOverlayListCommand(args map[string]interface{}) *Co
 	}
 }
 
+// ovpnOverlayConfigSyncCommand syncs exit configuration from Gateway to agent state
+// This is called when the agent connects to Gateway to rebuild state for health checks
+func (w *WebSocketAgent) ovpnOverlayConfigSyncCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("OpenVPN overlay config sync: received command with args: %v", args)
+
+	exitsRaw, ok := args["exits"]
+	if !ok {
+		logger.Error("OpenVPN overlay config sync: exits array not found in args")
+		return &CommandResult{Success: false, Error: "exits array required"}
+	}
+
+	exitsList, ok := exitsRaw.([]interface{})
+	if !ok {
+		logger.Error("OpenVPN overlay config sync: exits is not an array, type: %T", exitsRaw)
+		return &CommandResult{Success: false, Error: "exits must be an array"}
+	}
+
+	logger.Info("OpenVPN overlay config sync: received %d exits to sync", len(exitsList))
+
+	if w.ovpnOverlayState == nil {
+		logger.Error("OpenVPN overlay config sync: state is nil")
+		return &CommandResult{Success: false, Error: "OpenVPN overlay state not initialized"}
+	}
+
+	var syncedCount int
+	for _, exitRaw := range exitsList {
+		exitMap, ok := exitRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		exitName, _ := exitMap["exit_name"].(string)
+		exitID, _ := exitMap["exit_id"].(float64) // JSON numbers come as float64
+		providerID, _ := exitMap["provider_id"].(float64)
+		autostart, _ := exitMap["autostart"].(bool)
+		useDCO, _ := exitMap["use_dco"].(bool)
+		configHash, _ := exitMap["config_hash"].(string)
+
+		if exitName == "" || exitID == 0 {
+			continue
+		}
+
+		// Create or update state entry
+		entry := &OvpnOverlayExitEntry{
+			ExitName:   exitName,
+			ExitID:     int(exitID),
+			ProviderID: int(providerID),
+			Autostart:  autostart,
+			UseDCO:     useDCO,
+			ConfigHash: configHash,
+		}
+
+		// Check if namespace is already running
+		if IsOvpnOverlayNamespaceRunning(exitName) && IsOpenVPNRunningInNamespace(exitName) {
+			entry.Status = "active"
+		} else if IsOvpnOverlayNamespaceRunning(exitName) {
+			entry.Status = "partial"
+		} else {
+			entry.Status = "inactive"
+		}
+
+		w.ovpnOverlayState.SetExit(entry)
+		syncedCount++
+		logger.Debug("Synced OpenVPN overlay exit %s (ID: %d) to state, status: %s", exitName, int(exitID), entry.Status)
+	}
+
+	// Save state
+	if err := w.ovpnOverlayState.Save(); err != nil {
+		logger.Warning("Failed to save OpenVPN overlay state after sync: %v", err)
+	}
+
+	logger.Info("OpenVPN overlay config sync completed: %d exits synced to state", syncedCount)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"synced_count": syncedCount,
+		},
+	}
+}
+
 // ============================================================================
 // HELPERS
 // ============================================================================
 
 // GetRunningOvpnOverlayNamespaces returns list of currently running OpenVPN overlay namespaces
+// Since we use the same naming convention as WireGuard (ns-{exit_name}), we identify
+// OpenVPN namespaces by checking for the presence of an OpenVPN PID file.
 func GetRunningOvpnOverlayNamespaces() ([]string, error) {
 	cmd := execCommand("ip", "netns", "list")
 	output, err := cmd.Output()
@@ -789,10 +863,14 @@ func GetRunningOvpnOverlayNamespaces() ([]string, error) {
 	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
 	for _, line := range lines {
 		parts := strings.Fields(line)
-		if len(parts) > 0 && strings.HasPrefix(parts[0], "ns-ovpn-") {
+		if len(parts) > 0 && strings.HasPrefix(parts[0], "ns-") {
 			// Extract exit name from namespace name
-			exitName := strings.TrimPrefix(parts[0], "ns-ovpn-")
-			namespaces = append(namespaces, exitName)
+			exitName := strings.TrimPrefix(parts[0], "ns-")
+			// Check if this is an OpenVPN namespace by looking for the PID file
+			pidPath := GetOvpnPidPath(exitName)
+			if _, err := os.Stat(pidPath); err == nil {
+				namespaces = append(namespaces, exitName)
+			}
 		}
 	}
 	return namespaces, nil

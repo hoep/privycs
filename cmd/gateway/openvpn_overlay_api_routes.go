@@ -58,6 +58,11 @@ func registerOpenVPNOverlayExitRoutes(
 ) {
 	authChain := createAuthChain(authMiddleware)
 
+	// IMPORTANT: Register non-parameterized routes BEFORE parameterized routes
+	// Get exit point history (current status of all exits)
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/history",
+		authChain(gateway.HandleGetOpenVPNOverlayExitHistory)).Methods(http.MethodGet, http.MethodOptions)
+
 	// List exits for a provider
 	router.HandleFunc("/api/v1/openvpn-overlay/providers/{provider_id}/exits",
 		authChain(gateway.HandleListOpenVPNOverlayExits)).Methods(http.MethodGet, http.MethodOptions)

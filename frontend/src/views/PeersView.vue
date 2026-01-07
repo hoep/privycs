@@ -138,6 +138,7 @@
             ]"
           >
             Templates
+            <span v-if="allTemplates.length > 0" class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ allTemplates.length }}</span>
           </button>
         </nav>
       </div>
@@ -4586,6 +4587,7 @@ onMounted(() => {
 
   loadPeers()
   loadUsers()
+  loadAllTemplates() // Load templates for badge count
 
   // Start auto-refresh interval
   refreshIntervalId = setInterval(() => {

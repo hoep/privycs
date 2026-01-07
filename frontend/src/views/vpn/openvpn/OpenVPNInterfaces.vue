@@ -347,9 +347,9 @@
                 </td>
                 <td class="px-3 py-4 text-sm text-text">
                   <div class="flex flex-col gap-0.5">
-                    <div>{{ iface.subnet || 'N/A' }}</div>
-                    <div v-if="iface.subnet_ipv6" class="text-xs text-text-secondary">
-                      {{ iface.subnet_ipv6 }}
+                    <div>{{ iface.server_network || 'N/A' }}</div>
+                    <div v-if="iface.server_network_ipv6" class="text-xs text-text-secondary">
+                      {{ iface.server_network_ipv6 }}
                     </div>
                   </div>
                 </td>
@@ -1335,7 +1335,7 @@ const filteredInterfaces = computed(() => {
     filtered = filtered.filter(iface =>
       iface.interface_name?.toLowerCase().includes(searchLower) ||
       iface.agent_id?.toLowerCase().includes(searchLower) ||
-      iface.subnet?.toLowerCase().includes(searchLower)
+      iface.server_network?.toLowerCase().includes(searchLower)
     )
   }
 
@@ -1607,8 +1607,8 @@ const checkSubnetConflict = () => {
   // Check OpenVPN interfaces for CIDR overlap
   const openvpnConflict = interfaces.value.find(iface =>
     iface.agent_id === formData.value.agent_id &&
-    iface.subnet &&
-    cidrOverlaps(subnet, iface.subnet)
+    iface.server_network &&
+    cidrOverlaps(subnet, iface.server_network)
   )
 
   // Check WireGuard interfaces for CIDR overlap

@@ -203,6 +203,24 @@ export const getExitStatus = async (exitId) => {
   })
 }
 
+/**
+ * Get exit point history (current status of all exits formatted as history)
+ * @param {Object} params - Query parameters
+ * @param {number} params.hours - Time range in hours (default 24)
+ * @param {string} params.event_type - Filter by event type
+ * @returns {Promise} History data with entries, stats, and pagination info
+ */
+export const getExitHistory = async (params = {}) => {
+  const queryParams = new URLSearchParams()
+  if (params.hours) queryParams.append('hours', params.hours)
+  if (params.event_type) queryParams.append('event_type', params.event_type)
+
+  const url = `/api/v1/openvpn-overlay/exits/history${queryParams.toString() ? '?' + queryParams.toString() : ''}`
+  return await apiRequest(url, {
+    method: 'GET'
+  })
+}
+
 // ============================================================================
 // Unified Routing API
 // ============================================================================
@@ -328,6 +346,7 @@ export default {
   activateExit,
   deactivateExit,
   getExitStatus,
+  getExitHistory,
 
   // Unified Routing (require agentId)
   getUnifiedExits,

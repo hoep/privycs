@@ -96,14 +96,18 @@ export async function createOpenVPNInterface(data) {
     throw new Error('Interface name is required')
   }
 
-  if (!data.listen_port) {
-    throw new Error('Listen port is required')
+  // Listen port is only required for server and hybrid modes
+  const isClientMode = data.interface_mode === 'client'
+  if (!isClientMode && !data.listen_port) {
+    throw new Error('Listen port is required for server and hybrid modes')
   }
 
-  // Validate listen_port range
-  const port = parseInt(data.listen_port, 10)
-  if (port < 1 || port > 65535) {
-    throw new Error('Listen port must be between 1 and 65535')
+  // Validate listen_port range if provided
+  if (data.listen_port) {
+    const port = parseInt(data.listen_port, 10)
+    if (port < 1 || port > 65535) {
+      throw new Error('Listen port must be between 1 and 65535')
+    }
   }
 
   return await apiRequest(`${API_BASE}/interfaces`, {

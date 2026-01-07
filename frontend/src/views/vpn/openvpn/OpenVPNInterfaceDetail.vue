@@ -477,13 +477,118 @@
             </div>
           </div>
 
-          <!-- Exits Tab (overlay_providers only) -->
-          <div v-if="activeTab === 'exits' && isOverlayProviderInterface">
-            <ExitAssignmentPanel
-              :interface-id="interface_data.id"
-              vpn-type="openvpn"
-              @updated="loadInterface"
-            />
+          <!-- Exits Tab (overlay_providers only) - Same structure as WireGuard -->
+          <div v-if="activeTab === 'exits' && isOverlayProviderInterface" class="space-y-4">
+            <!-- Header with stats -->
+            <div class="bg-surface rounded-xl shadow-sm border border-border p-6">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                  <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <GlobeAltIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                  </div>
+                  <div>
+                    <h3 class="text-lg font-semibold text-text">VPN Exit Points</h3>
+                    <p class="text-sm text-text-secondary">
+                      {{ interface_data.client_count || 0 }} exit points configured on this provider interface
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                  <div class="text-center">
+                    <div class="text-2xl font-bold text-success-600">{{ interface_data.connected_clients || 0 }}</div>
+                    <div class="text-xs text-text-secondary">Connected</div>
+                  </div>
+                  <div class="text-center">
+                    <div class="text-2xl font-bold text-text-secondary">{{ (interface_data.client_count || 0) - (interface_data.connected_clients || 0) }}</div>
+                    <div class="text-xs text-text-secondary">Offline</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Exits List -->
+            <div class="bg-surface rounded-xl shadow-sm border border-border">
+              <div class="px-6 py-4 border-b border-border">
+                <div class="flex items-center justify-between">
+                  <input
+                    v-model="exitSearch"
+                    type="text"
+                    placeholder="Search exits by name, country, or endpoint..."
+                    class="w-full max-w-md rounded-md border-border bg-background text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                  />
+                  <div class="flex items-center space-x-2">
+                    <select
+                      v-model="exitHealthFilter"
+                      class="rounded-md border-border bg-background text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="healthy">Healthy</option>
+                      <option value="unhealthy">Unhealthy</option>
+                      <option value="offline">Offline</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="divide-y divide-border max-h-[600px] overflow-y-auto">
+                <div
+                  v-for="client in filteredExitClients"
+                  :key="client.id"
+                  class="px-6 py-3 hover:bg-surface-secondary transition-colors"
+                >
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                      <!-- Connection status indicator -->
+                      <div
+                        :class="[
+                          'w-2.5 h-2.5 rounded-full',
+                          client.is_connected ? 'bg-success-500 animate-pulse' : 'bg-text-tertiary'
+                        ]"
+                      ></div>
+
+                      <!-- Exit info -->
+                      <div>
+                        <div class="font-medium text-text">{{ client.client_name }}</div>
+                        <div class="flex items-center space-x-3 text-xs text-text-secondary mt-0.5">
+                          <span v-if="client.real_address" :title="client.real_address">{{ truncateEndpoint(client.real_address) }}</span>
+                          <span v-if="client.virtual_address" class="font-mono">{{ client.virtual_address }}</span>
+                          <span v-if="client.latency_ms" class="flex items-center">
+                            <ClockIcon class="h-3 w-3 mr-1" />
+                            {{ client.latency_ms }}ms
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center space-x-4">
+                      <!-- Traffic stats -->
+                      <div class="text-right text-xs">
+                        <div class="text-text-secondary">
+                          <span class="text-success-600">↓</span> {{ formatBytes(client.bytes_received) }}
+                        </div>
+                        <div class="text-text-secondary">
+                          <span class="text-primary-600">↑</span> {{ formatBytes(client.bytes_sent) }}
+                        </div>
+                      </div>
+
+                      <!-- Health status badge -->
+                      <span
+                        :class="[
+                          'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
+                          getHealthClass(client.health_status || (client.is_connected ? 'healthy' : 'offline'))
+                        ]"
+                      >
+                        {{ client.health_status || (client.is_connected ? 'connected' : 'offline') }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="filteredExitClients.length === 0" class="p-8 text-center">
+                  <p class="text-text-secondary">No exit points match your filter</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -635,7 +740,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { GlobeAltIcon, UsersIcon, PlayIcon, StopIcon, ArrowPathIcon, PlusIcon, XMarkIcon, LinkIcon, ArrowTopRightOnSquareIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, PlayIcon, StopIcon, ArrowPathIcon, PlusIcon, XMarkIcon, LinkIcon, ArrowTopRightOnSquareIcon, ClockIcon } from '@heroicons/vue/24/outline'
 import {
   getOpenVPNInterface,
   startOpenVPNInterface,
@@ -709,6 +814,10 @@ const clientFormData = ref({
 const primaryProvider = ref(null)
 const primaryProviderLoading = ref(false)
 
+// Exit points search and filter (for overlay_providers)
+const exitSearch = ref('')
+const exitHealthFilter = ref('all')
+
 // Check if this interface is an overlay_clients interface
 const isOverlayClientInterface = computed(() => {
   return interface_data.value?.interface_role === 'overlay_clients'
@@ -719,6 +828,63 @@ const isOverlayProviderInterface = computed(() => {
   return interface_data.value?.interface_role === 'overlay_providers'
 })
 
+// Filter exit clients based on search and health filter (for overlay_providers)
+const filteredExitClients = computed(() => {
+  if (!interface_data.value?.clients) return []
+
+  let clients = [...interface_data.value.clients]
+
+  // Apply search filter
+  if (exitSearch.value) {
+    const search = exitSearch.value.toLowerCase()
+    clients = clients.filter(client =>
+      client.client_name?.toLowerCase().includes(search) ||
+      client.real_address?.toLowerCase().includes(search) ||
+      client.virtual_address?.toLowerCase().includes(search)
+    )
+  }
+
+  // Apply health filter
+  if (exitHealthFilter.value !== 'all') {
+    clients = clients.filter(client => {
+      const status = client.health_status || (client.is_connected ? 'healthy' : 'offline')
+      return status === exitHealthFilter.value
+    })
+  }
+
+  return clients
+})
+
+// Helper functions for exits display
+const truncateEndpoint = (endpoint) => {
+  if (!endpoint) return ''
+  if (endpoint.length <= 30) return endpoint
+  return endpoint.substring(0, 27) + '...'
+}
+
+const formatBytes = (bytes) => {
+  if (!bytes || bytes === 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.floor(Math.log(bytes) / Math.log(1024))
+  return (bytes / Math.pow(1024, i)).toFixed(1) + ' ' + units[i]
+}
+
+const getHealthClass = (status) => {
+  switch (status) {
+    case 'healthy':
+    case 'connected':
+      return 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300'
+    case 'degraded':
+      return 'bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300'
+    case 'unhealthy':
+    case 'unreachable':
+      return 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-300'
+    case 'offline':
+    default:
+      return 'bg-surface-tertiary text-text-secondary'
+  }
+}
+
 const loadInterface = async () => {
   try {
     loadingInterface.value = true
@@ -726,9 +892,9 @@ const loadInterface = async () => {
 
     // Response IS the interface object directly (not wrapped)
     if (response && response.id) {
-      // Only allow overlay_clients interfaces - redirect others
-      if (response.interface_role !== 'overlay_clients') {
-        console.warn('Interface detail view only available for overlay_clients interfaces')
+      // Allow overlay_clients and overlay_providers interfaces
+      if (response.interface_role !== 'overlay_clients' && response.interface_role !== 'overlay_providers') {
+        console.warn('Interface detail view only available for overlay interfaces')
         router.push('/interfaces')
         return
       }

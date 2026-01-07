@@ -244,16 +244,25 @@
               </label>
               <input
                 v-model="formData.interface_name"
+                @input="checkNameConflict"
                 type="text"
                 required
                 placeholder="ovpn0"
-                class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                :class="[
+                  'w-full rounded-md bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500',
+                  nameConflictWarning ? 'border-warning-500' : 'border-border'
+                ]"
               />
-              <p class="mt-1 text-xs text-text-secondary">OpenVPN interface name (e.g., ovpn0, ovpn1)</p>
+              <p v-if="nameConflictWarning" class="mt-1 text-xs text-warning-600 dark:text-warning-400">
+                {{ nameConflictWarning }}
+              </p>
+              <p v-else class="mt-1 text-xs text-text-secondary">
+                Suggested next available name. Format: ovpn0, ovpn1, etc.
+              </p>
             </div>
 
-            <!-- Port (hidden for overlay_providers) -->
-            <div v-if="!isVirtualRole">
+            <!-- Listen Port (hidden for client mode) -->
+            <div v-if="!isClientMode">
               <label class="block text-sm font-medium text-text mb-2">
                 Listen Port <span class="text-error-500">*</span>
               </label>
@@ -262,12 +271,18 @@
                 :min="1"
                 :max="65535"
                 placeholder="1194"
+                @update:modelValue="checkPortConflict"
               />
-              <p class="mt-1 text-xs text-text-secondary">Default: 1194 (UDP) or 443 (TCP)</p>
+              <p v-if="portConflictWarning" class="mt-1 text-xs text-warning-600 dark:text-warning-400">
+                {{ portConflictWarning }}
+              </p>
+              <p v-else class="mt-1 text-xs text-text-secondary">
+                Suggested next available port. Default: 1194 (UDP) or 443 (TCP)
+              </p>
             </div>
 
-            <!-- Protocol (hidden for overlay_providers) -->
-            <div v-if="!isVirtualRole">
+            <!-- Protocol (hidden for client mode) -->
+            <div v-if="!isClientMode">
               <label class="block text-sm font-medium text-text mb-2">Protocol</label>
               <ThemedSelect
                 v-model="formData.protocol"
@@ -276,25 +291,11 @@
               />
             </div>
 
-            <!-- Virtual Role Info Box -->
-            <div v-if="isVirtualRole" class="rounded-lg border border-warning-200 dark:border-warning-800 bg-warning-50 dark:bg-warning-900/20 p-4">
-              <div class="flex items-start space-x-3">
-                <GlobeAltIcon class="h-5 w-5 text-warning-600 dark:text-warning-400 mt-0.5" />
-                <div class="flex-1">
-                  <h4 class="text-sm font-medium text-warning-900 dark:text-warning-300">Virtual Provider Interface</h4>
-                  <p class="text-sm text-warning-700 dark:text-warning-400 mt-1">
-                    This is a virtual container for grouping external VPN exit points.
-                    No port or network configuration is required. After creation, you can assign
-                    WireGuard or OpenVPN exits to this provider interface.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Server Network with Interface IP (hidden for overlay_providers) -->
-            <div v-if="!isVirtualRole">
+            <!-- Server Network with Interface IP -->
+            <div>
               <label class="block text-sm font-medium text-text mb-2">
-                Interface IP / Server Network <span class="text-error-500">*</span>
+                {{ isClientMode ? 'Internal Network (veth)' : 'Interface IP / Server Network' }}
+                <span v-if="!isClientMode" class="text-error-500">*</span>
               </label>
               <input
                 v-model="formData.server_network"
@@ -325,8 +326,8 @@
               </p>
             </div>
 
-            <!-- IPv6 Server Network (hidden for overlay_providers) -->
-            <div v-if="!isVirtualRole">
+            <!-- IPv6 Server Network -->
+            <div>
               <label class="block text-sm font-medium text-text mb-2">
                 IPv6 Interface IP / Server Network
               </label>
@@ -355,8 +356,8 @@
               </p>
             </div>
 
-            <!-- DNS Servers (hidden for overlay_providers) -->
-            <div v-if="!isVirtualRole">
+            <!-- DNS Servers -->
+            <div>
               <label class="block text-sm font-medium text-text mb-2">DNS Servers</label>
               <input
                 v-model="formData.dns_servers"
@@ -367,8 +368,8 @@
               <p class="mt-1 text-xs text-text-secondary">Comma-separated DNS server IPs to push to clients</p>
             </div>
 
-            <!-- Push Routes (hidden for overlay_providers) -->
-            <div v-if="!isVirtualRole">
+            <!-- Push Routes -->
+            <div>
               <label class="block text-sm font-medium text-text mb-2">Push Routes</label>
               <input
                 v-model="formData.push_routes"
@@ -486,6 +487,7 @@
         </div>
       </div>
     </div>
+
   </div>
 </template>
 
@@ -551,6 +553,111 @@ const formData = ref({
 
 // Overlay provider interfaces (OpenVPN type)
 const overlayProviderInterfaces = ref([])
+
+// Existing OpenVPN interfaces (for port/name conflict detection)
+const existingInterfaces = ref([])
+
+// Port conflict warning
+const portConflictWarning = ref('')
+
+// Name conflict warning
+const nameConflictWarning = ref('')
+
+/**
+ * Get list of already used ports from existing OpenVPN interfaces
+ */
+const usedPorts = computed(() => {
+  return existingInterfaces.value
+    .map(iface => iface.listen_port)
+    .filter(port => port && port > 0)
+})
+
+/**
+ * Get list of already used interface names
+ */
+const usedNames = computed(() => {
+  return existingInterfaces.value.map(iface => iface.interface_name)
+})
+
+/**
+ * Suggest next available port starting from 1194
+ */
+const suggestAvailablePort = () => {
+  let port = 1194
+  while (usedPorts.value.includes(port) && port < 65535) {
+    port++
+  }
+  return port <= 65535 ? port : 1194
+}
+
+/**
+ * Suggest next available interface name (ovpn0, ovpn1, ovpn2, ...)
+ */
+const suggestAvailableInterfaceName = () => {
+  let index = 0
+  let name = `ovpn${index}`
+  while (usedNames.value.includes(name) && index < 100) {
+    index++
+    name = `ovpn${index}`
+  }
+  return index < 100 ? name : 'ovpn0'
+}
+
+/**
+ * Check for port conflicts and set warning message
+ */
+const checkPortConflict = () => {
+  const port = formData.value.port
+  if (!port || port < 1) {
+    portConflictWarning.value = ''
+    return
+  }
+
+  const conflictingInterface = existingInterfaces.value.find(iface => iface.listen_port === port)
+  if (conflictingInterface) {
+    const suggestedPort = suggestAvailablePort()
+    portConflictWarning.value = `Port ${port} is already in use by "${conflictingInterface.interface_name}". Suggested: ${suggestedPort}`
+  } else {
+    portConflictWarning.value = ''
+  }
+}
+
+/**
+ * Check for name conflicts and set warning message
+ */
+const checkNameConflict = () => {
+  const name = formData.value.interface_name
+  if (!name || !name.trim()) {
+    nameConflictWarning.value = ''
+    return
+  }
+
+  if (usedNames.value.includes(name)) {
+    const suggestedName = suggestAvailableInterfaceName()
+    nameConflictWarning.value = `Name "${name}" is already in use. Suggested: ${suggestedName}`
+  } else {
+    nameConflictWarning.value = ''
+  }
+}
+
+/**
+ * Fetch existing OpenVPN interfaces for conflict detection
+ */
+const fetchExistingInterfaces = async () => {
+  try {
+    const response = await apiRequest('/api/v1/openvpn/interfaces')
+    const interfacesList = response?.interfaces || []
+    if (Array.isArray(interfacesList)) {
+      existingInterfaces.value = interfacesList
+      // Update default values to next available
+      formData.value.port = suggestAvailablePort()
+      formData.value.interface_name = suggestAvailableInterfaceName()
+    }
+  } catch (err) {
+    console.warn('Failed to fetch existing OpenVPN interfaces:', err)
+    // Keep defaults if fetch fails
+  }
+}
 
 // Overlay routing policies (same as WireGuard for consistency)
 const overlayRoutingPolicies = [
@@ -783,8 +890,8 @@ const roles = [
   },
   {
     id: 'overlay_providers',
-    name: 'Overlay Providers',
-    description: 'Virtual container for grouping external VPN exit points. No network config needed.',
+    name: 'VPN Provider',
+    description: 'Interface for external VPN provider connections. Configure port and network for exit routing.',
     icon: GlobeAltIcon,
     iconBg: 'bg-warning-100 dark:bg-warning-900/30',
     iconColor: 'text-warning-600 dark:text-warning-400'
@@ -819,15 +926,21 @@ const modes = [
 ]
 
 // Computed
+// Check if interface mode is client (no port/network needed)
+const isClientMode = computed(() => {
+  return formData.value.interface_mode === 'client'
+})
+
 const canProceed = computed(() => {
   if (currentStep.value === 1) {
     return formData.value.interface_role && formData.value.interface_mode
   }
   if (currentStep.value === 2) {
-    // overlay_providers is a virtual container - no port/network required
-    if (formData.value.interface_role === 'overlay_providers') {
+    // Client mode only requires agent and name (no port/network)
+    if (isClientMode.value) {
       return formData.value.agent_id && formData.value.interface_name
     }
+    // Server and hybrid modes require agent, name, port, and server_network
     return formData.value.agent_id &&
            formData.value.interface_name &&
            formData.value.port &&
@@ -855,9 +968,9 @@ const getRoleModeDescription = computed(() => {
     'routing-server': 'Site-to-site VPN listening for connections. Routes between local and remote networks.',
     'routing-client': 'Site-to-site VPN connecting to remote site. Establishes network-to-network tunnel.',
     'routing-hybrid': 'Site-to-site VPN with bidirectional connections. Both sites can initiate the tunnel.',
-    'overlay_providers-server': 'Virtual container for external VPN exit points. No port/network needed - just a logical grouping.',
-    'overlay_providers-client': 'Virtual container for external VPN exit points. No port/network needed.',
-    'overlay_providers-hybrid': 'Virtual container for external VPN exit points. No port/network needed.',
+    'overlay_providers-server': 'VPN Provider server listening for connections from external VPN services. Routes traffic through configured exit points.',
+    'overlay_providers-client': 'VPN Provider client connecting to external VPN services. Establishes outbound tunnels to provider endpoints.',
+    'overlay_providers-hybrid': 'VPN Provider with bidirectional connectivity. Both accepts and initiates connections to external providers.',
     'overlay_clients-server': 'Server for end-users whose traffic routes through overlay providers.',
     'overlay_clients-client': 'Client connecting to overlay routing infrastructure.',
     'overlay_clients-hybrid': 'Overlay client with hybrid connectivity to provider interfaces.'
@@ -881,8 +994,10 @@ const getInterfaceTypeFromRole = (role, mode) => {
 }
 
 // Check if role is virtual (no port/network needed)
+// Note: overlay_providers still requires port and network configuration for API compliance
 const isVirtualRole = computed(() => {
-  return formData.value.interface_role === 'overlay_providers'
+  // All roles now require port and network configuration
+  return false
 })
 
 // Methods
@@ -904,9 +1019,8 @@ const selectAgent = (agent) => {
 }
 
 const createInterface = async () => {
-  // Validate network config only for non-virtual roles
-  const isVirtual = formData.value.interface_role === 'overlay_providers'
-  if (!isVirtual && serverNetworkError.value) {
+  // Validate network config for non-client modes only
+  if (!isClientMode.value && serverNetworkError.value) {
     showToast('Please fix the server network configuration', 'error')
     return
   }
@@ -914,36 +1028,47 @@ const createInterface = async () => {
   try {
     creating.value = true
 
-    // Parse DNS servers and push routes (skip for virtual roles)
-    const push_dns = (!isVirtual && formData.value.dns_servers)
+    // Parse DNS servers and push routes (only for non-client modes)
+    const push_dns = (!isClientMode.value && formData.value.dns_servers)
       ? formData.value.dns_servers.split(',').map(s => s.trim()).filter(s => s)
       : []
 
-    const push_routes = (!isVirtual && formData.value.push_routes)
+    const push_routes = (!isClientMode.value && formData.value.push_routes)
       ? formData.value.push_routes.split(',').map(s => s.trim()).filter(s => s)
       : []
 
-    // Build payload based on role type
+    // Build base payload
     let payload = {
       agent_id: formData.value.agent_id,
       interface_name: formData.value.interface_name,
       interface_type: getInterfaceTypeFromRole(formData.value.interface_role, formData.value.interface_mode),
       interface_role: formData.value.interface_role,
-      interface_mode: formData.value.interface_mode
+      interface_mode: formData.value.interface_mode,
+      device_type: 'tun',
+      topology: 'subnet'
     }
 
-    // Add network config only for non-virtual roles
-    if (!isVirtual) {
-      payload = {
-        ...payload,
-        listen_port: formData.value.port,
-        protocol: formData.value.protocol,
-        server_network: formData.value.server_network,
-        server_network_ipv6: formData.value.server_network_ipv6 || undefined,
-        push_dns: push_dns.length > 0 ? push_dns : undefined,
-        push_routes: push_routes.length > 0 ? push_routes : undefined,
-        device_type: 'tun',
-        topology: 'subnet'
+    // Add server-specific fields for non-client modes
+    if (!isClientMode.value) {
+      payload.listen_port = formData.value.port
+      payload.protocol = formData.value.protocol
+      payload.server_network = formData.value.server_network
+      if (formData.value.server_network_ipv6) {
+        payload.server_network_ipv6 = formData.value.server_network_ipv6
+      }
+      if (push_dns.length > 0) {
+        payload.push_dns = push_dns
+      }
+      if (push_routes.length > 0) {
+        payload.push_routes = push_routes
+      }
+    } else {
+      // Client mode: include internal network for veth pairs if provided
+      if (formData.value.server_network) {
+        payload.server_network = formData.value.server_network
+      }
+      if (formData.value.server_network_ipv6) {
+        payload.server_network_ipv6 = formData.value.server_network_ipv6
       }
     }
 
@@ -971,6 +1096,9 @@ const createInterface = async () => {
 
 // Lifecycle
 onMounted(async () => {
+  // Fetch existing interfaces FIRST to get correct port/name suggestions
+  await fetchExistingInterfaces()
+
   // Initialize network info for default value
   initNetworkInfo()
 

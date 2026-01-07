@@ -49,6 +49,10 @@ type OpenVPNClientTemplate struct {
 	KeepaliveTimeout int  `json:"keepalive_timeout"` // Timeout (0-3600)
 	PushReset        bool `json:"push_reset"`        // Reset server push options for this client
 
+	// VPN Provider Template Defaults (for overlay_providers interfaces)
+	DefaultUsername string `json:"default_username,omitempty"` // Default VPN provider username
+	DefaultPassword string `json:"default_password,omitempty"` // Default VPN provider password
+
 	// Metadata
 	Description string    `json:"description"`
 	CreatedBy   string    `json:"created_by"`

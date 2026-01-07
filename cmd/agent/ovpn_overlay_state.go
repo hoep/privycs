@@ -32,6 +32,7 @@ type OvpnOverlayExitEntry struct {
 	ConfigHash  string    `json:"config_hash"`
 	UseDCO      bool      `json:"use_dco"`
 	Status      string    `json:"status"` // inactive, starting, active, error, stopping
+	LatencyMs   int       `json:"latency_ms"`
 	LastStart   time.Time `json:"last_start,omitempty"`
 	LastError   string    `json:"last_error,omitempty"`
 	RetryCount  int       `json:"retry_count"`
@@ -46,7 +47,8 @@ type OvpnOverlayState struct {
 }
 
 const (
-	ovpnNamespacePrefix = "ns-ovpn-"
+	// Same prefix as WireGuard for consistent naming
+	ovpnNamespacePrefix = "ns-"
 )
 
 // NewOvpnOverlayState creates a new OpenVPN overlay state manager
@@ -216,19 +218,31 @@ func (s *OvpnOverlayState) ToSyncMessage() map[string]interface{} {
 			}
 		}
 
+		// Calculate veth info for namespace tracking (used by Gateway for connected count)
+		veth0, veth1 := GetOvpnVethNames(entry.ExitID)
+		vethHostIP, vethNsIP, _, vethSubnet := CalculateOvpnVethSubnet(entry.ExitID)
+		namespace := GetOvpnNamespaceName(entry.ExitName)
+
 		exits = append(exits, map[string]interface{}{
-			"exit_name":    entry.ExitName,
-			"exit_id":      entry.ExitID,
-			"provider_id":  entry.ProviderID,
-			"autostart":    entry.Autostart,
-			"config_hash":  entry.ConfigHash,
-			"use_dco":      entry.UseDCO,
-			"status":       actualStatus,
-			"last_start":   entry.LastStart,
-			"last_error":   entry.LastError,
-			"retry_count":  entry.RetryCount,
-			"namespace_up": isRunning,
-			"openvpn_up":   ovpnUp,
+			"exit_name":      entry.ExitName,
+			"exit_id":        entry.ExitID,
+			"provider_id":    entry.ProviderID,
+			"autostart":      entry.Autostart,
+			"config_hash":    entry.ConfigHash,
+			"use_dco":        entry.UseDCO,
+			"status":         actualStatus,
+			"latency_ms":     entry.LatencyMs,
+			"last_start":     entry.LastStart,
+			"last_error":     entry.LastError,
+			"retry_count":    entry.RetryCount,
+			"namespace_up":   isRunning,
+			"openvpn_up":     ovpnUp,
+			"namespace":      namespace,
+			"veth_host":      veth0,
+			"veth_host_ip":   vethHostIP,
+			"veth_namespace": veth1,
+			"veth_ns_ip":     vethNsIP,
+			"veth_subnet":    vethSubnet,
 		})
 	}
 

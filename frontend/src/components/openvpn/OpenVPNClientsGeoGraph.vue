@@ -80,6 +80,7 @@ const cachedGraphData = ref(null)
 
 let chart = null
 let resizeObserver = null
+let intersectionObserver = null
 
 // Dark mode detection
 const isDarkMode = ref(false)
@@ -89,10 +90,10 @@ const updateDarkMode = () => {
 }
 
 // OpenVPN color scheme (orange theme)
+// NOTE: overlay_providers are excluded from this view (shown in OpenVPN Overlay Geo View instead)
 const interfaceColors = {
   server: '#f97316',           // orange-500
   overlay: '#ea580c',          // orange-600
-  overlay_providers: '#c2410c', // orange-700
   unknown: '#f97316'           // orange-500
 }
 
@@ -268,6 +269,11 @@ const renderChart = (graphData) => {
   filteredNodes.forEach(node => {
     if (!node.value || node.value.length < 2) return
 
+    // Skip overlay_providers interfaces - they are shown in OpenVPN Overlay Geo View
+    if (node.type === 'interface' && node.interface_role === 'overlay_providers') {
+      return
+    }
+
     minLon = Math.min(minLon, node.value[0])
     maxLon = Math.max(maxLon, node.value[0])
     minLat = Math.min(minLat, node.value[1])
@@ -346,6 +352,11 @@ const renderChart = (graphData) => {
     const targetNode = nodeById.get(link.target)
 
     if (sourceNode && targetNode && sourceNode.value && targetNode.value) {
+      // Skip connections to/from overlay_providers interfaces
+      if (sourceNode.interface_role === 'overlay_providers' || targetNode.interface_role === 'overlay_providers') {
+        return
+      }
+
       if (sourceNode.type === 'interface' && targetNode.type === 'peer') {
         const client = targetNode
         const lineColor = client.is_connected ? statusColors.connected : statusColors.disconnected
@@ -701,6 +712,23 @@ onMounted(async () => {
     resizeObserver.observe(containerRef.value)
   }
 
+  // IntersectionObserver to detect when component becomes visible (e.g., tab switch)
+  // This fixes the chart size bug when switching away from and back to this tab
+  intersectionObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting && chart) {
+        // Small delay to ensure DOM has fully rendered
+        setTimeout(() => {
+          chart.resize()
+        }, 100)
+      }
+    })
+  }, { threshold: 0.1 })
+
+  if (containerRef.value) {
+    intersectionObserver.observe(containerRef.value)
+  }
+
   window.addEventListener('resize', handleResize)
 })
 
@@ -711,6 +739,9 @@ onUnmounted(() => {
   }
   if (resizeObserver) {
     resizeObserver.disconnect()
+  }
+  if (intersectionObserver) {
+    intersectionObserver.disconnect()
   }
   window.removeEventListener('resize', handleResize)
 })

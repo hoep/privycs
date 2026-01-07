@@ -117,8 +117,9 @@ func GetOvpnOverlayConfigDir() string {
 }
 
 // GetOvpnNamespaceName generates the namespace name for an OpenVPN overlay exit
+// Uses same naming convention as WireGuard: ns-{exit_name}
 func GetOvpnNamespaceName(exitName string) string {
-	return fmt.Sprintf("ns-ovpn-%s", exitName)
+	return fmt.Sprintf("ns-%s", exitName)
 }
 
 // GetOvpnVethNames generates veth pair names for an OpenVPN overlay exit

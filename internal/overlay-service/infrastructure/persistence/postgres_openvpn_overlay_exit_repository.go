@@ -34,32 +34,32 @@ func (r *PostgresOpenVPNOverlayExitRepository) Create(
 
 	query := `
 		INSERT INTO openvpn_overlay_exits (
-			id, provider_id, exit_name, description,
+			provider_id, exit_name, description,
 			server_hostname, server_ip, port, protocol,
 			cipher, auth, auth_username, auth_password_encrypted, extra_config,
 			country_code, country_name, city, region, latitude, longitude,
 			network_namespace, veth_host, veth_namespace, veth_subnet, tunnel_ip,
 			is_active, health_status, latency_ms, last_health_check, consecutive_failures,
-			bytes_rx, bytes_tx,
+			bytes_received, bytes_sent,
 			max_connections, current_connections, weight,
 			autostart, config_hash,
 			created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4,
-			$5, $6, $7, $8,
-			$9, $10, $11, $12, $13,
-			$14, $15, $16, $17, $18, $19,
-			$20, $21, $22, $23, $24,
-			$25, $26, $27, $28, $29,
-			$30, $31,
-			$32, $33, $34,
-			$35, $36,
-			$37, $38
-		)`
+			$1, $2, $3,
+			$4, $5, $6, $7,
+			$8, $9, $10, $11, $12,
+			$13, $14, $15, $16, $17, $18,
+			$19, $20, $21, $22, $23,
+			$24, $25, $26, $27, $28,
+			$29, $30,
+			$31, $32, $33,
+			$34, $35,
+			$36, $37
+		) RETURNING id`
 
-	_, err := r.db.ExecContext(
+	err := r.db.QueryRowContext(
 		ctx, query,
-		exit.ID, exit.ProviderID, exit.ExitName, exit.Description,
+		exit.ProviderID, exit.ExitName, exit.Description,
 		exit.ServerHostname, exit.ServerIP, exit.Port, exit.Protocol,
 		exit.Cipher, exit.Auth, exit.AuthUsername, exit.AuthPasswordEncrypted, exit.ExtraConfig,
 		exit.CountryCode, exit.CountryName, exit.City, exit.Region, exit.Latitude, exit.Longitude,
@@ -69,7 +69,7 @@ func (r *PostgresOpenVPNOverlayExitRepository) Create(
 		exit.MaxConnections, exit.CurrentConnections, exit.Weight,
 		exit.Autostart, exit.ConfigHash,
 		exit.CreatedAt, exit.UpdatedAt,
-	)
+	).Scan(&exit.ID)
 
 	if err != nil {
 		return fmt.Errorf("create exit failed: %w", err)
@@ -227,8 +227,8 @@ func (r *PostgresOpenVPNOverlayExitRepository) Update(
 			latency_ms = $26,
 			last_health_check = $27,
 			consecutive_failures = $28,
-			bytes_rx = $29,
-			bytes_tx = $30,
+			bytes_received = $29,
+			bytes_sent = $30,
 			max_connections = $31,
 			current_connections = $32,
 			weight = $33,
@@ -308,7 +308,7 @@ func (r *PostgresOpenVPNOverlayExitRepository) UpdateTrafficStats(
 ) error {
 	result, err := r.db.ExecContext(
 		ctx,
-		"UPDATE openvpn_overlay_exits SET bytes_rx = $2, bytes_tx = $3, updated_at = $4 WHERE id = $1",
+		"UPDATE openvpn_overlay_exits SET bytes_received = $2, bytes_sent = $3, updated_at = $4 WHERE id = $1",
 		id, bytesRx, bytesTx, time.Now(),
 	)
 	if err != nil {
@@ -505,7 +505,7 @@ func (r *PostgresOpenVPNOverlayExitRepository) selectQuery() string {
 			e.country_code, e.country_name, e.city, e.region, e.latitude, e.longitude,
 			e.network_namespace, e.veth_host, e.veth_namespace, e.veth_subnet, e.tunnel_ip,
 			e.is_active, e.health_status, e.latency_ms, e.last_health_check, e.consecutive_failures,
-			e.bytes_rx, e.bytes_tx,
+			e.bytes_received, e.bytes_sent,
 			e.max_connections, e.current_connections, e.weight,
 			e.autostart, e.config_hash,
 			e.created_at, e.updated_at

@@ -126,16 +126,20 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 			}
 
 			agentMap := map[string]interface{}{
-				"id":             ac.ID,
-				"agent_id":       ac.AgentID,
-				"hostname":       ac.AgentHostname,
-				"public_ip":      ac.AgentPublicIP,
-				"global_version": ac.GlobalVersion,
-				"drift_policy":   ac.DriftPolicy,
-				"status":         ac.Status,
-				"modules":        modules,
-				"created_at":     ac.CreatedAt,
-				"updated_at":     ac.UpdatedAt,
+				"id":                  ac.ID,
+				"agent_id":            ac.AgentID,
+				"hostname":            ac.AgentHostname,
+				"public_ip":           ac.AgentPublicIP,
+				"public_ipv4":         ac.PublicIPv4,
+				"public_ipv6":         ac.PublicIPv6,
+				"public_fqdn":         ac.PublicFQDN,
+				"endpoint_preference": ac.EndpointPreference,
+				"global_version":      ac.GlobalVersion,
+				"drift_policy":        ac.DriftPolicy,
+				"status":              ac.Status,
+				"modules":             modules,
+				"created_at":          ac.CreatedAt,
+				"updated_at":          ac.UpdatedAt,
 			}
 
 			agents = append(agents, agentMap)

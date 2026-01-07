@@ -4,7 +4,7 @@
     class="fixed z-50 pointer-events-none"
     :style="tooltipPosition"
   >
-    <div class="card overflow-hidden shadow-2xl" style="width: 480px;">
+    <div class="card overflow-hidden shadow-2xl" :style="{ width: hasCoordinates ? '480px' : '280px' }">
       <!-- Header with Country -->
       <div class="bg-gradient-to-r from-surface-secondary to-surface-tertiary dark:from-surface-secondary dark:to-surface px-3 py-2 border-b border-border">
         <div class="flex items-center space-x-2">
@@ -16,10 +16,10 @@
       <!-- Content -->
       <div class="flex">
         <!-- Left Side - Data -->
-        <div class="flex-1 h-56 p-4 flex flex-col justify-between bg-surface">
+        <div :class="['flex-1 p-4 flex flex-col justify-between bg-surface', hasCoordinates ? 'h-56' : 'h-auto']">
           <div class="space-y-3">
-            <!-- IP Address -->
-            <div class="flex items-start space-x-2">
+            <!-- IP Address (optional) -->
+            <div v-if="geoData.ip" class="flex items-start space-x-2">
               <div class="flex-shrink-0 mt-0.5">
                 <svg class="w-4 h-4 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M12 12h-4.01M12 12V8m0 4v4m0 0h4.01M12 16h-4.01" />
@@ -71,8 +71,8 @@
             </div>
           </div>
 
-          <!-- Coordinates at Bottom -->
-          <div class="flex items-start space-x-2 pt-3 border-t border-border">
+          <!-- Coordinates at Bottom (only if coordinates available) -->
+          <div v-if="hasCoordinates" class="flex items-start space-x-2 pt-3 border-t border-border">
             <div class="flex-shrink-0 mt-0.5">
               <svg class="w-4 h-4 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -88,8 +88,8 @@
           </div>
         </div>
 
-        <!-- Right Side - Map -->
-        <div class="flex-shrink-0 w-56 h-56 bg-surface-secondary relative border-l border-border">
+        <!-- Right Side - Map (only if coordinates available) -->
+        <div v-if="hasCoordinates" class="flex-shrink-0 w-56 h-56 bg-surface-secondary relative border-l border-border">
           <div ref="mapContainer" :key="mapKey" class="w-full h-full"></div>
           <div class="absolute bottom-1.5 left-1.5 right-1.5 text-xs text-text-secondary bg-white/90 dark:bg-surface/80 px-1.5 py-0.5 rounded border border-border">
             <div class="flex items-center justify-center space-x-1">
@@ -150,14 +150,19 @@ const regionClass = computed(() => getTextClass(props.geoData?.region, 30))
 const organizationClass = computed(() => getTextClass(props.geoData?.organization, 35))
 const coordinatesClass = computed(() => 'text-sm') // Always same size
 
+// Check if coordinates are available (for conditional map display)
+const hasCoordinates = computed(() => {
+  return props.geoData?.latitude != null && props.geoData?.longitude != null
+})
+
 const tooltipPosition = computed(() => {
   if (!props.targetElement) {
     return { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
   }
 
   const rect = props.targetElement.getBoundingClientRect()
-  const tooltipWidth = 480
-  const tooltipHeight = 240
+  const tooltipWidth = hasCoordinates.value ? 480 : 280
+  const tooltipHeight = hasCoordinates.value ? 240 : 200
 
   let left = rect.left + (rect.width / 2) - (tooltipWidth / 2)
   let top = rect.bottom + 10
@@ -188,7 +193,8 @@ const initMap = async () => {
     initTimeout = null
   }
 
-  if (!mapContainer.value || !props.geoData) return
+  // Skip map initialization if no coordinates or container
+  if (!mapContainer.value || !props.geoData || !hasCoordinates.value) return
 
   // If map already exists, destroy it first
   if (map) {

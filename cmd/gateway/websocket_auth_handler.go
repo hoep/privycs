@@ -47,6 +47,9 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	// Send overlay configuration from DB to agent (replaces overlay-state.json file)
 	go g.sendOverlayPeersToAgent(agent)
 
+	// Send OpenVPN overlay exits configuration from DB to agent
+	go g.sendOpenVPNOverlayExitsToAgent(agent)
+
 	// Enhanced authentication logging
 	logger.Info("Agent authenticated successfully: %s from %s", agent.ID, agent.Location)
 	logger.Debug("Agent %s authentication completed with token validation", agent.ID)
@@ -372,6 +375,98 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 		logger.Error("Failed to send overlay config to agent %s: %v", agent.ID, err)
 	} else {
 		logger.Info("Overlay config sent successfully to agent %s (%d peers)", agent.ID, len(peers))
+	}
+}
+
+// sendOpenVPNOverlayExitsToAgent sends OpenVPN overlay exit configuration from DB to agent
+// This allows the agent to rebuild its state after restart and track running namespaces
+func (g *Gateway) sendOpenVPNOverlayExitsToAgent(agent *AgentConnection) {
+	logger.Debug("sendOpenVPNOverlayExitsToAgent called for agent %s", agent.ID)
+
+	// Small delay to ensure agent is ready to receive commands after auth
+	time.Sleep(600 * time.Millisecond)
+
+	logger.Debug("sendOpenVPNOverlayExitsToAgent after delay for agent %s", agent.ID)
+
+	if g.dbManager == nil {
+		logger.Error("Cannot send OpenVPN overlay exits to agent %s: database not available", agent.ID)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	if db == nil {
+		logger.Error("Cannot send OpenVPN overlay exits to agent %s: database connection not available", agent.ID)
+		return
+	}
+
+	// Query all OpenVPN overlay exits for this agent (via provider)
+	rows, err := db.Query(`
+		SELECT e.id, e.exit_name, e.provider_id, e.autostart, e.config_hash,
+		       p.use_dco
+		FROM openvpn_overlay_exits e
+		INNER JOIN openvpn_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		  AND (e.autostart = true OR e.is_active = true)
+		ORDER BY e.exit_name
+	`, agent.ID)
+
+	if err != nil {
+		logger.Error("Failed to query OpenVPN overlay exits for agent %s: %v", agent.ID, err)
+		return
+	}
+	defer rows.Close()
+
+	var exits []map[string]interface{}
+	for rows.Next() {
+		var exitID, providerID int
+		var exitName string
+		var autostart, useDCO bool
+		var configHash sql.NullString
+
+		err := rows.Scan(&exitID, &exitName, &providerID, &autostart, &configHash, &useDCO)
+		if err != nil {
+			logger.Error("Failed to scan OpenVPN overlay exit row: %v", err)
+			continue
+		}
+
+		exit := map[string]interface{}{
+			"exit_id":     exitID,
+			"exit_name":   exitName,
+			"provider_id": providerID,
+			"autostart":   autostart,
+			"use_dco":     useDCO,
+		}
+
+		if configHash.Valid {
+			exit["config_hash"] = configHash.String
+		}
+
+		exits = append(exits, exit)
+	}
+
+	if len(exits) == 0 {
+		logger.Debug("No OpenVPN overlay exits to send to agent %s", agent.ID)
+		return
+	}
+
+	logger.Info("Sending OpenVPN overlay config to agent %s: %d exits", agent.ID, len(exits))
+
+	// Send ovpn_overlay_config_sync command to agent
+	message := GatewayMessage{
+		Type: "command",
+		Data: map[string]interface{}{
+			"command": "ovpn_overlay_config_sync",
+			"args": map[string]interface{}{
+				"exits": exits,
+			},
+		},
+		RequestID: generateRequestID(),
+	}
+
+	if err := agent.SendMessage(message); err != nil {
+		logger.Error("Failed to send OpenVPN overlay exits to agent %s: %v", agent.ID, err)
+	} else {
+		logger.Info("OpenVPN overlay exits sent successfully to agent %s (%d exits)", agent.ID, len(exits))
 	}
 }
 
