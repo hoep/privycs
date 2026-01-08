@@ -14,22 +14,49 @@ import (
 // and attempts to restart them. This provides self-healing capability
 // for VPN exit points that lose connectivity.
 type OverlayHealthRecovery struct {
-	state    *OverlayState
-	startup  *OverlayStartupManager
-	interval time.Duration
-	stopCh   chan struct{}
-	running  bool
-	mu       sync.Mutex
+	state      *OverlayState
+	startup    *OverlayStartupManager
+	interval   time.Duration
+	intervalMu sync.RWMutex
+	stopCh     chan struct{}
+	restartCh  chan struct{} // Signal to restart ticker with new interval
+	running    bool
+	mu         sync.Mutex
 }
 
 // NewOverlayHealthRecovery creates a new health recovery service
 func NewOverlayHealthRecovery(state *OverlayState, startup *OverlayStartupManager, interval time.Duration) *OverlayHealthRecovery {
 	return &OverlayHealthRecovery{
-		state:    state,
-		startup:  startup,
-		interval: interval,
-		stopCh:   make(chan struct{}),
+		state:     state,
+		startup:   startup,
+		interval:  interval,
+		stopCh:    make(chan struct{}),
+		restartCh: make(chan struct{}, 1), // Buffered to avoid blocking
 	}
+}
+
+// UpdateInterval updates the health check interval and restarts the ticker
+func (r *OverlayHealthRecovery) UpdateInterval(newInterval time.Duration) {
+	r.intervalMu.Lock()
+	oldInterval := r.interval
+	r.interval = newInterval
+	r.intervalMu.Unlock()
+
+	if oldInterval != newInterval {
+		logger.Info("WireGuard overlay health recovery interval changed: %v -> %v", oldInterval, newInterval)
+		// Signal restart (non-blocking)
+		select {
+		case r.restartCh <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// getInterval returns the current interval (thread-safe)
+func (r *OverlayHealthRecovery) getInterval() time.Duration {
+	r.intervalMu.RLock()
+	defer r.intervalMu.RUnlock()
+	return r.interval
 }
 
 // Start begins the periodic health recovery loop
@@ -63,7 +90,8 @@ func (r *OverlayHealthRecovery) Stop() {
 
 // recoveryLoop runs periodically and attempts to recover unhealthy namespaces
 func (r *OverlayHealthRecovery) recoveryLoop() {
-	ticker := time.NewTicker(r.interval)
+	interval := r.getInterval()
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for {
@@ -72,6 +100,12 @@ func (r *OverlayHealthRecovery) recoveryLoop() {
 			return
 		case <-ticker.C:
 			r.checkAndRecoverNamespaces()
+		case <-r.restartCh:
+			// Restart ticker with new interval
+			ticker.Stop()
+			newInterval := r.getInterval()
+			ticker = time.NewTicker(newInterval)
+			logger.Info("WireGuard overlay health recovery ticker restarted with interval: %v", newInterval)
 		}
 	}
 }

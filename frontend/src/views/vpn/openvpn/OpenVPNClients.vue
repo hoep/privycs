@@ -915,6 +915,16 @@
               <table class="min-w-full divide-y divide-border">
                 <thead class="bg-surface-secondary">
                   <tr>
+                    <!-- Checkbox Column for Multi-Select -->
+                    <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
+                      <input
+                        type="checkbox"
+                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
+                        :checked="selectedExitPoints.length === sortedExitPoints.length && sortedExitPoints.length > 0"
+                        :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < sortedExitPoints.length"
+                        @change="selectedExitPoints.length === sortedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
+                      />
+                    </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortExitPointsBy('exit_name')" class="group inline-flex">
                         Exit Point
@@ -926,11 +936,11 @@
                       </button>
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      <button @click="sortExitPointsBy('provider_name')" class="group inline-flex">
-                        Provider
+                      <button @click="sortExitPointsBy('interface_name')" class="group inline-flex">
+                        Interface
                         <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                          <ChevronDownIcon v-if="exitPointSortColumn === 'provider_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
-                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'provider_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
                           <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                         </span>
                       </button>
@@ -975,6 +985,15 @@
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
                   <tr v-for="exit in sortedExitPoints" :key="exit.id" class="hover:bg-surface-hover transition-colors">
+                    <!-- Checkbox Cell for Multi-Select -->
+                    <td class="relative px-7 sm:w-12 sm:px-6">
+                      <input
+                        type="checkbox"
+                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface"
+                        :checked="isExitPointSelected(exit)"
+                        @change="toggleExitPointSelection(exit)"
+                      />
+                    </td>
                     <!-- Exit Point Name -->
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center space-x-3">
@@ -984,9 +1003,9 @@
                         <div class="text-sm font-medium text-text">{{ exit.exit_name }}</div>
                       </div>
                     </td>
-                    <!-- Provider -->
+                    <!-- Interface -->
                     <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="text-sm text-text">{{ exit.provider_name || 'N/A' }}</div>
+                      <div class="text-sm text-text">{{ exit.interface_name || 'N/A' }}</div>
                     </td>
                     <!-- Endpoint (Flag + IP:port with tooltip) -->
                     <td class="px-4 py-4 whitespace-nowrap">
@@ -1055,6 +1074,133 @@
               </table>
             </div>
           </div>
+
+          <!-- Bulk Actions Bar for Exit Points -->
+          <Transition
+            enter-active-class="transition ease-out duration-200"
+            enter-from-class="opacity-0 translate-y-1"
+            enter-to-class="opacity-100 translate-y-0"
+            leave-active-class="transition ease-in duration-150"
+            leave-from-class="opacity-100 translate-y-0"
+            leave-to-class="opacity-0 translate-y-1"
+          >
+            <div
+              v-if="selectedExitPoints.length > 0"
+              class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50"
+            >
+              <div class="card rounded-lg shadow-2xl px-6 py-4 flex items-center space-x-4 max-w-4xl">
+                <!-- Selection Info -->
+                <div class="flex items-center space-x-3">
+                  <div class="flex items-center justify-center w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30">
+                    <CheckCircleIcon class="w-6 h-6 text-primary-600 dark:text-primary-400" />
+                  </div>
+                  <div>
+                    <p class="text-sm font-semibold text-text">
+                      {{ selectedExitPoints.length }} exit point{{ selectedExitPoints.length !== 1 ? 's' : '' }} selected
+                    </p>
+                    <p class="text-xs text-text-secondary">
+                      Choose an action below
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Divider -->
+                <div class="h-12 w-px bg-border"></div>
+
+                <!-- Action Buttons -->
+                <div class="flex items-center space-x-2">
+                  <!-- Delete Button -->
+                  <button
+                    @click="confirmBulkDeleteExitPoints"
+                    type="button"
+                    class="inline-flex items-center gap-x-1.5 rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-600 transition-colors"
+                    :disabled="processingBulkDelete"
+                  >
+                    <TrashIcon class="h-4 w-4" />
+                    Delete
+                  </button>
+
+                  <!-- Clear Selection -->
+                  <button
+                    @click="clearExitPointSelection"
+                    type="button"
+                    class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary transition-colors"
+                  >
+                    <XMarkIcon class="h-4 w-4" />
+                    Clear
+                  </button>
+                </div>
+              </div>
+            </div>
+          </Transition>
+
+          <!-- Bulk Delete Confirmation Modal -->
+          <TransitionRoot as="template" :show="showBulkDeleteConfirmation">
+            <Dialog as="div" class="relative z-50" @close="showBulkDeleteConfirmation = false">
+              <TransitionChild
+                as="template"
+                enter="ease-out duration-300"
+                enter-from="opacity-0"
+                enter-to="opacity-100"
+                leave="ease-in duration-200"
+                leave-from="opacity-100"
+                leave-to="opacity-0"
+              >
+                <div class="fixed inset-0 bg-black/50 transition-opacity" />
+              </TransitionChild>
+
+              <div class="fixed inset-0 z-10 overflow-y-auto">
+                <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                  <TransitionChild
+                    as="template"
+                    enter="ease-out duration-300"
+                    enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                    enter-to="opacity-100 translate-y-0 sm:scale-100"
+                    leave="ease-in duration-200"
+                    leave-from="opacity-100 translate-y-0 sm:scale-100"
+                    leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                  >
+                    <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+                      <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                          <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" aria-hidden="true" />
+                        </div>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                          <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                            Delete {{ selectedExitPoints.length }} exit point{{ selectedExitPoints.length !== 1 ? 's' : '' }}
+                          </DialogTitle>
+                          <div class="mt-2">
+                            <p class="text-sm text-text-secondary">
+                              Are you sure you want to delete these {{ selectedExitPoints.length }} exit point{{ selectedExitPoints.length !== 1 ? 's' : '' }}?
+                              Active exit points will be automatically deactivated before deletion. This action cannot be undone.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
+                        <button
+                          @click="executeBulkDeleteExitPoints"
+                          type="button"
+                          class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                          :disabled="processingBulkDelete"
+                        >
+                          {{ processingBulkDelete ? 'Deleting...' : 'Delete' }}
+                        </button>
+                        <button
+                          @click="showBulkDeleteConfirmation = false"
+                          type="button"
+                          class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:mt-0 sm:w-auto"
+                          :disabled="processingBulkDelete"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </DialogPanel>
+                  </TransitionChild>
+                </div>
+              </div>
+            </Dialog>
+          </TransitionRoot>
         </div>
 
         <!-- Exit Points Card View (matching WireGuard) -->
@@ -1066,9 +1212,13 @@
               class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
             >
               <div class="flex flex-1 flex-col p-6">
-                <!-- Icon -->
-                <div class="mx-auto w-16 h-16 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center mb-3">
-                  <FlagIcon :country-code="exit.country_code" size="lg" />
+                <!-- Icon with tooltip -->
+                <div
+                  class="mx-auto w-16 h-16 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center mb-3 cursor-pointer"
+                  @mouseenter="showExitTooltip($event, exit)"
+                  @mouseleave="hideTooltip"
+                >
+                  <FlagIcon :country-code="exit.country_code" size="lg" :show-tooltip="false" />
                 </div>
                 <!-- Name and Provider -->
                 <h3 class="text-base font-semibold text-text">{{ exit.exit_name }}</h3>
@@ -2463,10 +2613,12 @@ import { useDialog } from '@/composables/useDialog'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import { useGeolocation } from '@/composables/useGeolocation'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+import { useMassDeleteStore } from '@/stores/massDelete'
 
 // Toast notifications and dialog
 const toast = useToast()
 const { showConfirm } = useDialog()
+const massDeleteStore = useMassDeleteStore()
 
 // Geolocation for client endpoints
 const { batchLookupIPs, checkGeolocationStatus, geolocationAvailable } = useGeolocation()
@@ -2530,6 +2682,11 @@ const exitPointsView = ref('table')
 const exitProviders = ref([]) // Providers for exit modal
 const showEditExitModal = ref(false)
 const editingExit = ref(null)
+
+// Exit Points Multi-Select State
+const selectedExitPoints = ref([])
+const processingBulkDelete = ref(false)
+const showBulkDeleteConfirmation = ref(false)
 
 // Watch for geo view changes to trigger resize (fixes resize bug when switching views)
 watch(exitPointsView, (newView) => {
@@ -2958,36 +3115,34 @@ const showTooltip = (event, endpoint) => {
   tooltipVisible.value = true
 }
 
-// Show tooltip for exit point - formats data exactly like standard client tooltips
+// Show tooltip for exit point - uses cached geo data just like client tooltips
 const showExitTooltip = (event, exit) => {
+  // Get the IP address (prefer server_ip, fallback to server_hostname)
+  const exitIp = exit.server_ip || exit.server_hostname
+
+  // Try to get cached geo data from geolocation lookup
+  const cachedGeoData = exitIp ? geoDataCache.value[exitIp] : null
+
+  // If we have cached geo data, use it directly (includes map coordinates)
+  if (cachedGeoData) {
+    tooltipGeoData.value = cachedGeoData
+    tooltipTargetElement.value = event.currentTarget
+    tooltipVisible.value = true
+    return
+  }
+
+  // Fallback: Build geo data from exit properties if no cache available
   if (!exit.country_code) return
 
-  // Try to get cached geo data from server_ip lookup
-  const cachedGeoData = exit.server_ip ? geoDataCache.value[exit.server_ip] : null
-
-  // Debug: Log cache lookup
-  console.log('[OpenVPNClients] showExitTooltip:', {
-    exit_name: exit.name,
-    server_ip: exit.server_ip,
-    cachedGeoData,
-    cacheKeys: Object.keys(geoDataCache.value)
-  })
-
-  // Build geo data matching the standard client tooltip format
   tooltipGeoData.value = {
-    // IP field shows server address (hostname or IP)
-    ip: exit.server_ip || exit.server_hostname || '',
-    // Country info
+    ip: exitIp || '',
     country_code: exit.country_code,
     country: exit.country_name || getCountryName(exit.country_code) || exit.country_code,
-    // Location info - use exit's explicit data or fallback to cached geo data
-    city: exit.city || cachedGeoData?.city || '',
-    region: exit.region || cachedGeoData?.region || '',
-    // Organization shows provider name
-    organization: exit.provider_name || cachedGeoData?.organization || '',
-    // Coordinates from cached geo data (enables map display if available)
-    latitude: cachedGeoData?.latitude || null,
-    longitude: cachedGeoData?.longitude || null
+    city: exit.city || '',
+    region: exit.region || '',
+    organization: exit.provider_name || '',
+    latitude: null,
+    longitude: null
   }
   tooltipTargetElement.value = event.currentTarget
   tooltipVisible.value = true
@@ -3757,7 +3912,9 @@ const submitCreateOverlayExit = async () => {
       toast.warning(`Exit "${exitName}" created but activation failed. You can activate it manually.`)
     }
 
+    // Refresh both clients and exit points to show the new exit
     await loadClients()
+    await loadExitPoints()
     closeCreateModal()
   } catch (error) {
     console.error('Failed to create overlay exit:', error)
@@ -4180,8 +4337,9 @@ const loadExitPoints = async () => {
       await checkGeolocationStatus()
 
       if (geolocationAvailable.value) {
+        // Use server_ip OR server_hostname (which contains IP when server_ip is null)
         const serverIps = allExits
-          .map(exit => exit.server_ip)
+          .map(exit => exit.server_ip || exit.server_hostname)
           .filter(ip => ip && !geoDataCache.value[ip])
 
         if (serverIps.length > 0) {
@@ -4474,6 +4632,69 @@ const deleteExitPoint = async (exit) => {
   } catch (error) {
     console.error('Failed to delete exit point:', error)
     toast.error('Failed to delete exit point: ' + (error.message || 'Unknown error'))
+  }
+}
+
+// Exit Points Multi-Select Functions
+const toggleExitPointSelection = (exit) => {
+  const index = selectedExitPoints.value.findIndex(e => e.id === exit.id)
+  if (index === -1) {
+    selectedExitPoints.value.push(exit)
+  } else {
+    selectedExitPoints.value.splice(index, 1)
+  }
+}
+
+const selectAllExitPoints = () => {
+  selectedExitPoints.value = [...sortedExitPoints.value]
+}
+
+const clearExitPointSelection = () => {
+  selectedExitPoints.value = []
+}
+
+const isExitPointSelected = (exit) => {
+  return selectedExitPoints.value.some(e => e.id === exit.id)
+}
+
+const confirmBulkDeleteExitPoints = () => {
+  showBulkDeleteConfirmation.value = true
+}
+
+const executeBulkDeleteExitPoints = async () => {
+  if (selectedExitPoints.value.length === 0) return
+
+  processingBulkDelete.value = true
+  const exitIds = selectedExitPoints.value.map(e => e.id)
+  const totalCount = exitIds.length
+
+  try {
+    // Start mass delete indicator
+    massDeleteStore.startOperation(totalCount, 'exits')
+
+    const response = await openvpnOverlayApi.multiDeleteExits(exitIds)
+
+    // Handle response
+    const successCount = response.success_count || totalCount
+    const failureCount = response.failure_count || 0
+
+    if (failureCount > 0) {
+      toast.warning(`Deleted ${successCount} exit points, ${failureCount} failed`)
+    } else {
+      toast.success(`Successfully deleted ${successCount} exit points`)
+    }
+
+    // Clear selection and refresh
+    clearExitPointSelection()
+    await loadExitPoints()
+
+  } catch (error) {
+    console.error('Bulk delete failed:', error)
+    toast.error('Bulk delete failed: ' + (error.message || 'Unknown error'))
+    massDeleteStore.reset()
+  } finally {
+    processingBulkDelete.value = false
+    showBulkDeleteConfirmation.value = false
   }
 }
 

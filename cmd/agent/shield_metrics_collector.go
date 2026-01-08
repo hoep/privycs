@@ -18,7 +18,9 @@ type ShieldMetricsCollector struct {
 	agentID         string
 	wsAgent         *WebSocketAgent
 	interval        time.Duration
+	intervalMutex   sync.RWMutex
 	stopCh          chan bool
+	restartCh       chan bool // Signal to restart ticker with new interval
 	stopped         bool
 	namespaceLatencyCache map[string]float64
 	latencyMutex    sync.RWMutex
@@ -98,17 +100,43 @@ func NewShieldMetricsCollector(agentID string, wsAgent *WebSocketAgent) *ShieldM
 	return &ShieldMetricsCollector{
 		agentID:  agentID,
 		wsAgent:  wsAgent,
-		interval: 30 * time.Second,
+		interval: 30 * time.Second, // Default, will be updated from Gateway config
 		stopCh:   make(chan bool),
+		restartCh: make(chan bool, 1), // Buffered to avoid blocking
 		namespaceLatencyCache: make(map[string]float64),
 	}
 }
 
+// UpdateInterval updates the collection interval and restarts the ticker
+func (c *ShieldMetricsCollector) UpdateInterval(newInterval time.Duration) {
+	c.intervalMutex.Lock()
+	oldInterval := c.interval
+	c.interval = newInterval
+	c.intervalMutex.Unlock()
+
+	if oldInterval != newInterval {
+		logger.Info("Shield metrics collector interval changed: %v -> %v", oldInterval, newInterval)
+		// Signal restart (non-blocking)
+		select {
+		case c.restartCh <- true:
+		default:
+		}
+	}
+}
+
+// getInterval returns the current interval (thread-safe)
+func (c *ShieldMetricsCollector) getInterval() time.Duration {
+	c.intervalMutex.RLock()
+	defer c.intervalMutex.RUnlock()
+	return c.interval
+}
+
 // Start begins periodic shield metrics collection
 func (c *ShieldMetricsCollector) Start(ctx context.Context) {
-	logger.Info("Starting Shield metrics collector (interval: %v)", c.interval)
+	interval := c.getInterval()
+	logger.Info("Starting Shield metrics collector (interval: %v)", interval)
 
-	ticker := time.NewTicker(c.interval)
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	// Send initial metrics immediately
@@ -122,6 +150,12 @@ func (c *ShieldMetricsCollector) Start(ctx context.Context) {
 			if err := c.SendShieldMetrics(ctx); err != nil {
 				logger.Error("Shield metrics send failed: %v", err)
 			}
+		case <-c.restartCh:
+			// Restart ticker with new interval
+			ticker.Stop()
+			newInterval := c.getInterval()
+			ticker = time.NewTicker(newInterval)
+			logger.Info("Shield metrics collector ticker restarted with interval: %v", newInterval)
 		case <-c.stopCh:
 			logger.Info("Shield metrics collector stopped")
 			return

@@ -36,6 +36,11 @@ type OvpnOverlayExitEntry struct {
 	LastStart   time.Time `json:"last_start,omitempty"`
 	LastError   string    `json:"last_error,omitempty"`
 	RetryCount  int       `json:"retry_count"`
+
+	// Traffic metrics (collected from veth interface stats)
+	BytesSent     uint64 `json:"bytes_sent"`
+	BytesReceived uint64 `json:"bytes_received"`
+	LastTrafficAt time.Time `json:"last_traffic_at,omitempty"`
 }
 
 // OvpnOverlayState manages the local state of OpenVPN overlay exits
@@ -243,6 +248,11 @@ func (s *OvpnOverlayState) ToSyncMessage() map[string]interface{} {
 			"veth_namespace": veth1,
 			"veth_ns_ip":     vethNsIP,
 			"veth_subnet":    vethSubnet,
+			// Traffic metrics (collected from veth interface stats)
+			// Note: JSON tags match Gateway's OvpnOverlayExitStatusUpdate struct
+			"bytes_tx":       entry.BytesSent,     // TX = data sent by tunnel to internet
+			"bytes_rx":       entry.BytesReceived, // RX = data received by tunnel from internet
+			"last_traffic":   entry.LastTrafficAt,
 		})
 	}
 

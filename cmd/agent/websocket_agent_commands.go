@@ -162,6 +162,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.ovpnOverlayListCommand(args)
 	case "ovpn_overlay_config_sync":
 		return w.ovpnOverlayConfigSyncCommand(args)
+	case "ovpn_overlay_rename":
+		return w.ovpnOverlayRenameCommand(args)
 	// Interface Autostart Commands
 	case "set_interface_autostart":
 		return w.setInterfaceAutostartCommand(args)

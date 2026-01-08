@@ -11,10 +11,12 @@ import (
 
 // AgentIntervalsConfig represents agent monitoring intervals
 type AgentIntervalsConfig struct {
-	MetricsCollectionInterval  string `json:"metrics_collection_interval"`
-	WireguardMonitorInterval   string `json:"wireguard_monitor_interval"`
-	CrowdSecReportInterval     string `json:"crowdsec_report_interval"`
-	FirewallDriftCheckInterval string `json:"firewall_drift_check_interval"`
+	MetricsCollectionInterval   string `json:"metrics_collection_interval"`
+	VPNMonitorInterval          string `json:"vpn_monitor_interval"`           // Renamed from wireguard_monitor_interval
+	CrowdSecReportInterval      string `json:"crowdsec_report_interval"`
+	FirewallDriftCheckInterval  string `json:"firewall_drift_check_interval"`
+	VPNTrafficMetricsInterval   string `json:"vpn_traffic_metrics_interval"`   // NEW: Shield + OpenVPN traffic
+	OverlayHealthCheckInterval  string `json:"overlay_health_check_interval"`  // NEW: WG + OVPN overlay health
 }
 
 // handleGetAgentIntervals returns current intervals for an agent
@@ -33,27 +35,33 @@ func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request
 	query := `
 		SELECT
 			COALESCE(metrics_collection_interval, '2s'),
-			COALESCE(wireguard_monitor_interval, '2s'),
+			COALESCE(vpn_monitor_interval, '2s'),
 			COALESCE(crowdsec_report_interval, '5m'),
-			COALESCE(firewall_drift_check_interval, '30s')
+			COALESCE(firewall_drift_check_interval, '30s'),
+			COALESCE(vpn_traffic_metrics_interval, '30s'),
+			COALESCE(overlay_health_check_interval, '5m')
 		FROM agent_configurations
 		WHERE agent_id = $1
 	`
 
 	err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(
 		&intervals.MetricsCollectionInterval,
-		&intervals.WireguardMonitorInterval,
+		&intervals.VPNMonitorInterval,
 		&intervals.CrowdSecReportInterval,
 		&intervals.FirewallDriftCheckInterval,
+		&intervals.VPNTrafficMetricsInterval,
+		&intervals.OverlayHealthCheckInterval,
 	)
 
 	if err == sql.ErrNoRows {
 		// Agent not found, return defaults
 		intervals = AgentIntervalsConfig{
-			MetricsCollectionInterval:  "2s",
-			WireguardMonitorInterval:   "2s",
-			CrowdSecReportInterval:     "5m",
-			FirewallDriftCheckInterval: "30s",
+			MetricsCollectionInterval:   "2s",
+			VPNMonitorInterval:          "2s",
+			CrowdSecReportInterval:      "5m",
+			FirewallDriftCheckInterval:  "30s",
+			VPNTrafficMetricsInterval:   "30s",
+			OverlayHealthCheckInterval:  "5m",
 		}
 	} else if err != nil {
 		logger.Error("Failed to load intervals for agent %s: %v", agentID, err)
@@ -89,18 +97,22 @@ func (g *Gateway) handleUpdateAgentIntervals(w http.ResponseWriter, r *http.Requ
 		UPDATE agent_configurations
 		SET
 			metrics_collection_interval = $1,
-			wireguard_monitor_interval = $2,
+			vpn_monitor_interval = $2,
 			crowdsec_report_interval = $3,
 			firewall_drift_check_interval = $4,
+			vpn_traffic_metrics_interval = $5,
+			overlay_health_check_interval = $6,
 			updated_at = NOW()
-		WHERE agent_id = $5
+		WHERE agent_id = $7
 	`
 
 	result, err := g.dbManager.GetDB().Exec(query,
 		intervals.MetricsCollectionInterval,
-		intervals.WireguardMonitorInterval,
+		intervals.VPNMonitorInterval,
 		intervals.CrowdSecReportInterval,
 		intervals.FirewallDriftCheckInterval,
+		intervals.VPNTrafficMetricsInterval,
+		intervals.OverlayHealthCheckInterval,
 		agentID,
 	)
 
@@ -116,9 +128,10 @@ func (g *Gateway) handleUpdateAgentIntervals(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	logger.Info("Updated intervals for agent %s: Metrics=%s, WireGuard=%s, CrowdSec=%s, Firewall=%s",
-		agentID, intervals.MetricsCollectionInterval, intervals.WireguardMonitorInterval,
-		intervals.CrowdSecReportInterval, intervals.FirewallDriftCheckInterval)
+	logger.Info("Updated intervals for agent %s: Metrics=%s, VPNMonitor=%s, CrowdSec=%s, Firewall=%s, VPNTraffic=%s, OverlayHealth=%s",
+		agentID, intervals.MetricsCollectionInterval, intervals.VPNMonitorInterval,
+		intervals.CrowdSecReportInterval, intervals.FirewallDriftCheckInterval,
+		intervals.VPNTrafficMetricsInterval, intervals.OverlayHealthCheckInterval)
 
 	// Send updated config to agent via WebSocket if connected
 	g.agentsMutex.RLock()

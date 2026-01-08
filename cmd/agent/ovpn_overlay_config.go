@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"net"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -146,4 +148,60 @@ func GetOvpnLogPath(exitName string) string {
 // GetOvpnAuthPath returns the auth file path for username/password authentication
 func GetOvpnAuthPath(exitName string) string {
 	return fmt.Sprintf("%s/%s-auth.txt", GetOvpnOverlayConfigDir(), exitName)
+}
+
+// OvpnOverlayTrafficStats holds traffic statistics for an OpenVPN overlay exit
+type OvpnOverlayTrafficStats struct {
+	RxBytes uint64 // Bytes received (from namespace perspective = sent TO VPN)
+	TxBytes uint64 // Bytes transmitted (from namespace perspective = received FROM VPN)
+}
+
+// GetOvpnOverlayTrafficStats reads traffic statistics from the host-side veth interface.
+// Traffic flows: Client -> Host veth (v0) -> Namespace veth (v1) -> OpenVPN tun0 -> Internet
+// We measure on the host-side veth (v0):
+//   - TX bytes on v0 = traffic going TO the VPN (upstream from client perspective)
+//   - RX bytes on v0 = traffic coming FROM the VPN (downstream to client)
+// This is the cumulative counter from /sys/class/net/{interface}/statistics/
+func GetOvpnOverlayTrafficStats(exitID int) (*OvpnOverlayTrafficStats, error) {
+	vethHost, _ := GetOvpnVethNames(exitID)
+
+	// Read RX bytes (traffic received by host veth = traffic FROM the VPN/namespace)
+	rxBytes, err := readInterfaceStatistic(vethHost, "rx_bytes")
+	if err != nil {
+		return nil, fmt.Errorf("failed to read rx_bytes for %s: %w", vethHost, err)
+	}
+
+	// Read TX bytes (traffic sent by host veth = traffic TO the VPN/namespace)
+	txBytes, err := readInterfaceStatistic(vethHost, "tx_bytes")
+	if err != nil {
+		return nil, fmt.Errorf("failed to read tx_bytes for %s: %w", vethHost, err)
+	}
+
+	return &OvpnOverlayTrafficStats{
+		// From the host veth perspective:
+		// - RX = data coming back from VPN to clients (download from client perspective)
+		// - TX = data going into VPN from clients (upload from client perspective)
+		// We store as bytes_received/bytes_sent from the tunnel perspective:
+		// - BytesReceived = data received by the tunnel = TX on host veth (upload)
+		// - BytesSent = data sent by the tunnel = RX on host veth (download)
+		RxBytes: txBytes, // TX on host veth = data going INTO the VPN tunnel
+		TxBytes: rxBytes, // RX on host veth = data coming OUT of the VPN tunnel
+	}, nil
+}
+
+// readInterfaceStatistic reads a single statistic from /sys/class/net/{interface}/statistics/
+func readInterfaceStatistic(ifName string, statName string) (uint64, error) {
+	path := fmt.Sprintf("/sys/class/net/%s/statistics/%s", ifName, statName)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, err
+	}
+
+	value, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
+	if err != nil {
+		return 0, err
+	}
+
+	return value, nil
 }

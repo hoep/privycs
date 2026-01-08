@@ -71,7 +71,7 @@ func (c *WSMetricsCollector) Start() {
 	time.Sleep(500 * time.Millisecond) // Offset VPN ticker by 500ms
 
 	// Read interval AFTER sleep to get updated value from system_config if received during startup
-	vpnInterval := c.wsAgent.GetWireguardMonitorInterval()
+	vpnInterval := c.wsAgent.GetVPNMonitorInterval()
 	c.vpnTicker = time.NewTicker(vpnInterval)
 	logger.Info("VPN metrics collection interval: %v (offset: 500ms)", vpnInterval)
 

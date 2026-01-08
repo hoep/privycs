@@ -491,9 +491,23 @@ func (g *Gateway) HandleListOpenVPNOverlayExits(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Look up provider name and associated interface name
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	provider, providerErr := providerRepo.GetByID(ctx, providerID)
+	var providerName, interfaceName string
+	if providerErr == nil && provider != nil {
+		providerName = provider.Name
+		// Try to find the associated interface (interface name is typically provider name without " Provider" suffix)
+		interfaceName = g.lookupProviderInterfaceName(ctx, provider.Name)
+	}
+
 	response := make([]map[string]interface{}, 0, len(exits))
 	for _, e := range exits {
-		response = append(response, g.formatExitResponse(e))
+		exitResp := g.formatExitResponse(e)
+		// Add provider_name and interface_name to each exit
+		exitResp["provider_name"] = providerName
+		exitResp["interface_name"] = interfaceName
+		response = append(response, exitResp)
 	}
 
 	g.respondJSON(w, map[string]interface{}{
@@ -526,8 +540,17 @@ func (g *Gateway) HandleGetOpenVPNOverlayExit(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// Look up provider name and associated interface name
+	exitResp := g.formatExitResponse(exit)
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+	provider, providerErr := providerRepo.GetByID(ctx, exit.ProviderID)
+	if providerErr == nil && provider != nil {
+		exitResp["provider_name"] = provider.Name
+		exitResp["interface_name"] = g.lookupProviderInterfaceName(ctx, provider.Name)
+	}
+
 	g.respondJSON(w, map[string]interface{}{
-		"exit": g.formatExitResponse(exit),
+		"exit": exitResp,
 	})
 }
 
@@ -820,7 +843,7 @@ func (g *Gateway) sendOpenVPNOverlayExitUpdate(agentID string, exit *entities.Op
 	}
 }
 
-// HandleDeleteOpenVPNOverlayExit deletes an exit
+// HandleDeleteOpenVPNOverlayExit deletes an exit (auto-deactivates if active)
 func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	exitID, err := strconv.Atoi(vars["id"])
@@ -829,24 +852,298 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
-	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
-	manager := services.NewOpenVPNOverlayManager(providerRepo, exitRepo)
+	db := g.dbManager.GetDB()
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(db)
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(db)
 
-	if err := manager.DeleteExit(ctx, exitID); err != nil {
-		log.Printf("ERROR: Failed to delete OpenVPN overlay exit: %v", err)
+	// First check if exit exists and get its status
+	exit, err := exitRepo.GetByID(ctx, exitID)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			http.Error(w, "Exit not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("ERROR: Failed to fetch exit %d: %v", exitID, err)
+		http.Error(w, "Failed to fetch exit", http.StatusInternalServerError)
+		return
+	}
+
+	// If exit is active, deactivate it first via agent
+	if exit.IsActive {
+		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+		if err != nil {
+			log.Printf("ERROR: Failed to fetch provider for exit %d: %v", exitID, err)
+			http.Error(w, "Failed to fetch provider", http.StatusInternalServerError)
+			return
+		}
+
+		agent := g.GetAgentByID(provider.AgentID)
+		if agent == nil {
+			http.Error(w, "Agent not connected - cannot deactivate active exit for deletion", http.StatusServiceUnavailable)
+			return
+		}
+
+		log.Printf("INFO: Exit %d (%s) is active - sending deactivate command before deletion", exitID, exit.ExitName)
+
+		// Send deactivation command to agent
+		commandMsg := GatewayMessage{
+			Type:      "command",
+			AgentID:   provider.AgentID,
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"command": "ovpn_overlay_deactivate",
+				"arguments": map[string]interface{}{
+					"exit_id":          exit.ID,
+					"exit_name":        exit.ExitName,
+					"remove_autostart": true,
+				},
+			},
+			RequestID: fmt.Sprintf("delete-deactivate-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+		}
+
+		response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+		if err != nil {
+			log.Printf("ERROR: Failed to deactivate exit %d before deletion: %v", exitID, err)
+			http.Error(w, fmt.Sprintf("Failed to deactivate exit: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		success, _ := response.Data["success"].(bool)
+		if !success {
+			errorMsg, _ := response.Data["error"].(string)
+			log.Printf("ERROR: Agent failed to deactivate exit %d: %s", exitID, errorMsg)
+			http.Error(w, fmt.Sprintf("Failed to deactivate exit: %s", errorMsg), http.StatusInternalServerError)
+			return
+		}
+
+		log.Printf("INFO: Successfully deactivated exit %d (%s) via agent", exitID, exit.ExitName)
+
+		// Update exit status in database
+		_ = exitRepo.SetActive(ctx, exitID, false)
+	}
+
+	// Clean up overlay_provider_interface_exits assignments before deletion
+	_, err = db.ExecContext(ctx, `
+		DELETE FROM overlay_provider_interface_exits
+		WHERE exit_id = $1 AND exit_vpn_type = 'openvpn'
+	`, strconv.Itoa(exitID))
+	if err != nil {
+		log.Printf("WARN: Failed to clean up interface exit assignments for exit %d: %v", exitID, err)
+	}
+
+	// Clean up peer_routing_rules referencing this exit
+	_, err = db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET openvpn_exit_id = NULL, exit_protocol = NULL, updated_at = NOW()
+		WHERE openvpn_exit_id = $1
+	`, exitID)
+	if err != nil {
+		log.Printf("WARN: Failed to clean up routing rules for exit %d: %v", exitID, err)
+	}
+
+	// Now delete the exit from database
+	if err := exitRepo.Delete(ctx, exitID); err != nil {
+		log.Printf("ERROR: Failed to delete OpenVPN overlay exit %d: %v", exitID, err)
 		http.Error(w, fmt.Sprintf("Failed to delete exit: %v", err), http.StatusInternalServerError)
 		return
 	}
 
-	log.Printf("INFO: Deleted OpenVPN overlay exit %d", exitID)
+	log.Printf("INFO: Deleted OpenVPN overlay exit %d (%s)", exitID, exit.ExitName)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Exit deleted successfully",
+		"success":   true,
+		"message":   "Exit deleted successfully",
+		"exit_id":   exitID,
+		"exit_name": exit.ExitName,
+	})
+}
+
+// MultiDeleteOpenVPNExitsRequest represents the request for bulk delete
+type MultiDeleteOpenVPNExitsRequest struct {
+	ExitIDs []int `json:"exit_ids"`
+}
+
+// HandleMultiDeleteOpenVPNOverlayExits deletes multiple exits at once (auto-deactivates if active)
+func (g *Gateway) HandleMultiDeleteOpenVPNOverlayExits(w http.ResponseWriter, r *http.Request) {
+	var req MultiDeleteOpenVPNExitsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if len(req.ExitIDs) == 0 {
+		http.Error(w, "No exit IDs provided", http.StatusBadRequest)
+		return
+	}
+
+	if len(req.ExitIDs) > 100 {
+		http.Error(w, "Cannot delete more than 100 exits at once", http.StatusBadRequest)
+		return
+	}
+
+	// Get user info from context for audit logging
+	userID := "system"
+	userEmail := "system"
+	if id := r.Context().Value("user_id"); id != nil {
+		userID = id.(string)
+	}
+	if email := r.Context().Value("user_email"); email != nil {
+		userEmail = email.(string)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(db)
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(db)
+
+	// Build provider name lookup for logging
+	providerNames := make(map[int]string)
+
+	var deleted []int
+	var skipped []map[string]interface{}
+	var failed []map[string]interface{}
+
+	for _, exitID := range req.ExitIDs {
+		// Get exit info
+		exit, err := exitRepo.GetByID(ctx, exitID)
+		if err != nil {
+			if strings.Contains(err.Error(), "not found") {
+				skipped = append(skipped, map[string]interface{}{
+					"exit_id": exitID,
+					"reason":  "not found",
+				})
+			} else {
+				failed = append(failed, map[string]interface{}{
+					"exit_id": exitID,
+					"reason":  err.Error(),
+				})
+			}
+			continue
+		}
+
+		// If exit is active, deactivate it first via agent
+		if exit.IsActive {
+			provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+			if err != nil {
+				failed = append(failed, map[string]interface{}{
+					"exit_id":   exitID,
+					"exit_name": exit.ExitName,
+					"reason":    "failed to fetch provider",
+				})
+				continue
+			}
+
+			agent := g.GetAgentByID(provider.AgentID)
+			if agent == nil {
+				failed = append(failed, map[string]interface{}{
+					"exit_id":   exitID,
+					"exit_name": exit.ExitName,
+					"reason":    "agent not connected - cannot deactivate",
+				})
+				continue
+			}
+
+			log.Printf("INFO: Exit %d (%s) is active - deactivating before deletion", exitID, exit.ExitName)
+
+			// Send deactivation command to agent
+			commandMsg := GatewayMessage{
+				Type:      "command",
+				AgentID:   provider.AgentID,
+				Timestamp: time.Now(),
+				Data: map[string]interface{}{
+					"command": "ovpn_overlay_deactivate",
+					"arguments": map[string]interface{}{
+						"exit_id":          exit.ID,
+						"exit_name":        exit.ExitName,
+						"remove_autostart": true,
+					},
+				},
+				RequestID: fmt.Sprintf("multi-delete-deactivate-%d-%d", exitID, time.Now().Unix()),
+			}
+
+			response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+			if err != nil {
+				failed = append(failed, map[string]interface{}{
+					"exit_id":   exitID,
+					"exit_name": exit.ExitName,
+					"reason":    fmt.Sprintf("deactivate failed: %v", err),
+				})
+				continue
+			}
+
+			success, _ := response.Data["success"].(bool)
+			if !success {
+				errorMsg, _ := response.Data["error"].(string)
+				failed = append(failed, map[string]interface{}{
+					"exit_id":   exitID,
+					"exit_name": exit.ExitName,
+					"reason":    fmt.Sprintf("deactivate failed: %s", errorMsg),
+				})
+				continue
+			}
+
+			_ = exitRepo.SetActive(ctx, exitID, false)
+			log.Printf("INFO: Deactivated exit %d (%s) before deletion", exitID, exit.ExitName)
+		}
+
+		// Clean up overlay_provider_interface_exits assignments
+		_, _ = db.ExecContext(ctx, `
+			DELETE FROM overlay_provider_interface_exits
+			WHERE exit_id = $1 AND exit_vpn_type = 'openvpn'
+		`, strconv.Itoa(exitID))
+
+		// Clean up peer_routing_rules
+		_, _ = db.ExecContext(ctx, `
+			UPDATE peer_routing_rules
+			SET openvpn_exit_id = NULL, exit_protocol = NULL, updated_at = NOW()
+			WHERE openvpn_exit_id = $1
+		`, exitID)
+
+		// Delete exit
+		if err := exitRepo.Delete(ctx, exitID); err != nil {
+			failed = append(failed, map[string]interface{}{
+				"exit_id":   exitID,
+				"exit_name": exit.ExitName,
+				"reason":    err.Error(),
+			})
+			continue
+		}
+
+		deleted = append(deleted, exitID)
+		log.Printf("INFO: Deleted OpenVPN overlay exit %d (%s)", exitID, exit.ExitName)
+
+		// Get provider name for logging (cache lookups)
+		providerName := providerNames[exit.ProviderID]
+		if providerName == "" {
+			if provider, err := providerRepo.GetByID(ctx, exit.ProviderID); err == nil {
+				providerName = provider.Name
+				providerNames[exit.ProviderID] = providerName
+			}
+		}
+
+		// Broadcast exit deleted event for real-time progress tracking
+		g.LogOpenvpnExitDeleted(userID, userEmail, exitID, exit.ExitName, providerName)
+	}
+
+	log.Printf("INFO: Multi-delete completed: %d deleted, %d skipped, %d failed",
+		len(deleted), len(skipped), len(failed))
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": len(failed) == 0,
+		"deleted": deleted,
+		"skipped": skipped,
+		"failed":  failed,
+		"summary": map[string]int{
+			"total_requested": len(req.ExitIDs),
+			"deleted":         len(deleted),
+			"skipped":         len(skipped),
+			"failed":          len(failed),
+		},
 	})
 }
 
@@ -1131,6 +1428,195 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitStatus(w http.ResponseWriter, r *ht
 	})
 }
 
+// RenameOpenVPNExitRequest represents the request for renaming an exit
+type RenameOpenVPNExitRequest struct {
+	NewExitName string `json:"new_exit_name"`
+}
+
+// HandleRenameOpenVPNOverlayExit renames an exit including namespace rename via agent
+func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	exitID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		return
+	}
+
+	var req RenameOpenVPNExitRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.NewExitName == "" {
+		http.Error(w, "new_exit_name is required", http.StatusBadRequest)
+		return
+	}
+
+	// Validate exit name for namespace-safe characters
+	if strings.ContainsAny(req.NewExitName, "<>\"'\\;&|`$(){}[] ") {
+		http.Error(w, "new_exit_name contains invalid characters (spaces and special characters not allowed)", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(db)
+	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(db)
+
+	// Get exit info
+	exit, err := exitRepo.GetByID(ctx, exitID)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			http.Error(w, "Exit not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("ERROR: Failed to fetch exit %d: %v", exitID, err)
+		http.Error(w, "Failed to fetch exit", http.StatusInternalServerError)
+		return
+	}
+
+	oldExitName := exit.ExitName
+
+	// Check if new name is same as old
+	if oldExitName == req.NewExitName {
+		http.Error(w, "New exit name is same as current name", http.StatusBadRequest)
+		return
+	}
+
+	// Check if new name already exists for this provider
+	_, err = exitRepo.GetByProviderAndName(ctx, exit.ProviderID, req.NewExitName)
+	if err == nil {
+		http.Error(w, "An exit with this name already exists for this provider", http.StatusConflict)
+		return
+	}
+
+	// Get provider for agent info
+	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+	if err != nil {
+		http.Error(w, "Provider not found", http.StatusNotFound)
+		return
+	}
+
+	// Get agent connection
+	agent := g.GetAgentByID(provider.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not connected - cannot rename exit", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Generate OpenVPN configuration for new exit name
+	configContent := g.generateOpenVPNOverlayConfig(exit, provider)
+
+	// Prepare auth content
+	var authContent string
+	authUsername := ""
+	authPassword := ""
+
+	if exit.AuthUsername != nil && *exit.AuthUsername != "" &&
+		exit.AuthPasswordEncrypted != nil && *exit.AuthPasswordEncrypted != "" {
+		authUsername = *exit.AuthUsername
+		decryptedPwd, err := g.agentKeyManager.decryptKey(*exit.AuthPasswordEncrypted)
+		if err == nil {
+			authPassword = decryptedPwd
+		}
+	} else if provider.AuthUsername != nil && *provider.AuthUsername != "" &&
+		provider.AuthPasswordEncrypted != nil && *provider.AuthPasswordEncrypted != "" {
+		authUsername = *provider.AuthUsername
+		decryptedPwd, err := g.agentKeyManager.decryptKey(*provider.AuthPasswordEncrypted)
+		if err == nil {
+			authPassword = decryptedPwd
+		}
+	}
+
+	if authUsername != "" && authPassword != "" {
+		authContent = authUsername + "\n" + authPassword + "\n"
+	}
+
+	log.Printf("INFO: Initiating rename for exit %d from '%s' to '%s' (active: %v)", exitID, oldExitName, req.NewExitName, exit.IsActive)
+
+	// ALWAYS send rename command to agent - the agent will check if namespace exists
+	// and handle the full rename (namespace, veth, routing, OpenVPN restart)
+	// This ensures proper cleanup even if DB is_active is out of sync with actual state
+	commandMsg := GatewayMessage{
+		Type:      "command",
+		AgentID:   provider.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command": "ovpn_overlay_rename",
+			"arguments": map[string]interface{}{
+				"exit_id":        exit.ID,
+				"old_exit_name":  oldExitName,
+				"new_exit_name":  req.NewExitName,
+				"provider_id":    exit.ProviderID,
+				"config_content": configContent,
+				"auth_content":   authContent,
+				"autostart":      exit.Autostart,
+				"use_dco":        provider.UseDCO,
+				"vpn_endpoint":   fmt.Sprintf("%s:%d", exit.ServerHostname, exit.Port),
+			},
+		},
+		RequestID: fmt.Sprintf("rename-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+	}
+
+	response, err := g.sendCommandWithTimeout(agent, commandMsg, 45*time.Second)
+	if err != nil {
+		log.Printf("ERROR: Failed to communicate with agent for rename: %v", err)
+		http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	success, _ := response.Data["success"].(bool)
+	if !success {
+		errorMsg, _ := response.Data["error"].(string)
+		// Check if this is just "namespace doesn't exist" - that's OK for truly inactive exits
+		if strings.Contains(errorMsg, "namespace") && strings.Contains(errorMsg, "not") {
+			log.Printf("INFO: Exit %d has no namespace to rename (inactive), proceeding with DB update only", exitID)
+		} else {
+			log.Printf("ERROR: Agent rename failed: %s", errorMsg)
+			http.Error(w, fmt.Sprintf("Rename failed: %s", errorMsg), http.StatusInternalServerError)
+			return
+		}
+	} else {
+		log.Printf("INFO: Agent successfully renamed namespace for exit %d", exitID)
+	}
+
+	// Update database with new name and namespace
+	newNamespace := fmt.Sprintf("ns-%s", req.NewExitName)
+	exit.ExitName = req.NewExitName
+	exit.NetworkNamespace = &newNamespace
+
+	if err := exitRepo.Update(ctx, exit); err != nil {
+		log.Printf("ERROR: Failed to update exit in database after successful rename: %v", err)
+		// Note: The agent has already renamed - this is a partial failure
+		http.Error(w, "Agent rename succeeded but database update failed", http.StatusInternalServerError)
+		return
+	}
+
+	// Update overlay_provider_interface_exits if exit_id is stored as string
+	_, err = db.ExecContext(ctx, `
+		UPDATE overlay_provider_interface_exits
+		SET updated_at = NOW()
+		WHERE exit_id = $1 AND exit_vpn_type = 'openvpn'
+	`, strconv.Itoa(exitID))
+	if err != nil {
+		log.Printf("WARN: Failed to update interface exit assignments: %v", err)
+	}
+
+	log.Printf("INFO: Successfully renamed OpenVPN exit %d from '%s' to '%s'", exitID, oldExitName, req.NewExitName)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":       true,
+		"message":       fmt.Sprintf("Exit renamed from '%s' to '%s'", oldExitName, req.NewExitName),
+		"exit_id":       exitID,
+		"old_exit_name": oldExitName,
+		"new_exit_name": req.NewExitName,
+		"namespace":     newNamespace,
+	})
+}
+
 // ============================================================================
 // Helper Functions
 // ============================================================================
@@ -1177,6 +1663,34 @@ func (g *Gateway) formatExitResponse(exit *entities.OpenVPNOverlayExit) map[stri
 		"created_at":           exit.CreatedAt,
 		"updated_at":           exit.UpdatedAt,
 	}
+}
+
+// lookupProviderInterfaceName finds the OpenVPN interface associated with a provider
+// The interface name is typically derived from the provider name (e.g., "ovnVPNProviders1 Provider" -> "ovnVPNProviders1")
+func (g *Gateway) lookupProviderInterfaceName(ctx context.Context, providerName string) string {
+	// Remove common suffixes to get the base name
+	baseName := strings.TrimSuffix(providerName, " Provider")
+	baseName = strings.TrimSuffix(baseName, " provider")
+	baseName = strings.TrimSpace(baseName)
+
+	if baseName == "" {
+		return ""
+	}
+
+	// Query for an interface with a matching name
+	var interfaceName sql.NullString
+	err := g.dbManager.GetDB().QueryRowContext(
+		ctx,
+		"SELECT interface_name FROM openvpn_interfaces WHERE interface_name = $1 LIMIT 1",
+		baseName,
+	).Scan(&interfaceName)
+
+	if err == nil && interfaceName.Valid {
+		return interfaceName.String
+	}
+
+	// If exact match not found, return the base name as fallback
+	return baseName
 }
 
 // generateOpenVPNOverlayConfig creates a complete OpenVPN client configuration

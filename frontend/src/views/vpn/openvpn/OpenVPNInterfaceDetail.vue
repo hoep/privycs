@@ -794,7 +794,8 @@ useOpenVPNWebSocket({
 const loadingInterface = ref(true)
 const loading = ref(false)
 const interface_data = ref(null)
-const activeTab = ref('overview')
+// Initialize activeTab from query parameter if provided, otherwise default to 'overview'
+const activeTab = ref(route.query.tab || 'overview')
 const showCreateClientModal = ref(false)
 const creatingClient = ref(false)
 const clientFormData = ref({

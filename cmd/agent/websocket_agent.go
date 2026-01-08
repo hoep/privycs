@@ -20,9 +20,11 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		runtimeConfig: &AgentRuntimeConfig{
 			// Defaults until Gateway sends actual config
 			MetricsCollectionInterval:  2 * time.Second,
-			WireguardMonitorInterval:   2 * time.Second,
+			VPNMonitorInterval:         2 * time.Second,
 			CrowdSecReportInterval:     5 * time.Minute,
 			FirewallDriftCheckInterval: 30 * time.Second,
+			VPNTrafficMetricsInterval:  30 * time.Second,
+			OverlayHealthCheckInterval: 5 * time.Minute,
 		},
 	}
 
@@ -97,14 +99,14 @@ func (w *WebSocketAgent) GetMetricsCollectionInterval() time.Duration {
 	return w.runtimeConfig.MetricsCollectionInterval
 }
 
-// GetWireguardMonitorInterval returns the configured WireGuard monitor interval
-func (w *WebSocketAgent) GetWireguardMonitorInterval() time.Duration {
+// GetVPNMonitorInterval returns the configured VPN monitor interval (WireGuard + OpenVPN)
+func (w *WebSocketAgent) GetVPNMonitorInterval() time.Duration {
 	w.runtimeConfigMutex.RLock()
 	defer w.runtimeConfigMutex.RUnlock()
 	if w.runtimeConfig == nil {
 		return 2 * time.Second // Fallback
 	}
-	return w.runtimeConfig.WireguardMonitorInterval
+	return w.runtimeConfig.VPNMonitorInterval
 }
 
 // GetCrowdSecReportInterval returns the configured CrowdSec reporting interval
@@ -128,15 +130,19 @@ func (w *WebSocketAgent) GetFirewallDriftCheckInterval() time.Duration {
 }
 
 // UpdateRuntimeConfig updates the agent's runtime configuration from Gateway
-func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval time.Duration) {
+func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval, crowdsecInterval, firewallInterval, vpnTrafficInterval, overlayHealthInterval time.Duration) {
 	w.runtimeConfigMutex.Lock()
 	oldCrowdSecInterval := time.Duration(0)
-	oldWireguardInterval := time.Duration(0)
+	oldVPNMonitorInterval := time.Duration(0)
 	oldMetricsInterval := time.Duration(0)
+	oldVPNTrafficInterval := time.Duration(0)
+	oldOverlayHealthInterval := time.Duration(0)
 	if w.runtimeConfig != nil {
 		oldCrowdSecInterval = w.runtimeConfig.CrowdSecReportInterval
-		oldWireguardInterval = w.runtimeConfig.WireguardMonitorInterval
+		oldVPNMonitorInterval = w.runtimeConfig.VPNMonitorInterval
 		oldMetricsInterval = w.runtimeConfig.MetricsCollectionInterval
+		oldVPNTrafficInterval = w.runtimeConfig.VPNTrafficMetricsInterval
+		oldOverlayHealthInterval = w.runtimeConfig.OverlayHealthCheckInterval
 	}
 
 	if w.runtimeConfig == nil {
@@ -144,13 +150,15 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval,
 	}
 
 	w.runtimeConfig.MetricsCollectionInterval = metricsInterval
-	w.runtimeConfig.WireguardMonitorInterval = wireguardInterval
+	w.runtimeConfig.VPNMonitorInterval = vpnMonitorInterval
 	w.runtimeConfig.CrowdSecReportInterval = crowdsecInterval
 	w.runtimeConfig.FirewallDriftCheckInterval = firewallInterval
+	w.runtimeConfig.VPNTrafficMetricsInterval = vpnTrafficInterval
+	w.runtimeConfig.OverlayHealthCheckInterval = overlayHealthInterval
 	w.runtimeConfigMutex.Unlock()
 
-	logger.Info("Runtime config updated: Metrics=%v, WireGuard=%v, CrowdSec=%v, Firewall=%v",
-		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+	logger.Info("Runtime config updated: Metrics=%v, VPNMonitor=%v, CrowdSec=%v, Firewall=%v, VPNTraffic=%v, OverlayHealth=%v",
+		metricsInterval, vpnMonitorInterval, crowdsecInterval, firewallInterval, vpnTrafficInterval, overlayHealthInterval)
 
 	// Notify metrics collector if System metrics interval changed
 	if w.metricsCollector != nil && metricsInterval != oldMetricsInterval {
@@ -169,15 +177,45 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval,
 		logger.Debug("CrowdSec interval unchanged (%v), no notification needed", crowdsecInterval)
 	}
 
-	// Notify metrics collector if WireGuard interval changed
-	logger.Debug("Checking metrics collector notification: collector=%v, oldInterval=%v, newInterval=%v", w.metricsCollector != nil, oldWireguardInterval, wireguardInterval)
-	if w.metricsCollector != nil && wireguardInterval != oldWireguardInterval {
-		logger.Info("Notifying metrics collector of WireGuard interval change: %v -> %v", oldWireguardInterval, wireguardInterval)
-		w.metricsCollector.UpdateVPNInterval(wireguardInterval)
+	// Notify metrics collector if VPN Monitor interval changed
+	logger.Debug("Checking metrics collector notification: collector=%v, oldInterval=%v, newInterval=%v", w.metricsCollector != nil, oldVPNMonitorInterval, vpnMonitorInterval)
+	if w.metricsCollector != nil && vpnMonitorInterval != oldVPNMonitorInterval {
+		logger.Info("Notifying metrics collector of VPN Monitor interval change: %v -> %v", oldVPNMonitorInterval, vpnMonitorInterval)
+		w.metricsCollector.UpdateVPNInterval(vpnMonitorInterval)
 	} else if w.metricsCollector == nil {
 		logger.Debug("Metrics collector is nil, cannot notify")
-	} else if wireguardInterval == oldWireguardInterval {
-		logger.Debug("WireGuard interval unchanged (%v), no notification needed", wireguardInterval)
+	} else if vpnMonitorInterval == oldVPNMonitorInterval {
+		logger.Debug("VPN Monitor interval unchanged (%v), no notification needed", vpnMonitorInterval)
+	}
+
+	// Notify OpenVPN config monitor if VPN Monitor interval changed
+	if w.openvpnConfigMonitor != nil && vpnMonitorInterval != oldVPNMonitorInterval {
+		logger.Info("Notifying OpenVPN config monitor of interval change: %v -> %v", oldVPNMonitorInterval, vpnMonitorInterval)
+		w.openvpnConfigMonitor.UpdateInterval(vpnMonitorInterval)
+	}
+
+	// Notify Shield metrics collector if VPN Traffic interval changed
+	if w.shieldMetricsCollector != nil && vpnTrafficInterval != oldVPNTrafficInterval {
+		logger.Info("Notifying Shield metrics collector of interval change: %v -> %v", oldVPNTrafficInterval, vpnTrafficInterval)
+		w.shieldMetricsCollector.UpdateInterval(vpnTrafficInterval)
+	}
+
+	// Notify OpenVPN metrics collector if VPN Traffic interval changed
+	if w.openvpnMetricsCollector != nil && vpnTrafficInterval != oldVPNTrafficInterval {
+		logger.Info("Notifying OpenVPN metrics collector of interval change: %v -> %v", oldVPNTrafficInterval, vpnTrafficInterval)
+		w.openvpnMetricsCollector.UpdateInterval(vpnTrafficInterval)
+	}
+
+	// Notify WireGuard overlay health recovery if interval changed
+	if w.overlayHealthRecovery != nil && overlayHealthInterval != oldOverlayHealthInterval {
+		logger.Info("Notifying WireGuard overlay health recovery of interval change: %v -> %v", oldOverlayHealthInterval, overlayHealthInterval)
+		w.overlayHealthRecovery.UpdateInterval(overlayHealthInterval)
+	}
+
+	// Notify OpenVPN overlay health recovery if interval changed
+	if w.ovpnOverlayHealthRecovery != nil && overlayHealthInterval != oldOverlayHealthInterval {
+		logger.Info("Notifying OpenVPN overlay health recovery of interval change: %v -> %v", oldOverlayHealthInterval, overlayHealthInterval)
+		w.ovpnOverlayHealthRecovery.UpdateInterval(overlayHealthInterval)
 	}
 }
 
@@ -216,6 +254,12 @@ func (w *WebSocketAgent) Start() error {
 	// Similar to how WireGuard uses 'wg show' for peer metrics
 	w.openvpnMetricsCollector = NewOpenVPNMetricsCollector(w)
 	w.openvpnMetricsCollector.Start()
+
+	// Start OpenVPN config monitor for config file change detection
+	// Analogous to WireGuard config monitor - detects manual config file changes and syncs to Gateway
+	w.openvpnConfigMonitor = NewOpenVPNConfigMonitor(w)
+	w.openvpnConfigMonitor.Start()
+	logger.Info("OpenVPN config monitor started (interval: configurable via Gateway)")
 
 	// Robust initial connection with retry mechanism for post-reboot scenarios
 	// Network stack and DNS may not be fully ready immediately after system boot
@@ -295,6 +339,11 @@ func (w *WebSocketAgent) Stop() error {
 	// Stop OpenVPN metrics collector
 	if w.openvpnMetricsCollector != nil {
 		w.openvpnMetricsCollector.Stop()
+	}
+
+	// Stop OpenVPN config monitor
+	if w.openvpnConfigMonitor != nil {
+		w.openvpnConfigMonitor.Stop()
 	}
 
 	// Stop whitelist file watcher

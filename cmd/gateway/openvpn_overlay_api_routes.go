@@ -63,6 +63,10 @@ func registerOpenVPNOverlayExitRoutes(
 	router.HandleFunc("/api/v1/openvpn-overlay/exits/history",
 		authChain(gateway.HandleGetOpenVPNOverlayExitHistory)).Methods(http.MethodGet, http.MethodOptions)
 
+	// Multi-delete exits (bulk operation)
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/multi-delete",
+		authChain(gateway.HandleMultiDeleteOpenVPNOverlayExits)).Methods(http.MethodPost, http.MethodOptions)
+
 	// List exits for a provider
 	router.HandleFunc("/api/v1/openvpn-overlay/providers/{provider_id}/exits",
 		authChain(gateway.HandleListOpenVPNOverlayExits)).Methods(http.MethodGet, http.MethodOptions)
@@ -94,6 +98,10 @@ func registerOpenVPNOverlayExitRoutes(
 	// Get real-time exit status from agent
 	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}/status",
 		authChain(gateway.HandleGetOpenVPNOverlayExitStatus)).Methods(http.MethodGet, http.MethodOptions)
+
+	// Rename exit (includes namespace rename via agent)
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}/rename",
+		authChain(gateway.HandleRenameOpenVPNOverlayExit)).Methods(http.MethodPut, http.MethodOptions)
 }
 
 // registerOpenVPNOverlayExitTemplateRoutes registers exit template management endpoints

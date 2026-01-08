@@ -148,6 +148,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent sends periodic status sync with currently connected clients
 		logger.Debug("Received openvpn_status_sync from agent %s", agent.ID)
 		g.handleOpenVPNStatusSync(agent, msg)
+	case "openvpn_config_sync":
+		// Agent sends OpenVPN interface configuration sync (analogous to WireGuard sync)
+		logger.Debug("Received openvpn_config_sync from agent %s", agent.ID)
+		g.handleOpenVPNConfigSync(agent, msg)
 	case "agent_request":
 		// Agent sends various requests (overlay sync, etc.)
 		logger.Info("Received agent_request from agent %s: %v", agent.ID, msg.Data["request_type"])

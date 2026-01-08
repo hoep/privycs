@@ -567,8 +567,8 @@
                         v-if="iface.interface_role === 'overlay_clients'"
                         type="button"
                         @click="viewInterfaceDetails(iface)"
-                        class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors"
-                        title="View Details"
+                        class="p-1 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors"
+                        title="Manage Exit Pool"
                       >
                         <EyeIcon class="h-5 w-5" />
                       </button>

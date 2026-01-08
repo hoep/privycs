@@ -24,12 +24,14 @@ import (
 
 // UnifiedRoutingRequest represents a request for exit selection
 type UnifiedRoutingRequest struct {
-	ClientPeerID    int                  `json:"client_peer_id"`
-	Policy          UnifiedRoutingPolicy `json:"policy"`
-	ProtocolPref    ProtocolPreference   `json:"protocol_preference,omitempty"`
-	Region          string               `json:"region,omitempty"`
-	CountryCode     string               `json:"country_code,omitempty"`
-	IntervalSeconds int                  `json:"interval_seconds,omitempty"`
+	ClientPeerID      int                  `json:"client_peer_id"`
+	Policy            UnifiedRoutingPolicy `json:"policy"`
+	ProtocolPref      ProtocolPreference   `json:"protocol_preference,omitempty"`
+	Region            string               `json:"region,omitempty"`
+	CountryCode       string               `json:"country_code,omitempty"`
+	IntervalSeconds   int                  `json:"interval_seconds,omitempty"`
+	ClientInterfaceID int                  `json:"client_interface_id,omitempty"` // Interface ID for exit pool lookup
+	ClientVPNType     string               `json:"client_vpn_type,omitempty"`     // wireguard or openvpn
 }
 
 // RegisterUnifiedRoutingRoutes registers all unified routing API routes
@@ -118,8 +120,31 @@ func (g *Gateway) HandleUnifiedRoutingSelect(w http.ResponseWriter, r *http.Requ
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	// Select exit
-	exit, err := engine.SelectExit(ctx, req.ClientPeerID, agentID, req.Policy, req.ProtocolPref)
+	// Try to get client interface info if not provided
+	clientInterfaceID := req.ClientInterfaceID
+	clientVPNType := req.ClientVPNType
+
+	if clientInterfaceID == 0 {
+		// Try to get the interface ID from the peer
+		db := g.dbManager.GetDB()
+		var interfaceID int
+
+		err := db.QueryRowContext(ctx, `SELECT interface_id FROM wireguard_peers WHERE id = $1`, req.ClientPeerID).Scan(&interfaceID)
+		if err == nil {
+			clientInterfaceID = interfaceID
+			clientVPNType = "wireguard"
+		} else {
+			// Try OpenVPN
+			err = db.QueryRowContext(ctx, `SELECT interface_id FROM openvpn_clients WHERE id = $1`, req.ClientPeerID).Scan(&interfaceID)
+			if err == nil {
+				clientInterfaceID = interfaceID
+				clientVPNType = "openvpn"
+			}
+		}
+	}
+
+	// Select exit with pool support
+	exit, err := engine.SelectExitWithPool(ctx, req.ClientPeerID, agentID, req.Policy, req.ProtocolPref, clientInterfaceID, clientVPNType)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, err.Error(), nil)
 		return

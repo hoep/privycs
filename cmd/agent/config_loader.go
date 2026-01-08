@@ -45,7 +45,7 @@ type AgentConfig struct {
 	APIPort                   int    `json:"api_port"`
 	MetricsPort               int    `json:"metrics_port"`
 	MonitoringEnabled         bool   `json:"monitoring_enabled"`
-	WireguardMonitorInterval  string `json:"wireguard_monitor_interval"`
+	VPNMonitorInterval        string `json:"vpn_monitor_interval"` // Renamed from wireguard_monitor_interval - covers WG+OVPN
 	MetricsCollectionInterval string `json:"metrics_collection_interval"`
 	LatencyMonitorInterval    string `json:"latency_monitor_interval"`
 	GatewayURL                string `json:"gateway_url"`

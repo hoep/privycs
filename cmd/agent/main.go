@@ -179,8 +179,9 @@ func (a *Agent) startSecurityReporters(ctx context.Context) {
 
 	// Start Shield Metrics Collector (overlay client connections visualization)
 	a.security.shieldMetricsCollector = NewShieldMetricsCollector(a.serverID, a.wsAgent)
+	a.wsAgent.SetShieldMetricsCollector(a.security.shieldMetricsCollector)
 	go a.security.shieldMetricsCollector.Start(ctx)
-	logger.Info("Shield metrics collector started (interval: 30s)")
+	logger.Info("Shield metrics collector started (interval: 30s, configurable via Gateway)")
 }
 
 // startMonitoringServices starts metrics collection and monitoring services

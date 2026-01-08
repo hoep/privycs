@@ -457,6 +457,17 @@
                       <PencilIcon class="h-5 w-5" />
                     </button>
 
+                    <!-- Exit Pool Button (only for overlay_clients) -->
+                    <button
+                      v-if="iface.interface_role === 'overlay_clients'"
+                      type="button"
+                      @click="navigateToExitPool(iface)"
+                      class="p-1 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors"
+                      title="Manage Exit Pool"
+                    >
+                      <EyeIcon class="h-5 w-5" />
+                    </button>
+
                     <!-- Delete Button -->
                     <button
                       type="button"
@@ -578,10 +589,23 @@
             <div class="-ml-px flex w-0 flex-1">
               <button
                 @click="openEditModal(iface)"
-                class="relative inline-flex w-0 flex-1 items-center justify-center gap-x-2 rounded-br-lg border border-transparent py-4 text-sm font-medium hover:bg-surface-tertiary transition-colors text-primary-600 dark:text-primary-400"
+                :class="[
+                  'relative inline-flex w-0 flex-1 items-center justify-center gap-x-2 border border-transparent py-4 text-sm font-medium hover:bg-surface-tertiary transition-colors text-primary-600 dark:text-primary-400',
+                  iface.interface_role !== 'overlay_clients' ? 'rounded-br-lg' : ''
+                ]"
               >
                 <PencilIcon class="h-5 w-5" />
                 Edit
+              </button>
+            </div>
+            <!-- Exit Pool Button (only for overlay_clients) -->
+            <div v-if="iface.interface_role === 'overlay_clients'" class="-ml-px flex w-0 flex-1">
+              <button
+                @click="navigateToExitPool(iface)"
+                class="relative inline-flex w-0 flex-1 items-center justify-center gap-x-2 rounded-br-lg border border-transparent py-4 text-sm font-medium hover:bg-surface-tertiary transition-colors text-warning-600 dark:text-warning-400"
+              >
+                <EyeIcon class="h-5 w-5" />
+                Exits
               </button>
             </div>
           </div>
@@ -1244,7 +1268,8 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon } from '@heroicons/vue/24/outline'
+import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'
 import { formatStatus } from '@/types/openvpn'
@@ -1257,6 +1282,15 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()
+const router = useRouter()
+
+// Navigate to exit pool tab for overlay_clients interfaces
+const navigateToExitPool = (iface) => {
+  router.push({
+    path: `/vpn/openvpn/interfaces/${iface.id}`,
+    query: { tab: 'exitpool' }
+  })
+}
 
 // WebSocket real-time updates for OpenVPN interfaces
 const { connected: wsConnected, totalConnectedClients: wsConnectedClients } = useOpenVPNWebSocket({

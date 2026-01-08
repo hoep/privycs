@@ -221,6 +221,19 @@ export const getExitHistory = async (params = {}) => {
   })
 }
 
+/**
+ * Delete multiple exits at once (bulk delete)
+ * Active exits are automatically deactivated before deletion
+ * @param {number[]} exitIds - Array of exit IDs to delete
+ * @returns {Promise} Deletion results with success/failure counts
+ */
+export const multiDeleteExits = async (exitIds) => {
+  return await apiRequest('/api/v1/openvpn-overlay/exits/multi-delete', {
+    method: 'POST',
+    data: { exit_ids: exitIds }
+  })
+}
+
 // ============================================================================
 // Unified Routing API
 // ============================================================================
@@ -347,6 +360,7 @@ export default {
   deactivateExit,
   getExitStatus,
   getExitHistory,
+  multiDeleteExits,
 
   // Unified Routing (require agentId)
   getUnifiedExits,

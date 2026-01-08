@@ -240,9 +240,11 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 
 	// Extract intervals from config
 	metricsIntervalStr, _ := msg.Data["metrics_collection_interval"].(string)
-	wireguardIntervalStr, _ := msg.Data["wireguard_monitor_interval"].(string)
+	vpnMonitorIntervalStr, _ := msg.Data["vpn_monitor_interval"].(string)
 	crowdsecIntervalStr, _ := msg.Data["crowdsec_report_interval"].(string)
 	firewallIntervalStr, _ := msg.Data["firewall_drift_check_interval"].(string)
+	vpnTrafficIntervalStr, _ := msg.Data["vpn_traffic_metrics_interval"].(string)
+	overlayHealthIntervalStr, _ := msg.Data["overlay_health_check_interval"].(string)
 
 	// Extract overlay configuration
 	overlayVethBaseSubnet, _ := msg.Data["overlay_veth_base_subnet"].(string)
@@ -268,12 +270,12 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		}
 	}
 
-	wireguardInterval := 2 * time.Second
-	if wireguardIntervalStr != "" {
-		if parsed, err := time.ParseDuration(wireguardIntervalStr); err == nil {
-			wireguardInterval = parsed
+	vpnMonitorInterval := 2 * time.Second
+	if vpnMonitorIntervalStr != "" {
+		if parsed, err := time.ParseDuration(vpnMonitorIntervalStr); err == nil {
+			vpnMonitorInterval = parsed
 		} else {
-			logger.Warning("Invalid wireguard_monitor_interval from Gateway: %s, using default %v", wireguardIntervalStr, wireguardInterval)
+			logger.Warning("Invalid vpn_monitor_interval from Gateway: %s, using default %v", vpnMonitorIntervalStr, vpnMonitorInterval)
 		}
 	}
 
@@ -295,8 +297,26 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		}
 	}
 
-	// Update runtime config
-	w.UpdateRuntimeConfig(metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+	vpnTrafficInterval := 30 * time.Second
+	if vpnTrafficIntervalStr != "" {
+		if parsed, err := time.ParseDuration(vpnTrafficIntervalStr); err == nil {
+			vpnTrafficInterval = parsed
+		} else {
+			logger.Warning("Invalid vpn_traffic_metrics_interval from Gateway: %s, using default %v", vpnTrafficIntervalStr, vpnTrafficInterval)
+		}
+	}
+
+	overlayHealthInterval := 5 * time.Minute
+	if overlayHealthIntervalStr != "" {
+		if parsed, err := time.ParseDuration(overlayHealthIntervalStr); err == nil {
+			overlayHealthInterval = parsed
+		} else {
+			logger.Warning("Invalid overlay_health_check_interval from Gateway: %s, using default %v", overlayHealthIntervalStr, overlayHealthInterval)
+		}
+	}
+
+	// Update runtime config with all intervals
+	w.UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval, crowdsecInterval, firewallInterval, vpnTrafficInterval, overlayHealthInterval)
 
 	// Update overlay configuration
 	if overlayVethBaseSubnet != "" {
@@ -311,8 +331,8 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		logger.Info("DNS networks configuration applied: %v", dnsNetworks)
 	}
 
-	logger.Info("System configuration applied - Metrics: %v, WireGuard: %v, CrowdSec: %v, Firewall: %v",
-		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+	logger.Info("System configuration applied - Metrics: %v, VPNMonitor: %v, CrowdSec: %v, Firewall: %v, VPNTraffic: %v, OverlayHealth: %v",
+		metricsInterval, vpnMonitorInterval, crowdsecInterval, firewallInterval, vpnTrafficInterval, overlayHealthInterval)
 }
 
 // handleOverlayConfigUpdate handles overlay network configuration update from gateway

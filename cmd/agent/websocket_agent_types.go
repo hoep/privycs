@@ -45,6 +45,8 @@ type WebSocketAgent struct {
 	ctxCancel                 context.CancelFunc         // Context cancel function
 	openvpnLogMonitor         *OpenVPNLogMonitor         // OpenVPN log monitor for client connection events
 	openvpnMetricsCollector   *OpenVPNMetricsCollector   // OpenVPN metrics collector via management interface
+	openvpnConfigMonitor      *OpenVPNConfigMonitor      // OpenVPN config file change monitor
+	shieldMetricsCollector    *ShieldMetricsCollector    // Shield overlay client metrics collector
 	// CoreDNS management
 	coreDNSManager    *CoreDNSManager // CoreDNS service lifecycle manager
 	dnsMetricsRunning bool            // Flag for DNS metrics collection
@@ -57,9 +59,11 @@ type WebSocketAgent struct {
 // This allows centralized config management without agents reading config files
 type AgentRuntimeConfig struct {
 	MetricsCollectionInterval  time.Duration
-	WireguardMonitorInterval   time.Duration
+	VPNMonitorInterval         time.Duration // Renamed from WireguardMonitorInterval - now covers WG+OVPN
 	CrowdSecReportInterval     time.Duration
 	FirewallDriftCheckInterval time.Duration
+	VPNTrafficMetricsInterval  time.Duration // NEW: Shield + OpenVPN traffic collection
+	OverlayHealthCheckInterval time.Duration // NEW: WG + OVPN overlay health check
 	// Overlay namespace configuration
 	OverlayVethBaseSubnet   string   // Base subnet for veth pairs (e.g., "10.200.0.0/16")
 	OverlayVethPrefixLength int      // Prefix length for individual veth subnets (e.g., 28 for /28)
@@ -111,6 +115,11 @@ func (w *WebSocketAgent) SetSecurityMetricsCollector(collector *SecurityMetricsC
 // SetMetricsCollector sets the system + VPN metrics collector for this agent
 func (w *WebSocketAgent) SetMetricsCollector(collector *WSMetricsCollector) {
 	w.metricsCollector = collector
+}
+
+// SetShieldMetricsCollector sets the shield metrics collector for this agent
+func (w *WebSocketAgent) SetShieldMetricsCollector(collector *ShieldMetricsCollector) {
+	w.shieldMetricsCollector = collector
 }
 
 // UpdateSecurityMetricsInterval updates the security metrics collection interval

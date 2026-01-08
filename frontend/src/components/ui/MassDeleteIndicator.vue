@@ -89,11 +89,15 @@ onMounted(() => {
     massDeleteStore.handlePeerDeleted()
   })
 
-  // Also listen to system_activity_update for peer_deleted events
+  // Also listen to system_activity_update for deletion events
+  // This handles both peer_deleted and openvpn_exit_deleted events
   unsubscribeSystemActivity = on('system_activity_update', (data) => {
     if (data?.event_type === 'peer_deleted') {
       console.log('[MassDeleteIndicator] Received peer_deleted via system_activity_update')
       massDeleteStore.handlePeerDeleted()
+    } else if (data?.event_type === 'openvpn_exit_deleted') {
+      console.log('[MassDeleteIndicator] Received openvpn_exit_deleted via system_activity_update')
+      massDeleteStore.handlePeerDeleted() // Reuse same handler - increments progress
     }
   })
 })

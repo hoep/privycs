@@ -228,22 +228,22 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 		enabled = *req.Enabled
 	}
 
-	// Verify interface exists
+	// Verify interface exists (both overlay_providers and overlay_clients can have exits assigned)
 	var interfaceExists bool
 	if req.InterfaceVPNType == "wireguard" {
 		err := g.dbManager.GetDB().QueryRow(`
-			SELECT EXISTS(SELECT 1 FROM wireguard_interfaces WHERE id = $1 AND interface_role = 'overlay_providers')
+			SELECT EXISTS(SELECT 1 FROM wireguard_interfaces WHERE id = $1 AND interface_role IN ('overlay_providers', 'overlay_clients'))
 		`, req.InterfaceID).Scan(&interfaceExists)
 		if err != nil || !interfaceExists {
-			http.Error(w, "WireGuard overlay_providers interface not found", http.StatusNotFound)
+			http.Error(w, "WireGuard overlay interface not found", http.StatusNotFound)
 			return
 		}
 	} else {
 		err := g.dbManager.GetDB().QueryRow(`
-			SELECT EXISTS(SELECT 1 FROM openvpn_interfaces WHERE id = $1 AND interface_role = 'overlay_providers')
+			SELECT EXISTS(SELECT 1 FROM openvpn_interfaces WHERE id = $1 AND interface_role IN ('overlay_providers', 'overlay_clients'))
 		`, req.InterfaceID).Scan(&interfaceExists)
 		if err != nil || !interfaceExists {
-			http.Error(w, "OpenVPN overlay_providers interface not found", http.StatusNotFound)
+			http.Error(w, "OpenVPN overlay interface not found", http.StatusNotFound)
 			return
 		}
 	}

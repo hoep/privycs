@@ -449,8 +449,10 @@ func (w *WebSocketAgent) stopOpenVPNInNamespace(namespace, exitName, pidPath str
 // NAMESPACE DELETION
 // ============================================================================
 
-// ovpnOverlayNamespaceDeleteCommand deletes namespace and cleans up resources
+// ovpnOverlayNamespaceDeleteCommand deletes namespace and cleans up ALL resources
+// This is a full delete (for mass delete) - removes everything including iptables rules
 func (w *WebSocketAgent) ovpnOverlayNamespaceDeleteCommand(args map[string]interface{}) *CommandResult {
+	startTime := time.Now()
 	exitName, _ := args["exit_name"].(string)
 	exitID, _ := args["exit_id"].(float64)
 
@@ -467,29 +469,118 @@ func (w *WebSocketAgent) ovpnOverlayNamespaceDeleteCommand(args map[string]inter
 	pidPath := GetOvpnPidPath(exitName)
 	logPath := GetOvpnLogPath(exitName)
 	exitIDInt := int(exitID)
+	var warnings []string
 
-	// Stop OpenVPN if running
-	_ = w.stopOpenVPNInNamespace(namespace, exitName, pidPath)
+	logger.Info("Starting full cleanup of OpenVPN overlay exit %s (ID: %d)", exitName, exitIDInt)
 
-	// Delete config, auth, and log files
+	// Step 1: Stop OpenVPN process
+	if err := w.stopOpenVPNInNamespace(namespace, exitName, pidPath); err != nil {
+		warnings = append(warnings, fmt.Sprintf("stop openvpn: %v", err))
+	}
+
+	// Step 2: Cleanup iptables rules (NAT, FORWARD)
+	veth0, _ := GetOvpnVethNames(exitIDInt)
+	_, vethNsIP, vethHostIP, subnetCIDR := CalculateOvpnVethSubnet(exitIDInt)
+
+	// Remove NAT MASQUERADE rule
+	if vethNsIP != "" {
+		// #nosec G204 -- vethNsIP is calculated from validated exitID
+		if err := execCommand("iptables", "-t", "nat", "-D", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE").Run(); err != nil {
+			logger.Debug("iptables NAT rule removal (might not exist): %v", err)
+		} else {
+			logger.Info("Removed iptables NAT rule for %s", vethNsIP)
+		}
+	}
+
+	// Remove FORWARD rules for veth
+	// #nosec G204 -- veth0 is constructed from validated integer exitID
+	_ = execCommand("iptables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
+	_ = execCommand("iptables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
+
+	// Step 3: Remove routes
+	if subnetCIDR != "" {
+		// #nosec G204 -- subnetCIDR is calculated from validated exitID
+		_ = execCommand("ip", "route", "del", subnetCIDR).Run()
+	}
+	if vethHostIP != "" {
+		// #nosec G204 -- vethHostIP is calculated from validated exitID
+		_ = execCommand("ip", "route", "del", vethHostIP+"/32").Run()
+	}
+
+	// Step 4: Delete veth pair
+	// #nosec G204 -- veth0 is constructed from validated integer exitID
+	if err := execCommand("ip", "link", "del", veth0).Run(); err != nil {
+		logger.Debug("veth deletion (might not exist): %v", err)
+	}
+
+	// Step 5: Delete namespace
+	namespaceDeleted := false
+	if err := w.deleteOvpnNetworkNamespace(namespace); err != nil {
+		warnings = append(warnings, fmt.Sprintf("namespace delete: %v", err))
+	} else {
+		namespaceDeleted = true
+	}
+
+	// Step 6: Delete ALL config files
 	_ = execCommand("rm", "-f", configPath).Run() // #nosec G204
 	_ = execCommand("rm", "-f", authPath).Run()   // #nosec G204
 	_ = execCommand("rm", "-f", logPath).Run()    // #nosec G204
+	_ = execCommand("rm", "-f", pidPath).Run()    // #nosec G204
 
-	// Delete veth pair using exit_id - requires sudo
-	veth0, _ := GetOvpnVethNames(exitIDInt)
-	_ = execCommand("ip", "link", "del", veth0).Run() // #nosec G204
-
-	// Delete namespace
-	if err := w.deleteOvpnNetworkNamespace(namespace); err != nil {
-		return &CommandResult{Success: false, Error: fmt.Sprintf("delete namespace failed: %v", err)}
+	// Step 7: Remove from agent state
+	if w.ovpnOverlayState != nil {
+		w.ovpnOverlayState.RemoveExit(exitName)
+		if err := w.ovpnOverlayState.Save(); err != nil {
+			warnings = append(warnings, fmt.Sprintf("state save: %v", err))
+		}
 	}
 
-	logger.Info("Deleted OpenVPN overlay namespace %s and resources for exit %s", namespace, exitName)
+	// Step 8: Verify deletion
+	verified := w.verifyOvpnOverlayDeleted(namespace, configPath, veth0)
+
+	executionTime := time.Since(startTime).Milliseconds()
+	logger.Info("Full cleanup completed for OpenVPN overlay exit %s in %dms (namespace_deleted=%v, verified=%v, warnings=%d)",
+		exitName, executionTime, namespaceDeleted, verified, len(warnings))
+
 	return &CommandResult{
-		Success: true,
-		Result:  fmt.Sprintf("Deleted namespace %s and cleaned up resources for exit %s", namespace, exitName),
+		Success: namespaceDeleted || verified,
+		Result: map[string]interface{}{
+			"exit_name":         exitName,
+			"exit_id":           exitIDInt,
+			"namespace":         namespace,
+			"namespace_deleted": namespaceDeleted,
+			"verified":          verified,
+			"warnings":          warnings,
+			"execution_time_ms": executionTime,
+		},
 	}
+}
+
+// verifyOvpnOverlayDeleted checks if resources were actually deleted
+func (w *WebSocketAgent) verifyOvpnOverlayDeleted(namespace, configPath, veth0 string) bool {
+	// Check namespace doesn't exist
+	// #nosec G204 -- namespace is validated internal identifier
+	checkNs := execCommand("ip", "netns", "list")
+	output, _ := checkNs.Output()
+	if strings.Contains(string(output), namespace) {
+		logger.Warning("Verification failed: namespace %s still exists", namespace)
+		return false
+	}
+
+	// Check veth doesn't exist
+	// #nosec G204 -- veth0 is constructed from validated exitID
+	if execCommand("ip", "link", "show", veth0).Run() == nil {
+		logger.Warning("Verification failed: veth %s still exists", veth0)
+		return false
+	}
+
+	// Check config file doesn't exist
+	if _, err := os.Stat(configPath); err == nil {
+		logger.Warning("Verification failed: config %s still exists", configPath)
+		return false
+	}
+
+	return true
 }
 
 // deleteOvpnNetworkNamespace deletes an OpenVPN overlay network namespace
@@ -837,10 +928,49 @@ func (w *WebSocketAgent) ovpnOverlayConfigSyncCommand(args map[string]interface{
 
 	logger.Info("OpenVPN overlay config sync completed: %d exits synced to state", syncedCount)
 
+	// Phase 2: Activate inactive/partial exits with autostart=true
+	// This triggers autostart after config sync from Gateway
+	// "inactive" = namespace doesn't exist, "partial" = namespace exists but OpenVPN not running
+	var activatedCount, failedCount int
+	for _, entry := range w.ovpnOverlayState.GetAllExits() {
+		if entry.Autostart && (entry.Status == "inactive" || entry.Status == "partial") {
+			// Check if config file exists on disk
+			configPath := GetOvpnConfigPath(entry.ExitName)
+			if _, err := os.Stat(configPath); os.IsNotExist(err) {
+				logger.Warning("OpenVPN overlay autostart: config file not found for %s, skipping", entry.ExitName)
+				continue
+			}
+
+			logger.Info("OpenVPN overlay autostart: activating exit %s (autostart=true)", entry.ExitName)
+
+			// Start exit using startup manager
+			ctx := context.Background()
+			if err := w.ovpnOverlayStartup.startExitWithRetry(ctx, entry); err != nil {
+				logger.Error("OpenVPN overlay autostart: failed to activate %s: %v", entry.ExitName, err)
+				entry.Status = "error"
+				entry.LastError = err.Error()
+				failedCount++
+			} else {
+				logger.Info("OpenVPN overlay autostart: successfully activated %s", entry.ExitName)
+				activatedCount++
+			}
+		}
+	}
+
+	// Save state after activations
+	if activatedCount > 0 || failedCount > 0 {
+		if err := w.ovpnOverlayState.Save(); err != nil {
+			logger.Warning("Failed to save OpenVPN overlay state after activations: %v", err)
+		}
+		logger.Info("OpenVPN overlay autostart completed: %d activated, %d failed", activatedCount, failedCount)
+	}
+
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"synced_count": syncedCount,
+			"synced_count":    syncedCount,
+			"activated_count": activatedCount,
+			"failed_count":    failedCount,
 		},
 	}
 }
@@ -930,6 +1060,189 @@ func GetOvpnOverlayStatus(exitName string) map[string]interface{} {
 	status["tun_exists"] = tunCmd.Run() == nil
 
 	return status
+}
+
+// ============================================================================
+// RENAME
+// ============================================================================
+
+// ovpnOverlayRenameCommand renames an OpenVPN overlay exit including namespace rename
+// Flow: Stop OVPN -> Rename files -> Create new namespace -> Delete old -> Setup routing -> Start OVPN
+func (w *WebSocketAgent) ovpnOverlayRenameCommand(args map[string]interface{}) *CommandResult {
+	startTime := time.Now()
+
+	exitID, _ := args["exit_id"].(float64)
+	oldExitName, _ := args["old_exit_name"].(string)
+	newExitName, _ := args["new_exit_name"].(string)
+	vpnEndpoint, _ := args["vpn_endpoint"].(string)
+	configContent, _ := args["config_content"].(string)
+	authContent, _ := args["auth_content"].(string)
+	useDCO, _ := args["use_dco"].(bool)
+	autostart, _ := args["autostart"].(bool)
+	providerID, _ := args["provider_id"].(float64)
+
+	if exitID == 0 {
+		return &CommandResult{Success: false, Error: "exit_id required"}
+	}
+	if oldExitName == "" {
+		return &CommandResult{Success: false, Error: "old_exit_name required"}
+	}
+	if newExitName == "" {
+		return &CommandResult{Success: false, Error: "new_exit_name required"}
+	}
+	if oldExitName == newExitName {
+		return &CommandResult{Success: false, Error: "old_exit_name and new_exit_name must be different"}
+	}
+	if !isValidNamespaceName(newExitName) {
+		return &CommandResult{Success: false, Error: "invalid new_exit_name (use alphanumeric, hyphen, underscore only)"}
+	}
+
+	exitIDInt := int(exitID)
+	providerIDInt := int(providerID)
+	oldNamespace := GetOvpnNamespaceName(oldExitName)
+	newNamespace := GetOvpnNamespaceName(newExitName)
+
+	// Check if new namespace already exists
+	checkCmd := execCommand("ip", "netns", "list")
+	output, _ := checkCmd.Output()
+	if strings.Contains(string(output), newNamespace) {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("target namespace %s already exists", newNamespace)}
+	}
+
+	logger.Info("Starting OpenVPN overlay rename from %s to %s (ID: %d)", oldExitName, newExitName, exitIDInt)
+
+	// Check if old namespace exists
+	oldNamespaceExists := IsOvpnOverlayNamespaceRunning(oldExitName)
+	if !oldNamespaceExists {
+		// No namespace to rename - just update state and return
+		logger.Info("Old namespace %s does not exist, updating state only", oldNamespace)
+
+		if w.ovpnOverlayState != nil {
+			w.ovpnOverlayState.RemoveExit(oldExitName)
+			newEntry := &OvpnOverlayExitEntry{
+				ExitName:   newExitName,
+				ExitID:     exitIDInt,
+				ProviderID: providerIDInt,
+				Autostart:  autostart,
+				UseDCO:     useDCO,
+				Status:     "inactive",
+			}
+			w.ovpnOverlayState.SetExit(newEntry)
+			_ = w.ovpnOverlayState.Save()
+		}
+
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("namespace %s does not exist - nothing to rename", oldNamespace),
+		}
+	}
+
+	// Step 1: Stop OpenVPN in old namespace
+	oldPidPath := GetOvpnPidPath(oldExitName)
+	_ = w.stopOpenVPNInNamespace(oldNamespace, oldExitName, oldPidPath)
+
+	// Step 2: Remove old files (will be recreated with new config)
+	oldConfigPath := GetOvpnConfigPath(oldExitName)
+	oldAuthPath := GetOvpnAuthPath(oldExitName)
+	oldLogPath := GetOvpnLogPath(oldExitName)
+	_ = os.Remove(oldConfigPath)
+	_ = os.Remove(oldAuthPath)
+	_ = os.Remove(oldLogPath)
+	_ = os.Remove(oldPidPath)
+
+	// Step 3: Delete old namespace and veth (MUST succeed before creating new)
+	veth0, _ := GetOvpnVethNames(exitIDInt)
+	if err := execCommand("ip", "link", "del", veth0).Run(); err != nil {
+		logger.Warning("Failed to delete old veth %s (may not exist): %v", veth0, err)
+		// Continue - veth might not exist
+	}
+	if err := w.deleteOvpnNetworkNamespace(oldNamespace); err != nil {
+		logger.Error("Failed to delete old namespace %s: %v", oldNamespace, err)
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to delete old namespace %s: %v", oldNamespace, err)}
+	}
+	logger.Info("Successfully deleted old namespace %s", oldNamespace)
+
+	// Step 4: Create new namespace
+	if err := w.createOvpnNetworkNamespace(newNamespace); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to create new namespace: %v", err)}
+	}
+
+	// Step 5: Create veth pair
+	if err := w.createOvpnVethPairByID(newNamespace, exitIDInt); err != nil {
+		_ = w.deleteOvpnNetworkNamespace(newNamespace)
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to create veth pair: %v", err)}
+	}
+
+	// Step 6: Setup routing
+	if err := w.setupOvpnVethRoutingByID(newNamespace, exitIDInt, vpnEndpoint); err != nil {
+		logger.Warning("Routing setup warning: %v (continuing)", err)
+	}
+
+	// Step 7: Write new config files
+	newConfigPath := GetOvpnConfigPath(newExitName)
+	newAuthPath := GetOvpnAuthPath(newExitName)
+	newPidPath := GetOvpnPidPath(newExitName)
+	newLogPath := GetOvpnLogPath(newExitName)
+
+	configDir := GetOvpnOverlayConfigDir()
+	_ = execCommand("mkdir", "-p", configDir).Run()
+
+	if configContent != "" {
+		finalConfig := configContent
+		if authContent != "" {
+			finalConfig = strings.Replace(configContent, "auth-user-pass /tmp/ovpn-auth.txt", "auth-user-pass "+newAuthPath, 1)
+		}
+		if err := writeFileWithSudo(newConfigPath, []byte(finalConfig), 0600); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to write config: %v", err)}
+		}
+	}
+
+	if authContent != "" {
+		if err := writeFileWithSudo(newAuthPath, []byte(authContent), 0600); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("failed to write auth file: %v", err)}
+		}
+	}
+
+	// Step 8: Start OpenVPN in new namespace
+	if err := w.startOpenVPNInNamespace(newNamespace, newExitName, newConfigPath, newPidPath, newLogPath, useDCO); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to start OpenVPN: %v", err)}
+	}
+
+	// Step 9: Update state if available
+	if w.ovpnOverlayState != nil {
+		// Remove old entry
+		w.ovpnOverlayState.RemoveExit(oldExitName)
+
+		// Add new entry
+		newEntry := &OvpnOverlayExitEntry{
+			ExitName:   newExitName,
+			ExitID:     exitIDInt,
+			ProviderID: providerIDInt,
+			Autostart:  autostart,
+			UseDCO:     useDCO,
+			ConfigHash: CalculateConfigHash(configContent),
+			Status:     "active",
+		}
+		w.ovpnOverlayState.SetExit(newEntry)
+		if err := w.ovpnOverlayState.Save(); err != nil {
+			logger.Warning("Failed to save state after rename: %v", err)
+		}
+	}
+
+	executionTime := time.Since(startTime).Milliseconds()
+	logger.Info("Successfully renamed OpenVPN overlay exit from %s to %s in %dms", oldExitName, newExitName, executionTime)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"old_exit_name":     oldExitName,
+			"new_exit_name":     newExitName,
+			"exit_id":           exitIDInt,
+			"old_namespace":     oldNamespace,
+			"new_namespace":     newNamespace,
+			"execution_time_ms": executionTime,
+		},
+	}
 }
 
 // CleanupOvpnOverlayNamespace removes all resources for an OpenVPN overlay namespace

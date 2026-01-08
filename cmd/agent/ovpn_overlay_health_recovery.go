@@ -29,22 +29,49 @@ import (
 // OvpnOverlayHealthRecovery periodically checks unhealthy OpenVPN overlay exits
 // and attempts to restart them.
 type OvpnOverlayHealthRecovery struct {
-	state    *OvpnOverlayState
-	startup  *OvpnOverlayStartupManager
-	interval time.Duration
-	stopCh   chan struct{}
-	running  bool
-	mu       sync.Mutex
+	state      *OvpnOverlayState
+	startup    *OvpnOverlayStartupManager
+	interval   time.Duration
+	intervalMu sync.RWMutex
+	stopCh     chan struct{}
+	restartCh  chan struct{} // Signal to restart ticker with new interval
+	running    bool
+	mu         sync.Mutex
 }
 
 // NewOvpnOverlayHealthRecovery creates a new health recovery service
 func NewOvpnOverlayHealthRecovery(state *OvpnOverlayState, startup *OvpnOverlayStartupManager, interval time.Duration) *OvpnOverlayHealthRecovery {
 	return &OvpnOverlayHealthRecovery{
-		state:    state,
-		startup:  startup,
-		interval: interval,
-		stopCh:   make(chan struct{}),
+		state:     state,
+		startup:   startup,
+		interval:  interval,
+		stopCh:    make(chan struct{}),
+		restartCh: make(chan struct{}, 1), // Buffered to avoid blocking
 	}
+}
+
+// UpdateInterval updates the health check interval and restarts the ticker
+func (r *OvpnOverlayHealthRecovery) UpdateInterval(newInterval time.Duration) {
+	r.intervalMu.Lock()
+	oldInterval := r.interval
+	r.interval = newInterval
+	r.intervalMu.Unlock()
+
+	if oldInterval != newInterval {
+		logger.Info("OpenVPN overlay health recovery interval changed: %v -> %v", oldInterval, newInterval)
+		// Signal restart (non-blocking)
+		select {
+		case r.restartCh <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// getInterval returns the current interval (thread-safe)
+func (r *OvpnOverlayHealthRecovery) getInterval() time.Duration {
+	r.intervalMu.RLock()
+	defer r.intervalMu.RUnlock()
+	return r.interval
 }
 
 // Start begins the periodic health recovery loop
@@ -78,7 +105,8 @@ func (r *OvpnOverlayHealthRecovery) Stop() {
 
 // recoveryLoop runs periodically and attempts to recover unhealthy exits
 func (r *OvpnOverlayHealthRecovery) recoveryLoop() {
-	ticker := time.NewTicker(r.interval)
+	interval := r.getInterval()
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for {
@@ -87,6 +115,12 @@ func (r *OvpnOverlayHealthRecovery) recoveryLoop() {
 			return
 		case <-ticker.C:
 			r.checkAndRecoverExits()
+		case <-r.restartCh:
+			// Restart ticker with new interval
+			ticker.Stop()
+			newInterval := r.getInterval()
+			ticker = time.NewTicker(newInterval)
+			logger.Info("OpenVPN overlay health recovery ticker restarted with interval: %v", newInterval)
 		}
 	}
 }
@@ -129,13 +163,12 @@ func (r *OvpnOverlayHealthRecovery) checkAndRecoverExits() {
 	r.syncHealthStatusToGateway()
 }
 
-// updateHealthyExitStatus marks exits as active if ping succeeds and measures latency
+// updateHealthyExitStatus marks exits as active if ping succeeds and measures latency.
+// Also collects traffic statistics from the veth interface for each active exit.
+// Note: We check ALL exits that are running, regardless of autostart setting.
+// autostart only controls whether exit starts on agent boot, not health checking.
 func (r *OvpnOverlayHealthRecovery) updateHealthyExitStatus(exits []*OvpnOverlayExitEntry) {
 	for _, entry := range exits {
-		if !entry.Autostart {
-			continue
-		}
-
 		// Check if namespace and OpenVPN are running
 		if IsOvpnOverlayNamespaceRunning(entry.ExitName) && IsOpenVPNRunningInNamespace(entry.ExitName) {
 			// Verify actual connectivity with ping
@@ -143,7 +176,12 @@ func (r *OvpnOverlayHealthRecovery) updateHealthyExitStatus(exits []*OvpnOverlay
 				entry.Status = "active"
 				// Measure latency for healthy exits
 				entry.LatencyMs = r.measureLatency(entry.ExitName)
-				logger.Info("OpenVPN exit %s health check: active, latency=%d ms", entry.ExitName, entry.LatencyMs)
+
+				// Collect traffic statistics from veth interface
+				r.collectTrafficStats(entry)
+
+				logger.Debug("OpenVPN exit %s health check: active, latency=%d ms, rx=%d tx=%d",
+					entry.ExitName, entry.LatencyMs, entry.BytesReceived, entry.BytesSent)
 			} else {
 				// Will be picked up by identifyUnhealthyExits
 				entry.Status = "disconnected"
@@ -154,6 +192,21 @@ func (r *OvpnOverlayHealthRecovery) updateHealthyExitStatus(exits []*OvpnOverlay
 			entry.LatencyMs = 0
 		}
 	}
+}
+
+// collectTrafficStats reads traffic statistics from the host-side veth interface
+// and updates the entry with cumulative byte counts.
+func (r *OvpnOverlayHealthRecovery) collectTrafficStats(entry *OvpnOverlayExitEntry) {
+	stats, err := GetOvpnOverlayTrafficStats(entry.ExitID)
+	if err != nil {
+		logger.Debug("Failed to collect traffic stats for %s: %v", entry.ExitName, err)
+		return
+	}
+
+	// Update cumulative counters
+	entry.BytesReceived = stats.RxBytes
+	entry.BytesSent = stats.TxBytes
+	entry.LastTrafficAt = time.Now()
 }
 
 // syncHealthStatusToGateway sends current health status to Gateway for DB update
@@ -258,9 +311,22 @@ func (r *OvpnOverlayHealthRecovery) recoverUnhealthyExits(unhealthyList []ovpnUn
 	return recoveredCount
 }
 
-// checkConnectivity tests actual end-to-end connectivity by pinging 8.8.8.8 through the VPN tunnel
+// checkConnectivity tests actual end-to-end connectivity by verifying tun0 exists and pinging through VPN tunnel
 func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 	namespace := GetOvpnNamespaceName(exitName)
+
+	// CRITICAL: First verify tun0 interface exists in the namespace
+	// Without tun0, traffic would go through veth to host internet (not through VPN tunnel)
+	// This prevents false-positive health status when OpenVPN process runs but tunnel is not connected
+	tunCheckCtx, tunCheckCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer tunCheckCancel()
+
+	// #nosec G204 -- namespace is validated internal identifier derived from exitName
+	tunCheckCmd := exec.CommandContext(tunCheckCtx, "sudo", "ip", "netns", "exec", namespace, "ip", "link", "show", "tun0")
+	if err := tunCheckCmd.Run(); err != nil {
+		logger.Debug("OpenVPN health check: tun0 not found in %s (tunnel not connected)", exitName)
+		return false
+	}
 
 	// Use 2 second timeout - OpenVPN can have higher latency than WireGuard
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -276,7 +342,7 @@ func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 		return false
 	}
 
-	logger.Debug("OpenVPN health check ping succeeded for %s", exitName)
+	logger.Debug("OpenVPN health check ping succeeded for %s (tun0 verified)", exitName)
 	return true
 }
 

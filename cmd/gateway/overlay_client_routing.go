@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +42,7 @@ type ExitSelection struct {
 	TotalLatencyMs  float64 `json:"total_latency_ms"`
 	SelectionReason string  `json:"selection_reason"`
 	Region          string  `json:"region,omitempty"`
+	ExitProtocol    string  `json:"exit_protocol,omitempty"` // wireguard or openvpn
 }
 
 // BypassNetwork represents a network that bypasses VPN routing
@@ -63,12 +65,49 @@ func NewOverlayClientRoutingManager(gateway *Gateway) *OverlayClientRoutingManag
 }
 
 // SelectExitForPeer selects the best VPN exit based on the routing policy
+// Now supports exit pool from overlay_provider_interface_exits junction table
 func (m *OverlayClientRoutingManager) SelectExitForPeer(
 	ctx context.Context,
 	clientPeerID int,
 	policy RoutingPolicy,
 	providerInterfaceID int,
 ) (*ExitSelection, error) {
+	return m.SelectExitForPeerWithPool(ctx, clientPeerID, policy, providerInterfaceID, 0, "")
+}
+
+// SelectExitForPeerWithPool selects the best VPN exit based on the routing policy
+// Includes support for client interface exit pools (cross-protocol exits)
+func (m *OverlayClientRoutingManager) SelectExitForPeerWithPool(
+	ctx context.Context,
+	clientPeerID int,
+	policy RoutingPolicy,
+	providerInterfaceID int,
+	clientInterfaceID int,
+	clientVPNType string,
+) (*ExitSelection, error) {
+	logger.Debug("[RoutingManager] SelectExitForPeerWithPool called: peer=%d, policy=%s, provider=%d, client_iface=%d, vpn_type=%s",
+		clientPeerID, policy, providerInterfaceID, clientInterfaceID, clientVPNType)
+
+	// If client interface ID provided, check exit pool first
+	if clientInterfaceID > 0 && clientVPNType != "" {
+		logger.Debug("[RoutingManager] Checking exit pool for interface %d (%s)", clientInterfaceID, clientVPNType)
+		poolExits, err := m.getExitsFromInterfacePool(ctx, clientInterfaceID, clientVPNType)
+		if err != nil {
+			logger.Error("[RoutingManager] Exit pool query failed: %v", err)
+		} else if len(poolExits) > 0 {
+			logger.Info("[RoutingManager] Using exit pool for interface %d (%s), %d exits available",
+				clientInterfaceID, clientVPNType, len(poolExits))
+
+			// Select from pool based on policy
+			return m.selectExitFromPool(ctx, clientPeerID, policy, poolExits)
+		} else {
+			logger.Debug("[RoutingManager] No exits found in pool for interface %d", clientInterfaceID)
+		}
+	} else {
+		logger.Debug("[RoutingManager] Skipping pool lookup: clientInterfaceID=%d, clientVPNType=%s", clientInterfaceID, clientVPNType)
+	}
+
+	// Fall back to standard provider interface selection
 	switch policy {
 	case RoutingPolicyManual:
 		return m.selectManualExit(ctx, clientPeerID)
@@ -85,6 +124,108 @@ func (m *OverlayClientRoutingManager) SelectExitForPeer(
 	default:
 		return nil, fmt.Errorf("unknown routing policy: %s", policy)
 	}
+}
+
+// selectExitFromPool selects the best exit from a pool based on the routing policy
+func (m *OverlayClientRoutingManager) selectExitFromPool(
+	ctx context.Context,
+	clientPeerID int,
+	policy RoutingPolicy,
+	poolExits []*PoolExitSelection,
+) (*ExitSelection, error) {
+	if len(poolExits) == 0 {
+		return nil, fmt.Errorf("no exits available in pool")
+	}
+
+	var selected *PoolExitSelection
+
+	switch policy {
+	case RoutingPolicyLowestLatency:
+		// Pool is already sorted by priority and latency
+		selected = poolExits[0]
+		selected.HealthStatus = "pool: lowest latency"
+
+	case RoutingPolicyGeo:
+		// Get client's country and find matching exit
+		clientCountry := m.getClientCountry(ctx, clientPeerID)
+		if clientCountry != "" {
+			for _, exit := range poolExits {
+				if strings.EqualFold(exit.CountryCode, clientCountry) {
+					selected = exit
+					break
+				}
+			}
+		}
+		if selected == nil {
+			// Fallback to lowest latency
+			selected = poolExits[0]
+			selected.HealthStatus = fmt.Sprintf("pool: geo fallback (client in %s)", clientCountry)
+		} else {
+			selected.HealthStatus = fmt.Sprintf("pool: geo match (%s)", clientCountry)
+		}
+
+	case RoutingPolicyRoundRobin:
+		// Simple round robin: use modulo based on current time
+		index := int(time.Now().UnixNano()/int64(time.Minute)) % len(poolExits)
+		selected = poolExits[index]
+		selected.HealthStatus = fmt.Sprintf("pool: round robin (index %d/%d)", index+1, len(poolExits))
+
+	case RoutingPolicyManual:
+		// For manual, just return first exit (manual assignment should be set differently)
+		selected = poolExits[0]
+		selected.HealthStatus = "pool: manual selection"
+
+	default:
+		selected = poolExits[0]
+		selected.HealthStatus = "pool: default selection"
+	}
+
+	// Convert PoolExitSelection to ExitSelection
+	exitID, _ := strconv.Atoi(selected.ExitID)
+
+	return &ExitSelection{
+		ExitPeerID:      exitID,
+		ExitPeerName:    selected.ExitName,
+		ExitCountryCode: selected.CountryCode,
+		ExitCity:        selected.City,
+		ExitLatencyMs:   selected.LatencyMs,
+		SelectionReason: fmt.Sprintf("%s (%s exit, priority %d)",
+			selected.HealthStatus, selected.ExitVPNType, selected.Priority),
+		ExitProtocol: selected.ExitVPNType, // Track which protocol the exit uses
+	}, nil
+}
+
+// getClientCountry retrieves the client's country code from geolocation
+func (m *OverlayClientRoutingManager) getClientCountry(ctx context.Context, clientPeerID int) string {
+	db := m.getDB()
+
+	var lastSeenIP sql.NullString
+	var storedCountry sql.NullString
+
+	// Try WireGuard peers first
+	err := db.QueryRowContext(ctx, `
+		SELECT last_seen_ip, client_country_code
+		FROM wireguard_peers
+		WHERE id = $1
+	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+
+	if err != nil {
+		// Try OpenVPN clients
+		err = db.QueryRowContext(ctx, `
+			SELECT split_part(real_address, '/', 1), ''
+			FROM openvpn_clients
+			WHERE id = $1
+		`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
+	}
+
+	// Try fresh GeoIP lookup
+	if lastSeenIP.Valid && lastSeenIP.String != "" {
+		if geoInfo := m.geoIP.Lookup(lastSeenIP.String); geoInfo != nil {
+			return geoInfo.CountryCode
+		}
+	}
+
+	return storedCountry.String
 }
 
 // selectManualExit returns the manually assigned exit for a peer
@@ -502,6 +643,134 @@ func (m *OverlayClientRoutingManager) getExitsInRegion(
 			ExitLatencyMs:   exitLatencyMs.Float64,
 		})
 	}
+
+	return exits, nil
+}
+
+// PoolExitSelection represents an exit from the interface exit pool (supports both WG and OVPN)
+type PoolExitSelection struct {
+	ExitID        string  `json:"exit_id"`
+	ExitName      string  `json:"exit_name"`
+	ExitVPNType   string  `json:"exit_vpn_type"` // wireguard or openvpn
+	CountryCode   string  `json:"country_code"`
+	City          string  `json:"city"`
+	LatencyMs     float64 `json:"latency_ms"`
+	HealthStatus  string  `json:"health_status"`
+	Priority      int     `json:"priority"`
+	Weight        int     `json:"weight"`
+	Namespace     string  `json:"namespace,omitempty"`
+	VethHost      string  `json:"veth_host,omitempty"`
+	VethNamespace string  `json:"veth_namespace,omitempty"`
+	VethSubnet    string  `json:"veth_subnet,omitempty"`
+	TunnelIP      string  `json:"tunnel_ip,omitempty"`
+}
+
+// getExitsFromInterfacePool retrieves all exits assigned to a client interface via the exit pool
+// This queries the overlay_provider_interface_exits junction table and supports cross-protocol exits
+func (m *OverlayClientRoutingManager) getExitsFromInterfacePool(
+	ctx context.Context,
+	clientInterfaceID int,
+	clientVPNType string,
+) ([]*PoolExitSelection, error) {
+	db := m.getDB()
+
+	// Query the exit pool junction table, joining with both WireGuard peers and OpenVPN exits
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			a.exit_id,
+			a.exit_vpn_type,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.peer_name
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.exit_name
+			END AS exit_name,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wp.provider_country_code, wp.country_code)
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.country_code
+			END AS country_code,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.provider_city
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.city
+			END AS city,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.latency_ms
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.latency_ms::FLOAT
+			END AS latency_ms,
+			CASE
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.health_status
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.health_status
+			END AS health_status,
+			COALESCE(a.priority, 100) as priority,
+			COALESCE(a.weight, 100) as weight,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.network_namespace
+				ELSE NULL
+			END AS namespace,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_host
+				ELSE NULL
+			END AS veth_host,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_namespace
+				ELSE NULL
+			END AS veth_namespace,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_subnet
+				ELSE NULL
+			END AS veth_subnet,
+			CASE
+				WHEN a.exit_vpn_type = 'openvpn' THEN oe.tunnel_ip
+				ELSE NULL
+			END AS tunnel_ip
+		FROM overlay_provider_interface_exits a
+		LEFT JOIN wireguard_peers wp ON a.exit_vpn_type = 'wireguard' AND a.exit_id = wp.id::VARCHAR(36)
+		LEFT JOIN openvpn_overlay_exits oe ON a.exit_vpn_type = 'openvpn' AND a.exit_id = oe.id::VARCHAR(36)
+		WHERE a.interface_id = $1
+		  AND a.interface_vpn_type = $2
+		  AND a.enabled = true
+		  AND (
+		    (a.exit_vpn_type = 'wireguard' AND wp.is_connected = true AND wp.health_status IN ('healthy', 'unknown'))
+		    OR
+		    (a.exit_vpn_type = 'openvpn' AND oe.is_active = true AND oe.health_status IN ('healthy', 'degraded'))
+		  )
+		ORDER BY a.priority ASC, latency_ms ASC NULLS LAST
+	`, clientInterfaceID, clientVPNType)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to query interface exit pool: %w", err)
+	}
+	defer rows.Close()
+
+	var exits []*PoolExitSelection
+	for rows.Next() {
+		var exit PoolExitSelection
+		var exitName, country, city, healthStatus sql.NullString
+		var latencyMs sql.NullFloat64
+		var namespace, vethHost, vethNs, vethSubnet, tunnelIP sql.NullString
+
+		if err := rows.Scan(
+			&exit.ExitID, &exit.ExitVPNType, &exitName, &country, &city,
+			&latencyMs, &healthStatus, &exit.Priority, &exit.Weight,
+			&namespace, &vethHost, &vethNs, &vethSubnet, &tunnelIP,
+		); err != nil {
+			logger.Error("[ExitPool] Failed to scan pool exit: %v", err)
+			continue
+		}
+
+		exit.ExitName = exitName.String
+		exit.CountryCode = country.String
+		exit.City = city.String
+		exit.LatencyMs = latencyMs.Float64
+		exit.HealthStatus = healthStatus.String
+		exit.Namespace = namespace.String
+		exit.VethHost = vethHost.String
+		exit.VethNamespace = vethNs.String
+		exit.VethSubnet = vethSubnet.String
+		exit.TunnelIP = tunnelIP.String
+
+		exits = append(exits, &exit)
+	}
+
+	logger.Debug("[ExitPool] Found %d exits in pool for interface %d (%s)", len(exits), clientInterfaceID, clientVPNType)
 
 	return exits, nil
 }

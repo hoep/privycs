@@ -126,8 +126,29 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Determine client interface ID for exit pool lookup
+	clientInterfaceID := req.ServerInterfaceID
+	clientVPNType := clientProtocol
+
+	// If not explicitly provided, try to get the client's interface ID
+	if clientInterfaceID == 0 {
+		if clientProtocol == "wireguard" {
+			// Get the WireGuard interface the peer belongs to
+			_ = db.QueryRowContext(ctx, `
+				SELECT interface_id FROM wireguard_peers WHERE id = $1
+			`, req.ClientPeerID).Scan(&clientInterfaceID)
+		} else if clientProtocol == "openvpn" {
+			// Get the OpenVPN interface the client belongs to
+			_ = db.QueryRowContext(ctx, `
+				SELECT interface_id FROM openvpn_clients WHERE id = $1
+			`, req.ClientPeerID).Scan(&clientInterfaceID)
+		}
+	}
+
+	logger.Debug("SelectExit: Using client interface %d (%s) for exit pool lookup", clientInterfaceID, clientVPNType)
+
 	routingManager := NewOverlayClientRoutingManager(g)
-	exit, err := routingManager.SelectExitForPeer(ctx, req.ClientPeerID, policy, req.ProviderInterfaceID)
+	exit, err := routingManager.SelectExitForPeerWithPool(ctx, req.ClientPeerID, policy, req.ProviderInterfaceID, clientInterfaceID, clientVPNType)
 
 	if err != nil {
 		logger.Error("Failed to select exit: %v", err)
@@ -186,12 +207,29 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Upsert the routing rule for WireGuard peer
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
-			VALUES ($1, $2, $3, $4, 'wireguard', true)
-			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-			DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, updated_at = NOW()
-		`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		// Use different columns based on exit protocol (cross-protocol support)
+		exitProtocol := exit.ExitProtocol
+		if exitProtocol == "" {
+			exitProtocol = "wireguard" // Default for backwards compatibility
+		}
+
+		if exitProtocol == "openvpn" {
+			// Cross-protocol: WireGuard client using OpenVPN exit
+			_, err = db.ExecContext(ctx, `
+				INSERT INTO peer_routing_rules (server_interface_id, peer_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
+				VALUES ($1, $2, $3, $4, 'wireguard', 'openvpn', true)
+				ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', updated_at = NOW()
+			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		} else {
+			// Same-protocol: WireGuard client using WireGuard exit
+			_, err = db.ExecContext(ctx, `
+				INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+				VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
+				ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
+			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		}
 
 		if err != nil {
 			logger.Error("Failed to store routing rule: %v", err)
@@ -199,10 +237,13 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		logger.Info("Stored routing policy '%s' for WireGuard peer %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
+		logger.Info("Stored routing policy '%s' for WireGuard peer %d with %s exit %d", policy, req.ClientPeerID, exitProtocol, exit.ExitPeerID)
 
 		// Trigger routing update via agent (only for WireGuard, OpenVPN uses different mechanism)
-		g.triggerRoutingUpdate(ctx, req.ClientPeerID, exit.ExitPeerID, serverInterfaceID)
+		if exitProtocol == "wireguard" {
+			g.triggerRoutingUpdate(ctx, req.ClientPeerID, exit.ExitPeerID, serverInterfaceID)
+		}
+		// TODO: Add OpenVPN exit routing trigger for cross-protocol
 	}
 
 	g.respondJSON(w, map[string]interface{}{

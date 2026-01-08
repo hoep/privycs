@@ -33,7 +33,7 @@ func TestConfigLoading(t *testing.T) {
 			APIPort:                   8080,
 			MetricsPort:               9090,
 			MonitoringEnabled:         true,
-			WireguardMonitorInterval:  "10s",
+			VPNMonitorInterval:        "10s",
 			MetricsCollectionInterval: "5s",
 			GatewayURL:                "wss://test-gateway.local/ws",
 		},

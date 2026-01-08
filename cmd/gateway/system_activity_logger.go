@@ -512,6 +512,27 @@ func (g *Gateway) LogPeerConfigDownloaded(actorID, actorUsername string, peerID,
 	}
 }
 
+// OpenVPN Overlay Exit Events
+func (g *Gateway) LogOpenvpnExitDeleted(actorID, actorUsername string, exitID int, exitName, providerName string) {
+	if err := g.LogSystemEvent(&SystemActivityEvent{
+		EventType:     "openvpn_exit_deleted",
+		EventCategory: "vpn",
+		ActorType:     "user",
+		ActorID:       actorID,
+		ActorUsername: actorUsername,
+		TargetType:    "openvpn_exit",
+		TargetID:      fmt.Sprintf("%d", exitID),
+		TargetName:    exitName,
+		Severity:      "warning",
+		Success:       true,
+		Metadata: map[string]interface{}{
+			"provider_name": providerName,
+		},
+	}); err != nil {
+		log.Printf("[ERROR] Failed to log openvpn_exit_deleted event: %v", err)
+	}
+}
+
 // Security Events
 func (g *Gateway) LogUnauthorizedAccessAttempt(ipAddr net.IP, endpoint, reason string) {
 	if err := g.LogSystemEvent(&SystemActivityEvent{

@@ -42,25 +42,75 @@
           </div>
         </div>
 
-        <!-- WireGuard Monitor -->
+        <!-- VPN Monitor -->
         <div class="pb-6 border-b border-border">
           <div class="flex items-start justify-between">
             <div class="flex-1">
               <label class="block text-sm font-semibold text-text mb-1">
-                WireGuard Monitor Interval
+                VPN Monitoring Interval
               </label>
               <p class="text-sm text-text-tertiary mb-4">
-                How often to check WireGuard configuration changes
+                How often to check WireGuard and OpenVPN configuration changes and synchronize with the Gateway
               </p>
               <div class="flex items-center space-x-4">
                 <input
-                  v-model="config.wireguard_monitor_interval"
+                  v-model="config.vpn_monitor_interval"
                   type="text"
                   placeholder="e.g., 2s, 5s, 10s"
                   class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 <span class="text-sm text-text-tertiary">
                   Recommended: 2s-10s
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VPN Traffic Metrics -->
+        <div class="pb-6 border-b border-border">
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <label class="block text-sm font-semibold text-text mb-1">
+                VPN Traffic Metrics Interval
+              </label>
+              <p class="text-sm text-text-tertiary mb-4">
+                How often to collect traffic statistics (bytes sent/received) from Shield overlay clients and OpenVPN server clients
+              </p>
+              <div class="flex items-center space-x-4">
+                <input
+                  v-model="config.vpn_traffic_metrics_interval"
+                  type="text"
+                  placeholder="e.g., 30s, 1m, 5m"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+                <span class="text-sm text-text-tertiary">
+                  Recommended: 30s-5m
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overlay Health Check -->
+        <div class="pb-6 border-b border-border">
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <label class="block text-sm font-semibold text-text mb-1">
+                Overlay Health Check Interval
+              </label>
+              <p class="text-sm text-text-tertiary mb-4">
+                How often to check health of WireGuard and OpenVPN overlay exit namespaces and attempt automatic recovery if unhealthy
+              </p>
+              <div class="flex items-center space-x-4">
+                <input
+                  v-model="config.overlay_health_check_interval"
+                  type="text"
+                  placeholder="e.g., 5m, 10m, 30m"
+                  class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+                <span class="text-sm text-text-tertiary">
+                  Recommended: 5m-30m
                 </span>
               </div>
             </div>
@@ -187,14 +237,18 @@ const isSaving = ref(false)
 
 const config = ref({
   metrics_collection_interval: '2s',
-  wireguard_monitor_interval: '2s',
+  vpn_monitor_interval: '2s',
+  vpn_traffic_metrics_interval: '30s',
+  overlay_health_check_interval: '5m',
   crowdsec_report_interval: '5m',
   firewall_drift_check_interval: '30s'
 })
 
 const defaults = {
   metrics_collection_interval: '2s',
-  wireguard_monitor_interval: '2s',
+  vpn_monitor_interval: '2s',
+  vpn_traffic_metrics_interval: '30s',
+  overlay_health_check_interval: '5m',
   crowdsec_report_interval: '5m',
   firewall_drift_check_interval: '30s'
 }
