@@ -299,6 +299,7 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 	peerName, _ := args["peer_name"].(string)
 	peerID, _ := args["peer_id"].(float64) // JSON numbers come as float64
 	configContent, _ := args["config_content"].(string)
+	vethSubnet, _ := args["veth_subnet"].(string) // Gateway-allocated subnet
 
 	if peerName == "" {
 		return &CommandResult{Success: false, Error: "peer_name required"}
@@ -309,13 +310,22 @@ func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]i
 	configPath := filepath.Join("/etc/wireguard", peerName+".conf")
 	peerIDInt := int(peerID)
 
+	// Try to get vethSubnet from state if not provided in args
+	if vethSubnet == "" {
+		if entry, ok := w.overlayState.GetNamespace(peerName); ok && entry.VethSubnet != "" {
+			vethSubnet = entry.VethSubnet
+			logger.Debug("Using Gateway-allocated subnet from state for %s: %s", peerName, vethSubnet)
+		}
+	}
+
 	// Write config file
 	if configContent != "" {
 		// CRITICAL: Add endpoint route PostUp/PreDown to config BEFORE writing
 		// This ensures the route persists across WireGuard restarts
+		// IMPORTANT: Use Gateway-allocated VethSubnet (NOT calculated!)
 		modifiedConfig := configContent
 		if peerIDInt > 0 {
-			modifiedConfig = AddEndpointRouteToConfig(configContent, peerIDInt, peerName)
+			modifiedConfig = AddEndpointRouteToConfig(configContent, peerIDInt, peerName, vethSubnet)
 		}
 
 		// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access
@@ -644,6 +654,7 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 	autostart, _ := args["autostart"].(bool)
 	subnetIndex, _ := args["subnet_index"].(float64)
 	vpnEndpoint, _ := args["vpn_endpoint"].(string)
+	vethSubnet, _ := args["veth_subnet"].(string) // Gateway-allocated subnet
 
 	if peerName == "" || configContent == "" {
 		return &CommandResult{Success: false, Error: "peer_name and config_content required"}
@@ -651,6 +662,14 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 
 	if !isValidNamespaceName(peerName) {
 		return &CommandResult{Success: false, Error: "invalid peer_name"}
+	}
+
+	// Try to get vethSubnet from state if not provided in args
+	if vethSubnet == "" {
+		if entry, ok := w.overlayState.GetNamespace(peerName); ok && entry.VethSubnet != "" {
+			vethSubnet = entry.VethSubnet
+			logger.Debug("Using Gateway-allocated subnet from state for %s: %s", peerName, vethSubnet)
+		}
 	}
 
 	// Use startup manager if available
@@ -671,7 +690,8 @@ func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interfa
 
 		// CRITICAL: Add endpoint route PostUp/PreDown to config BEFORE writing
 		// This ensures the route persists across WireGuard restarts
-		modifiedConfig := AddEndpointRouteToConfig(configContent, peerIDInt, peerName)
+		// IMPORTANT: Use Gateway-allocated VethSubnet (NOT calculated!)
+		modifiedConfig := AddEndpointRouteToConfig(configContent, peerIDInt, peerName, vethSubnet)
 
 		// Write config
 		// #nosec G301 -- WireGuard config directory needs 0755 for wg-quick system access

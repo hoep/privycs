@@ -404,8 +404,8 @@ func (w *WebSocketAgent) rebuildAllOverlayNamespaces(newBaseSubnet string, newPr
 
 	// Step 1: Tear down all namespaces with OLD config (to cleanup old veth IPs and iptables)
 	for _, entry := range allNamespaces {
-		logger.Info("Tearing down namespace %s (peer ID: %d) with old config", entry.PeerName, entry.PeerID)
-		if err := CleanupNamespaceWithIPTables(entry.PeerName, entry.PeerID); err != nil {
+		logger.Info("Tearing down namespace %s (peer ID: %d, subnet: %s) with old config", entry.PeerName, entry.PeerID, entry.VethSubnet)
+		if err := CleanupNamespaceWithIPTables(entry.PeerName, entry.PeerID, entry.VethSubnet); err != nil {
 			logger.Warning("Failed to cleanup namespace %s: %v", entry.PeerName, err)
 		}
 	}

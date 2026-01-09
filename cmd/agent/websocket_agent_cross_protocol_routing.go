@@ -102,7 +102,7 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		// Parse veth_ns to get the namespace-side IP (gateway for routing)
 		vethGatewayIP = extractIPFromVeth(vethNs)
 	} else {
-		// Fallback: Calculate based on exit ID for WireGuard exits
+		// Fallback: Get veth gateway IP from state (prioritizes Gateway-allocated subnet)
 		if exitProtocol == "wireguard" {
 			var err error
 			vethGatewayIP, err = w.getVethGatewayIP(exitIDInt)
@@ -111,7 +111,7 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 			}
 		} else {
 			// For OpenVPN exits, we need the namespace's veth IP
-			vethGatewayIP = getOpenVPNNamespaceGateway(namespace, exitIDInt)
+			vethGatewayIP = w.getOpenVPNNamespaceGateway(namespace, exitIDInt)
 		}
 	}
 
@@ -236,11 +236,19 @@ func extractIPFromVeth(veth string) string {
 	return ""
 }
 
-// getOpenVPNNamespaceGateway calculates the gateway IP for an OpenVPN exit namespace
-func getOpenVPNNamespaceGateway(namespace string, exitID int) string {
-	// OpenVPN exits use a different veth naming convention
-	// Format: ovpn-v0-{exitID} for host side, ovpn-v1-{exitID} for namespace side
-	// Calculate based on exit ID using similar subnet allocation as WireGuard
+// getOpenVPNNamespaceGateway returns the gateway IP for an OpenVPN exit namespace
+// IMPORTANT: Uses Gateway-allocated VethSubnet from state (NOT calculated!)
+func (w *WebSocketAgent) getOpenVPNNamespaceGateway(namespace string, exitID int) string {
+	// Step 1: Try to get from state (Gateway-allocated subnet)
+	if entry, ok := w.overlayState.GetNamespaceByPeerID(exitID); ok && entry.VethSubnet != "" {
+		_, nsIPWithMask, _, _ := parseSubnetToVethIPs(entry.VethSubnet)
+		nsIP := strings.Split(nsIPWithMask, "/")[0]
+		logger.Debug("getOpenVPNNamespaceGateway: Using Gateway-allocated subnet %s for exit %d (ns IP: %s)", entry.VethSubnet, exitID, nsIP)
+		return nsIP
+	}
+
+	// Step 2: Fallback - calculate (may be wrong!)
+	logger.Warning("getOpenVPNNamespaceGateway: No VethSubnet in state for exit %d, using calculation (may be incorrect!)", exitID)
 	_, nsIPWithMask, _, _ := CalculateVethSubnet(exitID)
 	nsIP := strings.Split(nsIPWithMask, "/")[0]
 	return nsIP

@@ -413,7 +413,13 @@ func (m *OverlayStartupManager) ActivateNamespace(ctx context.Context, peerName 
 	// Write config file
 	// CRITICAL: Add endpoint route PostUp/PreDown to config BEFORE writing
 	// This ensures the route persists across WireGuard restarts
-	modifiedConfig := AddEndpointRouteToConfig(configContent, peerID, peerName)
+	// IMPORTANT: Use Gateway-allocated VethSubnet from state (NOT calculated!)
+	var vethSubnet string
+	if entry, ok := m.state.GetNamespace(peerName); ok && entry.VethSubnet != "" {
+		vethSubnet = entry.VethSubnet
+		logger.Debug("Using Gateway-allocated subnet %s for config of %s", vethSubnet, peerName)
+	}
+	modifiedConfig := AddEndpointRouteToConfig(configContent, peerID, peerName, vethSubnet)
 
 	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
 	if err := os.WriteFile(configPath, []byte(modifiedConfig), 0600); err != nil {

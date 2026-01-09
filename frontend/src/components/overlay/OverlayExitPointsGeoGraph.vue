@@ -315,18 +315,92 @@ const fetchExitPoints = async () => {
       console.warn('[OverlayExitPointsGeoGraph] No provider IPs to geolocate')
     }
 
-    // Filter to only exits with country codes and coordinates
-    exitPoints.value = allExits.filter(exit => {
-      const cc = exit.country_code?.toUpperCase()
-      return cc && countryCoordinates[cc]
-    }).map(exit => {
-      const cc = exit.country_code.toUpperCase()
-      const coords = countryCoordinates[cc]
-      return {
-        ...exit,
-        latitude: coords[1],
-        longitude: coords[0]
+    // Collect exit point IPs for geolocation
+    // Note: server_hostname often contains the IP address (not a hostname), so we check that too
+    const exitIPs = []
+    const exitsByIP = new Map()
+
+    // Helper to check if a string looks like an IP address
+    const isIPAddress = (str) => {
+      if (!str) return false
+      return /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(str)
+    }
+
+    allExits.forEach(exit => {
+      // Try server_ip first, then check if server_hostname is actually an IP
+      let ip = exit.server_ip
+      if (!ip && isIPAddress(exit.server_hostname)) {
+        ip = exit.server_hostname
       }
+      if (!ip) {
+        ip = exit.endpoint_ip
+      }
+
+      if (ip && ip !== '127.0.0.1' && !ip.startsWith('10.') && !ip.startsWith('192.168.')) {
+        exitIPs.push(ip)
+        if (!exitsByIP.has(ip)) {
+          exitsByIP.set(ip, [])
+        }
+        exitsByIP.get(ip).push(exit)
+      }
+    })
+
+    console.log('[OverlayExitPointsGeoGraph] Exit IPs for geolocation:', exitIPs.length, exitIPs)
+
+    // Batch geolocation lookup for exit points (like WireGuard implementation)
+    if (exitIPs.length > 0) {
+      try {
+        console.log('[OverlayExitPointsGeoGraph] Calling batch geolocation API for', exitIPs.length, 'exit IPs')
+        const geoResponse = await apiRequest('/api/v1/geolocation/batch-lookup', {
+          method: 'POST',
+          data: { ips: [...new Set(exitIPs)] } // Deduplicate IPs
+        })
+        console.log('[OverlayExitPointsGeoGraph] Exit geolocation response:', geoResponse)
+
+        if (geoResponse.success && geoResponse.results) {
+          // Assign geo coordinates to exits based on their server IP
+          Object.entries(geoResponse.results).forEach(([ip, geoData]) => {
+            const exitsAtIP = exitsByIP.get(ip)
+            if (exitsAtIP && geoData.latitude && geoData.longitude) {
+              exitsAtIP.forEach(exit => {
+                exit.latitude = geoData.latitude
+                exit.longitude = geoData.longitude
+                exit.city = geoData.city || exit.city
+                exit.geo_country = geoData.country
+                exit.geo_country_code = geoData.country_code
+                exit.geo_organization = geoData.organization
+                exit._geolocated = true // Mark as geolocated via IP
+              })
+            }
+          })
+        }
+      } catch (err) {
+        console.error('[OverlayExitPointsGeoGraph] Failed to geolocate exit points:', err)
+      }
+    }
+
+    // Filter exits: prefer IP-geolocated, fall back to country center only if no IP geo available
+    exitPoints.value = allExits.filter(exit => {
+      // If geolocated via IP, include it
+      if (exit._geolocated && exit.latitude && exit.longitude) {
+        return true
+      }
+      // Fall back to country code center only if IP geolocation failed
+      const cc = exit.country_code?.toUpperCase()
+      if (cc && countryCoordinates[cc]) {
+        const coords = countryCoordinates[cc]
+        exit.latitude = coords[1]
+        exit.longitude = coords[0]
+        exit._fallbackGeo = true // Mark as fallback
+        return true
+      }
+      return false
+    })
+
+    console.log('[OverlayExitPointsGeoGraph] Final exits:', {
+      total: exitPoints.value.length,
+      ipGeolocated: exitPoints.value.filter(e => e._geolocated).length,
+      fallbackGeo: exitPoints.value.filter(e => e._fallbackGeo).length
     })
 
     if (exitPoints.value.length > 0 || providerNodes.value.length > 0) {
@@ -561,13 +635,18 @@ const renderChart = async () => {
               <span>${exitCount} Exit Point${exitCount > 1 ? 's' : ''} at this Location</span>
             </div>`
 
-          // Show location info from first exit
-          if (firstExit.city || firstExit.country_code) {
+          // Show location info from first exit (prefer IP-geolocated data)
+          if (firstExit._geolocated || firstExit.city || firstExit.country_code) {
+            const city = firstExit.city || ''
+            const country = firstExit.geo_country || firstExit.country_code || ''
+            const org = firstExit.geo_organization || ''
             html += `<div style="margin-bottom: 10px; padding: 8px; background: ${cardBg}; border-radius: 6px;">
               <div style="font-size: 12px; color: ${textColor}; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
                 ${globeIcon}
-                <span>${firstExit.city || ''} ${firstExit.country_code || ''}</span>
+                <span>${city}${city && country ? ', ' : ''}${country}</span>
               </div>
+              ${org ? `<div style="font-size: 10px; color: ${secondaryText}; margin-top: 2px;">${org}</div>` : ''}
+              ${firstExit._geolocated ? `<div style="font-size: 9px; color: ${secondaryText}; margin-top: 2px; opacity: 0.7;">IP-based location</div>` : ''}
             </div>`
           }
 
@@ -660,8 +739,9 @@ const renderChart = async () => {
             </div>
             <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
               ${globeIcon}
-              <span>${exit.city || ''} ${exit.country_code || ''}</span>
+              <span>${exit.city || ''}${exit.city && (exit.geo_country || exit.country_code) ? ', ' : ''}${exit.geo_country || exit.country_code || ''}</span>
             </div>
+            ${exit.geo_organization ? `<div style="font-size: 10px; color: ${secondaryText}; margin-bottom: 4px;">${exit.geo_organization}</div>` : ''}
             <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px; font-family: monospace; display: flex; align-items: center; gap: 4px;">
               ${serverIcon}
               <span>${exit.server_hostname || exit.server_ip || 'N/A'}:${exit.port || '1194'}</span>

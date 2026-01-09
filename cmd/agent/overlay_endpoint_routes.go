@@ -16,9 +16,10 @@ import (
 //   - configContent: The original WireGuard config content
 //   - peerID: The peer ID used to calculate veth subnet and interface name
 //   - peerName: The peer name (used for interface name in route commands)
+//   - vethSubnet: Optional Gateway-allocated subnet (e.g., "10.200.220.128/28") - if empty, falls back to calculation
 //
 // Returns the modified config content with endpoint route commands added.
-func AddEndpointRouteToConfig(configContent string, peerID int, peerName string) string {
+func AddEndpointRouteToConfig(configContent string, peerID int, peerName string, vethSubnet string) string {
 	// Extract endpoint IP from config
 	endpointIP := extractEndpointIPFromConfig(configContent)
 	if endpointIP == "" {
@@ -26,8 +27,16 @@ func AddEndpointRouteToConfig(configContent string, peerID int, peerName string)
 		return configContent
 	}
 
-	// Calculate veth gateway IP from peer ID
-	_, _, vethGatewayIP, _ := CalculateVethSubnet(peerID)
+	// Get veth gateway IP from Gateway-allocated subnet or fall back to calculation
+	var vethGatewayIP string
+	if vethSubnet != "" {
+		_, _, vethGatewayIP, _ = parseSubnetToVethIPs(vethSubnet)
+		logger.Debug("Using Gateway-allocated subnet %s for endpoint route config (gateway: %s)", vethSubnet, vethGatewayIP)
+	} else {
+		// Fallback: calculate (may be wrong for some deployments!)
+		_, _, vethGatewayIP, _ = CalculateVethSubnet(peerID)
+		logger.Warning("No VethSubnet provided for %s, using calculated gateway %s (may be incorrect!)", peerName, vethGatewayIP)
+	}
 
 	// Calculate veth interface name
 	vethInterface := fmt.Sprintf("v1-%d", peerID)
@@ -170,8 +179,20 @@ func isIPAddress(s string) bool {
 func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName string, peerID int) {
 	namespace := namespacePrefix + peerName
 
-	// Calculate veth gateway IP from peer ID
-	_, _, vethHostIPNoMask, _ := CalculateVethSubnet(peerID)
+	// Get veth gateway IP from state (Gateway-allocated subnet) or fall back to calculation
+	var vethHostIPNoMask string
+	if entry, ok := m.state.GetNamespace(peerName); ok && entry.VethSubnet != "" {
+		_, _, vethHostIPNoMask, _ = parseSubnetToVethIPs(entry.VethSubnet)
+		logger.Debug("Using Gateway-allocated subnet %s for reboot recovery of %s (gateway: %s)", entry.VethSubnet, peerName, vethHostIPNoMask)
+	} else {
+		// Fallback: try to get from running veth interface (more reliable than calculation)
+		vethHostIPNoMask = m.getVethHostIPFromSystem(peerID)
+		if vethHostIPNoMask == "" {
+			// Last resort: calculate (may be wrong!)
+			_, _, vethHostIPNoMask, _ = CalculateVethSubnet(peerID)
+			logger.Warning("No VethSubnet in state for %s, using calculated IP %s (may be incorrect!)", peerName, vethHostIPNoMask)
+		}
+	}
 
 	// Step 1: Ensure endpoint route exists
 	m.ensureEndpointRoute(namespace, peerName, vethHostIPNoMask)
@@ -333,4 +354,38 @@ func (m *OverlayStartupManager) addEndpointRouteAfterWGStart(namespace, peerName
 	}
 
 	return fmt.Errorf("no endpoint found in wg show output")
+}
+
+// getVethHostIPFromSystem reads the actual veth host IP from the running system
+// This is more reliable than calculation as it reads the actual configured IP
+func (m *OverlayStartupManager) getVethHostIPFromSystem(peerID int) string {
+	vethHost := fmt.Sprintf("v0-%d", peerID)
+
+	// Get IP address from veth interface
+	// #nosec G204 -- veth interface name is calculated from validated peer ID
+	cmd := execCommand("ip", "addr", "show", vethHost)
+	output, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+
+	// Parse output for inet address (e.g., "inet 10.200.220.129/28")
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "inet ") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				ipWithMask := parts[1]
+				// Remove the mask to get just the IP
+				if slashIdx := strings.Index(ipWithMask, "/"); slashIdx != -1 {
+					ip := ipWithMask[:slashIdx]
+					logger.Debug("Found veth host IP from system: %s for peer %d", ip, peerID)
+					return ip
+				}
+			}
+		}
+	}
+
+	return ""
 }

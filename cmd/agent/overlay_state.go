@@ -100,6 +100,19 @@ func (s *OverlayState) RemoveNamespace(peerName string) {
 	delete(s.Namespaces, peerName)
 }
 
+// GetNamespaceByPeerID returns a namespace entry by peer ID
+// This is useful when we only have the peer ID and need to look up the VethSubnet
+func (s *OverlayState) GetNamespaceByPeerID(peerID int) (*OverlayNamespaceEntry, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, entry := range s.Namespaces {
+		if entry.PeerID == peerID {
+			return entry, true
+		}
+	}
+	return nil, false
+}
+
 // GetAutostartNamespaces returns all namespaces with autostart=true
 func (s *OverlayState) GetAutostartNamespaces() []*OverlayNamespaceEntry {
 	s.mu.RLock()
@@ -292,11 +305,12 @@ func CleanupNamespaceWithID(peerName string, peerID int) error {
 
 // CleanupNamespaceWithIPTables removes all resources for a namespace including iptables rules
 // This is used when the veth subnet changes and we need to cleanup old NAT rules
-func CleanupNamespaceWithIPTables(peerName string, peerID int) error {
+// vethSubnet: Optional Gateway-allocated subnet - if empty, falls back to calculation
+func CleanupNamespaceWithIPTables(peerName string, peerID int, vethSubnet string) error {
 	namespace := namespacePrefix + peerName
 	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
 
-	logger.Info("Full cleanup of namespace %s (ID: %d) including iptables", peerName, peerID)
+	logger.Info("Full cleanup of namespace %s (ID: %d, subnet: %s) including iptables", peerName, peerID, vethSubnet)
 
 	// Step 1: Stop WireGuard in namespace (ignore errors)
 	// #nosec G204 -- namespace is validated with fixed prefix, configPath is trusted filesystem path
@@ -304,12 +318,20 @@ func CleanupNamespaceWithIPTables(peerName string, peerID int) error {
 	_ = cmd.Run() // Ignore error - might not be running
 
 	// Step 2: Get the current veth IP to remove iptables rule
-	// Calculate subnet based on peer ID using current config
-	_, vethNsIP, _, _ := CalculateVethSubnet(peerID)
+	// IMPORTANT: Use Gateway-allocated VethSubnet (NOT calculated!)
+	var vethNsIP, vethHostIPNoMask, subnetCIDR string
+	if vethSubnet != "" {
+		_, vethNsIP, vethHostIPNoMask, subnetCIDR = parseSubnetToVethIPs(vethSubnet)
+		logger.Debug("Cleanup using Gateway-allocated subnet %s for %s", vethSubnet, peerName)
+	} else {
+		// Fallback: calculate (may be wrong!)
+		_, vethNsIP, vethHostIPNoMask, subnetCIDR = CalculateVethSubnet(peerID)
+		logger.Warning("Cleanup: No VethSubnet provided for %s, using calculated IPs (may be incorrect!)", peerName)
+	}
 
 	// Step 3: Remove NAT rule for this namespace's veth IP
 	if vethNsIP != "" {
-		// #nosec G204 -- vethNsIP is calculated from validated peerID and internal subnet logic
+		// #nosec G204 -- vethNsIP is derived from validated subnet
 		cmd = execCommand("iptables", "-t", "nat", "-D", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
 		if err := cmd.Run(); err != nil {
 			logger.Debug("iptables NAT rule removal (might not exist): %v", err)
@@ -332,14 +354,13 @@ func CleanupNamespaceWithIPTables(peerName string, peerID int) error {
 	_ = cmd.Run() // Ignore error - might not exist
 
 	// Step 6: Remove any routes to old veth subnet
-	_, _, vethHostIPNoMask, subnetCIDR := CalculateVethSubnet(peerID)
 	if subnetCIDR != "" {
-		// #nosec G204 -- subnetCIDR is calculated from validated peerID and internal subnet logic
+		// #nosec G204 -- subnetCIDR is derived from validated subnet
 		cmd = execCommand("ip", "route", "del", subnetCIDR)
 		_ = cmd.Run() // Ignore error
 	}
 	if vethHostIPNoMask != "" {
-		// #nosec G204 -- vethHostIPNoMask is calculated from validated peerID and internal subnet logic
+		// #nosec G204 -- vethHostIPNoMask is derived from validated subnet
 		cmd = execCommand("ip", "route", "del", vethHostIPNoMask+"/32")
 		_ = cmd.Run() // Ignore error
 	}

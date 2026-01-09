@@ -729,7 +729,8 @@ function handleRoutingUpdated() {
 async function loadInterfaces() {
   try {
     const response = await getInterfaces()
-    interfaces.value = response.interfaces || []
+    // API returns array directly, not wrapped in { interfaces: [...] }
+    interfaces.value = Array.isArray(response) ? response : (response.data || response.interfaces || [])
   } catch (err) {
     console.error('Failed to load interfaces:', err)
   }

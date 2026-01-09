@@ -322,9 +322,17 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 		logger.Info("Recovery: Resolved %d IPs for %s from %s", len(resolvedIPs), peerName, originalEndpoint)
 
 		// Step 2.6: Update endpoint route for new IP
-		// Get veth gateway from peer ID
+		// IMPORTANT: Use Gateway-allocated VethSubnet from state (NOT calculated!)
 		if entry.PeerID > 0 {
-			_, _, vethGatewayIP, _ := CalculateVethSubnet(entry.PeerID)
+			var vethGatewayIP string
+			if entry.VethSubnet != "" {
+				_, _, vethGatewayIP, _ = parseSubnetToVethIPs(entry.VethSubnet)
+				logger.Debug("Recovery: Using Gateway-allocated subnet %s for %s", entry.VethSubnet, peerName)
+			} else {
+				// Fallback: calculate (may be wrong!)
+				_, _, vethGatewayIP, _ = CalculateVethSubnet(entry.PeerID)
+				logger.Warning("Recovery: No VethSubnet in state for %s, using calculated IP %s (may be incorrect!)", peerName, vethGatewayIP)
+			}
 			// Add route for new endpoint IP
 			// #nosec G204 -- namespace and IPs are validated
 			routeCmd := execCommand("ip", "netns", "exec", namespace,

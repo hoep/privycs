@@ -193,36 +193,44 @@ func (w *WebSocketAgent) getClientWireGuardIP(interfaceName string, peerID int) 
 
 // getVethGatewayIP returns the namespace-side veth IP to use as gateway for routing
 // The host side is .1, the namespace side is .2 - we need .2 as the gateway
+// IMPORTANT: Uses Gateway-allocated VethSubnet from state (NOT calculated!)
 func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
-	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
-
-	// Get IP address assigned to veth0 (host side)
-	cmd := execCommand("ip", "addr", "show", veth0) // #nosec G204
-	output, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("failed to get veth0 IP: %w", err)
+	// Step 1: Try to get from state (Gateway-allocated subnet) - most reliable source
+	if entry, ok := w.overlayState.GetNamespaceByPeerID(exitPeerID); ok && entry.VethSubnet != "" {
+		_, nsIPWithMask, _, _ := parseSubnetToVethIPs(entry.VethSubnet)
+		nsIP := strings.Split(nsIPWithMask, "/")[0]
+		logger.Debug("getVethGatewayIP: Using Gateway-allocated subnet %s for peer %d (ns IP: %s)", entry.VethSubnet, exitPeerID, nsIP)
+		return nsIP, nil
 	}
 
-	// Parse output to find inet address
-	// Format: "inet 10.200.X.1/30 ..."
-	for _, line := range strings.Split(string(output), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "inet ") {
-			parts := strings.Fields(line)
-			if len(parts) >= 2 {
-				ip := parts[1]
-				// Remove /30 suffix
-				if idx := strings.Index(ip, "/"); idx != -1 {
-					ip = ip[:idx]
+	// Step 2: Try to get IP from actual veth interface (fallback if state missing)
+	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
+	cmd := execCommand("ip", "addr", "show", veth0) // #nosec G204
+	output, err := cmd.Output()
+	if err == nil {
+		// Parse output to find inet address
+		// Format: "inet 10.200.X.1/30 ..."
+		for _, line := range strings.Split(string(output), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "inet ") {
+				parts := strings.Fields(line)
+				if len(parts) >= 2 {
+					ip := parts[1]
+					// Remove /30 suffix
+					if idx := strings.Index(ip, "/"); idx != -1 {
+						ip = ip[:idx]
+					}
+					// Convert host-side .1 to namespace-side .2 for gateway
+					// Host side: 10.200.X.1, Namespace side: 10.200.X.2
+					logger.Debug("getVethGatewayIP: Using system veth IP for peer %d", exitPeerID)
+					return w.hostToNamespaceIP(ip), nil
 				}
-				// Convert host-side .1 to namespace-side .2 for gateway
-				// Host side: 10.200.X.1, Namespace side: 10.200.X.2
-				return w.hostToNamespaceIP(ip), nil
 			}
 		}
 	}
 
-	// Fallback: Calculate expected namespace-side IP based on peer ID using configurable subnet
+	// Step 3: Last resort - calculate (may be wrong!)
+	logger.Warning("getVethGatewayIP: No VethSubnet in state and no veth interface for peer %d, using calculation (may be incorrect!)", exitPeerID)
 	_, nsIPWithMask, _, _ := CalculateVethSubnet(exitPeerID)
 	nsIP := strings.Split(nsIPWithMask, "/")[0]
 	return nsIP, nil
@@ -312,7 +320,9 @@ func (w *WebSocketAgent) addSingleNamespaceRoute(namespace, subnet, hostSideIP s
 	return nil
 }
 
-// namespaceToHostIP converts namespace-side veth IP (.2) to host-side (.1)
+// namespaceToHostIP converts namespace-side veth IP to host-side IP
+// For /28 subnets: namespace IP is networkAddr+2, host IP is networkAddr+1
+// Examples: 10.200.130.34 -> 10.200.130.33, 10.200.220.130 -> 10.200.220.129
 func (w *WebSocketAgent) namespaceToHostIP(nsIP string) string {
 	parts := strings.Split(nsIP, ".")
 	if len(parts) != 4 {
@@ -320,8 +330,10 @@ func (w *WebSocketAgent) namespaceToHostIP(nsIP string) string {
 	}
 	lastOctet := 0
 	_, _ = fmt.Sscanf(parts[3], "%d", &lastOctet)
-	if lastOctet == 2 {
-		parts[3] = "1" // Convert .2 to .1
+	// Namespace IP is always networkAddr+2, host IP is networkAddr+1
+	// So we subtract 1 from namespace IP to get host IP
+	if lastOctet > 0 {
+		parts[3] = fmt.Sprintf("%d", lastOctet-1)
 	}
 	return strings.Join(parts, ".")
 }
