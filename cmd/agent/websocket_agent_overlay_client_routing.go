@@ -228,18 +228,19 @@ func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
 	return nsIP, nil
 }
 
-// hostToNamespaceIP converts host-side veth IP (.1) to namespace-side (.2)
+// hostToNamespaceIP converts host-side veth IP to namespace-side IP
+// For any subnet size: host IP is networkAddr+1, namespace IP is networkAddr+2
+// Example: 10.200.5.145 (host) -> 10.200.5.146 (namespace)
 func (w *WebSocketAgent) hostToNamespaceIP(hostIP string) string {
 	parts := strings.Split(hostIP, ".")
 	if len(parts) != 4 {
 		return hostIP // Can't convert, return as-is
 	}
-	// For /30 subnets: .0 = network, .1 = host, .2 = namespace, .3 = broadcast
+	// Host IP is always networkAddr+1, namespace IP is always networkAddr+2
+	// So we just add 1 to the last octet
 	lastOctet := 0
 	_, _ = fmt.Sscanf(parts[3], "%d", &lastOctet)
-	if lastOctet == 1 {
-		parts[3] = "2" // Convert .1 to .2
-	}
+	parts[3] = fmt.Sprintf("%d", lastOctet+1) // Convert hostIP (+1) to nsIP (+2)
 	return strings.Join(parts, ".")
 }
 

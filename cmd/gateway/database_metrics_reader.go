@@ -206,12 +206,13 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 
 	// Query for OpenVPN Overlay Exit Point statistics (from openvpn_overlay_exits table)
 	// An exit is "connected" when it has a network_namespace assigned (means the tunnel is up)
-	// An exit is "healthy" when health_status = 'healthy'
+	// An exit is "healthy" when is_active = true AND health_status = 'healthy'
+	// IMPORTANT: healthy count MUST check is_active to avoid counting inactive exits with stale health_status
 	openvpnExitsQuery := `
 		SELECT
 			COALESCE(COUNT(*), 0) as total,
 			COALESCE(SUM(CASE WHEN is_active = true AND network_namespace != '' THEN 1 ELSE 0 END), 0) as connected,
-			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
+			COALESCE(SUM(CASE WHEN is_active = true AND health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
 		FROM openvpn_overlay_exits
 	`
 	err = dmr.connectionPool.GetDB().QueryRow(openvpnExitsQuery).Scan(

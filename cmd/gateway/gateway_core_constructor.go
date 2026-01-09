@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/hoep/privycs/cmd/gateway/workers"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -216,6 +217,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 // registerExitHealthChangeCallback sets up the callback for VPN exit health status changes
 // This enables real-time broadcasting of health changes to frontend clients
+// and CRITICAL: immediate client rerouting when an exit becomes unhealthy
 func (g *Gateway) registerExitHealthChangeCallback() {
 	if g.dbManager == nil {
 		log.Printf("[WARNING] Cannot register exit health callback - dbManager is nil")
@@ -225,9 +227,31 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 	g.dbManager.SetExitHealthChangeCallback(func(event ExitHealthChangeEvent) {
 		// Broadcast health change event to all frontend clients
 		g.broadcastExitHealthChange(event)
+
+		// CRITICAL: Trigger immediate client rerouting when exit becomes unhealthy
+		// This ensures clients are rerouted IMMEDIATELY, not waiting for the next check cycle
+		if event.NewStatus == "unhealthy" || event.NewStatus == "offline" {
+			if g.exitHealthRerouter != nil {
+				log.Printf("[EXIT-HEALTH] CRITICAL: Exit %s became %s - triggering IMMEDIATE reroute!",
+					event.PeerName, event.NewStatus)
+				g.exitHealthRerouter.TriggerImmediateReroute(event.PeerName)
+			} else {
+				log.Printf("[EXIT-HEALTH] WARNING: Exit %s became %s but rerouter not yet initialized",
+					event.PeerName, event.NewStatus)
+			}
+		}
 	})
 
-	log.Printf("[INFO] Exit health change callback registered for live activity broadcasts")
+	log.Printf("[INFO] Exit health change callback registered for live activity broadcasts and immediate rerouting")
+}
+
+// SetExitHealthRerouter sets the exit health rerouter reference for immediate client rerouting
+// This is called from main.go after the rerouter is created
+func (g *Gateway) SetExitHealthRerouter(rerouter interface{}) {
+	if r, ok := rerouter.(*workers.OverlayExitHealthRerouter); ok {
+		g.exitHealthRerouter = r
+		log.Printf("[INFO] Exit health rerouter connected - immediate client rerouting enabled")
+	}
 }
 
 // broadcastExitHealthChange broadcasts a VPN exit health status change to frontend clients

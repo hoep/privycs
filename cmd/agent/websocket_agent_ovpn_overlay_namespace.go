@@ -1018,6 +1018,8 @@ func IsOvpnOverlayNamespaceRunning(exitName string) bool {
 }
 
 // IsOpenVPNRunningInNamespace checks if OpenVPN is running inside namespace
+// IMPORTANT: Uses sudo for kill -0 because OpenVPN runs as root and the agent
+// may not have permission to signal root-owned processes without sudo
 func IsOpenVPNRunningInNamespace(exitName string) bool {
 	pidPath := GetOvpnPidPath(exitName)
 	pidBytes, err := os.ReadFile(pidPath)
@@ -1028,8 +1030,8 @@ func IsOpenVPNRunningInNamespace(exitName string) bool {
 	if pid == "" {
 		return false
 	}
-	// #nosec G204 -- pid is read from trusted PID file
-	checkCmd := execCommand("kill", "-0", pid)
+	// #nosec G204 -- pid is read from trusted PID file, sudo required for root process check
+	checkCmd := execCommand("sudo", "kill", "-0", pid)
 	return checkCmd.Run() == nil
 }
 

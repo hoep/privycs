@@ -100,17 +100,17 @@
                 Overlay Health Check Interval
               </label>
               <p class="text-sm text-text-tertiary mb-4">
-                How often to check health of WireGuard and OpenVPN overlay exit namespaces and attempt automatic recovery if unhealthy
+                How often to check health of WireGuard and OpenVPN overlay exit namespaces and reroute clients if unhealthy. Lower values enable faster failover detection.
               </p>
               <div class="flex items-center space-x-4">
                 <input
                   v-model="config.overlay_health_check_interval"
                   type="text"
-                  placeholder="e.g., 5m, 10m, 30m"
+                  placeholder="e.g., 1m, 5m, 10m"
                   class="flex-1 max-w-xs px-4 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 <span class="text-sm text-text-tertiary">
-                  Recommended: 5m-30m
+                  Recommended: 1m-5m (faster failover)
                 </span>
               </div>
             </div>
@@ -239,7 +239,7 @@ const config = ref({
   metrics_collection_interval: '2s',
   vpn_monitor_interval: '2s',
   vpn_traffic_metrics_interval: '30s',
-  overlay_health_check_interval: '5m',
+  overlay_health_check_interval: '1m',
   crowdsec_report_interval: '5m',
   firewall_drift_check_interval: '30s'
 })
@@ -248,7 +248,7 @@ const defaults = {
   metrics_collection_interval: '2s',
   vpn_monitor_interval: '2s',
   vpn_traffic_metrics_interval: '30s',
-  overlay_health_check_interval: '5m',
+  overlay_health_check_interval: '1m',
   crowdsec_report_interval: '5m',
   firewall_drift_check_interval: '30s'
 }

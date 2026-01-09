@@ -234,6 +234,20 @@ export const multiDeleteExits = async (exitIds) => {
   })
 }
 
+/**
+ * Rename an OpenVPN overlay exit
+ * Updates the exit_name field in the database
+ * @param {number} exitId - Exit ID
+ * @param {string} newExitName - New name for the exit
+ * @returns {Promise} Rename result
+ */
+export const renameExit = async (exitId, newExitName) => {
+  return await apiRequest(`/api/v1/openvpn-overlay/exits/${exitId}`, {
+    method: 'PUT',
+    data: { exit_name: newExitName }
+  })
+}
+
 // ============================================================================
 // Unified Routing API
 // ============================================================================
@@ -361,6 +375,7 @@ export default {
   getExitStatus,
   getExitHistory,
   multiDeleteExits,
+  renameExit,
 
   // Unified Routing (require agentId)
   getUnifiedExits,

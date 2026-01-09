@@ -131,6 +131,8 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 			gateway.triggerRoutingUpdate(context.Background(), clientPeerID, newExitPeerID, serverInterfaceID)
 		},
 	)
+	// CRITICAL: Connect rerouter to gateway for immediate rerouting when exits become unhealthy
+	gateway.SetExitHealthRerouter(exitRerouter)
 	go exitRerouter.Start()
 
 	return &workerCollection{

@@ -39,7 +39,7 @@ func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request
 			COALESCE(crowdsec_report_interval, '5m'),
 			COALESCE(firewall_drift_check_interval, '30s'),
 			COALESCE(vpn_traffic_metrics_interval, '30s'),
-			COALESCE(overlay_health_check_interval, '5m')
+			COALESCE(overlay_health_check_interval, '1m')
 		FROM agent_configurations
 		WHERE agent_id = $1
 	`
@@ -55,13 +55,14 @@ func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request
 
 	if err == sql.ErrNoRows {
 		// Agent not found, return defaults
+		// CRITICAL: OverlayHealthCheckInterval reduced from 5m to 1m for faster exit failure detection
 		intervals = AgentIntervalsConfig{
 			MetricsCollectionInterval:   "2s",
 			VPNMonitorInterval:          "2s",
 			CrowdSecReportInterval:      "5m",
 			FirewallDriftCheckInterval:  "30s",
 			VPNTrafficMetricsInterval:   "30s",
-			OverlayHealthCheckInterval:  "5m",
+			OverlayHealthCheckInterval:  "1m",
 		}
 	} else if err != nil {
 		logger.Error("Failed to load intervals for agent %s: %v", agentID, err)

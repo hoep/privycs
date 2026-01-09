@@ -135,7 +135,7 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 			COALESCE(crowdsec_report_interval, '5m'),
 			COALESCE(firewall_drift_check_interval, '30s'),
 			COALESCE(vpn_traffic_metrics_interval, '30s'),
-			COALESCE(overlay_health_check_interval, '5m'),
+			COALESCE(overlay_health_check_interval, '1m'),
 			COALESCE(overlay_veth_base_subnet::text, '10.200.0.0/16'),
 			COALESCE(overlay_veth_prefix_length, 30)
 		FROM agent_configurations
@@ -161,7 +161,7 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		crowdsecInterval = "5m"
 		firewallInterval = "30s"
 		vpnTrafficInterval = "30s"
-		overlayHealthInterval = "5m"
+		overlayHealthInterval = "1m"
 		overlayVethBaseSubnet = "10.200.0.0/16"
 		overlayVethPrefixLength = 30
 	}

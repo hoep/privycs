@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/hoep/privycs/cmd/gateway/workers"
 )
 
 // Error variables for gateway operations
@@ -120,6 +121,8 @@ type Gateway struct {
 	// Key: "agentID:clientName", Value: count of consecutive syncs where client was missing
 	openvpnMissedSyncs      map[string]int
 	openvpnMissedSyncsMutex sync.Mutex
+	// Exit health rerouter for immediate client rerouting when exits become unhealthy
+	exitHealthRerouter *workers.OverlayExitHealthRerouter
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

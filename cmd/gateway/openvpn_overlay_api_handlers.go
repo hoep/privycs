@@ -719,10 +719,134 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Update fields
-	if req.ExitName != "" {
-		exit.ExitName = req.ExitName
+	// CRITICAL: Detect if exit_name is being changed - requires full rename flow via agent
+	// Simply changing exit_name in DB causes inconsistency with namespace/config on system
+	if req.ExitName != "" && req.ExitName != exit.ExitName {
+		log.Printf("INFO: Exit name change detected for exit %d: '%s' -> '%s', redirecting to rename flow", exitID, exit.ExitName, req.ExitName)
+
+		// Create rename request and call rename handler logic
+		renameReq := RenameOpenVPNExitRequest{NewExitName: req.ExitName}
+
+		// Get provider for agent info
+		providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
+		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
+		if err != nil {
+			http.Error(w, "Provider not found", http.StatusNotFound)
+			return
+		}
+
+		// Get agent connection
+		agent := g.GetAgentByID(provider.AgentID)
+		if agent == nil {
+			http.Error(w, "Agent not connected - cannot rename exit (name change requires agent)", http.StatusServiceUnavailable)
+			return
+		}
+
+		// Check if new name already exists for this provider
+		_, err = repo.GetByProviderAndName(ctx, exit.ProviderID, renameReq.NewExitName)
+		if err == nil {
+			http.Error(w, "An exit with this name already exists for this provider", http.StatusConflict)
+			return
+		}
+
+		// Generate OpenVPN configuration for new exit name
+		configContent := g.generateOpenVPNOverlayConfig(exit, provider)
+
+		// Prepare auth content
+		var authContent string
+		authUsername := ""
+		authPassword := ""
+
+		if exit.AuthUsername != nil && *exit.AuthUsername != "" &&
+			exit.AuthPasswordEncrypted != nil && *exit.AuthPasswordEncrypted != "" {
+			authUsername = *exit.AuthUsername
+			decryptedPwd, err := g.agentKeyManager.decryptKey(*exit.AuthPasswordEncrypted)
+			if err == nil {
+				authPassword = decryptedPwd
+			}
+		} else if provider.AuthUsername != nil && *provider.AuthUsername != "" &&
+			provider.AuthPasswordEncrypted != nil && *provider.AuthPasswordEncrypted != "" {
+			authUsername = *provider.AuthUsername
+			decryptedPwd, err := g.agentKeyManager.decryptKey(*provider.AuthPasswordEncrypted)
+			if err == nil {
+				authPassword = decryptedPwd
+			}
+		}
+
+		if authUsername != "" && authPassword != "" {
+			authContent = authUsername + "\n" + authPassword + "\n"
+		}
+
+		oldExitName := exit.ExitName
+
+		// Send rename command to agent
+		commandMsg := GatewayMessage{
+			Type:      "command",
+			AgentID:   provider.AgentID,
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"command": "ovpn_overlay_rename",
+				"arguments": map[string]interface{}{
+					"exit_id":        exit.ID,
+					"old_exit_name":  oldExitName,
+					"new_exit_name":  renameReq.NewExitName,
+					"provider_id":    exit.ProviderID,
+					"config_content": configContent,
+					"auth_content":   authContent,
+					"autostart":      exit.Autostart,
+					"use_dco":        provider.UseDCO,
+					"vpn_endpoint":   fmt.Sprintf("%s:%d", exit.ServerHostname, exit.Port),
+				},
+			},
+			RequestID: fmt.Sprintf("rename-ovpn-exit-%d-%d", exitID, time.Now().Unix()),
+		}
+
+		response, err := g.sendCommandWithTimeout(agent, commandMsg, 45*time.Second)
+		if err != nil {
+			log.Printf("ERROR: Failed to communicate with agent for rename: %v", err)
+			http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		success, _ := response.Data["success"].(bool)
+		if !success {
+			errorMsg, _ := response.Data["error"].(string)
+			if strings.Contains(errorMsg, "namespace") && strings.Contains(errorMsg, "not") {
+				log.Printf("INFO: Exit %d has no namespace to rename (inactive), proceeding with DB update only", exitID)
+			} else {
+				log.Printf("ERROR: Agent rename failed: %s", errorMsg)
+				http.Error(w, fmt.Sprintf("Rename failed: %s", errorMsg), http.StatusInternalServerError)
+				return
+			}
+		} else {
+			log.Printf("INFO: Agent successfully renamed namespace for exit %d", exitID)
+		}
+
+		// Update database with new name and namespace
+		newNamespace := fmt.Sprintf("ns-%s", renameReq.NewExitName)
+		exit.ExitName = renameReq.NewExitName
+		exit.NetworkNamespace = &newNamespace
+
+		if err := repo.Update(ctx, exit); err != nil {
+			log.Printf("ERROR: Failed to update exit in database after successful rename: %v", err)
+			http.Error(w, "Agent rename succeeded but database update failed", http.StatusInternalServerError)
+			return
+		}
+
+		log.Printf("INFO: Successfully renamed OpenVPN exit %d from '%s' to '%s' via update endpoint", exitID, oldExitName, renameReq.NewExitName)
+
+		g.respondJSON(w, map[string]interface{}{
+			"success":       true,
+			"message":       fmt.Sprintf("Exit renamed from '%s' to '%s'", oldExitName, renameReq.NewExitName),
+			"exit_id":       exitID,
+			"old_exit_name": oldExitName,
+			"new_exit_name": renameReq.NewExitName,
+			"namespace":     newNamespace,
+		})
+		return
 	}
+
+	// Update fields (exit_name unchanged or not provided)
 	if req.Description != "" {
 		exit.SetDescription(req.Description)
 	}

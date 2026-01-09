@@ -215,8 +215,17 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 			if tx, ok := peer["tx_bytes"].(int64); ok {
 				totalTX += tx
 			}
-			// For namespace interfaces, inject the namespace latency into each peer
-			if nsLatency > 0 {
+			// For namespace interfaces, ALWAYS inject the namespace latency into each peer
+			// CRITICAL: Inject even when nsLatency = 0 (ping failed) so Gateway knows the difference
+			// between "ping failed" (latency_ms=0) and "not collected yet" (no latency_ms field)
+			if strings.Contains(ifaceName, "@ns-") {
+				peers[j]["latency_ms"] = nsLatency
+				if nsLatency > 0 {
+					logger.Debug("[VPNMetricsCollector] Injected latency %.2f ms into peer on interface %s", nsLatency, ifaceName)
+				} else {
+					logger.Debug("[VPNMetricsCollector] Injected latency=0 (ping failed) into peer on interface %s", ifaceName)
+				}
+			} else if nsLatency > 0 {
 				peers[j]["latency_ms"] = nsLatency
 				logger.Debug("[VPNMetricsCollector] Injected latency %.2f ms into peer on interface %s", nsLatency, ifaceName)
 			}
@@ -545,14 +554,18 @@ func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
 
 // pingNamespace pings 1.1.1.1 from inside a network namespace
 // Uses optimized ping command with minimal overhead
+// CRITICAL: Requires sudo because ip netns exec needs root privileges!
 func (v *VPNMetricsCollector) pingNamespace(namespace string) float64 {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	// Use single ping with minimal output parsing (-c 1 = one ping, -W 2 = 2 sec timeout, -q = quiet)
-	cmd := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "-q", "1.1.1.1")
+	// Use single ping with minimal output parsing (-c 1 = one ping, -W 1 = 1 sec timeout, -q = quiet)
+	// CRITICAL FIX: Must use sudo for ip netns exec commands!
+	// #nosec G204 -- namespace is validated internal identifier
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "-q", "1.1.1.1")
 	output, err := cmd.Output()
 	if err != nil {
+		logger.Debug("[VPNMetricsCollector] Ping failed for namespace %s: %v", namespace, err)
 		return 0
 	}
 
@@ -633,15 +646,25 @@ func (v *VPNMetricsCollector) collectNamespaceLatencies() {
 		}(ns)
 	}
 
-	// Collect results
+	// Collect results - CRITICAL: Store ALL results including failures!
+	// This ensures Gateway knows when ping failed vs. not yet collected
+	successCount := 0
+	failCount := 0
 	for i := 0; i < len(namespaces); i++ {
 		result := <-results
+		// Always store the result, even if 0 (failed ping)
+		// Gateway needs to know the difference between "not collected" and "ping failed"
+		v.namespaceLatencies[result.namespace] = result.latency
 		if result.latency > 0 {
-			v.namespaceLatencies[result.namespace] = result.latency
+			successCount++
 			logger.Debug("[VPNMetricsCollector] Namespace %s latency: %.2f ms", result.namespace, result.latency)
+		} else {
+			failCount++
+			logger.Warning("[VPNMetricsCollector] Namespace %s ping FAILED (0ms = no connectivity)", result.namespace)
 		}
 	}
-	logger.Debug("[VPNMetricsCollector] Collected latencies for %d namespaces", len(v.namespaceLatencies))
+	logger.Info("[VPNMetricsCollector] Latency collection: %d success, %d failed, %d total namespaces",
+		successCount, failCount, len(namespaces))
 }
 
 // parseBytes converts byte string to int64

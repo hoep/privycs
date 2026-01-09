@@ -292,6 +292,21 @@ export const deletePeer = async (peerId) => {
   return response
 }
 
+/**
+ * Rename an overlay provider/exit peer
+ * This initiates a two-phase rename: Gateway marks peer pending, sends command to Agent,
+ * Agent renames namespace/config/interface, confirms back, Gateway updates DB
+ * @param {number} peerId - Provider peer ID
+ * @param {string} newPeerName - New name for the peer
+ * @returns {Promise} Rename initiation result
+ */
+export const renameExit = async (peerId, newPeerName) => {
+  return await apiRequest(`/api/v1/peers/${peerId}/rename`, {
+    method: 'PUT',
+    data: { new_peer_name: newPeerName }
+  })
+}
+
 export default {
   // New API
   getProviderInterfaces,
@@ -319,5 +334,6 @@ export default {
   getNamespaceStatus,
   cleanupOrphanedNamespaces,
   deleteProvider,
-  deletePeer
+  deletePeer,
+  renameExit
 }

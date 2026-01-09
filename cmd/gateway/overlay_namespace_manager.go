@@ -35,11 +35,12 @@ func NewOverlayNamespaceManager(getDB func() *sql.DB, gateway *Gateway) *Overlay
 
 // NamespaceStatus represents the status of a namespace
 type NamespaceStatus struct {
-	Namespace    string `json:"namespace"`
-	Exists       bool   `json:"exists"`
-	InterfaceUp  bool   `json:"interface_up"`
-	VethPairUp   bool   `json:"veth_pair_up"`
-	RoutingTable int    `json:"routing_table,omitempty"`
+	Namespace      string `json:"namespace"`
+	Exists         bool   `json:"exists"`
+	InterfaceUp    bool   `json:"interface_up"`
+	ConnectivityOK bool   `json:"connectivity_ok"` // CRITICAL: Actual ping-based connectivity test
+	VethPairUp     bool   `json:"veth_pair_up"`
+	RoutingTable   int    `json:"routing_table,omitempty"`
 }
 
 // sendAgentCommand sends a command to the appropriate agent and waits for response
@@ -160,6 +161,7 @@ func (m *OverlayNamespaceManager) DeleteNamespaceViaAgent(ctx context.Context, a
 }
 
 // GetNamespaceStatusViaAgent gets namespace status via agent
+// Returns connectivity_ok which indicates actual ping-based connectivity test result
 func (m *OverlayNamespaceManager) GetNamespaceStatusViaAgent(ctx context.Context, agentID, peerName string) (*NamespaceStatus, error) {
 	result, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_status", map[string]interface{}{
 		"peer_name": peerName,
@@ -179,6 +181,11 @@ func (m *OverlayNamespaceManager) GetNamespaceStatusViaAgent(ctx context.Context
 		}
 		if wgUp, ok := resultData["wireguard_up"].(bool); ok {
 			status.InterfaceUp = wgUp
+		}
+		// CRITICAL: Parse actual connectivity test result
+		// This catches cases where interface is UP but VPN has no real connectivity
+		if connectivityOK, ok := resultData["connectivity_ok"].(bool); ok {
+			status.ConnectivityOK = connectivityOK
 		}
 	}
 
@@ -597,17 +604,23 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 		var oldStatus string
 		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'offline') FROM wireguard_peers WHERE id = $1`, peer.ID).Scan(&oldStatus)
 
-		// Determine new status
+		// Determine new status based on ACTUAL connectivity, not just interface status
+		// CRITICAL FIX: An interface can be UP but have no actual connectivity!
 		// Status mapping:
-		// - InterfaceUp = true → healthy
-		// - InterfaceUp = false but namespace exists → offline (not just unhealthy)
-		isConnected := status.InterfaceUp
+		// - ConnectivityOK = true  → healthy (ping through VPN tunnel succeeded)
+		// - InterfaceUp but NOT ConnectivityOK → unhealthy (VPN is up but no real connectivity)
+		// - InterfaceUp = false → offline (interface is down)
+		isConnected := status.ConnectivityOK // Use actual connectivity, NOT just InterfaceUp!
 		var newStatus string
-		if isConnected {
+		if status.ConnectivityOK {
 			newStatus = "healthy"
+		} else if status.InterfaceUp {
+			// CRITICAL: Interface is up but ping failed - this is the AT-PR-104 scenario
+			// Clients routed through this exit will have NO connectivity!
+			newStatus = "unhealthy"
+			logger.Warning("Exit point %s has interface UP but NO connectivity - marking unhealthy!", peer.PeerName)
 		} else {
-			// Interface is down - this means offline, not unhealthy
-			// "unhealthy" should only be used when interface is up but has connectivity issues
+			// Interface is down - completely offline
 			newStatus = "offline"
 		}
 

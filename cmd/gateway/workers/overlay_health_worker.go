@@ -42,8 +42,8 @@ func NewOverlayHealthWorker(db *sql.DB) *OverlayHealthWorker {
 
 // Start begins health check loop
 func (w *OverlayHealthWorker) Start() {
-	logger.Info("Overlay health worker started")
-	ticker := time.NewTicker(5 * time.Minute)
+	logger.Info("Overlay health worker started (1 minute interval for faster exit failure detection)")
+	ticker := time.NewTicker(1 * time.Minute) // CRITICAL: Reduced from 5m to 1m for faster detection
 	defer ticker.Stop()
 
 	for {

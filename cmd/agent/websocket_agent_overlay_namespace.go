@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -570,6 +571,8 @@ func (w *WebSocketAgent) deleteNetworkNamespace(namespace string) error {
 // ============================================================================
 
 // overlayNamespaceStatusCommand returns namespace and interface status
+// CRITICAL: Also tests actual connectivity via ping, not just interface status!
+// An interface can be UP but have no actual connectivity (e.g., when VPN server is down)
 func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface{}) *CommandResult {
 	peerName, _ := args["peer_name"].(string)
 
@@ -583,6 +586,7 @@ func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface
 	status := make(map[string]interface{})
 	status["peer_name"] = peerName
 	status["namespace"] = namespace
+	status["connectivity_ok"] = false // Default to false - MUST be proven true by ping
 
 	// Check if namespace exists - requires sudo
 	checkCmd := execCommand("ip", "netns", "list") // #nosec G204
@@ -602,6 +606,22 @@ func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface
 		ifCmd := execCommand("ip", "netns", "exec", namespace, "ip", "addr") // #nosec G204
 		ifOutput, _ := ifCmd.Output()
 		status["interfaces"] = string(ifOutput)
+
+		// CRITICAL: Test actual connectivity with ping through VPN tunnel
+		// This catches cases where interface is UP but VPN server is down/unreachable
+		// Uses 1.5s timeout - responsive but allows for high-latency servers
+		if status["wireguard_up"].(bool) {
+			ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+			// #nosec G204 -- namespace is validated internal identifier
+			pingCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
+			if pingCmd.Run() == nil {
+				status["connectivity_ok"] = true
+				logger.Debug("Connectivity check passed for %s", peerName)
+			} else {
+				logger.Warning("Connectivity check FAILED for %s - interface up but no ping response", peerName)
+			}
+			cancel()
+		}
 	}
 
 	return &CommandResult{

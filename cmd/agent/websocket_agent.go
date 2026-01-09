@@ -18,13 +18,13 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		metricsCh:      make(chan interface{}, 100),
 		statusCh:       make(chan interface{}, 10),
 		runtimeConfig: &AgentRuntimeConfig{
-			// Defaults until Gateway sends actual config
-			MetricsCollectionInterval:  2 * time.Second,
-			VPNMonitorInterval:         2 * time.Second,
-			CrowdSecReportInterval:     5 * time.Minute,
-			FirewallDriftCheckInterval: 30 * time.Second,
-			VPNTrafficMetricsInterval:  30 * time.Second,
-			OverlayHealthCheckInterval: 5 * time.Minute,
+			// Initial values from config file, runtime values sent by Gateway via WebSocket
+			MetricsCollectionInterval:  getMetricsCollectionInterval(),
+			VPNMonitorInterval:         getMetricsCollectionInterval(), // Uses same interval as metrics
+			CrowdSecReportInterval:     5 * time.Minute,                // Overridden by Gateway
+			FirewallDriftCheckInterval: 30 * time.Second,               // Overridden by Gateway
+			VPNTrafficMetricsInterval:  30 * time.Second,               // Overridden by Gateway
+			OverlayHealthCheckInterval: getOverlayHealthCheckInterval(),
 		},
 	}
 
@@ -47,18 +47,20 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent.ovpnOverlayStartup = NewOvpnOverlayStartupManager(agent.ovpnOverlayState, agent)
 	logger.Info("OpenVPN overlay namespace manager initialized")
 
-	// Initialize health recovery services (checks every 5 minutes)
+	// Initialize health recovery services with interval from config file
+	// Runtime interval is sent by Gateway via WebSocket and applied via UpdateInterval()
+	overlayHealthInterval := getOverlayHealthCheckInterval()
 	agent.overlayHealthRecovery = NewOverlayHealthRecovery(
 		agent.overlayState,
 		agent.overlayStartup,
-		5*time.Minute,
+		overlayHealthInterval,
 	)
 
 	// Initialize OpenVPN overlay health recovery service
 	agent.ovpnOverlayHealthRecovery = NewOvpnOverlayHealthRecovery(
 		agent.ovpnOverlayState,
 		agent.ovpnOverlayStartup,
-		5*time.Minute,
+		overlayHealthInterval,
 	)
 
 	// Run overlay startup sequences (restore autostart namespaces)

@@ -77,36 +77,48 @@ func CalculateVethSubnet(peerID int) (string, string, string, string) {
 }
 
 // CalculateVethSubnetFromIndex calculates veth subnet IPs from an encoded subnet index
-// The index is encoded as: thirdOctet * 256 + fourthOctet
+// The index is encoded by gateway as: thirdOctet * 256 + fourthOctet
+// where fourthOctet is the network address (already aligned to subnet size)
 // Returns: hostIP (with mask), nsIP (with mask), hostIPNoMask, subnetCIDR
 func CalculateVethSubnetFromIndex(encodedIndex int) (string, string, string, string) {
 	overlayNetConfig.mutex.RLock()
+	baseSubnet := overlayNetConfig.VethBaseSubnet
 	prefixLength := overlayNetConfig.VethPrefixLength
 	overlayNetConfig.mutex.RUnlock()
 
-	// Decode the subnet index
-	// Format: 10.thirdOctet.fourthOctet.{1,2}/30
-	// encodedIndex = thirdOctet * 256 + fourthOctet
-	thirdOctet := encodedIndex / 256
-	fourthOctet := encodedIndex % 256
+	// Parse the base subnet to get second octet (e.g., 200 from "10.200.0.0/16")
+	var firstOctet, secondOctet int
+	_, err := fmt.Sscanf(baseSubnet, "%d.%d.", &firstOctet, &secondOctet)
+	if err != nil {
+		firstOctet = 10
+		secondOctet = 200 // Default fallback
+	}
 
-	// Ensure valid range
-	if thirdOctet < 100 {
-		thirdOctet = 100
+	// Decode the subnet index
+	// Gateway encodes as: thirdOctet * 256 + fourthOctet (network address)
+	thirdOctet := encodedIndex / 256
+	fourthOctet := encodedIndex % 256 // This is already the network address!
+
+	// Ensure valid range for third octet
+	if thirdOctet < 0 {
+		thirdOctet = 0
 	}
 	if thirdOctet > 255 {
 		thirdOctet = 255
 	}
-	// Ensure fourthOctet is aligned to /30 (multiples of 4)
-	fourthOctet = (fourthOctet / 4) * 4
+
+	// Calculate subnet size and align fourthOctet to subnet boundary
+	subnetSize := 1 << (32 - prefixLength) // Number of IPs per subnet
+	networkAddr := (fourthOctet / subnetSize) * subnetSize
 
 	// Build the veth IPs
-	// Format: 10.thirdOctet.fourthOctet.{0,1,2,3}/prefixLength
-	// For /30: .0 = network, .1 = host, .2 = namespace, .3 = broadcast
-	hostIP := fmt.Sprintf("10.%d.%d.1/%d", thirdOctet, fourthOctet, prefixLength)
-	nsIP := fmt.Sprintf("10.%d.%d.2/%d", thirdOctet, fourthOctet, prefixLength)
-	hostIPNoMask := fmt.Sprintf("10.%d.%d.1", thirdOctet, fourthOctet)
-	subnetCIDR := fmt.Sprintf("10.%d.%d.0/%d", thirdOctet, fourthOctet, prefixLength)
+	// Network address: firstOctet.secondOctet.thirdOctet.networkAddr
+	// Host IP: networkAddr + 1
+	// Namespace IP: networkAddr + 2
+	hostIP := fmt.Sprintf("%d.%d.%d.%d/%d", firstOctet, secondOctet, thirdOctet, networkAddr+1, prefixLength)
+	nsIP := fmt.Sprintf("%d.%d.%d.%d/%d", firstOctet, secondOctet, thirdOctet, networkAddr+2, prefixLength)
+	hostIPNoMask := fmt.Sprintf("%d.%d.%d.%d", firstOctet, secondOctet, thirdOctet, networkAddr+1)
+	subnetCIDR := fmt.Sprintf("%d.%d.%d.%d/%d", firstOctet, secondOctet, thirdOctet, networkAddr, prefixLength)
 
 	return hostIP, nsIP, hostIPNoMask, subnetCIDR
 }

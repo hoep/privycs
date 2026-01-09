@@ -40,16 +40,17 @@ type DatabaseConf struct {
 }
 
 type AgentConfig struct {
-	ServerID                  string `json:"server_id"`
-	Location                  string `json:"location"`
-	APIPort                   int    `json:"api_port"`
-	MetricsPort               int    `json:"metrics_port"`
-	MonitoringEnabled         bool   `json:"monitoring_enabled"`
-	VPNMonitorInterval        string `json:"vpn_monitor_interval"` // Renamed from wireguard_monitor_interval - covers WG+OVPN
-	MetricsCollectionInterval string `json:"metrics_collection_interval"`
-	LatencyMonitorInterval    string `json:"latency_monitor_interval"`
-	GatewayURL                string `json:"gateway_url"`
-	// NOTE: CrowdSecReportInterval and FirewallDriftCheckInterval are sent by Gateway via WebSocket
+	ServerID                   string `json:"server_id"`
+	Location                   string `json:"location"`
+	APIPort                    int    `json:"api_port"`
+	MetricsPort                int    `json:"metrics_port"`
+	MonitoringEnabled          bool   `json:"monitoring_enabled"`
+	VPNMonitorInterval         string `json:"vpn_monitor_interval"` // Renamed from wireguard_monitor_interval - covers WG+OVPN
+	MetricsCollectionInterval  string `json:"metrics_collection_interval"`
+	LatencyMonitorInterval     string `json:"latency_monitor_interval"`
+	OverlayHealthCheckInterval string `json:"overlay_health_check_interval"` // Initial fallback, runtime value from Gateway
+	GatewayURL                 string `json:"gateway_url"`
+	// NOTE: Runtime intervals (CrowdSec, Firewall, OverlayHealth) are sent by Gateway via WebSocket
 }
 
 type GatewayConf struct {
@@ -260,5 +261,29 @@ func getLatencyMonitorInterval() time.Duration {
 	return interval
 }
 
-// NOTE: CrowdSec and Firewall intervals are now sent by Gateway via WebSocket
+// getOverlayHealthCheckInterval returns the configured overlay health check interval from config file
+// This is the initial fallback value before Gateway sends runtime config via WebSocket
+func getOverlayHealthCheckInterval() time.Duration {
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		// Fallback to 1 minute if config cannot be loaded
+		return 1 * time.Minute
+	}
+
+	if config.Agent.OverlayHealthCheckInterval == "" {
+		// Fallback to 1 minute if not configured
+		return 1 * time.Minute
+	}
+
+	interval, err := time.ParseDuration(config.Agent.OverlayHealthCheckInterval)
+	if err != nil {
+		// Fallback to 1 minute if parsing fails
+		return 1 * time.Minute
+	}
+
+	return interval
+}
+
+// NOTE: Runtime intervals (CrowdSec, Firewall, OverlayHealth) are sent by Gateway via WebSocket
 // See handleSystemConfig() in websocket_agent_handlers.go
+// The config file values are only used as initial fallbacks before Gateway connection
