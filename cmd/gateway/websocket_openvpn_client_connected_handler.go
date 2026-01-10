@@ -12,93 +12,21 @@ import (
 )
 
 // ============================================================================
-// OPENVPN CLIENT CONNECTED HANDLER
+// OPENVPN CLIENT ROUTING LOGIC
 // ============================================================================
 //
-// Handles openvpn_client_connected events from agents and triggers auto-routing
-// for OpenVPN overlay clients using the UnifiedRoutingEngine.
+// Contains the routing logic for OpenVPN overlay clients using UnifiedRoutingEngine.
+// The actual message handlers are in websocket_openvpn_handlers.go
+// (handleOpenVPNClientConnect, handleOpenVPNClientDisconnect).
 //
-// This enables cross-protocol routing where OpenVPN clients can be routed
-// through either WireGuard or OpenVPN overlay exits.
+// This file provides:
+// - processOpenVPNAutoRouting: Main routing setup for connected clients
+// - processOpenVPNAutoRoutingByCommonName: Routing when interface is unknown
+// - TriggerMissingOpenVPNRouting: Trigger routing for clients missing rules
+// - ProcessCrossProtocolHealthRerouting: Health-based rerouting
 //
 // Compliance: CLAUDE.md - Gateway-only DB access, WebSocket for agent commands
 // ============================================================================
-
-// handleOpenVPNClientConnected processes openvpn_client_connected events from agent
-func (g *Gateway) handleOpenVPNClientConnected(agent *AgentConnection, msg GatewayMessage) {
-	// Extract required fields
-	interfaceName, ok := msg.Data["interface_name"].(string)
-	if !ok || interfaceName == "" {
-		logger.Error("Invalid openvpn_client_connected message - missing interface_name")
-		return
-	}
-
-	commonName, ok := msg.Data["common_name"].(string)
-	if !ok || commonName == "" {
-		logger.Error("Invalid openvpn_client_connected message - missing common_name")
-		return
-	}
-
-	realAddress, _ := msg.Data["real_address"].(string)
-	virtualAddress, _ := msg.Data["virtual_address"].(string)
-
-	logger.Info("OpenVPN client connected: interface=%s, cn=%s, real=%s, virtual=%s",
-		interfaceName, commonName, realAddress, virtualAddress)
-
-	// Store activity event
-	go func() {
-		if err := g.storeOpenVPNClientEvent(
-			"connected",
-			commonName,
-			realAddress,
-			virtualAddress,
-			interfaceName,
-			agent.ID,
-		); err != nil {
-			logger.Error("Failed to store OpenVPN client connected event: %v", err)
-		}
-	}()
-
-	// Process auto-routing in background
-	go g.processOpenVPNAutoRouting(agent.ID, interfaceName, commonName, realAddress, virtualAddress)
-}
-
-// handleOpenVPNClientDisconnected processes openvpn_client_disconnected events
-func (g *Gateway) handleOpenVPNClientDisconnected(agent *AgentConnection, msg GatewayMessage) {
-	interfaceName, _ := msg.Data["interface_name"].(string)
-	commonName, _ := msg.Data["common_name"].(string)
-	bytesReceived, _ := msg.Data["bytes_received"].(float64)
-	bytesSent, _ := msg.Data["bytes_sent"].(float64)
-	duration, _ := msg.Data["duration_seconds"].(float64)
-
-	logger.Info("OpenVPN client disconnected: interface=%s, cn=%s, duration=%ds, rx=%d, tx=%d",
-		interfaceName, commonName, int(duration), int64(bytesReceived), int64(bytesSent))
-
-	// Update client status in database
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		db := g.dbManager.GetDB()
-		_, err := db.ExecContext(ctx, `
-			UPDATE openvpn_clients
-			SET is_connected = false,
-				bytes_received = $1,
-				bytes_sent = $2,
-				last_ref = NOW(),
-				updated_at = NOW()
-			WHERE certificate_cn = $3
-			  AND interface_id IN (
-				SELECT id FROM openvpn_interfaces
-				WHERE interface_name = $4 AND agent_id = $5
-			  )
-		`, int64(bytesReceived), int64(bytesSent), commonName, interfaceName, agent.ID)
-
-		if err != nil {
-			logger.Error("Failed to update disconnected OpenVPN client: %v", err)
-		}
-	}()
-}
 
 // processOpenVPNAutoRouting handles automatic routing setup for newly connected OpenVPN clients
 func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, realAddress, virtualAddress string) {

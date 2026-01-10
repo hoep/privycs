@@ -40,6 +40,11 @@ type OpenVPNLogMonitor struct {
 	// Mobile clients often briefly disconnect during network switches
 	pendingDisconnects     map[string]time.Time
 	pendingDisconnectMutex sync.Mutex
+
+	// Track known clients for detecting new connections in periodic sync
+	// Key: common_name, Value: client details
+	knownClients      map[string]OpenVPNClientInfo
+	knownClientsMutex sync.RWMutex
 }
 
 // ============================================================================
@@ -73,6 +78,7 @@ func NewOpenVPNLogMonitor(agent *WebSocketAgent, logFile string) *OpenVPNLogMoni
 		stopCh:             make(chan struct{}),
 		useJournal:         useJournal,
 		pendingDisconnects: make(map[string]time.Time),
+		knownClients:       make(map[string]OpenVPNClientInfo),
 	}
 }
 
@@ -118,6 +124,7 @@ func (m *OpenVPNLogMonitor) periodicStatusSync() {
 }
 
 // sendFullStatusUpdate reads all status files and sends current connected clients to gateway
+// Also detects new connections and disconnections by comparing with previous state
 func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 	statusFiles := []string{
 		"/var/log/openvpn/status.log",
@@ -157,6 +164,9 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 		}
 	}
 
+	// Detect new connections and disconnections by comparing with known clients
+	m.detectClientChanges(clientsMap)
+
 	// Build lists for the message
 	clientList := make([]string, 0, len(clientsMap))
 	clientDetails := make([]OpenVPNClientInfo, 0, len(clientsMap))
@@ -177,6 +187,73 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 	})
 	if err != nil {
 		logger.Error("Failed to send openvpn_status_sync: %v", err)
+	}
+}
+
+// detectClientChanges compares current clients with known clients and sends
+// openvpn_client_connect events for new clients and openvpn_client_disconnect
+// events for clients that have disconnected. This ensures routing is applied
+// even if real-time log detection missed the connection event.
+func (m *OpenVPNLogMonitor) detectClientChanges(currentClients map[string]OpenVPNClientInfo) {
+	m.knownClientsMutex.Lock()
+	defer m.knownClientsMutex.Unlock()
+
+	// Detect NEW clients (in current but not in known)
+	for cn, client := range currentClients {
+		if _, existed := m.knownClients[cn]; !existed {
+			log.Printf("[INFO] agent: OpenVPN periodic sync detected new client: %s (VirtAddr: %s)", cn, client.VirtualAddress)
+
+			// Send openvpn_client_connect event
+			err := m.agent.SendMessage(GatewayMessage{
+				Type: "openvpn_client_connect",
+				Data: map[string]interface{}{
+					"interface_name":  "unknown", // Status files don't always have interface info
+					"client_name":     cn,
+					"common_name":     cn,
+					"real_address":    client.RealAddress,
+					"virtual_address": client.VirtualAddress,
+					"timestamp":       time.Now().Unix(),
+					"source":          "periodic_sync", // Distinguish from real-time detection
+				},
+			})
+			if err != nil {
+				log.Printf("[ERROR] agent: Failed to send openvpn_client_connect for %s: %v", cn, err)
+			} else {
+				log.Printf("[INFO] agent: Sent openvpn_client_connect event for client %s (from periodic sync)", cn)
+			}
+		}
+	}
+
+	// Detect DISCONNECTED clients (in known but not in current)
+	for cn, client := range m.knownClients {
+		if _, exists := currentClients[cn]; !exists {
+			log.Printf("[INFO] agent: OpenVPN periodic sync detected disconnected client: %s", cn)
+
+			// Send openvpn_client_disconnect event
+			err := m.agent.SendMessage(GatewayMessage{
+				Type: "openvpn_client_disconnect",
+				Data: map[string]interface{}{
+					"interface_name":  "unknown",
+					"client_name":     cn,
+					"common_name":     cn,
+					"real_address":    client.RealAddress,
+					"virtual_address": client.VirtualAddress,
+					"timestamp":       time.Now().Unix(),
+					"source":          "periodic_sync",
+				},
+			})
+			if err != nil {
+				log.Printf("[ERROR] agent: Failed to send openvpn_client_disconnect for %s: %v", cn, err)
+			} else {
+				log.Printf("[INFO] agent: Sent openvpn_client_disconnect event for client %s (from periodic sync)", cn)
+			}
+		}
+	}
+
+	// Update known clients to current state
+	m.knownClients = make(map[string]OpenVPNClientInfo)
+	for cn, client := range currentClients {
+		m.knownClients[cn] = client
 	}
 }
 

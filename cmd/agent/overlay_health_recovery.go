@@ -116,24 +116,36 @@ type unhealthyEntry struct {
 	reason string
 }
 
+// unhealthyStats holds statistics about unhealthy namespaces by reason
+type unhealthyStats struct {
+	nsMissing  int // Namespace not running
+	wgDown     int // WireGuard not running in namespace
+	pingFailed int // Ping connectivity check failed
+}
+
 // checkAndRecoverNamespaces checks all namespaces and restarts unhealthy ones in parallel
 func (r *OverlayHealthRecovery) checkAndRecoverNamespaces() {
+	logger.Info("WireGuard overlay health check: starting check cycle")
 	namespaces := r.state.GetAllNamespaces()
+	logger.Info("WireGuard overlay health check: found %d namespaces in state", len(namespaces))
 	if len(namespaces) == 0 {
+		logger.Info("WireGuard overlay health check: no namespaces to check")
 		return
 	}
 
 	// Update status for healthy namespaces based on ping connectivity
 	r.updateHealthyNamespaceStatus(namespaces)
 
-	unhealthyList := r.identifyUnhealthyNamespaces(namespaces)
+	unhealthyList, unhealthyStats := r.identifyUnhealthyNamespaces(namespaces)
 	if len(unhealthyList) == 0 {
+		logger.Info("WireGuard overlay health check: all namespaces healthy, syncing status to Gateway")
 		// Even if no unhealthy namespaces, sync status to Gateway
 		r.syncHealthStatusToGateway()
 		return
 	}
 
-	logger.Info("Overlay health check: found %d unhealthy interfaces, starting parallel recovery", len(unhealthyList))
+	logger.Info("WireGuard overlay health check: found %d unhealthy interfaces (ns_missing: %d, wg_down: %d, ping_failed: %d), starting parallel recovery",
+		len(unhealthyList), unhealthyStats.nsMissing, unhealthyStats.wgDown, unhealthyStats.pingFailed)
 	recoveredCount := r.recoverUnhealthyNamespaces(unhealthyList)
 	logger.Info("Overlay health recovery completed: %d/%d recovered", recoveredCount, len(unhealthyList))
 
@@ -147,23 +159,56 @@ func (r *OverlayHealthRecovery) checkAndRecoverNamespaces() {
 
 // updateHealthyNamespaceStatus marks namespaces as active if ping succeeds
 // This ensures healthy namespaces have their status properly set for Gateway sync
+// Uses parallel ping checks for performance (max 20 concurrent)
 func (r *OverlayHealthRecovery) updateHealthyNamespaceStatus(namespaces []*OverlayNamespaceEntry) {
+	startTime := time.Now()
+	var wg sync.WaitGroup
+	semaphore := make(chan struct{}, 20) // Max 20 concurrent ping checks
+
+	var checkedCount, activeCount, disconnectedCount, skippedCount int32
+	var countMu sync.Mutex
+
 	for _, entry := range namespaces {
 		if !entry.Autostart {
+			countMu.Lock()
+			skippedCount++
+			countMu.Unlock()
 			continue
 		}
 
-		// Check if namespace and WireGuard are running
-		if IsNamespaceRunning(entry.PeerName) && IsWireGuardRunningInNamespace(entry.PeerName) {
-			// Verify actual connectivity with ping
-			if r.checkConnectivity(entry.PeerName) {
-				entry.Status = "active"
-			} else {
-				// Will be picked up by identifyUnhealthyNamespaces
-				entry.Status = "disconnected"
+		wg.Add(1)
+		go func(e *OverlayNamespaceEntry) {
+			defer wg.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			countMu.Lock()
+			checkedCount++
+			countMu.Unlock()
+
+			// Check if namespace and WireGuard are running
+			if IsNamespaceRunning(e.PeerName) && IsWireGuardRunningInNamespace(e.PeerName) {
+				// Verify actual connectivity with ping
+				if r.checkConnectivity(e.PeerName) {
+					e.Status = "active"
+					countMu.Lock()
+					activeCount++
+					countMu.Unlock()
+				} else {
+					// Will be picked up by identifyUnhealthyNamespaces
+					e.Status = "disconnected"
+					countMu.Lock()
+					disconnectedCount++
+					countMu.Unlock()
+				}
 			}
-		}
+		}(entry)
 	}
+
+	wg.Wait()
+	elapsed := time.Since(startTime)
+	logger.Info("WireGuard overlay health check: parallel status update completed in %v (checked: %d, active: %d, disconnected: %d, skipped: %d)",
+		elapsed, checkedCount, activeCount, disconnectedCount, skippedCount)
 }
 
 // syncHealthStatusToGateway sends current health status to Gateway for DB update
@@ -194,13 +239,18 @@ func (r *OverlayHealthRecovery) syncHealthStatusToGateway() {
 }
 
 // identifyUnhealthyNamespaces scans all namespaces and returns those that need recovery
+// Uses the status already set by updateHealthyNamespaceStatus() to avoid redundant ping checks
 // Implements exponential backoff: after 3 failed attempts, skip for increasing intervals
-func (r *OverlayHealthRecovery) identifyUnhealthyNamespaces(namespaces []*OverlayNamespaceEntry) []unhealthyEntry {
+// Returns both the unhealthy list and statistics for detailed logging
+func (r *OverlayHealthRecovery) identifyUnhealthyNamespaces(namespaces []*OverlayNamespaceEntry) ([]unhealthyEntry, unhealthyStats) {
 	var unhealthyList []unhealthyEntry
+	var stats unhealthyStats
 	var skippedBackoff int
+	var skippedAutostart int
 
 	for _, entry := range namespaces {
 		if !entry.Autostart {
+			skippedAutostart++
 			continue
 		}
 
@@ -218,23 +268,36 @@ func (r *OverlayHealthRecovery) identifyUnhealthyNamespaces(namespaces []*Overla
 			}
 		}
 
+		// Use status already set by updateHealthyNamespaceStatus() for "disconnected" entries
+		// Only do additional checks for entries that weren't checked (namespace/wg not running)
+		if entry.Status == "disconnected" {
+			// Status was set by updateHealthyNamespaceStatus() - no need to re-ping
+			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "ping failed - no connectivity"})
+			stats.pingFailed++
+			continue
+		}
+
+		// For entries not yet checked (status not set to active/disconnected), do full check
 		namespaceExists := IsNamespaceRunning(entry.PeerName)
 		wireguardUp := IsWireGuardRunningInNamespace(entry.PeerName)
 
 		if !namespaceExists {
 			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "namespace not running"})
+			stats.nsMissing++
 		} else if !wireguardUp {
 			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "wireguard not running"})
-		} else if !r.checkConnectivity(entry.PeerName) {
-			unhealthyList = append(unhealthyList, unhealthyEntry{entry, "ping failed - no connectivity"})
+			stats.wgDown++
 		}
+		// Note: If namespace and WireGuard are running but status != "active",
+		// the entry was already marked as disconnected by updateHealthyNamespaceStatus
 	}
 
-	if skippedBackoff > 0 {
-		logger.Debug("Skipped %d peers due to backoff (multiple failed recovery attempts)", skippedBackoff)
+	if skippedBackoff > 0 || skippedAutostart > 0 {
+		logger.Info("WireGuard overlay health check: skipped %d (backoff) + %d (autostart=false) namespaces",
+			skippedBackoff, skippedAutostart)
 	}
 
-	return unhealthyList
+	return unhealthyList, stats
 }
 
 // recoverUnhealthyNamespaces attempts to recover all unhealthy namespaces in parallel

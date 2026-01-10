@@ -51,7 +51,7 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 
 	// Parse namespace routing parameters
 	namespace, _ := args["namespace"].(string)
-	vethHost, _ := args["veth_host"].(string)
+	_, _ = args["veth_host"].(string) // vethHost not used - route calculation uses vethGatewayIP
 	vethNs, _ := args["veth_ns"].(string)
 	tunnelIP, _ := args["tunnel_ip"].(string)
 	gatewayIP, _ := args["gateway_ip"].(string)
@@ -142,12 +142,11 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 	}
 
 	// Step 4: Add return route in namespace for client subnet
+	// IMPORTANT: ensureNamespaceReturnRoute expects namespace-side IP (vethGatewayIP)
+	// It internally calls namespaceToHostIP() to get the host IP for the gateway.
+	// Do NOT pass hostSideIP here - that would cause double subtraction resulting in network address!
 	clientSubnet := w.getClientSubnet(clientIP)
-	hostSideIP := extractIPFromVeth(vethHost)
-	if hostSideIP == "" {
-		hostSideIP = w.namespaceToHostIP(vethGatewayIP)
-	}
-	if err := w.ensureNamespaceReturnRoute(namespace, clientSubnet, hostSideIP); err != nil {
+	if err := w.ensureNamespaceReturnRoute(namespace, clientSubnet, vethGatewayIP); err != nil {
 		logger.Warning("Failed to setup namespace return route: %v", err)
 		// Non-fatal - might already be set up
 	}

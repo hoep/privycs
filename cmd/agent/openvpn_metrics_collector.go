@@ -35,9 +35,18 @@ type OpenVPNMetricsCollector struct {
 
 // OpenVPNInterfaceState tracks interface state
 type OpenVPNInterfaceState struct {
-	Name           string
-	ManagementPort int
-	LastCheck      time.Time
+	Name            string
+	ManagementPort  int
+	LastCheck       time.Time
+	PreviousClients map[string]*OpenVPNClientSnapshot // Track clients for connect/disconnect detection
+}
+
+// OpenVPNClientSnapshot stores client data for comparison between collection cycles
+type OpenVPNClientSnapshot struct {
+	CommonName     string
+	RealAddress    string
+	VirtualAddress string
+	ConnectedSince int64
 }
 
 // ============================================================================
@@ -180,6 +189,9 @@ func (c *OpenVPNMetricsCollector) collectInterfaceMetrics(iface *OpenVPNInterfac
 		log.Printf("[DEBUG] agent: - Client: %s (VirtAddr: %s, RealAddr: %s)", client.CommonName, client.VirtualAddress, client.RealAddress)
 	}
 
+	// Detect client connect/disconnect events by comparing with previous state
+	c.detectClientEvents(iface, status)
+
 	// Send metrics to Gateway via WebSocket
 	c.sendMetrics(iface.Name, status, loadStats)
 
@@ -191,6 +203,82 @@ func (c *OpenVPNMetricsCollector) collectInterfaceMetrics(iface *OpenVPNInterfac
 	c.mutex.Unlock()
 
 	return nil
+}
+
+// detectClientEvents compares current clients with previous state and sends connect/disconnect events
+func (c *OpenVPNMetricsCollector) detectClientEvents(iface *OpenVPNInterfaceState, status *OpenVPNStatus) {
+	// Build current clients map (key: CommonName)
+	currentClients := make(map[string]*OpenVPNClientSnapshot)
+	for _, client := range status.Clients {
+		currentClients[client.CommonName] = &OpenVPNClientSnapshot{
+			CommonName:     client.CommonName,
+			RealAddress:    client.RealAddress,
+			VirtualAddress: client.VirtualAddress,
+			ConnectedSince: client.ConnectedSince,
+		}
+	}
+
+	// Get previous clients (thread-safe)
+	c.mutex.RLock()
+	previousClients := iface.PreviousClients
+	if previousClients == nil {
+		previousClients = make(map[string]*OpenVPNClientSnapshot)
+	}
+	c.mutex.RUnlock()
+
+	// Detect new clients (in current but not in previous)
+	for cn, client := range currentClients {
+		if _, existed := previousClients[cn]; !existed {
+			log.Printf("[INFO] agent: OpenVPN client connected: %s on %s (VirtAddr: %s)", cn, iface.Name, client.VirtualAddress)
+			c.sendClientConnectEvent(iface.Name, client)
+		}
+	}
+
+	// Detect disconnected clients (in previous but not in current)
+	for cn, client := range previousClients {
+		if _, exists := currentClients[cn]; !exists {
+			log.Printf("[INFO] agent: OpenVPN client disconnected: %s from %s", cn, iface.Name)
+			c.sendClientDisconnectEvent(iface.Name, client)
+		}
+	}
+
+	// Update previous clients for next cycle (thread-safe)
+	c.mutex.Lock()
+	iface.PreviousClients = currentClients
+	c.mutex.Unlock()
+}
+
+// sendClientConnectEvent sends openvpn_client_connect event to Gateway
+func (c *OpenVPNMetricsCollector) sendClientConnectEvent(interfaceName string, client *OpenVPNClientSnapshot) {
+	c.agent.SendMessage(GatewayMessage{
+		Type: "openvpn_client_connect",
+		Data: map[string]interface{}{
+			"interface_name":  interfaceName,
+			"client_name":     client.CommonName,
+			"common_name":     client.CommonName,
+			"real_address":    client.RealAddress,
+			"virtual_address": client.VirtualAddress,
+			"connected_since": client.ConnectedSince,
+			"timestamp":       time.Now().Unix(),
+		},
+	})
+	log.Printf("[INFO] agent: Sent openvpn_client_connect event for %s on %s", client.CommonName, interfaceName)
+}
+
+// sendClientDisconnectEvent sends openvpn_client_disconnect event to Gateway
+func (c *OpenVPNMetricsCollector) sendClientDisconnectEvent(interfaceName string, client *OpenVPNClientSnapshot) {
+	c.agent.SendMessage(GatewayMessage{
+		Type: "openvpn_client_disconnect",
+		Data: map[string]interface{}{
+			"interface_name":  interfaceName,
+			"client_name":     client.CommonName,
+			"common_name":     client.CommonName,
+			"real_address":    client.RealAddress,
+			"virtual_address": client.VirtualAddress,
+			"timestamp":       time.Now().Unix(),
+		},
+	})
+	log.Printf("[INFO] agent: Sent openvpn_client_disconnect event for %s from %s", client.CommonName, interfaceName)
 }
 
 // ============================================================================
@@ -225,9 +313,10 @@ func (c *OpenVPNMetricsCollector) discoverInterfaces() {
 			// Add or update interface
 			if _, exists := c.interfaces[interfaceName]; !exists {
 				c.interfaces[interfaceName] = &OpenVPNInterfaceState{
-					Name:           interfaceName,
-					ManagementPort: managementPort,
-					LastCheck:      time.Time{},
+					Name:            interfaceName,
+					ManagementPort:  managementPort,
+					LastCheck:       time.Time{},
+					PreviousClients: make(map[string]*OpenVPNClientSnapshot),
 				}
 				log.Printf("[INFO] agent: Discovered OpenVPN interface: %s (management port: %d)", interfaceName, managementPort)
 			}
@@ -310,9 +399,10 @@ func (c *OpenVPNMetricsCollector) AddInterface(name string, managementPort int) 
 	defer c.mutex.Unlock()
 
 	c.interfaces[name] = &OpenVPNInterfaceState{
-		Name:           name,
-		ManagementPort: managementPort,
-		LastCheck:      time.Time{},
+		Name:            name,
+		ManagementPort:  managementPort,
+		LastCheck:       time.Time{},
+		PreviousClients: make(map[string]*OpenVPNClientSnapshot),
 	}
 
 	log.Printf("[INFO] agent: Added OpenVPN interface to metrics collector: %s (port: %d)", name, managementPort)
