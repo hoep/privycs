@@ -92,6 +92,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize overlay subnet allocator for collision-free veth subnet allocation
 	subnetAllocator := NewOverlaySubnetAllocator(func() *sql.DB { return connectionPool.GetDB() })
 
+	// Initialize Unified VPN repository for protocol-agnostic queries
+	unifiedVPNRepo := NewUnifiedVPNRepository(db)
+
 	gateway := &Gateway{
 		agents:    make(map[string]*AgentConnection),
 		dbManager: dbManager,
@@ -127,6 +130,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		pendingPeerStateChanges:    make(map[string]*PendingPeerStateChange),
 		subnetAllocator:            subnetAllocator,
 		openvpnMissedSyncs:         make(map[string]int), // OpenVPN client flapping prevention
+		unifiedVPNRepo:             unifiedVPNRepo,       // Protocol-agnostic VPN queries
 	}
 
 	// Initialize system agent manager for local/hybrid deployment support

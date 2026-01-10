@@ -353,6 +353,63 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/openvpn/pki'
   },
 
+  // ============================================================================
+  // UNIFIED VPN MANAGEMENT (Protocol-Agnostic)
+  // ============================================================================
+
+  // Unified VPN Overview - redirects to interfaces
+  {
+    path: '/vpn/unified',
+    redirect: '/vpn/unified/interfaces',
+    meta: {
+      requiresAuth: true
+    }
+  },
+
+  // Unified VPN Interfaces (WireGuard + OpenVPN combined view)
+  {
+    path: '/vpn/unified/interfaces',
+    name: 'UnifiedInterfaces',
+    component: () => import('@/views/vpn/unified/UnifiedInterfacesView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'VPN Interfaces'
+    }
+  },
+
+  // Unified VPN Interface Detail
+  {
+    path: '/vpn/unified/interfaces/:protocol/:id',
+    name: 'UnifiedInterfaceDetail',
+    component: () => import('@/views/vpn/unified/UnifiedInterfaceDetail.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'VPN Interface Detail'
+    }
+  },
+
+  // Unified VPN Connections (WireGuard Peers + OpenVPN Clients combined)
+  {
+    path: '/vpn/unified/connections',
+    name: 'UnifiedConnections',
+    component: () => import('@/views/vpn/unified/UnifiedConnectionsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'VPN Connections'
+    }
+  },
+
+  // Unified VPN Connection Detail
+  {
+    path: '/vpn/unified/connections/:protocol/:id',
+    name: 'UnifiedConnectionDetail',
+    component: () => import('@/views/vpn/unified/UnifiedConnectionDetail.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'VPN Connection Detail'
+    }
+  },
+
   // Overlay Providers (Multi-hop VPN Exit Points)
   {
     path: '/overlay',

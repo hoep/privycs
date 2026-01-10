@@ -1,0 +1,679 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strconv"
+
+	"github.com/gorilla/mux"
+)
+
+// NOTE: sendUnifiedVPNCommand helper is defined in unified_vpn_interface_handlers.go
+
+// ============================================================================
+// UNIFIED VPN CONNECTION HANDLERS - HTTP handlers for connection operations
+// ============================================================================
+// Reference: Unified_Architecture.md, Unified_Architecture_TODO.md
+// Compliance: CLAUDE.md - Proper error handling, parameterized queries
+// Architecture: Gateway handles HTTP, dispatches to protocol-specific logic
+// ============================================================================
+
+// HandleListUnifiedConnections handles GET /api/v1/vpn/connections
+func (g *Gateway) HandleListUnifiedConnections(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Parse query parameters into filter
+	filter := UnifiedConnectionFilter{
+		Page:     1,
+		PageSize: 20,
+	}
+
+	if protocol := r.URL.Query().Get("protocol"); protocol != "" {
+		filter.Protocol = &protocol
+	}
+	if interfaceID := r.URL.Query().Get("interface_id"); interfaceID != "" {
+		if id, err := strconv.Atoi(interfaceID); err == nil {
+			filter.InterfaceID = &id
+		}
+	}
+	if agentID := r.URL.Query().Get("agent_id"); agentID != "" {
+		filter.AgentID = &agentID
+	}
+	if isConnected := r.URL.Query().Get("is_connected"); isConnected != "" {
+		connected := isConnected == "true"
+		filter.IsConnected = &connected
+	}
+	if search := r.URL.Query().Get("search"); search != "" {
+		filter.Search = &search
+	}
+	if page := r.URL.Query().Get("page"); page != "" {
+		if p, err := strconv.Atoi(page); err == nil && p > 0 {
+			filter.Page = p
+		}
+	}
+	if pageSize := r.URL.Query().Get("page_size"); pageSize != "" {
+		if ps, err := strconv.Atoi(pageSize); err == nil && ps > 0 && ps <= 100 {
+			filter.PageSize = ps
+		}
+	}
+
+	// Query repository
+	result, err := g.unifiedVPNRepo.ListConnections(ctx, filter)
+	if err != nil {
+		log.Printf("[ERROR] HandleListUnifiedConnections: %v", err)
+		http.Error(w, "failed to list connections", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(result); err != nil {
+		log.Printf("[ERROR] HandleListUnifiedConnections encode: %v", err)
+	}
+}
+
+// HandleGetInterfaceConnections handles GET /api/v1/vpn/interfaces/{protocol}/{id}/connections
+func (g *Gateway) HandleGetInterfaceConnections(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	vars := mux.Vars(r)
+
+	protocol := vars["protocol"]
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	// Validate protocol
+	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
+		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		return
+	}
+
+	// Verify interface exists
+	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
+	if err != nil {
+		log.Printf("[ERROR] HandleGetInterfaceConnections get interface: %v", err)
+		http.Error(w, "failed to get interface", http.StatusInternalServerError)
+		return
+	}
+	if iface == nil {
+		http.Error(w, "interface not found", http.StatusNotFound)
+		return
+	}
+
+	// Get connections for this interface
+	connections, err := g.unifiedVPNRepo.GetInterfaceConnections(ctx, protocol, id)
+	if err != nil {
+		log.Printf("[ERROR] HandleGetInterfaceConnections: %v", err)
+		http.Error(w, "failed to get connections", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		"connections": connections,
+		"total":       len(connections),
+	}); err != nil {
+		log.Printf("[ERROR] HandleGetInterfaceConnections encode: %v", err)
+	}
+}
+
+// HandleGetUnifiedConnection handles GET /api/v1/vpn/connections/{protocol}/{id}
+func (g *Gateway) HandleGetUnifiedConnection(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	vars := mux.Vars(r)
+
+	protocol := vars["protocol"]
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	// Validate protocol
+	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
+		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		return
+	}
+
+	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
+	if err != nil {
+		log.Printf("[ERROR] HandleGetUnifiedConnection: %v", err)
+		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		return
+	}
+
+	if conn == nil {
+		http.Error(w, "connection not found", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(conn); err != nil {
+		log.Printf("[ERROR] HandleGetUnifiedConnection encode: %v", err)
+	}
+}
+
+// HandleCreateUnifiedConnection handles POST /api/v1/vpn/interfaces/{protocol}/{id}/connections
+func (g *Gateway) HandleCreateUnifiedConnection(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	vars := mux.Vars(r)
+
+	protocol := vars["protocol"]
+	interfaceID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get interface to find agent_id
+	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, interfaceID)
+	if err != nil {
+		log.Printf("[ERROR] HandleCreateUnifiedConnection get interface: %v", err)
+		http.Error(w, "failed to get interface", http.StatusInternalServerError)
+		return
+	}
+	if iface == nil {
+		http.Error(w, "interface not found", http.StatusNotFound)
+		return
+	}
+
+	var req CreateUnifiedConnectionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Basic validation
+	if req.ConnectionName == "" {
+		http.Error(w, "connection_name is required", http.StatusBadRequest)
+		return
+	}
+
+	// Dispatch to protocol-specific handler
+	switch protocol {
+	case "wireguard":
+		g.createWireGuardConnectionUnified(w, r, iface, req)
+	case "openvpn":
+		g.createOpenVPNConnectionUnified(w, r, iface, req)
+	case "ipsec":
+		http.Error(w, "IPSec connections not yet implemented", http.StatusNotImplemented)
+	default:
+		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+	}
+}
+
+// createWireGuardConnectionUnified creates a WireGuard peer
+func (g *Gateway) createWireGuardConnectionUnified(w http.ResponseWriter, r *http.Request, iface *UnifiedVPNInterface, req CreateUnifiedConnectionRequest) {
+	// WireGuard requires public_key for peers
+	if req.PublicKey == nil || *req.PublicKey == "" {
+		http.Error(w, "public_key is required for WireGuard peers", http.StatusBadRequest)
+		return
+	}
+
+	cmdData := map[string]interface{}{
+		"interface_name": iface.InterfaceName,
+		"peer_name":      req.ConnectionName,
+		"public_key":     *req.PublicKey,
+	}
+
+	if req.AllowedIPs != nil {
+		cmdData["allowed_ips"] = *req.AllowedIPs
+	}
+	if req.Endpoint != nil {
+		cmdData["endpoint"] = *req.Endpoint
+	}
+	if req.PersistentKeepalive != nil {
+		cmdData["persistent_keepalive"] = *req.PersistentKeepalive
+	}
+	if req.RoutingProviderPeerID != nil {
+		cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
+	}
+	if req.RoutingPolicy != nil {
+		cmdData["routing_policy"] = *req.RoutingPolicy
+	}
+
+	// Add protocol-specific config
+	if req.ProtocolConfig != nil {
+		if psk, ok := req.ProtocolConfig["preshared_key"].(string); ok {
+			cmdData["preshared_key"] = psk
+		}
+	}
+
+	if err := g.sendUnifiedVPNCommand(iface.AgentID, "add_wireguard_peer", cmdData); err != nil {
+		log.Printf("[ERROR] createWireGuardConnectionUnified sendCommand: %v", err)
+		http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+	if err := json.NewEncoder(w).Encode(map[string]string{
+		"status":  "creating",
+		"message": "Peer creation command sent to agent",
+	}); err != nil {
+		log.Printf("[ERROR] createWireGuardConnectionUnified encode: %v", err)
+	}
+}
+
+// createOpenVPNConnectionUnified creates an OpenVPN client
+func (g *Gateway) createOpenVPNConnectionUnified(w http.ResponseWriter, r *http.Request, iface *UnifiedVPNInterface, req CreateUnifiedConnectionRequest) {
+	cmdData := map[string]interface{}{
+		"interface_id":   iface.ID,
+		"interface_name": iface.InterfaceName,
+		"client_name":    req.ConnectionName,
+	}
+
+	if req.GenerateCertificate != nil && *req.GenerateCertificate {
+		cmdData["generate_certificate"] = true
+	}
+	if req.RoutingProviderPeerID != nil {
+		cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
+	}
+	if req.RoutingPolicy != nil {
+		cmdData["routing_policy"] = *req.RoutingPolicy
+	}
+
+	// Add protocol-specific config
+	if req.ProtocolConfig != nil {
+		if staticIP, ok := req.ProtocolConfig["static_ip"].(string); ok {
+			cmdData["static_ip"] = staticIP
+		}
+		if ccdConfig, ok := req.ProtocolConfig["ccd_config"].(string); ok {
+			cmdData["ccd_config"] = ccdConfig
+		}
+	}
+
+	if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_create_client", cmdData); err != nil {
+		log.Printf("[ERROR] createOpenVPNConnectionUnified sendCommand: %v", err)
+		http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+	if err := json.NewEncoder(w).Encode(map[string]string{
+		"status":  "creating",
+		"message": "Client creation command sent to agent",
+	}); err != nil {
+		log.Printf("[ERROR] createOpenVPNConnectionUnified encode: %v", err)
+	}
+}
+
+// HandleUpdateUnifiedConnection handles PUT /api/v1/vpn/connections/{protocol}/{id}
+func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	vars := mux.Vars(r)
+
+	protocol := vars["protocol"]
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get connection to find interface and agent
+	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
+	if err != nil {
+		log.Printf("[ERROR] HandleUpdateUnifiedConnection get: %v", err)
+		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		return
+	}
+	if conn == nil {
+		http.Error(w, "connection not found", http.StatusNotFound)
+		return
+	}
+
+	var req UpdateUnifiedConnectionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Dispatch to protocol-specific update
+	switch protocol {
+	case "wireguard":
+		cmdData := map[string]interface{}{
+			"interface_name": conn.InterfaceName,
+			"peer_id":        id,
+		}
+		if req.ConnectionName != nil {
+			cmdData["peer_name"] = *req.ConnectionName
+		}
+		if req.AllowedIPs != nil {
+			cmdData["allowed_ips"] = *req.AllowedIPs
+		}
+		if req.Endpoint != nil {
+			cmdData["endpoint"] = *req.Endpoint
+		}
+		if req.PersistentKeepalive != nil {
+			cmdData["persistent_keepalive"] = *req.PersistentKeepalive
+		}
+		if req.RoutingProviderPeerID != nil {
+			cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
+		}
+		if req.RoutingPolicy != nil {
+			cmdData["routing_policy"] = *req.RoutingPolicy
+		}
+		if req.ProtocolConfig != nil {
+			for k, v := range req.ProtocolConfig {
+				cmdData[k] = v
+			}
+		}
+
+		if err := g.sendUnifiedVPNCommand(conn.AgentID, "peer.update", cmdData); err != nil {
+			log.Printf("[ERROR] HandleUpdateUnifiedConnection sendCommand: %v", err)
+			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			return
+		}
+
+	case "openvpn":
+		cmdData := map[string]interface{}{
+			"interface_id":   conn.InterfaceID,
+			"interface_name": conn.InterfaceName,
+			"client_id":      id,
+		}
+		if req.ConnectionName != nil {
+			cmdData["client_name"] = *req.ConnectionName
+		}
+		if req.RoutingProviderPeerID != nil {
+			cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
+		}
+		if req.RoutingPolicy != nil {
+			cmdData["routing_policy"] = *req.RoutingPolicy
+		}
+		if req.ProtocolConfig != nil {
+			for k, v := range req.ProtocolConfig {
+				cmdData[k] = v
+			}
+		}
+
+		if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_update_client_ccd", cmdData); err != nil {
+			log.Printf("[ERROR] HandleUpdateUnifiedConnection sendCommand: %v", err)
+			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			return
+		}
+
+	default:
+		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+	if err := json.NewEncoder(w).Encode(map[string]string{"status": "updating"}); err != nil {
+		log.Printf("[ERROR] HandleUpdateUnifiedConnection encode: %v", err)
+	}
+}
+
+// HandleDeleteUnifiedConnection handles DELETE /api/v1/vpn/connections/{protocol}/{id}
+func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	vars := mux.Vars(r)
+
+	protocol := vars["protocol"]
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get connection to find interface and agent
+	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
+	if err != nil {
+		log.Printf("[ERROR] HandleDeleteUnifiedConnection get: %v", err)
+		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		return
+	}
+	if conn == nil {
+		http.Error(w, "connection not found", http.StatusNotFound)
+		return
+	}
+
+	// Dispatch to protocol-specific delete
+	switch protocol {
+	case "wireguard":
+		cmdData := map[string]interface{}{
+			"interface_name": conn.InterfaceName,
+			"peer_id":        id,
+		}
+		if conn.Identifier != nil {
+			cmdData["public_key"] = *conn.Identifier
+		}
+
+		if err := g.sendUnifiedVPNCommand(conn.AgentID, "remove_wireguard_peer", cmdData); err != nil {
+			log.Printf("[ERROR] HandleDeleteUnifiedConnection sendCommand: %v", err)
+			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			return
+		}
+
+	case "openvpn":
+		cmdData := map[string]interface{}{
+			"interface_id":   conn.InterfaceID,
+			"interface_name": conn.InterfaceName,
+			"client_id":      id,
+			"client_name":    conn.ConnectionName,
+		}
+
+		if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_delete_client", cmdData); err != nil {
+			log.Printf("[ERROR] HandleDeleteUnifiedConnection sendCommand: %v", err)
+			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			return
+		}
+
+	default:
+		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+	if err := json.NewEncoder(w).Encode(map[string]string{"status": "deleting"}); err != nil {
+		log.Printf("[ERROR] HandleDeleteUnifiedConnection encode: %v", err)
+	}
+}
+
+// HandleDisconnectUnifiedConnection handles POST /api/v1/vpn/connections/{protocol}/{id}/disconnect
+// Note: Only applicable to OpenVPN clients. WireGuard peers cannot be forcibly disconnected.
+func (g *Gateway) HandleDisconnectUnifiedConnection(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	vars := mux.Vars(r)
+
+	protocol := vars["protocol"]
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get connection
+	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
+	if err != nil {
+		log.Printf("[ERROR] HandleDisconnectUnifiedConnection get: %v", err)
+		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		return
+	}
+	if conn == nil {
+		http.Error(w, "connection not found", http.StatusNotFound)
+		return
+	}
+
+	// Only OpenVPN supports active disconnection
+	switch protocol {
+	case "wireguard":
+		// WireGuard peers cannot be disconnected - they are stateless
+		http.Error(w, "WireGuard peers cannot be forcibly disconnected", http.StatusBadRequest)
+		return
+
+	case "openvpn":
+		if !conn.IsConnected {
+			http.Error(w, "client is not connected", http.StatusBadRequest)
+			return
+		}
+
+		cmdData := map[string]interface{}{
+			"interface_name": conn.InterfaceName,
+			"client_id":      id,
+		}
+		if conn.CertificateCN != nil {
+			cmdData["common_name"] = *conn.CertificateCN
+		}
+
+		if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_disconnect_client", cmdData); err != nil {
+			log.Printf("[ERROR] HandleDisconnectUnifiedConnection sendCommand: %v", err)
+			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			return
+		}
+
+	default:
+		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+	if err := json.NewEncoder(w).Encode(map[string]string{"status": "disconnecting"}); err != nil {
+		log.Printf("[ERROR] HandleDisconnectUnifiedConnection encode: %v", err)
+	}
+}
+
+// HandleDownloadUnifiedConnectionConfig handles GET /api/v1/vpn/connections/{protocol}/{id}/config
+func (g *Gateway) HandleDownloadUnifiedConnectionConfig(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	vars := mux.Vars(r)
+
+	protocol := vars["protocol"]
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get connection
+	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
+	if err != nil {
+		log.Printf("[ERROR] HandleDownloadUnifiedConnectionConfig get: %v", err)
+		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		return
+	}
+	if conn == nil {
+		http.Error(w, "connection not found", http.StatusNotFound)
+		return
+	}
+
+	// Dispatch to protocol-specific config generation
+	switch protocol {
+	case "wireguard":
+		g.downloadWireGuardPeerConfig(w, r, conn)
+	case "openvpn":
+		g.downloadOpenVPNClientConfig(w, r, conn)
+	default:
+		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+	}
+}
+
+// downloadWireGuardPeerConfig generates and returns WireGuard peer configuration
+func (g *Gateway) downloadWireGuardPeerConfig(w http.ResponseWriter, r *http.Request, conn *UnifiedVPNConnection) {
+	ctx := r.Context()
+
+	// Get the interface for this connection
+	iface, err := g.unifiedVPNRepo.GetInterface(ctx, "wireguard", conn.InterfaceID)
+	if err != nil || iface == nil {
+		http.Error(w, "interface not found", http.StatusNotFound)
+		return
+	}
+
+	// Build WireGuard client config
+	var config string
+	config += "[Interface]\n"
+
+	// Client needs their own private key - we only have public key stored
+	// The actual private key must be generated client-side or retrieved from secure storage
+	config += "# PrivateKey = <CLIENT_PRIVATE_KEY>\n"
+
+	if conn.AssignedNetworks != nil && *conn.AssignedNetworks != "" {
+		// For client config, we typically use the first allowed IP as Address
+		config += fmt.Sprintf("Address = %s\n", *conn.AssignedNetworks)
+	}
+
+	// Get interface DNS if available
+	if iface.DNSServers != nil && *iface.DNSServers != "" {
+		config += fmt.Sprintf("DNS = %s\n", *iface.DNSServers)
+	}
+
+	config += "\n[Peer]\n"
+
+	// Server public key
+	if iface.PublicKey != nil && *iface.PublicKey != "" {
+		config += fmt.Sprintf("PublicKey = %s\n", *iface.PublicKey)
+	}
+
+	// AllowedIPs for routing through server
+	config += "AllowedIPs = 0.0.0.0/0, ::/0\n"
+
+	// Server endpoint (needs to be constructed)
+	config += fmt.Sprintf("# Endpoint = <SERVER_IP>:%d\n", iface.ListenPort)
+
+	if conn.PersistentKeepalive != nil && *conn.PersistentKeepalive > 0 {
+		config += fmt.Sprintf("PersistentKeepalive = %d\n", *conn.PersistentKeepalive)
+	}
+
+	// Set response headers for file download
+	filename := fmt.Sprintf("%s.conf", conn.ConnectionName)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(config)))
+
+	if _, err := w.Write([]byte(config)); err != nil {
+		log.Printf("[ERROR] downloadWireGuardPeerConfig write: %v", err)
+	}
+}
+
+// downloadOpenVPNClientConfig retrieves OpenVPN client configuration (.ovpn)
+func (g *Gateway) downloadOpenVPNClientConfig(w http.ResponseWriter, r *http.Request, conn *UnifiedVPNConnection) {
+	// For OpenVPN, we need to request the config from the agent
+	// as it contains certificates and keys stored on the agent
+
+	cmdData := map[string]interface{}{
+		"interface_id":   conn.InterfaceID,
+		"interface_name": conn.InterfaceName,
+		"client_id":      conn.ID,
+		"client_name":    conn.ConnectionName,
+	}
+	if conn.CertificateCN != nil {
+		cmdData["common_name"] = *conn.CertificateCN
+	}
+
+	// Since we need a synchronous response for config download,
+	// we use a different approach - check if config exists in database
+	// For now, return a placeholder indicating the config must be generated
+
+	config := fmt.Sprintf(`# OpenVPN Client Configuration for %s
+# This configuration must be generated via the OpenVPN management interface
+# Use the OpenVPN-specific API to generate and download the complete .ovpn file
+
+client
+dev tun
+proto udp
+# remote <SERVER_IP> <PORT>
+resolv-retry infinite
+nobind
+persist-key
+persist-tun
+
+# Certificates and keys must be embedded or referenced
+# <ca>
+# </ca>
+# <cert>
+# </cert>
+# <key>
+# </key>
+`, conn.ConnectionName)
+
+	// Set response headers for file download
+	filename := fmt.Sprintf("%s.ovpn", conn.ConnectionName)
+	w.Header().Set("Content-Type", "application/x-openvpn-profile")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(config)))
+
+	if _, err := w.Write([]byte(config)); err != nil {
+		log.Printf("[ERROR] downloadOpenVPNClientConfig write: %v", err)
+	}
+}

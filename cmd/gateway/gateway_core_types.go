@@ -123,6 +123,8 @@ type Gateway struct {
 	openvpnMissedSyncsMutex sync.Mutex
 	// Exit health rerouter for immediate client rerouting when exits become unhealthy
 	exitHealthRerouter *workers.OverlayExitHealthRerouter
+	// Unified VPN repository for protocol-agnostic interface/connection queries
+	unifiedVPNRepo *UnifiedVPNRepository
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

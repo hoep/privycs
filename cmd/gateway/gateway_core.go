@@ -136,6 +136,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 
 	// Unified Routing API (v0.7.4 - Cross-protocol routing engine)
 	g.RegisterUnifiedRoutingRoutes(router, authMiddleware)
+
+	// Unified VPN API (Protocol-agnostic interface and connection management)
+	g.registerUnifiedVPNRoutes(router, authMiddleware)
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups
@@ -157,4 +160,5 @@ func logRegisteredEndpoints() {
 	log.Println("Active Shields API endpoints registered (Overlay Client Visualization)")
 	log.Println("Shield-Provider Link API endpoints registered (Universal Shield-to-Provider Routing)")
 	log.Println("Unified Routing API endpoints registered (Cross-Protocol Routing)")
+	log.Println("Unified VPN API endpoints registered (Protocol-agnostic Interface/Connection Management)")
 }
