@@ -815,10 +815,19 @@ agent_command_sync.go                 - Command-Sync
 
 ### 3.1 Grundprinzipien
 
-1. **ADDITIV, NICHT DESTRUKTIV** - Neue unified Endpoints werden hinzugefuegt, bestehende bleiben
+1. **ADDITIV WAEHREND TRANSITION** - Neue unified Endpoints werden parallel entwickelt
 2. **FEATURE PARITY** - Alle bestehenden Features muessen in unified API verfuegbar sein
-3. **BACKWARDS COMPATIBILITY** - Legacy-Endpoints bleiben funktional
-4. **SCHRITTWEISE MIGRATION** - Frontend kann schrittweise migrieren
+3. **AUSFUEHRLICHE TESTS** - Vollstaendige Test-Coverage vor Legacy-Entfernung
+4. **LEGACY DEPRECATION** - Nach erfolgreicher Migration wird alter Code entfernt
+5. **KEIN DOPPELTER CODE** - Ziel ist EINE Codebasis, nicht zwei parallele
+
+**MIGRATIONS-STRATEGIE:**
+```
+Phase 1-4: Unified API parallel entwickeln + testen
+Phase 5:   Frontend komplett auf unified API migrieren
+Phase 6:   Legacy-Endpoints deprecaten (Warnings)
+Phase 7:   Legacy-Code entfernen nach Testphase
+```
 
 ### 3.2 Phase 1: Foundation (Woche 1-2)
 
@@ -1047,9 +1056,101 @@ SELECT 'ipsec' AS protocol, ...
 FROM ipsec_tunnels;
 ```
 
-### 3.6 Migrations-Checkliste
+### 3.6 Phase 5: Frontend Complete Migration (Woche 10)
 
-#### Phase 1: Foundation
+#### 3.6.1 Alle Views auf Unified API umstellen
+
+- [ ] `InterfacesView.vue` -> `VPNInterfacesView.vue` (unified)
+- [ ] `PeersView.vue` -> `VPNConnectionsView.vue` (unified)
+- [ ] `OpenVPNInterfaces.vue` -> entfernen (unified ersetzt)
+- [ ] `OpenVPNClients.vue` -> entfernen (unified ersetzt)
+- [ ] Alle API-Calls auf `vpnServiceAdapter.js` umstellen
+- [ ] Legacy-Views in `_deprecated/` verschieben
+
+#### 3.6.2 Legacy-Service-Dateien deprecaten
+
+- [ ] `interfacesApi.js` -> deprecation warning hinzufuegen
+- [ ] `openvpnApi.js` -> deprecation warning hinzufuegen
+- [ ] Re-exports fuer Backwards-Compatibility (temporaer)
+
+---
+
+### 3.7 Phase 6: Legacy Deprecation (Woche 11)
+
+#### 3.7.1 Gateway Legacy-Endpoints deprecaten
+
+- [ ] Deprecation-Header auf alle alten Endpoints:
+  - `/api/v1/wireguard/*` -> `Deprecated: Use /api/v1/vpn/interfaces`
+  - `/api/v1/openvpn/interfaces/*` -> `Deprecated: Use /api/v1/vpn/interfaces`
+  - `/api/v1/openvpn/clients/*` -> `Deprecated: Use /api/v1/vpn/connections`
+- [ ] Logging aller Legacy-Endpoint-Aufrufe
+- [ ] Monitoring: Wer nutzt noch Legacy-Endpoints?
+
+#### 3.7.2 Testphase
+
+- [ ] 1 Woche Parallel-Betrieb mit Monitoring
+- [ ] Alle Features via unified API verifizieren
+- [ ] Performance-Vergleich legacy vs unified
+- [ ] Keine Regressions in Produktion
+
+---
+
+### 3.8 Phase 7: Legacy Code Removal (Woche 12)
+
+#### 3.8.1 Gateway Legacy-Dateien entfernen
+
+**Zu entfernende Dateien (nach erfolgreicher Migration):**
+```
+# WireGuard Legacy (wird durch unified ersetzt)
+cmd/gateway/wireguard_api_routes.go          # -> unified_vpn_api_routes.go
+cmd/gateway/interfaces_api.go                # -> unified_vpn_handlers.go
+cmd/gateway/interfaces_handlers_crud.go      # -> unified_vpn_interface_handlers.go
+cmd/gateway/interfaces_control.go            # -> unified dispatch
+cmd/gateway/peers_api.go                     # -> unified_vpn_connection_handlers.go
+
+# OpenVPN Legacy (wird durch unified ersetzt)
+cmd/gateway/openvpn_api_routes.go            # -> unified_vpn_api_routes.go
+cmd/gateway/openvpn_interfaces_api.go        # -> unified_vpn_handlers.go
+cmd/gateway/openvpn_clients_api.go           # -> unified_vpn_connection_handlers.go
+
+# BEHALTEN (protokoll-spezifisch, nicht dupliziert):
+cmd/gateway/openvpn_pki_api.go               # PKI bleibt separat
+cmd/gateway/openvpn_ca_repository.go         # CA-Management bleibt
+cmd/gateway/wireguard_keygen_api.go          # Key-Gen bleibt
+cmd/gateway/wireguard_client_config.go       # Config-Download bleibt
+```
+
+#### 3.8.2 Frontend Legacy-Dateien entfernen
+
+**Zu entfernende Dateien:**
+```
+# Legacy Views
+frontend/src/views/InterfacesView.vue        # -> VPNInterfacesView.vue
+frontend/src/views/PeersView.vue             # -> VPNConnectionsView.vue
+frontend/src/views/vpn/openvpn/OpenVPNInterfaces.vue
+frontend/src/views/vpn/openvpn/OpenVPNClients.vue
+
+# Legacy Services
+frontend/src/services/interfacesApi.js       # -> vpnServiceAdapter.js
+frontend/src/services/openvpnApi.js          # Refactored, nur PKI behalten
+
+# BEHALTEN:
+frontend/src/views/vpn/openvpn/OpenVPNPKI.vue  # PKI bleibt separat
+frontend/src/views/vpn/openvpn/OpenVPNCADetail.vue
+```
+
+#### 3.8.3 Agent - KEINE Aenderungen
+
+**Agent-Code bleibt unveraendert!**
+- Alle 95+ Commands bleiben bestehen
+- Gateway dispatched unified -> protocol-specific commands
+- Keine Duplikation im Agent
+
+---
+
+### 3.9 Migrations-Checkliste (Komplett)
+
+#### Phase 1: Foundation (Woche 1-2)
 - [ ] `unified_vpn_types.go` erstellen
 - [ ] `unified_vpn_repository.go` erstellen
 - [ ] `unified_vpn_api_routes.go` erstellen
@@ -1058,21 +1159,20 @@ FROM ipsec_tunnels;
 - [ ] Unit Tests fuer unified types
 - [ ] Integration Tests fuer unified handlers
 
-#### Phase 2: Agent Integration
+#### Phase 2: Agent Integration (Woche 3)
 - [ ] Protocol-Dispatch in unified handlers
 - [ ] Verify alle bestehenden Commands funktionieren
 - [ ] Test WireGuard via unified API
 - [ ] Test OpenVPN via unified API
 
-#### Phase 3: Frontend
+#### Phase 3: Frontend (Woche 4-6)
 - [ ] `vpnServiceAdapter.js` erstellen
 - [ ] `VPNInterfacesView.vue` erstellen
 - [ ] `VPNInterfaceDetail.vue` erstellen
 - [ ] `VPNConnectionsView.vue` erstellen
 - [ ] Router-Updates
-- [ ] Legacy-Redirects
 
-#### Phase 4: IPSec
+#### Phase 4: IPSec (Woche 7-9)
 - [ ] `websocket_agent_ipsec.go` erstellen
 - [ ] `ipsec_types.go` erstellen
 - [ ] `ipsec_repository.go` erstellen
@@ -1080,6 +1180,22 @@ FROM ipsec_tunnels;
 - [ ] Database Migration `081_ipsec_tables.sql`
 - [ ] Frontend IPSec-Felder
 - [ ] Tests
+
+#### Phase 5: Frontend Complete Migration (Woche 10)
+- [ ] Alle Views auf unified API umstellen
+- [ ] Legacy-Views deprecaten
+- [ ] E2E Tests komplett
+
+#### Phase 6: Legacy Deprecation (Woche 11)
+- [ ] Deprecation-Header auf Legacy-Endpoints
+- [ ] Monitoring aktivieren
+- [ ] 1 Woche Testbetrieb
+
+#### Phase 7: Legacy Code Removal (Woche 12)
+- [ ] Gateway Legacy-Dateien entfernen (~15 Dateien)
+- [ ] Frontend Legacy-Dateien entfernen (~8 Dateien)
+- [ ] Final Cleanup und Dokumentation
+- [ ] Release Notes
 
 ---
 
@@ -1173,21 +1289,33 @@ FROM ipsec_tunnels;
 
 ### Portierungsaufwand
 
-| Phase | Dauer | Neue Dateien | Geaenderte Dateien |
+| Phase | Dauer | Neue Dateien | Entfernte Dateien |
 |-------|-------|--------------|-------------------|
 | Phase 1: Foundation | 2 Wochen | 8 | 0 |
-| Phase 2: Agent Integration | 1 Woche | 0 | 6 |
-| Phase 3: Frontend | 3 Wochen | 8 | 5 |
-| Phase 4: IPSec | 3 Wochen | 6 | 4 |
-| **GESAMT** | **9 Wochen** | **22** | **15** |
+| Phase 2: Agent Integration | 1 Woche | 0 | 0 |
+| Phase 3: Frontend | 3 Wochen | 8 | 0 |
+| Phase 4: IPSec | 3 Wochen | 6 | 0 |
+| Phase 5: Frontend Migration | 1 Woche | 0 | 0 |
+| Phase 6: Legacy Deprecation | 1 Woche | 0 | 0 |
+| Phase 7: Legacy Removal | 1 Woche | 0 | ~23 |
+| **GESAMT** | **12 Wochen** | **22** | **~23** |
+
+### Code-Reduktion nach Migration
+
+| Komponente | Vorher | Nachher | Reduktion |
+|------------|--------|---------|-----------|
+| Gateway VPN-Dateien | ~54 | ~35 | -35% |
+| Frontend VPN-Views | ~12 | ~6 | -50% |
+| Frontend Services | ~3 | ~1 | -67% |
+| **Duplizierter Code** | ~4,500 LOC | 0 | -100% |
 
 ### Kritische Erfolgsfaktoren
 
-1. **KEINE FEATURE-ENTFERNUNG** - Alle 95+ Agent-Commands bleiben
-2. **KEINE BREAKING CHANGES** - Bestehende API-Endpoints bleiben
-3. **ADDITIVER ANSATZ** - Neue unified API ergaenzt, ersetzt nicht
-4. **SCHRITTWEISE MIGRATION** - Frontend kann graduell migrieren
-5. **VOLLSTAENDIGE TESTS** - Jede Phase mit Integration-Tests abgeschlossen
+1. **FEATURE PARITY FIRST** - Unified API muss ALLE Features abdecken
+2. **AUSFUEHRLICHE TESTS** - Vor jeder Entfernung vollstaendige Test-Coverage
+3. **EINE CODEBASIS** - Ziel ist Konsolidierung, nicht Duplikation
+4. **AGENT BLEIBT STABIL** - Keine Aenderungen an 95+ Commands
+5. **MONITORING VOR REMOVAL** - Legacy-Nutzung tracken vor Entfernung
 
 ---
 
