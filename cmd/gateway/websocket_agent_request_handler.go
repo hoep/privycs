@@ -162,6 +162,7 @@ func (g *Gateway) handleSyncOverlayClientRouting(agent *AgentConnection) {
 
 // handleSyncOverlayHealthStatus receives health status from agent and updates database
 // This is the push-based mechanism for real-time health updates from agent's ping-based checks
+// CRITICAL: All updates are wrapped in a single transaction to prevent stats flapping
 func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg GatewayMessage) {
 	logger.Info("Received overlay health status sync from agent %s", agent.ID)
 
@@ -183,6 +184,20 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 	}
 
 	db := g.dbManager.GetDB()
+
+	// Start transaction to ensure atomic update of all peers
+	// This prevents stats flapping when frontend queries during update
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		logger.Error("Failed to start transaction for health sync from agent %s: %v", agent.ID, err)
+		return
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
 	updateCount := 0
 
 	for _, nsRaw := range namespacesRaw {
@@ -224,7 +239,7 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 		// Update wireguard_peers table
 		// Find peer by peer_name (which is the network namespace name) in overlay_providers interface
 		var dbPeerID int
-		err := db.QueryRowContext(ctx, `
+		err := tx.QueryRowContext(ctx, `
 			SELECT p.id FROM wireguard_peers p
 			JOIN wireguard_interfaces i ON p.interface_id = i.id
 			WHERE p.peer_name = $1
@@ -244,10 +259,10 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 
 		// Get current health status for comparison
 		var oldHealthStatus string
-		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'offline') FROM wireguard_peers WHERE id = $1`, dbPeerID).Scan(&oldHealthStatus)
+		_ = tx.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'offline') FROM wireguard_peers WHERE id = $1`, dbPeerID).Scan(&oldHealthStatus)
 
 		// Update peer health status
-		_, err = db.ExecContext(ctx, `
+		_, err = tx.ExecContext(ctx, `
 			UPDATE wireguard_peers
 			SET is_connected = $1,
 			    last_handshake = CASE WHEN $1 = true THEN NOW() ELSE last_handshake END,
@@ -264,7 +279,7 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 		if oldHealthStatus != healthStatus {
 			// Debounce: Check if this exact transition was logged in the last 5 minutes
 			var recentCount int
-			_ = db.QueryRowContext(ctx, `
+			_ = tx.QueryRowContext(ctx, `
 				SELECT COUNT(*) FROM overlay_endpoint_history
 				WHERE peer_id = $1
 				  AND old_status = $2
@@ -273,7 +288,7 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 			`, dbPeerID, oldHealthStatus, healthStatus).Scan(&recentCount)
 
 			if recentCount == 0 {
-				_, _ = db.ExecContext(ctx, `
+				_, _ = tx.ExecContext(ctx, `
 					INSERT INTO overlay_endpoint_history
 					(event_type, peer_id, peer_name, old_status, new_status, trigger_reason, agent_id)
 					VALUES ('health_change', $1, $2, $3, $4, 'ping_check', $5)
@@ -287,7 +302,13 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 		updateCount++
 	}
 
+	// Commit transaction - all updates become visible atomically
+	if err = tx.Commit(); err != nil {
+		logger.Error("Failed to commit health sync transaction from agent %s: %v", agent.ID, err)
+		return
+	}
+
 	if updateCount > 0 {
-		logger.Debug("Overlay health status sync from agent %s: %d peers updated", agent.ID, updateCount)
+		logger.Debug("Overlay health status sync from agent %s: %d peers updated (atomic transaction)", agent.ID, updateCount)
 	}
 }

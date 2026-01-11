@@ -36,11 +36,11 @@ const protocol = computed(() => route.params.protocol)
 const connectionId = computed(() => route.params.id)
 
 // Computed
-const statusClass = computed(() => {
-  if (!connection.value) return 'bg-gray-100 text-gray-800'
+const statusBadgeClass = computed(() => {
+  if (!connection.value) return 'bg-surface-tertiary text-text-secondary'
   return connection.value.is_connected
-    ? 'bg-green-100 text-green-800'
-    : 'bg-gray-100 text-gray-800'
+    ? 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-400'
+    : 'bg-surface-tertiary text-text-secondary'
 })
 
 const protocolIcon = computed(() => {
@@ -145,224 +145,250 @@ watch([protocol, connectionId], () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50">
+  <div class="min-h-screen bg-surface-secondary">
     <!-- Header -->
-    <div class="bg-white border-b border-gray-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="py-6">
-          <!-- Back Button -->
-          <button
-            @click="goBack"
-            class="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 mb-4"
-          >
-            <ArrowLeftIcon class="h-4 w-4 mr-1" />
-            Back to Connections
-          </button>
+    <div class="bg-surface border-b border-border">
+      <div class="max-w-7xl mx-auto px-6 py-6">
+        <!-- Back Button -->
+        <button
+          @click="goBack"
+          class="inline-flex items-center text-sm text-text-secondary hover:text-text mb-4"
+        >
+          <ArrowLeftIcon class="h-4 w-4 mr-1" />
+          Back to Connections
+        </button>
 
-          <!-- Loading State -->
-          <div v-if="loading" class="animate-pulse">
-            <div class="h-8 w-64 bg-gray-200 rounded mb-2"></div>
-            <div class="h-4 w-48 bg-gray-200 rounded"></div>
+        <!-- Loading State -->
+        <div v-if="loading" class="animate-pulse">
+          <div class="h-8 w-64 bg-surface-tertiary rounded mb-2"></div>
+          <div class="h-4 w-48 bg-surface-tertiary rounded"></div>
+        </div>
+
+        <!-- Error State -->
+        <div v-else-if="error" class="bg-error-100 dark:bg-error-900/30 border border-error-200 dark:border-error-800 rounded-lg p-4">
+          <div class="flex items-center">
+            <ExclamationTriangleIcon class="h-5 w-5 text-error-500 mr-2" />
+            <span class="text-error-700 dark:text-error-400">{{ error }}</span>
           </div>
+        </div>
 
-          <!-- Error State -->
-          <div v-else-if="error" class="bg-red-50 border border-red-200 rounded-lg p-4">
-            <div class="flex items-center">
-              <ExclamationTriangleIcon class="h-5 w-5 text-red-500 mr-2" />
-              <span class="text-red-700">{{ error }}</span>
+        <!-- Connection Header -->
+        <div v-else-if="connection" class="flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div class="w-12 h-12 bg-primary-600 rounded-lg flex items-center justify-center">
+              <component :is="protocolIcon" class="h-7 w-7 text-white" />
             </div>
-          </div>
-
-          <!-- Connection Header -->
-          <div v-else-if="connection" class="flex items-center justify-between">
-            <div class="flex items-center space-x-4">
-              <div class="p-3 rounded-lg bg-indigo-100">
-                <component :is="protocolIcon" class="h-8 w-8 text-indigo-600" />
-              </div>
-              <div>
-                <h1 class="text-2xl font-bold text-gray-900">
-                  {{ connection.connection_name }}
-                </h1>
-                <div class="flex items-center space-x-3 mt-1">
-                  <span :class="[statusClass, 'px-2.5 py-0.5 rounded-full text-xs font-medium']">
-                    {{ connection.is_connected ? 'Connected' : 'Disconnected' }}
-                  </span>
-                  <span class="text-sm text-gray-500">
-                    {{ getProtocolDisplayName(connection.protocol) }}
-                  </span>
-                  <button
-                    @click="viewInterface"
-                    class="text-sm text-indigo-600 hover:text-indigo-800"
-                  >
-                    {{ connection.interface_name }}
-                  </button>
-                </div>
+            <div>
+              <h1 class="text-2xl font-semibold text-text">
+                {{ connection.connection_name }}
+              </h1>
+              <div class="flex items-center space-x-3 mt-1">
+                <span :class="[statusBadgeClass, 'px-2.5 py-0.5 rounded-full text-xs font-medium']">
+                  {{ connection.is_connected ? 'Connected' : 'Disconnected' }}
+                </span>
+                <span class="text-sm text-text-secondary">
+                  {{ getProtocolDisplayName(connection.protocol) }}
+                </span>
+                <button
+                  @click="viewInterface"
+                  class="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300"
+                >
+                  {{ connection.interface_name }}
+                </button>
               </div>
             </div>
+          </div>
 
-            <!-- Action Buttons -->
-            <div class="flex items-center space-x-3">
-              <button
-                v-if="canDisconnect"
-                @click="handleDisconnect"
-                :disabled="actionLoading"
-                class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
-              >
-                <NoSymbolIcon class="h-4 w-4 mr-2" />
-                Disconnect
-              </button>
-              <button
-                @click="handleDownloadConfig"
-                :disabled="actionLoading"
-                class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-              >
-                <DocumentArrowDownIcon class="h-4 w-4 mr-2" />
-                Download Config
-              </button>
-            </div>
+          <!-- Action Buttons -->
+          <div class="flex items-center space-x-3">
+            <button
+              v-if="canDisconnect"
+              @click="handleDisconnect"
+              :disabled="actionLoading"
+              class="inline-flex items-center px-4 py-2 rounded-md text-sm font-medium text-white bg-error-600 hover:bg-error-700 disabled:opacity-50"
+            >
+              <NoSymbolIcon class="h-4 w-4 mr-2" />
+              Disconnect
+            </button>
+            <button
+              @click="handleDownloadConfig"
+              :disabled="actionLoading"
+              class="inline-flex items-center px-4 py-2 rounded-md border border-border text-sm font-medium text-text bg-surface hover:bg-surface-tertiary disabled:opacity-50"
+            >
+              <DocumentArrowDownIcon class="h-4 w-4 mr-2" />
+              Download Config
+            </button>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Content -->
-    <div v-if="connection && !loading" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div v-if="connection && !loading" class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white rounded-lg shadow p-6">
-          <div class="flex items-center">
-            <div class="p-3 rounded-lg bg-green-100">
-              <ArrowDownTrayIcon class="h-6 w-6 text-green-600" />
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Downloaded -->
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Downloaded</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
+                  {{ formatTransferBytes(connection.transfer_rx || 0) }}
+                </p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <ArrowDownTrayIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                </div>
+              </div>
             </div>
-            <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500">Downloaded</p>
-              <p class="text-2xl font-semibold text-gray-900">
-                {{ formatTransferBytes(connection.transfer_rx || 0) }}
-              </p>
-            </div>
+            <p class="text-xs text-text-secondary truncate">Total received</p>
           </div>
+          <div class="h-1 bg-success-500"></div>
         </div>
 
-        <div class="bg-white rounded-lg shadow p-6">
-          <div class="flex items-center">
-            <div class="p-3 rounded-lg bg-blue-100">
-              <ArrowUpTrayIcon class="h-6 w-6 text-blue-600" />
+        <!-- Uploaded -->
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Uploaded</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
+                  {{ formatTransferBytes(connection.transfer_tx || 0) }}
+                </p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <ArrowUpTrayIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                </div>
+              </div>
             </div>
-            <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500">Uploaded</p>
-              <p class="text-2xl font-semibold text-gray-900">
-                {{ formatTransferBytes(connection.transfer_tx || 0) }}
-              </p>
-            </div>
+            <p class="text-xs text-text-secondary truncate">Total sent</p>
           </div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
 
-        <div class="bg-white rounded-lg shadow p-6">
-          <div class="flex items-center">
-            <div class="p-3 rounded-lg" :class="connection.is_connected ? 'bg-green-100' : 'bg-gray-100'">
-              <SignalIcon class="h-6 w-6" :class="connection.is_connected ? 'text-green-600' : 'text-gray-600'" />
+        <!-- Status -->
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Status</p>
+                <p class="mt-3 text-4xl font-bold tabular-nums leading-tight" :class="connection.is_connected ? 'text-success-600 dark:text-success-400' : 'text-text-secondary'">
+                  {{ connection.is_connected ? 'Online' : 'Offline' }}
+                </p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 rounded-lg" :class="connection.is_connected ? 'bg-success-100 dark:bg-success-900/30' : 'bg-surface-tertiary'">
+                  <SignalIcon class="h-7 w-7" :class="connection.is_connected ? 'text-success-600 dark:text-success-400' : 'text-text-secondary'" />
+                </div>
+              </div>
             </div>
-            <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500">Status</p>
-              <p class="text-2xl font-semibold" :class="connection.is_connected ? 'text-green-600' : 'text-gray-900'">
-                {{ connection.is_connected ? 'Online' : 'Offline' }}
-              </p>
-            </div>
+            <p class="text-xs text-text-secondary truncate">Connection state</p>
           </div>
+          <div class="h-1" :class="connection.is_connected ? 'bg-success-500' : 'bg-gray-400 dark:bg-gray-600'"></div>
         </div>
 
-        <div class="bg-white rounded-lg shadow p-6">
-          <div class="flex items-center">
-            <div class="p-3 rounded-lg bg-purple-100">
-              <ClockIcon class="h-6 w-6 text-purple-600" />
+        <!-- Session Duration -->
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Session</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
+                  {{ connection.is_connected ? formatDuration(connection.connected_since) : 'N/A' }}
+                </p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <ClockIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                </div>
+              </div>
             </div>
-            <div class="ml-4">
-              <p class="text-sm font-medium text-gray-500">Session</p>
-              <p class="text-2xl font-semibold text-gray-900">
-                {{ connection.is_connected ? formatDuration(connection.connected_since) : 'N/A' }}
-              </p>
-            </div>
+            <p class="text-xs text-text-secondary truncate">Active duration</p>
           </div>
+          <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
       <!-- Details Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <!-- Connection Details -->
-        <div class="bg-white rounded-lg shadow">
-          <div class="px-6 py-4 border-b border-gray-200">
-            <h2 class="text-lg font-medium text-gray-900">Connection Details</h2>
+        <div class="bg-surface rounded-xl shadow-sm border border-border">
+          <div class="px-6 py-4 border-b border-border">
+            <h2 class="text-lg font-semibold text-text">Connection Details</h2>
           </div>
           <div class="px-6 py-4">
             <dl class="space-y-4">
               <div class="flex justify-between">
-                <dt class="text-sm font-medium text-gray-500">Protocol</dt>
-                <dd class="text-sm text-gray-900">{{ getProtocolDisplayName(connection.protocol) }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Protocol</dt>
+                <dd class="text-sm text-text">{{ getProtocolDisplayName(connection.protocol) }}</dd>
               </div>
               <div class="flex justify-between">
-                <dt class="text-sm font-medium text-gray-500">Interface</dt>
-                <dd class="text-sm text-gray-900">{{ connection.interface_name }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Interface</dt>
+                <dd class="text-sm text-text">{{ connection.interface_name }}</dd>
               </div>
               <div class="flex justify-between">
-                <dt class="text-sm font-medium text-gray-500">Agent</dt>
-                <dd class="text-sm text-gray-900">{{ connection.agent_name || connection.agent_id }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Agent</dt>
+                <dd class="text-sm text-text">{{ connection.agent_name || connection.agent_id }}</dd>
               </div>
               <div class="flex justify-between">
-                <dt class="text-sm font-medium text-gray-500">Created</dt>
-                <dd class="text-sm text-gray-900">{{ formatDate(connection.created_at) }}</dd>
+                <dt class="text-sm font-medium text-text-secondary">Created</dt>
+                <dd class="text-sm text-text">{{ formatDate(connection.created_at) }}</dd>
               </div>
             </dl>
           </div>
         </div>
 
         <!-- Network Configuration -->
-        <div class="bg-white rounded-lg shadow">
-          <div class="px-6 py-4 border-b border-gray-200">
-            <h2 class="text-lg font-medium text-gray-900">Network Configuration</h2>
+        <div class="bg-surface rounded-xl shadow-sm border border-border">
+          <div class="px-6 py-4 border-b border-border">
+            <h2 class="text-lg font-semibold text-text">Network Configuration</h2>
           </div>
           <div class="px-6 py-4">
             <dl class="space-y-4">
               <!-- WireGuard-specific fields -->
               <template v-if="connection.protocol === 'wireguard'">
                 <div>
-                  <dt class="text-sm font-medium text-gray-500">Public Key</dt>
-                  <dd class="text-sm text-gray-900 font-mono break-all">{{ connection.public_key || 'N/A' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Public Key</dt>
+                  <dd class="text-sm text-text font-mono break-all">{{ connection.public_key || 'N/A' }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-gray-500">Allowed IPs</dt>
-                  <dd class="text-sm text-gray-900 font-mono">{{ connection.allowed_ips || 'N/A' }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Allowed IPs</dt>
+                  <dd class="text-sm text-text font-mono">{{ connection.allowed_ips || 'N/A' }}</dd>
                 </div>
                 <div v-if="connection.endpoint">
-                  <dt class="text-sm font-medium text-gray-500">Endpoint</dt>
-                  <dd class="text-sm text-gray-900 font-mono">{{ connection.endpoint }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Endpoint</dt>
+                  <dd class="text-sm text-text font-mono">{{ connection.endpoint }}</dd>
                 </div>
                 <div v-if="connection.persistent_keepalive">
-                  <dt class="text-sm font-medium text-gray-500">Keepalive</dt>
-                  <dd class="text-sm text-gray-900">{{ connection.persistent_keepalive }}s</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Keepalive</dt>
+                  <dd class="text-sm text-text">{{ connection.persistent_keepalive }}s</dd>
                 </div>
                 <div v-if="connection.last_handshake">
-                  <dt class="text-sm font-medium text-gray-500">Last Handshake</dt>
-                  <dd class="text-sm text-gray-900">{{ formatDate(connection.last_handshake) }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Last Handshake</dt>
+                  <dd class="text-sm text-text">{{ formatDate(connection.last_handshake) }}</dd>
                 </div>
               </template>
 
               <!-- OpenVPN-specific fields -->
               <template v-if="connection.protocol === 'openvpn'">
                 <div v-if="connection.virtual_address">
-                  <dt class="text-sm font-medium text-gray-500">Virtual Address</dt>
-                  <dd class="text-sm text-gray-900 font-mono">{{ connection.virtual_address }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Virtual Address</dt>
+                  <dd class="text-sm text-text font-mono">{{ connection.virtual_address }}</dd>
                 </div>
                 <div v-if="connection.real_address">
-                  <dt class="text-sm font-medium text-gray-500">Real Address</dt>
-                  <dd class="text-sm text-gray-900 font-mono">{{ connection.real_address }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Real Address</dt>
+                  <dd class="text-sm text-text font-mono">{{ connection.real_address }}</dd>
                 </div>
                 <div v-if="connection.connected_since">
-                  <dt class="text-sm font-medium text-gray-500">Connected Since</dt>
-                  <dd class="text-sm text-gray-900">{{ formatDate(connection.connected_since) }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Connected Since</dt>
+                  <dd class="text-sm text-text">{{ formatDate(connection.connected_since) }}</dd>
                 </div>
                 <div v-if="connection.certificate_cn">
-                  <dt class="text-sm font-medium text-gray-500">Certificate CN</dt>
-                  <dd class="text-sm text-gray-900">{{ connection.certificate_cn }}</dd>
+                  <dt class="text-sm font-medium text-text-secondary">Certificate CN</dt>
+                  <dd class="text-sm text-text">{{ connection.certificate_cn }}</dd>
                 </div>
               </template>
             </dl>
@@ -370,24 +396,24 @@ watch([protocol, connectionId], () => {
         </div>
 
         <!-- Routing (if applicable) -->
-        <div v-if="connection.push_routes || connection.iroutes" class="bg-white rounded-lg shadow lg:col-span-2">
-          <div class="px-6 py-4 border-b border-gray-200">
-            <h2 class="text-lg font-medium text-gray-900">Routing</h2>
+        <div v-if="connection.push_routes || connection.iroutes" class="bg-surface rounded-xl shadow-sm border border-border lg:col-span-2">
+          <div class="px-6 py-4 border-b border-border">
+            <h2 class="text-lg font-semibold text-text">Routing</h2>
           </div>
           <div class="px-6 py-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div v-if="connection.push_routes">
-                <h3 class="text-sm font-medium text-gray-500 mb-2">Push Routes</h3>
+                <h3 class="text-sm font-medium text-text-secondary mb-2">Push Routes</h3>
                 <ul class="space-y-1">
-                  <li v-for="route in connection.push_routes.split(',')" :key="route" class="text-sm text-gray-900 font-mono">
+                  <li v-for="route in connection.push_routes.split(',')" :key="route" class="text-sm text-text font-mono">
                     {{ route.trim() }}
                   </li>
                 </ul>
               </div>
               <div v-if="connection.iroutes">
-                <h3 class="text-sm font-medium text-gray-500 mb-2">Internal Routes</h3>
+                <h3 class="text-sm font-medium text-text-secondary mb-2">Internal Routes</h3>
                 <ul class="space-y-1">
-                  <li v-for="route in connection.iroutes.split(',')" :key="route" class="text-sm text-gray-900 font-mono">
+                  <li v-for="route in connection.iroutes.split(',')" :key="route" class="text-sm text-text font-mono">
                     {{ route.trim() }}
                   </li>
                 </ul>

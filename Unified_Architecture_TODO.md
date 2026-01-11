@@ -1637,12 +1637,26 @@ CREATE INDEX idx_ipsec_status ON ipsec_tunnels(status);
 - [ ] Frontend IPSec-Support
 - [ ] Tests
 
-### Phase 5-7: Migration & Cleanup (Woche 10-12)
-- [ ] Frontend komplett auf unified API migrieren
-- [ ] Legacy-Endpoints deprecaten
-- [ ] Monitoring aktivieren
+### Phase 5: Frontend Migration (Woche 10) - IN PROGRESS
+- [x] VPNOverview.vue auf unified API migriert (getInterfaceStats, listInterfaces, listConnections)
+- [x] Sidebar.vue: Unified VPN Navigation hinzugefuegt (All Interfaces, All Connections)
+- [x] Sidebar.vue: loadUnifiedVPNCounts() fuer Badge-Counts implementiert
+- [x] Quick Actions in VPNOverview mit unified Views als primaere Links
+- [ ] InterfacesView.vue (WireGuard) auf unified API migrieren
+- [ ] PeersView.vue (WireGuard) auf unified API migrieren
+- [ ] OpenVPNInterfaces.vue auf unified API migrieren
+- [ ] OpenVPNClients.vue auf unified API migrieren
+
+### Phase 6: Legacy Deprecation (Woche 11)
+- [ ] Legacy-Endpoints mit Deprecation-Header versehen
+- [ ] Frontend Warnings bei Legacy-API-Nutzung
+- [ ] Migration Guide dokumentieren
+- [ ] Monitoring fuer Legacy vs Unified API Nutzung
+
+### Phase 7: Cleanup (Woche 12)
 - [ ] Legacy-Code entfernen (~23 Dateien)
-- [ ] Dokumentation aktualisieren
+- [ ] Alte API-Routes entfernen
+- [ ] Dokumentation finalisieren
 - [ ] Release Notes
 
 ---
@@ -1651,4 +1665,5 @@ CREATE INDEX idx_ipsec_status ON ipsec_tunnels(status);
 **Phase 1 Completed:** 2026-01-10
 **Phase 2 Completed:** 2026-01-10
 **Phase 3 Completed:** 2026-01-10
-**Naechster Review:** Nach Phase 4 IPSec Integration
+**Phase 5 Started:** 2026-01-10
+**Naechster Review:** Nach Phase 5 Completion

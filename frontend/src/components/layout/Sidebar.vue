@@ -316,6 +316,10 @@ const activeBansCount = ref(0)
 const securityNetChange = ref(0) // Net change in last hour (new - expired)
 const accessControlMatrixCount = ref(0)
 const networksCount = ref(0)
+// Unified VPN counts (all protocols combined)
+const unifiedInterfaceCount = ref(0)
+const unifiedConnectionCount = ref(0)
+const unifiedExitPointCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -599,6 +603,51 @@ const loadNetworksCount = async () => {
   }
 }
 
+// Load unified VPN counts from API (all protocols combined)
+const loadUnifiedVPNCounts = async () => {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    // Load interface stats
+    const response = await apiRequest('/api/v1/vpn/interfaces/stats')
+    if (response) {
+      // Backend field names: wireguard_count, openvpn_count
+      const wgCount = response.wireguard_count || 0
+      const ovpnCount = response.openvpn_count || 0
+      unifiedInterfaceCount.value = wgCount + ovpnCount
+    }
+  } catch (error) {
+    console.error('Failed to load unified interface count:', error)
+    // Fallback: calculate from individual counts
+    unifiedInterfaceCount.value = interfaceCount.value + openVPNInterfaceCount.value
+  }
+
+  // Load connection count from the unified connections endpoint (excludes exit points)
+  try {
+    const connResponse = await apiRequest('/api/v1/vpn/connections?page=1&page_size=1')
+    if (connResponse && connResponse.total !== undefined) {
+      unifiedConnectionCount.value = connResponse.total
+    }
+  } catch (error) {
+    console.error('Failed to load unified connection count:', error)
+    // Fallback: calculate from individual counts
+    unifiedConnectionCount.value = peerCount.value + openVPNClientCount.value
+  }
+
+  // Load exit point stats separately
+  try {
+    const exitResponse = await apiRequest('/api/v1/vpn/exits/stats')
+    if (exitResponse) {
+      unifiedExitPointCount.value = exitResponse.total_exits || 0
+    }
+  } catch (error) {
+    console.error('Failed to load exit point stats:', error)
+    unifiedExitPointCount.value = 0
+  }
+}
+
 const navigationItems = computed(() => [
   {
     name: 'Dashboard',
@@ -616,6 +665,24 @@ const navigationItems = computed(() => [
     to: '/vpn',
     icon: KeyIcon,
     children: [
+      {
+        name: 'All Interfaces',
+        to: '/vpn/unified/interfaces',
+        icon: GlobeAltIcon,
+        badge: unifiedInterfaceCount.value > 0 ? unifiedInterfaceCount.value.toString() : null,
+      },
+      {
+        name: 'All Connections',
+        to: '/vpn/unified/connections',
+        icon: UsersIcon,
+        badge: unifiedConnectionCount.value > 0 ? unifiedConnectionCount.value.toString() : null,
+      },
+      {
+        name: 'Exit Points',
+        to: '/vpn/unified/exits',
+        icon: GlobeAltIcon,
+        badge: unifiedExitPointCount.value > 0 ? unifiedExitPointCount.value.toString() : null,
+      },
       {
         name: 'WG Interfaces',
         to: '/vpn/wireguard/interfaces',
@@ -801,6 +868,7 @@ onMounted(() => {
   loadSecurityNetChange()
   loadAccessControlMatrixCount()
   loadNetworksCount()
+  loadUnifiedVPNCounts()
 
   // Subscribe to real-time updates via WebSocket
   const { on } = useWebSocket()
@@ -863,6 +931,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadSecurityNetChange()
     loadAccessControlMatrixCount()
     loadNetworksCount()
+    loadUnifiedVPNCounts()
   } else {
     serverCount.value = 0
     userCount.value = 0
@@ -876,6 +945,9 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     securityNetChange.value = 0
     accessControlMatrixCount.value = 0
     networksCount.value = 0
+    unifiedInterfaceCount.value = 0
+    unifiedConnectionCount.value = 0
+    unifiedExitPointCount.value = 0
   }
 })
 

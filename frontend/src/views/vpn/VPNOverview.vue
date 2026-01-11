@@ -216,25 +216,26 @@
         </div>
         <div class="p-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Unified Views (Primary) -->
             <router-link
-              to="/vpn/wireguard/interfaces"
-              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
+              to="/vpn/unified/interfaces"
+              class="flex items-center p-4 rounded-lg border-2 border-primary-500 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors"
             >
               <GlobeAltIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               <div class="ml-3">
-                <p class="text-sm font-medium text-text">WG Interfaces</p>
-                <p class="text-xs text-text-secondary">Manage interfaces</p>
+                <p class="text-sm font-medium text-text">All Interfaces</p>
+                <p class="text-xs text-text-secondary">WG + OpenVPN unified</p>
               </div>
             </router-link>
 
             <router-link
-              to="/vpn/wireguard/peers"
-              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
+              to="/vpn/unified/connections"
+              class="flex items-center p-4 rounded-lg border-2 border-primary-500 bg-primary-50 dark:bg-primary-900/20 hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors"
             >
               <UsersIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               <div class="ml-3">
-                <p class="text-sm font-medium text-text">WG Peers</p>
-                <p class="text-xs text-text-secondary">Manage peers</p>
+                <p class="text-sm font-medium text-text">All Connections</p>
+                <p class="text-xs text-text-secondary">Peers + Clients unified</p>
               </div>
             </router-link>
 
@@ -249,6 +250,29 @@
               </div>
             </router-link>
 
+            <!-- Protocol-Specific Views -->
+            <router-link
+              to="/vpn/wireguard/interfaces"
+              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
+            >
+              <GlobeAltIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
+              <div class="ml-3">
+                <p class="text-sm font-medium text-text">WG Interfaces</p>
+                <p class="text-xs text-text-secondary">WireGuard only</p>
+              </div>
+            </router-link>
+
+            <router-link
+              to="/vpn/wireguard/peers"
+              class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
+            >
+              <UsersIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
+              <div class="ml-3">
+                <p class="text-sm font-medium text-text">WG Peers</p>
+                <p class="text-xs text-text-secondary">WireGuard only</p>
+              </div>
+            </router-link>
+
             <router-link
               to="/vpn/openvpn/interfaces"
               class="flex items-center p-4 rounded-lg border border-border hover:bg-surface-tertiary transition-colors"
@@ -256,7 +280,7 @@
               <GlobeAltIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               <div class="ml-3">
                 <p class="text-sm font-medium text-text">OpenVPN Interfaces</p>
-                <p class="text-xs text-text-secondary">Manage interfaces</p>
+                <p class="text-xs text-text-secondary">OpenVPN only</p>
               </div>
             </router-link>
 
@@ -267,7 +291,7 @@
               <UsersIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               <div class="ml-3">
                 <p class="text-sm font-medium text-text">OpenVPN Clients</p>
-                <p class="text-xs text-text-secondary">Manage clients</p>
+                <p class="text-xs text-text-secondary">OpenVPN only</p>
               </div>
             </router-link>
           </div>
@@ -280,11 +304,12 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { GlobeAltIcon, UsersIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
-import { getInterfaces } from '@/services/interfacesApi'
-import { getOpenVPNInterfaces, getOpenVPNClients } from '@/services/openvpnApi'
+import { getInterfaceStats, listInterfaces, listConnections, formatTransferBytes } from '@/services/unifiedVpnApi'
 import { VPNProtocolBadge } from '@/components/vpn'
-import { apiRequest } from '@/config/api'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+
+// Loading state
+const loading = ref(true)
 
 // WireGuard stats
 const wireguardStats = ref({
@@ -305,68 +330,58 @@ const totalConnections = computed(() => wireguardStats.value.peers + openvpnStat
 const totalInterfaces = computed(() => wireguardStats.value.interfaces + openvpnStats.value.interfaces)
 const totalTraffic = computed(() => {
   const totalBytes = wireguardStats.value.traffic + openvpnStats.value.traffic
-  const gb = totalBytes / (1024 * 1024 * 1024)
-  return gb < 0.01 ? '0 GB' : `${gb.toFixed(2)} GB`
+  return formatTransferBytes(totalBytes)
 })
 
-// Load stats
-const loadWireGuardStats = async () => {
+// Load all stats using the unified API
+const loadStats = async () => {
+  loading.value = true
   try {
-    // Use interfaces API for interface count
-    const interfacesResponse = await getInterfaces()
-    if (interfacesResponse && Array.isArray(interfacesResponse)) {
-      // Filter for WireGuard interfaces (exclude OpenVPN)
-      const wgInterfaces = interfacesResponse.filter(iface =>
-        !iface.interface_name?.startsWith('tun') &&
-        !iface.interface_name?.startsWith('tap')
-      )
-      wireguardStats.value.interfaces = wgInterfaces.length
-    }
-
-    // Use peers API for peer count and traffic
-    const peers = await apiRequest('/api/v1/peers')
-    if (Array.isArray(peers)) {
-      // Filter only WireGuard peers (exclude OpenVPN clients)
-      const wgPeers = peers.filter(peer => peer.peer_type !== 'openvpn_client')
-      wireguardStats.value.peers = wgPeers.length
-
-      // Calculate total traffic (RX + TX) for WireGuard peers
-      wireguardStats.value.traffic = wgPeers.reduce((total, peer) => {
-        const rx = peer.transfer_rx || 0
-        const tx = peer.transfer_tx || 0
-        return total + rx + tx
-      }, 0)
+    // Use the stats endpoint (matches backend field names)
+    const stats = await getInterfaceStats()
+    if (stats) {
+      // Backend returns: wireguard_count, openvpn_count, total_connections, connected_connections
+      wireguardStats.value.interfaces = stats.wireguard_count || 0
+      openvpnStats.value.interfaces = stats.openvpn_count || 0
+      // For now, use total/connected as approximation (split evenly or use interface data)
+      // The stats endpoint doesn't provide per-protocol connection counts yet
+      wireguardStats.value.peers = 0
+      openvpnStats.value.clients = 0
     }
   } catch (error) {
-    console.error('Failed to load WireGuard stats:', error)
+    console.warn('Stats endpoint not available:', error)
+  }
+
+  // Always fetch interfaces to get accurate connection counts per interface
+  try {
+    const interfacesResponse = await listInterfaces({ page_size: 100 })
+    const interfaces = interfacesResponse?.interfaces || []
+
+    let wgPeers = 0
+    let ovpnClients = 0
+    let wgTraffic = 0
+    let ovpnTraffic = 0
+
+    interfaces.forEach(iface => {
+      if (iface.protocol === 'wireguard') {
+        wgPeers += iface.connection_count || 0
+      } else if (iface.protocol === 'openvpn') {
+        ovpnClients += iface.connection_count || 0
+      }
+    })
+
+    wireguardStats.value.peers = wgPeers
+    openvpnStats.value.clients = ovpnClients
+    wireguardStats.value.traffic = wgTraffic
+    openvpnStats.value.traffic = ovpnTraffic
+  } catch (error) {
+    console.error('Failed to load VPN interfaces:', error)
+  } finally {
+    loading.value = false
   }
 }
 
-const loadOpenVPNStats = async () => {
-  try {
-    const [interfacesResponse, clientsResponse] = await Promise.all([
-      getOpenVPNInterfaces(),
-      getOpenVPNClients()
-    ])
-
-    // OpenVPN API returns data directly (not wrapped in {status, data})
-    if (interfacesResponse && interfacesResponse.total !== undefined) {
-      openvpnStats.value.interfaces = interfacesResponse.total || 0
-    }
-
-    if (clientsResponse && clientsResponse.total !== undefined) {
-      openvpnStats.value.clients = clientsResponse.total || 0
-    }
-  } catch (error) {
-    console.error('Failed to load OpenVPN stats:', error)
-    // Graceful fallback - stats stay at 0
-  }
-}
-
-onMounted(async () => {
-  await Promise.all([
-    loadWireGuardStats(),
-    loadOpenVPNStats()
-  ])
+onMounted(() => {
+  loadStats()
 })
 </script>

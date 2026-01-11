@@ -410,6 +410,17 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
+  // Unified VPN Exit Points (WireGuard + OpenVPN overlay exits combined)
+  {
+    path: '/vpn/unified/exits',
+    name: 'UnifiedExitPoints',
+    component: () => import('@/views/vpn/unified/UnifiedExitPointsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'VPN Exit Points'
+    }
+  },
+
   // Overlay Providers (Multi-hop VPN Exit Points)
   {
     path: '/overlay',

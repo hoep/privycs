@@ -207,3 +207,60 @@ type OpenVPNConnectionConfig struct {
 	CCDConfig         *string `json:"ccd_config,omitempty"`
 	StaticIP          *string `json:"static_ip,omitempty"`
 }
+
+// ============================================================================
+// EXIT POINT TYPES
+// ============================================================================
+
+// UnifiedVPNExitPoint represents an overlay exit point (VPN server endpoint)
+// that provider interfaces connect to for overlay routing.
+type UnifiedVPNExitPoint struct {
+	ID                    string     `json:"id"`
+	Protocol              string     `json:"protocol"` // wireguard, openvpn
+	ExitName              string     `json:"exit_name"`
+	CountryCode           *string    `json:"country_code,omitempty"`
+	City                  *string    `json:"city,omitempty"`
+	Endpoint              *string    `json:"endpoint,omitempty"`
+	HealthStatus          string     `json:"health_status"`
+	LatencyMs             *int       `json:"latency_ms,omitempty"`
+	InterfaceID           *int       `json:"interface_id,omitempty"`
+	InterfaceName         *string    `json:"interface_name,omitempty"`
+	AgentID               *string    `json:"agent_id,omitempty"`
+	IsConnected           bool       `json:"is_connected"`
+	Priority              *int       `json:"priority,omitempty"`
+	Weight                *int       `json:"weight,omitempty"`
+	NetworkNamespace      *string    `json:"network_namespace,omitempty"`
+	CreatedAt             time.Time  `json:"created_at"`
+	UpdatedAt             time.Time  `json:"updated_at"`
+}
+
+// UnifiedExitPointListResponse represents a paginated list of VPN exit points.
+type UnifiedExitPointListResponse struct {
+	Exits      []UnifiedVPNExitPoint  `json:"exits"`
+	Total      int                    `json:"total"`
+	Page       int                    `json:"page"`
+	PageSize   int                    `json:"page_size"`
+	TotalPages int                    `json:"total_pages"`
+	Stats      *UnifiedExitPointStats `json:"stats,omitempty"` // Atomic stats computed with exits
+}
+
+// UnifiedExitPointStats represents aggregate statistics for exit points.
+type UnifiedExitPointStats struct {
+	TotalExits      int `json:"total_exits"`
+	HealthyExits    int `json:"healthy_exits"`
+	WireGuardCount  int `json:"wireguard_count"`
+	OpenVPNCount    int `json:"openvpn_count"`
+	ConnectedExits  int `json:"connected_exits"`
+	CountriesCount  int `json:"countries_count"`
+}
+
+// UnifiedExitPointFilter represents query filters for listing exit points.
+type UnifiedExitPointFilter struct {
+	Protocol     *string `json:"protocol,omitempty"`
+	InterfaceID  *int    `json:"interface_id,omitempty"`
+	HealthStatus *string `json:"health_status,omitempty"`
+	CountryCode  *string `json:"country_code,omitempty"`
+	Search       *string `json:"search,omitempty"`
+	Page         int     `json:"page"`
+	PageSize     int     `json:"page_size"`
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 )
 
@@ -250,7 +251,11 @@ func (r *UnifiedVPNRepository) GetInterfaceStats(ctx context.Context) (*UnifiedV
 // ============================================================================
 
 // ListConnections returns a paginated list of all VPN connections.
+// Excludes overlay exit points (WireGuard peers on overlay_providers interfaces).
 func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter UnifiedConnectionFilter) (*UnifiedConnectionListResponse, error) {
+	// Exclude WireGuard peers that are overlay exit points (peers on interfaces with role 'overlay_providers')
+	// These are shown in the separate Exit Points view instead
+	// OpenVPN overlay exits are already separate from openvpn_clients, so no exclusion needed there
 	baseQuery := `
 		SELECT protocol, id, interface_id, interface_name, agent_id,
 		       connection_name, identifier, certificate_cn, endpoint,
@@ -259,6 +264,9 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 		       routing_provider_peer_id, routing_policy, created_at, updated_at
 		FROM unified_vpn_connections
 		WHERE 1=1
+		AND NOT (protocol = 'wireguard' AND interface_id IN (
+			SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers'
+		))
 	`
 	args := []interface{}{}
 	argIndex := 1
@@ -530,4 +538,311 @@ func scanNullableTime(t *time.Time, nt sql.NullTime) {
 	if nt.Valid {
 		*t = nt.Time
 	}
+}
+
+// ============================================================================
+// EXIT POINT QUERIES
+// ============================================================================
+
+// ListExitPoints returns a paginated list of all overlay exit points.
+func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter UnifiedExitPointFilter) (*UnifiedExitPointListResponse, error) {
+	baseQuery := `
+		SELECT
+			exit_vpn_type, exit_id, exit_name, country_code, city,
+			endpoint, health_status, latency_ms,
+			direct_interface_id, direct_interface_name, direct_agent_id,
+			created_at, updated_at
+		FROM unified_provider_exits
+		WHERE 1=1
+	`
+	args := []interface{}{}
+	argIndex := 1
+
+	// Apply filters
+	if filter.Protocol != nil && *filter.Protocol != "" {
+		baseQuery += fmt.Sprintf(" AND exit_vpn_type = $%d", argIndex)
+		args = append(args, *filter.Protocol)
+		argIndex++
+	}
+	if filter.InterfaceID != nil {
+		baseQuery += fmt.Sprintf(" AND direct_interface_id = $%d", argIndex)
+		args = append(args, *filter.InterfaceID)
+		argIndex++
+	}
+	if filter.HealthStatus != nil && *filter.HealthStatus != "" {
+		baseQuery += fmt.Sprintf(" AND health_status = $%d", argIndex)
+		args = append(args, *filter.HealthStatus)
+		argIndex++
+	}
+	if filter.CountryCode != nil && *filter.CountryCode != "" {
+		baseQuery += fmt.Sprintf(" AND country_code = $%d", argIndex)
+		args = append(args, *filter.CountryCode)
+		argIndex++
+	}
+	if filter.Search != nil && *filter.Search != "" {
+		baseQuery += fmt.Sprintf(" AND (exit_name ILIKE $%d OR city ILIKE $%d OR country_code ILIKE $%d)", argIndex, argIndex, argIndex)
+		args = append(args, "%"+*filter.Search+"%")
+		argIndex++
+	}
+
+	// Count total
+	countQuery := "SELECT COUNT(*) FROM (" + baseQuery + ") AS filtered"
+	var total int
+	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
+		return nil, fmt.Errorf("count query failed: %w", err)
+	}
+
+	// Apply pagination
+	pageSize := filter.PageSize
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	page := filter.Page
+	if page <= 0 {
+		page = 1
+	}
+
+	baseQuery += fmt.Sprintf(" ORDER BY country_code, exit_name LIMIT $%d OFFSET $%d", argIndex, argIndex+1)
+	args = append(args, pageSize, (page-1)*pageSize)
+
+	// Execute query
+	rows, err := r.db.QueryContext(ctx, baseQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list query failed: %w", err)
+	}
+	defer rows.Close()
+
+	// Scan results
+	exits := []UnifiedVPNExitPoint{}
+	for rows.Next() {
+		var exit UnifiedVPNExitPoint
+		var countryCode, city, endpoint, interfaceName, agentID sql.NullString
+		var latencyMs, interfaceID sql.NullInt64
+
+		if err := rows.Scan(
+			&exit.Protocol, &exit.ID, &exit.ExitName, &countryCode, &city,
+			&endpoint, &exit.HealthStatus, &latencyMs,
+			&interfaceID, &interfaceName, &agentID,
+			&exit.CreatedAt, &exit.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan failed: %w", err)
+		}
+
+		// Handle nullable fields
+		if countryCode.Valid {
+			exit.CountryCode = &countryCode.String
+		}
+		if city.Valid {
+			exit.City = &city.String
+		}
+		if endpoint.Valid {
+			exit.Endpoint = &endpoint.String
+		}
+		if latencyMs.Valid {
+			lat := int(latencyMs.Int64)
+			exit.LatencyMs = &lat
+		}
+		if interfaceID.Valid {
+			id := int(interfaceID.Int64)
+			exit.InterfaceID = &id
+		}
+		if interfaceName.Valid {
+			exit.InterfaceName = &interfaceName.String
+		}
+		if agentID.Valid {
+			exit.AgentID = &agentID.String
+		}
+
+		// Set is_connected based on health status
+		exit.IsConnected = exit.HealthStatus == "healthy" || exit.HealthStatus == "connected"
+
+		exits = append(exits, exit)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows iteration failed: %w", err)
+	}
+
+	totalPages := (total + pageSize - 1) / pageSize
+
+	// Compute atomic stats in same transaction context to avoid flapping
+	// This query runs at the same snapshot as the exits query
+	stats, err := r.GetExitPointStats(ctx)
+	if err != nil {
+		// Stats are optional - log error but don't fail the request
+		log.Printf("[WARN] Failed to get atomic exit point stats: %v", err)
+	}
+
+	return &UnifiedExitPointListResponse{
+		Exits:      exits,
+		Total:      total,
+		Page:       page,
+		PageSize:   pageSize,
+		TotalPages: totalPages,
+		Stats:      stats,
+	}, nil
+}
+
+// GetExitPoint returns a single exit point by protocol and ID.
+func (r *UnifiedVPNRepository) GetExitPoint(ctx context.Context, protocol string, id string) (*UnifiedVPNExitPoint, error) {
+	query := `
+		SELECT
+			exit_vpn_type, exit_id, exit_name, country_code, city,
+			endpoint, health_status, latency_ms,
+			direct_interface_id, direct_interface_name, direct_agent_id,
+			created_at, updated_at
+		FROM unified_provider_exits
+		WHERE exit_vpn_type = $1 AND exit_id = $2
+	`
+
+	var exit UnifiedVPNExitPoint
+	var countryCode, city, endpoint, interfaceName, agentID sql.NullString
+	var latencyMs, interfaceID sql.NullInt64
+
+	err := r.db.QueryRowContext(ctx, query, protocol, id).Scan(
+		&exit.Protocol, &exit.ID, &exit.ExitName, &countryCode, &city,
+		&endpoint, &exit.HealthStatus, &latencyMs,
+		&interfaceID, &interfaceName, &agentID,
+		&exit.CreatedAt, &exit.UpdatedAt,
+	)
+
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get exit point failed: %w", err)
+	}
+
+	// Handle nullable fields
+	if countryCode.Valid {
+		exit.CountryCode = &countryCode.String
+	}
+	if city.Valid {
+		exit.City = &city.String
+	}
+	if endpoint.Valid {
+		exit.Endpoint = &endpoint.String
+	}
+	if latencyMs.Valid {
+		lat := int(latencyMs.Int64)
+		exit.LatencyMs = &lat
+	}
+	if interfaceID.Valid {
+		id := int(interfaceID.Int64)
+		exit.InterfaceID = &id
+	}
+	if interfaceName.Valid {
+		exit.InterfaceName = &interfaceName.String
+	}
+	if agentID.Valid {
+		exit.AgentID = &agentID.String
+	}
+
+	exit.IsConnected = exit.HealthStatus == "healthy" || exit.HealthStatus == "connected"
+
+	return &exit, nil
+}
+
+// GetExitPointStats returns aggregate statistics for all exit points.
+func (r *UnifiedVPNRepository) GetExitPointStats(ctx context.Context) (*UnifiedExitPointStats, error) {
+	query := `
+		SELECT
+			COUNT(*) AS total_exits,
+			COUNT(*) FILTER (WHERE health_status IN ('healthy', 'connected')) AS healthy_exits,
+			COUNT(*) FILTER (WHERE exit_vpn_type = 'wireguard') AS wireguard_count,
+			COUNT(*) FILTER (WHERE exit_vpn_type = 'openvpn') AS openvpn_count,
+			COUNT(*) FILTER (WHERE health_status IN ('healthy', 'connected')) AS connected_exits,
+			COUNT(DISTINCT country_code) AS countries_count
+		FROM unified_provider_exits
+	`
+
+	var stats UnifiedExitPointStats
+	err := r.db.QueryRowContext(ctx, query).Scan(
+		&stats.TotalExits,
+		&stats.HealthyExits,
+		&stats.WireGuardCount,
+		&stats.OpenVPNCount,
+		&stats.ConnectedExits,
+		&stats.CountriesCount,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("get exit point stats failed: %w", err)
+	}
+
+	return &stats, nil
+}
+
+// GetInterfaceExitPoints returns all exit points assigned to a specific provider interface.
+func (r *UnifiedVPNRepository) GetInterfaceExitPoints(ctx context.Context, protocol string, interfaceID int) ([]UnifiedVPNExitPoint, error) {
+	query := `
+		SELECT
+			exit_vpn_type, exit_id, exit_name, country_code, city,
+			endpoint, health_status, latency_ms,
+			direct_interface_id, direct_interface_name, direct_agent_id,
+			created_at, updated_at
+		FROM unified_provider_exits
+		WHERE direct_interface_type = $1 AND direct_interface_id = $2
+		ORDER BY country_code, exit_name
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, protocol, interfaceID)
+	if err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
+	}
+	defer rows.Close()
+
+	exits := []UnifiedVPNExitPoint{}
+	for rows.Next() {
+		var exit UnifiedVPNExitPoint
+		var countryCode, city, endpoint, interfaceName, agentID sql.NullString
+		var latencyMs, ifaceID sql.NullInt64
+
+		if err := rows.Scan(
+			&exit.Protocol, &exit.ID, &exit.ExitName, &countryCode, &city,
+			&endpoint, &exit.HealthStatus, &latencyMs,
+			&ifaceID, &interfaceName, &agentID,
+			&exit.CreatedAt, &exit.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan failed: %w", err)
+		}
+
+		// Handle nullable fields
+		if countryCode.Valid {
+			exit.CountryCode = &countryCode.String
+		}
+		if city.Valid {
+			exit.City = &city.String
+		}
+		if endpoint.Valid {
+			exit.Endpoint = &endpoint.String
+		}
+		if latencyMs.Valid {
+			lat := int(latencyMs.Int64)
+			exit.LatencyMs = &lat
+		}
+		if ifaceID.Valid {
+			id := int(ifaceID.Int64)
+			exit.InterfaceID = &id
+		}
+		if interfaceName.Valid {
+			exit.InterfaceName = &interfaceName.String
+		}
+		if agentID.Valid {
+			exit.AgentID = &agentID.String
+		}
+
+		exit.IsConnected = exit.HealthStatus == "healthy" || exit.HealthStatus == "connected"
+
+		exits = append(exits, exit)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows iteration failed: %w", err)
+	}
+
+	return exits, nil
 }

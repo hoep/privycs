@@ -287,6 +287,54 @@ export const createOpenVPNCA = async (data) => {
 }
 
 // ============================================================================
+// EXIT POINT OPERATIONS
+// ============================================================================
+
+/**
+ * List all VPN exit points across all protocols
+ * @param {Object} params - Query parameters
+ * @param {string} [params.protocol] - Filter by protocol (wireguard, openvpn)
+ * @param {number} [params.interface_id] - Filter by interface ID
+ * @param {string} [params.health_status] - Filter by health status
+ * @param {string} [params.country_code] - Filter by country code
+ * @param {string} [params.search] - Search by name
+ * @param {number} [params.page] - Page number
+ * @param {number} [params.page_size] - Items per page
+ * @returns {Promise<Object>} Paginated exit point list
+ */
+export const listExitPoints = async (params = {}) => {
+  return await apiRequest('/api/v1/vpn/exits', { method: 'GET', params })
+}
+
+/**
+ * Get exit point statistics
+ * @returns {Promise<Object>} Aggregate statistics for all exit points
+ */
+export const getExitPointStats = async () => {
+  return await apiRequest('/api/v1/vpn/exits/stats', { method: 'GET' })
+}
+
+/**
+ * Get single exit point by protocol and ID
+ * @param {string} protocol - Protocol type (wireguard, openvpn)
+ * @param {string} id - Exit point ID
+ * @returns {Promise<Object>} Exit point details
+ */
+export const getExitPoint = async (protocol, id) => {
+  return await apiRequest(`/api/v1/vpn/exits/${protocol}/${id}`, { method: 'GET' })
+}
+
+/**
+ * Get exit points for a specific provider interface
+ * @param {string} protocol - Protocol type
+ * @param {number} interfaceId - Interface ID
+ * @returns {Promise<Object>} Exit point list for interface
+ */
+export const getInterfaceExitPoints = async (protocol, interfaceId) => {
+  return await apiRequest(`/api/v1/vpn/interfaces/${protocol}/${interfaceId}/exits`, { method: 'GET' })
+}
+
+// ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
 
@@ -355,6 +403,12 @@ export default {
   deleteConnection,
   disconnectConnection,
   downloadConnectionConfig,
+
+  // Exit point operations
+  listExitPoints,
+  getExitPointStats,
+  getExitPoint,
+  getInterfaceExitPoints,
 
   // Protocol-specific
   generateWireGuardKeyPair,

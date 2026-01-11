@@ -135,6 +135,30 @@ func (g *Gateway) registerUnifiedVPNRoutes(router *mux.Router, authMiddleware *A
 		wrap(g.HandleDownloadUnifiedConnectionConfig)).Methods("GET", "OPTIONS")
 
 	// =========================================================================
+	// UNIFIED EXIT POINT ROUTES
+	// =========================================================================
+
+	// List all exit points (all protocols)
+	// GET /api/v1/vpn/exits?protocol=openvpn&interface_id=xxx&health_status=healthy&country_code=US&search=xxx
+	router.Handle("/api/v1/vpn/exits",
+		wrap(g.HandleListUnifiedExitPoints)).Methods("GET", "OPTIONS")
+
+	// Get exit point statistics
+	// GET /api/v1/vpn/exits/stats
+	router.Handle("/api/v1/vpn/exits/stats",
+		wrap(g.HandleGetExitPointStats)).Methods("GET", "OPTIONS")
+
+	// Get single exit point
+	// GET /api/v1/vpn/exits/{protocol}/{id}
+	router.Handle("/api/v1/vpn/exits/{protocol}/{id}",
+		wrap(g.HandleGetUnifiedExitPoint)).Methods("GET", "OPTIONS")
+
+	// Get exit points for specific provider interface
+	// GET /api/v1/vpn/interfaces/{protocol}/{id}/exits
+	router.Handle("/api/v1/vpn/interfaces/{protocol}/{id:[0-9]+}/exits",
+		wrap(g.HandleGetInterfaceExitPoints)).Methods("GET", "OPTIONS")
+
+	// =========================================================================
 	// PROTOCOL-SPECIFIC ROUTES (delegate to existing handlers)
 	// =========================================================================
 

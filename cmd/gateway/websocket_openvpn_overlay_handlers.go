@@ -45,6 +45,7 @@ type OvpnOverlaySyncMessage struct {
 }
 
 // handleOvpnOverlayStatusUpdate processes status updates for a single exit
+// Only broadcasts to frontend when health status actually changes (prevents flapping notifications)
 func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg GatewayMessage) {
 	var statusUpdate OvpnOverlayExitStatusUpdate
 
@@ -61,8 +62,17 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 
 	// Get exit by ID or name
 	var exitID int
+	var previousHealthStatus string
+	var previousIsActive bool
+
 	if statusUpdate.ExitID > 0 {
 		exitID = statusUpdate.ExitID
+		// Get current status from DB to detect changes
+		exit, err := exitRepo.GetByID(ctx, exitID)
+		if err == nil {
+			previousHealthStatus = string(exit.HealthStatus)
+			previousIsActive = exit.IsActive
+		}
 	} else if statusUpdate.ExitName != "" {
 		// Try to find by namespace name
 		exit, err := exitRepo.GetByNamespace(ctx, "ns-ovpn-"+statusUpdate.ExitName)
@@ -71,6 +81,8 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 			return
 		}
 		exitID = exit.ID
+		previousHealthStatus = string(exit.HealthStatus)
+		previousIsActive = exit.IsActive
 	} else {
 		log.Printf("ERROR: OpenVPN overlay status update missing exit_id or exit_name")
 		return
@@ -78,6 +90,7 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 
 	// Update health status based on reported status
 	healthStatus := mapOvpnStatusToHealth(statusUpdate.Status, statusUpdate.NamespaceUp, statusUpdate.OpenVPNUp)
+	newHealthStatusStr := string(healthStatus)
 
 	// Update health metrics
 	if err := exitRepo.UpdateHealth(ctx, exitID, statusUpdate.LatencyMs, healthStatus); err != nil {
@@ -104,11 +117,19 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 		log.Printf("ERROR: Failed to update OpenVPN overlay exit active status: %v", err)
 	}
 
-	log.Printf("INFO: OpenVPN overlay exit %s status: %s (namespace=%v, openvpn=%v)",
-		statusUpdate.ExitName, statusUpdate.Status, statusUpdate.NamespaceUp, statusUpdate.OpenVPNUp)
+	// Only broadcast if health status or active status actually changed
+	// This prevents flapping notifications in Live Activity
+	healthChanged := previousHealthStatus != newHealthStatusStr
+	activeChanged := previousIsActive != isActive
 
-	// Broadcast status update to frontend clients
-	g.broadcastOvpnOverlayExitStatus(exitID, statusUpdate)
+	if healthChanged || activeChanged {
+		log.Printf("INFO: OpenVPN overlay exit %s STATE CHANGED: health %s->%s, active %v->%v",
+			statusUpdate.ExitName, previousHealthStatus, newHealthStatusStr, previousIsActive, isActive)
+
+		// Broadcast status update to frontend clients (only on actual state change)
+		g.broadcastOvpnOverlayExitStatus(exitID, statusUpdate)
+	}
+	// Else: No state change, skip broadcast to prevent Live Activity spam
 }
 
 // handleOvpnOverlaySync processes full state sync from agent
