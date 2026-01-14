@@ -93,6 +93,24 @@ func (g *Gateway) Stop() error {
 	// Signal shutdown to auth maintenance scheduler
 	close(g.shutdownCh)
 
+	// Stop DirectHealthChecker
+	if g.directHealthChecker != nil {
+		g.directHealthChecker.Stop()
+		log.Printf("DirectHealthChecker stopped")
+	}
+
+	// Stop ExitRecoveryWorker
+	if g.exitRecoveryWorker != nil {
+		g.exitRecoveryWorker.Stop()
+		log.Printf("ExitRecoveryWorker stopped")
+	}
+
+	// Stop PeerStatusManager
+	if g.peerStatusManager != nil {
+		g.peerStatusManager.Stop()
+		log.Printf("PeerStatusManager stopped")
+	}
+
 	// Close database
 	if g.dbManager != nil {
 		_ = g.dbManager.Close()

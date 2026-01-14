@@ -600,64 +600,20 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 			continue
 		}
 
-		// Get current health status before update
-		var oldStatus string
-		_ = db.QueryRowContext(ctx, `SELECT COALESCE(health_status, 'offline') FROM wireguard_peers WHERE id = $1`, peer.ID).Scan(&oldStatus)
+		// Determine connection status based on interface status
+		// NOTE: health_status is managed by DirectHealthChecker (REAL namespace ping tests)
+		// We only update is_connected based on interface status here
+		isConnected := status.InterfaceUp
 
-		// Determine new status based on ACTUAL connectivity, not just interface status
-		// CRITICAL FIX: An interface can be UP but have no actual connectivity!
-		// Status mapping:
-		// - ConnectivityOK = true  → healthy (ping through VPN tunnel succeeded)
-		// - InterfaceUp but NOT ConnectivityOK → unhealthy (VPN is up but no real connectivity)
-		// - InterfaceUp = false → offline (interface is down)
-		isConnected := status.ConnectivityOK // Use actual connectivity, NOT just InterfaceUp!
-		var newStatus string
-		if status.ConnectivityOK {
-			newStatus = "healthy"
-		} else if status.InterfaceUp {
-			// CRITICAL: Interface is up but ping failed - this is the AT-PR-104 scenario
-			// Clients routed through this exit will have NO connectivity!
-			newStatus = "unhealthy"
-			logger.Warning("Exit point %s has interface UP but NO connectivity - marking unhealthy!", peer.PeerName)
-		} else {
-			// Interface is down - completely offline
-			newStatus = "offline"
-		}
-
-		// Update peer status
+		// Update peer connection status only
 		_, _ = db.ExecContext(ctx, `
 			UPDATE wireguard_peers
 			SET is_connected = $1,
-			    last_handshake = CASE WHEN $1 = true THEN NOW() ELSE last_handshake END,
-			    health_status = $2
-			WHERE id = $3
-		`, isConnected, newStatus, peer.ID)
+			    last_handshake = CASE WHEN $1 = true THEN NOW() ELSE last_handshake END
+			WHERE id = $2
+		`, isConnected, peer.ID)
 
-		// Log health status change to history if status changed (with debouncing)
-		if oldStatus != newStatus {
-			// Debounce: Check if this exact transition was logged in the last 5 minutes
-			var recentCount int
-			_ = db.QueryRowContext(ctx, `
-				SELECT COUNT(*) FROM overlay_endpoint_history
-				WHERE peer_id = $1
-				  AND old_status = $2
-				  AND new_status = $3
-				  AND created_at > NOW() - INTERVAL '5 minutes'
-			`, peer.ID, oldStatus, newStatus).Scan(&recentCount)
-
-			if recentCount == 0 {
-				_, _ = db.ExecContext(ctx, `
-					INSERT INTO overlay_endpoint_history
-					(event_type, peer_id, peer_name, old_status, new_status, trigger_reason, agent_id)
-					VALUES ('health_change', $1, $2, $3, $4, 'health_check', $5)
-				`, peer.ID, peer.PeerName, oldStatus, newStatus, agentID)
-				logger.Info("Exit point %s health changed: %s -> %s", peer.PeerName, oldStatus, newStatus)
-			} else {
-				logger.Debug("Exit point %s health change %s -> %s suppressed (debounced)", peer.PeerName, oldStatus, newStatus)
-			}
-		}
-
-		logger.Debug("Updated overlay peer %s (ID: %d): connected=%v, status=%s", peer.PeerName, peer.ID, isConnected, newStatus)
+		logger.Debug("Updated overlay peer %s (ID: %d): connected=%v (health managed by DirectHealthChecker)", peer.PeerName, peer.ID, isConnected)
 	}
 
 	return nil

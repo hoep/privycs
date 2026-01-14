@@ -699,10 +699,12 @@ const interfacesRunning = computed(() => {
 const connectedClients = computed(() => {
   // Keep previous value during loading to prevent flickering
   if (!hasAgentData.value && !agentSummary.value) return 0
-  // Consolidated: WireGuard peers + OpenVPN clients
-  const wgPeers = agentSummary.value?.connected_peers || 0
+  // CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits
+  const wgClients = agentSummary.value?.connected_users || 0
   const ovpnClients = agentSummary.value?.openvpn_clients_connected || 0
-  return wgPeers + ovpnClients
+  const wgExits = agentSummary.value?.vpn_provider_peers_connected || 0
+  const ovpnExits = agentSummary.value?.openvpn_exits_connected || 0
+  return wgClients + ovpnClients + wgExits + ovpnExits
 })
 
 const vpnBreakdown = computed(() => {

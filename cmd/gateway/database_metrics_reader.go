@@ -92,7 +92,8 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		),
 		latest_interface_metrics AS (
 			-- Get the latest metrics for each agent-interface combination
-			-- Include ALL interfaces (including namespace overlays) for peer counts
+			-- EXCLUDE namespace overlay interfaces (they are internal tunnel endpoints, not users)
+			-- Namespace interfaces have format: *@ns-* (e.g., DE-FRA-MV-403@ns-DE-FRA-MV-403)
 			SELECT DISTINCT ON (agent_id, interface_name)
 				agent_id,
 				interface_name,
@@ -102,6 +103,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 			WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
 			  AND w.time >= NOW() - INTERVAL '5 minutes'
 			  AND w.peer_public_key IS NULL  -- Interface-level metrics only
+			  AND w.interface_name NOT LIKE '%@ns-%'  -- Exclude namespace overlay interfaces
 			ORDER BY agent_id, interface_name, time DESC
 		),
 		wireguard_stats AS (
@@ -206,13 +208,14 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 
 	// Query for OpenVPN Overlay Exit Point statistics (from openvpn_overlay_exits table)
 	// An exit is "connected" when it has a network_namespace assigned (means the tunnel is up)
-	// An exit is "healthy" when is_active = true AND health_status = 'healthy'
-	// IMPORTANT: healthy count MUST check is_active to avoid counting inactive exits with stale health_status
+	// An exit is "healthy" when health_status = 'healthy' (DirectHealthChecker manages this)
+	// NOTE: is_active flag is a manual toggle, not real connection state
+	// The network_namespace and health_status fields are the true indicators of exit state
 	openvpnExitsQuery := `
 		SELECT
 			COALESCE(COUNT(*), 0) as total,
-			COALESCE(SUM(CASE WHEN is_active = true AND network_namespace != '' THEN 1 ELSE 0 END), 0) as connected,
-			COALESCE(SUM(CASE WHEN is_active = true AND health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
+			COALESCE(SUM(CASE WHEN network_namespace IS NOT NULL AND network_namespace != '' THEN 1 ELSE 0 END), 0) as connected,
+			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
 		FROM openvpn_overlay_exits
 	`
 	err = dmr.connectionPool.GetDB().QueryRow(openvpnExitsQuery).Scan(
@@ -415,6 +418,7 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, 
 					WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
 					  AND w.time >= NOW() - INTERVAL '5 minutes'  -- Look back further for rate calculation
 					  AND w.peer_public_key IS NULL  -- Interface-level metrics only
+					  AND w.interface_name NOT LIKE '%@ns-%'  -- Exclude namespace overlay interfaces
 					ORDER BY agent_id, interface_name, time
 				) ordered_metrics
 				WHERE time >= NOW() - INTERVAL '2 minutes'  -- Only recent metrics

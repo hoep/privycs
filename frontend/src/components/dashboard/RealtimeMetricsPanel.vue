@@ -180,8 +180,8 @@
             <div class="grid grid-cols-2 gap-3">
               <div class="subcard rounded-lg px-3 py-2">
                 <div class="text-xs text-text-secondary font-medium">Connections</div>
-                <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients -->
-                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', (agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0)) || 'text-text']">{{ (agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) }}/{{ (agentSummary?.total_peers || 0) + (agentSummary?.openvpn_clients_total || 0) }}</div>
+                <!-- CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits -->
+                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', consolidatedConnections.connected) || 'text-text']">{{ consolidatedConnections.connected }}/{{ consolidatedConnections.total }}</div>
               </div>
               <div class="subcard rounded-lg px-3 py-2">
                 <div class="text-xs text-text-secondary font-medium">Packet Loss</div>
@@ -375,6 +375,23 @@ const {
 } = useAgentMetrics({
   refreshInterval: 5000, // 5 seconds
   autoRefresh: true
+})
+
+// CONSOLIDATED connection counts: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits
+const consolidatedConnections = computed(() => {
+  const wgClients = agentSummary.value?.connected_users || 0
+  const ovpnClients = agentSummary.value?.openvpn_clients_connected || 0
+  const wgExits = agentSummary.value?.vpn_provider_peers_connected || 0
+  const ovpnExits = agentSummary.value?.openvpn_exits_connected || 0
+  const connected = wgClients + ovpnClients + wgExits + ovpnExits
+
+  const wgClientsTotal = agentSummary.value?.total_users || 0
+  const ovpnClientsTotal = agentSummary.value?.openvpn_clients_total || 0
+  const wgExitsTotal = agentSummary.value?.vpn_provider_peers_total || 0
+  const ovpnExitsTotal = agentSummary.value?.openvpn_exits_total || 0
+  const total = wgClientsTotal + ovpnClientsTotal + wgExitsTotal + ovpnExitsTotal
+
+  return { connected, total }
 })
 
 // History data for trend charts

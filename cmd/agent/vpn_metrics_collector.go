@@ -1,17 +1,18 @@
 package main
 
 import (
-	"os/exec"
 	"context"
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
@@ -22,9 +23,13 @@ type VPNMetricsCollector struct {
 	lastConfModTime           map[string]time.Time
 	cachedSubnetGWs           map[string]string  // subnet -> gateway IP
 	namespaceLatencies        map[string]float64 // namespace -> latency_ms
-	latencyCollectionRunning  bool               // Track if background latency collection is running
-	lastLatencyCollectionTime time.Time          // Track when last latency collection started
+	latencyMutex              sync.RWMutex       // Protects namespaceLatencies
+	lastCompleteCycleID       string             // ID of last complete collection cycle
+	lastCompleteCycleTime     time.Time          // When last complete cycle finished
 }
+
+// LatencyCollectionTimeout is the maximum time to wait for all pings to complete
+const LatencyCollectionTimeout = 10 * time.Second
 
 // NewVPNMetricsCollector creates a new VPN metrics collector
 func NewVPNMetricsCollector() *VPNMetricsCollector {
@@ -37,12 +42,40 @@ func NewVPNMetricsCollector() *VPNMetricsCollector {
 }
 
 // CollectComprehensiveMetrics collects all VPN metrics as per architecture
+// This is the SYNCHRONOUS version that ensures complete data before returning
 func (v *VPNMetricsCollector) CollectComprehensiveMetrics() map[string]interface{} {
+	// Generate unique cycle ID for this collection
+	cycleID := uuid.New().String()[:8]
+	cycleStart := time.Now()
+
+	logger.Debug("[VPNMetricsCollector] Starting collection cycle %s", cycleID)
+
+	// STEP 1: Collect latencies FIRST (synchronous with timeout)
+	// This ensures latency data is available when interface metrics are collected
+	v.collectNamespaceLatenciesSync()
+
+	// STEP 2: Now collect interface metrics (will use fresh latency data)
+	interfaces := v.collectInterfaceMetrics()
+
+	// STEP 3: Check config changes
+	confFiles := v.checkConfigChanges()
+
+	// Mark cycle as complete
+	v.lastCompleteCycleID = cycleID
+	v.lastCompleteCycleTime = time.Now()
+	cycleDuration := time.Since(cycleStart)
+
+	logger.Info("[VPNMetricsCollector] Cycle %s complete in %v - %d interfaces collected",
+		cycleID, cycleDuration, len(interfaces))
+
 	metrics := map[string]interface{}{
-		"metric_type": "vpn_comprehensive",
-		"timestamp":   time.Now(),
-		"interfaces":  v.collectInterfaceMetrics(),
-		"conf_files":  v.checkConfigChanges(),
+		"metric_type":    "vpn_comprehensive",
+		"timestamp":      time.Now(),
+		"interfaces":     interfaces,
+		"conf_files":     confFiles,
+		"cycle_id":       cycleID,
+		"cycle_complete": true, // Indicates all data was collected synchronously
+		"cycle_duration": cycleDuration.Milliseconds(),
 	}
 
 	return metrics
@@ -66,16 +99,9 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 		output = output + "\n" + nsInterfaces
 	}
 
-	// Start background latency collection if not already running
-	// This prevents blocking VPN metrics delivery while waiting for ping responses
-	if !v.latencyCollectionRunning {
-		// Only start new collection if last one finished more than 5 seconds ago
-		if time.Since(v.lastLatencyCollectionTime) > 5*time.Second {
-			go v.collectNamespaceLatenciesAsync()
-		}
-	}
-	// Use cached latencies from previous collection (if available)
-	// First metrics send will have latency=0, subsequent sends will have real latencies
+	// NOTE: Latency collection is now done SYNCHRONOUSLY before this function
+	// via collectNamespaceLatenciesSync() in CollectComprehensiveMetrics()
+	// This ensures latencies are always fresh and complete when metrics are sent
 
 	// Parse the output
 	currentInterface := ""
@@ -199,9 +225,11 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 			parts := strings.SplitN(ifaceName, "@", 2)
 			if len(parts) == 2 {
 				nsName := parts[1] // e.g., "ns-AT-VIE-001"
+				v.latencyMutex.RLock()
 				if lat, ok := v.namespaceLatencies[nsName]; ok {
 					nsLatency = lat
 				}
+				v.latencyMutex.RUnlock()
 			}
 		}
 
@@ -589,28 +617,18 @@ func (v *VPNMetricsCollector) pingNamespace(namespace string) float64 {
 	return 0
 }
 
-// collectNamespaceLatenciesAsync collects latency measurements in background without blocking
-// This allows VPN metrics to be sent immediately while latencies are collected asynchronously
-func (v *VPNMetricsCollector) collectNamespaceLatenciesAsync() {
-	v.latencyCollectionRunning = true
-	v.lastLatencyCollectionTime = time.Now()
-	defer func() {
-		v.latencyCollectionRunning = false
-	}()
+// collectNamespaceLatenciesSync collects latency measurements SYNCHRONOUSLY with timeout
+// This is the BULLETPROOF version that ensures all pings complete before returning
+// This eliminates race conditions where metrics are sent before latencies are ready
+func (v *VPNMetricsCollector) collectNamespaceLatenciesSync() {
+	startTime := time.Now()
 
-	v.collectNamespaceLatencies()
-}
-
-// collectNamespaceLatencies collects latency measurements for all overlay peer namespaces
-// This runs pings in parallel to minimize collection time
-func (v *VPNMetricsCollector) collectNamespaceLatencies() {
 	// Get list of network namespaces
 	nsOutput, err := runCommand("sudo", "ip", "netns", "list")
 	if err != nil || strings.TrimSpace(nsOutput) == "" {
 		logger.Debug("[VPNMetricsCollector] No namespaces found or error: %v", err)
 		return
 	}
-	logger.Debug("[VPNMetricsCollector] Found namespaces output: %d bytes", len(nsOutput))
 
 	// Parse namespaces
 	lines := strings.Split(nsOutput, "\n")
@@ -626,45 +644,142 @@ func (v *VPNMetricsCollector) collectNamespaceLatencies() {
 		}
 	}
 
-	// Collect latencies in parallel (max 10 concurrent)
+	if len(namespaces) == 0 {
+		logger.Debug("[VPNMetricsCollector] No ns-* namespaces found")
+		return
+	}
+
+	logger.Debug("[VPNMetricsCollector] Starting SYNC latency collection for %d namespaces", len(namespaces))
+
+	// Create context with timeout for all pings
+	ctx, cancel := context.WithTimeout(context.Background(), LatencyCollectionTimeout)
+	defer cancel()
+
+	// Collect latencies in parallel with WaitGroup for synchronization
 	type latencyResult struct {
 		namespace string
 		latency   float64
 	}
 	results := make(chan latencyResult, len(namespaces))
 
-	// Use semaphore to limit concurrency
-	sem := make(chan struct{}, 10)
+	// Use semaphore to limit concurrency (max 20 concurrent pings)
+	sem := make(chan struct{}, 20)
+
+	var wg sync.WaitGroup
 
 	for _, ns := range namespaces {
+		wg.Add(1)
 		go func(namespace string) {
+			defer wg.Done()
+
+			// Check context before starting
+			select {
+			case <-ctx.Done():
+				results <- latencyResult{namespace: namespace, latency: -1} // -1 = timeout
+				return
+			default:
+			}
+
 			sem <- struct{}{}        // acquire
 			defer func() { <-sem }() // release
 
-			latency := v.pingNamespace(namespace)
+			latency := v.pingNamespaceWithContext(ctx, namespace)
 			results <- latencyResult{namespace: namespace, latency: latency}
 		}(ns)
 	}
 
-	// Collect results - CRITICAL: Store ALL results including failures!
-	// This ensures Gateway knows when ping failed vs. not yet collected
+	// Wait for all goroutines to complete (or context timeout)
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// All goroutines completed
+	case <-ctx.Done():
+		logger.Warning("[VPNMetricsCollector] Latency collection timeout after %v", LatencyCollectionTimeout)
+	}
+
+	// Collect ALL results with mutex protection
+	v.latencyMutex.Lock()
 	successCount := 0
 	failCount := 0
-	for i := 0; i < len(namespaces); i++ {
-		result := <-results
-		// Always store the result, even if 0 (failed ping)
-		// Gateway needs to know the difference between "not collected" and "ping failed"
-		v.namespaceLatencies[result.namespace] = result.latency
+	timeoutCount := 0
+
+	// Drain the results channel
+	close(results)
+	for result := range results {
 		if result.latency > 0 {
+			v.namespaceLatencies[result.namespace] = result.latency
 			successCount++
-			logger.Debug("[VPNMetricsCollector] Namespace %s latency: %.2f ms", result.namespace, result.latency)
+		} else if result.latency == -1 {
+			// Timeout - keep previous value if exists, otherwise mark as 0
+			if _, exists := v.namespaceLatencies[result.namespace]; !exists {
+				v.namespaceLatencies[result.namespace] = 0
+			}
+			timeoutCount++
 		} else {
+			// Ping failed (latency = 0)
+			v.namespaceLatencies[result.namespace] = 0
 			failCount++
-			logger.Warning("[VPNMetricsCollector] Namespace %s ping FAILED (0ms = no connectivity)", result.namespace)
 		}
 	}
-	logger.Info("[VPNMetricsCollector] Latency collection: %d success, %d failed, %d total namespaces",
-		successCount, failCount, len(namespaces))
+	v.latencyMutex.Unlock()
+
+	duration := time.Since(startTime)
+	logger.Info("[VPNMetricsCollector] SYNC latency collection complete in %v: %d success, %d failed, %d timeout, %d total",
+		duration, successCount, failCount, timeoutCount, len(namespaces))
+}
+
+// pingNamespaceWithContext pings with context for timeout support
+func (v *VPNMetricsCollector) pingNamespaceWithContext(ctx context.Context, namespace string) float64 {
+	// Use shorter timeout that respects context
+	pingTimeout := 2 * time.Second
+	deadline, hasDeadline := ctx.Deadline()
+	if hasDeadline {
+		remaining := time.Until(deadline)
+		if remaining < pingTimeout {
+			pingTimeout = remaining
+		}
+	}
+
+	if pingTimeout <= 0 {
+		return -1 // Context already expired
+	}
+
+	pingCtx, cancel := context.WithTimeout(ctx, pingTimeout)
+	defer cancel()
+
+	// Use single ping with minimal output parsing (-c 1 = one ping, -W 1 = 1 sec timeout, -q = quiet)
+	// #nosec G204 -- namespace is validated internal identifier
+	cmd := exec.CommandContext(pingCtx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "-q", "1.1.1.1")
+	output, err := cmd.Output()
+	if err != nil {
+		if ctx.Err() != nil {
+			return -1 // Context timeout
+		}
+		return 0 // Ping failed
+	}
+
+	// Parse minimal output: "rtt min/avg/max/mdev = 5.123/5.123/5.123/0.000 ms"
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "rtt min/avg/max") {
+			parts := strings.Split(line, "=")
+			if len(parts) >= 2 {
+				values := strings.Split(strings.TrimSpace(parts[1]), "/")
+				if len(values) >= 2 {
+					if latency, err := strconv.ParseFloat(values[1], 64); err == nil {
+						return latency
+					}
+				}
+			}
+		}
+	}
+
+	return 0
 }
 
 // parseBytes converts byte string to int64

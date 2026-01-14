@@ -68,6 +68,16 @@ func (g *Gateway) startBackgroundServices() {
 		g.metricsBatcher.Start()
 	}
 
+	// Start DirectHealthChecker - REAL namespace ping tests (replaces broken scoring)
+	if g.directHealthChecker != nil {
+		g.directHealthChecker.Start()
+	}
+
+	// Start ExitRecoveryWorker - auto-recovery for failed WG/OVPN exits
+	if g.exitRecoveryWorker != nil {
+		g.exitRecoveryWorker.Start()
+	}
+
 	// Trigger missing routing for already-connected OpenVPN clients after startup
 	// This handles cases where clients were connected before gateway restart
 	go func() {

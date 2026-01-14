@@ -91,10 +91,11 @@
                 {{ healthyServers }}/{{ recentServers.length }}
               </span>
             </div>
-            <!-- VPN Status interfaces count (index 3) - top right -->
+            <!-- VPN Status total connections count (index 3) - top right -->
+            <!-- Shows: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits -->
             <div v-else-if="stat.name === 'VPN Status'" class="flex-shrink-0">
               <span class="text-2xl font-bold text-text">
-                {{ stat.interfacesRunning }}/{{ stat.vpnEndpoints }}
+                {{ stat.connectedUsers.value }}/{{ stat.totalUsers.value }}
               </span>
             </div>
             <!-- Trend indicator moved to top right (other cards) -->
@@ -651,16 +652,30 @@ const stats = ref([
     }),
     connectedUsers: computed(() => {
       // Prioritize Agent database data for accurate peer count
-      // CONSOLIDATED: WireGuard peers + OpenVPN clients
+      // CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits
       const agentSummary = agentMetrics.value?.summary?.value
       if (agentSummary) {
-        const wgPeers = agentSummary.connected_peers || 0
+        const wgClients = agentSummary.connected_users || 0
         const ovpnClients = agentSummary.openvpn_clients_connected || 0
-        return wgPeers + ovpnClients
+        const wgExits = agentSummary.vpn_provider_peers_connected || 0
+        const ovpnExits = agentSummary.openvpn_exits_connected || 0
+        return wgClients + ovpnClients + wgExits + ovpnExits
       }
 
       // Fallback to Gateway/performance metrics
       return performanceMetrics.value?.vpn?.connections || vpnMetrics.value?.connected_peers || 0
+    }),
+    // Total users/connections count
+    totalUsers: computed(() => {
+      const agentSummary = agentMetrics.value?.summary?.value
+      if (agentSummary) {
+        const wgClients = agentSummary.total_users || 0
+        const ovpnClients = agentSummary.openvpn_clients_total || 0
+        const wgExits = agentSummary.vpn_provider_peers_total || 0
+        const ovpnExits = agentSummary.openvpn_exits_total || 0
+        return wgClients + ovpnClients + wgExits + ovpnExits
+      }
+      return 0
     }),
     // VPN breakdown for mini cards (using agentSummary)
     vpnBreakdown: computed(() => {
@@ -1146,8 +1161,13 @@ const updateServerListFromMetrics = (newMetrics: any) => {
     server.status = 'online' // If we're getting metrics, server is online
 
     // Use Agent data for VPN connections (more accurate)
+    // CONSOLIDATED: WG clients + OVPN clients + WG exits + OVPN exits
     const agentSummary = agentMetrics.value?.summary?.value
-    server.users = agentSummary?.connected_clients || performanceMetrics.value?.vpn?.connections || 0
+    const wgClients = agentSummary?.connected_users || 0
+    const ovpnClients = agentSummary?.openvpn_clients_connected || 0
+    const wgExits = agentSummary?.vpn_provider_peers_connected || 0
+    const ovpnExits = agentSummary?.openvpn_exits_connected || 0
+    server.users = wgClients + ovpnClients + wgExits + ovpnExits || performanceMetrics.value?.vpn?.connections || 0
 
     // Use Gateway data for system load (real-time)
     server.load = Math.round(newMetrics.system.cpu_usage || 0)
@@ -1351,10 +1371,13 @@ const loadServersData = async () => {
     // Transform agent data to server format using hybrid metrics
     if (Array.isArray(data) && data.length > 0) {
       recentServers.value = data.map((agent: any) => {
-        // Use Agent database data for VPN connections when available
+        // CONSOLIDATED: WG clients + OVPN clients + WG exits + OVPN exits
         const agentSummary = agentMetrics.value?.summary?.value
-        const vpnConnections = agentSummary?.connected_clients ||
-                             currentMetrics.value?.vpn?.active_connections || 0
+        const wgClients = agentSummary?.connected_users || 0
+        const ovpnClients = agentSummary?.openvpn_clients_connected || 0
+        const wgExits = agentSummary?.vpn_provider_peers_connected || 0
+        const ovpnExits = agentSummary?.openvpn_exits_connected || 0
+        const vpnConnections = wgClients + ovpnClients + wgExits + ovpnExits
 
         return {
           id: agent.id,
@@ -1375,10 +1398,13 @@ const loadServersData = async () => {
     console.warn('Failed to load agents data from API:', error)
     // Only fallback if no servers were already loaded from API
     if (recentServers.value.length === 0 && currentMetrics.value?.system) {
-      // Use hybrid metrics for fallback server data
+      // CONSOLIDATED: WG clients + OVPN clients + WG exits + OVPN exits
       const agentSummary = agentMetrics.value?.summary?.value
-      const vpnConnections = agentSummary?.connected_clients ||
-                           performanceMetrics.value?.vpn?.connections || 0
+      const wgClients = agentSummary?.connected_users || 0
+      const ovpnClients = agentSummary?.openvpn_clients_connected || 0
+      const wgExits = agentSummary?.vpn_provider_peers_connected || 0
+      const ovpnExits = agentSummary?.openvpn_exits_connected || 0
+      const vpnConnections = wgClients + ovpnClients + wgExits + ovpnExits
 
       recentServers.value = [{
         id: 'privycs-dev',

@@ -95,6 +95,22 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize Unified VPN repository for protocol-agnostic queries
 	unifiedVPNRepo := NewUnifiedVPNRepository(db)
 
+	// Initialize PeerStatusManager for bulletproof health check system
+	// This centralizes all peer status updates and eliminates flapping
+	peerStatusManager := NewPeerStatusManager(db)
+	log.Printf("[INFO] PeerStatusManager initialized - centralized status handling enabled")
+
+	// Initialize DirectHealthChecker - REAL namespace ping tests (replaces broken scoring)
+	directHealthChecker := NewDirectHealthChecker(db, 30*time.Second)
+	log.Printf("[INFO] DirectHealthChecker initialized - REAL namespace ping tests every 30s")
+
+	// Initialize ExitRecoveryWorker - auto-recovery for failed exits
+	exitRecoveryWorker := NewExitRecoveryWorker(db)
+	log.Printf("[INFO] ExitRecoveryWorker initialized - auto-recovery for failed WG/OVPN exits")
+
+	// Connect health checker to recovery worker
+	directHealthChecker.SetRecoveryCallback(exitRecoveryWorker.TriggerRecovery)
+
 	gateway := &Gateway{
 		agents:    make(map[string]*AgentConnection),
 		dbManager: dbManager,
@@ -131,6 +147,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		subnetAllocator:            subnetAllocator,
 		openvpnMissedSyncs:         make(map[string]int), // OpenVPN client flapping prevention
 		unifiedVPNRepo:             unifiedVPNRepo,       // Protocol-agnostic VPN queries
+		peerStatusManager:          peerStatusManager,    // Bulletproof health check system
+		directHealthChecker:        directHealthChecker,  // REAL namespace ping tests
+		exitRecoveryWorker:         exitRecoveryWorker,   // Auto-recovery for failed exits
 	}
 
 	// Initialize system agent manager for local/hybrid deployment support
@@ -216,6 +235,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Register exit health change callback for live activity broadcasts
 	gateway.registerExitHealthChangeCallback()
 
+	// Connect PeerStatusManager to DatabaseManager for centralized status handling
+	if gateway.peerStatusManager != nil && gateway.dbManager != nil {
+		gateway.dbManager.SetPeerStatusManager(gateway.peerStatusManager)
+		log.Printf("[INFO] PeerStatusManager connected to DatabaseManager - bulletproof health check active")
+	}
+
 	return gateway, nil
 }
 
@@ -223,12 +248,8 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 // This enables real-time broadcasting of health changes to frontend clients
 // and CRITICAL: immediate client rerouting when an exit becomes unhealthy
 func (g *Gateway) registerExitHealthChangeCallback() {
-	if g.dbManager == nil {
-		log.Printf("[WARNING] Cannot register exit health callback - dbManager is nil")
-		return
-	}
-
-	g.dbManager.SetExitHealthChangeCallback(func(event ExitHealthChangeEvent) {
+	// Define the unified health change handler
+	healthChangeHandler := func(event ExitHealthChangeEvent) {
 		// Broadcast health change event to all frontend clients
 		g.broadcastExitHealthChange(event)
 
@@ -244,9 +265,33 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 					event.PeerName, event.NewStatus)
 			}
 		}
-	})
+	}
 
-	log.Printf("[INFO] Exit health change callback registered for live activity broadcasts and immediate rerouting")
+	// Register on DatabaseManager (legacy path - for backward compatibility)
+	if g.dbManager != nil {
+		g.dbManager.SetExitHealthChangeCallback(healthChangeHandler)
+		log.Printf("[INFO] Exit health callback registered on DatabaseManager")
+	}
+
+	// NOTE: PeerStatusManager callback REMOVED - it handles regular peers, NOT VPN exits!
+	// PeerStatusManager health changes are for client peers, not overlay exit points.
+	// Only DirectHealthChecker should broadcast exit health changes.
+
+	// Register on DirectHealthChecker (PRIMARY source of truth - REAL namespace ping tests)
+	// DirectHealthChecker has a different callback signature, so we adapt it
+	if g.directHealthChecker != nil {
+		g.directHealthChecker.SetHealthChangeCallback(func(peerName, oldStatus, newStatus string) {
+			healthChangeHandler(ExitHealthChangeEvent{
+				PeerName:  peerName,
+				OldStatus: oldStatus,
+				NewStatus: newStatus,
+				Timestamp: time.Now(),
+			})
+		})
+		log.Printf("[INFO] Exit health callback registered on DirectHealthChecker (REAL ping tests)")
+	}
+
+	log.Printf("[INFO] Exit health change callbacks registered for live activity broadcasts and immediate rerouting")
 }
 
 // SetExitHealthRerouter sets the exit health rerouter reference for immediate client rerouting

@@ -125,6 +125,12 @@ type Gateway struct {
 	exitHealthRerouter *workers.OverlayExitHealthRerouter
 	// Unified VPN repository for protocol-agnostic interface/connection queries
 	unifiedVPNRepo *UnifiedVPNRepository
+	// Centralized peer status management (bulletproof health check system)
+	peerStatusManager *PeerStatusManager
+	// Direct namespace health checker - REAL ping tests through namespaces
+	directHealthChecker *DirectHealthChecker
+	// Auto-recovery worker for failed exit points
+	exitRecoveryWorker *ExitRecoveryWorker
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

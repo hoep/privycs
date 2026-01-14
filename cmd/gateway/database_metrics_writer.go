@@ -58,20 +58,132 @@ type DatabaseMetricsWriter struct {
 	// Key: peer_name, Value: pending change waiting for stabilization
 	pendingHealthChanges map[string]*PendingHealthChange
 	healthChangeMutex    sync.Mutex
+
+	// Reference to centralized PeerStatusManager (bulletproof health check system)
+	// When set, all status updates are routed through this manager instead of direct DB writes
+	peerStatusManager *PeerStatusManager
+
+	// Cache of overlay provider interface names (interface_role = 'overlay_providers')
+	// Used to skip PeerStatusManager processing for overlay peers (DirectHealthChecker handles those)
+	overlayInterfaceNames map[string]bool
+	overlayInterfaceMutex sync.RWMutex
+
+	// Cache of overlay provider PUBLIC KEYS - needed because namespace interfaces have different names
+	// When agent reports metrics from wg0 inside a namespace, we check by public key instead
+	overlayProviderPubKeys map[string]bool
+	overlayPubKeyMutex     sync.RWMutex
 }
 
 // NewDatabaseMetricsWriter creates a new database metrics writer
 func NewDatabaseMetricsWriter(connectionPool *ConnectionPoolManager) *DatabaseMetricsWriter {
-	return &DatabaseMetricsWriter{
-		connectionPool:       connectionPool,
-		previousMetrics:      make(map[string]*WireGuardMetricSnapshot),
-		pendingHealthChanges: make(map[string]*PendingHealthChange),
+	dmw := &DatabaseMetricsWriter{
+		connectionPool:         connectionPool,
+		previousMetrics:        make(map[string]*WireGuardMetricSnapshot),
+		pendingHealthChanges:   make(map[string]*PendingHealthChange),
+		overlayInterfaceNames:  make(map[string]bool),
+		overlayProviderPubKeys: make(map[string]bool),
 	}
+	// Pre-load overlay interface names AND public keys from database
+	dmw.loadOverlayInterfaceNames()
+	dmw.loadOverlayProviderPubKeys()
+	return dmw
+}
+
+// loadOverlayInterfaceNames loads overlay provider interface names from database
+// These interfaces have interface_role = 'overlay_providers' and their peers
+// should be handled by DirectHealthChecker, not PeerStatusManager
+func (dmw *DatabaseMetricsWriter) loadOverlayInterfaceNames() {
+	if dmw.connectionPool == nil {
+		return
+	}
+	db := dmw.connectionPool.GetDB()
+	if db == nil {
+		return
+	}
+
+	rows, err := db.Query(`
+		SELECT interface_name FROM wireguard_interfaces
+		WHERE interface_role = 'overlay_providers'
+	`)
+	if err != nil {
+		log.Printf("[DatabaseMetricsWriter] Failed to load overlay interface names: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	dmw.overlayInterfaceMutex.Lock()
+	defer dmw.overlayInterfaceMutex.Unlock()
+
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err == nil {
+			dmw.overlayInterfaceNames[name] = true
+		}
+	}
+
+	log.Printf("[DatabaseMetricsWriter] Loaded %d overlay provider interface names", len(dmw.overlayInterfaceNames))
+}
+
+// isOverlayInterface checks if an interface name is an overlay provider interface
+func (dmw *DatabaseMetricsWriter) isOverlayInterface(interfaceName string) bool {
+	dmw.overlayInterfaceMutex.RLock()
+	defer dmw.overlayInterfaceMutex.RUnlock()
+	return dmw.overlayInterfaceNames[interfaceName]
+}
+
+// loadOverlayProviderPubKeys loads public keys of all overlay provider peers
+// This is needed because namespace interfaces have names like 'wg0' not 'wgVPNProviders1'
+func (dmw *DatabaseMetricsWriter) loadOverlayProviderPubKeys() {
+	if dmw.connectionPool == nil {
+		return
+	}
+	db := dmw.connectionPool.GetDB()
+	if db == nil {
+		return
+	}
+
+	rows, err := db.Query(`
+		SELECT wp.public_key
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wi.interface_role = 'overlay_providers'
+	`)
+	if err != nil {
+		log.Printf("[DatabaseMetricsWriter] Failed to load overlay provider public keys: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	dmw.overlayPubKeyMutex.Lock()
+	defer dmw.overlayPubKeyMutex.Unlock()
+
+	for rows.Next() {
+		var pubKey string
+		if err := rows.Scan(&pubKey); err == nil && pubKey != "" {
+			dmw.overlayProviderPubKeys[pubKey] = true
+		}
+	}
+
+	log.Printf("[DatabaseMetricsWriter] Loaded %d overlay provider public keys", len(dmw.overlayProviderPubKeys))
+}
+
+// isOverlayProviderPeer checks if a public key belongs to an overlay provider peer
+func (dmw *DatabaseMetricsWriter) isOverlayProviderPeer(publicKey string) bool {
+	dmw.overlayPubKeyMutex.RLock()
+	defer dmw.overlayPubKeyMutex.RUnlock()
+	return dmw.overlayProviderPubKeys[publicKey]
 }
 
 // SetExitHealthChangeCallback sets the callback for VPN exit health status changes
 func (dmw *DatabaseMetricsWriter) SetExitHealthChangeCallback(callback ExitHealthChangeCallback) {
 	dmw.onExitHealthChange = callback
+}
+
+// SetPeerStatusManager sets the centralized peer status manager
+// When set, all status updates are routed through this manager for debouncing and batching
+func (dmw *DatabaseMetricsWriter) SetPeerStatusManager(psm *PeerStatusManager) {
+	dmw.peerStatusManager = psm
+	log.Printf("[DatabaseMetricsWriter] PeerStatusManager connected - using centralized status handling")
 }
 
 // calculateRates calculates rx and tx rates from current and previous byte values
@@ -355,6 +467,22 @@ func (dmw *DatabaseMetricsWriter) WriteVPNMetrics(agentID string, metrics []Gate
 
 // writeAgentMetricsVPNData processes the new nested agent_metrics structure
 func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metric GatewayMessage) error {
+	// Check for cycle completeness flag (bulletproof health check system)
+	cycleComplete := false
+	if complete, ok := metric.Data["cycle_complete"].(bool); ok {
+		cycleComplete = complete
+	}
+	cycleID := ""
+	if id, ok := metric.Data["cycle_id"].(string); ok {
+		cycleID = id
+	}
+
+	if cycleComplete {
+		log.Printf("[DEBUG] writeAgentMetricsVPNData: Processing COMPLETE cycle %s from agent %s", cycleID, agentID)
+	} else {
+		log.Printf("[DEBUG] writeAgentMetricsVPNData: Processing metrics from agent %s (cycle_complete=%v)", agentID, cycleComplete)
+	}
+
 	// Extract VPN data from nested structure
 	vpnData, ok := metric.Data["vpn"].(map[string]interface{})
 	if !ok {
@@ -493,37 +621,61 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					peerEndpoint = "" // Mark as invalid, will not be written to DB
 				}
 
-				// Always update is_connected based on calculated value:
-				// - TRUE when: handshake < 180s OR traffic rate > 0
-				// - FALSE otherwise
-				updateQuery := `
-					UPDATE wireguard_peers
-					SET is_connected = $1, updated_at = NOW()`
-				updateArgs := []interface{}{isConnected}
-				argCounter := 2
+				// Get latency for status update (used in DB update)
+				latencyMs := getDBFloat64Value(peerData, "latency_ms", 0.0)
 
-				if peerEndpoint != "" {
-					updateQuery += fmt.Sprintf(", endpoint = $%d", argCounter)
-					updateArgs = append(updateArgs, peerEndpoint)
-					argCounter++
+				// Check if this is an overlay PROVIDER peer (VPN exit point):
+				// Check by interface name OR by public key (namespace interfaces have different names)
+				// DirectHealthChecker handles overlay_providers health (REAL namespace ping tests)
+				isOverlayProvider := dmw.isOverlayInterface(interfaceName) || dmw.isOverlayProviderPeer(peerPublicKey)
+
+				if isOverlayProvider {
+					// Skip overlay provider peers - DirectHealthChecker handles these
+					continue
 				}
 
-				if lastHandshakeTimestamp != nil {
-					updateQuery += fmt.Sprintf(", last_handshake = $%d", argCounter)
-					updateArgs = append(updateArgs, lastHandshakeTimestamp)
-					argCounter++
-				}
+				// DIRECT DATABASE UPDATE for regular client peers
+				// PeerStatusManager caused flapping issues (10/22 → 0/22 → 9/22)
+				// Regular clients need immediate, accurate status updates
+				{
+					updateQuery := `
+						UPDATE wireguard_peers
+						SET is_connected = $1, updated_at = NOW()`
+					updateArgs := []interface{}{isConnected}
+					argCounter := 2
 
-				updateQuery += fmt.Sprintf(" WHERE public_key = $%d", argCounter)
-				updateArgs = append(updateArgs, peerPublicKey)
+					if peerEndpoint != "" {
+						updateQuery += fmt.Sprintf(", endpoint = $%d", argCounter)
+						updateArgs = append(updateArgs, peerEndpoint)
+						argCounter++
+					}
 
-				_, updateErr := dmw.connectionPool.GetDB().Exec(updateQuery, updateArgs...)
-				if updateErr != nil {
-					log.Printf("WARN: Failed to update wireguard_peers for %s: %v", peerPublicKey[:8], updateErr)
+					if lastHandshakeTimestamp != nil {
+						updateQuery += fmt.Sprintf(", last_handshake = $%d", argCounter)
+						updateArgs = append(updateArgs, lastHandshakeTimestamp)
+						argCounter++
+					}
+
+					if latencyMs > 0 {
+						updateQuery += fmt.Sprintf(", latency_ms = $%d", argCounter)
+						updateArgs = append(updateArgs, latencyMs)
+						argCounter++
+					}
+
+					updateQuery += fmt.Sprintf(" WHERE public_key = $%d", argCounter)
+					updateArgs = append(updateArgs, peerPublicKey)
+
+					_, updateErr := dmw.connectionPool.GetDB().Exec(updateQuery, updateArgs...)
+					if updateErr != nil {
+						log.Printf("WARN: Failed to update wireguard_peers for %s: %v", peerPublicKey[:8], updateErr)
+					}
 				}
 
 				// Update overlay peer status if this is a namespace interface (wg0@ns-{peer_name})
-				dmw.updateOverlayPeerStatus(interfaceName, peerData, metric.Timestamp)
+				// Only use legacy path if PeerStatusManager is not available
+				if dmw.peerStatusManager == nil {
+					dmw.updateOverlayPeerStatus(interfaceName, peerData, metric.Timestamp)
+				}
 			}
 		}
 	}
@@ -534,6 +686,20 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 // writeVPNComprehensiveData processes vpn_comprehensive metrics from the agent
 // This format has interfaces directly in Data (not nested under vpn)
 func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metric GatewayMessage) error {
+	// Check for cycle completeness flag (bulletproof health check system)
+	cycleComplete := false
+	if complete, ok := metric.Data["cycle_complete"].(bool); ok {
+		cycleComplete = complete
+	}
+	cycleID := ""
+	if id, ok := metric.Data["cycle_id"].(string); ok {
+		cycleID = id
+	}
+
+	if cycleComplete {
+		log.Printf("[DEBUG] writeVPNComprehensiveData: Processing COMPLETE cycle %s from agent %s", cycleID, agentID)
+	}
+
 	// Extract interfaces array directly from Data
 	interfacesRaw, ok := metric.Data["interfaces"].([]interface{})
 	if !ok {
@@ -802,28 +968,50 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 		return fmt.Errorf("failed to store peer traffic metrics: %w", err)
 	}
 
-	// Also update wireguard_peers.is_connected and last_handshake for real-time status display
-	updatePeerQuery := `
-		UPDATE wireguard_peers
-		SET is_connected = $1,
-			last_handshake = COALESCE($2, last_handshake),
-			rx_bytes = $3,
-			tx_bytes = $4,
-			updated_at = NOW()
-		WHERE public_key = $5
-		AND interface_id IN (
-			SELECT id FROM wireguard_interfaces WHERE interface_name = $6
+	// Route status updates through PeerStatusManager if available
+	if dmw.peerStatusManager != nil {
+		// Check if this is an overlay PROVIDER peer (VPN exit point):
+		// Check by interface name OR by public key (namespace interfaces have different names)
+		isOverlayProvider := dmw.isOverlayInterface(interfaceName) || dmw.isOverlayProviderPeer(peerPublicKey)
+
+		if !isOverlayProvider {
+			dmw.peerStatusManager.UpdatePeerStatus(
+				SourceTrafficHandler,
+				peerPublicKey,
+				"", // peerName not needed for non-overlay peers
+				false, // isOverlay = false
+				isConnected,
+				"", // Let PeerStatusManager calculate health
+				nil, // No latency from traffic handler
+				lastHandshake,
+				true, // Traffic data is always "complete"
+			)
+		}
+		// For overlay provider peers: skip PeerStatusManager, DirectHealthChecker handles health
+	} else {
+		// Fallback: Direct database update (legacy path)
+		updatePeerQuery := `
+			UPDATE wireguard_peers
+			SET is_connected = $1,
+				last_handshake = COALESCE($2, last_handshake),
+				rx_bytes = $3,
+				tx_bytes = $4,
+				updated_at = NOW()
+			WHERE public_key = $5
+			AND interface_id IN (
+				SELECT id FROM wireguard_interfaces WHERE interface_name = $6
+			)
+		`
+		_, _ = dmw.connectionPool.GetDB().Exec(
+			updatePeerQuery,
+			isConnected,
+			lastHandshake,
+			rxBytes,
+			txBytes,
+			peerPublicKey,
+			interfaceName,
 		)
-	`
-	_, _ = dmw.connectionPool.GetDB().Exec(
-		updatePeerQuery,
-		isConnected,
-		lastHandshake,
-		rxBytes,
-		txBytes,
-		peerPublicKey,
-		interfaceName,
-	)
+	}
 
 	return nil
 }
@@ -864,9 +1052,9 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	connectedIP := getDBStringValue(peerData, "peer_endpoint", "")
 
 	// Calculate connection status from handshake
+	// NOTE: health_status is managed by DirectHealthChecker (REAL namespace ping tests)
 	var isConnected bool
 	var lastHandshake *time.Time
-	var healthStatus string = "offline"
 	var latencyMs *float64
 
 	// Try to get last_handshake as time.Time first (from cache-based metrics)
@@ -875,108 +1063,44 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 		// Connected if handshake within 3 minutes (180 seconds)
 		secondsAgo := int(time.Since(lh).Seconds())
 		isConnected = secondsAgo < 180
-		if isConnected {
-			healthStatus = "healthy"
-		} else {
-			healthStatus = "degraded"
-		}
 	} else if handshakeAgo := getDBStringValue(peerData, "handshake_ago", ""); handshakeAgo != "" && handshakeAgo != "never" {
 		// Fallback: parse handshake_ago string
 		handshakeSecondsAgo := parseHandshakeSecondsAgo(handshakeAgo)
 		if handshakeSecondsAgo > 0 {
 			lastHandshake = calculateLastHandshakeTimestamp(timestamp, handshakeSecondsAgo)
 			isConnected = handshakeSecondsAgo < 180
-			if isConnected {
-				healthStatus = "healthy"
-			} else {
-				healthStatus = "degraded"
-			}
 		}
 	}
 
 	// Check is_active flag as additional indicator
 	if isActive, ok := peerData["is_active"].(bool); ok && isActive {
 		isConnected = true
-		healthStatus = "healthy"
 	}
 
-	// Get latency if available - this is the REAL connectivity check
-	// latency > 0 means successful ping to 1.1.1.1 through the VPN tunnel
-	// latency = 0 means ping explicitly failed (no connectivity through VPN)
-	// latency missing means not yet collected (async collection in progress)
-	var latencyValue float64
-
-	// Check if latency_ms field exists in peer data (even if 0)
-	latencyRaw, latencyFieldExists := peerData["latency_ms"]
-
-	if latencyFieldExists {
-		lat, _ := latencyRaw.(float64)
-		if lat > 0 {
+	// Get latency if available (for analytics only, not health determination)
+	if latencyRaw, ok := peerData["latency_ms"]; ok {
+		if lat, ok := latencyRaw.(float64); ok && lat > 0 {
 			latencyMs = &lat
-			latencyValue = lat
-			// Successful ping confirms the exit has internet connectivity
-			if isConnected {
-				healthStatus = "healthy"
-			}
-		} else if isConnected {
-			// CRITICAL: latency_ms = 0 means ping was attempted and FAILED
-			// The exit has no actual internet connectivity!
-			healthStatus = "unhealthy"
-			log.Printf("[OVERLAY] Exit %s: ping FAILED (latency=0) - marking unhealthy (no connectivity)", peerName)
 		}
-	} else if isConnected {
-		// latency_ms field not present - async collection not yet complete
-		// Keep previous status or mark as degraded if no historical data
-		var existingLatency *float64
-		checkLatencyQuery := `
-			SELECT latency_ms FROM wireguard_peers
-			WHERE peer_name = $1 AND network_namespace IS NOT NULL
-		`
-		_ = dmw.connectionPool.GetDB().QueryRow(checkLatencyQuery, peerName).Scan(&existingLatency)
-
-		if existingLatency != nil && *existingLatency > 0 {
-			// Has historical latency, no fresh data yet - keep as healthy temporarily
-			// But log a warning so we know async collection might be slow
-			healthStatus = "healthy"
-			latencyValue = *existingLatency
-			log.Printf("[OVERLAY] Exit %s: waiting for fresh ping, using cached %.1fms", peerName, *existingLatency)
-		} else {
-			// Never had successful ping - degraded until first ping succeeds
-			healthStatus = "degraded"
-			log.Printf("[OVERLAY] Exit %s: no latency data yet - marking degraded", peerName)
-		}
-	}
-
-	// Query current health_status BEFORE update to detect changes
-	var previousHealthStatus string
-	var peerID int
-	checkQuery := `
-		SELECT id, COALESCE(health_status, 'offline')
-		FROM wireguard_peers
-		WHERE peer_name = $1 AND network_namespace IS NOT NULL
-	`
-	err := dmw.connectionPool.GetDB().QueryRow(checkQuery, peerName).Scan(&peerID, &previousHealthStatus)
-	if err != nil {
-		// Peer not found - this is OK for new peers
-		previousHealthStatus = "offline"
 	}
 
 	// Update the overlay peer in wireguard_peers table by peer_name
 	// peer_name matches the namespace suffix (ns-{peer_name})
 	// If peer is connected, set is_active = true (namespace is running)
+	// NOTE: health_status is NOT updated here - DirectHealthChecker is the sole source of truth
+	// for overlay peer health (performs REAL namespace ping tests)
 	query := `
 		UPDATE wireguard_peers
 		SET is_connected = $1,
 		    is_active = $1,
 		    last_handshake = COALESCE($2, last_handshake),
-		    health_status = $3,
-		    last_health_check = $4,
-		    latency_ms = COALESCE($5, latency_ms)
-		WHERE peer_name = $6
+		    last_health_check = $3,
+		    latency_ms = COALESCE($4, latency_ms)
+		WHERE peer_name = $5
 		  AND network_namespace IS NOT NULL
 	`
 
-	result, err := dmw.connectionPool.GetDB().Exec(query, isConnected, lastHandshake, healthStatus, timestamp, latencyMs, peerName)
+	result, err := dmw.connectionPool.GetDB().Exec(query, isConnected, lastHandshake, timestamp, latencyMs, peerName)
 	if err != nil {
 		log.Printf("WARN: Failed to update overlay peer status for %s: %v", peerName, err)
 		return
@@ -984,12 +1108,9 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected > 0 {
-		log.Printf("[OVERLAY] Updated peer %s: connected=%v, health=%s", peerName, isConnected, healthStatus)
-
-		// Check for health status change and trigger debounced callback
-		if previousHealthStatus != healthStatus && dmw.onExitHealthChange != nil {
-			dmw.handleHealthChangeWithDebounce(peerName, peerID, previousHealthStatus, healthStatus, latencyValue, timestamp)
-		}
+		// NOTE: health_status is managed by DirectHealthChecker, not here
+		// We only update connection state and traffic data
+		log.Printf("[OVERLAY] Updated peer %s: connected=%v (health managed by DirectHealthChecker)", peerName, isConnected)
 	}
 
 	// Write to peer_traffic_metrics for historical analytics (Peer Comparison Statistics)

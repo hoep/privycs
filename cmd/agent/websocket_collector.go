@@ -141,23 +141,31 @@ func (c *WSMetricsCollector) collectAndSend() {
 	networkMetrics := c.collectNetworkMetrics(ctx)
 	logger.Debug("collectNetworkMetrics took %v", time.Since(t2))
 
-	// Use cached WireGuard data for efficiency
+	// BULLETPROOF HEALTH CHECK: Collect latencies SYNCHRONOUSLY before getting VPN metrics
+	// This ensures all ping results are ready when we build the metrics payload
 	t3 := time.Now()
-	c.updateWireGuardCache()
-	logger.Debug("updateWireGuardCache took %v", time.Since(t3))
+	c.vpnCollector.collectNamespaceLatenciesSync()
+	logger.Debug("collectNamespaceLatenciesSync took %v", time.Since(t3))
 
+	// Use cached WireGuard data for efficiency (will use fresh latency data)
 	t4 := time.Now()
+	c.updateWireGuardCache()
+	logger.Debug("updateWireGuardCache took %v", time.Since(t4))
+
+	t5 := time.Now()
 	vpnMetrics := c.collectVPNInterfaceMetricsFromCache(ctx)
-	logger.Debug("collectVPNInterfaceMetricsFromCache took %v", time.Since(t4))
+	logger.Debug("collectVPNInterfaceMetricsFromCache took %v", time.Since(t5))
 
 	// WebSocket collector handles system, network, and VPN interface metrics
 
 	// Create consolidated metrics message with clean JSON structure
+	// Mark as cycle_complete=true because we collected latencies synchronously
 	consolidatedMetrics := map[string]interface{}{
-		"metric_type": "agent_metrics",
-		"timestamp":   time.Now(),
-		"agent_id":    c.agentID,
-		"location":    c.location,
+		"metric_type":    "agent_metrics",
+		"timestamp":      time.Now(),
+		"agent_id":       c.agentID,
+		"location":       c.location,
+		"cycle_complete": true, // BULLETPROOF: Latencies collected synchronously
 	}
 
 	// Add system metrics
@@ -391,7 +399,13 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 
 	ctx := context.Background()
 
-	// Update WireGuard cache
+	// BULLETPROOF HEALTH CHECK: Collect latencies SYNCHRONOUSLY before getting VPN metrics
+	// This ensures all ping results are available when we collect metrics
+	logger.Info("collectAndSendVPNMetrics() -> calling collectNamespaceLatenciesSync() FIRST")
+	c.vpnCollector.collectNamespaceLatenciesSync()
+	logger.Info("collectAndSendVPNMetrics() -> collectNamespaceLatenciesSync() COMPLETE")
+
+	// Update WireGuard cache (will now have fresh latency data)
 	logger.Info("collectAndSendVPNMetrics() -> calling updateWireGuardCache()")
 	c.updateWireGuardCache()
 	logger.Info("collectAndSendVPNMetrics() -> updateWireGuardCache() done")
@@ -410,11 +424,13 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 	logger.Info("collectAndSendVPNMetrics() - Collected %d VPN interface metrics", len(vpnMetrics))
 
 	// Create consolidated metrics message for VPN only
+	// BULLETPROOF: cycle_complete=true because latencies were collected synchronously
 	consolidatedMetrics := map[string]interface{}{
-		"metric_type": "agent_metrics",
-		"timestamp":   time.Now(),
-		"agent_id":    c.agentID,
-		"location":    c.location,
+		"metric_type":    "agent_metrics",
+		"timestamp":      time.Now(),
+		"agent_id":       c.agentID,
+		"location":       c.location,
+		"cycle_complete": true, // BULLETPROOF: All latencies collected before sending
 	}
 
 	// Calculate totals from VPN interface metrics

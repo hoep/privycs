@@ -159,6 +159,15 @@ func (dm *DatabaseManager) SetExitHealthChangeCallback(callback ExitHealthChange
 	}
 }
 
+// SetPeerStatusManager connects the centralized PeerStatusManager to the metrics writer
+// This enables bulletproof health check handling with debouncing and batching
+func (dm *DatabaseManager) SetPeerStatusManager(psm *PeerStatusManager) {
+	if dm.metricsWriter != nil {
+		dm.metricsWriter.SetPeerStatusManager(psm)
+		log.Printf("[DatabaseManager] PeerStatusManager connected to metrics writer")
+	}
+}
+
 // WriteServerMetrics writes server metrics using the new ServerMetric structure
 func (dm *DatabaseManager) WriteServerMetrics(metrics []*ServerMetric) error {
 	if dm.serverMetricsRepository == nil {
