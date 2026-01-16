@@ -385,16 +385,21 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 		logger.Info("Recovery: Resolved %d IPs for %s from %s", len(resolvedIPs), peerName, originalEndpoint)
 
 		// Step 2.6: Update endpoint route for new IP
-		// IMPORTANT: Use Gateway-allocated VethSubnet from state (NOT calculated!)
+		// CRITICAL: ALWAYS read actual veth IP from system FIRST
 		if entry.PeerID > 0 {
 			var vethGatewayIP string
-			if entry.VethSubnet != "" {
+			// Try to get actual IP from running veth interface (most reliable)
+			vethGatewayIP = r.startup.getVethHostIPFromSystem(entry.PeerID)
+			if vethGatewayIP != "" {
+				logger.Debug("Recovery: Using actual veth IP from system for %s: %s", peerName, vethGatewayIP)
+			} else if entry.VethSubnet != "" {
+				// Fallback: use state
 				_, _, vethGatewayIP, _ = parseSubnetToVethIPs(entry.VethSubnet)
-				logger.Debug("Recovery: Using Gateway-allocated subnet %s for %s", entry.VethSubnet, peerName)
+				logger.Warning("Recovery: veth not found, using state subnet %s for %s", entry.VethSubnet, peerName)
 			} else {
-				// Fallback: calculate (may be wrong!)
+				// Last resort: calculate (may be wrong!)
 				_, _, vethGatewayIP, _ = CalculateVethSubnet(entry.PeerID)
-				logger.Warning("Recovery: No VethSubnet in state for %s, using calculated IP %s (may be incorrect!)", peerName, vethGatewayIP)
+				logger.Warning("Recovery: No veth and no VethSubnet for %s, using calculated IP %s (may be incorrect!)", peerName, vethGatewayIP)
 			}
 			// Add route for new endpoint IP
 			// #nosec G204 -- namespace and IPs are validated

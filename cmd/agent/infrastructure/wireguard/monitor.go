@@ -268,6 +268,10 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 		// Check if interface is active
 		if m.isInterfaceActive(interfaceName) {
 			iface.Status = "active"
+
+			// CRITICAL: Merge runtime stats (handshake, traffic, connected status) from wg show
+			// Without this, IsConnected is always false (default value from config parsing)
+			m.mergeRuntimeStats(iface)
 		} else {
 			iface.Status = "inactive"
 		}

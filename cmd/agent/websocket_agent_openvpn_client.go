@@ -252,6 +252,19 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		// Reset server defaults to enable split tunneling
 		ccdConfig.WriteString("push-reset\n")
 
+		// Re-add topology subnet after push-reset (required for correct routing in OpenVPN 2.4+)
+		ccdConfig.WriteString("push \"topology subnet\"\n")
+
+		// Add route-gateway after push-reset (required for routes to work in topology subnet mode)
+		// Calculate server gateway IP from assigned client IP (server is always .254 in the network)
+		if assignedIP, ok := args["assigned_ip"].(string); ok && assignedIP != "" {
+			parts := strings.Split(assignedIP, ".")
+			if len(parts) == 4 {
+				gatewayIP := fmt.Sprintf("%s.%s.%s.254", parts[0], parts[1], parts[2])
+				ccdConfig.WriteString(fmt.Sprintf("push \"route-gateway %s\"\n", gatewayIP))
+			}
+		}
+
 		// Re-add DNS servers after push-reset (they were cleared by push-reset)
 		if pushDNS, ok := args["push_dns"].(string); ok && pushDNS != "" {
 			dnsServers := strings.Split(pushDNS, ",")
@@ -289,11 +302,11 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		}
 	}
 
-	// Persistent tunnel for mobile clients - push ping-restart 0 to prevent timeout disconnects
-	// This must be pushed from server via CCD, cannot be set in client config
+	// Persistent tunnel option - previously pushed ping-restart 0 but this caused
+	// clients to never reconnect after NAT timeout. Server keepalive handles this better.
+	// Keeping the flag for future use but not pushing ping-restart 0 anymore.
 	if persistentTunnel, ok := args["persistent_tunnel"].(bool); ok && persistentTunnel {
-		ccdConfig.WriteString("push \"ping-restart 0\"\n")
-		logger.Debug("Persistent tunnel enabled for client %s - pushing ping-restart 0", clientName)
+		logger.Debug("Persistent tunnel enabled for client %s - using server keepalive defaults", clientName)
 	}
 
 	// Write CCD file using sudo tee (directory is owned by root)

@@ -662,8 +662,10 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 						argCounter++
 					}
 
-					updateQuery += fmt.Sprintf(" WHERE public_key = $%d", argCounter)
-					updateArgs = append(updateArgs, peerPublicKey)
+					// CRITICAL: Filter by BOTH public_key AND interface_name to avoid public key collision
+					// Same public key can exist on multiple interfaces (e.g., overlay exit vs routing peer)
+					updateQuery += fmt.Sprintf(" WHERE public_key = $%d AND interface_id IN (SELECT id FROM wireguard_interfaces WHERE interface_name = $%d)", argCounter, argCounter+1)
+					updateArgs = append(updateArgs, peerPublicKey, interfaceName)
 
 					_, updateErr := dmw.connectionPool.GetDB().Exec(updateQuery, updateArgs...)
 					if updateErr != nil {

@@ -95,7 +95,6 @@ const (
 	DefaultConnectionDebounce = 15 * time.Second
 	DefaultHealthDebounce     = 30 * time.Second
 	DefaultBatchInterval      = 5 * time.Second
-	MinConsecutiveFailures    = 3 // Require 3 consecutive failures before marking unhealthy
 )
 
 // NewPeerStatusManager creates a new centralized peer status manager
@@ -418,195 +417,55 @@ func (psm *PeerStatusManager) commitStatusChange(peerKey string, lastHandshake *
 	}
 }
 
-// calculateHealthStatus uses multi-factor scoring to determine health
+// calculateHealthStatus determines health based on connection and traffic
+// Simple logic: connected with traffic = healthy, connected without traffic = degraded, not connected = offline
 func (psm *PeerStatusManager) calculateHealthStatus(
 	peerKey string,
 	isConnected bool,
 	latencyMs *float64,
 	lastHandshake *time.Time,
 ) string {
+	// Not connected = offline
 	if !isConnected {
 		return "offline"
 	}
 
-	psm.peerStatesMu.RLock()
-	state, exists := psm.peerStates[peerKey]
-	psm.peerStatesMu.RUnlock()
-
-	if !exists {
-		return "degraded"
-	}
-
-	// Multi-factor health scoring
-	var score float64
-
-	// Factor 1: Handshake recency (weight: 0.3)
-	handshakeFactor := 0.0
+	// Connected - check if there's recent handshake (indicates active tunnel)
 	if lastHandshake != nil {
 		secondsAgo := time.Since(*lastHandshake).Seconds()
-		if secondsAgo < 60 {
-			handshakeFactor = 1.0
-		} else if secondsAgo < 180 {
-			handshakeFactor = 0.7
-		} else if secondsAgo < 300 {
-			handshakeFactor = 0.3
+		// Handshake within 3 minutes = healthy (tunnel is active)
+		if secondsAgo < 180 {
+			return "healthy"
 		}
-	}
-	score += handshakeFactor * 0.3
-
-	// Factor 2: Latency (weight: 0.4)
-	latencyFactor := 0.0
-	if latencyMs != nil && *latencyMs > 0 {
-		latencyFactor = 1.0
-		// Reset consecutive failures on successful ping
-		psm.peerStatesMu.Lock()
-		if s, ok := psm.peerStates[peerKey]; ok {
-			s.ConsecutiveFails = 0
-		}
-		psm.peerStatesMu.Unlock()
-	} else if latencyMs != nil && *latencyMs == 0 {
-		// Ping failed - check consecutive failures
-		psm.peerStatesMu.Lock()
-		if s, ok := psm.peerStates[peerKey]; ok {
-			s.ConsecutiveFails++
-			if s.ConsecutiveFails < MinConsecutiveFailures {
-				// Not enough failures yet - use historical average
-				if len(s.HistoricalLatency) > 0 {
-					latencyFactor = 0.5 // Degraded but not failed
-				}
-			}
-		}
-		psm.peerStatesMu.Unlock()
-	} else {
-		// No latency data - check historical
-		if len(state.HistoricalLatency) > 0 {
-			latencyFactor = 0.5
-		}
-	}
-	score += latencyFactor * 0.4
-
-	// Factor 3: Historical latency trend (weight: 0.3)
-	historyFactor := 0.0
-	if len(state.HistoricalLatency) > 0 {
-		// Calculate average of historical latencies
-		var sum float64
-		validCount := 0
-		for _, lat := range state.HistoricalLatency {
-			if lat > 0 {
-				sum += lat
-				validCount++
-			}
-		}
-		if validCount > 0 {
-			historyFactor = 1.0
-		} else if validCount == 0 && len(state.HistoricalLatency) >= 3 {
-			// Multiple consecutive failures in history
-			historyFactor = 0.0
-		} else {
-			historyFactor = 0.3
-		}
-	} else {
-		historyFactor = 0.5 // No history yet - assume degraded
-	}
-	score += historyFactor * 0.3
-
-	// Determine status from score
-	if score >= 0.7 {
-		return "healthy"
-	} else if score >= 0.4 {
+		// Handshake older than 3 minutes but still marked connected = degraded
 		return "degraded"
 	}
-	return "unhealthy"
+
+	// No handshake data but marked as connected = degraded
+	return "degraded"
 }
 
 // calculateHealthStatusFromState determines health status from a state object
-// This version is used during periodic sync where we already have the state
-// Note: This is called while holding RLock, so it doesn't modify state
+// Simple logic: connected with recent handshake = healthy, otherwise degraded/offline
 func (psm *PeerStatusManager) calculateHealthStatusFromState(state *PeerStatusState, latencyMs *float64) string {
+	// Not connected = offline
 	if !state.IsConnected {
 		return "offline"
 	}
 
-	// Multi-factor health scoring (simplified for sync - read-only)
-	var score float64
-
-	// Factor 1: Handshake recency (weight: 0.3)
-	handshakeFactor := 0.0
-	var secondsAgo float64
+	// Connected - check if there's recent handshake (indicates active tunnel)
 	if state.LastHandshake != nil {
-		secondsAgo = time.Since(*state.LastHandshake).Seconds()
-		if secondsAgo < 60 {
-			handshakeFactor = 1.0
-		} else if secondsAgo < 180 {
-			handshakeFactor = 0.7
-		} else if secondsAgo < 300 {
-			handshakeFactor = 0.3
+		secondsAgo := time.Since(*state.LastHandshake).Seconds()
+		// Handshake within 3 minutes = healthy (tunnel is active)
+		if secondsAgo < 180 {
+			return "healthy"
 		}
-	}
-	score += handshakeFactor * 0.3
-
-	// Factor 2: Latency (weight: 0.4)
-	latencyFactor := 0.0
-	if latencyMs != nil && *latencyMs > 0 {
-		latencyFactor = 1.0
-	} else if state.LatencyMs > 0 {
-		latencyFactor = 1.0
-	} else if len(state.HistoricalLatency) > 0 {
-		// Check historical latency
-		for _, lat := range state.HistoricalLatency {
-			if lat > 0 {
-				latencyFactor = 0.5
-				break
-			}
-		}
-	}
-	score += latencyFactor * 0.4
-
-	// Factor 3: Historical latency trend (weight: 0.3)
-	historyFactor := 0.0
-	if len(state.HistoricalLatency) > 0 {
-		validCount := 0
-		for _, lat := range state.HistoricalLatency {
-			if lat > 0 {
-				validCount++
-			}
-		}
-		if validCount > 0 {
-			historyFactor = 1.0
-		} else if validCount == 0 && len(state.HistoricalLatency) >= 3 {
-			historyFactor = 0.0
-		} else {
-			historyFactor = 0.3
-		}
-	} else {
-		historyFactor = 0.5 // No history yet - assume degraded
-	}
-	score += historyFactor * 0.3
-
-	// Determine status from score
-	status := "unhealthy"
-	if score >= 0.7 {
-		status = "healthy"
-	} else if score >= 0.4 {
-		status = "degraded"
+		// Handshake older than 3 minutes but still marked connected = degraded
+		return "degraded"
 	}
 
-	// Debug logging for first few peers
-	if state.IsOverlay && state.LatencyMs > 0 && state.LatencyMs < 20 {
-		log.Printf("[HEALTH-DEBUG] %s: handshake=%v ago=%.0fs hf=%.2f, lat=%.1f lf=%.2f, hist=%d histF=%.2f, score=%.2f -> %s",
-			state.PeerName,
-			state.LastHandshake != nil,
-			secondsAgo,
-			handshakeFactor,
-			state.LatencyMs,
-			latencyFactor,
-			len(state.HistoricalLatency),
-			historyFactor,
-			score,
-			status)
-	}
-
-	return status
+	// No handshake data but marked as connected = degraded
+	return "degraded"
 }
 
 // updateLatencyHistory adds a latency measurement to the history
@@ -779,10 +638,19 @@ func (psm *PeerStatusManager) writeRegularPeerStatus(update *PeerStatusUpdate) {
 		argIdx++
 	}
 
-	// CRITICAL: Only update non-overlay peers to prevent overwriting DirectHealthChecker's values
-	query += ` WHERE public_key = $` + string(rune('0'+argIdx))
-	query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`
-	args = append(args, update.PublicKey)
+	// CRITICAL: Use PeerID (unique) when available to avoid public key collision
+	// Same public key can exist on multiple interfaces (e.g., AT-PH-HOME on wgVPNProviders1 AND Homesite on wgRouter1)
+	if update.PeerID > 0 {
+		query += ` WHERE id = $` + string(rune('0'+argIdx))
+		query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`
+		args = append(args, update.PeerID)
+	} else {
+		// Fallback to public_key if PeerID not available (should be rare)
+		query += ` WHERE public_key = $` + string(rune('0'+argIdx))
+		query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`
+		args = append(args, update.PublicKey)
+		log.Printf("[PeerStatusManager] WARN: Using public_key fallback for %s - may cause collision", update.PublicKey[:8])
+	}
 
 	_, err := psm.db.Exec(query, args...)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -58,15 +59,27 @@ func (m *OverlayStartupManager) RunStartupSequence(ctx context.Context) error {
 
 	// Step 3: Update status for already running namespaces and ensure endpoint routes exist
 	for _, peerName := range syncResult.Running {
-		if entry, ok := m.state.GetNamespace(peerName); ok {
-			if IsWireGuardRunningInNamespace(peerName) {
+		if IsWireGuardRunningInNamespace(peerName) {
+			// Get PeerID either from state or by extracting from veth interface name
+			var peerID int
+			if entry, ok := m.state.GetNamespace(peerName); ok {
 				entry.Status = "active"
-				// Ensure endpoint route exists for running namespaces
-				// This is critical after system reboot when namespaces persist but routes are lost
-				m.ensureEndpointRouteForRunningNamespace(peerName, entry.PeerID)
+				peerID = entry.PeerID
 			} else {
-				entry.Status = "partial"
+				// State not available (e.g., before Gateway config sync)
+				// Extract PeerID from veth interface name inside namespace
+				peerID = m.getPeerIDFromNamespace(peerName)
+				if peerID == 0 {
+					logger.Warning("Could not determine PeerID for %s, skipping endpoint route setup", peerName)
+					continue
+				}
+				logger.Debug("Extracted PeerID %d from namespace veth for %s (state not available)", peerID, peerName)
 			}
+			// Ensure endpoint route exists for running namespaces
+			// This is critical after system reboot when namespaces persist but routes are lost
+			m.ensureEndpointRouteForRunningNamespace(peerName, peerID)
+		} else if entry, ok := m.state.GetNamespace(peerName); ok {
+			entry.Status = "partial"
 		}
 	}
 
@@ -203,6 +216,20 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	cmd = execCommand("ip", "link", "set", vethHost, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to bring up host veth: %s", string(output))
+	}
+
+	// CRITICAL FIX: Read ACTUAL veth IP from system after setup
+	// This ensures we use the real IP even if State/calculation was wrong
+	// The veth might already exist with a different IP (after reboot with new settings)
+	actualVethHostIP := m.getVethHostIPFromSystem(peerID)
+	if actualVethHostIP != "" {
+		if actualVethHostIP != vethHostIPNoMask {
+			logger.Warning("veth IP mismatch for %s: expected %s, actual %s - using actual IP from system",
+				peerName, vethHostIPNoMask, actualVethHostIP)
+		}
+		vethHostIPNoMask = actualVethHostIP
+	} else {
+		logger.Warning("Could not read veth IP from system for %s, using calculated: %s", peerName, vethHostIPNoMask)
 	}
 
 	// Step 5: Configure namespace side veth
@@ -480,6 +507,50 @@ func (m *OverlayStartupManager) DeactivateNamespace(peerName string, removeAutos
 	}
 
 	return m.state.Save()
+}
+
+// getPeerIDFromNamespace extracts the PeerID by looking at the veth interface inside the namespace
+// The veth naming convention is v1-<peerID> inside the namespace
+// This allows us to recover PeerID even when state data is not available (before Gateway sync)
+func (m *OverlayStartupManager) getPeerIDFromNamespace(peerName string) int {
+	namespace := namespacePrefix + peerName
+	// List interfaces in namespace and find the v1-* interface
+	// #nosec G204 -- namespace is derived from validated peer name with fixed prefix
+	cmd := execCommand("ip", "netns", "exec", namespace, "ip", "-o", "link", "show")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	// Parse output to find v1-<peerID> interface
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		// Line format: "index: ifname@... ..."
+		// We're looking for "v1-<number>"
+		if strings.Contains(line, "v1-") {
+			// Extract the interface name
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				ifPart := parts[1] // This will be "v1-12345@if..."
+				if atIdx := strings.Index(ifPart, "@"); atIdx != -1 {
+					ifName := ifPart[:atIdx]
+					if strings.HasPrefix(ifName, "v1-") {
+						peerIDStr := strings.TrimPrefix(ifName, "v1-")
+						if peerID, err := strconv.Atoi(peerIDStr); err == nil && peerID > 0 {
+							return peerID
+						}
+					}
+				} else if strings.HasPrefix(ifPart, "v1-") {
+					// Interface name without @
+					peerIDStr := strings.TrimPrefix(strings.TrimSuffix(ifPart, ":"), "v1-")
+					if peerID, err := strconv.Atoi(peerIDStr); err == nil && peerID > 0 {
+						return peerID
+					}
+				}
+			}
+		}
+	}
+	return 0
 }
 
 // Note: Endpoint route management functions (ensureEndpointRouteForRunningNamespace, addEndpointRouteAfterWGStart)

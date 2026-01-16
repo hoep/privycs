@@ -248,7 +248,7 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 		namespace := existingNamespace.String
 		if !existingNamespace.Valid || existingNamespace.String == "" {
 			namespace = fmt.Sprintf("ns-overlay-peer%d", peerID)
-			_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET network_namespace = $1 WHERE id = $2`, namespace, peerID)
+			_, _ = db.ExecContext(ctx, `UPDATE wireguard_peers SET network_namespace = $1, is_active = true WHERE id = $2`, namespace, peerID)
 			logger.Info("Updated existing peer with namespace: peer_id=%d, namespace=%s", peerID, namespace)
 		}
 		logger.Info("Peer already exists: peer_id=%d, interface_id=%d, namespace=%s", peerID, interfaceID, namespace)
@@ -290,10 +290,11 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 	}
 
 	// Update with namespace name (based on peer ID)
+	// Also ensure is_active = true since namespace means tunnel infrastructure exists
 	namespaceName := fmt.Sprintf("ns-overlay-peer%d", peerID)
 	_, err = db.ExecContext(ctx, `
 		UPDATE wireguard_peers
-		SET network_namespace = $1
+		SET network_namespace = $1, is_active = true
 		WHERE id = $2
 	`, namespaceName, peerID)
 

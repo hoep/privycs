@@ -179,18 +179,22 @@ func isIPAddress(s string) bool {
 func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName string, peerID int) {
 	namespace := namespacePrefix + peerName
 
-	// Get veth gateway IP from state (Gateway-allocated subnet) or fall back to calculation
+	// CRITICAL: ALWAYS read actual veth IP from system FIRST
+	// This is the most reliable source - the veth might have a different IP than stored in state
+	// (e.g., after settings change or if state was never updated)
 	var vethHostIPNoMask string
-	if entry, ok := m.state.GetNamespace(peerName); ok && entry.VethSubnet != "" {
-		_, _, vethHostIPNoMask, _ = parseSubnetToVethIPs(entry.VethSubnet)
-		logger.Debug("Using Gateway-allocated subnet %s for reboot recovery of %s (gateway: %s)", entry.VethSubnet, peerName, vethHostIPNoMask)
+	vethHostIPNoMask = m.getVethHostIPFromSystem(peerID)
+	if vethHostIPNoMask != "" {
+		logger.Debug("Using actual veth IP from system for reboot recovery of %s: %s", peerName, vethHostIPNoMask)
 	} else {
-		// Fallback: try to get from running veth interface (more reliable than calculation)
-		vethHostIPNoMask = m.getVethHostIPFromSystem(peerID)
-		if vethHostIPNoMask == "" {
+		// Fallback: try state (Gateway-allocated subnet)
+		if entry, ok := m.state.GetNamespace(peerName); ok && entry.VethSubnet != "" {
+			_, _, vethHostIPNoMask, _ = parseSubnetToVethIPs(entry.VethSubnet)
+			logger.Warning("veth not found for %s, using state subnet %s (gateway: %s)", peerName, entry.VethSubnet, vethHostIPNoMask)
+		} else {
 			// Last resort: calculate (may be wrong!)
 			_, _, vethHostIPNoMask, _ = CalculateVethSubnet(peerID)
-			logger.Warning("No VethSubnet in state for %s, using calculated IP %s (may be incorrect!)", peerName, vethHostIPNoMask)
+			logger.Warning("No veth and no VethSubnet in state for %s, using calculated IP %s (may be incorrect!)", peerName, vethHostIPNoMask)
 		}
 	}
 
@@ -208,11 +212,18 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 
 // ensureEndpointRoute ensures the VPN endpoint route exists
 func (m *OverlayStartupManager) ensureEndpointRoute(namespace, peerName, vethHostIPNoMask string) {
+	// Sanity check - vethHostIPNoMask must not be empty
+	if vethHostIPNoMask == "" {
+		logger.Warning("ensureEndpointRoute: vethHostIPNoMask is empty for %s, skipping", peerName)
+		return
+	}
+
 	// Check if endpoint route already exists
 	// #nosec G204 -- namespace and peer name are derived from validated data
 	checkCmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
 	output, err := checkCmd.Output()
 	if err != nil {
+		logger.Debug("ensureEndpointRoute: wg show endpoints failed for %s: %v", peerName, err)
 		return // WireGuard not running or error
 	}
 
@@ -225,26 +236,39 @@ func (m *OverlayStartupManager) ensureEndpointRoute(namespace, peerName, vethHos
 			if colonIdx := strings.Index(endpoint, ":"); colonIdx != -1 {
 				endpointIP := endpoint[:colonIdx]
 
-				// Check if route already exists
+				// Check if route already exists with CORRECT gateway
 				// #nosec G204 -- namespace and endpoint IP are derived from validated data
 				routeCheckCmd := execCommand("ip", "netns", "exec", namespace,
 					"ip", "route", "get", endpointIP)
-				routeOutput, _ := routeCheckCmd.Output()
-
-				// If route goes via veth (contains "via"), it's correct
-				if strings.Contains(string(routeOutput), "via") {
-					return // Route already exists and is correct
+				routeOutput, routeErr := routeCheckCmd.Output()
+				if routeErr != nil {
+					logger.Debug("ensureEndpointRoute: ip route get failed for %s -> %s: %v", peerName, endpointIP, routeErr)
 				}
 
-				// Route is missing or incorrect - add it
+				// Check if route goes via the CORRECT gateway (not just any gateway)
+				// Old configs may have wrong gateway IPs that need to be replaced
+				expectedRoute := fmt.Sprintf("via %s", vethHostIPNoMask)
+				routeOutputStr := string(routeOutput)
+				logger.Debug("ensureEndpointRoute: checking %s -> %s, route output: '%s', expected: '%s'",
+					peerName, endpointIP, strings.TrimSpace(routeOutputStr), expectedRoute)
+				if strings.Contains(routeOutputStr, expectedRoute) {
+					logger.Debug("ensureEndpointRoute: route already correct for %s -> %s", peerName, endpointIP)
+					return // Route already exists and goes via correct gateway
+				}
+
+				// Route is missing or incorrect - use replace to override any existing wrong route
+				// This is critical because WireGuard configs may have old/wrong gateway IPs in PostUp
 				// #nosec G204 -- namespace, endpoint IP, and gateway IP are derived from validated data
-				addRouteCmd := execCommand("ip", "netns", "exec", namespace,
-					"ip", "route", "add", endpointIP, "via", vethHostIPNoMask)
-				if addErr := addRouteCmd.Run(); addErr != nil {
-					logger.Debug("Endpoint route for %s might already exist: %v", endpointIP, addErr)
+				replaceRouteCmd := execCommand("ip", "netns", "exec", namespace,
+					"ip", "route", "replace", endpointIP, "via", vethHostIPNoMask)
+				if replaceErr := replaceRouteCmd.Run(); replaceErr != nil {
+					logger.Warning("Failed to replace endpoint route for %s via %s: %v", endpointIP, vethHostIPNoMask, replaceErr)
 				} else {
-					logger.Info("Added missing endpoint route: %s via %s in namespace %s", endpointIP, vethHostIPNoMask, namespace)
+					logger.Info("Replaced endpoint route: %s via %s in namespace %s", endpointIP, vethHostIPNoMask, namespace)
 				}
+				// Flush route cache to ensure the new route takes effect immediately
+				flushCmd := execCommand("ip", "netns", "exec", namespace, "ip", "route", "flush", "cache")
+				_ = flushCmd.Run()
 				return
 			}
 		}
@@ -338,16 +362,18 @@ func (m *OverlayStartupManager) addEndpointRouteAfterWGStart(namespace, peerName
 			if colonIdx := strings.Index(endpoint, ":"); colonIdx != -1 {
 				endpointIP := endpoint[:colonIdx]
 
-				// Add route for endpoint via veth gateway
+				// Replace route for endpoint via veth gateway (use replace to override any wrong PostUp routes)
 				// #nosec G204 -- namespace, endpoint IP, and gateway IP are derived from validated data
 				routeCmd := execCommand("ip", "netns", "exec", namespace,
-					"ip", "route", "add", endpointIP, "via", vethGatewayIP)
+					"ip", "route", "replace", endpointIP, "via", vethGatewayIP)
 				if routeErr := routeCmd.Run(); routeErr != nil {
-					// Route might already exist, check if it's correct
-					logger.Info("Endpoint route for %s might already exist: %v", endpointIP, routeErr)
+					logger.Warning("Failed to replace endpoint route for %s via %s: %v", endpointIP, vethGatewayIP, routeErr)
 				} else {
-					logger.Info("Added endpoint route: %s via %s in namespace %s", endpointIP, vethGatewayIP, namespace)
+					logger.Info("Replaced endpoint route: %s via %s in namespace %s", endpointIP, vethGatewayIP, namespace)
 				}
+				// Flush route cache to ensure the new route takes effect immediately
+				flushCmd := execCommand("ip", "netns", "exec", namespace, "ip", "route", "flush", "cache")
+				_ = flushCmd.Run()
 				return nil
 			}
 		}

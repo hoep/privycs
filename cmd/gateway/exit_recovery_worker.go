@@ -3,8 +3,11 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
+	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 )
@@ -191,47 +194,37 @@ func (erw *ExitRecoveryWorker) recoverWireGuardExit(peerName, namespace string) 
 		return false
 	}
 
-	// Get WireGuard config file name from database
-	var configFile string
-	err := erw.db.QueryRow(`
-		SELECT COALESCE(config_file, peer_name || '.conf')
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wp.peer_name = $1 AND wi.interface_role = 'overlay_providers'
-	`, peerName).Scan(&configFile)
+	// WireGuard configs are stored at /etc/wireguard/<peerName>.conf
+	// The interface inside the namespace is named after the peer (not wg0!)
+	configPath := "/etc/wireguard/" + peerName + ".conf"
 
-	if err != nil {
-		log.Printf("[ExitRecoveryWorker] Failed to get config for %s: %v", peerName, err)
-		// Use default naming
-		configFile = peerName + ".conf"
+	// Verify config file exists
+	checkCmd := exec.Command("sudo", "test", "-f", configPath)
+	if checkCmd.Run() != nil {
+		log.Printf("[ExitRecoveryWorker] WireGuard config not found at %s for %s", configPath, peerName)
+		return false
 	}
 
 	// Try to bring down existing interface first (ignore errors)
-	downCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", "wg0")
+	// IMPORTANT: Interface name = peerName (wg-quick creates interface named after config file)
+	downCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", peerName)
 	_ = downCmd.Run()
 
 	// Small delay
 	time.Sleep(500 * time.Millisecond)
 
-	// Bring up the interface
-	// WireGuard config should be at /etc/wireguard/<namespace>/wg0.conf or similar
-	upCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", "/etc/wireguard/"+namespace+"/wg0.conf")
+	// Bring up the interface using the peer name (wg-quick looks for /etc/wireguard/<peerName>.conf)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	upCmd = exec.CommandContext(ctx, upCmd.Path, upCmd.Args[1:]...)
 
+	upCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
 	output, err := upCmd.CombinedOutput()
 	if err != nil {
 		log.Printf("[ExitRecoveryWorker] wg-quick up failed for %s: %v - %s", peerName, err, string(output))
-
-		// Try alternative config location
-		altCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", "wg0")
-		altOutput, altErr := altCmd.CombinedOutput()
-		if altErr != nil {
-			log.Printf("[ExitRecoveryWorker] Alternative wg-quick up also failed: %v - %s", altErr, string(altOutput))
-			return false
-		}
+		return false
 	}
+
+	log.Printf("[ExitRecoveryWorker] Successfully brought up WireGuard interface for %s", peerName)
 
 	// Verify connectivity
 	time.Sleep(2 * time.Second)
@@ -250,9 +243,27 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 		return false
 	}
 
-	// Kill existing OpenVPN processes in namespace
-	killCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "pkill", "-9", "openvpn")
-	_ = killCmd.Run()
+	// Kill ONLY the specific OpenVPN process for this overlay exit using PID file
+	// CRITICAL: Do NOT use "pkill -9 openvpn" as it kills ALL OpenVPN processes system-wide!
+	// (ip netns exec only isolates network namespace, NOT PID namespace)
+	pidFile := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
+	if pidData, err := os.ReadFile(pidFile); err == nil {
+		pid := strings.TrimSpace(string(pidData))
+		if pid != "" {
+			killCmd := exec.Command("sudo", "kill", "-9", pid)
+			if err := killCmd.Run(); err != nil {
+				log.Printf("[ExitRecoveryWorker] Failed to kill OpenVPN PID %s for %s: %v", pid, exitName, err)
+			} else {
+				log.Printf("[ExitRecoveryWorker] Killed OpenVPN PID %s for %s", pid, exitName)
+			}
+		}
+	} else {
+		// Fallback: use pkill with specific config pattern (safer than broad pkill)
+		// This matches only OpenVPN processes using this specific exit's config file
+		killCmd := exec.Command("sudo", "pkill", "-9", "-f", fmt.Sprintf("openvpn.*%s\\.(conf|ovpn)", exitName))
+		_ = killCmd.Run()
+		log.Printf("[ExitRecoveryWorker] No PID file found, used pattern-based kill for %s", exitName)
+	}
 
 	time.Sleep(1 * time.Second)
 
@@ -278,11 +289,13 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	}
 
 	// Try to find and restart OpenVPN with the config
-	// Config should be at /etc/openvpn/overlays/<namespace>/<exitName>.ovpn or similar
+	// Config files are stored at /etc/openvpn/overlays/<exitName>.conf
+	// Also check for .ovpn extension as fallback
 	configLocations := []string{
-		"/etc/openvpn/overlays/" + namespace + "/" + exitName + ".ovpn",
+		"/etc/openvpn/overlays/" + exitName + ".conf",
+		"/etc/openvpn/overlays/" + namespace + "/" + exitName + ".conf",
 		"/etc/openvpn/overlays/" + exitName + ".ovpn",
-		"/etc/openvpn/" + namespace + "/" + exitName + ".ovpn",
+		"/etc/openvpn/" + exitName + ".conf",
 	}
 
 	var startedSuccessfully bool
@@ -293,10 +306,12 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 			continue
 		}
 
-		// Start OpenVPN
+		// Start OpenVPN with PID file for proper process management
+		pidFile := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		startCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace,
-			"openvpn", "--config", configPath, "--daemon", "--log", "/var/log/openvpn/"+exitName+".log")
+			"openvpn", "--config", configPath, "--daemon", "--writepid", pidFile,
+			"--log", "/var/log/openvpn/"+exitName+".log")
 
 		if err := startCmd.Run(); err != nil {
 			cancel()

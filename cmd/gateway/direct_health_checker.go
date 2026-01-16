@@ -270,26 +270,28 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 	var err error
 
 	if exit.ExitType == "wireguard" {
+		// Note: is_active is an admin toggle, not modified by health checks
+		// Only update is_connected and health_status based on actual connectivity
 		query = `
 			UPDATE wireguard_peers
 			SET health_status = $1,
 			    is_connected = $2,
-			    is_active = $2,
 			    last_health_check = NOW(),
 			    updated_at = NOW()
 			WHERE id = $3
 		`
 		_, err = dhc.db.Exec(query, newStatus, isConnected, exit.ID)
 	} else {
+		// Note: is_active is an admin toggle, not modified by health checks
+		// Only update health_status based on actual connectivity
 		query = `
 			UPDATE openvpn_overlay_exits
 			SET health_status = $1,
-			    is_active = $2,
 			    last_health_check = NOW(),
 			    updated_at = NOW()
 			WHERE id = $3
 		`
-		_, err = dhc.db.Exec(query, newStatus, isConnected, exit.ID)
+		_, err = dhc.db.Exec(query, newStatus, exit.ID)
 	}
 
 	if err != nil {

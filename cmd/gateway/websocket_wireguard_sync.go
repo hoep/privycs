@@ -151,13 +151,24 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 
 	// Upsert peers (preserve manually set peer_name and peer_type)
 	for _, peer := range payload.Peers {
+		// Calculate health_status based on is_connected and last_handshake
+		// Simple logic: connected with recent handshake = healthy, connected without = degraded, not connected = offline
+		healthStatus := "offline"
+		if peer.IsConnected {
+			if peer.LastHandshake != nil && time.Since(*peer.LastHandshake) < 3*time.Minute {
+				healthStatus = "healthy"
+			} else {
+				healthStatus = "degraded"
+			}
+		}
+
 		_, err = tx.Exec(`
 			INSERT INTO wireguard_peers (
 				interface_id, public_key, peer_name, preshared_key_encrypted,
 				endpoint, allowed_ips, persistent_keepalive, peer_type,
 				last_handshake, rx_bytes, tx_bytes, is_connected, latency_ms,
-				in_config_file, created_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+				health_status, in_config_file, created_at, updated_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 			ON CONFLICT (interface_id, public_key)
 			DO UPDATE SET
 				peer_name = COALESCE(NULLIF(EXCLUDED.peer_name, ''), wireguard_peers.peer_name, ''),
@@ -171,12 +182,13 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 				tx_bytes = EXCLUDED.tx_bytes,
 				is_connected = EXCLUDED.is_connected,
 				latency_ms = EXCLUDED.latency_ms,
+				health_status = EXCLUDED.health_status,
 				in_config_file = true,
 				updated_at = CURRENT_TIMESTAMP`,
 			interfaceID, peer.PublicKey, peer.PeerName, peer.PresharedKeyEncrypted,
 			peer.Endpoint, strings.Join(peer.AllowedIPs, ","), peer.PersistentKeepalive,
 			"other", peer.LastHandshake, peer.RxBytes, peer.TxBytes,
-			peer.IsConnected, peer.LatencyMs, true, time.Now(), time.Now(),
+			peer.IsConnected, peer.LatencyMs, healthStatus, true, time.Now(), time.Now(),
 		)
 		if err != nil {
 			return fmt.Errorf("failed to save peer %s: %w", peer.PublicKey, err)

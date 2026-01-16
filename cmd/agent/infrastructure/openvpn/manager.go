@@ -695,6 +695,20 @@ func (m *OpenVPNManager) generateCCDContent(config *ClientConfig) string {
 
 	if config.PushReset {
 		lines = append(lines, "push-reset")
+		// Re-add topology subnet after push-reset (required for correct routing in OpenVPN 2.4+)
+		lines = append(lines, "push \"topology subnet\"")
+
+		// Add route-gateway after push-reset (required for routes to work in topology subnet mode)
+		// Calculate server gateway IP from client's assigned IP (server is always .254 in the network)
+		if config.IfconfigPush != "" {
+			// IfconfigPush format: "10.100.121.3 255.255.255.0" or just "10.100.121.3"
+			ipPart := strings.Fields(config.IfconfigPush)[0]
+			parts := strings.Split(ipPart, ".")
+			if len(parts) == 4 {
+				gatewayIP := fmt.Sprintf("%s.%s.%s.254", parts[0], parts[1], parts[2])
+				lines = append(lines, fmt.Sprintf("push \"route-gateway %s\"", gatewayIP))
+			}
+		}
 	}
 
 	for _, route := range config.PushRoutes {
