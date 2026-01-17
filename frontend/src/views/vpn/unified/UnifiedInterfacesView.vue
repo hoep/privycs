@@ -24,6 +24,14 @@
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
+            <button
+              type="button"
+              @click="showAddInterfaceModal = true"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            >
+              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              Add Interface
+            </button>
           </div>
         </div>
       </div>
@@ -79,14 +87,17 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.wireguard }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <ShieldCheckIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                <div class="p-2.5 bg-error-100 dark:bg-error-900/30 rounded-lg">
+                  <!-- WireGuard Official Logo -->
+                  <svg class="h-7 w-7" viewBox="0 0 24 24" fill="#88171A">
+                    <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
+                  </svg>
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">WireGuard interfaces</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="h-1 bg-error-500"></div>
         </div>
 
         <!-- OpenVPN -->
@@ -98,20 +109,51 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.openvpn }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <LockClosedIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                  <!-- OpenVPN Official Logo -->
+                  <svg class="h-7 w-7" viewBox="0 0 24 24" fill="#EA7E20">
+                    <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                  </svg>
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">OpenVPN interfaces</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="h-1 bg-warning-500"></div>
         </div>
       </div>
 
-      <!-- Filter Bar -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <!-- View Toggle and Filter Bar -->
+      <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="flex items-center space-x-2 flex-wrap gap-2">
+          <!-- View Toggle (FIRST) -->
+          <nav class="flex space-x-1" aria-label="View toggle">
+            <button
+              @click="viewMode = 'table'"
+              :class="[
+                viewMode === 'table'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Table View"
+            >
+              <TableCellsIcon class="h-5 w-5" />
+            </button>
+            <button
+              @click="viewMode = 'cards'"
+              :class="[
+                viewMode === 'cards'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Card View"
+            >
+              <Squares2X2Icon class="h-5 w-5" />
+            </button>
+          </nav>
+
           <!-- Search -->
           <div class="relative">
             <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
@@ -140,13 +182,17 @@
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.protocol = 'wireguard'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <ShieldCheckIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                      <svg class="mr-3 h-5 w-5" viewBox="0 0 24 24" fill="#88171A">
+                        <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272z"/>
+                      </svg>
                       WireGuard
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.protocol = 'openvpn'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <LockClosedIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                      <svg class="mr-3 h-5 w-5" viewBox="0 0 24 24" fill="#EA7E20">
+                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                      </svg>
                       OpenVPN
                     </button>
                   </MenuItem>
@@ -231,34 +277,6 @@
             </transition>
           </Menu>
         </div>
-
-        <!-- View Mode Toggle -->
-        <div class="flex items-center space-x-1 bg-surface border border-border rounded-lg p-0.5">
-          <button
-            @click="viewMode = 'table'"
-            :class="[
-              viewMode === 'table'
-                ? 'bg-primary-600 text-white'
-                : 'text-text-secondary hover:bg-surface-tertiary',
-              'p-2 rounded-md transition-all'
-            ]"
-            title="Table View"
-          >
-            <TableCellsIcon class="h-5 w-5" />
-          </button>
-          <button
-            @click="viewMode = 'cards'"
-            :class="[
-              viewMode === 'cards'
-                ? 'bg-primary-600 text-white'
-                : 'text-text-secondary hover:bg-surface-tertiary',
-              'p-2 rounded-md transition-all'
-            ]"
-            title="Card View"
-          >
-            <Squares2X2Icon class="h-5 w-5" />
-          </button>
-        </div>
       </div>
 
       <!-- Loading State -->
@@ -302,13 +320,13 @@
             <table class="min-w-full divide-y divide-border">
               <thead class="bg-surface-secondary">
                 <tr>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th scope="col" class="w-12 px-3 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('protocol')" class="group inline-flex items-center">
-                      Protocol
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
+                      <span class="sr-only">Protocol</span>
+                      <span class="flex-none rounded text-text-secondary group-hover:text-text-secondary">
                         <ChevronDownIcon v-if="sortColumn === 'protocol' && sortOrder === 'desc'" class="h-4 w-4" />
                         <ChevronUpIcon v-else-if="sortColumn === 'protocol' && sortOrder === 'asc'" class="h-4 w-4" />
-                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4" />
                       </span>
                     </button>
                   </th>
@@ -343,57 +361,26 @@
                     </button>
                   </th>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortBy('listen_port')" class="group inline-flex items-center">
-                      Port
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortColumn === 'listen_port' && sortOrder === 'desc'" class="h-4 w-4" />
-                        <ChevronUpIcon v-else-if="sortColumn === 'listen_port' && sortOrder === 'asc'" class="h-4 w-4" />
-                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
-                      </span>
-                    </button>
+                    Port
                   </th>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortBy('connected_count')" class="group inline-flex items-center">
-                      Connections
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortColumn === 'connected_count' && sortOrder === 'desc'" class="h-4 w-4" />
-                        <ChevronUpIcon v-else-if="sortColumn === 'connected_count' && sortOrder === 'asc'" class="h-4 w-4" />
-                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
-                      </span>
-                    </button>
+                    Connections
                   </th>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    <button @click="sortBy('status')" class="group inline-flex items-center">
-                      Status
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                        <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-4 w-4" />
-                        <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-4 w-4" />
-                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
-                      </span>
-                    </button>
+                    Status
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    Autostart
                   </th>
                   <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
                 <tr v-for="iface in paginatedInterfaces" :key="`${iface.protocol}-${iface.id}`" class="hover:bg-surface-secondary transition-colors">
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center space-x-2">
-                      <div
-                        class="flex-shrink-0 h-7 w-7 rounded-md flex items-center justify-center"
-                        :class="iface.protocol === 'wireguard' ? 'bg-error-100 dark:bg-error-900/30' : 'bg-warning-100 dark:bg-warning-900/30'"
-                      >
-                        <ShieldCheckIcon
-                          v-if="iface.protocol === 'wireguard'"
-                          class="h-4 w-4 text-error-600 dark:text-error-400"
-                        />
-                        <LockClosedIcon
-                          v-else
-                          class="h-4 w-4 text-warning-600 dark:text-warning-400"
-                        />
-                      </div>
-                      <span class="text-sm text-text-secondary">{{ iface.protocol === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}</span>
-                    </div>
+                  <!-- Protocol Logo Only (narrow column) -->
+                  <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
+                    <svg v-if="iface.protocol === 'wireguard'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#88171A"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/></svg>
+                    <svg v-else class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="font-medium text-text">{{ iface.interface_name }}</div>
@@ -401,8 +388,13 @@
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
                     {{ iface.agent_id }}
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary capitalize">
-                    {{ formatRole(iface.interface_role) }}
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
+                    <div class="flex items-center gap-2">
+                      <component :is="getRoleIcon(iface)" class="h-4 w-4" :class="getRoleIconColor(iface)" />
+                      <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset whitespace-pre-line text-center leading-tight" :class="getRoleBadgeClass(iface)">
+                        {{ getRoleDisplay(iface) }}
+                      </span>
+                    </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">
                     {{ iface.listen_port }}
@@ -416,36 +408,130 @@
                       {{ iface.status }}
                     </span>
                   </td>
+                  <!-- Autostart Toggle -->
+                  <td class="px-6 py-4 whitespace-nowrap text-center">
+                    <SwitchGroup>
+                      <div class="flex items-center justify-center">
+                        <Switch
+                          :model-value="iface.autostart"
+                          @update:model-value="toggleAutostart(iface)"
+                          :disabled="autostartLoading[`${iface.protocol}-${iface.id}`]"
+                          :class="[
+                            iface.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                            autostartLoading[`${iface.protocol}-${iface.id}`] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
+                            'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
+                          ]"
+                        >
+                          <span class="sr-only">Autostart {{ iface.autostart ? 'enabled' : 'disabled' }}</span>
+                          <span
+                            :class="[
+                              iface.autostart ? 'translate-x-5' : 'translate-x-0',
+                              'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                            ]"
+                          >
+                            <span
+                              :class="[
+                                iface.autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in',
+                                'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
+                              ]"
+                              aria-hidden="true"
+                            >
+                              <svg class="h-3 w-3 text-text-secondary" fill="none" viewBox="0 0 12 12">
+                                <path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                              </svg>
+                            </span>
+                            <span
+                              :class="[
+                                iface.autostart ? 'opacity-100 duration-200 ease-in' : 'opacity-0 duration-100 ease-out',
+                                'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
+                              ]"
+                              aria-hidden="true"
+                            >
+                              <svg class="h-3 w-3 text-primary-600" fill="currentColor" viewBox="0 0 12 12">
+                                <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
+                              </svg>
+                            </span>
+                          </span>
+                        </Switch>
+                      </div>
+                    </SwitchGroup>
+                  </td>
+                  <!-- Actions -->
                   <td class="px-6 py-4 whitespace-nowrap text-right">
-                    <Menu as="div" class="relative inline-block text-left">
-                      <MenuButton class="p-1 rounded-md hover:bg-surface-tertiary text-text-secondary hover:text-text">
-                        <EllipsisVerticalIcon class="h-5 w-5" />
-                      </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                        <MenuItems class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-surface border border-border shadow-lg">
-                          <div class="py-1">
-                            <MenuItem v-if="iface.status !== 'active'" v-slot="{ active }">
-                              <button @click="handleStart(iface)" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center w-full px-4 py-2 text-sm text-text']">
-                                <PlayIcon class="mr-3 h-5 w-5 text-text-secondary" />
-                                Start
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-if="iface.status === 'active'" v-slot="{ active }">
-                              <button @click="handleStop(iface)" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center w-full px-4 py-2 text-sm text-text']">
-                                <StopIcon class="mr-3 h-5 w-5 text-text-secondary" />
-                                Stop
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-slot="{ active }">
-                              <button @click="handleRestart(iface)" :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center w-full px-4 py-2 text-sm text-text']">
-                                <ArrowPathIcon class="mr-3 h-5 w-5 text-text-secondary" />
-                                Restart
-                              </button>
-                            </MenuItem>
-                          </div>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
+                    <div class="flex items-center justify-end gap-0.5">
+                      <!-- Start Button -->
+                      <button
+                        type="button"
+                        @click="handleStart(iface)"
+                        :disabled="iface.status === 'active'"
+                        :class="[
+                          'p-1 rounded-md transition-colors',
+                          iface.status === 'active'
+                            ? 'text-text-muted cursor-not-allowed'
+                            : 'text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-900/20'
+                        ]"
+                        title="Start Interface"
+                      >
+                        <PlayIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Stop Button -->
+                      <button
+                        type="button"
+                        @click="handleStop(iface)"
+                        :disabled="iface.status === 'inactive'"
+                        :class="[
+                          'p-1 rounded-md transition-colors',
+                          iface.status === 'inactive'
+                            ? 'text-text-muted cursor-not-allowed'
+                            : 'text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20'
+                        ]"
+                        title="Stop Interface"
+                      >
+                        <StopIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Restart Button -->
+                      <button
+                        type="button"
+                        @click="handleRestart(iface)"
+                        class="p-1 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors"
+                        title="Restart Interface"
+                      >
+                        <ArrowPathIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- View Details Button (only for overlay_clients) -->
+                      <button
+                        v-if="iface.interface_role === 'overlay_clients'"
+                        type="button"
+                        @click="viewInterfaceDetails(iface)"
+                        class="p-1 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors"
+                        title="Manage Exit Pool"
+                      >
+                        <EyeIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Edit Button -->
+                      <button
+                        type="button"
+                        @click="handleEdit(iface)"
+                        class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
+                        title="Edit Interface"
+                      >
+                        <PencilIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Delete Button -->
+                      <button
+                        type="button"
+                        @click="handleDelete(iface)"
+                        class="p-1 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"
+                        title="Delete Interface"
+                      >
+                        <TrashIcon class="h-5 w-5" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
@@ -479,112 +565,194 @@
 
       <!-- Card View -->
       <div v-else-if="viewMode === 'cards' && sortedInterfaces.length > 0" class="mt-8 pb-12">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          <div
+        <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <li
             v-for="iface in paginatedInterfaces"
             :key="`card-${iface.protocol}-${iface.id}`"
-            class="card hover:shadow-md transition-all overflow-hidden"
+            class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
           >
-            <!-- Card Header with Status -->
-            <div class="p-4 border-b border-border">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                  <div
-                    class="flex-shrink-0 h-10 w-10 rounded-full flex items-center justify-center"
-                    :class="iface.status === 'active' ? 'bg-success-100 dark:bg-success-900/30' : 'bg-surface-tertiary'"
-                  >
-                    <GlobeAltIcon
-                      class="h-5 w-5"
-                      :class="iface.status === 'active' ? 'text-success-600 dark:text-success-400' : 'text-text-secondary'"
-                    />
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <h4 class="text-sm font-semibold text-text truncate">{{ iface.interface_name }}</h4>
-                    <p class="text-xs text-text-secondary truncate">{{ iface.agent_id }}</p>
-                  </div>
-                </div>
-                <div
-                  class="flex-shrink-0 h-8 w-8 rounded-md flex items-center justify-center"
-                  :class="iface.protocol === 'wireguard' ? 'bg-error-100 dark:bg-error-900/30' : 'bg-warning-100 dark:bg-warning-900/30'"
-                >
-                  <ShieldCheckIcon
-                    v-if="iface.protocol === 'wireguard'"
-                    class="h-4 w-4 text-error-600 dark:text-error-400"
-                  />
-                  <LockClosedIcon
-                    v-else
-                    class="h-4 w-4 text-warning-600 dark:text-warning-400"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <!-- Card Content -->
-            <div class="p-4 space-y-3">
-              <!-- Role -->
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-text-secondary uppercase tracking-wider">Role</span>
-                <span class="text-sm text-text capitalize">{{ formatRole(iface.interface_role) }}</span>
+            <div class="flex flex-1 flex-col p-6">
+              <!-- Protocol Icon -->
+              <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full flex items-center justify-center ring-2 ring-border/10"
+                   :class="iface.status === 'active' ? 'bg-success-100 dark:bg-success-900/30' : 'bg-surface-tertiary'">
+                <svg v-if="iface.protocol === 'wireguard'" class="h-8 w-8" viewBox="0 0 24 24" fill="#88171A"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/></svg>
+                <svg v-else class="h-8 w-8" viewBox="0 0 24 24" fill="#EA7E20"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
               </div>
 
-              <!-- Port -->
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-text-secondary uppercase tracking-wider">Port</span>
-                <span class="text-sm text-text font-mono">{{ iface.listen_port }}</span>
-              </div>
+              <!-- Interface Name -->
+              <h3 class="mt-6 text-sm font-semibold text-text">{{ iface.interface_name }}</h3>
 
-              <!-- Connections -->
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-text-secondary uppercase tracking-wider">Connections</span>
-                <div class="text-sm">
-                  <span class="text-primary-600 dark:text-primary-400 font-medium">{{ iface.connected_count || 0 }}</span>
-                  <span class="text-text-secondary"> / {{ iface.connection_count || 0 }}</span>
-                </div>
-              </div>
+              <dl class="mt-1 flex grow flex-col justify-between">
+                <!-- Agent ID -->
+                <dt class="sr-only">Agent</dt>
+                <dd class="text-xs text-text-secondary flex items-center justify-center space-x-1">
+                  <ServerIcon class="h-3 w-3" />
+                  <span>{{ iface.agent_id }}</span>
+                </dd>
 
-              <!-- Status -->
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-text-secondary uppercase tracking-wider">Status</span>
-                <div class="flex items-center space-x-2">
-                  <span
-                    class="w-2 h-2 rounded-full"
-                    :class="iface.status === 'active' ? 'bg-success-500 animate-pulse' : 'bg-gray-400'"
-                  ></span>
-                  <span class="text-sm capitalize" :class="iface.status === 'active' ? 'text-success-600 dark:text-success-400' : 'text-text-secondary'">
+                <!-- Protocol Badge -->
+                <dt class="sr-only">Protocol</dt>
+                <dd class="mt-3">
+                  <span :class="iface.protocol === 'wireguard' ? 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-900/20 dark:text-error-400' : 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400'" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                    {{ iface.protocol === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}
+                  </span>
+                </dd>
+
+                <!-- Status and Connections -->
+                <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+                  <span :class="getStatusBadgeClass(iface.status)">
                     {{ iface.status }}
                   </span>
-                </div>
-              </div>
+                  <span class="inline-flex items-center rounded-full bg-info-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400 ring-1 ring-inset ring-primary-500/20">
+                    <UsersIcon class="h-3 w-3 mr-1" />
+                    {{ iface.connected_count || 0 }}/{{ iface.connection_count || 0 }}
+                  </span>
+                </dd>
+
+                <!-- Autostart Toggle -->
+                <dd class="mt-3">
+                  <SwitchGroup>
+                    <div class="flex items-center justify-center gap-2">
+                      <SwitchLabel class="text-xs text-text-secondary">Autostart</SwitchLabel>
+                      <Switch
+                        :model-value="iface.autostart"
+                        @update:model-value="toggleAutostart(iface)"
+                        :disabled="autostartLoading[`${iface.protocol}-${iface.id}`]"
+                        :class="[
+                          iface.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                          autostartLoading[`${iface.protocol}-${iface.id}`] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
+                          'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface'
+                        ]"
+                      >
+                        <span class="sr-only">Autostart</span>
+                        <span
+                          :class="[
+                            iface.autostart ? 'translate-x-4' : 'translate-x-0',
+                            'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                          ]"
+                        >
+                          <span
+                            :class="[
+                              iface.autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in',
+                              'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
+                            ]"
+                            aria-hidden="true"
+                          >
+                            <svg class="h-2.5 w-2.5 text-text-secondary" fill="none" viewBox="0 0 12 12">
+                              <path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                          </span>
+                          <span
+                            :class="[
+                              iface.autostart ? 'opacity-100 duration-200 ease-in' : 'opacity-0 duration-100 ease-out',
+                              'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
+                            ]"
+                            aria-hidden="true"
+                          >
+                            <svg class="h-2.5 w-2.5 text-primary-600" fill="currentColor" viewBox="0 0 12 12">
+                              <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
+                            </svg>
+                          </span>
+                        </span>
+                      </Switch>
+                    </div>
+                  </SwitchGroup>
+                </dd>
+
+                <!-- Role Badge with Icon -->
+                <dd class="mt-3">
+                  <div class="flex items-center justify-center gap-1.5">
+                    <component :is="getRoleIcon(iface)" class="h-4 w-4" :class="getRoleIconColor(iface)" />
+                    <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-pre-line text-center leading-tight" :class="getRoleBadgeClass(iface)">
+                      {{ getRoleDisplay(iface) }}
+                    </span>
+                  </div>
+                  <div v-if="iface.listen_port" class="mt-2 text-xs text-text-secondary flex items-center justify-center space-x-1">
+                    <span>Port:</span>
+                    <span class="font-mono">{{ iface.listen_port }}</span>
+                  </div>
+                </dd>
+              </dl>
             </div>
 
             <!-- Card Actions -->
-            <div class="p-4 pt-0 flex justify-end space-x-2">
-              <button
-                v-if="iface.status !== 'active'"
-                @click="handleStart(iface)"
-                class="p-2 rounded-md text-success-600 hover:bg-success-50 dark:hover:bg-success-900/20 transition-colors"
-                title="Start"
-              >
-                <PlayIcon class="h-4 w-4" />
-              </button>
-              <button
-                v-if="iface.status === 'active'"
-                @click="handleStop(iface)"
-                class="p-2 rounded-md text-warning-600 hover:bg-warning-50 dark:hover:bg-warning-900/20 transition-colors"
-                title="Stop"
-              >
-                <StopIcon class="h-4 w-4" />
-              </button>
-              <button
-                @click="handleRestart(iface)"
-                class="p-2 rounded-md text-text-secondary hover:bg-surface-tertiary transition-colors"
-                title="Restart"
-              >
-                <ArrowPathIcon class="h-4 w-4" />
-              </button>
+            <div>
+              <div class="-mt-px flex divide-x divide-border/20">
+                <!-- Start Interface -->
+                <div class="flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="handleStart(iface)"
+                    :disabled="iface.status === 'active'"
+                    :class="[
+                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 rounded-bl-lg transition-colors',
+                      iface.status === 'active'
+                        ? 'text-text-muted cursor-not-allowed'
+                        : 'text-success-600 dark:text-success-400 hover:bg-success-50 dark:hover:bg-success-900/20'
+                    ]"
+                    title="Start Interface"
+                  >
+                    <PlayIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Stop Interface -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="handleStop(iface)"
+                    :disabled="iface.status === 'inactive'"
+                    :class="[
+                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 transition-colors',
+                      iface.status === 'inactive'
+                        ? 'text-text-muted cursor-not-allowed'
+                        : 'text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20'
+                    ]"
+                    title="Stop Interface"
+                  >
+                    <StopIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Restart Interface -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="handleRestart(iface)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-info-600 dark:text-info-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
+                    title="Restart Interface"
+                  >
+                    <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Edit Interface -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="handleEdit(iface)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                    title="Edit Interface"
+                  >
+                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Delete Interface -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="handleDelete(iface)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
+                    title="Delete Interface"
+                  >
+                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </li>
+        </ul>
 
         <!-- Pagination for Cards -->
         <div v-if="totalPages > 1" class="mt-6 flex items-center justify-center space-x-2">
@@ -613,20 +781,37 @@
             <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
             <h3 class="mt-2 text-sm font-semibold text-text">No interfaces found</h3>
             <p class="mt-1 text-sm text-text-secondary">No VPN interfaces match your current filters.</p>
+            <button
+              type="button"
+              @click="showAddInterfaceModal = true"
+              class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
+            >
+              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              Add Interface
+            </button>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- Unified Add Interface Modal -->
+    <UnifiedAddInterfaceModal
+      :open="showAddInterfaceModal"
+      :agents="agents"
+      :wireguard-interfaces="wireguardInterfaces"
+      :openvpn-interfaces="openvpnInterfaces"
+      @close="showAddInterfaceModal = false"
+      @complete="handleInterfaceCreated"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import { useRouter } from 'vue-router'
+import { Menu, MenuButton, MenuItems, MenuItem, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
 import {
   GlobeAltIcon,
-  ShieldCheckIcon,
-  LockClosedIcon,
   CheckCircleIcon,
   XCircleIcon,
   MagnifyingGlassIcon,
@@ -640,23 +825,40 @@ import {
   ArrowPathIcon,
   PlayIcon,
   StopIcon,
-  EllipsisVerticalIcon,
+  PencilIcon,
+  TrashIcon,
+  EyeIcon,
   TableCellsIcon,
-  Squares2X2Icon
+  Squares2X2Icon,
+  MapIcon,
+  ShareIcon,
+  ShieldCheckIcon,
+  PlusIcon
 } from '@heroicons/vue/24/outline'
-import { listInterfaces, getInterfaceStats, startInterface, stopInterface, restartInterface } from '@/services/unifiedVpnApi'
+import { listInterfaces, getInterfaceStats, startInterface, stopInterface, restartInterface, setInterfaceAutostart } from '@/services/unifiedVpnApi'
+import { apiRequest } from '@/config/api'
+import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfaceModal.vue'
+
+const router = useRouter()
 
 // State
 const loading = ref(true)
 const error = ref(null)
 const interfaces = ref([])
 const viewMode = ref('table')
+const autostartLoading = ref({})
 const stats = ref({
   total: 0,
   active: 0,
   wireguard: 0,
   openvpn: 0
 })
+
+// Add Interface Modal State
+const showAddInterfaceModal = ref(false)
+const agents = ref([])
+const wireguardInterfaces = ref([])
+const openvpnInterfaces = ref([])
 
 // Sorting
 const sortColumn = ref('interface_name')
@@ -754,6 +956,72 @@ const getStatusBadgeClass = (status) => {
   return `${base} bg-surface-tertiary text-text-secondary`
 }
 
+// Role helper functions (matching InterfacesView.vue)
+const getRoleIcon = (iface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return ServerIcon
+    case 'routing':
+      return MapIcon
+    case 'overlay':
+      return ShareIcon
+    case 'overlay_providers':
+      return GlobeAltIcon
+    case 'overlay_clients':
+      return ShieldCheckIcon
+    default:
+      return GlobeAltIcon
+  }
+}
+
+const getRoleIconColor = (iface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return 'text-primary-600 dark:text-primary-400'
+    case 'routing':
+      return 'text-primary-600 dark:text-primary-400'
+    case 'overlay':
+      return 'text-primary-600 dark:text-primary-400'
+    case 'overlay_providers':
+      return 'text-primary-600 dark:text-primary-400'
+    case 'overlay_clients':
+      return 'text-primary-600 dark:text-primary-400'
+    default:
+      return 'text-text-secondary'
+  }
+}
+
+const getRoleBadgeClass = (iface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-900/20 dark:text-info-400 dark:ring-info-400/30'
+    case 'routing':
+      return 'bg-secondary-50 text-secondary-700 ring-secondary-600/20 dark:bg-secondary-900/20 dark:text-secondary-400 dark:ring-secondary-400/30'
+    case 'overlay':
+      return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-400 dark:ring-success-400/30'
+    case 'overlay_providers':
+      return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400 dark:ring-warning-400/30'
+    case 'overlay_clients':
+      return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-900/20 dark:text-success-400 dark:ring-success-400/30'
+    default:
+      return 'bg-surface-secondary text-text ring-border'
+  }
+}
+
+const getRoleDisplay = (iface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  if (role.toLowerCase() === 'overlay_providers') {
+    return 'Overlay\nProviders'
+  }
+  if (role.toLowerCase() === 'overlay_clients') {
+    return 'Overlay\nClients'
+  }
+  return role.charAt(0).toUpperCase() + role.slice(1)
+}
+
 const fetchStats = async () => {
   try {
     const response = await getInterfaceStats()
@@ -822,6 +1090,95 @@ const handleRestart = async (iface) => {
   }
 }
 
+const handleEdit = (iface) => {
+  if (iface.protocol === 'wireguard') {
+    router.push(`/vpn/wireguard/interfaces/${iface.id}/edit`)
+  } else {
+    router.push(`/vpn/openvpn/interfaces/${iface.id}/edit`)
+  }
+}
+
+const handleDelete = async (iface) => {
+  if (!confirm(`Are you sure you want to delete interface "${iface.interface_name}"?`)) {
+    return
+  }
+  try {
+    // TODO: Implement delete API
+    console.log('Delete interface:', iface)
+    await fetchInterfaces()
+    await fetchStats()
+  } catch (err) {
+    console.error('Failed to delete interface:', err)
+  }
+}
+
+const viewInterfaceDetails = (iface) => {
+  if (iface.protocol === 'wireguard') {
+    router.push(`/vpn/wireguard/interfaces/${iface.id}`)
+  } else {
+    router.push(`/vpn/openvpn/interfaces/${iface.id}`)
+  }
+}
+
+const toggleAutostart = async (iface) => {
+  const key = `${iface.protocol}-${iface.id}`
+  autostartLoading.value[key] = true
+  try {
+    await setInterfaceAutostart(iface.protocol, iface.id, !iface.autostart)
+    iface.autostart = !iface.autostart
+  } catch (err) {
+    console.error('Failed to toggle autostart:', err)
+  } finally {
+    autostartLoading.value[key] = false
+  }
+}
+
+// Fetch agents for the modal
+const fetchAgents = async () => {
+  try {
+    const response = await apiRequest('/api/v1/agents')
+    agents.value = response?.agents || []
+  } catch (err) {
+    console.error('Failed to fetch agents:', err)
+    agents.value = []
+  }
+}
+
+// Fetch WireGuard interfaces for conflict checking
+const fetchWireGuardInterfaces = async () => {
+  try {
+    const response = await apiRequest('/api/v1/interfaces')
+    wireguardInterfaces.value = response?.interfaces || []
+  } catch (err) {
+    console.error('Failed to fetch WireGuard interfaces:', err)
+    wireguardInterfaces.value = []
+  }
+}
+
+// Fetch OpenVPN interfaces for conflict checking
+const fetchOpenVPNInterfaces = async () => {
+  try {
+    const response = await apiRequest('/api/v1/openvpn/interfaces')
+    openvpnInterfaces.value = response?.interfaces || []
+  } catch (err) {
+    console.error('Failed to fetch OpenVPN interfaces:', err)
+    openvpnInterfaces.value = []
+  }
+}
+
+// Handle interface creation complete
+const handleInterfaceCreated = async (result) => {
+  console.log('Interface created:', result)
+  showAddInterfaceModal.value = false
+  // Refresh all data
+  await Promise.all([
+    fetchInterfaces(),
+    fetchStats(),
+    fetchWireGuardInterfaces(),
+    fetchOpenVPNInterfaces()
+  ])
+}
+
 // Watch filters and reset pagination
 watch(filters, () => {
   currentPage.value = 1
@@ -832,5 +1189,8 @@ watch(filters, () => {
 onMounted(() => {
   fetchStats()
   fetchInterfaces()
+  fetchAgents()
+  fetchWireGuardInterfaces()
+  fetchOpenVPNInterfaces()
 })
 </script>
