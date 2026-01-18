@@ -143,7 +143,7 @@
             </div>
             <router-link
               to="/vpn/wireguard/interfaces"
-              class="flex items-center justify-center w-full py-2.5 px-4 bg-[#88171A] hover:bg-[#6d1215] text-white rounded-lg font-medium text-sm transition-colors"
+              class="flex items-center justify-center w-full py-2.5 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium text-sm transition-colors"
             >
               Manage WireGuard
             </router-link>
@@ -179,7 +179,7 @@
             </div>
             <router-link
               to="/vpn/openvpn/interfaces"
-              class="flex items-center justify-center w-full py-2.5 px-4 bg-[#EA7E20] hover:bg-[#d06f1a] text-white rounded-lg font-medium text-sm transition-colors"
+              class="flex items-center justify-center w-full py-2.5 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium text-sm transition-colors"
             >
               Manage OpenVPN
             </router-link>

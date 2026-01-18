@@ -560,7 +560,9 @@ const closeModal = () => {
   }
 }
 
-// Watchers
+// Watchers - use immediate: true to ensure loadTemplateData runs when modal is first opened
+// This is critical because v-if creates the component fresh each time, so the watcher
+// needs to fire immediately when the component mounts with isOpen already true
 watch(() => props.isOpen, (newValue) => {
   if (newValue) {
     loadInterfaces()
@@ -570,5 +572,5 @@ watch(() => props.isOpen, (newValue) => {
       resetForm()
     }
   }
-})
+}, { immediate: true })
 </script>
