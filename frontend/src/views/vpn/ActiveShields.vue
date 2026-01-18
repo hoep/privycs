@@ -198,7 +198,7 @@
             <div class="lg:col-span-2 h-[600px] overflow-auto">
               <!-- Connections Table (Access Control Style) -->
               <div class="card overflow-hidden">
-                <div class="p-6 border-b border-border">
+                <div class="p-4 border-b border-border">
                   <div class="flex items-center justify-between">
                     <div>
                       <h3 class="text-lg font-semibold text-text">Active Connections</h3>
@@ -206,11 +206,11 @@
                     </div>
                   </div>
                 </div>
-                <div class="overflow-x-auto">
+                <div>
                   <table class="min-w-full divide-y divide-border">
                   <thead class="bg-surface-secondary sticky top-0">
                     <tr>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider whitespace-nowrap">
                         <button @click="sortBy('peer_name')" class="group inline-flex">
                           Client
                           <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
@@ -220,16 +220,16 @@
                           </span>
                         </button>
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider whitespace-nowrap">
                         Protocol
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider whitespace-nowrap">
                         Client Location
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider whitespace-nowrap">
                         Exit Location
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider whitespace-nowrap">
                         <button @click="sortBy('routing_policy')" class="group inline-flex">
                           Routing
                           <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
@@ -239,7 +239,7 @@
                           </span>
                         </button>
                       </th>
-                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider">
+                      <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary tracking-wider whitespace-nowrap">
                         <button @click="sortBy('latency_ms')" class="group inline-flex">
                           Latency
                           <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
@@ -249,7 +249,7 @@
                           </span>
                         </button>
                       </th>
-                      <th class="px-3 py-3 text-right text-xs font-medium text-text-secondary tracking-wider">
+                      <th class="px-3 py-3 text-right text-xs font-medium text-text-secondary tracking-wider whitespace-nowrap">
                         Actions
                       </th>
                     </tr>
@@ -258,7 +258,7 @@
                     <tr v-for="conn in sortedConnections" :key="conn.id + '-' + conn.client_protocol" class="hover:bg-surface-tertiary transition-colors">
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
                         <div class="flex items-center space-x-2">
-                          <PeerAvatar :peer-type="conn.client_protocol === 'openvpn' ? 'openvpn_client' : (conn.peer_type || 'other')" size="sm" />
+                          <PeerAvatar :peer-type="getConnectionPeerType(conn)" size="sm" />
                           <span class="font-medium text-text">{{ conn.peer_name || 'Unnamed Client' }}</span>
                         </div>
                       </td>
@@ -290,16 +290,16 @@
                           <FlagIcon v-if="conn.exit_country_code" :country-code="conn.exit_country_code" size="sm" :show-tooltip="false" />
                           <div>
                             <div class="text-text">{{ conn.exit_city || 'Unknown' }}</div>
-                            <div class="text-xs text-text-secondary" :title="conn.exit_peer_name">{{ truncateEndpoint(conn.exit_peer_name, 18) }}</div>
+                            <div class="text-xs text-text-secondary" :title="conn.exit_peer_name">{{ conn.exit_peer_name || '-' }}</div>
                           </div>
                         </div>
                       </td>
-                      <td class="px-3 py-4 text-sm min-w-[120px]">
+                      <td class="px-2 py-4 text-sm">
                         <div class="flex flex-col gap-0.5">
-                          <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit whitespace-nowrap">
+                          <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap">
                             {{ formatRoutingPolicy(conn.routing_policy) }}
                           </span>
-                          <span v-if="conn.routing_via" class="text-xs text-text-secondary break-all">via {{ conn.routing_via }}</span>
+                          <span v-if="conn.routing_via" class="text-xs text-text-secondary whitespace-nowrap">{{ getRoutingInterface(conn) }}</span>
                         </div>
                       </td>
                       <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -311,14 +311,14 @@
                         <div class="flex items-center justify-end gap-1">
                           <button
                             @click="handleManageRouting(conn)"
-                            class="p-1 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
+                            class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
                             title="Manage VPN Exit Routing"
                           >
                             <GlobeAltIcon class="h-4 w-4" />
                           </button>
                           <button
                             @click="handleChangeExit(conn)"
-                            class="p-1 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
+                            class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
                             title="Change Exit Point"
                           >
                             <ArrowPathIcon class="h-4 w-4" />
@@ -413,7 +413,7 @@
                   <tr v-for="conn in sortedConnections" :key="conn.id + '-' + conn.client_protocol" class="hover:bg-surface-tertiary transition-colors">
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
                       <div class="flex items-center space-x-2">
-                        <PeerAvatar :peer-type="conn.client_protocol === 'openvpn' ? 'openvpn_client' : (conn.peer_type || 'other')" size="sm" />
+                        <PeerAvatar :peer-type="getConnectionPeerType(conn)" size="sm" />
                         <span class="font-medium text-text">{{ conn.peer_name || 'Unnamed Client' }}</span>
                       </div>
                     </td>
@@ -445,16 +445,16 @@
                         <FlagIcon v-if="conn.exit_country_code" :country-code="conn.exit_country_code" size="sm" :show-tooltip="false" />
                         <div>
                           <div class="text-text">{{ conn.exit_city || 'Unknown' }}</div>
-                          <div class="text-xs text-text-secondary" :title="conn.exit_peer_name">{{ truncateEndpoint(conn.exit_peer_name, 18) }}</div>
+                          <div class="text-xs text-text-secondary" :title="conn.exit_peer_name">{{ conn.exit_peer_name || '-' }}</div>
                         </div>
                       </div>
                     </td>
-                    <td class="px-3 py-4 text-sm min-w-[120px]">
+                    <td class="px-2 py-4 text-sm">
                       <div class="flex flex-col gap-0.5">
-                        <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium w-fit whitespace-nowrap">
+                        <span :class="getRoutingBadge(conn.routing_policy)" class="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap">
                           {{ formatRoutingPolicy(conn.routing_policy) }}
                         </span>
-                        <span v-if="conn.routing_via" class="text-xs text-text-secondary break-all">via {{ conn.routing_via }}</span>
+                        <span v-if="conn.routing_via" class="text-xs text-text-secondary whitespace-nowrap">{{ getRoutingInterface(conn) }}</span>
                       </div>
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
@@ -466,14 +466,14 @@
                       <div class="flex items-center justify-end gap-1">
                         <button
                           @click="handleManageRouting(conn)"
-                          class="p-1 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
+                          class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded"
                           title="Manage VPN Exit Routing"
                         >
                           <GlobeAltIcon class="h-4 w-4" />
                         </button>
                         <button
                           @click="handleChangeExit(conn)"
-                          class="p-1 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
+                          class="p-1.5 text-primary-600 dark:text-primary-400 hover:text-info-900 dark:hover:text-info-300 hover:bg-info-50 dark:hover:bg-info-900/20 rounded"
                           title="Change Exit Point"
                         >
                           <ArrowPathIcon class="h-4 w-4" />
@@ -544,6 +544,7 @@ import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import { getActiveShields } from '@/services/shieldApi'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { getInterfaces } from '@/services/interfacesApi'
+import { getOpenVPNClients } from '@/services/openvpnApi'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
 // View mode
@@ -556,6 +557,9 @@ const connections = ref([])
 const selectedConnection = ref(null)
 const interfaces = ref([])
 const overlayProviderInterfaceId = ref(null)
+
+// OpenVPN client type mapping (id -> client_type)
+const openvpnClientTypes = ref({})
 
 // Modal states
 const showChangeExitModal = ref(false)
@@ -736,9 +740,48 @@ async function loadInterfaces() {
   }
 }
 
+// Load OpenVPN clients to get their actual client_type for icons
+async function loadOpenVPNClientTypes() {
+  try {
+    const response = await getOpenVPNClients({ page_size: 500 })
+    const clients = response?.clients || response || []
+    // Create mapping from client ID to client_type
+    const mapping = {}
+    clients.forEach(client => {
+      if (client.id) {
+        mapping[client.id] = client.client_type || 'other'
+      }
+      // Also map by common_name for fallback matching
+      if (client.common_name) {
+        mapping[`name:${client.common_name}`] = client.client_type || 'other'
+      }
+    })
+    openvpnClientTypes.value = mapping
+  } catch (err) {
+    console.error('Failed to load OpenVPN client types:', err)
+  }
+}
+
+// Get correct peer_type for a connection (fixes OpenVPN client icons)
+function getConnectionPeerType(conn) {
+  // For OpenVPN clients, lookup the actual client_type
+  if (conn.client_protocol === 'openvpn' && conn.peer_type === 'openvpn_client') {
+    // Try by peer_id first
+    if (conn.peer_id && openvpnClientTypes.value[conn.peer_id]) {
+      return openvpnClientTypes.value[conn.peer_id]
+    }
+    // Fallback to name matching
+    if (conn.peer_name && openvpnClientTypes.value[`name:${conn.peer_name}`]) {
+      return openvpnClientTypes.value[`name:${conn.peer_name}`]
+    }
+  }
+  // Return the peer_type from the shield data
+  return conn.peer_type || 'other'
+}
+
 // Lifecycle
 onMounted(async () => {
-  await Promise.all([loadShields(), loadInterfaces()])
+  await Promise.all([loadShields(), loadInterfaces(), loadOpenVPNClientTypes()])
 
   // Subscribe to WebSocket updates (on() returns unsubscribe function)
   const unsubscribeShields = subscribe('overlay_shield_update', handleShieldUpdate)
@@ -815,5 +858,31 @@ function truncateEndpoint(endpoint, maxLength = 20) {
   if (!endpoint) return '-'
   if (endpoint.length <= maxLength) return endpoint
   return endpoint.substring(0, 10) + '...' + endpoint.substring(endpoint.length - 6)
+}
+
+// Fix routing_via for OpenVPN clients - backend returns "wireguard -> X" but should show interface_name
+function formatRoutingVia(conn) {
+  if (!conn.routing_via) return null
+  // For OpenVPN clients, replace "wireguard" with the actual interface_name
+  if (conn.client_protocol === 'openvpn' && conn.routing_via.startsWith('wireguard')) {
+    return conn.routing_via.replace('wireguard', conn.interface_name || 'ovnShield')
+  }
+  return conn.routing_via
+}
+
+// Get interface name from routing_via (e.g., "ovnShield1" from "ovnShield1 -> DE-FRA-MV-403")
+function getRoutingInterface(conn) {
+  const via = formatRoutingVia(conn)
+  if (!via) return conn.interface_name || '-'
+  const parts = via.split(' -> ')
+  return parts[0] || conn.interface_name || '-'
+}
+
+// Get exit point from routing_via (e.g., "DE-FRA-MV-403" from "ovnShield1 -> DE-FRA-MV-403")
+function getRoutingExitPoint(conn) {
+  const via = formatRoutingVia(conn)
+  if (!via) return conn.exit_peer_name || '-'
+  const parts = via.split(' -> ')
+  return parts[1] || conn.exit_peer_name || '-'
 }
 </script>

@@ -132,10 +132,17 @@ func (g *Gateway) selectWireGuardExit(ctx context.Context, db *sql.DB, config Sh
 	case "lowest_latency":
 		query = baseQuery + " ORDER BY p.latency_ms ASC NULLS LAST LIMIT 1"
 		args = []interface{}{config.ProviderInterfaceID}
-	case "geo_nearest":
-		// For geo_nearest, we'd need client location - fallback to lowest latency
-		query = baseQuery + " ORDER BY p.latency_ms ASC NULLS LAST LIMIT 1"
-		args = []interface{}{config.ProviderInterfaceID}
+	case "geo", "geo_nearest":
+		// For geo/geo_nearest, prefer exits in the same country as the gateway
+		// Real geo routing based on client location happens via UnifiedRoutingEngine
+		// Initial selection: prefer local country exits, fallback to lowest latency
+		query = baseQuery + `
+			ORDER BY
+				CASE WHEN p.provider_country_code = (SELECT country_code FROM agents WHERE agent_id = $2 LIMIT 1)
+				     THEN 0 ELSE 1 END,
+				p.latency_ms ASC NULLS LAST
+			LIMIT 1`
+		args = []interface{}{config.ProviderInterfaceID, config.ShieldAgentID}
 	case "round_robin":
 		// For round_robin, select random healthy exit
 		query = baseQuery + " ORDER BY RANDOM() LIMIT 1"
@@ -194,13 +201,27 @@ func (g *Gateway) selectOpenVPNExit(ctx context.Context, db *sql.DB, config Shie
 	`
 
 	var query string
+	var args []interface{}
 	switch config.RoutingPolicy {
 	case "lowest_latency":
 		query = baseQuery + " ORDER BY e.latency_ms ASC NULLS LAST LIMIT 1"
+		args = []interface{}{config.ProviderInterfaceID}
+	case "geo", "geo_nearest":
+		// For geo/geo_nearest, prefer exits in same country as gateway
+		// Real geo routing happens via UnifiedRoutingEngine based on client location
+		query = baseQuery + `
+			ORDER BY
+				CASE WHEN e.country_code = (SELECT country_code FROM agents WHERE agent_id = $2 LIMIT 1)
+				     THEN 0 ELSE 1 END,
+				e.latency_ms ASC NULLS LAST
+			LIMIT 1`
+		args = []interface{}{config.ProviderInterfaceID, config.ShieldAgentID}
 	case "round_robin":
 		query = baseQuery + " ORDER BY RANDOM() LIMIT 1"
+		args = []interface{}{config.ProviderInterfaceID}
 	default:
 		query = baseQuery + " ORDER BY e.latency_ms ASC NULLS LAST LIMIT 1"
+		args = []interface{}{config.ProviderInterfaceID}
 	}
 
 	var exitID int
@@ -208,7 +229,7 @@ func (g *Gateway) selectOpenVPNExit(ctx context.Context, db *sql.DB, config Shie
 	var vethHost, vethNs, vethSubnet sql.NullString
 	var latencyMs sql.NullInt64
 
-	err := db.QueryRowContext(ctx, query, config.ProviderInterfaceID).Scan(
+	err := db.QueryRowContext(ctx, query, args...).Scan(
 		&exitID, &exitName, &namespace, &vethHost, &vethNs, &vethSubnet, &agentID, &latencyMs,
 	)
 	if err != nil {

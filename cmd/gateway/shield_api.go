@@ -86,8 +86,8 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				COALESCE(exit_peer.provider_country_code, exit_peer.country_code, ''::text) as exit_country_code,
 				COALESCE(exit_peer.provider_country_code, exit_peer.country_code, ''::text) as exit_country_name,
 				COALESCE(exit_peer.provider_city, ''::text) as exit_city,
-				0::float8 as exit_latitude,
-				0::float8 as exit_longitude,
+				COALESCE(exit_peer.geo_latitude, 0)::float8 as exit_latitude,
+				COALESCE(exit_peer.geo_longitude, 0)::float8 as exit_longitude,
 				'active'::text as connection_status,
 				COALESCE(exit_peer.latency_ms, 0::float8) as latency_ms,
 				0::float8 as bandwidth_up_mbps,
@@ -231,6 +231,10 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	} else {
 		logger.Warning("GeoIP enrichment skipped: routing engine or geoIP not available")
 	}
+
+	// Enrich exit point coordinates from city name if missing
+	// This handles cases where geo_latitude/geo_longitude are NULL in database
+	g.enrichExitPointCoordinates(shields)
 
 	// Calculate statistics
 	stats := g.calculateShieldStats(shields)

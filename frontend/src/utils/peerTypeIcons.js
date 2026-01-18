@@ -5,7 +5,8 @@ import {
   GlobeAltIcon,
   SignalIcon,
   QuestionMarkCircleIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
+  UserIcon
 } from '@heroicons/vue/24/outline'
 import LaptopIcon from '@/components/icons/LaptopIcon.vue'
 
@@ -61,6 +62,13 @@ export const PEER_TYPES = {
     icon: ShieldCheckIcon,
     color: 'emerald',
     description: 'VPN Exit Node / Provider'
+  },
+  openvpn_client: {
+    value: 'openvpn_client',
+    label: 'OpenVPN Client',
+    icon: UserIcon,
+    color: 'orange',
+    description: 'OpenVPN Client Connection'
   },
   other: {
     value: 'other',

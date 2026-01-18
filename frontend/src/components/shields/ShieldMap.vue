@@ -131,8 +131,13 @@ function createChart() {
   const clientsByLocation = new Map()
   const exitsByLocation = new Map()
 
+  // Helper to check if coordinates are valid (not null/undefined AND not both 0,0)
+  const hasValidCoords = (lat, lon) => {
+    return lat != null && lon != null && !(lat === 0 && lon === 0)
+  }
+
   props.connections.forEach(conn => {
-    if (conn.client_latitude && conn.client_longitude) {
+    if (hasValidCoords(conn.client_latitude, conn.client_longitude)) {
       const locationKey = `${conn.client_latitude.toFixed(4)},${conn.client_longitude.toFixed(4)}`
       if (!clientsByLocation.has(locationKey)) {
         clientsByLocation.set(locationKey, [])
@@ -140,7 +145,7 @@ function createChart() {
       clientsByLocation.get(locationKey).push(conn)
     }
 
-    if (conn.exit_latitude && conn.exit_longitude) {
+    if (hasValidCoords(conn.exit_latitude, conn.exit_longitude)) {
       const exitKey = `${conn.exit_latitude.toFixed(4)},${conn.exit_longitude.toFixed(4)}`
       if (!exitsByLocation.has(exitKey)) {
         exitsByLocation.set(exitKey, [])
@@ -250,7 +255,7 @@ function createChart() {
     const conn = clientPoint.connection
     const latencyColor = getLatencyColor(conn.latency_ms || 0)
 
-    if (conn.exit_latitude && conn.exit_longitude) {
+    if (hasValidCoords(conn.exit_latitude, conn.exit_longitude)) {
       connectionLines.push({
         coords: [
           clientPoint.value, // Use actual client position (offsetted if grouped)
