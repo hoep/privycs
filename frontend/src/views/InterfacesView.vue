@@ -990,6 +990,15 @@
     @close="showWhitelistManager = false"
     @updated="handleWhitelistUpdated"
   />
+
+  <!-- Exit Pool Config Modal for overlay_clients -->
+  <ExitPoolConfigModal
+    :is-open="showExitPoolConfigModal"
+    :interface-id="selectedInterfaceForExitPool?.id"
+    vpn-type="wireguard"
+    @close="showExitPoolConfigModal = false"
+    @updated="loadInterfaces"
+  />
 </template>
 
 <script setup lang="ts">
@@ -1031,6 +1040,7 @@ import {
 import InterfaceSetupWizard from '@/components/interfaces/InterfaceSetupWizard.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 
 const { showToast } = useToast()
 
@@ -1074,6 +1084,10 @@ const viewMode = ref<'table' | 'cards'>('table')
 
 const showWhitelistManager = ref(false)
 const selectedInterface = ref<WireGuardInterface | null>(null)
+
+// Exit Pool Config Modal state
+const showExitPoolConfigModal = ref(false)
+const selectedInterfaceForExitPool = ref<WireGuardInterface | null>(null)
 
 // Sorting
 const sortColumn = ref<string | null>(null)
@@ -1597,9 +1611,10 @@ const toggleAutostart = async (iface: WireGuardInterface) => {
   }
 }
 
-// Navigate to interface detail view
+// Open Exit Pool Config Modal for overlay_clients interfaces
 const viewInterfaceDetails = (iface: WireGuardInterface) => {
-  router.push(`/vpn/wireguard/interfaces/${iface.id}`)
+  selectedInterfaceForExitPool.value = iface
+  showExitPoolConfigModal.value = true
 }
 
 const confirmDeleteInterface = (iface: WireGuardInterface) => {

@@ -85,6 +85,11 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 			log.Println("Notification threshold endpoints registered")
 		}
 
+		// Exit Pool API endpoints (overlay exit routing management)
+		exitPoolHandler := NewExitPoolHandler(func() *sql.DB { return g.connectionPool.GetDB() })
+		exitPoolHandler.RegisterRoutes(router, authMiddleware)
+		log.Println("Exit Pool API endpoints registered")
+
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
 		// g.peerActivityHandler.RegisterRoutes(router)

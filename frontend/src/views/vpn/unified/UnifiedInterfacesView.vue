@@ -803,6 +803,33 @@
       @close="showAddInterfaceModal = false"
       @complete="handleInterfaceCreated"
     />
+
+    <!-- Exit Pool Config Modal for overlay_clients -->
+    <ExitPoolConfigModal
+      :is-open="showExitPoolConfigModal"
+      :interface-id="selectedInterfaceForExitPool?.id"
+      :vpn-type="selectedInterfaceForExitPool?.protocol || 'wireguard'"
+      @close="showExitPoolConfigModal = false"
+      @updated="fetchInterfaces"
+    />
+
+    <!-- WireGuard Edit Modal -->
+    <InterfaceRoleModeModal
+      :open="showWireGuardEditModal"
+      :agents="agents.map(a => a.agent_id || a.id || a)"
+      :existing-interfaces="wireguardInterfaces"
+      :initial-data="wireGuardEditData"
+      @close="showWireGuardEditModal = false; wireGuardEditData = {}"
+      @submit="handleWireGuardEditSubmit"
+    />
+
+    <!-- OpenVPN Edit Modal -->
+    <OpenVPNEditModal
+      :open="showOpenVPNEditModal"
+      :interface-data="editingInterface"
+      @close="showOpenVPNEditModal = false; editingInterface = null"
+      @updated="fetchInterfaces"
+    />
   </div>
 </template>
 
@@ -838,6 +865,9 @@ import {
 import { listInterfaces, getInterfaceStats, startInterface, stopInterface, restartInterface, setInterfaceAutostart } from '@/services/unifiedVpnApi'
 import { apiRequest } from '@/config/api'
 import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfaceModal.vue'
+import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
+import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
+import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 
 const router = useRouter()
 
@@ -857,6 +887,18 @@ const stats = ref({
 // Add Interface Modal State
 const showAddInterfaceModal = ref(false)
 const agents = ref([])
+
+// Exit Pool Config Modal state
+const showExitPoolConfigModal = ref(false)
+const selectedInterfaceForExitPool = ref(null)
+
+// WireGuard Edit Modal state
+const showWireGuardEditModal = ref(false)
+const wireGuardEditData = ref({})
+const editingInterface = ref(null)
+
+// OpenVPN Edit Modal state
+const showOpenVPNEditModal = ref(false)
 const wireguardInterfaces = ref([])
 const openvpnInterfaces = ref([])
 
@@ -1092,9 +1134,35 @@ const handleRestart = async (iface) => {
 
 const handleEdit = (iface) => {
   if (iface.protocol === 'wireguard') {
-    router.push(`/vpn/wireguard/interfaces/${iface.id}/edit`)
+    // Open WireGuard edit modal
+    editingInterface.value = iface
+
+    // Separate IPv4 and IPv6 addresses
+    const addressArray = iface.address || []
+    const ipv4 = addressArray.find(addr => addr && addr.includes('.')) || ''
+    const ipv6 = addressArray.find(addr => addr && addr.includes(':')) || ''
+    const dnsArray = iface.dns || []
+
+    wireGuardEditData.value = {
+      agentId: iface.agent_id || '',
+      interfaceName: iface.interface_name || '',
+      role: iface.interface_role || 'server',
+      mode: iface.interface_mode || 'server',
+      listenPort: iface.listen_port ?? 51820,
+      address: ipv4,
+      ipv6Address: ipv6,
+      dns: dnsArray.join(', '),
+      mtu: iface.mtu || 1420,
+      natConfig: {
+        enableIPv4NAT: true,
+        enableIPv6NAT: false
+      }
+    }
+    showWireGuardEditModal.value = true
   } else {
-    router.push(`/vpn/openvpn/interfaces/${iface.id}/edit`)
+    // Open OpenVPN edit modal
+    editingInterface.value = iface
+    showOpenVPNEditModal.value = true
   }
 }
 
@@ -1113,10 +1181,48 @@ const handleDelete = async (iface) => {
 }
 
 const viewInterfaceDetails = (iface) => {
-  if (iface.protocol === 'wireguard') {
-    router.push(`/vpn/wireguard/interfaces/${iface.id}`)
-  } else {
-    router.push(`/vpn/openvpn/interfaces/${iface.id}`)
+  selectedInterfaceForExitPool.value = iface
+  showExitPoolConfigModal.value = true
+}
+
+// Handle WireGuard edit modal submission
+const handleWireGuardEditSubmit = async (config) => {
+  showWireGuardEditModal.value = false
+
+  if (!editingInterface.value) return
+
+  try {
+    // Build addresses array
+    const addresses = []
+    if (config.address) addresses.push(config.address)
+    if (config.ipv6Address) addresses.push(config.ipv6Address)
+
+    // Build DNS array
+    const dns = config.dns ? config.dns.split(',').map(d => d.trim()).filter(d => d) : []
+
+    const payload = {
+      interface_name: config.interfaceName,
+      interface_role: config.role,
+      interface_mode: config.mode,
+      listen_port: config.listenPort,
+      address: addresses,
+      dns: dns,
+      mtu: config.mtu
+    }
+
+    await apiRequest(`/api/v1/interfaces/${editingInterface.value.id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    })
+
+    // Reload interfaces
+    await fetchInterfaces()
+    await fetchStats()
+  } catch (err) {
+    console.error('Failed to update WireGuard interface:', err)
+  } finally {
+    editingInterface.value = null
+    wireGuardEditData.value = {}
   }
 }
 

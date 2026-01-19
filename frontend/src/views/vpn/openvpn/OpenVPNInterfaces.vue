@@ -1264,6 +1264,15 @@
     @close="showPushRoutesCalculator = false"
     @apply="applyPushRoutes"
   />
+
+  <!-- Exit Pool Config Modal for overlay_clients -->
+  <ExitPoolConfigModal
+    :is-open="showExitPoolConfigModal"
+    :interface-id="selectedInterfaceForExitPool?.id"
+    vpn-type="openvpn"
+    @close="showExitPoolConfigModal = false"
+    @updated="loadInterfaces"
+  />
 </template>
 
 <script setup>
@@ -1279,17 +1288,20 @@ import { useToast } from '@/composables/useToast'
 import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
+import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()
 const router = useRouter()
 
-// Navigate to exit pool tab for overlay_clients interfaces
+// Exit Pool Config Modal state
+const showExitPoolConfigModal = ref(false)
+const selectedInterfaceForExitPool = ref(null)
+
+// Open Exit Pool Config Modal for overlay_clients interfaces
 const navigateToExitPool = (iface) => {
-  router.push({
-    path: `/vpn/openvpn/interfaces/${iface.id}`,
-    query: { tab: 'exitpool' }
-  })
+  selectedInterfaceForExitPool.value = iface
+  showExitPoolConfigModal.value = true
 }
 
 // WebSocket real-time updates for OpenVPN interfaces

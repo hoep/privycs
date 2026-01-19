@@ -265,11 +265,9 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/vpn/wireguard/interfaces/:id',
-    name: 'WireGuardInterfaceDetail',
-    component: () => import('@/views/vpn/wireguard/WireGuardInterfaceDetail.vue'),
+    redirect: '/vpn/wireguard/interfaces',
     meta: {
-      requiresAuth: true,
-      title: 'WireGuard Interface Details'
+      requiresAuth: true
     }
   },
 
@@ -301,11 +299,9 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/vpn/openvpn/interfaces/:id',
-    name: 'OpenVPNInterfaceDetail',
-    component: () => import('@/views/vpn/openvpn/OpenVPNInterfaceDetail.vue'),
+    redirect: '/vpn/openvpn/interfaces',
     meta: {
-      requiresAuth: true,
-      title: 'OpenVPN Interface Detail'
+      requiresAuth: true
     }
   },
   {
