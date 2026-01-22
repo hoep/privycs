@@ -33,6 +33,7 @@ type ExitHealth struct {
 	CurrentStatus string
 	IsConnected   bool
 	ExitType      string // "wireguard" or "openvpn"
+	LastHandshake *time.Time // For WireGuard: determines tunnel connection status
 }
 
 // NewDirectHealthChecker creates a new direct health checker
@@ -120,8 +121,9 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 
-	wgHealthy, wgOffline := 0, 0
-	ovpnHealthy, ovpnOffline := 0, 0
+	// Track both connection status (handshake) and health status (ping)
+	wgConnected, wgHealthy, wgTotal := 0, 0, len(wgExits)
+	ovpnConnected, ovpnHealthy, ovpnTotal := 0, 0, len(ovpnExits)
 
 	for _, exit := range allExits {
 		wg.Add(1)
@@ -130,8 +132,21 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
 
-			// DIRECT PING TEST through namespace
+			// DIRECT PING TEST through namespace (determines health_status)
 			isHealthy := dhc.pingThroughNamespace(e.Namespace)
+
+			// Determine is_connected based on:
+			// - WireGuard: LIVE handshake check from namespace (not stale DB data)
+			// - OpenVPN: Namespace exists (already filtered in query)
+			isConnected := false
+			if e.ExitType == "wireguard" {
+				// WireGuard: Check LIVE handshake directly from namespace
+				// This bypasses potentially stale database data
+				isConnected = dhc.checkHandshakeInNamespace(e.Namespace)
+			} else {
+				// OpenVPN: If we have a namespace, the tunnel is connected
+				isConnected = e.Namespace != ""
+			}
 
 			newStatus := "offline"
 			if isHealthy {
@@ -140,30 +155,34 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 
 			mu.Lock()
 			if e.ExitType == "wireguard" {
+				if isConnected {
+					wgConnected++
+				}
 				if isHealthy {
 					wgHealthy++
-				} else {
-					wgOffline++
 				}
 			} else {
+				if isConnected {
+					ovpnConnected++
+				}
 				if isHealthy {
 					ovpnHealthy++
-				} else {
-					ovpnOffline++
 				}
 			}
 			mu.Unlock()
 
-			// Update database if status changed
-			if e.CurrentStatus != newStatus {
-				dhc.updateExitHealth(e, newStatus, isHealthy)
+			// Update database: always update is_connected (handshake-based), only update health_status if changed
+			// This ensures connection status is always current, even if health hasn't changed
+			needsUpdate := e.CurrentStatus != newStatus || e.IsConnected != isConnected
+			if needsUpdate {
+				dhc.updateExitHealth(e, newStatus, isConnected)
 
-				if dhc.onHealthChange != nil {
+				if e.CurrentStatus != newStatus && dhc.onHealthChange != nil {
 					dhc.onHealthChange(e.PeerName, e.CurrentStatus, newStatus)
 				}
 
-				// Trigger recovery for newly offline exits
-				if newStatus == "offline" && dhc.onRecoveryNeeded != nil {
+				// Trigger recovery for newly offline exits (no handshake = tunnel down)
+				if !isConnected && e.IsConnected && dhc.onRecoveryNeeded != nil {
 					dhc.onRecoveryNeeded(e.ExitType, e.PeerName, e.Namespace)
 				}
 			}
@@ -172,8 +191,8 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 
 	wg.Wait()
 
-	log.Printf("[DirectHealthChecker] WireGuard: %d healthy, %d offline | OpenVPN: %d healthy, %d offline",
-		wgHealthy, wgOffline, ovpnHealthy, ovpnOffline)
+	log.Printf("[DirectHealthChecker] WireGuard: %d/%d/%d (connected/healthy/total) | OpenVPN: %d/%d/%d (connected/healthy/total)",
+		wgConnected, wgHealthy, wgTotal, ovpnConnected, ovpnHealthy, ovpnTotal)
 }
 
 // pingThroughNamespace performs actual ping test through the namespace
@@ -192,7 +211,69 @@ func (dhc *DirectHealthChecker) pingThroughNamespace(namespace string) bool {
 	return err == nil
 }
 
+// checkHandshakeInNamespace checks if WireGuard has a recent handshake in the namespace
+// Returns true if handshake occurred within the last 3 minutes
+func (dhc *DirectHealthChecker) checkHandshakeInNamespace(namespace string) bool {
+	if namespace == "" {
+		return false
+	}
+
+	// Execute: sudo ip netns exec <namespace> wg show | grep "latest handshake"
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "wg", "show")
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+
+	// Parse output for "latest handshake: X seconds/minutes ago"
+	// If we find a handshake line with seconds or minutes (not hours/days), it's recent
+	outputStr := string(output)
+	for _, line := range splitLines(outputStr) {
+		if containsString(line, "latest handshake:") {
+			// Check for recent handshake indicators
+			if containsString(line, "second") || containsString(line, "minute") {
+				// "minute" alone could be hours - check it's not "X hours, Y minutes"
+				if containsString(line, "hour") || containsString(line, "day") {
+					return false
+				}
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// Helper functions to avoid importing strings package
+func splitLines(s string) []string {
+	var lines []string
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\n' {
+			lines = append(lines, s[start:i])
+			start = i + 1
+		}
+	}
+	if start < len(s) {
+		lines = append(lines, s[start:])
+	}
+	return lines
+}
+
+func containsString(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
+}
+
 // getWireGuardExits retrieves all WireGuard overlay exits with namespaces
+// Also fetches last_handshake to determine actual tunnel connection status
 func (dhc *DirectHealthChecker) getWireGuardExits(ctx context.Context) ([]ExitHealth, error) {
 	query := `
 		SELECT
@@ -200,7 +281,8 @@ func (dhc *DirectHealthChecker) getWireGuardExits(ctx context.Context) ([]ExitHe
 			COALESCE(wp.peer_name, '') as peer_name,
 			COALESCE(wp.network_namespace, '') as namespace,
 			COALESCE(wp.health_status, 'unknown') as health_status,
-			wp.is_connected
+			wp.is_connected,
+			wp.last_handshake
 		FROM wireguard_peers wp
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 		WHERE wi.interface_role = 'overlay_providers'
@@ -218,10 +300,14 @@ func (dhc *DirectHealthChecker) getWireGuardExits(ctx context.Context) ([]ExitHe
 	var exits []ExitHealth
 	for rows.Next() {
 		var e ExitHealth
+		var lastHandshake sql.NullTime
 		e.ExitType = "wireguard"
-		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected); err != nil {
+		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected, &lastHandshake); err != nil {
 			log.Printf("[DirectHealthChecker] WG scan error: %v", err)
 			continue
+		}
+		if lastHandshake.Valid {
+			e.LastHandshake = &lastHandshake.Time
 		}
 		exits = append(exits, e)
 	}

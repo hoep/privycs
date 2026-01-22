@@ -51,7 +51,11 @@ func (g *Gateway) HandleListUnifiedExitPoints(w http.ResponseWriter, r *http.Req
 		}
 	}
 	if pageSize := r.URL.Query().Get("page_size"); pageSize != "" {
-		if ps, err := strconv.Atoi(pageSize); err == nil && ps > 0 && ps <= 100 {
+		if ps, err := strconv.Atoi(pageSize); err == nil && ps > 0 {
+			// Cap at maximum of 500 for exit points (larger dataset)
+			if ps > 500 {
+				ps = 500
+			}
 			filter.PageSize = ps
 		}
 	}

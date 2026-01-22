@@ -261,7 +261,8 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 		       connection_name, identifier, certificate_cn, endpoint,
 		       assigned_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
-		       routing_provider_peer_id, routing_policy, created_at, updated_at
+		       routing_provider_peer_id, routing_policy, created_at, updated_at,
+		       peer_type, client_type
 		FROM unified_vpn_connections
 		WHERE 1=1
 		AND NOT (protocol = 'wireguard' AND interface_id IN (
@@ -342,6 +343,7 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 			&endpoint, &assignedNetworks, &keepalive, &conn.IsConnected,
 			&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 			&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
+			&conn.PeerType, &conn.ClientType,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}
@@ -399,7 +401,8 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 		       connection_name, identifier, certificate_cn, endpoint,
 		       assigned_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
-		       routing_provider_peer_id, routing_policy, created_at, updated_at
+		       routing_provider_peer_id, routing_policy, created_at, updated_at,
+		       peer_type, client_type
 		FROM unified_vpn_connections
 		WHERE protocol = $1 AND id = $2
 	`
@@ -415,6 +418,7 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 		&endpoint, &assignedNetworks, &keepalive, &conn.IsConnected,
 		&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 		&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
+		&conn.PeerType, &conn.ClientType,
 	)
 
 	if err == sql.ErrNoRows {
@@ -462,7 +466,8 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 		       connection_name, identifier, certificate_cn, endpoint,
 		       assigned_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
-		       routing_provider_peer_id, routing_policy, created_at, updated_at
+		       routing_provider_peer_id, routing_policy, created_at, updated_at,
+		       peer_type, client_type
 		FROM unified_vpn_connections
 		WHERE protocol = $1 AND interface_id = $2
 		ORDER BY connection_name
@@ -487,6 +492,7 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 			&endpoint, &assignedNetworks, &keepalive, &conn.IsConnected,
 			&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 			&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
+			&conn.PeerType, &conn.ClientType,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}
@@ -597,8 +603,8 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	if pageSize > 100 {
-		pageSize = 100
+	if pageSize > 500 {
+		pageSize = 500
 	}
 	page := filter.Page
 	if page <= 0 {

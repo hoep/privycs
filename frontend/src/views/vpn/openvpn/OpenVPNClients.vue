@@ -2535,6 +2535,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   Dialog,
   DialogPanel,
@@ -2617,6 +2618,7 @@ import { useMassDeleteStore } from '@/stores/massDelete'
 
 // Toast notifications and dialog
 const toast = useToast()
+const route = useRoute()
 const { showConfirm } = useDialog()
 const massDeleteStore = useMassDeleteStore()
 
@@ -4738,5 +4740,11 @@ onMounted(async () => {
   await loadClients()
   await loadExitPoints()
   await loadAllTemplates() // Load templates for badge count
+
+  // Check for action query parameter to auto-open modals
+  const actionParam = route.query.action
+  if (actionParam === 'add') {
+    openCreateModal()
+  }
 })
 </script>

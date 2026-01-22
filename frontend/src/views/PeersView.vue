@@ -4578,16 +4578,22 @@ const users = ref<Array<{id: string, email: string, full_name: string}>>([])
 const AUTO_REFRESH_INTERVAL = 30000
 let refreshIntervalId: ReturnType<typeof setInterval> | null = null
 
-onMounted(() => {
+onMounted(async () => {
   // Check for tab query parameter
   const tabParam = route.query.tab as string
   if (tabParam === 'clients' || tabParam === 'exitpoints' || tabParam === 'geo' || tabParam === 'templates') {
     activeTab.value = tabParam
   }
 
-  loadPeers()
-  loadUsers()
-  loadAllTemplates() // Load templates for badge count
+  await loadPeers()
+  await loadUsers()
+  await loadAllTemplates() // Load templates for badge count
+
+  // Check for action query parameter to auto-open modals
+  const actionParam = route.query.action as string
+  if (actionParam === 'add') {
+    openAddModal()
+  }
 
   // Start auto-refresh interval
   refreshIntervalId = setInterval(() => {

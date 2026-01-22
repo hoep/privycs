@@ -103,6 +103,48 @@
                     </div>
                   </div>
 
+                  <!-- Template Selection -->
+                  <div v-if="availableTemplates.length > 0">
+                    <label class="block text-sm font-medium text-text">
+                      Select Template <span class="text-xs text-text-tertiary">(Optional)</span>
+                    </label>
+                    <div class="mt-1">
+                      <Menu as="div" class="relative">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedTemplate ? selectedTemplate.template_name : 'No template (manual)' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                          </span>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="clearTemplate"
+                                :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic']"
+                              >
+                                No template (manual configuration)
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-for="template in availableTemplates" :key="template.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="applyTemplate(template)"
+                                :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                              >
+                                <span class="block truncate">{{ template.template_name }}</span>
+                                <span class="block truncate text-xs" :class="active ? 'text-info-200' : 'text-text-secondary'">
+                                  {{ template.peer_type || 'client' }} - {{ template.tunnel_type === 'full' ? 'Full tunnel' : 'Split tunnel' }}
+                                </span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                  </div>
+
                   <!-- Assigned User -->
                   <div>
                     <label class="block text-sm font-medium text-text">
@@ -375,7 +417,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
@@ -383,6 +425,7 @@ import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModa
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import { apiRequest } from '@/config/api.js'
 import { addPeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
+import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
 
 interface WireguardInterface {
   id: number
@@ -430,11 +473,32 @@ const formError = ref('')
 const generatedPrivateKey = ref('')
 const showAllowedIpsGenerator = ref(false)
 
+// Template state
+interface PeerTemplate {
+  id: number
+  template_name: string
+  peer_type?: string
+  tunnel_type?: string
+  interface_id?: number
+  server_networks?: string[]
+  peer_networks?: string[]
+  dns_servers?: string[]
+  allowed_ips?: string[]
+}
+const templates = ref<PeerTemplate[]>([])
+const selectedTemplate = ref<PeerTemplate | null>(null)
+
 // Computed
 const selectedInterfaceName = computed(() => {
   if (!formData.value.interface_id) return ''
   const iface = props.interfaces.find(i => i.id === parseInt(formData.value.interface_id))
   return iface?.interface_name || ''
+})
+
+// Filter templates by selected interface
+const availableTemplates = computed(() => {
+  if (!formData.value.interface_id) return templates.value
+  return templates.value.filter(t => !t.interface_id || t.interface_id === parseInt(formData.value.interface_id))
 })
 
 const selectedUserEmail = computed(() => {
@@ -456,6 +520,7 @@ const isOverlayProviderInterface = computed(() => {
   const iface = props.interfaces.find(i => i.id === parseInt(formData.value.interface_id))
   return iface?.interface_role === 'overlay_providers'
 })
+
 
 // Placeholder pattern for detecting incomplete configuration
 const placeholderPattern = /(?:insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])/i
@@ -533,9 +598,17 @@ watch(() => formData.value.interface_id, async (newInterfaceId) => {
 })
 
 // Reset form when modal opens
-watch(() => props.open, (isOpen) => {
+watch(() => props.open, async (isOpen) => {
   if (isOpen) {
     resetForm()
+    await loadTemplates()
+  }
+})
+
+onMounted(async () => {
+  if (props.open) {
+    resetForm()
+    await loadTemplates()
   }
 })
 
@@ -557,17 +630,52 @@ const resetForm = () => {
   }
   generatedPrivateKey.value = ''
   formError.value = ''
+  selectedTemplate.value = null
 }
 
 const selectInterface = (iface: WireguardInterface) => {
   formData.value.interface_id = iface.id.toString()
 }
 
+// Template functions
+const loadTemplates = async () => {
+  try {
+    const response = await listPeerTemplates()
+    templates.value = response?.data || response || []
+  } catch (error) {
+    console.error('Failed to load templates:', error)
+    templates.value = []
+  }
+}
+
+const applyTemplate = (template: PeerTemplate) => {
+  selectedTemplate.value = template
+  if (template.peer_type) {
+    formData.value.peer_type = template.peer_type
+  }
+  if (template.tunnel_type) {
+    formData.value.tunnel_type = template.tunnel_type
+  }
+  if (template.interface_id) {
+    formData.value.interface_id = template.interface_id.toString()
+  }
+  if (template.allowed_ips && template.allowed_ips.length > 0) {
+    formData.value.allowed_ips = template.allowed_ips.join(', ')
+  }
+  if (template.server_networks && template.server_networks.length > 0) {
+    formData.value.server_networks = template.server_networks.join(', ')
+  }
+}
+
+const clearTemplate = () => {
+  selectedTemplate.value = null
+}
+
 const suggestNextAvailableIP = async (interfaceId: number) => {
   try {
     // Get interface details and existing peers to calculate next IP
     const iface = props.interfaces.find(i => i.id === interfaceId)
-    if (!iface?.address) return
+    if (!iface?.address || typeof iface.address !== 'string') return
 
     // Parse the interface address to get the network
     const addressMatch = iface.address.match(/^(\d+\.\d+\.\d+)\.(\d+)\/(\d+)$/)

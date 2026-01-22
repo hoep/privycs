@@ -267,15 +267,68 @@
             </Menu>
           </div>
 
-          <!-- Refresh -->
-          <button
-            @click="fetchConnections"
-            :disabled="loading"
-            class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
-          >
-            <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
-            Refresh
-          </button>
+          <div class="flex items-center gap-2">
+            <!-- Add Connection Dropdown -->
+            <Menu as="div" class="relative inline-block">
+              <MenuButton class="inline-flex items-center px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors">
+                <PlusIcon class="h-4 w-4 mr-2" />
+                Add Connection
+                <ChevronDownIcon class="h-4 w-4 ml-2" />
+              </MenuButton>
+              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="startAddConnection('simple')"
+                        :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                      >
+                        <BoltIcon class="mr-3 h-5 w-5 text-primary-500" />
+                        <div>
+                          <div class="font-medium">Add Simple</div>
+                          <div class="text-xs text-text-secondary">Quick creation with essentials</div>
+                        </div>
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="startAddConnection('manual')"
+                        :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                      >
+                        <Cog6ToothIcon class="mr-3 h-5 w-5 text-secondary-500" />
+                        <div>
+                          <div class="font-medium">Add Manually</div>
+                          <div class="text-xs text-text-secondary">Full configuration options</div>
+                        </div>
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="startAddConnection('template')"
+                        :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                      >
+                        <DocumentDuplicateIcon class="mr-3 h-5 w-5 text-info-500" />
+                        <div>
+                          <div class="font-medium">Add from Template</div>
+                          <div class="text-xs text-text-secondary">Use existing template</div>
+                        </div>
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+
+            <!-- Refresh -->
+            <button
+              @click="fetchConnections"
+              :disabled="loading"
+              class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
+            >
+              <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
+              Refresh
+            </button>
+          </div>
         </div>
 
         <!-- Loading State -->
@@ -673,7 +726,7 @@
       <!-- Templates Tab Content -->
       <div v-if="activeTab === 'templates'" class="space-y-6">
         <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <!-- Total Templates -->
           <div class="card relative overflow-hidden rounded-xl shadow-sm">
             <div class="p-6 h-[120px] flex flex-col justify-between">
@@ -726,21 +779,6 @@
             <div class="h-1 bg-[#EA7E20]"></div>
           </div>
 
-          <!-- System vs User -->
-          <div class="card relative overflow-hidden rounded-xl shadow-sm">
-            <div class="p-6 h-[120px] flex flex-col justify-between">
-              <div class="flex items-start justify-between">
-                <div class="flex-1">
-                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">System / User</p>
-                  <p class="mt-2 text-3xl font-bold text-text">{{ templateStats.system }} / {{ templateStats.user }}</p>
-                </div>
-                <div class="p-2 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                  <ShieldCheckIcon class="h-6 w-6 text-success-600 dark:text-success-400" />
-                </div>
-              </div>
-            </div>
-            <div class="h-1 bg-success-500"></div>
-          </div>
         </div>
 
         <!-- Toolbar -->
@@ -860,27 +898,60 @@
 
         <!-- Table View -->
         <div v-else-if="templateViewMode === 'table'" class="card rounded-xl shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-border">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-text">Templates</h3>
+                <p class="mt-1 text-sm text-text-secondary">{{ filteredUnifiedTemplates.length }} template(s)</p>
+              </div>
+            </div>
+          </div>
           <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-border">
               <thead class="bg-surface-secondary">
                 <tr>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Protocol
+                    <button @click="sortTemplatesBy('protocol')" class="group inline-flex items-center">
+                      Protocol
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="templateSortColumn === 'protocol' && templateSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="templateSortColumn === 'protocol' && templateSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
                   </th>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Template Name
+                    <button @click="sortTemplatesBy('template_name')" class="group inline-flex items-center">
+                      Template Name
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="templateSortColumn === 'template_name' && templateSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="templateSortColumn === 'template_name' && templateSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
                   </th>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Interface
+                    <button @click="sortTemplatesBy('interface_name')" class="group inline-flex items-center">
+                      Interface
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="templateSortColumn === 'interface_name' && templateSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="templateSortColumn === 'interface_name' && templateSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
                   </th>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Tunnel Type
+                    <button @click="sortTemplatesBy('tunnel_type')" class="group inline-flex items-center">
+                      Tunnel Type
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="templateSortColumn === 'tunnel_type' && templateSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="templateSortColumn === 'tunnel_type' && templateSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
                   </th>
                   <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Networks
-                  </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Origin
                   </th>
                   <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Actions
@@ -888,7 +959,7 @@
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="template in filteredUnifiedTemplates" :key="`${template.protocol}-${template.id}`" class="hover:bg-surface-secondary">
+                <tr v-for="template in sortedTemplates" :key="`${template.protocol}-${template.id}`" class="hover:bg-surface-secondary">
                   <!-- Protocol -->
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center gap-2">
@@ -948,17 +1019,6 @@
                     </div>
                     <span v-else class="text-xs text-text-secondary">All traffic (0.0.0.0/0)</span>
                   </td>
-                  <!-- Origin -->
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <span :class="[
-                      template.created_by === 'system'
-                        ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
-                        : 'bg-surface-tertiary text-text-secondary',
-                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-                    ]">
-                      {{ template.created_by === 'system' ? 'System' : 'User' }}
-                    </span>
-                  </td>
                   <!-- Actions -->
                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div class="flex items-center justify-end gap-2">
@@ -970,7 +1030,6 @@
                         <PencilIcon class="h-5 w-5" />
                       </button>
                       <button
-                        v-if="template.created_by !== 'system'"
                         @click="confirmDeleteTemplate(template)"
                         class="text-primary-600 dark:text-primary-400 hover:text-error-900 dark:hover:text-error-300"
                         title="Delete template"
@@ -986,102 +1045,101 @@
         </div>
 
         <!-- Card View -->
-        <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <div
-            v-for="template in filteredUnifiedTemplates"
-            :key="`${template.protocol}-${template.id}`"
-            class="card rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow"
-          >
-            <div class="p-6">
-              <div class="flex items-start justify-between">
-                <div class="flex items-center gap-3">
-                  <!-- Protocol Icon -->
+        <div v-else class="pb-12">
+          <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <li
+              v-for="template in filteredUnifiedTemplates"
+              :key="`card-${template.protocol}-${template.id}`"
+              class="col-span-1 flex flex-col divide-y divide-border/20 card text-center hover:shadow-md transition-all"
+            >
+              <div class="flex flex-1 flex-col p-6">
+                <!-- Protocol Icon -->
+                <div class="mx-auto flex-shrink-0">
                   <div :class="[
                     template.protocol === 'wireguard' ? 'bg-[#88171A]/10' : 'bg-[#EA7E20]/10',
-                    'p-2 rounded-lg flex-shrink-0'
+                    'w-16 h-16 rounded-full flex items-center justify-center'
                   ]">
-                    <svg v-if="template.protocol === 'wireguard'" class="h-6 w-6 flex-shrink-0" viewBox="0 0 24 24" fill="#88171A" style="shape-rendering: geometricPrecision;">
+                    <svg v-if="template.protocol === 'wireguard'" class="h-8 w-8" viewBox="0 0 24 24" fill="#88171A" style="shape-rendering: geometricPrecision;">
                       <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
                     </svg>
-                    <svg v-else class="h-6 w-6 flex-shrink-0" viewBox="0 0 24 24" fill="#EA7E20" style="shape-rendering: geometricPrecision;">
+                    <svg v-else class="h-8 w-8" viewBox="0 0 24 24" fill="#EA7E20" style="shape-rendering: geometricPrecision;">
                       <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                     </svg>
                   </div>
-                  <div>
-                    <h3 class="text-sm font-semibold text-text">{{ template.template_name }}</h3>
-                    <p class="text-xs text-text-secondary">{{ template.interface_name || 'No interface' }}</p>
+                </div>
+
+                <!-- Template Name -->
+                <h3 class="mt-4 text-sm font-semibold text-text">{{ template.template_name }}</h3>
+
+                <dl class="mt-1 flex grow flex-col justify-between">
+                  <!-- Protocol -->
+                  <dd class="text-xs text-text-secondary">
+                    {{ template.protocol === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}
+                  </dd>
+
+                  <!-- Interface -->
+                  <dd class="mt-2 text-xs text-text-secondary flex items-center justify-center gap-1">
+                    <GlobeAltIcon class="h-3 w-3" />
+                    <span>{{ template.interface_name || 'No interface' }}</span>
+                  </dd>
+
+                  <!-- Tunnel Type & Client Type Badges -->
+                  <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+                    <span :class="[
+                      template.tunnel_type === 'full'
+                        ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
+                        : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400',
+                      'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium'
+                    ]">
+                      {{ template.tunnel_type === 'full' ? 'Full' : 'Split' }}
+                    </span>
+                    <span :class="[getTemplateTypeBadgeClass(template), 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset']">
+                      {{ formatTemplateType(template) }}
+                    </span>
+                  </dd>
+
+                  <!-- Networks Count (for Split Tunnel) -->
+                  <dd v-if="template.tunnel_type === 'split'" class="mt-3 text-xs text-text-tertiary">
+                    <template v-if="template.protocol === 'wireguard'">
+                      {{ (template.server_networks?.length || 0) + (template.peer_networks?.length || 0) }} networks
+                    </template>
+                    <template v-else>
+                      {{ (template.push_routes?.length || 0) + (template.iroute?.length || 0) }} routes
+                    </template>
+                  </dd>
+                </dl>
+              </div>
+
+              <!-- Card Actions -->
+              <div>
+                <div class="-mt-px flex divide-x divide-border/20">
+                  <!-- Edit -->
+                  <div class="flex w-0 flex-1">
+                    <button
+                      type="button"
+                      @click="openEditTemplateModal(template)"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                      title="Edit Template"
+                    >
+                      <PencilIcon class="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  <!-- Delete -->
+                  <div class="-ml-px flex w-0 flex-1">
+                    <button
+                      type="button"
+                      @click="confirmDeleteTemplate(template)"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
+                      title="Delete Template"
+                    >
+                      <TrashIcon class="h-5 w-5" />
+                    </button>
                   </div>
                 </div>
-                <!-- Origin Badge -->
-                <span :class="[
-                  template.created_by === 'system'
-                    ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
-                    : 'bg-surface-tertiary text-text-secondary',
-                  'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium'
-                ]">
-                  {{ template.created_by === 'system' ? 'System' : 'User' }}
-                </span>
               </div>
-
-              <p v-if="template.description" class="mt-3 text-sm text-text-secondary line-clamp-2">{{ template.description }}</p>
-
-              <div class="mt-4 flex flex-wrap gap-2">
-                <span :class="[
-                  template.tunnel_type === 'full'
-                    ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400'
-                    : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900/30 dark:text-secondary-400',
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-                ]">
-                  {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
-                </span>
-                <span :class="[getTemplateTypeBadgeClass(template), 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset']">
-                  {{ formatTemplateType(template) }}
-                </span>
-              </div>
-
-              <!-- Networks Info (for Split Tunnel) -->
-              <div v-if="template.tunnel_type === 'split'" class="mt-3 text-xs text-text-secondary space-y-1">
-                <template v-if="template.protocol === 'wireguard'">
-                  <div v-if="template.server_networks?.length" class="flex items-center gap-1">
-                    <span class="font-medium">Networks Behind Server:</span>
-                    <span>{{ template.server_networks.length }}</span>
-                  </div>
-                  <div v-if="template.peer_networks?.length" class="flex items-center gap-1">
-                    <span class="font-medium">Networks Behind Peer:</span>
-                    <span>{{ template.peer_networks.length }}</span>
-                  </div>
-                </template>
-                <template v-else>
-                  <div v-if="template.push_routes?.length" class="flex items-center gap-1">
-                    <span class="font-medium">Push Routes:</span>
-                    <span>{{ template.push_routes.length }}</span>
-                  </div>
-                  <div v-if="template.iroute?.length" class="flex items-center gap-1">
-                    <span class="font-medium">Internal Routes:</span>
-                    <span>{{ template.iroute.length }}</span>
-                  </div>
-                </template>
-              </div>
-
-              <div class="mt-4 pt-4 border-t border-border flex items-center justify-end gap-2">
-                <button
-                  @click="openEditTemplateModal(template)"
-                  class="inline-flex items-center gap-1 text-sm text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300"
-                >
-                  <PencilIcon class="h-4 w-4" />
-                  Edit
-                </button>
-                <button
-                  v-if="template.created_by !== 'system'"
-                  @click="confirmDeleteTemplate(template)"
-                  class="inline-flex items-center gap-1 text-sm text-error-600 dark:text-error-400 hover:text-error-800 dark:hover:text-error-300"
-                >
-                  <TrashIcon class="h-4 w-4" />
-                  Delete
-                </button>
-              </div>
-            </div>
-          </div>
+            </li>
+          </ul>
         </div>
       </div>
       <!-- End Templates Tab Content -->
@@ -1144,7 +1202,56 @@
       @close="showSimpleOpenvpnTemplateModal = false"
       @created="handleSimpleTemplateSaved"
     />
-  </div>
+
+    <!-- Protocol Selector Modal -->
+    <ProtocolSelectorModal
+      :open="showProtocolSelector"
+      :title="protocolSelectorTitle"
+      :subtitle="protocolSelectorSubtitle"
+      @close="showProtocolSelector = false"
+      @select="handleProtocolSelected"
+    />
+
+    <!-- Add Simple WireGuard Peer Modal -->
+    <AddSimplePeerModal
+      v-if="showAddSimplePeerModal"
+      :open="showAddSimplePeerModal"
+      :interfaces="wireguardInterfaces"
+      :users="[]"
+      @close="showAddSimplePeerModal = false"
+      @created="handleConnectionCreated"
+    />
+
+    <!-- Add Simple OpenVPN Client Modal -->
+    <AddSimpleClientModal
+      v-if="showAddSimpleClientModal"
+      :open="showAddSimpleClientModal"
+      @close="showAddSimpleClientModal = false"
+      @created="handleConnectionCreated"
+    />
+
+    <!-- Add Extended WireGuard Peer Modal (Manual or Template-First) -->
+    <AddExtendedPeerModal
+      v-if="showAddExtendedPeerModal"
+      :open="showAddExtendedPeerModal"
+      :interfaces="wireguardInterfaces"
+      :users="users"
+      :template-first-mode="templateFirstMode"
+      @close="showAddExtendedPeerModal = false; templateFirstMode = false"
+      @created="handleConnectionCreated"
+    />
+
+    <!-- Add Extended OpenVPN Client Modal (Manual or Template-First) -->
+    <AddExtendedClientModal
+      v-if="showAddExtendedClientModal"
+      :open="showAddExtendedClientModal"
+      :users="users"
+      :template-first-mode="templateFirstMode"
+      @close="showAddExtendedClientModal = false; templateFirstMode = false"
+      @created="handleConnectionCreated"
+    />
+
+      </div>
 </template>
 
 <script setup>
@@ -1163,7 +1270,14 @@ import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import TemplateCreationModal from '@/components/templates/TemplateCreationModal.vue'
 import AddSimpleTemplateModal from '@/components/peers/AddSimpleTemplateModal.vue'
 import AddSimpleClientTemplateModal from '@/components/openvpn/AddSimpleClientTemplateModal.vue'
+import ProtocolSelectorModal from '@/components/unified/ProtocolSelectorModal.vue'
+import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
+import AddSimpleClientModal from '@/components/openvpn/AddSimpleClientModal.vue'
+import AddExtendedPeerModal from '@/components/peers/AddExtendedPeerModal.vue'
+import AddExtendedClientModal from '@/components/openvpn/AddExtendedClientModal.vue'
 import { useDialog } from '@/composables/useDialog'
+import { getInterfaces } from '@/services/interfacesApi'
+import { apiRequest } from '@/config/api'
 import {
   UsersIcon,
   ArrowPathIcon,
@@ -1185,7 +1299,9 @@ import {
   CheckCircleIcon,
   XCircleIcon,
   DocumentDuplicateIcon,
-  PlusIcon
+  PlusIcon,
+  BoltIcon,
+  Cog6ToothIcon
 } from '@heroicons/vue/24/outline'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { listPeerTemplates, deletePeerTemplate } from '@/services/peerTemplatesApi'
@@ -1287,6 +1403,19 @@ const templateViewMode = ref('table')
 const templateSearch = ref('')
 const templateProtocolFilter = ref(null)
 
+// Add Connection state
+const showProtocolSelector = ref(false)
+const protocolSelectorTitle = ref('Select Protocol')
+const protocolSelectorSubtitle = ref('Choose the VPN protocol for the new connection')
+const pendingAddMode = ref(null) // 'simple', 'manual', 'template'
+const showAddSimplePeerModal = ref(false)
+const showAddSimpleClientModal = ref(false)
+const showAddExtendedPeerModal = ref(false)
+const showAddExtendedClientModal = ref(false)
+const templateFirstMode = ref(false) // For "Add from Template" mode
+const wireguardInterfaces = ref([])
+const users = ref([])
+
 const totalTemplates = computed(() => wireguardTemplates.value.length + openvpnTemplates.value.length)
 
 // Unified templates - merge both protocols with protocol indicator
@@ -1334,14 +1463,51 @@ const filteredUnifiedTemplates = computed(() => {
 const templateStats = computed(() => ({
   total: unifiedTemplates.value.length,
   wireguard: wireguardTemplates.value.length,
-  openvpn: openvpnTemplates.value.length,
-  system: unifiedTemplates.value.filter(t => t.created_by === 'system').length,
-  user: unifiedTemplates.value.filter(t => t.created_by !== 'system').length
+  openvpn: openvpnTemplates.value.length
 }))
 
 const templateProtocolLabel = computed(() => {
   if (!templateProtocolFilter.value) return 'All Protocols'
   return templateProtocolFilter.value === 'wireguard' ? 'WireGuard' : 'OpenVPN'
+})
+
+// Template sorting
+const templateSortColumn = ref('template_name')
+const templateSortOrder = ref('asc')
+
+const sortTemplatesBy = (column) => {
+  if (templateSortColumn.value === column) {
+    templateSortOrder.value = templateSortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    templateSortColumn.value = column
+    templateSortOrder.value = 'asc'
+  }
+}
+
+// Sorted templates
+const sortedTemplates = computed(() => {
+  if (!templateSortColumn.value || !templateSortOrder.value) {
+    return filteredUnifiedTemplates.value
+  }
+
+  return [...filteredUnifiedTemplates.value].sort((a, b) => {
+    let aVal = a[templateSortColumn.value]
+    let bVal = b[templateSortColumn.value]
+
+    // Handle null/undefined
+    if (aVal === null || aVal === undefined) aVal = ''
+    if (bVal === null || bVal === undefined) bVal = ''
+
+    // String comparison
+    if (typeof aVal === 'string') {
+      aVal = aVal.toLowerCase()
+      bVal = bVal.toLowerCase()
+    }
+
+    if (aVal < bVal) return templateSortOrder.value === 'asc' ? -1 : 1
+    if (aVal > bVal) return templateSortOrder.value === 'asc' ? 1 : -1
+    return 0
+  })
 })
 
 // Template modal state
@@ -1743,6 +1909,89 @@ const closeRoutingConfig = () => {
 const handleRoutingSaved = () => {
   showToast('Routing configuration saved', 'success')
   closeRoutingConfig()
+}
+
+// Add Connection methods
+const fetchWireguardInterfaces = async () => {
+  try {
+    const response = await getInterfaces()
+    wireguardInterfaces.value = response || []
+  } catch (err) {
+    console.error('Failed to fetch WireGuard interfaces:', err)
+    wireguardInterfaces.value = []
+  }
+}
+
+const startAddConnection = (mode) => {
+  pendingAddMode.value = mode
+  if (mode === 'simple') {
+    protocolSelectorTitle.value = 'Add Connection'
+    protocolSelectorSubtitle.value = 'Choose the VPN protocol for the new connection'
+  } else if (mode === 'manual') {
+    protocolSelectorTitle.value = 'Add Connection Manually'
+    protocolSelectorSubtitle.value = 'Select protocol for manual configuration'
+  } else if (mode === 'template') {
+    protocolSelectorTitle.value = 'Add from Template'
+    protocolSelectorSubtitle.value = 'Select protocol to choose a template'
+  }
+  showProtocolSelector.value = true
+}
+
+const handleProtocolSelected = async (protocol) => {
+  showProtocolSelector.value = false
+
+  if (pendingAddMode.value === 'manual') {
+    // Add Manually - show extended modals with all fields (no template-first mode)
+    templateFirstMode.value = false
+    await fetchWireguardInterfaces()
+    await loadUsers()
+    if (protocol === 'wireguard') {
+      showAddExtendedPeerModal.value = true
+    } else {
+      showAddExtendedClientModal.value = true
+    }
+  } else if (pendingAddMode.value === 'template') {
+    // Add from Template - show extended modals with template-first mode
+    templateFirstMode.value = true
+    await fetchWireguardInterfaces()
+    await loadUsers()
+    if (protocol === 'wireguard') {
+      showAddExtendedPeerModal.value = true
+    } else {
+      showAddExtendedClientModal.value = true
+    }
+  } else {
+    // Add Simple - use the simple modals
+    templateFirstMode.value = false
+    if (protocol === 'wireguard') {
+      await fetchWireguardInterfaces()
+      showAddSimplePeerModal.value = true
+    } else {
+      showAddSimpleClientModal.value = true
+    }
+  }
+
+  pendingAddMode.value = null
+}
+
+const handleConnectionCreated = () => {
+  showAddSimplePeerModal.value = false
+  showAddSimpleClientModal.value = false
+  showAddExtendedPeerModal.value = false
+  showAddExtendedClientModal.value = false
+  templateFirstMode.value = false
+  fetchConnections()
+  showToast('Connection created successfully', 'success')
+}
+
+// Load users for peer/client assignment
+const loadUsers = async () => {
+  try {
+    const data = await apiRequest('/api/v1/users')
+    users.value = data.users || []
+  } catch (error) {
+    console.error('Failed to load users:', error)
+  }
 }
 
 // Handle click on connection in geo map

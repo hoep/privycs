@@ -54,6 +54,8 @@ type UnifiedVPNConnection struct {
 	Endpoint              *string    `json:"endpoint,omitempty"`
 	AssignedNetworks      *string    `json:"assigned_networks,omitempty"`
 	PersistentKeepalive   *int       `json:"persistent_keepalive,omitempty"`
+	PeerType              string     `json:"peer_type"`                 // WireGuard: device type (client, router, server, mobile, etc.)
+	ClientType            string     `json:"client_type"`               // OpenVPN: client type (standard, mobile, site-to-site, etc.)
 	IsConnected           bool       `json:"is_connected"`
 	LastHandshake         *time.Time `json:"last_handshake,omitempty"`
 	TransferRX            int64      `json:"transfer_rx"`
