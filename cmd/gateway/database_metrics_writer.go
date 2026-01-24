@@ -1088,21 +1088,19 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 
 	// Update the overlay peer in wireguard_peers table by peer_name
 	// peer_name matches the namespace suffix (ns-{peer_name})
-	// If peer is connected, set is_active = true (namespace is running)
-	// NOTE: health_status is NOT updated here - DirectHealthChecker is the sole source of truth
-	// for overlay peer health (performs REAL namespace ping tests)
+	// NOTE: is_connected and health_status are NOT updated here - DirectHealthChecker is the
+	// sole source of truth for overlay peer connection/health status (performs REAL namespace
+	// handshake checks and ping tests). We only update traffic data and latency here.
 	query := `
 		UPDATE wireguard_peers
-		SET is_connected = $1,
-		    is_active = $1,
-		    last_handshake = COALESCE($2, last_handshake),
-		    last_health_check = $3,
-		    latency_ms = COALESCE($4, latency_ms)
-		WHERE peer_name = $5
+		SET last_handshake = COALESCE($1, last_handshake),
+		    last_health_check = $2,
+		    latency_ms = COALESCE($3, latency_ms)
+		WHERE peer_name = $4
 		  AND network_namespace IS NOT NULL
 	`
 
-	result, err := dmw.connectionPool.GetDB().Exec(query, isConnected, lastHandshake, timestamp, latencyMs, peerName)
+	result, err := dmw.connectionPool.GetDB().Exec(query, lastHandshake, timestamp, latencyMs, peerName)
 	if err != nil {
 		log.Printf("WARN: Failed to update overlay peer status for %s: %v", peerName, err)
 		return
@@ -1110,9 +1108,9 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected > 0 {
-		// NOTE: health_status is managed by DirectHealthChecker, not here
-		// We only update connection state and traffic data
-		log.Printf("[OVERLAY] Updated peer %s: connected=%v (health managed by DirectHealthChecker)", peerName, isConnected)
+		// NOTE: is_connected and health_status are managed by DirectHealthChecker, not here
+		// We only update traffic data and latency metrics
+		log.Printf("[OVERLAY] Updated peer %s traffic metrics (connection status managed by DirectHealthChecker)", peerName)
 	}
 
 	// Write to peer_traffic_metrics for historical analytics (Peer Comparison Statistics)

@@ -446,6 +446,10 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 		_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", hostIPNoMask).Run()
 	}
 
+	// Step 3.5: Clean up stale tun interfaces in namespace
+	// This prevents accumulation of dead tun devices after failed restarts
+	cleanupStaleTunInterfaces(exitName, namespace)
+
 	// Step 4: Start OpenVPN in namespace
 	var openvpnArgs []string
 	openvpnArgs = append(openvpnArgs, "ip", "netns", "exec", namespace, "openvpn")
@@ -505,4 +509,50 @@ func (r *OvpnOverlayHealthRecovery) stopOpenVPN(exitName, pidPath string) {
 	// #nosec G204
 	_ = execCommand("kill", "-9", pid).Run()
 	_ = os.Remove(pidPath)
+}
+
+// cleanupStaleTunInterfaces removes all tun interfaces from a namespace
+// This prevents accumulation of dead tun devices after failed OpenVPN restarts
+func cleanupStaleTunInterfaces(exitName, namespace string) {
+	// List all interfaces in the namespace and find tun devices
+	// #nosec G204 -- namespace is validated internal identifier
+	cmd := exec.Command("ip", "netns", "exec", namespace, "ip", "-o", "link", "show")
+	output, err := cmd.Output()
+	if err != nil {
+		logger.Warning("Failed to list interfaces in namespace %s: %v", namespace, err)
+		return
+	}
+
+	// Parse output to find tun interfaces
+	// Format: "75: tun0: <NO-CARRIER,POINTOPOINT,NOARP,UP> mtu 1500 ..."
+	lines := strings.Split(string(output), "\n")
+	tunCount := 0
+	for _, line := range lines {
+		if !strings.Contains(line, "tun") {
+			continue
+		}
+		// Extract interface name (second field after colon)
+		parts := strings.Fields(line)
+		if len(parts) < 2 {
+			continue
+		}
+		// Remove trailing colon from interface name
+		ifName := strings.TrimSuffix(parts[1], ":")
+		if !strings.HasPrefix(ifName, "tun") {
+			continue
+		}
+
+		// Delete this tun interface
+		// #nosec G204 -- namespace and ifName are validated
+		delCmd := exec.Command("ip", "netns", "exec", namespace, "ip", "link", "delete", ifName)
+		if err := delCmd.Run(); err != nil {
+			logger.Debug("Failed to delete %s in %s: %v", ifName, namespace, err)
+		} else {
+			tunCount++
+		}
+	}
+
+	if tunCount > 0 {
+		logger.Info("Cleaned up %d stale tun interfaces in namespace %s before OpenVPN restart", tunCount, exitName)
+	}
 }

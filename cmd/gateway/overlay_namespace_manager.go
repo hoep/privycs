@@ -600,20 +600,19 @@ func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, age
 			continue
 		}
 
-		// Determine connection status based on interface status
-		// NOTE: health_status is managed by DirectHealthChecker (REAL namespace ping tests)
-		// We only update is_connected based on interface status here
-		isConnected := status.InterfaceUp
+		// NOTE: is_connected AND health_status are managed by DirectHealthChecker (REAL namespace ping tests)
+		// DirectHealthChecker is the SOLE source of truth for overlay peer connection status
+		// We only update last_handshake here for tracking purposes (not is_connected)
+		if status.InterfaceUp {
+			_, _ = db.ExecContext(ctx, `
+				UPDATE wireguard_peers
+				SET last_handshake = NOW()
+				WHERE id = $1
+			`, peer.ID)
+		}
+		// For down interfaces, don't update anything - let DirectHealthChecker handle it
 
-		// Update peer connection status only
-		_, _ = db.ExecContext(ctx, `
-			UPDATE wireguard_peers
-			SET is_connected = $1,
-			    last_handshake = CASE WHEN $1 = true THEN NOW() ELSE last_handshake END
-			WHERE id = $2
-		`, isConnected, peer.ID)
-
-		logger.Debug("Updated overlay peer %s (ID: %d): connected=%v (health managed by DirectHealthChecker)", peer.PeerName, peer.ID, isConnected)
+		logger.Debug("Synced overlay peer %s (ID: %d): interface_up=%v (connection status managed by DirectHealthChecker)", peer.PeerName, peer.ID, status.InterfaceUp)
 	}
 
 	return nil

@@ -241,14 +241,19 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 			}
 		}
 
-		// NOTE: health_status is managed by DirectHealthChecker (REAL namespace ping tests)
-		// We only update is_connected and last_handshake here
-		_, err = tx.ExecContext(ctx, `
-			UPDATE wireguard_peers
-			SET is_connected = $1,
-			    last_handshake = CASE WHEN $1 = true THEN NOW() ELSE last_handshake END
-			WHERE id = $2
-		`, isConnected, dbPeerID)
+		// NOTE: is_connected AND health_status are managed by DirectHealthChecker (REAL namespace ping tests)
+		// DirectHealthChecker is the SOLE source of truth for overlay peer connection status
+		// We only update last_handshake here for tracking purposes (not is_connected)
+		if isConnected {
+			_, err = tx.ExecContext(ctx, `
+				UPDATE wireguard_peers
+				SET last_handshake = NOW()
+				WHERE id = $1
+			`, dbPeerID)
+		} else {
+			// For inactive namespaces, don't update anything - let DirectHealthChecker handle it
+			continue
+		}
 
 		if err != nil {
 			logger.Error("Failed to update connection status for peer %s (ID: %d): %v", peerName, dbPeerID, err)

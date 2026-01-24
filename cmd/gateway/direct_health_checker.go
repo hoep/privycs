@@ -375,7 +375,7 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 			SET health_status = $1,
 			    last_health_check = NOW(),
 			    updated_at = NOW()
-			WHERE id = $3
+			WHERE id = $2
 		`
 		_, err = dhc.db.Exec(query, newStatus, exit.ID)
 	}

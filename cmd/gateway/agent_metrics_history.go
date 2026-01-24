@@ -511,77 +511,25 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 
 	case "1w":
 		// Use pre-aggregated 12-hourly table for 1 week
-		// CONSOLIDATED: Add current exit/OpenVPN counts to historical WireGuard data
+		// Only use historical data - do NOT mix with current counts
 		limit = 14
 		query = `
-			WITH pre_agg AS (
-				SELECT bucket, connected_clients as wg_clients
-				FROM connected_clients_12hourly
-				WHERE bucket >= NOW() - INTERVAL '7 days'
-			),
-			wg_exit_count AS (
-				SELECT COUNT(*) as count FROM wireguard_peers wp
-				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-				WHERE wi.interface_role = 'overlay_providers'
-				  AND wp.network_namespace IS NOT NULL
-				  AND wp.is_connected = true
-			),
-			ovpn_client_count AS (
-				SELECT COUNT(*) as count FROM openvpn_clients c
-				JOIN openvpn_interfaces i ON c.interface_id = i.id
-				WHERE c.is_connected = true
-				  AND i.interface_role NOT IN ('overlay_providers', 'overlay')
-			),
-			ovpn_exit_count AS (
-				SELECT COUNT(*) as count FROM openvpn_overlay_exits
-				WHERE network_namespace IS NOT NULL AND network_namespace != ''
-			)
-			SELECT
-				pa.bucket as time,
-				(pa.wg_clients +
-				 COALESCE((SELECT count FROM wg_exit_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_exit_count), 0))::int as total_connected_clients
-			FROM pre_agg pa
-			ORDER BY pa.bucket DESC
+			SELECT bucket as time, connected_clients as total_connected_clients
+			FROM connected_clients_12hourly
+			WHERE bucket >= NOW() - INTERVAL '7 days'
+			ORDER BY bucket DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 
 	case "1mo":
 		// Use pre-aggregated daily table for 1 month
-		// CONSOLIDATED: Add current exit/OpenVPN counts to historical WireGuard data
+		// Only use historical data - do NOT mix with current counts
 		limit = 30
 		query = `
-			WITH pre_agg AS (
-				SELECT day, connected_clients as wg_clients
-				FROM connected_clients_daily
-				WHERE day >= NOW() - INTERVAL '30 days'
-			),
-			wg_exit_count AS (
-				SELECT COUNT(*) as count FROM wireguard_peers wp
-				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-				WHERE wi.interface_role = 'overlay_providers'
-				  AND wp.network_namespace IS NOT NULL
-				  AND wp.is_connected = true
-			),
-			ovpn_client_count AS (
-				SELECT COUNT(*) as count FROM openvpn_clients c
-				JOIN openvpn_interfaces i ON c.interface_id = i.id
-				WHERE c.is_connected = true
-				  AND i.interface_role NOT IN ('overlay_providers', 'overlay')
-			),
-			ovpn_exit_count AS (
-				SELECT COUNT(*) as count FROM openvpn_overlay_exits
-				WHERE network_namespace IS NOT NULL AND network_namespace != ''
-			)
-			SELECT
-				pa.day as time,
-				(pa.wg_clients +
-				 COALESCE((SELECT count FROM wg_exit_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_exit_count), 0))::int as total_connected_clients
-			FROM pre_agg pa
-			ORDER BY pa.day DESC
+			SELECT day as time, connected_clients as total_connected_clients
+			FROM connected_clients_daily
+			WHERE day >= NOW() - INTERVAL '30 days'
+			ORDER BY day DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 

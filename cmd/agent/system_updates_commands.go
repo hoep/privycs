@@ -290,28 +290,36 @@ func getAgentOSInfo() string {
 // ============================================================================
 
 // updatePackageDatabase updates the package database for the detected package manager
+// NOTE: Package database updates require root privileges (sudo)
 func updatePackageDatabase(pm PackageManager) error {
 	var cmd *exec.Cmd
 
 	switch pm {
 	case PackageManagerAPT:
-		cmd = exec.Command("apt-get", "update")
+		cmd = exec.Command("sudo", "apt-get", "update", "-qq")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case PackageManagerPacman:
-		cmd = exec.Command("pacman", "-Sy", "--noconfirm")
+		cmd = exec.Command("sudo", "pacman", "-Sy", "--noconfirm")
 	case PackageManagerDNF:
-		cmd = exec.Command("dnf", "makecache", "-y")
+		cmd = exec.Command("sudo", "dnf", "makecache", "-y", "-q")
 	case PackageManagerYUM:
-		cmd = exec.Command("yum", "makecache", "-y")
+		cmd = exec.Command("sudo", "yum", "makecache", "-y", "-q")
 	case PackageManagerZypper:
-		cmd = exec.Command("zypper", "--non-interactive", "refresh")
+		cmd = exec.Command("sudo", "zypper", "--non-interactive", "--quiet", "refresh")
 	case PackageManagerAPK:
-		cmd = exec.Command("apk", "update")
+		cmd = exec.Command("sudo", "apk", "update", "-q")
 	default:
 		return fmt.Errorf("unsupported package manager: %s", pm)
 	}
 
-	return cmd.Run()
+	logger.Debug("Running package database update: %v", cmd.Args)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		logger.Warning("Package database update failed: %v, output: %s", err, string(output))
+		return err
+	}
+	logger.Info("Package database updated successfully")
+	return nil
 }
 
 // getUpgradablePackages returns a list of packages that can be upgraded
@@ -335,23 +343,25 @@ func getUpgradablePackages(pm PackageManager) ([]PackageInfo, error) {
 }
 
 // getUpgradeCommand returns the command to perform a system upgrade
+// NOTE: System upgrades require root privileges (sudo)
 func getUpgradeCommand(pm PackageManager) (*exec.Cmd, error) {
 	var cmd *exec.Cmd
 
 	switch pm {
 	case PackageManagerAPT:
-		cmd = exec.Command("apt-get", "upgrade", "-y")
+		// Use dist-upgrade to handle packages that require new dependencies (like kernel packages)
+		cmd = exec.Command("sudo", "apt-get", "dist-upgrade", "-y")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case PackageManagerPacman:
-		cmd = exec.Command("pacman", "-Syu", "--noconfirm")
+		cmd = exec.Command("sudo", "pacman", "-Syu", "--noconfirm")
 	case PackageManagerDNF:
-		cmd = exec.Command("dnf", "upgrade", "-y")
+		cmd = exec.Command("sudo", "dnf", "upgrade", "-y")
 	case PackageManagerYUM:
-		cmd = exec.Command("yum", "update", "-y")
+		cmd = exec.Command("sudo", "yum", "update", "-y")
 	case PackageManagerZypper:
-		cmd = exec.Command("zypper", "--non-interactive", "update")
+		cmd = exec.Command("sudo", "zypper", "--non-interactive", "update")
 	case PackageManagerAPK:
-		cmd = exec.Command("apk", "upgrade")
+		cmd = exec.Command("sudo", "apk", "upgrade")
 	default:
 		return nil, fmt.Errorf("unsupported package manager: %s", pm)
 	}
