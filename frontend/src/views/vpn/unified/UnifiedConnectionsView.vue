@@ -1592,14 +1592,16 @@ const extractFullIP = (endpoint) => {
     return ipv6Match[1].split('/')[0]
   }
 
-  // Check if this is IPv6 (contains ::)
-  if (cleaned.includes('::')) {
-    cleaned = cleaned.split('/')[0]
-    return cleaned
+  // Check if this is IPv6 (multiple colons = IPv6, single colon = IPv4:port)
+  // IPv6 addresses have at least 2 colons, IPv4:port has exactly 1
+  const colonCount = (cleaned.match(/:/g) || []).length
+  if (colonCount >= 2) {
+    // This is IPv6 - remove CIDR suffix if present
+    return cleaned.split('/')[0]
   }
 
-  // IPv4:port format - extract just the IP
-  if (cleaned.includes(':')) {
+  // IPv4:port format - extract just the IP (single colon)
+  if (colonCount === 1) {
     return cleaned.split(':')[0]
   }
 
