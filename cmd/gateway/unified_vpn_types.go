@@ -53,6 +53,8 @@ type UnifiedVPNConnection struct {
 	CertificateCN         *string    `json:"certificate_cn,omitempty"`  // OpenVPN: cert CN
 	Endpoint              *string    `json:"endpoint,omitempty"`
 	AssignedNetworks      *string    `json:"assigned_networks,omitempty"`
+	PeerNetworks          *string    `json:"peer_networks,omitempty"`       // Networks behind the peer (for routing)
+	ServerNetworks        *string    `json:"server_networks,omitempty"`     // Networks the server routes to peer (split tunnel)
 	PersistentKeepalive   *int       `json:"persistent_keepalive,omitempty"`
 	PeerType              string     `json:"peer_type"`                 // WireGuard: device type (client, router, server, mobile, etc.)
 	ClientType            string     `json:"client_type"`               // OpenVPN: client type (standard, mobile, site-to-site, etc.)
@@ -64,6 +66,8 @@ type UnifiedVPNConnection struct {
 	RoutingPolicy         *string    `json:"routing_policy,omitempty"`
 	CreatedAt             time.Time  `json:"created_at"`
 	UpdatedAt             time.Time  `json:"updated_at"`
+	InterfaceRole         string     `json:"interface_role"`            // Interface role (overlay_clients, overlay_providers, server, etc.)
+	UserID                *string    `json:"user_id,omitempty"`         // Assigned user ID
 }
 
 // ============================================================================

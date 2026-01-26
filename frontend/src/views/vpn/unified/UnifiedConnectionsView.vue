@@ -367,21 +367,21 @@
                   <p class="mt-1 text-sm text-text-secondary">{{ sortedConnections.length }} connection(s) total</p>
                 </div>
                 <!-- Pagination Controls -->
-                <div v-if="totalPages > 1" class="flex items-center space-x-2">
+                <div class="flex items-center space-x-1">
                   <button
                     @click="currentPage = Math.max(1, currentPage - 1)"
                     :disabled="currentPage === 1"
-                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
                     <ChevronLeftIcon class="h-5 w-5" />
                   </button>
-                  <span class="text-sm text-text-secondary">
-                    Page {{ currentPage }} of {{ totalPages }}
+                  <span class="text-sm text-text-secondary px-2">
+                    {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, sortedConnections.length) }} of {{ sortedConnections.length }}
                   </span>
                   <button
                     @click="currentPage = Math.min(totalPages, currentPage + 1)"
                     :disabled="currentPage === totalPages"
-                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
                     <ChevronRightIcon class="h-5 w-5" />
                   </button>
@@ -493,12 +493,12 @@
                         </div>
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                      <!-- Download Config -->
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                      <!-- Download/View Config -->
                       <button
                         @click="downloadConfig(conn)"
                         class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
-                        title="Download Config"
+                        :title="conn.protocol === 'wireguard' ? 'Download Config' : 'View/Download Config'"
                       >
                         <ArrowDownTrayIcon class="h-4 w-4" />
                       </button>
@@ -518,6 +518,16 @@
                         title="Edit"
                       >
                         <PencilIcon class="h-4 w-4" />
+                      </button>
+                      <!-- Regenerate Certificate (OpenVPN only) -->
+                      <button
+                        v-if="conn.protocol === 'openvpn'"
+                        @click="regenerateCertificate(conn)"
+                        :disabled="regeneratingCert"
+                        class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors disabled:opacity-50"
+                        title="Regenerate Certificate"
+                      >
+                        <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': regeneratingCert }" />
                       </button>
                       <!-- Disconnect (OpenVPN only when connected) -->
                       <button
@@ -624,13 +634,13 @@
               <!-- Card Actions -->
               <div>
                 <div class="-mt-px flex divide-x divide-border/20">
-                  <!-- Download Config -->
+                  <!-- Download/View Config -->
                   <div class="flex w-0 flex-1">
                     <button
                       type="button"
                       @click="downloadConfig(conn)"
                       class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-info-50 dark:hover:bg-info-900/20 transition-colors"
-                      title="Download Config"
+                      :title="conn.protocol === 'wireguard' ? 'Download Config' : 'View/Download Config'"
                     >
                       <ArrowDownTrayIcon class="h-5 w-5" aria-hidden="true" />
                     </button>
@@ -645,6 +655,19 @@
                       title="VPN Exit Routing"
                     >
                       <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <!-- Regenerate Certificate (OpenVPN only) -->
+                  <div v-if="conn.protocol === 'openvpn'" class="-ml-px flex w-0 flex-1">
+                    <button
+                      type="button"
+                      @click="regenerateCertificate(conn)"
+                      :disabled="regeneratingCert"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors disabled:opacity-50"
+                      title="Regenerate Certificate"
+                    >
+                      <ArrowPathIcon class="h-5 w-5" :class="{ 'animate-spin': regeneratingCert }" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -665,10 +688,7 @@
                     <button
                       type="button"
                       @click="confirmDelete(conn)"
-                      :class="[
-                        'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors',
-                        !isOverlayConnection(conn) ? 'rounded-br-lg' : ''
-                      ]"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors"
                       title="Delete"
                     >
                       <TrashIcon class="h-5 w-5" aria-hidden="true" />
@@ -680,21 +700,23 @@
           </ul>
 
           <!-- Pagination for Cards -->
-          <div v-if="totalPages > 1" class="mt-6 flex items-center justify-center space-x-2">
+          <div class="mt-6 flex items-center justify-center space-x-1">
             <button
               @click="currentPage = Math.max(1, currentPage - 1)"
               :disabled="currentPage <= 1"
-              class="px-4 py-2 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
-              Previous
+              <ChevronLeftIcon class="h-5 w-5" />
             </button>
-            <span class="text-sm text-text-secondary">Page {{ currentPage }} of {{ totalPages }}</span>
+            <span class="text-sm text-text-secondary px-2">
+              {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, sortedConnections.length) }} of {{ sortedConnections.length }}
+            </span>
             <button
               @click="currentPage = Math.min(totalPages, currentPage + 1)"
               :disabled="currentPage >= totalPages"
-              class="px-4 py-2 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
-              Next
+              <ChevronRightIcon class="h-5 w-5" />
             </button>
           </div>
         </div>
@@ -1251,6 +1273,201 @@
       @created="handleConnectionCreated"
     />
 
+    <!-- WireGuard Client Config Download Modal -->
+    <ClientConfigDownloadModal
+      v-if="showConfigDownloadModal && selectedPeerForConfig"
+      :is-open="showConfigDownloadModal"
+      :peer="selectedPeerForConfig"
+      @close="closeConfigDownloadModal"
+    />
+
+    <!-- OpenVPN Config View Modal -->
+    <TransitionRoot as="template" :show="showOpenVPNConfigModal">
+      <Dialog class="relative z-50" @close="closeOpenVPNConfigModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-50 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+                <!-- Header -->
+                <div class="flex items-start justify-between mb-4">
+                  <div class="flex items-center space-x-3">
+                    <div class="flex-shrink-0">
+                      <div class="w-10 h-10 rounded-lg bg-[#EA7E20] flex items-center justify-center">
+                        <svg class="h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div>
+                      <DialogTitle class="text-lg font-semibold text-text">
+                        OpenVPN Configuration
+                      </DialogTitle>
+                      <p class="text-sm text-text-secondary mt-0.5">
+                        {{ openVPNConfigClientName }} - {{ openVPNConfigFilename }}
+                      </p>
+                    </div>
+                  </div>
+                  <div class="flex items-center space-x-2">
+                    <!-- Copy Button -->
+                    <button
+                      @click="copyOpenVPNConfig"
+                      :disabled="openVPNConfigLoading"
+                      class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md border border-border text-text-secondary hover:text-text hover:bg-surface-secondary transition-colors disabled:opacity-50"
+                    >
+                      <ClipboardDocumentCheckIcon v-if="openVPNConfigCopied" class="h-4 w-4 mr-1.5 text-success-500" />
+                      <ClipboardIcon v-else class="h-4 w-4 mr-1.5" />
+                      {{ openVPNConfigCopied ? 'Copied!' : 'Copy' }}
+                    </button>
+                    <!-- Download Button -->
+                    <button
+                      @click="downloadOpenVPNConfigFromModal"
+                      :disabled="openVPNConfigLoading"
+                      class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md bg-primary-600 text-white hover:bg-primary-700 transition-colors disabled:opacity-50"
+                    >
+                      <ArrowDownTrayIcon class="h-4 w-4 mr-1.5" />
+                      Download
+                    </button>
+                    <!-- Close Button -->
+                    <button
+                      @click="closeOpenVPNConfigModal"
+                      class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
+                    >
+                      <XMarkIcon class="h-6 w-6" />
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Config Content -->
+                <div class="bg-surface-secondary border border-border rounded-lg overflow-hidden">
+                  <div v-if="openVPNConfigLoading" class="flex items-center justify-center py-12">
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+                    <span class="ml-3 text-text-secondary">Loading configuration...</span>
+                  </div>
+                  <pre v-else class="p-4 text-xs font-mono text-text overflow-x-auto max-h-96 whitespace-pre-wrap">{{ openVPNConfigContent }}</pre>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- Delete Confirmation Modal -->
+    <TransitionRoot as="template" :show="showDeleteModal">
+      <Dialog class="relative z-50" @close="closeDeleteModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-50 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6">
+                <div class="sm:flex sm:items-start">
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <TrashIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
+                  </div>
+                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                    <DialogTitle class="text-base font-semibold leading-6 text-text">
+                      Delete {{ connectionToDelete?.protocol === 'wireguard' ? 'Peer' : 'Client' }}
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-text-secondary">
+                        Are you sure you want to delete <span class="font-medium text-text">{{ connectionToDelete?.connection_name }}</span>?
+                        This action cannot be undone.
+                      </p>
+                      <p v-if="connectionToDelete?.protocol === 'wireguard'" class="mt-2 text-xs text-text-tertiary">
+                        The WireGuard interface will be restarted to apply changes.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
+                  <button
+                    type="button"
+                    :disabled="deleteLoading"
+                    @click="executeDelete"
+                    class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 disabled:opacity-50 sm:w-auto"
+                  >
+                    <span v-if="deleteLoading" class="flex items-center">
+                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Deleting...
+                    </span>
+                    <span v-else>Delete</span>
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="deleteLoading"
+                    @click="closeDeleteModal"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 sm:mt-0 sm:w-auto"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- WireGuard Peer Edit Modal -->
+    <WireGuardPeerEditModal
+      :open="showWireGuardEditModal"
+      :peer="editingConnection"
+      :interface-role="editingInterfaceRole"
+      @close="closeEditModal"
+      @updated="handleEditSuccess"
+    />
+
+    <!-- OpenVPN Client Edit Modal -->
+    <OpenVPNClientEditModal
+      :open="showOpenVPNEditModal"
+      :client="editingConnection"
+      :interface-role="editingInterfaceRole"
+      @close="closeEditModal"
+      @updated="handleEditSuccess"
+    />
+
       </div>
 </template>
 
@@ -1275,6 +1492,13 @@ import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
 import AddSimpleClientModal from '@/components/openvpn/AddSimpleClientModal.vue'
 import AddExtendedPeerModal from '@/components/peers/AddExtendedPeerModal.vue'
 import AddExtendedClientModal from '@/components/openvpn/AddExtendedClientModal.vue'
+import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
+import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
+import OpenVPNClientEditModal from '@/components/vpn/openvpn/OpenVPNClientEditModal.vue'
+import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
+import { ClipboardIcon, ClipboardDocumentCheckIcon, ArrowPathIcon as RefreshIcon } from '@heroicons/vue/24/outline'
+import { deletePeer as deleteWireguardPeer } from '@/services/overlayApi'
+import { deleteOpenVPNClient, downloadOpenVPNClientConfig, regenerateOpenVPNClientCert, getOpenVPNClient } from '@/services/openvpnApi'
 import { useDialog } from '@/composables/useDialog'
 import { getInterfaces } from '@/services/interfacesApi'
 import { apiRequest } from '@/config/api'
@@ -1326,6 +1550,32 @@ const activeTab = ref('connections')
 // Routing config modal
 const showRoutingConfig = ref(false)
 const routingConfigPeer = ref(null)
+
+// WireGuard Config Download Modal
+const showConfigDownloadModal = ref(false)
+const selectedPeerForConfig = ref(null)
+
+// OpenVPN Config View Modal
+const showOpenVPNConfigModal = ref(false)
+const openVPNConfigContent = ref('')
+const openVPNConfigFilename = ref('')
+const openVPNConfigClientName = ref('')
+const openVPNConfigLoading = ref(false)
+const openVPNConfigCopied = ref(false)
+
+// Delete confirmation modal
+const showDeleteModal = ref(false)
+const connectionToDelete = ref(null)
+const deleteLoading = ref(false)
+
+// Certificate regeneration state
+const regeneratingCert = ref(false)
+
+// Edit modal state
+const showWireGuardEditModal = ref(false)
+const showOpenVPNEditModal = ref(false)
+const editingConnection = ref(null)
+const editingInterfaceRole = ref('')
 
 // Extract full IP from endpoint
 const extractFullIP = (endpoint) => {
@@ -1711,6 +1961,27 @@ const truncateKey = (key) => {
   return key.substring(0, 8) + '...' + key.substring(key.length - 8)
 }
 
+// Format networks summary - show first network + count of additional
+const formatNetworksSummary = (networks) => {
+  if (!networks) return '-'
+  const networkList = networks.split(',').map(n => n.trim()).filter(n => n)
+  if (networkList.length === 0) return '-'
+  if (networkList.length === 1) return networkList[0]
+  return `${networkList[0]} +${networkList.length - 1} more`
+}
+
+// Get tooltip text for tunnel networks
+const getTunnelNetworksTooltip = (conn) => {
+  const parts = []
+  if (conn.peer_networks) {
+    parts.push(`Networks behind peer: ${conn.peer_networks}`)
+  }
+  if (conn.server_networks) {
+    parts.push(`Networks behind server: ${conn.server_networks}`)
+  }
+  return parts.join('\n') || 'Split Tunnel'
+}
+
 // Format endpoint - remove protocol prefix, abbreviate IPv6, extract IP:port
 const formatEndpoint = (endpoint) => {
   if (!endpoint) return '-'
@@ -1783,10 +2054,8 @@ const getStatusBadge = (isConnected) => {
 
 // Check if connection is overlay client (for routing config button)
 const isOverlayConnection = (conn) => {
-  // Check interface role or name for overlay clients
-  return conn.interface_role === 'overlay_clients' ||
-    conn.interface_name?.includes('overlay') ||
-    conn.interface_name?.includes('shield')
+  // Check interface_role from API - now properly returned by backend
+  return conn.interface_role === 'overlay_clients'
 }
 
 const fetchConnections = async () => {
@@ -1795,7 +2064,7 @@ const fetchConnections = async () => {
   try {
     const params = {
       page: 1,
-      page_size: 1000 // Fetch all for client-side sorting
+      page_size: 10000 // Fetch all connections for client-side pagination
     }
     if (filters.protocol) params.protocol = filters.protocol
     if (filters.is_connected !== null) params.is_connected = filters.is_connected
@@ -1855,35 +2124,189 @@ const disconnectConnection = async (conn) => {
   }
 }
 
+// Download/View Config - protocol-aware handling
 const downloadConfig = async (conn) => {
-  try {
-    const blob = await unifiedVpnApi.downloadConnectionConfig(conn.protocol, conn.id)
-    const url = window.URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${conn.connection_name}.${conn.protocol === 'wireguard' ? 'conf' : 'ovpn'}`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    window.URL.revokeObjectURL(url)
-    showToast('Config downloaded', 'success')
-  } catch (err) {
-    showToast('Failed to download config', 'error')
+  if (conn.protocol === 'wireguard') {
+    // WireGuard: Open the ClientConfigDownloadModal for QR code and advanced options
+    selectedPeerForConfig.value = {
+      id: conn.id,
+      peer_id: conn.id,
+      peer_name: conn.connection_name,
+      public_key: conn.identifier || conn.public_key,
+      interface_id: conn.interface_id,
+      interface_name: conn.interface_name
+    }
+    showConfigDownloadModal.value = true
+  } else {
+    // OpenVPN: Open config view modal
+    openVPNConfigClientName.value = conn.connection_name
+    openVPNConfigFilename.value = `${conn.connection_name}.ovpn`
+    openVPNConfigLoading.value = true
+    openVPNConfigContent.value = ''
+    showOpenVPNConfigModal.value = true
+
+    try {
+      // downloadOpenVPNClientConfig returns text directly, not a blob
+      openVPNConfigContent.value = await downloadOpenVPNClientConfig(conn.id)
+    } catch (err) {
+      console.error('Failed to load OpenVPN config:', err)
+      openVPNConfigContent.value = 'Error: Failed to load configuration'
+      showToast('Failed to load config', 'error')
+    } finally {
+      openVPNConfigLoading.value = false
+    }
   }
 }
 
-const editConnection = (conn) => {
-  router.push(`/vpn/unified/connections/${conn.protocol}/${conn.id}`)
+// Close WireGuard config download modal
+const closeConfigDownloadModal = () => {
+  showConfigDownloadModal.value = false
+  selectedPeerForConfig.value = null
 }
 
-const confirmDelete = async (conn) => {
-  if (!confirm(`Are you sure you want to delete ${conn.connection_name}?`)) return
+// Close OpenVPN config view modal
+const closeOpenVPNConfigModal = () => {
+  showOpenVPNConfigModal.value = false
+  openVPNConfigContent.value = ''
+  openVPNConfigFilename.value = ''
+  openVPNConfigClientName.value = ''
+  openVPNConfigCopied.value = false
+}
+
+// Copy OpenVPN config to clipboard
+const copyOpenVPNConfig = async () => {
   try {
-    await unifiedVpnApi.deleteConnection(conn.protocol, conn.id)
-    showToast(`Deleting ${conn.connection_name}...`, 'success')
-    setTimeout(fetchConnections, 2000)
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(openVPNConfigContent.value)
+    } else {
+      // Fallback for HTTP (development)
+      const textArea = document.createElement('textarea')
+      textArea.value = openVPNConfigContent.value
+      textArea.style.position = 'fixed'
+      textArea.style.left = '-9999px'
+      document.body.appendChild(textArea)
+      textArea.focus()
+      textArea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textArea)
+    }
+    openVPNConfigCopied.value = true
+    showToast('Config copied to clipboard', 'success')
+    setTimeout(() => {
+      openVPNConfigCopied.value = false
+    }, 2000)
   } catch (err) {
-    showToast(`Failed to delete ${conn.connection_name}`, 'error')
+    showToast('Failed to copy config', 'error')
+  }
+}
+
+// Download OpenVPN config from modal
+const downloadOpenVPNConfigFromModal = () => {
+  const blob = new Blob([openVPNConfigContent.value], { type: 'application/x-openvpn-profile' })
+  const url = window.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = openVPNConfigFilename.value
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  window.URL.revokeObjectURL(url)
+  showToast('Config downloaded', 'success')
+}
+
+// Open edit modal for connection
+const editConnection = (conn) => {
+  editingInterfaceRole.value = conn.interface_role || ''
+  editingConnection.value = conn
+
+  if (conn.protocol === 'wireguard') {
+    showWireGuardEditModal.value = true
+  } else {
+    showOpenVPNEditModal.value = true
+  }
+}
+
+// Close edit modals
+const closeEditModal = () => {
+  showWireGuardEditModal.value = false
+  showOpenVPNEditModal.value = false
+  editingConnection.value = null
+  editingInterfaceRole.value = ''
+}
+
+// Handle edit success
+const handleEditSuccess = () => {
+  closeEditModal()
+  fetchConnections()
+}
+
+// Open delete confirmation modal
+const confirmDelete = (conn) => {
+  connectionToDelete.value = conn
+  showDeleteModal.value = true
+}
+
+// Close delete modal
+const closeDeleteModal = () => {
+  showDeleteModal.value = false
+  connectionToDelete.value = null
+  deleteLoading.value = false
+}
+
+// Execute delete after confirmation
+const executeDelete = async () => {
+  if (!connectionToDelete.value) return
+
+  deleteLoading.value = true
+  const conn = connectionToDelete.value
+
+  try {
+    if (conn.protocol === 'wireguard') {
+      // Use WireGuard-specific delete API which handles interface restart
+      await deleteWireguardPeer(conn.id)
+    } else {
+      // Use OpenVPN-specific delete API
+      await deleteOpenVPNClient(conn.id)
+    }
+
+    showToast(`${conn.connection_name} deleted successfully`, 'success')
+    closeDeleteModal()
+
+    // Wait for backend to process before refreshing
+    setTimeout(fetchConnections, 1500)
+  } catch (err) {
+    console.error('Failed to delete connection:', err)
+    showToast(`Failed to delete ${conn.connection_name}: ${err.response?.data?.message || err.message}`, 'error')
+    deleteLoading.value = false
+  }
+}
+
+// Regenerate OpenVPN certificate
+const regenerateCertificate = async (conn) => {
+  if (conn.protocol !== 'openvpn') return
+
+  const confirmed = await showConfirm({
+    title: 'Regenerate Certificate',
+    message: `Are you sure you want to regenerate the certificate for "${conn.connection_name}"? The old certificate will be revoked and the client will need to download a new configuration.`,
+    confirmText: 'Regenerate',
+    cancelText: 'Cancel',
+    danger: true
+  })
+
+  if (!confirmed) return
+
+  regeneratingCert.value = true
+  showToast('Regenerating certificate...', 'info')
+
+  try {
+    await regenerateOpenVPNClientCert(conn.id)
+    showToast('Certificate regenerated successfully', 'success')
+    fetchConnections()
+  } catch (err) {
+    console.error('Failed to regenerate certificate:', err)
+    showToast(`Failed to regenerate certificate: ${err.response?.data?.message || err.message}`, 'error')
+  } finally {
+    regeneratingCert.value = false
   }
 }
 

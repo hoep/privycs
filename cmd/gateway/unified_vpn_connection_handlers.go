@@ -54,7 +54,7 @@ func (g *Gateway) HandleListUnifiedConnections(w http.ResponseWriter, r *http.Re
 		}
 	}
 	if pageSize := r.URL.Query().Get("page_size"); pageSize != "" {
-		if ps, err := strconv.Atoi(pageSize); err == nil && ps > 0 && ps <= 100 {
+		if ps, err := strconv.Atoi(pageSize); err == nil && ps > 0 {
 			filter.PageSize = ps
 		}
 	}

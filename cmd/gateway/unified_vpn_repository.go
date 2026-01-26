@@ -84,9 +84,6 @@ func (r *UnifiedVPNRepository) ListInterfaces(ctx context.Context, filter Unifie
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	if pageSize > 100 {
-		pageSize = 100
-	}
 	page := filter.Page
 	if page <= 0 {
 		page = 1
@@ -259,10 +256,10 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 	baseQuery := `
 		SELECT protocol, id, interface_id, interface_name, agent_id,
 		       connection_name, identifier, certificate_cn, endpoint,
-		       assigned_networks, persistent_keepalive, is_connected,
+		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
 		       routing_provider_peer_id, routing_policy, created_at, updated_at,
-		       peer_type, client_type
+		       peer_type, client_type, interface_role, user_id
 		FROM unified_vpn_connections
 		WHERE 1=1
 		AND NOT (protocol = 'wireguard' AND interface_id IN (
@@ -311,9 +308,6 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	if pageSize > 100 {
-		pageSize = 100
-	}
 	page := filter.Page
 	if page <= 0 {
 		page = 1
@@ -333,17 +327,17 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 	connections := []UnifiedVPNConnection{}
 	for rows.Next() {
 		var conn UnifiedVPNConnection
-		var identifier, certCN, endpoint, assignedNetworks, routingPolicy sql.NullString
+		var identifier, certCN, endpoint, assignedNetworks, peerNetworks, serverNetworks, routingPolicy, userID sql.NullString
 		var keepalive, routingProviderPeerID sql.NullInt64
 		var lastHandshake sql.NullTime
 
 		if err := rows.Scan(
 			&conn.Protocol, &conn.ID, &conn.InterfaceID, &conn.InterfaceName,
 			&conn.AgentID, &conn.ConnectionName, &identifier, &certCN,
-			&endpoint, &assignedNetworks, &keepalive, &conn.IsConnected,
+			&endpoint, &assignedNetworks, &peerNetworks, &serverNetworks, &keepalive, &conn.IsConnected,
 			&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 			&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
-			&conn.PeerType, &conn.ClientType,
+			&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}
@@ -361,6 +355,12 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 		if assignedNetworks.Valid {
 			conn.AssignedNetworks = &assignedNetworks.String
 		}
+		if peerNetworks.Valid {
+			conn.PeerNetworks = &peerNetworks.String
+		}
+		if serverNetworks.Valid {
+			conn.ServerNetworks = &serverNetworks.String
+		}
 		if keepalive.Valid {
 			ka := int(keepalive.Int64)
 			conn.PersistentKeepalive = &ka
@@ -374,6 +374,9 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 		}
 		if routingPolicy.Valid {
 			conn.RoutingPolicy = &routingPolicy.String
+		}
+		if userID.Valid {
+			conn.UserID = &userID.String
 		}
 
 		connections = append(connections, conn)
@@ -399,16 +402,16 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 	query := `
 		SELECT protocol, id, interface_id, interface_name, agent_id,
 		       connection_name, identifier, certificate_cn, endpoint,
-		       assigned_networks, persistent_keepalive, is_connected,
+		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
 		       routing_provider_peer_id, routing_policy, created_at, updated_at,
-		       peer_type, client_type
+		       peer_type, client_type, interface_role, user_id
 		FROM unified_vpn_connections
 		WHERE protocol = $1 AND id = $2
 	`
 
 	var conn UnifiedVPNConnection
-	var identifier, certCN, endpoint, assignedNetworks, routingPolicy sql.NullString
+	var identifier, certCN, endpoint, assignedNetworks, routingPolicy, userID sql.NullString
 	var keepalive, routingProviderPeerID sql.NullInt64
 	var lastHandshake sql.NullTime
 
@@ -418,7 +421,7 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 		&endpoint, &assignedNetworks, &keepalive, &conn.IsConnected,
 		&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 		&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
-		&conn.PeerType, &conn.ClientType,
+		&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
 	)
 
 	if err == sql.ErrNoRows {
@@ -455,6 +458,9 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 	if routingPolicy.Valid {
 		conn.RoutingPolicy = &routingPolicy.String
 	}
+	if userID.Valid {
+		conn.UserID = &userID.String
+	}
 
 	return &conn, nil
 }
@@ -464,10 +470,10 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 	query := `
 		SELECT protocol, id, interface_id, interface_name, agent_id,
 		       connection_name, identifier, certificate_cn, endpoint,
-		       assigned_networks, persistent_keepalive, is_connected,
+		       assigned_networks, peer_networks, server_networks, persistent_keepalive, is_connected,
 		       last_handshake_time, transfer_rx, transfer_tx,
 		       routing_provider_peer_id, routing_policy, created_at, updated_at,
-		       peer_type, client_type
+		       peer_type, client_type, interface_role, user_id
 		FROM unified_vpn_connections
 		WHERE protocol = $1 AND interface_id = $2
 		ORDER BY connection_name
@@ -482,17 +488,17 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 	connections := []UnifiedVPNConnection{}
 	for rows.Next() {
 		var conn UnifiedVPNConnection
-		var identifier, certCN, endpoint, assignedNetworks, routingPolicy sql.NullString
+		var identifier, certCN, endpoint, assignedNetworks, peerNetworks, serverNetworks, routingPolicy, userID sql.NullString
 		var keepalive, routingProviderPeerID sql.NullInt64
 		var lastHandshake sql.NullTime
 
 		if err := rows.Scan(
 			&conn.Protocol, &conn.ID, &conn.InterfaceID, &conn.InterfaceName,
 			&conn.AgentID, &conn.ConnectionName, &identifier, &certCN,
-			&endpoint, &assignedNetworks, &keepalive, &conn.IsConnected,
+			&endpoint, &assignedNetworks, &peerNetworks, &serverNetworks, &keepalive, &conn.IsConnected,
 			&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 			&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
-			&conn.PeerType, &conn.ClientType,
+			&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}
@@ -510,6 +516,12 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 		if assignedNetworks.Valid {
 			conn.AssignedNetworks = &assignedNetworks.String
 		}
+		if peerNetworks.Valid {
+			conn.PeerNetworks = &peerNetworks.String
+		}
+		if serverNetworks.Valid {
+			conn.ServerNetworks = &serverNetworks.String
+		}
 		if keepalive.Valid {
 			ka := int(keepalive.Int64)
 			conn.PersistentKeepalive = &ka
@@ -523,6 +535,9 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 		}
 		if routingPolicy.Valid {
 			conn.RoutingPolicy = &routingPolicy.String
+		}
+		if userID.Valid {
+			conn.UserID = &userID.String
 		}
 
 		connections = append(connections, conn)

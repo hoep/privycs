@@ -438,9 +438,6 @@
                     </button>
                   </th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    Allowed IPs
-                  </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Endpoint
                   </th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
@@ -472,17 +469,14 @@
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-3">
                       <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
-                      <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                      <div>
+                        <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                        <div class="text-xs text-text-secondary font-mono">{{ truncateKey(peer.public_key) }}</div>
+                      </div>
                     </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="text-sm text-text">{{ peer.interface_name }}</div>
-                  </td>
-                  <td class="px-6 py-4">
-                    <div v-if="peer.allowed_ips && peer.allowed_ips.length > 0" class="flex flex-col gap-0.5">
-                      <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-sm text-text font-mono">{{ ip }}</div>
-                    </div>
-                    <div v-else class="text-sm text-text-secondary">N/A</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div
@@ -949,9 +943,6 @@
                       </button>
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                      Allowed IPs
-                    </th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       Endpoint
                     </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
@@ -1003,22 +994,19 @@
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center space-x-3">
                         <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
-                        <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                        <div>
+                          <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                          <div class="text-xs text-text-secondary font-mono">{{ truncateKey(peer.public_key) }}</div>
+                        </div>
                       </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="text-sm text-text">{{ peer.interface_name }}</div>
                     </td>
-                    <td class="px-4 py-4">
-                      <div v-if="peer.allowed_ips && peer.allowed_ips.length > 0" class="flex flex-col gap-0.5">
-                        <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-xs text-text font-mono">{{ ip }}</div>
-                      </div>
-                      <div v-else class="text-xs text-text-secondary">N/A</div>
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap">
+                    <td class="px-6 py-4 whitespace-nowrap">
                       <div
                         v-if="peer.endpoint"
-                        class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-tertiary"
+                        class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-surface-tertiary"
                         @mouseenter="showTooltip($event, peer.endpoint)"
                         @mouseleave="hideTooltip"
                       >
@@ -1026,11 +1014,11 @@
                           v-if="geolocationAvailable && getGeoData(peer.endpoint)"
                           :country-code="getGeoData(peer.endpoint)?.country_code"
                           :show-tooltip="false"
-                          size="md"
+                          size="lg"
                         />
-                        <code class="text-xs font-mono text-text">{{ peer.endpoint }}</code>
+                        <code class="text-sm font-mono text-text">{{ peer.endpoint }}</code>
                       </div>
-                      <div v-else class="text-xs text-text-secondary">N/A</div>
+                      <div v-else class="text-sm text-text-secondary">N/A</div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center gap-2">
@@ -3214,6 +3202,15 @@ const getStatusBadge = (isConnected: boolean) => {
   return isConnected
     ? 'bg-primary-600/10 text-primary-700 ring-primary-600/20 dark:bg-primary-400/10 dark:text-primary-400 dark:ring-primary-400/30'
     : 'bg-surface-tertiary text-text-secondary ring-border'
+}
+
+// Format networks summary - show first network + count of additional
+const formatNetworksSummary = (networks: string) => {
+  if (!networks) return '-'
+  const networkList = networks.split(',').map(n => n.trim()).filter(n => n)
+  if (networkList.length === 0) return '-'
+  if (networkList.length === 1) return networkList[0]
+  return `${networkList[0]} +${networkList.length - 1} more`
 }
 
 // Health status helper functions

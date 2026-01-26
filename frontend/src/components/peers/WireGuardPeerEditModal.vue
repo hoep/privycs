@@ -1,0 +1,681 @@
+<template>
+  <!-- WireGuard Peer Edit Modal - EXACT match to PeersView.vue inline modal -->
+  <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
+      <!-- Background overlay -->
+      <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="handleClose"></div>
+      <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+
+      <!-- Modal Panel - EXACT match to PeersView.vue -->
+      <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible;">
+        <!-- Header - EXACT match to PeersView.vue centered style -->
+        <div>
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-info-500/10">
+            <UsersIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
+          </div>
+          <div class="mt-3 text-center sm:mt-5">
+            <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
+              Edit Peer
+            </h3>
+            <div class="mt-2">
+              <p class="text-sm text-text-secondary">
+                Update peer configuration for {{ peer?.peer_name || peer?.connection_name || 'peer' }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loading State -->
+        <div v-if="loading" class="flex items-center justify-center py-12">
+          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+          <span class="ml-3 text-text-secondary">Loading peer data...</span>
+        </div>
+
+        <!-- Form - EXACT match to PeersView.vue -->
+        <form v-else @submit.prevent="handleSubmit" class="mt-5 sm:mt-6">
+          <div class="space-y-4">
+          <!-- Error Message -->
+          <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
+            <div class="flex">
+              <div class="flex-shrink-0">
+                <ExclamationCircleIcon class="h-5 w-5 text-error-400" aria-hidden="true" />
+              </div>
+              <div class="ml-3">
+                <p class="text-sm text-error-700 dark:text-error-400">{{ formError }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Peer Name & Peer Type -->
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label class="block text-sm font-medium text-text">
+                Peer Name <span class="text-xs text-text-tertiary">(Optional)</span>
+              </label>
+              <div class="mt-1">
+                <input
+                  v-model="formData.peer_name"
+                  type="text"
+                  class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                  placeholder="e.g. John's Laptop"
+                />
+              </div>
+              <p v-if="isProviderInterface && peerNameByteCount > 0" class="mt-1 text-xs text-text-tertiary">
+                {{ peerNameByteCount }}/15 bytes
+              </p>
+              <p v-if="peerNameValidation.error" class="mt-1 text-xs text-error-500">
+                {{ peerNameValidation.error }}
+              </p>
+            </div>
+
+            <div>
+              <PeerTypeSelector
+                v-model="formData.peer_type"
+                label="Device Type"
+                :show-preview="false"
+              />
+            </div>
+          </div>
+
+          <!-- User Assignment (hide for provider interfaces) -->
+          <div v-if="!isProviderInterface">
+            <label class="block text-sm font-medium text-text mb-2">
+              Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
+            </label>
+            <Listbox v-model="formData.user_id" as="div">
+              <div class="relative">
+                <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-background py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
+                  <span :class="[formData.user_id ? 'text-text' : 'text-text-secondary']">
+                    {{ selectedUserLabel }}
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
+                  </span>
+                </ListboxButton>
+                <transition
+                  enter-active-class="transition ease-out duration-100"
+                  enter-from-class="transform opacity-0 scale-95"
+                  enter-to-class="transform opacity-100 scale-100"
+                  leave-active-class="transition ease-in duration-75"
+                  leave-from-class="transform opacity-100 scale-100"
+                  leave-to-class="transform opacity-0 scale-95"
+                >
+                  <ListboxOptions class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
+                    <ListboxOption :value="''" v-slot="{ active, selected }" as="template">
+                      <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                        <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate italic']">
+                          No user assigned
+                        </span>
+                        <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                          <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                        </span>
+                      </li>
+                    </ListboxOption>
+                    <ListboxOption v-for="user in users" :key="user.id" :value="user.id" v-slot="{ active, selected }" as="template">
+                      <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                        <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">
+                          {{ user.display_name || user.email }}
+                        </span>
+                        <span :class="[active ? 'text-primary-200' : 'text-text-secondary']" class="block text-xs truncate">
+                          {{ user.email }} - {{ user.role }}
+                        </span>
+                        <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                          <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                        </span>
+                      </li>
+                    </ListboxOption>
+                  </ListboxOptions>
+                </transition>
+              </div>
+            </Listbox>
+          </div>
+
+          <!-- Tunnel Type Selector (for non-overlay-clients and non-provider interfaces) -->
+          <div v-if="!isOverlayClientInterface && !isProviderInterface">
+            <label class="block text-sm font-medium text-text mb-2">
+              Tunnel Type
+            </label>
+            <div class="grid grid-cols-2 gap-4">
+              <button
+                type="button"
+                @click="formData.tunnel_type = 'full'"
+                :class="[
+                  formData.tunnel_type === 'full'
+                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
+                    : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
+                  'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
+                ]"
+              >
+                <div class="flex items-center justify-between">
+                  <h4 class="text-sm font-semibold">Full Tunnel</h4>
+                  <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
+                    <CheckIcon class="h-3 w-3 text-white" />
+                  </div>
+                </div>
+                <p class="mt-1 text-xs text-left">Route all traffic through VPN (0.0.0.0/0)</p>
+              </button>
+
+              <button
+                type="button"
+                @click="formData.tunnel_type = 'split'"
+                :class="[
+                  formData.tunnel_type === 'split'
+                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
+                    : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
+                  'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
+                ]"
+              >
+                <div class="flex items-center justify-between">
+                  <h4 class="text-sm font-semibold">Split Tunnel</h4>
+                  <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
+                    <CheckIcon class="h-3 w-3" />
+                  </div>
+                </div>
+                <p class="mt-1 text-xs text-left">Route specific networks only</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Overlay Client Info (for overlay_clients interfaces) -->
+          <div v-if="isOverlayClientInterface" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+            <div class="flex items-start">
+              <GlobeAltIcon class="h-5 w-5 text-info-500 mt-0.5" />
+              <div class="ml-3">
+                <h4 class="text-sm font-medium text-info-800 dark:text-info-400">VPN Exit Routing Client</h4>
+                <p class="mt-1 text-xs text-info-700 dark:text-info-300">
+                  This peer is on an overlay clients interface and will be routed through VPN exit points.
+                  Traffic routing is managed via the VPN Exit Routing configuration.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Keys Section (Read-only for edit mode) -->
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-text mb-1.5">Public Key</label>
+              <div class="flex items-center space-x-2">
+                <input
+                  :value="peer?.public_key || peer?.identifier"
+                  type="text"
+                  readonly
+                  class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface-secondary ring-1 ring-inset ring-border font-mono text-sm cursor-not-allowed"
+                />
+                <button
+                  type="button"
+                  @click="copyPublicKey"
+                  class="inline-flex items-center px-3 py-2 text-sm font-medium rounded-md border border-border text-text-secondary hover:text-text hover:bg-surface-tertiary transition-colors"
+                  title="Copy public key"
+                >
+                  <ClipboardDocumentIcon class="h-4 w-4" />
+                </button>
+              </div>
+              <p class="mt-1 text-xs text-text-tertiary">Public key cannot be changed after creation</p>
+            </div>
+          </div>
+
+          <!-- WireGuard Interface IPs -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-text mb-1.5">Interface IP (IPv4)</label>
+              <input
+                v-model="formData.wg_interface_ip"
+                type="text"
+                class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
+                placeholder="e.g. 10.0.0.2/32"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-text mb-1.5">Interface IP (IPv6)</label>
+              <input
+                v-model="formData.wg_interface_ipv6"
+                type="text"
+                class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
+                placeholder="e.g. fd00::2/128"
+              />
+            </div>
+          </div>
+
+          <!-- Network Selector for Split Tunnel (routing interfaces) -->
+          <NetworkSelector
+            v-if="formData.tunnel_type === 'split' && isRoutingInterface"
+            v-model:serverNetworks="formData.server_networks"
+            v-model:peerNetworks="formData.peer_networks"
+            serverLabel="Server Networks (AllowedIPs for peer)"
+            peerLabel="Peer Networks (Routes to peer)"
+            serverHelpText="Networks this peer can access through the VPN (added to AllowedIPs)"
+            peerHelpText="Networks behind this peer that the server should route to"
+          />
+
+          <!-- Allowed IPs for server/standard/overlay_clients with split tunnel -->
+          <div v-if="formData.tunnel_type === 'split' && (isServerOrStandardInterface || isOverlayClientInterface) && !isProviderInterface">
+            <label class="block text-sm font-medium text-text mb-1.5">
+              Allowed IPs
+            </label>
+            <textarea
+              v-model="formData.allowed_ips"
+              rows="3"
+              class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
+              placeholder="10.0.0.0/24, 192.168.1.0/24"
+            ></textarea>
+            <p class="mt-1 text-xs text-text-secondary">Comma-separated list of networks this peer can access</p>
+          </div>
+
+          <!-- Full Tunnel Info -->
+          <div v-if="formData.tunnel_type === 'full' && !isProviderInterface && !isOverlayClientInterface" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+            <div class="flex items-start">
+              <GlobeAltIcon class="h-5 w-5 text-info-500 mt-0.5" />
+              <div class="ml-3">
+                <h4 class="text-sm font-medium text-info-800 dark:text-info-400">Full Tunnel Mode</h4>
+                <p class="mt-1 text-xs text-info-700 dark:text-info-300">
+                  All traffic from this peer will be routed through the VPN server (0.0.0.0/0, ::/0).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bypass Networks (only for overlay_clients interfaces) -->
+          <BypassNetworkSelector
+            v-if="isOverlayClientInterface"
+            v-model="formData.bypass_networks"
+          />
+
+          <!-- Endpoint (for provider interfaces) -->
+          <div v-if="isProviderInterface">
+            <label class="block text-sm font-medium text-text mb-1.5">Endpoint</label>
+            <input
+              v-model="formData.endpoint"
+              type="text"
+              class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
+              placeholder="vpn.example.com:51820"
+            />
+            <p class="mt-1 text-xs text-text-secondary">VPN provider server endpoint (hostname:port or IP:port)</p>
+          </div>
+
+          <!-- Persistent Keepalive -->
+          <div>
+            <label class="block text-sm font-medium text-text mb-1.5">Persistent Keepalive (seconds)</label>
+            <div class="flex items-center space-x-3">
+              <input
+                v-model.number="formData.persistent_keepalive"
+                type="number"
+                min="0"
+                max="65535"
+                class="block w-32 rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm"
+                placeholder="25"
+              />
+              <button
+                type="button"
+                @click="formData.persistent_keepalive = 25"
+                class="text-xs text-primary-600 hover:text-primary-500"
+              >
+                Set recommended (25s)
+              </button>
+            </div>
+            <p class="mt-1 text-xs text-text-secondary">0 to disable, 25 recommended for NAT traversal</p>
+          </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex justify-end space-x-3 pt-4 border-t border-border">
+            <button
+              type="button"
+              @click="handleClose"
+              class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              :disabled="saving || !peerNameValidation.valid"
+              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {{ saving ? 'Saving...' : 'Save Changes' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch } from 'vue'
+import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
+import {
+  PencilIcon,
+  XMarkIcon,
+  ExclamationCircleIcon,
+  GlobeAltIcon,
+  ClipboardDocumentIcon,
+  ChevronUpDownIcon,
+  UsersIcon
+} from '@heroicons/vue/24/outline'
+import { CheckIcon } from '@heroicons/vue/20/solid'
+import { apiRequest } from '@/config/api'
+import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi'
+import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
+import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import { useToast } from '@/composables/useToast'
+
+const props = defineProps({
+  open: {
+    type: Boolean,
+    required: true
+  },
+  peer: {
+    type: Object,
+    default: null
+  },
+  interfaceRole: {
+    type: String,
+    default: ''
+  }
+})
+
+const emit = defineEmits(['close', 'updated'])
+
+const { showToast } = useToast()
+const loading = ref(false)
+const saving = ref(false)
+const formError = ref('')
+const users = ref([])
+const interfaceData = ref(null)
+
+// Peer name validation constants (for overlay_providers)
+const PEER_NAME_MAX_BYTES = 15
+const PEER_NAME_FORBIDDEN_CHARS = /[\/\s\0]/
+const PEER_NAME_FORBIDDEN_START = /^[0-9]/
+
+const formData = ref({
+  peer_name: '',
+  peer_type: 'client',
+  user_id: '',
+  wg_interface_ip: '',
+  wg_interface_ipv6: '',
+  tunnel_type: 'full',
+  server_networks: '',
+  peer_networks: '',
+  allowed_ips: '',
+  endpoint: '',
+  persistent_keepalive: 25,
+  bypass_networks: ''
+})
+
+// Computed: Interface role checks
+const isProviderInterface = computed(() => {
+  return props.interfaceRole === 'overlay_providers' || interfaceData.value?.interface_role === 'overlay_providers'
+})
+
+const isOverlayClientInterface = computed(() => {
+  return props.interfaceRole === 'overlay_clients' || interfaceData.value?.interface_role === 'overlay_clients'
+})
+
+const isRoutingInterface = computed(() => {
+  return props.interfaceRole === 'routing' || interfaceData.value?.interface_role === 'routing'
+})
+
+const isServerOrStandardInterface = computed(() => {
+  const role = props.interfaceRole || interfaceData.value?.interface_role
+  return role === 'server' || role === 'standard' || !role
+})
+
+// Computed: User label
+const selectedUserLabel = computed(() => {
+  if (!formData.value.user_id) return 'No user assigned'
+  const user = users.value.find(u => u.id === formData.value.user_id)
+  return user ? (user.display_name || user.email) : 'Unknown user'
+})
+
+// Computed: Peer name validation (strict only for overlay_providers)
+const peerNameValidation = computed(() => {
+  const name = formData.value.peer_name
+  if (!name || name.trim() === '') {
+    return { valid: true, error: '' }
+  }
+
+  if (!isProviderInterface.value) {
+    return { valid: true, error: '' }
+  }
+
+  if (PEER_NAME_FORBIDDEN_CHARS.test(name)) {
+    return { valid: false, error: 'Name cannot contain / (slash), spaces or special characters' }
+  }
+
+  if (PEER_NAME_FORBIDDEN_START.test(name)) {
+    return { valid: false, error: 'Name should not start with a number' }
+  }
+
+  const byteLength = new TextEncoder().encode(name).length
+  if (byteLength > PEER_NAME_MAX_BYTES) {
+    return {
+      valid: false,
+      error: `Name too long: ${byteLength}/${PEER_NAME_MAX_BYTES} bytes (max 15 bytes for Linux interface names)`
+    }
+  }
+
+  return { valid: true, error: '' }
+})
+
+const peerNameByteCount = computed(() => {
+  const name = formData.value.peer_name
+  if (!name) return 0
+  return new TextEncoder().encode(name).length
+})
+
+// Load data when modal opens
+watch(() => props.open, async (isOpen) => {
+  if (isOpen && props.peer) {
+    loading.value = true
+    formError.value = ''
+    try {
+      // Load users
+      const userData = await apiRequest('/api/v1/users')
+      users.value = userData.users || []
+
+      // Load interface data if we have interface_id
+      if (props.peer.interface_id) {
+        try {
+          const interfaceResponse = await apiRequest(`/api/v1/interfaces/${props.peer.interface_id}`)
+          interfaceData.value = interfaceResponse
+        } catch (err) {
+          console.warn('Could not load interface data:', err)
+        }
+      }
+
+      // Parse allowed_ips to extract IPv4 and IPv6
+      // Handle both native (allowed_ips) and unified (assigned_networks) field names
+      const rawAllowedIps = props.peer.allowed_ips || props.peer.assigned_networks || ''
+      let ipv4 = ''
+      let ipv6 = ''
+      if (rawAllowedIps && rawAllowedIps.length > 0) {
+        const allowedIpsArray = Array.isArray(rawAllowedIps)
+          ? rawAllowedIps
+          : rawAllowedIps.split(',').map(ip => ip.trim())
+
+        for (const ip of allowedIpsArray) {
+          const trimmedIp = ip.trim()
+          if (trimmedIp.includes(':') && !ipv6) {
+            ipv6 = trimmedIp
+          } else if (trimmedIp.includes('.') && !ipv4) {
+            ipv4 = trimmedIp
+          }
+        }
+      }
+
+      // Determine tunnel type - check BOTH peer_networks (routing interfaces) AND server_networks
+      const isSplitTunnel = (props.peer.server_networks && props.peer.server_networks.trim().length > 0) ||
+                            (props.peer.peer_networks && props.peer.peer_networks.trim().length > 0)
+
+      // Handle both native API field names (peer_name, allowed_ips) and unified API field names (connection_name, assigned_networks, identifier)
+      const peerName = props.peer.peer_name || props.peer.connection_name || ''
+      const allowedIps = props.peer.allowed_ips || props.peer.assigned_networks || ''
+      const publicKey = props.peer.public_key || props.peer.identifier || ''
+
+      // Populate form
+      formData.value = {
+        peer_name: peerName,
+        peer_type: props.peer.peer_type || 'client',
+        user_id: props.peer.user_id || '',
+        wg_interface_ip: ipv4 || props.peer.wg_interface_ip || '',
+        wg_interface_ipv6: ipv6 || '',
+        tunnel_type: isSplitTunnel ? 'split' : 'full',
+        server_networks: props.peer.server_networks || '',
+        peer_networks: props.peer.peer_networks || '',
+        allowed_ips: allowedIps ? (Array.isArray(allowedIps) ? allowedIps.join(', ') : allowedIps) : '',
+        endpoint: props.peer.endpoint || '',
+        persistent_keepalive: props.peer.persistent_keepalive || 25,
+        bypass_networks: ''
+      }
+
+      // Load bypass networks for overlay_clients
+      if (isOverlayClientInterface.value) {
+        try {
+          const bypassData = await listPeerBypassNetworks(props.peer.id)
+          if (bypassData && bypassData.networks && bypassData.networks.length > 0) {
+            formData.value.bypass_networks = bypassData.networks.map(n => n.network).join(', ')
+          }
+        } catch (err) {
+          console.warn('Failed to load bypass networks:', err)
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load data:', err)
+      formError.value = 'Failed to load peer data'
+    } finally {
+      loading.value = false
+    }
+  }
+}, { immediate: true })
+
+const copyPublicKey = async () => {
+  const publicKey = props.peer?.public_key || props.peer?.identifier
+  if (!publicKey) return
+  try {
+    await navigator.clipboard.writeText(publicKey)
+    showToast('Public key copied to clipboard', 'success')
+  } catch (err) {
+    // Fallback for HTTP
+    const textArea = document.createElement('textarea')
+    textArea.value = publicKey
+    document.body.appendChild(textArea)
+    textArea.select()
+    document.execCommand('copy')
+    document.body.removeChild(textArea)
+    showToast('Public key copied to clipboard', 'success')
+  }
+}
+
+const handleClose = () => {
+  formError.value = ''
+  emit('close')
+}
+
+const handleSubmit = async () => {
+  if (!props.peer?.id) return
+
+  if (!peerNameValidation.value.valid) {
+    formError.value = peerNameValidation.value.error
+    return
+  }
+
+  saving.value = true
+  formError.value = ''
+
+  try {
+    // Build allowed_ips array
+    const allowedIps = []
+    if (formData.value.wg_interface_ip) {
+      allowedIps.push(...formData.value.wg_interface_ip.split(',').map(ip => ip.trim()).filter(ip => ip))
+    }
+    if (formData.value.wg_interface_ipv6) {
+      allowedIps.push(...formData.value.wg_interface_ipv6.split(',').map(ip => ip.trim()).filter(ip => ip))
+    }
+
+    // For split tunnel with allowed_ips field, add those too
+    if (formData.value.tunnel_type === 'split' && formData.value.allowed_ips) {
+      const additionalIps = formData.value.allowed_ips.split(',').map(ip => ip.trim()).filter(ip => ip)
+      for (const ip of additionalIps) {
+        if (!allowedIps.includes(ip)) {
+          allowedIps.push(ip)
+        }
+      }
+    }
+
+    const updateData = {
+      peer_name: formData.value.peer_name,
+      peer_type: formData.value.peer_type,
+      user_id: formData.value.user_id || null,
+      persistent_keepalive: formData.value.persistent_keepalive || 0,
+      allowed_ips: allowedIps
+    }
+
+    // Add endpoint for provider interfaces
+    if (isProviderInterface.value && formData.value.endpoint) {
+      updateData.endpoint = formData.value.endpoint
+    }
+
+    // Tunnel type and networks (for routing interfaces)
+    if (isRoutingInterface.value) {
+      updateData.tunnel_type = formData.value.tunnel_type
+      if (formData.value.tunnel_type === 'split') {
+        updateData.server_networks = formData.value.server_networks || ''
+        updateData.peer_networks = formData.value.peer_networks || ''
+      } else {
+        updateData.server_networks = ''
+        updateData.peer_networks = ''
+      }
+    }
+
+    // For server/standard interfaces
+    if (isServerOrStandardInterface.value && !isOverlayClientInterface.value) {
+      updateData.tunnel_type = formData.value.tunnel_type
+      if (formData.value.tunnel_type === 'full') {
+        updateData.server_networks = ''
+        updateData.peer_networks = ''
+      }
+    }
+
+    await apiRequest(`/api/v1/peers/${props.peer.id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updateData)
+    })
+
+    // Handle bypass networks for overlay clients
+    if (isOverlayClientInterface.value && formData.value.bypass_networks) {
+      // Get current bypass networks
+      const currentBypass = await listPeerBypassNetworks(props.peer.id)
+      const currentNetworks = (currentBypass?.networks || []).map(n => n.network)
+      const newNetworks = formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
+
+      // Delete removed networks
+      for (const network of currentNetworks) {
+        if (!newNetworks.includes(network)) {
+          const networkEntry = currentBypass.networks.find(n => n.network === network)
+          if (networkEntry) {
+            await deletePeerBypassNetwork(props.peer.id, networkEntry.id)
+          }
+        }
+      }
+
+      // Add new networks
+      for (const network of newNetworks) {
+        if (!currentNetworks.includes(network)) {
+          await addPeerBypassNetwork(props.peer.id, network)
+        }
+      }
+    }
+
+    showToast(`${formData.value.peer_name || 'Peer'} updated successfully`, 'success')
+    emit('updated')
+    emit('close')
+  } catch (err) {
+    console.error('Failed to update peer:', err)
+    formError.value = err.response?.data?.message || err.message || 'Failed to update peer'
+    showToast(`Failed to update: ${formError.value}`, 'error')
+  } finally {
+    saving.value = false
+  }
+}
+</script>
