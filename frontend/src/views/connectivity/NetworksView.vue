@@ -405,18 +405,20 @@
                     ></textarea>
                   </div>
 
-                  <!-- VLAN ID -->
+                  <!-- VLAN ID (optional) -->
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">
-                      VLAN ID
+                      VLAN ID <span class="text-text-tertiary">(optional)</span>
                     </label>
-                    <NumberInput
-                      v-model="formData.vlan_id"
-                      :min="1"
-                      :max="4094"
-                      placeholder="Optional VLAN ID (1-4094)"
+                    <input
+                      v-model.number="formData.vlan_id"
+                      type="number"
+                      min="1"
+                      max="4094"
+                      class="w-full px-3 py-2 border border-border rounded-lg bg-surface text-text focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      placeholder="Leave empty for no VLAN"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">Valid range: 1-4094</p>
+                    <p class="mt-1 text-xs text-text-secondary">Valid range: 1-4094 (leave empty if not using VLAN)</p>
                   </div>
 
                   <!-- Active Status -->
@@ -516,7 +518,7 @@ const cidrError = ref<string | null>(null)
 
 // Pagination
 const currentPage = ref(1)
-const itemsPerPage = 25
+const itemsPerPage = 20
 
 // Sorting
 const sortColumn = ref<keyof Network>('network_name')
@@ -677,12 +679,24 @@ async function handleSubmit() {
     return
   }
 
+  // Prepare data - convert empty VLAN ID to null
+  const submitData = {
+    ...formData.value,
+    vlan_id: formData.value.vlan_id || null
+  }
+
+  // Validate VLAN ID if provided
+  if (submitData.vlan_id !== null && (submitData.vlan_id < 1 || submitData.vlan_id > 4094)) {
+    showToast('VLAN ID must be between 1 and 4094', 'error')
+    return
+  }
+
   isSaving.value = true
   try {
     if (isEditMode.value && currentEditId.value) {
-      await updateNetwork(currentEditId.value, formData.value)
+      await updateNetwork(currentEditId.value, submitData)
     } else {
-      await createNetwork(formData.value)
+      await createNetwork(submitData)
     }
     await loadNetworks()
     closeModal()

@@ -464,7 +464,11 @@ const configContent = computed(() => {
   const config = configData.value
   let content = '[Interface]\n'
   content += `PrivateKey = ${config.peer_private_key}\n`
-  content += `Address = ${config.peer_address}\n`
+
+  // Only include Address if peer has a tunnel IP (routers may not have one)
+  if (config.peer_address) {
+    content += `Address = ${config.peer_address}\n`
+  }
 
   if (config.dns) {
     content += `DNS = ${config.dns}\n`

@@ -32,7 +32,11 @@ export function generateClientConfig(params) {
 
   let config = '[Interface]\n'
   config += `PrivateKey = ${clientPrivateKey}\n`
-  config += `Address = ${clientAddress}\n`
+
+  // Only include Address if provided (routers may not have a tunnel IP)
+  if (clientAddress) {
+    config += `Address = ${clientAddress}\n`
+  }
 
   if (clientDNS && clientDNS.length > 0) {
     config += `DNS = ${clientDNS.join(', ')}\n`

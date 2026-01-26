@@ -132,10 +132,16 @@ func (w *WebSocketAgent) extractNetworksFromRoutes(routes []RouteEntry) []Discov
 }
 
 // isRelevantNetwork checks if network CIDR is relevant for network catalog
-// Filters out default route, loopback, link-local, and other system routes
+// Filters out default route, loopback, link-local, host routes, and other system routes
 func (w *WebSocketAgent) isRelevantNetwork(cidr string) bool {
 	// Skip default route
 	if cidr == "0.0.0.0/0" || cidr == "::/0" {
+		return false
+	}
+
+	// Skip host routes (/32 for IPv4, /128 for IPv6)
+	// These are individual peer/client addresses, not networks
+	if strings.HasSuffix(cidr, "/32") || strings.HasSuffix(cidr, "/128") {
 		return false
 	}
 

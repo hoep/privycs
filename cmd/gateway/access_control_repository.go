@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/lib/pq"
@@ -92,6 +93,9 @@ type NetworkGroup struct {
 // NETWORK GROUPS OPERATIONS
 // ============================================================================
 
+// ErrDuplicateNetworkGroup is returned when a network group with the same name already exists
+var ErrDuplicateNetworkGroup = fmt.Errorf("network group with this name already exists")
+
 // CreateNetworkGroup creates a new network group
 func (r *AccessControlRepository) CreateNetworkGroup(ctx context.Context, name, description, color, icon string, createdBy *string) (*NetworkGroup, error) {
 	query := `
@@ -113,6 +117,10 @@ func (r *AccessControlRepository) CreateNetworkGroup(ctx context.Context, name, 
 		&group.CreatedBy,
 	)
 	if err != nil {
+		// Check for unique constraint violation (duplicate group name)
+		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique constraint") {
+			return nil, ErrDuplicateNetworkGroup
+		}
 		return nil, fmt.Errorf("failed to create network group: %w", err)
 	}
 

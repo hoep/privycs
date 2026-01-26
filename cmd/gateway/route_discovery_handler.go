@@ -51,22 +51,65 @@ func (g *Gateway) handleRouteDiscovery(agent *AgentConnection, msg GatewayMessag
 		return
 	}
 
-	// Legacy path: process networks
-	// NOTE: Auto-discovery of networks is DISABLED
-	// Networks under /connectivity should only be manually defined
-	// We just log the discovery but don't store in networks table
+	// Process discovered networks and store in database
 	routeCount, _ := msg.Data["route_count"].(float64)
 	networkCount, _ := msg.Data["network_count"].(float64)
 
-	logger.Info("Agent %s discovered: %d routes, %d networks (auto-discovery disabled, networks not stored)",
+	logger.Info("Agent %s discovered: %d routes, %d networks",
 		agent.ID, int(routeCount), int(networkCount))
 
-	// Skip network storage - only manual networks allowed
 	successCount := 0
-	skippedCount := int(networkCount)
+	skippedCount := 0
 	errorCount := 0
 
-	_ = networksData // Acknowledge but don't process
+	// Process each discovered network
+	for _, networkData := range networksData {
+		networkMap, ok := networkData.(map[string]interface{})
+		if !ok {
+			logger.Warning("Invalid network data format")
+			errorCount++
+			continue
+		}
+
+		// Extract network fields
+		networkCIDR, _ := networkMap["network_cidr"].(string)
+		networkName, _ := networkMap["network_name"].(string)
+		networkType, _ := networkMap["network_type"].(string)
+		// Default to true if is_active is not explicitly set to false
+		isActive := true
+		if val, ok := networkMap["is_active"].(bool); ok {
+			isActive = val
+		}
+
+		if networkCIDR == "" {
+			logger.Warning("Network missing CIDR")
+			errorCount++
+			continue
+		}
+
+		// Default values if not provided
+		if networkName == "" {
+			networkName = networkCIDR
+		}
+		if networkType == "" {
+			networkType = "discovered"
+		}
+
+		// Store network in database
+		inserted, err := g.storeDiscoveredNetwork(agent.ID, networkCIDR, networkName, networkType, isActive)
+		if err != nil {
+			logger.Error("Failed to store network %s: %v", networkCIDR, err)
+			errorCount++
+			continue
+		}
+
+		if inserted {
+			successCount++
+			logger.Debug("Stored new network: %s (%s)", networkName, networkCIDR)
+		} else {
+			skippedCount++
+		}
+	}
 
 	logger.Info("Route discovery processed for agent %s: %d new networks, %d existing, %d errors",
 		agent.ID, successCount, skippedCount, errorCount)

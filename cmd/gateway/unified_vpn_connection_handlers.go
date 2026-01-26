@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/mux"
 )
@@ -588,9 +589,15 @@ func (g *Gateway) downloadWireGuardPeerConfig(w http.ResponseWriter, r *http.Req
 	// The actual private key must be generated client-side or retrieved from secure storage
 	config += "# PrivateKey = <CLIENT_PRIVATE_KEY>\n"
 
+	// Only include Address if peer has a tunnel IP
+	// For routers, AssignedNetworks may contain the network behind the peer, not a tunnel IP
+	// Check if it's a host address (/32 or /128) before including
 	if conn.AssignedNetworks != nil && *conn.AssignedNetworks != "" {
-		// For client config, we typically use the first allowed IP as Address
-		config += fmt.Sprintf("Address = %s\n", *conn.AssignedNetworks)
+		networks := *conn.AssignedNetworks
+		// Only include if it looks like a host address (contains /32 or /128)
+		if strings.Contains(networks, "/32") || strings.Contains(networks, "/128") {
+			config += fmt.Sprintf("Address = %s\n", networks)
+		}
 	}
 
 	// Get interface DNS if available

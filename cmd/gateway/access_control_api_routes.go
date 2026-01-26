@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -70,6 +71,10 @@ func (h *NetworkAccessAPIHandler) CreateNetworkGroup(w http.ResponseWriter, r *h
 	accessControlRepo := NewAccessControlRepository(h.repo.db)
 	group, err := accessControlRepo.CreateNetworkGroup(r.Context(), req.GroupName, req.Description, req.Color, req.Icon, createdBy)
 	if err != nil {
+		if errors.Is(err, ErrDuplicateNetworkGroup) {
+			respondWithError(w, http.StatusConflict, "A network group with this name already exists", err)
+			return
+		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to create network group", err)
 		return
 	}
