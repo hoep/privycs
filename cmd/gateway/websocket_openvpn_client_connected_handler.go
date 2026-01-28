@@ -35,16 +35,39 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	db := g.dbManager.GetDB()
 
-	// Strip port from real_address if present (OpenVPN sends IP:port format)
-	// The inet type in PostgreSQL doesn't accept ports
+	// Extract clean IP from OpenVPN real_address format
+	// OpenVPN sends various formats:
+	// - IPv4:port           -> "192.168.1.1:51820"
+	// - udp:[IPv4]:port     -> "udp:192.168.1.1:51820"
+	// - udp6:[IPv6]:port    -> "udp6:[2001:db8::1]:41813"
+	// - tcp:[IPv4]:port     -> "tcp:192.168.1.1:443"
+	// - tcp6:[IPv6]:port    -> "tcp6:[2001:db8::1]:443"
 	realAddressForDB := realAddress
-	if idx := strings.LastIndex(realAddressForDB, ":"); idx != -1 {
-		// Check if this looks like an IPv6 address or IP:port
-		if !strings.Contains(realAddressForDB[:idx], ":") {
-			// It's IPv4:port format, strip the port
-			realAddressForDB = realAddressForDB[:idx]
+
+	// 1. Remove protocol prefix (udp:, udp6:, tcp:, tcp6:)
+	if idx := strings.Index(realAddressForDB, ":"); idx != -1 {
+		prefix := realAddressForDB[:idx]
+		if prefix == "udp" || prefix == "udp6" || prefix == "tcp" || prefix == "tcp6" {
+			realAddressForDB = realAddressForDB[idx+1:]
 		}
 	}
+
+	// 2. Handle IPv6 in brackets: [IPv6]:port -> IPv6
+	if strings.HasPrefix(realAddressForDB, "[") {
+		if endBracket := strings.Index(realAddressForDB, "]"); endBracket != -1 {
+			realAddressForDB = realAddressForDB[1:endBracket]
+		}
+	} else {
+		// 3. Handle IPv4:port format (no brackets)
+		if idx := strings.LastIndex(realAddressForDB, ":"); idx != -1 {
+			// Only strip if this is IPv4 (no other colons before the last one)
+			if !strings.Contains(realAddressForDB[:idx], ":") {
+				realAddressForDB = realAddressForDB[:idx]
+			}
+		}
+	}
+
+	logger.Debug("[OpenVPN] Extracted IP from real_address: '%s' -> '%s'", realAddress, realAddressForDB)
 
 	// 1. Get client and interface details from database
 	var clientID, interfaceID int

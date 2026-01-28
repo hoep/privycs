@@ -143,16 +143,26 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 		return nil, fmt.Errorf("failed to get client info: %w", err)
 	}
 
+	// Debug logging for geo routing
+	logger.Info("[GeoRouting] Client %d (%s): lastSeenIP.Valid=%v, lastSeenIP.String='%s', storedCountry='%s'",
+		clientID, clientProtocol, lastSeenIP.Valid, lastSeenIP.String, storedCountry.String)
+
 	// Perform fresh GeoIP lookup
 	var country string
 	if lastSeenIP.Valid && lastSeenIP.String != "" {
 		geoInfo := e.geoIP.Lookup(lastSeenIP.String)
 		if geoInfo != nil {
 			country = geoInfo.CountryCode
+			logger.Debug("[GeoRouting] GeoIP lookup for '%s' returned country='%s'", lastSeenIP.String, country)
+		} else {
+			logger.Warning("[GeoRouting] GeoIP lookup for '%s' returned nil", lastSeenIP.String)
 		}
+	} else {
+		logger.Debug("[GeoRouting] Skipping GeoIP lookup: lastSeenIP not valid or empty")
 	}
 	if country == "" {
 		country = storedCountry.String
+		logger.Debug("[GeoRouting] Using stored country: '%s'", country)
 	}
 
 	// Try to find exit in same country with protocol preference
