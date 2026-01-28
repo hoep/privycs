@@ -127,8 +127,9 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 	if clientProtocol == ClientProtocolWireGuard {
 		query = `SELECT last_seen_ip, client_country_code FROM wireguard_peers WHERE id = $1`
 	} else {
+		// For OpenVPN clients: real_address is INET type, need explicit TEXT cast for split_part
 		query = `
-			SELECT split_part(c.real_address, '/', 1), ocp.client_country_code
+			SELECT split_part(c.real_address::text, '/', 1), ocp.client_country_code
 			FROM openvpn_clients c
 			LEFT JOIN openvpn_overlay_client_peers ocp ON c.id = ocp.openvpn_client_id
 			WHERE c.id = $1
