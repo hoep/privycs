@@ -123,11 +123,13 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 	var storedCountry sql.NullString
 
 	// Get client's location based on protocol
+	// Note: Both last_seen_ip (WireGuard) and real_address (OpenVPN) are INET type
+	// Explicit TEXT cast ensures consistent string conversion for GeoIP lookup
 	var query string
 	if clientProtocol == ClientProtocolWireGuard {
-		query = `SELECT last_seen_ip, client_country_code FROM wireguard_peers WHERE id = $1`
+		query = `SELECT last_seen_ip::text, client_country_code FROM wireguard_peers WHERE id = $1`
 	} else {
-		// For OpenVPN clients: real_address is INET type, need explicit TEXT cast for split_part
+		// For OpenVPN: real_address may include CIDR suffix, use split_part to extract IP
 		query = `
 			SELECT split_part(c.real_address::text, '/', 1), ocp.client_country_code
 			FROM openvpn_clients c
