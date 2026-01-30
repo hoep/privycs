@@ -349,6 +349,69 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/openvpn/pki'
   },
 
+  // IPSec/IKEv2 Management
+  {
+    path: '/vpn/ipsec',
+    redirect: '/vpn/ipsec/interfaces',
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/vpn/ipsec/interfaces',
+    name: 'IPSecInterfaces',
+    component: () => import('@/views/vpn/ipsec/IPSecInterfaces.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'IPSec Interfaces'
+    }
+  },
+  {
+    path: '/vpn/ipsec/interfaces/add',
+    name: 'AddIPSecInterface',
+    component: () => import('@/views/vpn/ipsec/AddIPSecInterface.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Add IPSec Interface'
+    }
+  },
+  {
+    path: '/vpn/ipsec/interfaces/:id',
+    name: 'IPSecInterfaceDetail',
+    component: () => import('@/views/vpn/unified/UnifiedInterfaceDetail.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'IPSec Interface Detail'
+    }
+  },
+  {
+    path: '/vpn/ipsec/connections',
+    name: 'IPSecConnections',
+    component: () => import('@/views/vpn/ipsec/IPSecConnections.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'IPSec Connections'
+    }
+  },
+  {
+    path: '/vpn/ipsec/connections/:id',
+    name: 'IPSecConnectionDetail',
+    component: () => import('@/views/vpn/unified/UnifiedConnectionDetail.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'IPSec Connection Detail'
+    }
+  },
+  {
+    path: '/vpn/ipsec/overlay',
+    name: 'IPSecOverlay',
+    component: () => import('@/views/vpn/ipsec/IPSecOverlay.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'IPSec Overlay'
+    }
+  },
+
   // ============================================================================
   // UNIFIED VPN MANAGEMENT (Protocol-Agnostic)
   // ============================================================================

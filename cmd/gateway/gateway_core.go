@@ -160,6 +160,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 
 	// Unified VPN API (Protocol-agnostic interface and connection management)
 	g.registerUnifiedVPNRoutes(router, authMiddleware)
+
+	// IPSec/IKEv2 management API (Phase 5 - Enterprise VPN with strongSwan)
+	g.registerIPSecRoutes(router, authMiddleware)
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups
@@ -182,4 +185,5 @@ func logRegisteredEndpoints() {
 	log.Println("Shield-Provider Link API endpoints registered (Universal Shield-to-Provider Routing)")
 	log.Println("Unified Routing API endpoints registered (Cross-Protocol Routing)")
 	log.Println("Unified VPN API endpoints registered (Protocol-agnostic Interface/Connection Management)")
+	log.Println("IPSec/IKEv2 API endpoints registered (34 endpoints - Interface/Connection/Overlay/PKI)")
 }

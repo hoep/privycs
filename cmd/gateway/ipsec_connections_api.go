@@ -1,0 +1,615 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/gorilla/mux"
+	"github.com/lib/pq"
+)
+
+// ============================================================================
+// IPSec Connection API Handlers (Child SAs / Peers)
+// ============================================================================
+
+// HandleGetIPSecConnections returns all IPSec connections with optional filtering.
+// GET /api/v1/ipsec/connections
+func (g *Gateway) HandleGetIPSecConnections(w http.ResponseWriter, r *http.Request) {
+	interfaceIDStr := r.URL.Query().Get("interface_id")
+	isConnectedStr := r.URL.Query().Get("is_connected")
+	limitStr := r.URL.Query().Get("limit")
+	offsetStr := r.URL.Query().Get("offset")
+
+	limit := 100
+	offset := 0
+	if limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 1000 {
+			limit = l
+		}
+	}
+	if offsetStr != "" {
+		if o, err := strconv.Atoi(offsetStr); err == nil && o >= 0 {
+			offset = o
+		}
+	}
+
+	filter := &IPSecConnectionFilter{
+		Limit:  limit,
+		Offset: offset,
+	}
+	if interfaceIDStr != "" {
+		if id, err := strconv.Atoi(interfaceIDStr); err == nil {
+			filter.InterfaceID = &id
+		}
+	}
+	if isConnectedStr != "" {
+		connected := isConnectedStr == "true"
+		filter.IsConnected = &connected
+	}
+
+	connections, total, err := g.getIPSecConnections(r.Context(), filter)
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec connections: %v", err)
+		http.Error(w, "Failed to retrieve connections", http.StatusInternalServerError)
+		return
+	}
+
+	response := make([]IPSecConnectionResponse, 0, len(connections))
+	for _, conn := range connections {
+		response = append(response, convertIPSecConnectionToResponse(conn))
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"connections": response,
+		"total":       total,
+		"limit":       limit,
+		"offset":      offset,
+	})
+}
+
+// HandleGetIPSecConnection returns a single IPSec connection by ID.
+// GET /api/v1/ipsec/connections/{id}
+func (g *Gateway) HandleGetIPSecConnection(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	conn, err := g.getIPSecConnectionByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Connection not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		http.Error(w, "Failed to retrieve connection", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, convertIPSecConnectionToResponse(*conn))
+}
+
+// HandleCreateIPSecConnection creates a new IPSec connection (child SA).
+// POST /api/v1/ipsec/interfaces/{id}/connections
+func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	var req CreateIPSecConnectionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Override interface_id from path
+	req.InterfaceID = interfaceID
+
+	// Validate required fields
+	if req.ConnectionName == "" {
+		http.Error(w, "connection_name is required", http.StatusBadRequest)
+		return
+	}
+
+	// Get parent interface
+	iface, err := g.getIPSecInterfaceByID(r.Context(), interfaceID)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Interface not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec interface %d: %v", interfaceID, err)
+		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		return
+	}
+
+	// Verify agent is connected
+	agent := g.GetAgentByID(iface.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Send command to agent to add connection
+	msg := GatewayMessage{
+		Type:      "ipsec_add_connection",
+		AgentID:   iface.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"interface_name":  iface.InterfaceName,
+			"interface_id":    interfaceID,
+			"connection_name": req.ConnectionName,
+			"remote_id":       req.RemoteID,
+			"remote_address":  req.RemoteAddress,
+			"local_ts":        req.LocalTS,
+			"remote_ts":       req.RemoteTS,
+		},
+	}
+
+	log.Printf("INFO: Sending ipsec_add_connection command for connection %s on interface %s", req.ConnectionName, iface.InterfaceName)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		log.Printf("ERROR: Failed to add IPSec connection on agent: %v", err)
+		http.Error(w, "Failed to add connection on agent: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if resp != nil && resp.Data != nil {
+		if success, _ := resp.Data["success"].(bool); !success {
+			errMsg, _ := resp.Data["error"].(string)
+			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			http.Error(w, "Connection creation failed: "+errMsg, http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Create connection in database
+	created, err := g.createIPSecConnection(r.Context(), &req)
+	if err != nil {
+		log.Printf("ERROR: Failed to create IPSec connection in DB: %v", err)
+		http.Error(w, "Failed to create connection", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	g.respondJSON(w, convertIPSecConnectionToResponse(*created))
+}
+
+// HandleDeleteIPSecConnection deletes an IPSec connection.
+// DELETE /api/v1/ipsec/connections/{id}
+func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get existing connection
+	conn, err := g.getIPSecConnectionByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Connection not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		http.Error(w, "Failed to retrieve connection", http.StatusInternalServerError)
+		return
+	}
+
+	// Get parent interface
+	iface, err := g.getIPSecInterfaceByID(r.Context(), conn.InterfaceID)
+	if err != nil {
+		log.Printf("WARN: Failed to get parent interface for connection %d: %v", id, err)
+	}
+
+	// Verify agent is connected and send command
+	if iface != nil {
+		agent := g.GetAgentByID(iface.AgentID)
+		if agent != nil {
+			// Send command to agent to remove connection
+			msg := GatewayMessage{
+				Type:      "ipsec_remove_connection",
+				AgentID:   iface.AgentID,
+				Timestamp: time.Now(),
+				RequestID: uuid.New().String(),
+				Data: map[string]interface{}{
+					"interface_name":  iface.InterfaceName,
+					"interface_id":    conn.InterfaceID,
+					"connection_name": conn.ConnectionName,
+					"connection_id":   id,
+				},
+			}
+
+			log.Printf("INFO: Sending ipsec_remove_connection command for connection %s", conn.ConnectionName)
+			resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+			if err != nil {
+				log.Printf("WARN: Failed to remove IPSec connection on agent: %v", err)
+			} else if resp != nil && resp.Data != nil {
+				if success, _ := resp.Data["success"].(bool); !success {
+					errMsg, _ := resp.Data["error"].(string)
+					log.Printf("WARN: Agent reported failure: %s", errMsg)
+				}
+			}
+		}
+	}
+
+	// Delete from database
+	if err := g.deleteIPSecConnection(r.Context(), id); err != nil {
+		log.Printf("ERROR: Failed to delete IPSec connection from DB: %v", err)
+		http.Error(w, "Failed to delete connection", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// HandleInitiateIPSecConnection initiates an IPSec connection (child SA).
+// POST /api/v1/ipsec/connections/{id}/initiate
+func (g *Gateway) HandleInitiateIPSecConnection(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get existing connection
+	conn, err := g.getIPSecConnectionByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Connection not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		http.Error(w, "Failed to retrieve connection", http.StatusInternalServerError)
+		return
+	}
+
+	// Get parent interface
+	iface, err := g.getIPSecInterfaceByID(r.Context(), conn.InterfaceID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get parent interface for connection %d: %v", id, err)
+		http.Error(w, "Failed to retrieve parent interface", http.StatusInternalServerError)
+		return
+	}
+
+	// Verify agent is connected
+	agent := g.GetAgentByID(iface.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Send initiate command to agent
+	msg := GatewayMessage{
+		Type:      "ipsec_initiate",
+		AgentID:   iface.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"interface_name":  iface.InterfaceName,
+			"interface_id":    conn.InterfaceID,
+			"connection_name": conn.ConnectionName,
+			"connection_id":   id,
+		},
+	}
+
+	log.Printf("INFO: Sending ipsec_initiate command for connection %s", conn.ConnectionName)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		log.Printf("ERROR: Failed to initiate IPSec connection on agent: %v", err)
+		http.Error(w, "Failed to initiate connection on agent: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if resp != nil && resp.Data != nil {
+		if success, _ := resp.Data["success"].(bool); !success {
+			errMsg, _ := resp.Data["error"].(string)
+			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			http.Error(w, "Connection initiation failed: "+errMsg, http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Update connection status in database
+	if err := g.updateIPSecConnectionStatus(r.Context(), id, true); err != nil {
+		log.Printf("WARN: Failed to update connection status: %v", err)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Connection initiated successfully",
+	})
+}
+
+// HandleTerminateIPSecConnection terminates an IPSec connection (child SA).
+// POST /api/v1/ipsec/connections/{id}/terminate
+func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get existing connection
+	conn, err := g.getIPSecConnectionByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Connection not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		http.Error(w, "Failed to retrieve connection", http.StatusInternalServerError)
+		return
+	}
+
+	// Get parent interface
+	iface, err := g.getIPSecInterfaceByID(r.Context(), conn.InterfaceID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get parent interface for connection %d: %v", id, err)
+		http.Error(w, "Failed to retrieve parent interface", http.StatusInternalServerError)
+		return
+	}
+
+	// Verify agent is connected
+	agent := g.GetAgentByID(iface.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Send terminate command to agent
+	msg := GatewayMessage{
+		Type:      "ipsec_terminate",
+		AgentID:   iface.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"interface_name":  iface.InterfaceName,
+			"interface_id":    conn.InterfaceID,
+			"connection_name": conn.ConnectionName,
+			"connection_id":   id,
+		},
+	}
+
+	log.Printf("INFO: Sending ipsec_terminate command for connection %s", conn.ConnectionName)
+	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		log.Printf("ERROR: Failed to terminate IPSec connection on agent: %v", err)
+		http.Error(w, "Failed to terminate connection on agent: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if resp != nil && resp.Data != nil {
+		if success, _ := resp.Data["success"].(bool); !success {
+			errMsg, _ := resp.Data["error"].(string)
+			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			http.Error(w, "Connection termination failed: "+errMsg, http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Update connection status in database
+	if err := g.updateIPSecConnectionStatus(r.Context(), id, false); err != nil {
+		log.Printf("WARN: Failed to update connection status: %v", err)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Connection terminated successfully",
+	})
+}
+
+// ============================================================================
+// Database Operations
+// ============================================================================
+
+func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnectionFilter) ([]IPSecConnection, int, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		SELECT c.id, c.interface_id, c.connection_name, c.remote_id, c.remote_address,
+		       c.local_ts, c.remote_ts, c.is_connected, c.connected_since,
+		       c.bytes_in, c.bytes_out, c.packets_in, c.packets_out,
+		       c.ike_sa_state, c.child_sa_state, c.rekey_time, c.user_id,
+		       c.created_at, c.updated_at,
+		       i.interface_name, i.agent_id
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE 1=1
+	`
+	args := []interface{}{}
+	argIdx := 1
+
+	if filter.InterfaceID != nil {
+		query += fmt.Sprintf(" AND c.interface_id = $%d", argIdx)
+		args = append(args, *filter.InterfaceID)
+		argIdx++
+	}
+	if filter.IsConnected != nil {
+		query += fmt.Sprintf(" AND c.is_connected = $%d", argIdx)
+		args = append(args, *filter.IsConnected)
+		argIdx++
+	}
+
+	// Get total count
+	countQuery := "SELECT COUNT(*) FROM ipsec_connections c WHERE 1=1"
+	countArgs := []interface{}{}
+	countIdx := 1
+	if filter.InterfaceID != nil {
+		countQuery += fmt.Sprintf(" AND c.interface_id = $%d", countIdx)
+		countArgs = append(countArgs, *filter.InterfaceID)
+		countIdx++
+	}
+	if filter.IsConnected != nil {
+		countQuery += fmt.Sprintf(" AND c.is_connected = $%d", countIdx)
+		countArgs = append(countArgs, *filter.IsConnected)
+		countIdx++
+	}
+
+	var total int
+	if err := db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	// Add pagination
+	query += fmt.Sprintf(" ORDER BY c.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
+	args = append(args, filter.Limit, filter.Offset)
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	connections := []IPSecConnection{}
+	for rows.Next() {
+		var conn IPSecConnection
+		err := rows.Scan(
+			&conn.ID, &conn.InterfaceID, &conn.ConnectionName, &conn.RemoteID, &conn.RemoteAddress,
+			pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), &conn.IsConnected, &conn.ConnectedSince,
+			&conn.BytesIn, &conn.BytesOut, &conn.PacketsIn, &conn.PacketsOut,
+			&conn.IKESAState, &conn.ChildSAState, &conn.RekeyTime, &conn.UserID,
+			&conn.CreatedAt, &conn.UpdatedAt,
+			&conn.InterfaceName, &conn.AgentID,
+		)
+		if err != nil {
+			log.Printf("ERROR: Failed to scan IPSec connection: %v", err)
+			continue
+		}
+		connections = append(connections, conn)
+	}
+
+	return connections, total, nil
+}
+
+func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecConnection, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		SELECT c.id, c.interface_id, c.connection_name, c.remote_id, c.remote_address,
+		       c.local_ts, c.remote_ts, c.is_connected, c.connected_since,
+		       c.bytes_in, c.bytes_out, c.packets_in, c.packets_out,
+		       c.ike_sa_state, c.child_sa_state, c.rekey_time, c.user_id,
+		       c.created_at, c.updated_at,
+		       i.interface_name, i.agent_id
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1
+	`
+
+	var conn IPSecConnection
+	err := db.QueryRowContext(ctx, query, id).Scan(
+		&conn.ID, &conn.InterfaceID, &conn.ConnectionName, &conn.RemoteID, &conn.RemoteAddress,
+		pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), &conn.IsConnected, &conn.ConnectedSince,
+		&conn.BytesIn, &conn.BytesOut, &conn.PacketsIn, &conn.PacketsOut,
+		&conn.IKESAState, &conn.ChildSAState, &conn.RekeyTime, &conn.UserID,
+		&conn.CreatedAt, &conn.UpdatedAt,
+		&conn.InterfaceName, &conn.AgentID,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &conn, nil
+}
+
+func (g *Gateway) getIPSecConnectionsByInterfaceID(ctx context.Context, interfaceID int) ([]IPSecConnection, error) {
+	filter := &IPSecConnectionFilter{
+		InterfaceID: &interfaceID,
+		Limit:       1000,
+		Offset:      0,
+	}
+	connections, _, err := g.getIPSecConnections(ctx, filter)
+	return connections, err
+}
+
+func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecConnectionRequest) (*IPSecConnection, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		INSERT INTO ipsec_connections (
+			interface_id, connection_name, remote_id, remote_address,
+			local_ts, remote_ts, user_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, created_at, updated_at
+	`
+
+	var id int
+	var createdAt, updatedAt time.Time
+	err := db.QueryRowContext(ctx, query,
+		req.InterfaceID, req.ConnectionName, req.RemoteID, req.RemoteAddress,
+		pq.Array(req.LocalTS), pq.Array(req.RemoteTS), req.UserID,
+	).Scan(&id, &createdAt, &updatedAt)
+	if err != nil {
+		return nil, err
+	}
+
+	return g.getIPSecConnectionByID(ctx, id)
+}
+
+func (g *Gateway) deleteIPSecConnection(ctx context.Context, id int) error {
+	db := g.dbManager.GetDB()
+	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE id = $1", id)
+	return err
+}
+
+func (g *Gateway) updateIPSecConnectionStatus(ctx context.Context, id int, isConnected bool) error {
+	db := g.dbManager.GetDB()
+
+	if isConnected {
+		_, err := db.ExecContext(ctx,
+			"UPDATE ipsec_connections SET is_connected = true, connected_since = NOW(), updated_at = NOW() WHERE id = $1", id)
+		return err
+	}
+
+	_, err := db.ExecContext(ctx,
+		"UPDATE ipsec_connections SET is_connected = false, connected_since = NULL, updated_at = NOW() WHERE id = $1", id)
+	return err
+}
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionResponse {
+	return IPSecConnectionResponse{
+		ID:             conn.ID,
+		InterfaceID:    conn.InterfaceID,
+		InterfaceName:  conn.InterfaceName,
+		ConnectionName: conn.ConnectionName,
+		RemoteID:       conn.RemoteID,
+		RemoteAddress:  conn.RemoteAddress,
+		LocalTS:        conn.LocalTS,
+		RemoteTS:       conn.RemoteTS,
+		IsConnected:    conn.IsConnected,
+		ConnectedSince: conn.ConnectedSince,
+		BytesIn:        conn.BytesIn,
+		BytesOut:       conn.BytesOut,
+		IKESAState:     conn.IKESAState,
+		ChildSAState:   conn.ChildSAState,
+		UserID:         conn.UserID,
+		CreatedAt:      conn.CreatedAt,
+		UpdatedAt:      conn.UpdatedAt,
+	}
+}

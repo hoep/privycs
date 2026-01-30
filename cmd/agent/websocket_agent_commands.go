@@ -12,7 +12,7 @@ import (
 // ============================================================================
 //
 // This file implements the core command routing and basic agent commands.
-// WireGuard-specific commands are in websocket_agent_wireguard.go
+// Protocol-specific commands are in their respective files.
 //
 // Supported command categories:
 // - Service Control: restart_service
@@ -20,11 +20,13 @@ import (
 // - Configuration: update_config
 // - Network Detection: detect_public_ip
 // - WireGuard Management: (see websocket_agent_wireguard.go)
+// - OpenVPN Management: (see websocket_agent_openvpn.go, websocket_agent_openvpn_pki.go)
+// - IPSec/IKEv2 Management: (see ipsec_commands.go) - strongSwan/charon integration via VICI
 // - Overlay Multi-Hop VPN: (see websocket_agent_overlay.go, websocket_agent_overlay_routing.go)
-// - Overlay Namespace (WireGuard): (see websocket_agent_overlay_namespace.go) - WireGuard provider peers in isolated namespaces
-// - Overlay Namespace (OpenVPN): (see websocket_agent_ovpn_overlay_namespace.go) - OpenVPN provider exits in isolated namespaces
-// - Overlay Client Routing: (see websocket_agent_overlay_client_routing.go) - Policy-based routing through VPN exits
-// - Cross-Protocol Routing: (see websocket_agent_cross_protocol_routing.go) - WireGuard/OpenVPN client to any exit
+// - Overlay Namespace (WireGuard): (see websocket_agent_overlay_namespace.go)
+// - Overlay Namespace (OpenVPN): (see websocket_agent_ovpn_overlay_namespace.go)
+// - Overlay Client Routing: (see websocket_agent_overlay_client_routing.go)
+// - Cross-Protocol Routing: (see websocket_agent_cross_protocol_routing.go)
 // - CrowdSec Integration: (see crowdsec_commands.go)
 // - Suricata IDS/IPS: (see suricata_commands.go)
 
@@ -253,6 +255,65 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.shieldProviderLinkDeactivateCommand(args)
 	case "shield_update_bypass_networks":
 		return w.shieldUpdateBypassNetworksCommand(args)
+	// IPSec/IKEv2 Interface Management Commands (see ipsec_commands.go)
+	case "ipsec_create_interface":
+		return w.ipsecCreateInterfaceCommand(args)
+	case "ipsec_update_interface":
+		return w.ipsecUpdateInterfaceCommand(args)
+	case "ipsec_delete_interface":
+		return w.ipsecDeleteInterfaceCommand(args)
+	case "ipsec_start_interface", "ipsec_start":
+		return w.ipsecStartInterfaceCommand(args)
+	case "ipsec_stop_interface", "ipsec_stop":
+		return w.ipsecStopInterfaceCommand(args)
+	case "ipsec_restart_interface", "ipsec_restart":
+		return w.ipsecRestartInterfaceCommand(args)
+	// IPSec Status and Metrics Commands
+	case "ipsec_get_status", "ipsec_status":
+		return w.ipsecGetStatusCommand(args)
+	case "ipsec_get_stats", "ipsec_stats":
+		return w.ipsecGetStatsCommand(args)
+	case "ipsec_list_sas":
+		return w.ipsecListSAsCommand(args)
+	case "ipsec_list_conns":
+		return w.ipsecListConnsCommand(args)
+	// IPSec Child SA Management Commands
+	case "ipsec_add_connection":
+		return w.ipsecAddConnectionCommand(args)
+	case "ipsec_remove_connection":
+		return w.ipsecRemoveConnectionCommand(args)
+	case "ipsec_initiate":
+		return w.ipsecInitiateCommand(args)
+	case "ipsec_terminate":
+		return w.ipsecTerminateCommand(args)
+	// IPSec Certificate and Key Management Commands
+	case "ipsec_load_cert":
+		return w.ipsecLoadCertCommand(args)
+	case "ipsec_load_key":
+		return w.ipsecLoadKeyCommand(args)
+	case "ipsec_load_shared":
+		return w.ipsecLoadSharedCommand(args)
+	// IPSec Overlay Namespace Commands (see ipsec_overlay_commands.go)
+	case "ipsec_overlay_create":
+		return w.ipsecOverlayCreateCommand(args)
+	case "ipsec_overlay_setup_routing":
+		return w.ipsecOverlaySetupRoutingCommand(args)
+	case "ipsec_overlay_start":
+		return w.ipsecOverlayStartCommand(args)
+	case "ipsec_overlay_stop":
+		return w.ipsecOverlayStopCommand(args)
+	case "ipsec_overlay_delete":
+		return w.ipsecOverlayDeleteCommand(args)
+	case "ipsec_overlay_status":
+		return w.ipsecOverlayStatusCommand(args)
+	case "ipsec_overlay_activate":
+		return w.ipsecOverlayActivateCommand(args)
+	case "ipsec_overlay_deactivate":
+		return w.ipsecOverlayDeactivateCommand(args)
+	case "ipsec_overlay_health_check":
+		return w.ipsecOverlayHealthCheckCommand(args)
+	case "ipsec_overlay_list":
+		return w.ipsecOverlayListCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

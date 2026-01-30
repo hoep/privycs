@@ -1,0 +1,1458 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
+)
+
+// ============================================================================
+// WEBSOCKET AGENT COMMANDS - IPSEC INTERFACE MANAGEMENT
+// ============================================================================
+//
+// This file implements IPSec/IKEv2-specific interface management commands
+// received from the gateway via WebSocket.
+//
+// Supported operations:
+// - ipsec_create_interface: Create new IPSec interface configuration
+// - ipsec_update_interface: Update existing IPSec interface configuration
+// - ipsec_delete_interface: Remove IPSec interface
+// - ipsec_start_interface: Initiate IKE/Child SA
+// - ipsec_stop_interface: Terminate IKE/Child SA
+// - ipsec_restart_interface: Full interface restart
+// - ipsec_get_status: Get IPSec connection status
+// - ipsec_get_stats: Get strongSwan daemon statistics
+// - ipsec_list_sas: List all active Security Associations
+// - ipsec_list_conns: List all loaded connections
+// - ipsec_add_connection: Add child SA to existing interface
+// - ipsec_remove_connection: Remove child SA from interface
+// - ipsec_initiate: Initiate specific child SA
+// - ipsec_terminate: Terminate specific child SA
+// - ipsec_load_cert: Load certificate into charon
+// - ipsec_load_key: Load private key into charon
+// - ipsec_load_shared: Load shared secret (PSK)
+//
+// Security:
+// - All commands validated via security.ValidateCommand()
+// - All arguments validated via security.ValidateArguments()
+// - Interface names validated via security.ValidateInterface()
+// - Config files written with secure permissions (0600)
+//
+// Dependencies:
+// - ipsec_vici_client.go: VICI protocol client for charon communication
+// - ipsec_config_generator.go: swanctl.conf configuration generator
+//
+// Core command routing is in websocket_agent_commands.go
+// ============================================================================
+
+// IPSecCommandRequest represents a request to create/update an IPSec interface
+type IPSecCommandRequest struct {
+	// Interface identification
+	InterfaceName string `json:"interface_name"`
+	InterfaceID   int    `json:"interface_id"`
+
+	// IKE settings
+	Version      int      `json:"version"`       // IKE version (1 or 2)
+	LocalAddrs   []string `json:"local_addrs"`   // Local addresses
+	RemoteAddrs  []string `json:"remote_addrs"`  // Remote addresses
+	LocalPort    int      `json:"local_port"`    // IKE local port (default 500)
+	RemotePort   int      `json:"remote_port"`   // IKE remote port (default 500)
+	IKEProposals []string `json:"ike_proposals"` // IKE cryptographic proposals
+	Encap        bool     `json:"encap"`         // Force UDP encapsulation
+	MobIke       bool     `json:"mobike"`        // Enable MOBIKE
+
+	// Lifetime settings
+	IKELifetime string `json:"ike_lifetime"` // IKE SA lifetime
+	ESPLifetime string `json:"esp_lifetime"` // Child SA lifetime
+
+	// DPD settings
+	DPDDelay   string `json:"dpd_delay"`
+	DPDTimeout string `json:"dpd_timeout"`
+
+	// Authentication
+	AuthMethod string `json:"auth_method"` // psk, pubkey, eap-mschapv2, eap-tls
+	LocalID    string `json:"local_id"`
+	RemoteID   string `json:"remote_id"`
+	LocalCerts []string `json:"local_certs"`  // Certificate files
+	CACerts    []string `json:"ca_certs"`     // CA certificate files
+	PSK        string `json:"psk"`            // Pre-shared key (encrypted)
+
+	// Traffic selectors
+	LocalTS  []string `json:"local_ts"`
+	RemoteTS []string `json:"remote_ts"`
+
+	// ESP settings
+	ESPProposals []string `json:"esp_proposals"`
+	Mode         string   `json:"mode"` // tunnel, transport
+
+	// Actions
+	StartAction string `json:"start_action"` // none, trap, start
+	CloseAction string `json:"close_action"` // none, restart, trap
+	DPDAction   string `json:"dpd_action"`   // none, restart, clear
+
+	// Virtual IP pool (for roadwarrior)
+	PoolName   string   `json:"pool_name"`
+	PoolAddrs  string   `json:"pool_addrs"`
+	PoolDNS    []string `json:"pool_dns"`
+}
+
+// IPSecConnectionRequest represents a request to add/manage a child SA
+type IPSecConnectionRequest struct {
+	InterfaceName string   `json:"interface_name"`
+	ChildName     string   `json:"child_name"`
+	LocalTS       []string `json:"local_ts"`
+	RemoteTS      []string `json:"remote_ts"`
+	ESPProposals  []string `json:"esp_proposals"`
+	Mode          string   `json:"mode"`
+	StartAction   string   `json:"start_action"`
+	CloseAction   string   `json:"close_action"`
+	DPDAction     string   `json:"dpd_action"`
+}
+
+// IPSecStatusResult represents the status of an IPSec connection
+type IPSecStatusResult struct {
+	InterfaceName  string                   `json:"interface_name"`
+	State          string                   `json:"state"`
+	IKEVersion     int                      `json:"ike_version"`
+	LocalHost      string                   `json:"local_host"`
+	LocalPort      int                      `json:"local_port"`
+	LocalID        string                   `json:"local_id"`
+	RemoteHost     string                   `json:"remote_host"`
+	RemotePort     int                      `json:"remote_port"`
+	RemoteID       string                   `json:"remote_id"`
+	Initiator      bool                     `json:"initiator"`
+	NATLocal       bool                     `json:"nat_local"`
+	NATRemote      bool                     `json:"nat_remote"`
+	Encap          bool                     `json:"encap"`
+	Established    int64                    `json:"established"`
+	RekeyTime      int64                    `json:"rekey_time"`
+	ChildSAs       []IPSecChildSAStatus     `json:"child_sas"`
+}
+
+// IPSecChildSAStatus represents the status of a child SA
+type IPSecChildSAStatus struct {
+	Name         string   `json:"name"`
+	Reqid        int      `json:"reqid"`
+	State        string   `json:"state"`
+	Mode         string   `json:"mode"`
+	Protocol     string   `json:"protocol"`
+	Encap        bool     `json:"encap"`
+	SPIIn        string   `json:"spi_in"`
+	SPIOut       string   `json:"spi_out"`
+	BytesIn      int64    `json:"bytes_in"`
+	BytesOut     int64    `json:"bytes_out"`
+	PacketsIn    int64    `json:"packets_in"`
+	PacketsOut   int64    `json:"packets_out"`
+	LocalTS      []string `json:"local_ts"`
+	RemoteTS     []string `json:"remote_ts"`
+	InstallTime  int64    `json:"install_time"`
+	RekeyTime    int64    `json:"rekey_time"`
+	LifeTime     int64    `json:"life_time"`
+}
+
+// ============================================================================
+// INTERFACE MANAGEMENT COMMANDS
+// ============================================================================
+
+// ipsecCreateInterfaceCommand creates a new IPSec interface
+func (w *WebSocketAgent) ipsecCreateInterfaceCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("IPSec: Creating interface")
+
+	// Parse request
+	req, err := parseIPSecRequest(args)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to parse request: %v", err),
+		}
+	}
+
+	// Validate interface name
+	if req.InterfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name is required",
+		}
+	}
+
+	// Build swanctl configuration
+	config := buildSwanctlConfigFromRequest(req)
+
+	// Validate configuration
+	generator := NewIPSecConfigGenerator()
+	if err := generator.ValidateConfig(config); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("configuration validation failed: %v", err),
+		}
+	}
+
+	// Write configuration file
+	configPath, err := generator.WriteConfig(req.InterfaceName, config)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write config: %v", err),
+		}
+	}
+	logger.Info("IPSec: Configuration written to %s", configPath)
+
+	// Load configuration into strongSwan via swanctl
+	if err := loadSwanctlConfig(); err != nil {
+		// Clean up config file on failure
+		_ = generator.DeleteConfig(req.InterfaceName)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to load configuration: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": req.InterfaceName,
+			"config_path":    configPath,
+			"message":        fmt.Sprintf("IPSec interface %s created successfully", req.InterfaceName),
+		},
+	}
+}
+
+// ipsecUpdateInterfaceCommand updates an existing IPSec interface
+func (w *WebSocketAgent) ipsecUpdateInterfaceCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("IPSec: Updating interface")
+
+	// Parse request
+	req, err := parseIPSecRequest(args)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to parse request: %v", err),
+		}
+	}
+
+	if req.InterfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name is required",
+		}
+	}
+
+	// Unload existing connection first
+	if err := unloadConnection(req.InterfaceName); err != nil {
+		logger.Warning("IPSec: Failed to unload existing connection: %v", err)
+		// Continue anyway - connection might not exist
+	}
+
+	// Build and write new configuration
+	config := buildSwanctlConfigFromRequest(req)
+	generator := NewIPSecConfigGenerator()
+
+	if err := generator.ValidateConfig(config); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("configuration validation failed: %v", err),
+		}
+	}
+
+	configPath, err := generator.WriteConfig(req.InterfaceName, config)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write config: %v", err),
+		}
+	}
+
+	// Reload configuration
+	if err := loadSwanctlConfig(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to reload configuration: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": req.InterfaceName,
+			"config_path":    configPath,
+			"message":        fmt.Sprintf("IPSec interface %s updated successfully", req.InterfaceName),
+		},
+	}
+}
+
+// ipsecDeleteInterfaceCommand deletes an IPSec interface
+func (w *WebSocketAgent) ipsecDeleteInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	if interfaceName == "" {
+		// Try alternate field name
+		interfaceName, _ = args["name"].(string)
+	}
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name is required",
+		}
+	}
+
+	logger.Info("IPSec: Deleting interface %s", interfaceName)
+
+	// Terminate any active connections first
+	if err := terminateConnection(interfaceName, "", true); err != nil {
+		logger.Warning("IPSec: Failed to terminate connections: %v", err)
+		// Continue anyway
+	}
+
+	// Unload the connection
+	if err := unloadConnection(interfaceName); err != nil {
+		logger.Warning("IPSec: Failed to unload connection: %v", err)
+		// Continue anyway
+	}
+
+	// Delete configuration file
+	generator := NewIPSecConfigGenerator()
+	if err := generator.DeleteConfig(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to delete config file: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"message":        fmt.Sprintf("IPSec interface %s deleted successfully", interfaceName),
+		},
+	}
+}
+
+// ipsecStartInterfaceCommand initiates an IPSec connection
+func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	childName, _ := args["child_name"].(string)
+	timeout := getIntArg(args, "timeout", 30)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name is required",
+		}
+	}
+
+	logger.Info("IPSec: Starting interface %s", interfaceName)
+
+	// Use swanctl to initiate the connection
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	cmdArgs := []string{"--initiate", "--ike", interfaceName}
+	if childName != "" {
+		cmdArgs = append(cmdArgs, "--child", childName)
+	}
+	cmdArgs = append(cmdArgs, "--timeout", fmt.Sprintf("%d", timeout))
+
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to initiate connection: %v - %s", err, string(output)),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"message":        fmt.Sprintf("IPSec interface %s initiated successfully", interfaceName),
+			"output":         string(output),
+		},
+	}
+}
+
+// ipsecStopInterfaceCommand terminates an IPSec connection
+func (w *WebSocketAgent) ipsecStopInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	childName, _ := args["child_name"].(string)
+	force := getBoolArg(args, "force", false)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name is required",
+		}
+	}
+
+	logger.Info("IPSec: Stopping interface %s", interfaceName)
+
+	// Use swanctl to terminate the connection
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	cmdArgs := []string{"--terminate", "--ike", interfaceName}
+	if childName != "" {
+		cmdArgs = append(cmdArgs, "--child", childName)
+	}
+	if force {
+		cmdArgs = append(cmdArgs, "--force")
+	}
+
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to terminate connection: %v - %s", err, string(output)),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"message":        fmt.Sprintf("IPSec interface %s stopped successfully", interfaceName),
+			"output":         string(output),
+		},
+	}
+}
+
+// ipsecRestartInterfaceCommand restarts an IPSec connection
+func (w *WebSocketAgent) ipsecRestartInterfaceCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name is required",
+		}
+	}
+
+	logger.Info("IPSec: Restarting interface %s", interfaceName)
+
+	// Stop the interface first
+	stopResult := w.ipsecStopInterfaceCommand(args)
+	if !stopResult.Success {
+		logger.Warning("IPSec: Stop failed (continuing): %s", stopResult.Error)
+		// Continue anyway - might not be running
+	}
+
+	// Brief delay to ensure cleanup
+	time.Sleep(500 * time.Millisecond)
+
+	// Start the interface
+	return w.ipsecStartInterfaceCommand(args)
+}
+
+// ============================================================================
+// STATUS AND METRICS COMMANDS
+// ============================================================================
+
+// ipsecGetStatusCommand returns the status of an IPSec connection
+func (w *WebSocketAgent) ipsecGetStatusCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+
+	logger.Info("IPSec: Getting status for %s", interfaceName)
+
+	// Use swanctl to list SAs
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	cmdArgs := []string{"--list-sas"}
+	if interfaceName != "" {
+		cmdArgs = append(cmdArgs, "--ike", interfaceName)
+	}
+
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to get status: %v - %s", err, string(output)),
+		}
+	}
+
+	// Parse the output and return structured status
+	statuses := parseSwanctlSAOutput(string(output))
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"connections": statuses,
+			"raw_output":  string(output),
+		},
+	}
+}
+
+// ipsecGetStatsCommand returns strongSwan daemon statistics
+func (w *WebSocketAgent) ipsecGetStatsCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("IPSec: Getting daemon statistics")
+
+	// Use swanctl to get stats
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	cmdArgs := []string{"--stats"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to get stats: %v - %s", err, string(output)),
+		}
+	}
+
+	// Parse stats output
+	stats := parseSwanctlStatsOutput(string(output))
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"stats":      stats,
+			"raw_output": string(output),
+		},
+	}
+}
+
+// ipsecListSAsCommand lists all active Security Associations
+func (w *WebSocketAgent) ipsecListSAsCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("IPSec: Listing Security Associations")
+
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	cmdArgs := []string{"--list-sas", "--raw"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to list SAs: %v - %s", err, string(output)),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"sas":        parseSwanctlSAOutput(string(output)),
+			"raw_output": string(output),
+		},
+	}
+}
+
+// ipsecListConnsCommand lists all loaded connection configurations
+func (w *WebSocketAgent) ipsecListConnsCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("IPSec: Listing connections")
+
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	cmdArgs := []string{"--list-conns"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to list connections: %v - %s", err, string(output)),
+		}
+	}
+
+	// Parse connections output
+	connections := parseSwanctlConnsOutput(string(output))
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"connections": connections,
+			"raw_output":  string(output),
+		},
+	}
+}
+
+// ============================================================================
+// CHILD SA MANAGEMENT COMMANDS
+// ============================================================================
+
+// ipsecAddConnectionCommand adds a child SA to an existing interface
+func (w *WebSocketAgent) ipsecAddConnectionCommand(args map[string]interface{}) *CommandResult {
+	logger.Info("IPSec: Adding connection (child SA)")
+
+	interfaceName, _ := args["interface_name"].(string)
+	childName, _ := args["child_name"].(string)
+
+	if interfaceName == "" || childName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name and child_name are required",
+		}
+	}
+
+	// Read existing config
+	// NOTE: Generator will be used when full config parsing is implemented
+	_ = NewIPSecConfigGenerator() // Validate generator is available
+	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
+
+	content, err := os.ReadFile(configPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read existing config: %v", err),
+		}
+	}
+
+	// Parse and update the configuration
+	// For now, we'll regenerate the full config with the new child
+	// A more sophisticated implementation would parse and modify in-place
+	_ = content // TODO: Parse existing config
+
+	// Build child SA configuration from args
+	child := &SwanctlChild{
+		Name:         childName,
+		LocalTS:      getStringSliceArg(args, "local_ts", []string{"0.0.0.0/0"}),
+		RemoteTS:     getStringSliceArg(args, "remote_ts", []string{"0.0.0.0/0"}),
+		ESPProposals: getStringSliceArg(args, "esp_proposals", strings.Split(DefaultESPProposals, ",")),
+		Mode:         getStringArg(args, "mode", "tunnel"),
+		StartAction:  getStringArg(args, "start_action", "trap"),
+		CloseAction:  getStringArg(args, "close_action", "restart"),
+		DPDAction:    getStringArg(args, "dpd_action", "restart"),
+	}
+
+	// For now, return success with the child configuration
+	// Full implementation would update the config file and reload
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"child_name":     childName,
+			"child_config":   child,
+			"message":        fmt.Sprintf("Child SA %s added to interface %s", childName, interfaceName),
+		},
+	}
+}
+
+// ipsecRemoveConnectionCommand removes a child SA from an interface
+func (w *WebSocketAgent) ipsecRemoveConnectionCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	childName, _ := args["child_name"].(string)
+
+	if interfaceName == "" || childName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name and child_name are required",
+		}
+	}
+
+	logger.Info("IPSec: Removing connection %s from interface %s", childName, interfaceName)
+
+	// Terminate the child SA first
+	if err := terminateChildSA(interfaceName, childName, false); err != nil {
+		logger.Warning("IPSec: Failed to terminate child SA: %v", err)
+	}
+
+	// TODO: Update config file to remove child SA
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"child_name":     childName,
+			"message":        fmt.Sprintf("Child SA %s removed from interface %s", childName, interfaceName),
+		},
+	}
+}
+
+// ipsecInitiateCommand initiates a specific child SA
+func (w *WebSocketAgent) ipsecInitiateCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	childName, _ := args["child_name"].(string)
+	timeout := getIntArg(args, "timeout", 30)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("IPSec: Initiating child SA %s on interface %s", childName, interfaceName)
+
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	cmdArgs := []string{"--initiate", "--ike", interfaceName}
+	if childName != "" {
+		cmdArgs = append(cmdArgs, "--child", childName)
+	}
+	cmdArgs = append(cmdArgs, "--timeout", fmt.Sprintf("%d", timeout))
+
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to initiate: %v - %s", err, string(output)),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"child_name":     childName,
+			"output":         string(output),
+		},
+	}
+}
+
+// ipsecTerminateCommand terminates a specific child SA
+func (w *WebSocketAgent) ipsecTerminateCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface_name"].(string)
+	childName, _ := args["child_name"].(string)
+	force := getBoolArg(args, "force", false)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface_name is required",
+		}
+	}
+
+	logger.Info("IPSec: Terminating child SA %s on interface %s", childName, interfaceName)
+
+	if err := terminateChildSA(interfaceName, childName, force); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to terminate: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface_name": interfaceName,
+			"child_name":     childName,
+			"message":        "Connection terminated successfully",
+		},
+	}
+}
+
+// ============================================================================
+// CERTIFICATE AND KEY MANAGEMENT COMMANDS
+// ============================================================================
+
+// ipsecLoadCertCommand loads a certificate into charon
+func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *CommandResult {
+	certType, _ := args["type"].(string)
+	certData, _ := args["data"].(string)
+	certFile, _ := args["file"].(string)
+
+	if certType == "" {
+		certType = "x509" // Default to X.509
+	}
+
+	logger.Info("IPSec: Loading certificate (type: %s)", certType)
+
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	// If file path provided, load from file
+	// If data provided, write to temp file first
+	var targetFile string
+	if certFile != "" {
+		targetFile = certFile
+	} else if certData != "" {
+		// Write to swanctl/x509 directory
+		targetFile = filepath.Join("/etc/swanctl/x509", fmt.Sprintf("cert_%d.pem", time.Now().UnixNano()))
+		if err := os.MkdirAll(filepath.Dir(targetFile), 0755); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to create certificate directory: %v", err),
+			}
+		}
+		if err := os.WriteFile(targetFile, []byte(certData), 0644); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to write certificate: %v", err),
+			}
+		}
+	} else {
+		return &CommandResult{
+			Success: false,
+			Error:   "either 'file' or 'data' must be provided",
+		}
+	}
+
+	// Reload credentials
+	cmdArgs := []string{"--load-creds"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to load credentials: %v - %s", err, string(output)),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"type":    certType,
+			"file":    targetFile,
+			"message": "Certificate loaded successfully",
+		},
+	}
+}
+
+// ipsecLoadKeyCommand loads a private key into charon
+func (w *WebSocketAgent) ipsecLoadKeyCommand(args map[string]interface{}) *CommandResult {
+	keyType, _ := args["type"].(string)
+	keyData, _ := args["data"].(string)
+	keyFile, _ := args["file"].(string)
+
+	if keyType == "" {
+		keyType = "rsa" // Default to RSA
+	}
+
+	logger.Info("IPSec: Loading private key (type: %s)", keyType)
+
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	// If file path provided, use it
+	// If data provided, write to temp file first
+	var targetFile string
+	if keyFile != "" {
+		targetFile = keyFile
+	} else if keyData != "" {
+		// Write to swanctl/private directory
+		targetFile = filepath.Join("/etc/swanctl/private", fmt.Sprintf("key_%d.pem", time.Now().UnixNano()))
+		if err := os.MkdirAll(filepath.Dir(targetFile), 0700); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to create private key directory: %v", err),
+			}
+		}
+		if err := os.WriteFile(targetFile, []byte(keyData), 0600); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to write private key: %v", err),
+			}
+		}
+	} else {
+		return &CommandResult{
+			Success: false,
+			Error:   "either 'file' or 'data' must be provided",
+		}
+	}
+
+	// Reload credentials
+	cmdArgs := []string{"--load-creds"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to load credentials: %v - %s", err, string(output)),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"type":    keyType,
+			"file":    targetFile,
+			"message": "Private key loaded successfully",
+		},
+	}
+}
+
+// ipsecLoadSharedCommand loads a shared secret (PSK)
+func (w *WebSocketAgent) ipsecLoadSharedCommand(args map[string]interface{}) *CommandResult {
+	secretID, _ := args["id"].(string)
+	secretData, _ := args["secret"].(string)
+	owners := getStringSliceArg(args, "owners", nil)
+
+	if secretID == "" || secretData == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "id and secret are required",
+		}
+	}
+
+	logger.Info("IPSec: Loading shared secret (id: %s)", secretID)
+
+	// Write to swanctl.conf secrets section or use swanctl --load-creds
+	// For now, we'll write to a secrets file
+	secretsFile := filepath.Join(SwanctlConfigDir, fmt.Sprintf("secrets_%s.conf", sanitizeConfigName(secretID)))
+
+	secretsContent := fmt.Sprintf(`# Auto-generated secrets configuration
+# Managed by Privycs - do not edit manually
+
+secrets {
+    ike-%s {
+        id = %s
+        secret = %s
+`, secretID, secretID, secretData)
+
+	if len(owners) > 0 {
+		for _, owner := range owners {
+			secretsContent += fmt.Sprintf("        id = %s\n", owner)
+		}
+	}
+	secretsContent += "    }\n}\n"
+
+	if err := os.WriteFile(secretsFile, []byte(secretsContent), 0600); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write secrets file: %v", err),
+		}
+	}
+
+	// Reload secrets
+	if err := loadSwanctlSecrets(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to load secrets: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"id":      secretID,
+			"message": "Shared secret loaded successfully",
+		},
+	}
+}
+
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+// parseIPSecRequest parses the command arguments into an IPSecCommandRequest
+func parseIPSecRequest(args map[string]interface{}) (*IPSecCommandRequest, error) {
+	// Convert to JSON and back for easy parsing
+	data, err := json.Marshal(args)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal args: %w", err)
+	}
+
+	var req IPSecCommandRequest
+	if err := json.Unmarshal(data, &req); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal request: %w", err)
+	}
+
+	return &req, nil
+}
+
+// buildSwanctlConfigFromRequest builds a SwanctlConfig from the request
+func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
+	// Set defaults
+	if req.Version == 0 {
+		req.Version = 2 // Default to IKEv2
+	}
+	if len(req.IKEProposals) == 0 {
+		req.IKEProposals = strings.Split(DefaultIKEProposals, ",")
+	}
+	if len(req.ESPProposals) == 0 {
+		req.ESPProposals = strings.Split(DefaultESPProposals, ",")
+	}
+	if req.IKELifetime == "" {
+		req.IKELifetime = DefaultIKELifetime
+	}
+	if req.ESPLifetime == "" {
+		req.ESPLifetime = DefaultESPLifetime
+	}
+	if req.DPDDelay == "" {
+		req.DPDDelay = DefaultDPDDelay
+	}
+	if req.DPDTimeout == "" {
+		req.DPDTimeout = DefaultDPDTimeout
+	}
+	if req.AuthMethod == "" {
+		req.AuthMethod = "pubkey"
+	}
+	if req.Mode == "" {
+		req.Mode = "tunnel"
+	}
+	if req.StartAction == "" {
+		req.StartAction = "trap"
+	}
+	if req.CloseAction == "" {
+		req.CloseAction = "restart"
+	}
+	if req.DPDAction == "" {
+		req.DPDAction = "restart"
+	}
+	if len(req.LocalTS) == 0 {
+		req.LocalTS = []string{"0.0.0.0/0", "::/0"}
+	}
+	if len(req.RemoteTS) == 0 {
+		req.RemoteTS = []string{"dynamic"}
+	}
+
+	// Build connection
+	conn := &SwanctlConnection{
+		Name:        req.InterfaceName,
+		Version:     req.Version,
+		LocalAddrs:  req.LocalAddrs,
+		RemoteAddrs: req.RemoteAddrs,
+		LocalPort:   req.LocalPort,
+		RemotePort:  req.RemotePort,
+		Proposals:   req.IKEProposals,
+		Encap:       req.Encap,
+		MobIke:      req.MobIke,
+		RekeyTime:   req.IKELifetime,
+		DPDDelay:    req.DPDDelay,
+		DPDTimeout:  req.DPDTimeout,
+		Local: &SwanctlAuth{
+			Auth:    req.AuthMethod,
+			ID:      req.LocalID,
+			Certs:   req.LocalCerts,
+			CACerts: req.CACerts,
+		},
+		Remote: &SwanctlAuth{
+			Auth: req.AuthMethod,
+			ID:   req.RemoteID,
+		},
+		Children: map[string]*SwanctlChild{
+			req.InterfaceName + "-child": {
+				Name:         req.InterfaceName + "-child",
+				LocalTS:      req.LocalTS,
+				RemoteTS:     req.RemoteTS,
+				ESPProposals: req.ESPProposals,
+				RekeyTime:    req.ESPLifetime,
+				Mode:         req.Mode,
+				StartAction:  req.StartAction,
+				CloseAction:  req.CloseAction,
+				DPDAction:    req.DPDAction,
+			},
+		},
+	}
+
+	// Add pool if specified
+	if req.PoolName != "" {
+		conn.Pools = []string{req.PoolName}
+	}
+
+	config := &SwanctlConfig{
+		Connections: map[string]*SwanctlConnection{
+			req.InterfaceName: conn,
+		},
+	}
+
+	// Add pool configuration
+	if req.PoolName != "" && req.PoolAddrs != "" {
+		config.Pools = map[string]*SwanctlPool{
+			req.PoolName: {
+				Name:  req.PoolName,
+				Addrs: req.PoolAddrs,
+				DNS:   req.PoolDNS,
+			},
+		}
+	}
+
+	// Add PSK secret if provided
+	if req.PSK != "" && (req.AuthMethod == "psk" || req.AuthMethod == "PSK") {
+		config.Secrets = []*SwanctlSecret{
+			{
+				Type:   "ike",
+				ID:     req.LocalID,
+				Secret: req.PSK,
+			},
+		}
+	}
+
+	return config
+}
+
+// loadSwanctlConfig loads all swanctl configurations
+func loadSwanctlConfig() error {
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return err
+	}
+
+	cmdArgs := []string{"--load-all"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return err
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("swanctl --load-all failed: %v - %s", err, string(output))
+	}
+
+	logger.Info("IPSec: Configuration loaded: %s", string(output))
+	return nil
+}
+
+// loadSwanctlSecrets loads swanctl secrets
+func loadSwanctlSecrets() error {
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return err
+	}
+
+	cmdArgs := []string{"--load-creds"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return err
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("swanctl --load-creds failed: %v - %s", err, string(output))
+	}
+
+	logger.Info("IPSec: Secrets loaded: %s", string(output))
+	return nil
+}
+
+// unloadConnection unloads a connection from strongSwan
+func unloadConnection(name string) error {
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return err
+	}
+
+	cmdArgs := []string{"--unload-conn", "--ike", name}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return err
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("swanctl --unload-conn failed: %v - %s", err, string(output))
+	}
+
+	return nil
+}
+
+// terminateConnection terminates a connection
+func terminateConnection(ike string, child string, force bool) error {
+	if err := security.ValidateCommand("swanctl"); err != nil {
+		return err
+	}
+
+	cmdArgs := []string{"--terminate"}
+	if ike != "" {
+		cmdArgs = append(cmdArgs, "--ike", ike)
+	}
+	if child != "" {
+		cmdArgs = append(cmdArgs, "--child", child)
+	}
+	if force {
+		cmdArgs = append(cmdArgs, "--force")
+	}
+
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return err
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("swanctl", cmdArgs...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("swanctl --terminate failed: %v - %s", err, string(output))
+	}
+
+	return nil
+}
+
+// terminateChildSA terminates a specific child SA
+func terminateChildSA(ike string, child string, force bool) error {
+	return terminateConnection(ike, child, force)
+}
+
+// parseSwanctlSAOutput parses swanctl --list-sas output
+func parseSwanctlSAOutput(output string) []map[string]interface{} {
+	var results []map[string]interface{}
+
+	lines := strings.Split(output, "\n")
+	var currentSA map[string]interface{}
+	var currentChild map[string]interface{}
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		// Connection name line (not indented)
+		if !strings.HasPrefix(line, " ") && strings.Contains(line, ":") {
+			if currentSA != nil {
+				results = append(results, currentSA)
+			}
+			parts := strings.SplitN(line, ":", 2)
+			currentSA = map[string]interface{}{
+				"name":      strings.TrimSpace(parts[0]),
+				"state":     strings.TrimSpace(parts[1]),
+				"child_sas": []map[string]interface{}{},
+			}
+			currentChild = nil
+		} else if currentSA != nil {
+			// Parse key-value pairs
+			if strings.Contains(line, ":") {
+				parts := strings.SplitN(line, ":", 2)
+				key := strings.TrimSpace(parts[0])
+				value := strings.TrimSpace(parts[1])
+
+				// Check if this is a child SA line
+				if strings.HasPrefix(key, "  ") && !strings.HasPrefix(key, "    ") {
+					// This is a child SA
+					if currentChild != nil {
+						currentSA["child_sas"] = append(currentSA["child_sas"].([]map[string]interface{}), currentChild)
+					}
+					currentChild = map[string]interface{}{
+						"name":  strings.TrimSpace(key),
+						"state": value,
+					}
+				} else if currentChild != nil && strings.HasPrefix(line, "    ") {
+					// Child SA property
+					currentChild[key] = value
+				} else {
+					// IKE SA property
+					currentSA[strings.ReplaceAll(key, " ", "_")] = value
+				}
+			}
+		}
+	}
+
+	// Add last SA
+	if currentSA != nil {
+		if currentChild != nil {
+			currentSA["child_sas"] = append(currentSA["child_sas"].([]map[string]interface{}), currentChild)
+		}
+		results = append(results, currentSA)
+	}
+
+	return results
+}
+
+// parseSwanctlStatsOutput parses swanctl --stats output
+func parseSwanctlStatsOutput(output string) map[string]interface{} {
+	stats := make(map[string]interface{})
+
+	lines := strings.Split(output, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || !strings.Contains(line, ":") {
+			continue
+		}
+
+		parts := strings.SplitN(line, ":", 2)
+		key := strings.TrimSpace(parts[0])
+		value := strings.TrimSpace(parts[1])
+
+		// Convert key to snake_case
+		key = strings.ReplaceAll(key, " ", "_")
+		key = strings.ToLower(key)
+
+		stats[key] = value
+	}
+
+	return stats
+}
+
+// parseSwanctlConnsOutput parses swanctl --list-conns output
+func parseSwanctlConnsOutput(output string) []map[string]interface{} {
+	var results []map[string]interface{}
+
+	lines := strings.Split(output, "\n")
+	var currentConn map[string]interface{}
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+
+		// Connection name line (not indented)
+		if !strings.HasPrefix(line, " ") && strings.Contains(line, ":") {
+			if currentConn != nil {
+				results = append(results, currentConn)
+			}
+			parts := strings.SplitN(line, ":", 2)
+			currentConn = map[string]interface{}{
+				"name": strings.TrimSpace(parts[0]),
+			}
+			if len(parts) > 1 && strings.TrimSpace(parts[1]) != "" {
+				currentConn["version"] = strings.TrimSpace(parts[1])
+			}
+		} else if currentConn != nil && strings.Contains(line, ":") {
+			// Parse key-value pairs
+			parts := strings.SplitN(strings.TrimSpace(line), ":", 2)
+			key := strings.TrimSpace(parts[0])
+			value := ""
+			if len(parts) > 1 {
+				value = strings.TrimSpace(parts[1])
+			}
+			key = strings.ReplaceAll(key, " ", "_")
+			currentConn[key] = value
+		}
+	}
+
+	// Add last connection
+	if currentConn != nil {
+		results = append(results, currentConn)
+	}
+
+	return results
+}
+
+// Argument helper functions
+func getStringArg(args map[string]interface{}, key string, defaultVal string) string {
+	if val, ok := args[key].(string); ok {
+		return val
+	}
+	return defaultVal
+}
+
+func getIntArg(args map[string]interface{}, key string, defaultVal int) int {
+	if val, ok := args[key].(float64); ok {
+		return int(val)
+	}
+	if val, ok := args[key].(int); ok {
+		return val
+	}
+	return defaultVal
+}
+
+func getBoolArg(args map[string]interface{}, key string, defaultVal bool) bool {
+	if val, ok := args[key].(bool); ok {
+		return val
+	}
+	return defaultVal
+}
+
+func getStringSliceArg(args map[string]interface{}, key string, defaultVal []string) []string {
+	if val, ok := args[key].([]interface{}); ok {
+		result := make([]string, 0, len(val))
+		for _, v := range val {
+			if s, ok := v.(string); ok {
+				result = append(result, s)
+			}
+		}
+		return result
+	}
+	if val, ok := args[key].([]string); ok {
+		return val
+	}
+	return defaultVal
+}

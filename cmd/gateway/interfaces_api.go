@@ -27,7 +27,21 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		SELECT
 			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port,
 			i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,
-			i.pre_down, i.post_down, i.config_file_path, i.status,
+			i.pre_down, i.post_down, i.config_file_path,
+			-- Dynamic status for overlay_providers: active if any exit points exist
+			CASE
+				WHEN i.interface_role = 'overlay_providers' THEN
+					CASE
+						WHEN EXISTS (
+							SELECT 1 FROM wireguard_peers wp
+							WHERE wp.interface_id = i.id
+							AND wp.network_namespace IS NOT NULL
+							AND wp.network_namespace != ''
+						) THEN 'active'
+						ELSE 'inactive'
+					END
+				ELSE i.status
+			END as status,
 			i.created_at, i.updated_at,
 			i.overlay_provider_interface_id, i.overlay_routing_policy,
 			COALESCE(i.autostart, false) as autostart,
@@ -154,7 +168,21 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 		SELECT
 			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
 			i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,
-			i.pre_down, i.post_down, i.config_file_path, i.status,
+			i.pre_down, i.post_down, i.config_file_path,
+			-- Dynamic status for overlay_providers: active if any exit points exist
+			CASE
+				WHEN i.interface_role = 'overlay_providers' THEN
+					CASE
+						WHEN EXISTS (
+							SELECT 1 FROM wireguard_peers wp
+							WHERE wp.interface_id = i.id
+							AND wp.network_namespace IS NOT NULL
+							AND wp.network_namespace != ''
+						) THEN 'active'
+						ELSE 'inactive'
+					END
+				ELSE i.status
+			END as status,
 			i.created_at, i.updated_at,
 			i.overlay_provider_interface_id, i.overlay_routing_policy,
 			COALESCE(i.autostart, false) as autostart,

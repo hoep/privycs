@@ -32,7 +32,7 @@ type ExitHealth struct {
 	Namespace     string
 	CurrentStatus string
 	IsConnected   bool
-	ExitType      string // "wireguard" or "openvpn"
+	ExitType      string     // "wireguard", "openvpn", or "ipsec"
 	LastHandshake *time.Time // For WireGuard: determines tunnel connection status
 }
 
@@ -59,7 +59,7 @@ func (dhc *DirectHealthChecker) SetRecoveryCallback(callback func(exitType, peer
 func (dhc *DirectHealthChecker) Start() {
 	dhc.wg.Add(1)
 	go dhc.healthCheckLoop()
-	log.Printf("[DirectHealthChecker] Started with %v interval - REAL namespace ping tests (WireGuard + OpenVPN)", dhc.interval)
+	log.Printf("[DirectHealthChecker] Started with %v interval - REAL namespace ping tests (WireGuard + OpenVPN + IPSec)", dhc.interval)
 }
 
 // Stop gracefully stops the health checker
@@ -106,15 +106,22 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 		log.Printf("[DirectHealthChecker] Failed to get OpenVPN exits: %v", err)
 	}
 
+	// Get IPSec exits
+	ipsecExits, err := dhc.getIPSecExits(ctx)
+	if err != nil {
+		log.Printf("[DirectHealthChecker] Failed to get IPSec exits: %v", err)
+	}
+
 	// Combine all exits
 	allExits := append(wgExits, ovpnExits...)
+	allExits = append(allExits, ipsecExits...)
 
 	if len(allExits) == 0 {
 		return
 	}
 
-	log.Printf("[DirectHealthChecker] Checking %d WireGuard + %d OpenVPN exits with DIRECT ping tests",
-		len(wgExits), len(ovpnExits))
+	log.Printf("[DirectHealthChecker] Checking %d WireGuard + %d OpenVPN + %d IPSec exits with DIRECT ping tests",
+		len(wgExits), len(ovpnExits), len(ipsecExits))
 
 	// Use semaphore to limit concurrent pings
 	semaphore := make(chan struct{}, 20)
@@ -124,6 +131,7 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 	// Track both connection status (handshake) and health status (ping)
 	wgConnected, wgHealthy, wgTotal := 0, 0, len(wgExits)
 	ovpnConnected, ovpnHealthy, ovpnTotal := 0, 0, len(ovpnExits)
+	ipsecConnected, ipsecHealthy, ipsecTotal := 0, 0, len(ipsecExits)
 
 	for _, exit := range allExits {
 		wg.Add(1)
@@ -155,14 +163,22 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 			}
 
 			mu.Lock()
-			if e.ExitType == "wireguard" {
+			switch e.ExitType {
+			case "wireguard":
 				if isConnected {
 					wgConnected++
 				}
 				if isHealthy {
 					wgHealthy++
 				}
-			} else {
+			case "ipsec":
+				if isConnected {
+					ipsecConnected++
+				}
+				if isHealthy {
+					ipsecHealthy++
+				}
+			default: // openvpn
 				if isConnected {
 					ovpnConnected++
 				}
@@ -193,8 +209,8 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 
 	wg.Wait()
 
-	log.Printf("[DirectHealthChecker] WireGuard: %d/%d/%d (connected/healthy/total) | OpenVPN: %d/%d/%d (connected/healthy/total)",
-		wgConnected, wgHealthy, wgTotal, ovpnConnected, ovpnHealthy, ovpnTotal)
+	log.Printf("[DirectHealthChecker] WireGuard: %d/%d/%d | OpenVPN: %d/%d/%d | IPSec: %d/%d/%d (connected/healthy/total)",
+		wgConnected, wgHealthy, wgTotal, ovpnConnected, ovpnHealthy, ovpnTotal, ipsecConnected, ipsecHealthy, ipsecTotal)
 }
 
 // pingThroughNamespace performs actual ping test through the namespace
@@ -404,12 +420,48 @@ func (dhc *DirectHealthChecker) getOpenVPNExits(ctx context.Context) ([]ExitHeal
 	return exits, rows.Err()
 }
 
+// getIPSecExits retrieves all IPSec overlay exits with namespaces
+func (dhc *DirectHealthChecker) getIPSecExits(ctx context.Context) ([]ExitHealth, error) {
+	query := `
+		SELECT
+			id,
+			COALESCE(exit_name, '') as peer_name,
+			COALESCE(network_namespace, '') as namespace,
+			COALESCE(health_status, 'unknown') as health_status,
+			is_active
+		FROM ipsec_overlay_exits
+		WHERE network_namespace IS NOT NULL
+		  AND network_namespace != ''
+		ORDER BY exit_name
+	`
+
+	rows, err := dhc.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var exits []ExitHealth
+	for rows.Next() {
+		var e ExitHealth
+		e.ExitType = "ipsec"
+		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected); err != nil {
+			log.Printf("[DirectHealthChecker] IPSec scan error: %v", err)
+			continue
+		}
+		exits = append(exits, e)
+	}
+
+	return exits, rows.Err()
+}
+
 // updateExitHealth updates the health status in database
 func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus string, isConnected bool) {
 	var query string
 	var err error
 
-	if exit.ExitType == "wireguard" {
+	switch exit.ExitType {
+	case "wireguard":
 		// Note: is_active is an admin toggle, not modified by health checks
 		// Only update is_connected and health_status based on actual connectivity
 		query = `
@@ -421,7 +473,19 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 			WHERE id = $3
 		`
 		_, err = dhc.db.Exec(query, newStatus, isConnected, exit.ID)
-	} else {
+	case "ipsec":
+		// Note: is_active is an admin toggle, not modified by health checks
+		// Only update health_status based on actual connectivity
+		query = `
+			UPDATE ipsec_overlay_exits
+			SET health_status = $1,
+			    last_health_check = NOW(),
+			    updated_at = NOW()
+			WHERE id = $2
+		`
+		_, err = dhc.db.Exec(query, newStatus, exit.ID)
+	default:
+		// OpenVPN and other types
 		// Note: is_active is an admin toggle, not modified by health checks
 		// Only update health_status based on actual connectivity
 		query = `
@@ -441,8 +505,8 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 	}
 }
 
-// GetHealthStats returns current health statistics
-func (dhc *DirectHealthChecker) GetHealthStats() (wgHealthy, wgOffline, ovpnHealthy, ovpnOffline int) {
+// GetHealthStats returns current health statistics for all protocols
+func (dhc *DirectHealthChecker) GetHealthStats() (wgHealthy, wgOffline, ovpnHealthy, ovpnOffline, ipsecHealthy, ipsecOffline int) {
 	// WireGuard stats
 	wgQuery := `
 		SELECT
@@ -464,6 +528,16 @@ func (dhc *DirectHealthChecker) GetHealthStats() (wgHealthy, wgOffline, ovpnHeal
 		WHERE network_namespace IS NOT NULL
 	`
 	_ = dhc.db.QueryRow(ovpnQuery).Scan(&ovpnHealthy, &ovpnOffline)
+
+	// IPSec stats
+	ipsecQuery := `
+		SELECT
+			COUNT(*) FILTER (WHERE health_status = 'healthy') as healthy,
+			COUNT(*) FILTER (WHERE health_status = 'offline' OR health_status = 'unhealthy') as offline
+		FROM ipsec_overlay_exits
+		WHERE network_namespace IS NOT NULL
+	`
+	_ = dhc.db.QueryRow(ipsecQuery).Scan(&ipsecHealthy, &ipsecOffline)
 
 	return
 }

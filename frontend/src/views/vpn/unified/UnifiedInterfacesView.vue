@@ -14,7 +14,7 @@
                   VPN Interfaces
                 </h1>
                 <p class="text-sm text-text-secondary">
-                  Unified view of WireGuard and OpenVPN interfaces
+                  Unified view of WireGuard, OpenVPN, and IPSec interfaces
                 </p>
               </div>
             </div>
@@ -39,7 +39,7 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Overview Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
         <!-- Total Interfaces -->
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
@@ -121,6 +121,25 @@
           </div>
           <div class="h-1 bg-warning-500"></div>
         </div>
+
+        <!-- IPSec -->
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">IPSec</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.ipsec }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                  <KeyIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">IPSec/IKEv2 interfaces</p>
+          </div>
+          <div class="h-1 bg-info-500"></div>
+        </div>
       </div>
 
       <!-- View Toggle and Filter Bar -->
@@ -194,6 +213,12 @@
                         <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                       </svg>
                       OpenVPN
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.protocol = 'ipsec'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <KeyIcon :class="[active ? 'text-text' : 'text-info-500', 'mr-3 h-5 w-5']" />
+                      IPSec
                     </button>
                   </MenuItem>
                 </div>
@@ -380,7 +405,8 @@
                   <!-- Protocol Logo Only (narrow column) -->
                   <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
                     <svg v-if="iface.protocol === 'wireguard'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#88171A"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/></svg>
-                    <svg v-else class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
+                    <svg v-else-if="iface.protocol === 'openvpn'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
+                    <KeyIcon v-else class="h-5 w-5 mx-auto text-info-500" />
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="font-medium text-text">{{ iface.interface_name }}</div>
@@ -576,7 +602,8 @@
               <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full flex items-center justify-center ring-2 ring-border/10"
                    :class="iface.status === 'active' ? 'bg-success-100 dark:bg-success-900/30' : 'bg-surface-tertiary'">
                 <svg v-if="iface.protocol === 'wireguard'" class="h-8 w-8" viewBox="0 0 24 24" fill="#88171A"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/></svg>
-                <svg v-else class="h-8 w-8" viewBox="0 0 24 24" fill="#EA7E20"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
+                <svg v-else-if="iface.protocol === 'openvpn'" class="h-8 w-8" viewBox="0 0 24 24" fill="#EA7E20"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
+                <KeyIcon v-else class="h-8 w-8 text-info-500" />
               </div>
 
               <!-- Interface Name -->
@@ -593,8 +620,8 @@
                 <!-- Protocol Badge -->
                 <dt class="sr-only">Protocol</dt>
                 <dd class="mt-3">
-                  <span :class="iface.protocol === 'wireguard' ? 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-900/20 dark:text-error-400' : 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400'" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                    {{ iface.protocol === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}
+                  <span :class="getProtocolBadgeClass(iface.protocol)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                    {{ getProtocolDisplayName(iface.protocol) }}
                   </span>
                 </dd>
 
@@ -800,6 +827,7 @@
       :agents="agents"
       :wireguard-interfaces="wireguardInterfaces"
       :openvpn-interfaces="openvpnInterfaces"
+      :ipsec-interfaces="ipsecInterfaces"
       @close="showAddInterfaceModal = false"
       @complete="handleInterfaceCreated"
     />
@@ -860,7 +888,8 @@ import {
   MapIcon,
   ShareIcon,
   ShieldCheckIcon,
-  PlusIcon
+  PlusIcon,
+  KeyIcon
 } from '@heroicons/vue/24/outline'
 import { listInterfaces, getInterfaceStats, startInterface, stopInterface, restartInterface, setInterfaceAutostart } from '@/services/unifiedVpnApi'
 import { apiRequest } from '@/config/api'
@@ -881,7 +910,8 @@ const stats = ref({
   total: 0,
   active: 0,
   wireguard: 0,
-  openvpn: 0
+  openvpn: 0,
+  ipsec: 0
 })
 
 // Add Interface Modal State
@@ -901,6 +931,7 @@ const editingInterface = ref(null)
 const showOpenVPNEditModal = ref(false)
 const wireguardInterfaces = ref([])
 const openvpnInterfaces = ref([])
+const ipsecInterfaces = ref([])
 
 // Sorting
 const sortColumn = ref('interface_name')
@@ -927,8 +958,36 @@ const pagination = ref({
 // Computed labels for filter buttons
 const protocolLabel = computed(() => {
   if (!filters.value.protocol) return 'All Protocols'
-  return filters.value.protocol === 'wireguard' ? 'WireGuard' : 'OpenVPN'
+  return getProtocolDisplayName(filters.value.protocol)
 })
+
+// Helper function to get protocol display name
+const getProtocolDisplayName = (protocol) => {
+  switch (protocol) {
+    case 'wireguard':
+      return 'WireGuard'
+    case 'openvpn':
+      return 'OpenVPN'
+    case 'ipsec':
+      return 'IPSec'
+    default:
+      return protocol || 'Unknown'
+  }
+}
+
+// Helper function to get protocol badge class
+const getProtocolBadgeClass = (protocol) => {
+  switch (protocol) {
+    case 'wireguard':
+      return 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-900/20 dark:text-error-400'
+    case 'openvpn':
+      return 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-900/20 dark:text-warning-400'
+    case 'ipsec':
+      return 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-900/20 dark:text-info-400'
+    default:
+      return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400'
+  }
+}
 
 const statusLabel = computed(() => {
   if (!filters.value.status) return 'All Status'
@@ -1068,10 +1127,11 @@ const fetchStats = async () => {
   try {
     const response = await getInterfaceStats()
     if (response) {
-      stats.value.total = (response.wireguard_count || 0) + (response.openvpn_count || 0)
+      stats.value.total = (response.wireguard_count || 0) + (response.openvpn_count || 0) + (response.ipsec_count || 0)
       stats.value.active = response.active_interfaces || 0
       stats.value.wireguard = response.wireguard_count || 0
       stats.value.openvpn = response.openvpn_count || 0
+      stats.value.ipsec = response.ipsec_count || 0
     }
   } catch (err) {
     console.error('Failed to fetch stats:', err)
@@ -1331,6 +1391,17 @@ const fetchOpenVPNInterfaces = async () => {
   }
 }
 
+// Fetch IPSec interfaces for conflict checking
+const fetchIPSecInterfaces = async () => {
+  try {
+    const response = await apiRequest('/api/v1/ipsec/interfaces')
+    ipsecInterfaces.value = response?.interfaces || []
+  } catch (err) {
+    console.error('Failed to fetch IPSec interfaces:', err)
+    ipsecInterfaces.value = []
+  }
+}
+
 // Handle interface creation complete
 const handleInterfaceCreated = async (result) => {
   console.log('Interface created:', result)
@@ -1340,7 +1411,8 @@ const handleInterfaceCreated = async (result) => {
     fetchInterfaces(),
     fetchStats(),
     fetchWireGuardInterfaces(),
-    fetchOpenVPNInterfaces()
+    fetchOpenVPNInterfaces(),
+    fetchIPSecInterfaces()
   ])
 }
 
@@ -1357,5 +1429,6 @@ onMounted(() => {
   fetchAgents()
   fetchWireGuardInterfaces()
   fetchOpenVPNInterfaces()
+  fetchIPSecInterfaces()
 })
 </script>

@@ -32,6 +32,7 @@ type ExitProtocol string
 const (
 	ExitProtocolWireGuard ExitProtocol = "wireguard"
 	ExitProtocolOpenVPN   ExitProtocol = "openvpn"
+	ExitProtocolIPSec     ExitProtocol = "ipsec"
 )
 
 // UnifiedExitSelection represents a selected VPN exit (protocol-agnostic)
@@ -86,6 +87,7 @@ type ProtocolPreference string
 const (
 	PreferWireGuard ProtocolPreference = "wireguard"
 	PreferOpenVPN   ProtocolPreference = "openvpn"
+	PreferIPSec     ProtocolPreference = "ipsec"
 	PreferAny       ProtocolPreference = "any" // Use whatever has lowest latency
 )
 
@@ -272,6 +274,14 @@ func (e *UnifiedRoutingEngine) selectLowestLatencyExit(
 		ovpnExits, err := e.getHealthyOpenVPNExits(ctx, agentID)
 		if err == nil {
 			candidates = append(candidates, ovpnExits...)
+		}
+	}
+
+	// Get IPSec exits if allowed
+	if protocolPref == PreferAny || protocolPref == PreferIPSec {
+		ipsecExits, err := e.getHealthyIPSecExits(ctx, agentID)
+		if err == nil {
+			candidates = append(candidates, ipsecExits...)
 		}
 	}
 
@@ -958,6 +968,12 @@ func (e *UnifiedRoutingEngine) selectExitFromUnifiedPool(
 				filtered = append(filtered, exit)
 			}
 		}
+	} else if protocolPref == PreferIPSec {
+		for _, exit := range poolExits {
+			if exit.ExitVPNType == ExitProtocolIPSec {
+				filtered = append(filtered, exit)
+			}
+		}
 	}
 
 	// Fall back to all exits if no match for protocol preference
@@ -1247,16 +1263,81 @@ func (e *UnifiedRoutingEngine) GetExitsByProtocol(
 	agentID string,
 	protocol ExitProtocol,
 ) ([]*UnifiedExitSelection, error) {
-	if protocol == ExitProtocolWireGuard {
+	switch protocol {
+	case ExitProtocolWireGuard:
 		return e.getHealthyWireGuardExits(ctx, agentID)
+	case ExitProtocolOpenVPN:
+		return e.getHealthyOpenVPNExits(ctx, agentID)
+	case ExitProtocolIPSec:
+		return e.getHealthyIPSecExits(ctx, agentID)
+	default:
+		return e.getHealthyOpenVPNExits(ctx, agentID)
 	}
-	return e.getHealthyOpenVPNExits(ctx, agentID)
+}
+
+// getHealthyIPSecExits returns healthy IPSec overlay exits for an agent
+func (e *UnifiedRoutingEngine) getHealthyIPSecExits(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
+	db := e.getDB()
+
+	query := `
+		SELECT e.id, e.exit_name, e.provider_id, e.country_code, e.city,
+		       e.latency_ms, e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
+		       e.is_active, e.health_status
+		FROM ipsec_overlay_exits e
+		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		  AND e.is_active = true
+		  AND e.health_status IN ('healthy', 'degraded')
+		ORDER BY COALESCE(e.latency_ms, 999999)
+	`
+
+	rows, err := db.QueryContext(ctx, query, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query IPSec exits: %w", err)
+	}
+	defer rows.Close()
+
+	var exits []*UnifiedExitSelection
+	for rows.Next() {
+		var (
+			exit       UnifiedExitSelection
+			country    sql.NullString
+			city       sql.NullString
+			latencyMs  sql.NullInt64
+			namespace  sql.NullString
+			vethHost   sql.NullString
+			vethNs     sql.NullString
+		)
+
+		err := rows.Scan(
+			&exit.ExitID, &exit.ExitName, &exit.ProviderID, &country, &city,
+			&latencyMs, &namespace, &vethHost, &vethNs,
+			&exit.IsActive, &exit.HealthStatus,
+		)
+		if err != nil {
+			logger.Warning("[IPSec] Failed to scan exit row: %v", err)
+			continue
+		}
+
+		exit.Protocol = ExitProtocolIPSec
+		exit.CountryCode = country.String
+		exit.City = city.String
+		exit.LatencyMs = float64(latencyMs.Int64)
+		exit.Namespace = namespace.String
+		exit.VethHost = vethHost.String
+		exit.VethNs = vethNs.String
+
+		exits = append(exits, &exit)
+	}
+
+	return exits, nil
 }
 
 // GetExitSummary returns a summary of available exits by protocol and region
 func (e *UnifiedRoutingEngine) GetExitSummary(ctx context.Context, agentID string) (map[string]interface{}, error) {
 	wgExits, _ := e.getHealthyWireGuardExits(ctx, agentID)
 	ovpnExits, _ := e.getHealthyOpenVPNExits(ctx, agentID)
+	ipsecExits, _ := e.getHealthyIPSecExits(ctx, agentID)
 
 	// Count by country
 	countryCount := make(map[string]int)
@@ -1266,11 +1347,15 @@ func (e *UnifiedRoutingEngine) GetExitSummary(ctx context.Context, agentID strin
 	for _, exit := range ovpnExits {
 		countryCount[exit.CountryCode]++
 	}
+	for _, exit := range ipsecExits {
+		countryCount[exit.CountryCode]++
+	}
 
 	return map[string]interface{}{
 		"wireguard_count": len(wgExits),
 		"openvpn_count":   len(ovpnExits),
-		"total_count":     len(wgExits) + len(ovpnExits),
+		"ipsec_count":     len(ipsecExits),
+		"total_count":     len(wgExits) + len(ovpnExits) + len(ipsecExits),
 		"countries":       countryCount,
 	}, nil
 }

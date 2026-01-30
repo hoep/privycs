@@ -1,0 +1,796 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gorilla/mux"
+	"github.com/lib/pq"
+)
+
+// ============================================================================
+// IPSec PKI API Handlers (Certificate Authorities & Certificates)
+// ============================================================================
+
+// HandleGetIPSecCAs returns all IPSec Certificate Authorities.
+// GET /api/v1/ipsec/ca
+func (g *Gateway) HandleGetIPSecCAs(w http.ResponseWriter, r *http.Request) {
+	agentID := r.URL.Query().Get("agent_id")
+	limitStr := r.URL.Query().Get("limit")
+	offsetStr := r.URL.Query().Get("offset")
+
+	limit := 100
+	offset := 0
+	if limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 1000 {
+			limit = l
+		}
+	}
+	if offsetStr != "" {
+		if o, err := strconv.Atoi(offsetStr); err == nil && o >= 0 {
+			offset = o
+		}
+	}
+
+	cas, total, err := g.getIPSecCAs(r.Context(), agentID, limit, offset)
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec CAs: %v", err)
+		http.Error(w, "Failed to retrieve CAs", http.StatusInternalServerError)
+		return
+	}
+
+	response := make([]IPSecCAResponse, 0, len(cas))
+	for _, ca := range cas {
+		response = append(response, convertIPSecCAToResponse(ca))
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"cas":    response,
+		"total":  total,
+		"limit":  limit,
+		"offset": offset,
+	})
+}
+
+// HandleGetIPSecCA returns a single IPSec CA by ID.
+// GET /api/v1/ipsec/ca/{id}
+func (g *Gateway) HandleGetIPSecCA(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	ca, err := g.getIPSecCAByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, convertIPSecCAToResponse(*ca))
+}
+
+// HandleCreateIPSecCA creates a new IPSec Certificate Authority.
+// POST /api/v1/ipsec/ca
+func (g *Gateway) HandleCreateIPSecCA(w http.ResponseWriter, r *http.Request) {
+	var req CreateIPSecCARequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Validate required fields
+	if req.AgentID == "" || req.Name == "" {
+		http.Error(w, "agent_id and name are required", http.StatusBadRequest)
+		return
+	}
+	if req.CommonName == "" {
+		http.Error(w, "common_name is required", http.StatusBadRequest)
+		return
+	}
+
+	// Set defaults
+	if req.KeyType == "" {
+		req.KeyType = "rsa"
+	}
+	if req.KeySize == 0 {
+		req.KeySize = 4096
+	}
+	if req.ValidityDays == 0 {
+		req.ValidityDays = 3650 // 10 years
+	}
+
+	// Verify agent exists
+	agent := g.GetAgentByID(req.AgentID)
+	if agent == nil {
+		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		return
+	}
+
+	// TODO: Send command to agent to generate CA certificate
+	// For now, we'll generate a self-signed CA locally or expect cert/key to be provided
+
+	// Create CA in database
+	created, err := g.createIPSecCA(r.Context(), &req)
+	if err != nil {
+		log.Printf("ERROR: Failed to create IPSec CA: %v", err)
+		http.Error(w, "Failed to create CA", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	g.respondJSON(w, convertIPSecCAToResponse(*created))
+}
+
+// HandleDeleteIPSecCA deletes an IPSec CA.
+// DELETE /api/v1/ipsec/ca/{id}
+func (g *Gateway) HandleDeleteIPSecCA(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get existing CA
+	_, err = g.getIPSecCAByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec CA %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	// Delete CA
+	if err := g.deleteIPSecCA(r.Context(), id); err != nil {
+		log.Printf("ERROR: Failed to delete IPSec CA: %v", err)
+		http.Error(w, "Failed to delete CA", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// HandleGetIPSecCertificates returns all certificates for a CA.
+// GET /api/v1/ipsec/ca/{id}/certificates
+func (g *Gateway) HandleGetIPSecCertificates(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	caID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	certType := r.URL.Query().Get("type")
+	limitStr := r.URL.Query().Get("limit")
+	offsetStr := r.URL.Query().Get("offset")
+
+	limit := 100
+	offset := 0
+	if limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 1000 {
+			limit = l
+		}
+	}
+	if offsetStr != "" {
+		if o, err := strconv.Atoi(offsetStr); err == nil && o >= 0 {
+			offset = o
+		}
+	}
+
+	certs, total, err := g.getIPSecCertificates(r.Context(), caID, certType, limit, offset)
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec certificates: %v", err)
+		http.Error(w, "Failed to retrieve certificates", http.StatusInternalServerError)
+		return
+	}
+
+	response := make([]IPSecCertificateResponse, 0, len(certs))
+	for _, cert := range certs {
+		response = append(response, convertIPSecCertificateToResponse(cert))
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"certificates": response,
+		"total":        total,
+		"limit":        limit,
+		"offset":       offset,
+	})
+}
+
+// HandleIssueIPSecCertificate issues a new certificate from a CA.
+// POST /api/v1/ipsec/ca/{id}/certificates
+func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	caID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	var req CreateIPSecCertificateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Override CA ID from path
+	req.CAID = caID
+
+	// Validate required fields
+	if req.CommonName == "" {
+		http.Error(w, "common_name is required", http.StatusBadRequest)
+		return
+	}
+	if req.CertificateType == "" {
+		req.CertificateType = "client" // Default to client cert
+	}
+
+	// Verify CA exists
+	ca, err := g.getIPSecCAByID(r.Context(), caID)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec CA %d: %v", caID, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	// Set defaults
+	if req.ValidityDays == 0 {
+		req.ValidityDays = 365 // 1 year
+	}
+
+	// TODO: Send command to agent to issue certificate using CA
+	// For now, create placeholder in database
+	_ = ca
+
+	// Create certificate in database
+	created, err := g.createIPSecCertificate(r.Context(), &req)
+	if err != nil {
+		log.Printf("ERROR: Failed to create IPSec certificate: %v", err)
+		http.Error(w, "Failed to issue certificate", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	g.respondJSON(w, convertIPSecCertificateToResponse(*created))
+}
+
+// HandleRevokeIPSecCertificate revokes a certificate.
+// DELETE /api/v1/ipsec/certificates/{id}
+func (g *Gateway) HandleRevokeIPSecCertificate(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid certificate ID", http.StatusBadRequest)
+		return
+	}
+
+	reason := r.URL.Query().Get("reason")
+	if reason == "" {
+		reason = "unspecified"
+	}
+
+	// Get existing certificate
+	_, err = g.getIPSecCertificateByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Certificate not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec certificate %d: %v", id, err)
+		http.Error(w, "Failed to retrieve certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Revoke certificate
+	if err := g.revokeIPSecCertificate(r.Context(), id, reason); err != nil {
+		log.Printf("ERROR: Failed to revoke IPSec certificate: %v", err)
+		http.Error(w, "Failed to revoke certificate", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Certificate revoked",
+		"reason":  reason,
+	})
+}
+
+// HandleGetIPSecCRL returns the Certificate Revocation List for a CA.
+// GET /api/v1/ipsec/ca/{id}/crl
+func (g *Gateway) HandleGetIPSecCRL(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	caID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get CA
+	ca, err := g.getIPSecCAByID(r.Context(), caID)
+	if err == sql.ErrNoRows {
+		http.Error(w, "CA not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec CA %d: %v", caID, err)
+		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		return
+	}
+
+	// Get revoked certificates
+	revokedCerts, err := g.getIPSecRevokedCertificates(r.Context(), caID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get revoked certificates: %v", err)
+		http.Error(w, "Failed to retrieve revoked certificates", http.StatusInternalServerError)
+		return
+	}
+
+	// TODO: Generate actual CRL using CA key
+	// For now, return list of revoked certificates
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"ca_id":             ca.ID,
+		"ca_name":           ca.Name,
+		"revoked_count":     len(revokedCerts),
+		"revoked_serials":   revokedCerts,
+		"generated_at":      time.Now(),
+		"crl_distribution":  ca.CRLDistributionPoints,
+	})
+}
+
+// ============================================================================
+// Request/Response Types
+// ============================================================================
+
+// CreateIPSecCARequest is the API request for creating a CA
+type CreateIPSecCARequest struct {
+	AgentID            string   `json:"agent_id" validate:"required"`
+	Name               string   `json:"name" validate:"required"`
+	CommonName         string   `json:"common_name" validate:"required"`
+	Organization       *string  `json:"organization,omitempty"`
+	OrganizationalUnit *string  `json:"organizational_unit,omitempty"`
+	Country            *string  `json:"country,omitempty"`
+	State              *string  `json:"state,omitempty"`
+	Locality           *string  `json:"locality,omitempty"`
+	KeyType            string   `json:"key_type,omitempty"`
+	KeySize            int      `json:"key_size,omitempty"`
+	ValidityDays       int      `json:"validity_days,omitempty"`
+	CACertificate      string   `json:"ca_certificate,omitempty"`
+	CAKey              string   `json:"ca_key,omitempty"`
+	CRLDistributionPoints []string `json:"crl_distribution_points,omitempty"`
+}
+
+// CreateIPSecCertificateRequest is the API request for issuing a certificate
+type CreateIPSecCertificateRequest struct {
+	CAID            int      `json:"ca_id" validate:"required"`
+	CommonName      string   `json:"common_name" validate:"required"`
+	CertificateType string   `json:"certificate_type" validate:"required,oneof=server client"`
+	SubjectAltNames []string `json:"subject_alt_names,omitempty"`
+	KeyUsage        []string `json:"key_usage,omitempty"`
+	ExtKeyUsage     []string `json:"ext_key_usage,omitempty"`
+	ValidityDays    int      `json:"validity_days,omitempty"`
+}
+
+// IPSecCAResponse is the API response for a CA
+type IPSecCAResponse struct {
+	ID                    int       `json:"id"`
+	AgentID               string    `json:"agent_id"`
+	Name                  string    `json:"name"`
+	CommonName            string    `json:"common_name"`
+	Organization          *string   `json:"organization,omitempty"`
+	KeyType               string    `json:"key_type"`
+	KeySize               int       `json:"key_size"`
+	ValidityDays          int       `json:"validity_days"`
+	IssuedAt              time.Time `json:"issued_at"`
+	ExpiresAt             time.Time `json:"expires_at"`
+	CertificateCount      int       `json:"certificate_count"`
+	CRLDistributionPoints []string  `json:"crl_distribution_points,omitempty"`
+	CreatedAt             time.Time `json:"created_at"`
+	UpdatedAt             time.Time `json:"updated_at"`
+}
+
+// IPSecCertificateResponse is the API response for a certificate
+type IPSecCertificateResponse struct {
+	ID              int        `json:"id"`
+	CAID            int        `json:"ca_id"`
+	CAName          string     `json:"ca_name,omitempty"`
+	CommonName      string     `json:"common_name"`
+	CertificateType string     `json:"certificate_type"`
+	SerialNumber    string     `json:"serial_number"`
+	SubjectAltNames []string   `json:"subject_alt_names,omitempty"`
+	IssuedAt        time.Time  `json:"issued_at"`
+	ExpiresAt       time.Time  `json:"expires_at"`
+	RevokedAt       *time.Time `json:"revoked_at,omitempty"`
+	RevocationReason *string   `json:"revocation_reason,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+}
+
+// ============================================================================
+// Database Operations - CAs
+// ============================================================================
+
+func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset int) ([]IPSecCertificateAuthority, int, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		SELECT ca.id, ca.agent_id, ca.name, ca.common_name, ca.organization, ca.organizational_unit,
+		       ca.country, ca.state, ca.locality, ca.key_type, ca.key_size, ca.validity_days,
+		       ca.ca_certificate, ca.ca_key_encrypted, ca.crl_distribution_points,
+		       ca.issued_at, ca.expires_at, ca.created_at, ca.updated_at,
+		       COALESCE((SELECT COUNT(*) FROM ipsec_certificates c WHERE c.ca_id = ca.id), 0) as certificate_count
+		FROM ipsec_certificate_authorities ca
+		WHERE 1=1
+	`
+	args := []interface{}{}
+	argIdx := 1
+
+	if agentID != "" {
+		query += fmt.Sprintf(" AND ca.agent_id = $%d", argIdx)
+		args = append(args, agentID)
+		argIdx++
+	}
+
+	// Get total count
+	countQuery := "SELECT COUNT(*) FROM ipsec_certificate_authorities ca WHERE 1=1"
+	countArgs := []interface{}{}
+	if agentID != "" {
+		countQuery += " AND ca.agent_id = $1"
+		countArgs = append(countArgs, agentID)
+	}
+
+	var total int
+	if err := db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	// Add pagination
+	query += fmt.Sprintf(" ORDER BY ca.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
+	args = append(args, limit, offset)
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	cas := []IPSecCertificateAuthority{}
+	for rows.Next() {
+		var ca IPSecCertificateAuthority
+		err := rows.Scan(
+			&ca.ID, &ca.AgentID, &ca.Name, &ca.CommonName, &ca.Organization, &ca.OrganizationalUnit,
+			&ca.Country, &ca.State, &ca.Locality, &ca.KeyType, &ca.KeySize, &ca.ValidityDays,
+			&ca.CACertificate, &ca.CAKeyEncrypted, pq.Array(&ca.CRLDistributionPoints),
+			&ca.IssuedAt, &ca.ExpiresAt, &ca.CreatedAt, &ca.UpdatedAt,
+			&ca.CertificateCount,
+		)
+		if err != nil {
+			log.Printf("ERROR: Failed to scan IPSec CA: %v", err)
+			continue
+		}
+		cas = append(cas, ca)
+	}
+
+	return cas, total, nil
+}
+
+func (g *Gateway) getIPSecCAByID(ctx context.Context, id int) (*IPSecCertificateAuthority, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		SELECT ca.id, ca.agent_id, ca.name, ca.common_name, ca.organization, ca.organizational_unit,
+		       ca.country, ca.state, ca.locality, ca.key_type, ca.key_size, ca.validity_days,
+		       ca.ca_certificate, ca.ca_key_encrypted, ca.crl_distribution_points,
+		       ca.issued_at, ca.expires_at, ca.created_at, ca.updated_at,
+		       COALESCE((SELECT COUNT(*) FROM ipsec_certificates c WHERE c.ca_id = ca.id), 0) as certificate_count
+		FROM ipsec_certificate_authorities ca
+		WHERE ca.id = $1
+	`
+
+	var ca IPSecCertificateAuthority
+	err := db.QueryRowContext(ctx, query, id).Scan(
+		&ca.ID, &ca.AgentID, &ca.Name, &ca.CommonName, &ca.Organization, &ca.OrganizationalUnit,
+		&ca.Country, &ca.State, &ca.Locality, &ca.KeyType, &ca.KeySize, &ca.ValidityDays,
+		&ca.CACertificate, &ca.CAKeyEncrypted, pq.Array(&ca.CRLDistributionPoints),
+		&ca.IssuedAt, &ca.ExpiresAt, &ca.CreatedAt, &ca.UpdatedAt,
+		&ca.CertificateCount,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ca, nil
+}
+
+func (g *Gateway) createIPSecCA(ctx context.Context, req *CreateIPSecCARequest) (*IPSecCertificateAuthority, error) {
+	db := g.dbManager.GetDB()
+
+	// Calculate issued_at and expires_at
+	issuedAt := time.Now()
+	expiresAt := issuedAt.AddDate(0, 0, req.ValidityDays)
+
+	// Encrypt CA key
+	var caKeyEncrypted string
+	if req.CAKey != "" {
+		caKeyEncrypted = req.CAKey // TODO: Implement proper encryption
+	}
+
+	query := `
+		INSERT INTO ipsec_certificate_authorities (
+			agent_id, name, common_name, organization, organizational_unit,
+			country, state, locality, key_type, key_size, validity_days,
+			ca_certificate, ca_key_encrypted, crl_distribution_points,
+			issued_at, expires_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		RETURNING id, created_at, updated_at
+	`
+
+	var id int
+	var createdAt, updatedAt time.Time
+	err := db.QueryRowContext(ctx, query,
+		req.AgentID, req.Name, req.CommonName, req.Organization, req.OrganizationalUnit,
+		req.Country, req.State, req.Locality, req.KeyType, req.KeySize, req.ValidityDays,
+		req.CACertificate, caKeyEncrypted, pq.Array(req.CRLDistributionPoints),
+		issuedAt, expiresAt,
+	).Scan(&id, &createdAt, &updatedAt)
+	if err != nil {
+		return nil, err
+	}
+
+	return g.getIPSecCAByID(ctx, id)
+}
+
+func (g *Gateway) deleteIPSecCA(ctx context.Context, id int) error {
+	db := g.dbManager.GetDB()
+
+	// Delete certificates first
+	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_certificates WHERE ca_id = $1", id)
+	if err != nil {
+		log.Printf("WARN: Failed to delete certificates for CA %d: %v", id, err)
+	}
+
+	// Delete CA
+	_, err = db.ExecContext(ctx, "DELETE FROM ipsec_certificate_authorities WHERE id = $1", id)
+	return err
+}
+
+// ============================================================================
+// Database Operations - Certificates
+// ============================================================================
+
+func (g *Gateway) getIPSecCertificates(ctx context.Context, caID int, certType string, limit, offset int) ([]IPSecCertificate, int, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		SELECT c.id, c.ca_id, c.common_name, c.certificate_type, c.serial_number,
+		       c.subject_alt_names, c.key_usage, c.ext_key_usage,
+		       c.certificate, c.private_key_encrypted,
+		       c.issued_at, c.expires_at, c.revoked_at, c.revocation_reason,
+		       c.created_at, c.updated_at,
+		       ca.name as ca_name
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+		WHERE c.ca_id = $1
+	`
+	args := []interface{}{caID}
+	argIdx := 2
+
+	if certType != "" {
+		query += fmt.Sprintf(" AND c.certificate_type = $%d", argIdx)
+		args = append(args, certType)
+		argIdx++
+	}
+
+	// Get total count
+	countQuery := "SELECT COUNT(*) FROM ipsec_certificates WHERE ca_id = $1"
+	countArgs := []interface{}{caID}
+	if certType != "" {
+		countQuery += " AND certificate_type = $2"
+		countArgs = append(countArgs, certType)
+	}
+
+	var total int
+	if err := db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	// Add pagination
+	query += fmt.Sprintf(" ORDER BY c.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
+	args = append(args, limit, offset)
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	certs := []IPSecCertificate{}
+	for rows.Next() {
+		var c IPSecCertificate
+		err := rows.Scan(
+			&c.ID, &c.CAID, &c.CommonName, &c.CertificateType, &c.SerialNumber,
+			pq.Array(&c.SubjectAltNames), pq.Array(&c.KeyUsage), pq.Array(&c.ExtKeyUsage),
+			&c.Certificate, &c.PrivateKeyEncrypted,
+			&c.IssuedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevocationReason,
+			&c.CreatedAt, &c.UpdatedAt,
+			&c.CAName,
+		)
+		if err != nil {
+			log.Printf("ERROR: Failed to scan IPSec certificate: %v", err)
+			continue
+		}
+		certs = append(certs, c)
+	}
+
+	return certs, total, nil
+}
+
+func (g *Gateway) getIPSecCertificateByID(ctx context.Context, id int) (*IPSecCertificate, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		SELECT c.id, c.ca_id, c.common_name, c.certificate_type, c.serial_number,
+		       c.subject_alt_names, c.key_usage, c.ext_key_usage,
+		       c.certificate, c.private_key_encrypted,
+		       c.issued_at, c.expires_at, c.revoked_at, c.revocation_reason,
+		       c.created_at, c.updated_at,
+		       ca.name as ca_name
+		FROM ipsec_certificates c
+		JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+		WHERE c.id = $1
+	`
+
+	var c IPSecCertificate
+	err := db.QueryRowContext(ctx, query, id).Scan(
+		&c.ID, &c.CAID, &c.CommonName, &c.CertificateType, &c.SerialNumber,
+		pq.Array(&c.SubjectAltNames), pq.Array(&c.KeyUsage), pq.Array(&c.ExtKeyUsage),
+		&c.Certificate, &c.PrivateKeyEncrypted,
+		&c.IssuedAt, &c.ExpiresAt, &c.RevokedAt, &c.RevocationReason,
+		&c.CreatedAt, &c.UpdatedAt,
+		&c.CAName,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &c, nil
+}
+
+func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCertificateRequest) (*IPSecCertificate, error) {
+	db := g.dbManager.GetDB()
+
+	// Generate serial number
+	serialNumber := fmt.Sprintf("%d", time.Now().UnixNano())
+
+	// Calculate issued_at and expires_at
+	issuedAt := time.Now()
+	expiresAt := issuedAt.AddDate(0, 0, req.ValidityDays)
+
+	query := `
+		INSERT INTO ipsec_certificates (
+			ca_id, common_name, certificate_type, serial_number,
+			subject_alt_names, key_usage, ext_key_usage,
+			certificate, private_key_encrypted,
+			issued_at, expires_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		RETURNING id, created_at, updated_at
+	`
+
+	// TODO: Generate actual certificate using CA
+	certificate := "" // Placeholder
+	privateKey := ""  // Placeholder
+
+	var id int
+	var createdAt, updatedAt time.Time
+	err := db.QueryRowContext(ctx, query,
+		req.CAID, req.CommonName, req.CertificateType, serialNumber,
+		pq.Array(req.SubjectAltNames), pq.Array(req.KeyUsage), pq.Array(req.ExtKeyUsage),
+		certificate, privateKey,
+		issuedAt, expiresAt,
+	).Scan(&id, &createdAt, &updatedAt)
+	if err != nil {
+		return nil, err
+	}
+
+	return g.getIPSecCertificateByID(ctx, id)
+}
+
+func (g *Gateway) revokeIPSecCertificate(ctx context.Context, id int, reason string) error {
+	db := g.dbManager.GetDB()
+
+	_, err := db.ExecContext(ctx,
+		"UPDATE ipsec_certificates SET revoked_at = NOW(), revocation_reason = $2, updated_at = NOW() WHERE id = $1",
+		id, reason,
+	)
+	return err
+}
+
+func (g *Gateway) getIPSecRevokedCertificates(ctx context.Context, caID int) ([]string, error) {
+	db := g.dbManager.GetDB()
+
+	query := "SELECT serial_number FROM ipsec_certificates WHERE ca_id = $1 AND revoked_at IS NOT NULL"
+	rows, err := db.QueryContext(ctx, query, caID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	serials := []string{}
+	for rows.Next() {
+		var serial string
+		if err := rows.Scan(&serial); err != nil {
+			continue
+		}
+		serials = append(serials, serial)
+	}
+
+	return serials, nil
+}
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+func convertIPSecCAToResponse(ca IPSecCertificateAuthority) IPSecCAResponse {
+	return IPSecCAResponse{
+		ID:                    ca.ID,
+		AgentID:               ca.AgentID,
+		Name:                  ca.Name,
+		CommonName:            ca.CommonName,
+		Organization:          ca.Organization,
+		KeyType:               ca.KeyType,
+		KeySize:               ca.KeySize,
+		ValidityDays:          ca.ValidityDays,
+		IssuedAt:              ca.IssuedAt,
+		ExpiresAt:             ca.ExpiresAt,
+		CertificateCount:      ca.CertificateCount,
+		CRLDistributionPoints: ca.CRLDistributionPoints,
+		CreatedAt:             ca.CreatedAt,
+		UpdatedAt:             ca.UpdatedAt,
+	}
+}
+
+func convertIPSecCertificateToResponse(c IPSecCertificate) IPSecCertificateResponse {
+	return IPSecCertificateResponse{
+		ID:               c.ID,
+		CAID:             c.CAID,
+		CAName:           c.CAName,
+		CommonName:       c.CommonName,
+		CertificateType:  c.CertificateType,
+		SerialNumber:     c.SerialNumber,
+		SubjectAltNames:  c.SubjectAltNames,
+		IssuedAt:         c.IssuedAt,
+		ExpiresAt:        c.ExpiresAt,
+		RevokedAt:        c.RevokedAt,
+		RevocationReason: c.RevocationReason,
+		CreatedAt:        c.CreatedAt,
+		UpdatedAt:        c.UpdatedAt,
+	}
+}
