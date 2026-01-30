@@ -27,6 +27,8 @@ import (
 
 // SelectExitForClient selects the best exit for a client of any protocol
 // This is the main entry point for cross-protocol routing decisions
+// It first checks if an exit pool is configured for the client's interface,
+// and if so, selects only from exits in that pool.
 func (e *UnifiedRoutingEngine) SelectExitForClient(
 	ctx context.Context,
 	clientID int,
@@ -35,6 +37,21 @@ func (e *UnifiedRoutingEngine) SelectExitForClient(
 	policy UnifiedRoutingPolicy,
 	protocolPref ProtocolPreference,
 ) (*UnifiedExitSelection, error) {
+	// First, check if client's interface has an exit pool configured
+	interfaceID, vpnType := e.getClientInterfaceInfo(ctx, clientID, clientProtocol)
+	if interfaceID > 0 {
+		poolExits, err := e.getExitsFromInterfacePool(ctx, interfaceID, vpnType)
+		if err == nil && len(poolExits) > 0 {
+			logger.Info("[CrossProtocol] Using exit pool for %s client %d (interface %d), %d exits available",
+				clientProtocol, clientID, interfaceID, len(poolExits))
+
+			// Select from pool based on policy
+			return e.selectExitFromPoolForClient(ctx, clientID, clientProtocol, policy, protocolPref, poolExits)
+		}
+		logger.Debug("[CrossProtocol] No exit pool configured for interface %d, using agent-based selection", interfaceID)
+	}
+
+	// Fall back to agent-based selection (original behavior)
 	switch policy {
 	case UnifiedPolicyManual:
 		return e.selectManualExitForClient(ctx, clientID, clientProtocol)
@@ -51,6 +68,175 @@ func (e *UnifiedRoutingEngine) SelectExitForClient(
 	default:
 		return nil, fmt.Errorf("unknown routing policy: %s", policy)
 	}
+}
+
+// getClientInterfaceInfo returns the interface ID and VPN type for a client
+func (e *UnifiedRoutingEngine) getClientInterfaceInfo(ctx context.Context, clientID int, clientProtocol ClientProtocol) (int, string) {
+	db := e.getDB()
+
+	var interfaceID int
+	var err error
+
+	if clientProtocol == ClientProtocolWireGuard {
+		err = db.QueryRowContext(ctx, `
+			SELECT interface_id FROM wireguard_peers WHERE id = $1
+		`, clientID).Scan(&interfaceID)
+		if err == nil {
+			return interfaceID, "wireguard"
+		}
+	} else {
+		err = db.QueryRowContext(ctx, `
+			SELECT interface_id FROM openvpn_clients WHERE id = $1
+		`, clientID).Scan(&interfaceID)
+		if err == nil {
+			return interfaceID, "openvpn"
+		}
+	}
+
+	return 0, ""
+}
+
+// selectExitFromPoolForClient selects the best exit from the interface pool based on policy
+func (e *UnifiedRoutingEngine) selectExitFromPoolForClient(
+	ctx context.Context,
+	clientID int,
+	clientProtocol ClientProtocol,
+	policy UnifiedRoutingPolicy,
+	protocolPref ProtocolPreference,
+	poolExits []*UnifiedPoolExit,
+) (*UnifiedExitSelection, error) {
+	if len(poolExits) == 0 {
+		return nil, fmt.Errorf("no exits available in pool for %s client %d", clientProtocol, clientID)
+	}
+
+	// Filter by protocol preference if specified
+	var filtered []*UnifiedPoolExit
+	if protocolPref == PreferWireGuard {
+		for _, exit := range poolExits {
+			if exit.ExitVPNType == ExitProtocolWireGuard {
+				filtered = append(filtered, exit)
+			}
+		}
+	} else if protocolPref == PreferOpenVPN {
+		for _, exit := range poolExits {
+			if exit.ExitVPNType == ExitProtocolOpenVPN {
+				filtered = append(filtered, exit)
+			}
+		}
+	}
+
+	// Fall back to all exits if no match for protocol preference
+	if len(filtered) == 0 {
+		filtered = poolExits
+	}
+
+	var selected *UnifiedPoolExit
+	var reason string
+
+	switch policy {
+	case UnifiedPolicyLowestLatency:
+		// Pool is already sorted by priority then latency
+		selected = filtered[0]
+		reason = fmt.Sprintf("pool: lowest latency (%.1fms)", selected.LatencyMs)
+
+	case UnifiedPolicyGeo, UnifiedPolicyGeoNearest:
+		// Get client's country for geo matching
+		clientCountry := e.getClientCountryForCrossProtocol(ctx, clientID, clientProtocol)
+		if clientCountry != "" {
+			for _, exit := range filtered {
+				if exit.CountryCode == clientCountry {
+					selected = exit
+					reason = fmt.Sprintf("pool: geo match (%s in %s)", clientProtocol, clientCountry)
+					break
+				}
+			}
+		}
+		if selected == nil {
+			// Fallback to lowest latency in pool
+			selected = filtered[0]
+			if clientCountry != "" {
+				reason = fmt.Sprintf("pool: geo fallback (no exit in %s, using lowest latency)", clientCountry)
+			} else {
+				reason = "pool: geo fallback (unknown client location, using lowest latency)"
+			}
+		}
+
+	case UnifiedPolicyRoundRobin:
+		// Use time-based rotation within the pool
+		e.roundRobinMutex.Lock()
+		key := fmt.Sprintf("pool:%s:%d", clientProtocol, clientID)
+		index := e.roundRobinIndex[key]
+		index = (index + 1) % len(filtered)
+		e.roundRobinIndex[key] = index
+		e.roundRobinMutex.Unlock()
+
+		selected = filtered[index]
+		reason = fmt.Sprintf("pool: round robin (index %d/%d)", index+1, len(filtered))
+
+	case UnifiedPolicyManual:
+		// For manual policy with pool, use highest priority exit
+		selected = filtered[0]
+		reason = "pool: manual (highest priority)"
+
+	default:
+		selected = filtered[0]
+		reason = "pool: default selection"
+	}
+
+	// Convert UnifiedPoolExit to UnifiedExitSelection
+	exitID := 0
+	fmt.Sscanf(selected.ExitID, "%d", &exitID)
+
+	return &UnifiedExitSelection{
+		ExitID:          exitID,
+		ExitName:        selected.ExitName,
+		Protocol:        selected.ExitVPNType,
+		CountryCode:     selected.CountryCode,
+		City:            selected.City,
+		LatencyMs:       selected.LatencyMs,
+		HealthStatus:    selected.HealthStatus,
+		IsActive:        true,
+		Namespace:       selected.Namespace,
+		VethHost:        selected.VethHost,
+		VethNs:          selected.VethNamespace,
+		VethSubnet:      selected.VethSubnet,
+		TunnelIP:        selected.TunnelIP,
+		OverlayMTU:      selected.OverlayMTU,
+		SelectionReason: fmt.Sprintf("%s (%s, priority %d)", reason, selected.ExitVPNType, selected.Priority),
+	}, nil
+}
+
+// getClientCountryForCrossProtocol retrieves the client's country code for cross-protocol routing
+func (e *UnifiedRoutingEngine) getClientCountryForCrossProtocol(ctx context.Context, clientID int, clientProtocol ClientProtocol) string {
+	db := e.getDB()
+
+	var lastSeenIP sql.NullString
+	var storedCountry sql.NullString
+
+	if clientProtocol == ClientProtocolWireGuard {
+		db.QueryRowContext(ctx, `
+			SELECT last_seen_ip::text, client_country_code
+			FROM wireguard_peers
+			WHERE id = $1
+		`, clientID).Scan(&lastSeenIP, &storedCountry)
+	} else {
+		// For OpenVPN, get from overlay_client_peers or extract from real_address
+		db.QueryRowContext(ctx, `
+			SELECT split_part(c.real_address::text, '/', 1), COALESCE(ocp.client_country_code, '')
+			FROM openvpn_clients c
+			LEFT JOIN openvpn_overlay_client_peers ocp ON c.id = ocp.openvpn_client_id
+			WHERE c.id = $1
+		`, clientID).Scan(&lastSeenIP, &storedCountry)
+	}
+
+	// Try fresh GeoIP lookup
+	if lastSeenIP.Valid && lastSeenIP.String != "" {
+		if geoInfo := e.geoIP.Lookup(lastSeenIP.String); geoInfo != nil {
+			return geoInfo.CountryCode
+		}
+	}
+
+	return storedCountry.String
 }
 
 // selectManualExitForClient returns the manually assigned exit for any client type

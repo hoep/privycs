@@ -739,7 +739,9 @@ type UnifiedPoolExit struct {
 	OverlayMTU    int          `json:"overlay_mtu,omitempty"`
 }
 
-// getExitsFromInterfacePool retrieves all exits assigned to a client interface via the exit pool
+// getExitsFromInterfacePool retrieves all exits assigned to a client interface via:
+// 1. Explicit assignments in overlay_provider_interface_exits table
+// 2. Implicit WireGuard exits from the linked overlay_provider_interface_id
 func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 	ctx context.Context,
 	clientInterfaceID int,
@@ -747,7 +749,9 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 ) ([]*UnifiedPoolExit, error) {
 	db := e.getDB()
 
-	rows, err := db.QueryContext(ctx, `
+	// Combined query: explicit pool exits UNION implicit WireGuard provider exits
+	query := `
+		-- Part 1: Explicit exits from overlay_provider_interface_exits table
 		SELECT
 			a.exit_id,
 			a.exit_vpn_type,
@@ -809,15 +813,79 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 		    OR
 		    (a.exit_vpn_type = 'openvpn' AND oe.is_active = true AND oe.health_status IN ('healthy', 'degraded'))
 		  )
-		ORDER BY a.priority ASC, latency_ms ASC NULLS LAST
-	`, clientInterfaceID, clientVPNType)
 
+		UNION ALL
+
+		-- Part 2: Implicit WireGuard exits from overlay_provider_interface_id (for WireGuard client interfaces)
+		SELECT
+			wp.id::VARCHAR(36) AS exit_id,
+			'wireguard'::VARCHAR(20) AS exit_vpn_type,
+			wp.peer_name AS exit_name,
+			COALESCE(wp.provider_country_code, wp.country_code) AS country_code,
+			wp.provider_city AS city,
+			wp.latency_ms,
+			wp.health_status,
+			50 AS priority,  -- Higher priority (lower number) for native WireGuard exits
+			100 AS weight,
+			NULL AS namespace,
+			NULL AS veth_host,
+			NULL AS veth_namespace,
+			NULL AS veth_subnet,
+			NULL AS tunnel_ip,
+			COALESCE(provider_if.mtu, 1420) AS overlay_mtu
+		FROM wireguard_interfaces client_if
+		JOIN wireguard_peers wp ON wp.interface_id = client_if.overlay_provider_interface_id
+		JOIN wireguard_interfaces provider_if ON wp.interface_id = provider_if.id
+		WHERE client_if.id = $1
+		  AND $2 = 'wireguard'
+		  AND client_if.overlay_provider_interface_id IS NOT NULL
+		  AND wp.is_connected = true
+		  AND wp.health_status IN ('healthy', 'unknown')
+		  AND wp.latency_ms IS NOT NULL
+		  AND wp.latency_ms > 0
+
+		UNION ALL
+
+		-- Part 3: Implicit WireGuard exits from overlay_provider_interface_id (for OpenVPN client interfaces)
+		SELECT
+			wp.id::VARCHAR(36) AS exit_id,
+			'wireguard'::VARCHAR(20) AS exit_vpn_type,
+			wp.peer_name AS exit_name,
+			COALESCE(wp.provider_country_code, wp.country_code) AS country_code,
+			wp.provider_city AS city,
+			wp.latency_ms,
+			wp.health_status,
+			50 AS priority,  -- Higher priority for native WireGuard exits
+			100 AS weight,
+			NULL AS namespace,
+			NULL AS veth_host,
+			NULL AS veth_namespace,
+			NULL AS veth_subnet,
+			NULL AS tunnel_ip,
+			COALESCE(provider_if.mtu, 1420) AS overlay_mtu
+		FROM openvpn_interfaces client_if
+		JOIN wireguard_peers wp ON wp.interface_id = client_if.overlay_provider_interface_id
+		JOIN wireguard_interfaces provider_if ON wp.interface_id = provider_if.id
+		WHERE client_if.id = $1
+		  AND $2 = 'openvpn'
+		  AND client_if.overlay_provider_interface_id IS NOT NULL
+		  AND wp.is_connected = true
+		  AND wp.health_status IN ('healthy', 'unknown')
+		  AND wp.latency_ms IS NOT NULL
+		  AND wp.latency_ms > 0
+
+		ORDER BY priority ASC, latency_ms ASC NULLS LAST
+	`
+
+	rows, err := db.QueryContext(ctx, query, clientInterfaceID, clientVPNType)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query interface exit pool: %w", err)
 	}
 	defer rows.Close()
 
 	var exits []*UnifiedPoolExit
+	seenExits := make(map[string]bool) // Deduplicate exits
+
 	for rows.Next() {
 		var exit UnifiedPoolExit
 		var exitVPNType string
@@ -835,6 +903,13 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 			continue
 		}
 
+		// Deduplicate: skip if we already have this exit
+		exitKey := fmt.Sprintf("%s:%s", exitVPNType, exit.ExitID)
+		if seenExits[exitKey] {
+			continue
+		}
+		seenExits[exitKey] = true
+
 		exit.ExitVPNType = ExitProtocol(exitVPNType)
 		exit.ExitName = exitName.String
 		exit.CountryCode = country.String
@@ -851,7 +926,8 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 		exits = append(exits, &exit)
 	}
 
-	logger.Debug("[UnifiedRouting] Found %d exits in pool for interface %d (%s)", len(exits), clientInterfaceID, clientVPNType)
+	logger.Debug("[UnifiedRouting] Found %d exits in pool for interface %d (%s) (explicit + implicit)",
+		len(exits), clientInterfaceID, clientVPNType)
 
 	return exits, nil
 }
