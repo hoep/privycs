@@ -82,12 +82,23 @@ func (g *Gateway) startBackgroundServices() {
 	// This handles cases where clients were connected before gateway restart
 	go func() {
 		// Wait for agents to reconnect after gateway restart
-		time.Sleep(10 * time.Second)
+		// 30 seconds ensures agent WebSocket connection is fully established
+		time.Sleep(30 * time.Second)
 		triggered, err := g.TriggerMissingOpenVPNRouting()
 		if err != nil {
 			log.Printf("[Gateway] Failed to trigger missing OpenVPN routing: %v", err)
 		} else if triggered > 0 {
 			log.Printf("[Gateway] Triggered routing for %d already-connected OpenVPN client(s)", triggered)
+		}
+
+		// Also repair clients that have routing rules but empty kernel tables
+		// This handles cases where routing was partially applied (ip rules exist but tables are empty)
+		time.Sleep(10 * time.Second)
+		repaired, err := g.RepairEmptyOpenVPNRoutingTables()
+		if err != nil {
+			log.Printf("[Gateway] Failed to repair empty OpenVPN routing tables: %v", err)
+		} else if repaired > 0 {
+			log.Printf("[Gateway] Repaired routing for %d OpenVPN client(s) with empty tables", repaired)
 		}
 	}()
 }

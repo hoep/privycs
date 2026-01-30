@@ -49,29 +49,64 @@
                   <label class="block text-sm font-medium text-text mb-2">
                     Protocol <span class="text-error-500">*</span>
                   </label>
-                  <select
-                    v-model="formData.protocol"
-                    class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
-                  >
-                    <option value="udp">UDP (Recommended)</option>
-                    <option value="tcp">TCP</option>
-                  </select>
+                  <Listbox v-model="formData.protocol">
+                    <div class="relative">
+                      <ListboxButton class="relative w-full cursor-default rounded-lg bg-surface py-2 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
+                        <span class="block truncate">{{ getProtocolLabel(formData.protocol) }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
+                        </span>
+                      </ListboxButton>
+                      <transition
+                        leave-active-class="transition duration-100 ease-in"
+                        leave-from-class="opacity-100"
+                        leave-to-class="opacity-0"
+                      >
+                        <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-sm">
+                          <ListboxOption
+                            v-for="opt in protocolOptions"
+                            :key="opt.value"
+                            :value="opt.value"
+                            v-slot="{ active, selected }"
+                            as="template"
+                          >
+                            <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-10 pr-4']">
+                              <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
+                              <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-3']">
+                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                              </span>
+                            </li>
+                          </ListboxOption>
+                        </ListboxOptions>
+                      </transition>
+                    </div>
+                  </Listbox>
                 </div>
 
-                <!-- Listen Port -->
+                <!-- Listen Port with Chevron Controls -->
                 <div>
                   <label class="block text-sm font-medium text-text mb-2">
                     Listen Port <span class="text-error-500">*</span>
                   </label>
-                  <input
-                    v-model="formData.listen_port"
-                    type="number"
-                    min="1"
-                    max="65535"
-                    required
-                    placeholder="1194"
-                    class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
-                  />
+                  <div class="relative flex items-center">
+                    <input
+                      v-model.number="formData.listen_port"
+                      type="number"
+                      min="1"
+                      max="65535"
+                      required
+                      placeholder="1194"
+                      class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 pr-10"
+                    />
+                    <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                      <button type="button" @click="formData.listen_port = Math.min(65535, (formData.listen_port || 1194) + 1)" class="flex-1 px-2 hover:bg-surface-tertiary rounded-tr-lg">
+                        <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
+                      </button>
+                      <button type="button" @click="formData.listen_port = Math.max(1, (formData.listen_port || 1194) - 1)" class="flex-1 px-2 hover:bg-surface-tertiary rounded-br-lg border-t border-border">
+                        <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
+                      </button>
+                    </div>
+                  </div>
                   <p class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
                 </div>
 
@@ -85,7 +120,7 @@
                     type="text"
                     required
                     placeholder="10.8.0.254/24"
-                    class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
+                    class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Interface IP with CIDR notation</p>
                 </div>
@@ -99,7 +134,7 @@
                     v-model="formData.dns"
                     type="text"
                     placeholder="8.8.8.8, 8.8.4.4"
-                    class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Comma-separated DNS servers</p>
                 </div>
@@ -112,10 +147,251 @@
                   <textarea
                     v-model="formData.push_routes"
                     rows="3"
-                    placeholder="route 192.168.1.0 255.255.255.0"
-                    class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono text-sm"
+                    placeholder="192.168.1.0/24&#10;10.0.0.0/8"
+                    class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono text-sm"
                   ></textarea>
-                  <p class="mt-1 text-xs text-text-secondary">One route per line</p>
+                  <p class="mt-1 text-xs text-text-secondary">One route per line (CIDR notation)</p>
+                </div>
+
+                <!-- Advanced Options Collapsible -->
+                <div class="border-t border-border pt-4">
+                  <button
+                    type="button"
+                    @click="showAdvancedOptions = !showAdvancedOptions"
+                    class="flex items-center justify-between w-full text-left"
+                  >
+                    <span class="text-sm font-medium text-text">Advanced Options</span>
+                    <ChevronDownIcon
+                      :class="[showAdvancedOptions ? 'rotate-180' : '', 'h-5 w-5 text-text-secondary transition-transform duration-200']"
+                    />
+                  </button>
+
+                  <div v-show="showAdvancedOptions" class="mt-4 space-y-4">
+                    <!-- Row 1: General -->
+                    <div class="grid grid-cols-2 gap-4">
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Description</label>
+                        <input
+                          v-model="formData.description"
+                          type="text"
+                          placeholder="Interface notes"
+                          class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Tunnel MTU</label>
+                        <div class="relative flex items-center">
+                          <input
+                            v-model.number="formData.tun_mtu"
+                            type="number"
+                            min="576"
+                            max="9000"
+                            placeholder="1500"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm pr-10"
+                          />
+                          <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                            <button type="button" @click="formData.tun_mtu = Math.min(9000, (formData.tun_mtu || 1500) + 10)" class="flex-1 px-1.5 hover:bg-surface-tertiary rounded-tr-lg">
+                              <ChevronUpIcon class="h-2.5 w-2.5 text-text-secondary" />
+                            </button>
+                            <button type="button" @click="formData.tun_mtu = Math.max(576, (formData.tun_mtu || 1500) - 10)" class="flex-1 px-1.5 hover:bg-surface-tertiary rounded-br-lg border-t border-border">
+                              <ChevronDownIcon class="h-2.5 w-2.5 text-text-secondary" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Row 2: Security -->
+                    <div class="grid grid-cols-3 gap-4">
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Cipher</label>
+                        <Listbox v-model="formData.cipher">
+                          <div class="relative">
+                            <ListboxButton class="relative w-full cursor-default rounded-lg bg-surface py-2 pl-3 pr-8 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 text-sm">
+                              <span class="block truncate">{{ formData.cipher || 'Select' }}</span>
+                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                                <ChevronUpDownIcon class="h-4 w-4 text-text-secondary" aria-hidden="true" />
+                              </span>
+                            </ListboxButton>
+                            <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black/5 focus:outline-none">
+                                <ListboxOption v-for="opt in cipherOptions" :key="opt" :value="opt" v-slot="{ active, selected }" as="template">
+                                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-8 pr-4']">
+                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ opt }}</span>
+                                    <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-2']">
+                                      <CheckIcon class="h-4 w-4" aria-hidden="true" />
+                                    </span>
+                                  </li>
+                                </ListboxOption>
+                              </ListboxOptions>
+                            </transition>
+                          </div>
+                        </Listbox>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Auth Digest</label>
+                        <Listbox v-model="formData.auth_digest">
+                          <div class="relative">
+                            <ListboxButton class="relative w-full cursor-default rounded-lg bg-surface py-2 pl-3 pr-8 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 text-sm">
+                              <span class="block truncate">{{ formData.auth_digest || 'Select' }}</span>
+                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                                <ChevronUpDownIcon class="h-4 w-4 text-text-secondary" aria-hidden="true" />
+                              </span>
+                            </ListboxButton>
+                            <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black/5 focus:outline-none">
+                                <ListboxOption v-for="opt in authDigestOptions" :key="opt" :value="opt" v-slot="{ active, selected }" as="template">
+                                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-8 pr-4']">
+                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ opt }}</span>
+                                    <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-2']">
+                                      <CheckIcon class="h-4 w-4" aria-hidden="true" />
+                                    </span>
+                                  </li>
+                                </ListboxOption>
+                              </ListboxOptions>
+                            </transition>
+                          </div>
+                        </Listbox>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Compression</label>
+                        <Listbox v-model="formData.compress">
+                          <div class="relative">
+                            <ListboxButton class="relative w-full cursor-default rounded-lg bg-surface py-2 pl-3 pr-8 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 text-sm">
+                              <span class="block truncate">{{ getCompressionLabel(formData.compress) }}</span>
+                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                                <ChevronUpDownIcon class="h-4 w-4 text-text-secondary" aria-hidden="true" />
+                              </span>
+                            </ListboxButton>
+                            <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black/5 focus:outline-none">
+                                <ListboxOption v-for="opt in compressionOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }" as="template">
+                                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-8 pr-4']">
+                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
+                                    <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-2']">
+                                      <CheckIcon class="h-4 w-4" aria-hidden="true" />
+                                    </span>
+                                  </li>
+                                </ListboxOption>
+                              </ListboxOptions>
+                            </transition>
+                          </div>
+                        </Listbox>
+                      </div>
+                    </div>
+
+                    <!-- Row 3: Connection -->
+                    <div class="grid grid-cols-4 gap-4">
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Keepalive Int.</label>
+                        <div class="relative flex items-center">
+                          <input
+                            v-model.number="formData.keepalive_interval"
+                            type="number"
+                            min="1"
+                            max="3600"
+                            placeholder="10"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm pr-8"
+                          />
+                          <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                            <button type="button" @click="formData.keepalive_interval = Math.min(3600, (formData.keepalive_interval || 10) + 5)" class="flex-1 px-1 hover:bg-surface-tertiary rounded-tr-lg">
+                              <ChevronUpIcon class="h-2.5 w-2.5 text-text-secondary" />
+                            </button>
+                            <button type="button" @click="formData.keepalive_interval = Math.max(1, (formData.keepalive_interval || 10) - 5)" class="flex-1 px-1 hover:bg-surface-tertiary rounded-br-lg border-t border-border">
+                              <ChevronDownIcon class="h-2.5 w-2.5 text-text-secondary" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Keepalive Timeout</label>
+                        <div class="relative flex items-center">
+                          <input
+                            v-model.number="formData.keepalive_timeout"
+                            type="number"
+                            min="10"
+                            max="3600"
+                            placeholder="120"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm pr-8"
+                          />
+                          <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                            <button type="button" @click="formData.keepalive_timeout = Math.min(3600, (formData.keepalive_timeout || 120) + 10)" class="flex-1 px-1 hover:bg-surface-tertiary rounded-tr-lg">
+                              <ChevronUpIcon class="h-2.5 w-2.5 text-text-secondary" />
+                            </button>
+                            <button type="button" @click="formData.keepalive_timeout = Math.max(10, (formData.keepalive_timeout || 120) - 10)" class="flex-1 px-1 hover:bg-surface-tertiary rounded-br-lg border-t border-border">
+                              <ChevronDownIcon class="h-2.5 w-2.5 text-text-secondary" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Max Clients</label>
+                        <div class="relative flex items-center">
+                          <input
+                            v-model.number="formData.max_clients"
+                            type="number"
+                            min="1"
+                            max="10000"
+                            placeholder="100"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm pr-8"
+                          />
+                          <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                            <button type="button" @click="formData.max_clients = Math.min(10000, (formData.max_clients || 100) + 10)" class="flex-1 px-1 hover:bg-surface-tertiary rounded-tr-lg">
+                              <ChevronUpIcon class="h-2.5 w-2.5 text-text-secondary" />
+                            </button>
+                            <button type="button" @click="formData.max_clients = Math.max(1, (formData.max_clients || 100) - 10)" class="flex-1 px-1 hover:bg-surface-tertiary rounded-br-lg border-t border-border">
+                              <ChevronDownIcon class="h-2.5 w-2.5 text-text-secondary" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-1">Verbosity</label>
+                        <Listbox v-model="formData.log_verbosity">
+                          <div class="relative">
+                            <ListboxButton class="relative w-full cursor-default rounded-lg bg-surface py-2 pl-3 pr-8 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 text-sm">
+                              <span class="block truncate">{{ getVerbosityLabel(formData.log_verbosity) }}</span>
+                              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                                <ChevronUpDownIcon class="h-4 w-4 text-text-secondary" aria-hidden="true" />
+                              </span>
+                            </ListboxButton>
+                            <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black/5 focus:outline-none">
+                                <ListboxOption v-for="opt in verbosityOptions" :key="opt.value" :value="opt.value" v-slot="{ active, selected }" as="template">
+                                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-8 pr-4']">
+                                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ opt.label }}</span>
+                                    <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 left-0 flex items-center pl-2']">
+                                      <CheckIcon class="h-4 w-4" aria-hidden="true" />
+                                    </span>
+                                  </li>
+                                </ListboxOption>
+                              </ListboxOptions>
+                            </transition>
+                          </div>
+                        </Listbox>
+                      </div>
+                    </div>
+
+                    <!-- Row 4: Toggles -->
+                    <div class="flex items-center space-x-6">
+                      <label class="flex items-center space-x-2">
+                        <input
+                          v-model="formData.autostart"
+                          type="checkbox"
+                          class="rounded border-border text-primary-600 focus:ring-primary-500"
+                        />
+                        <span class="text-sm text-text">Auto-Start</span>
+                      </label>
+                      <label class="flex items-center space-x-2">
+                        <input
+                          v-model="formData.client_to_client"
+                          type="checkbox"
+                          class="rounded border-border text-primary-600 focus:ring-primary-500"
+                        />
+                        <span class="text-sm text-text">Client-to-Client</span>
+                      </label>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Actions -->
@@ -123,14 +399,14 @@
                   <button
                     type="button"
                     @click="$emit('close')"
-                    class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
+                    class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-tertiary"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     :disabled="saving"
-                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50"
+                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-500 disabled:opacity-50"
                   >
                     {{ saving ? 'Saving...' : 'Save Changes' }}
                   </button>
@@ -146,8 +422,8 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
-import { XMarkIcon } from '@heroicons/vue/24/outline'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
+import { XMarkIcon, ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 
 const props = defineProps({
@@ -169,19 +445,77 @@ const formData = ref({
   listen_port: 1194,
   subnet: '',
   dns: '',
-  push_routes: ''
+  push_routes: '',
+  // Advanced options
+  tun_mtu: 1500,
+  description: '',
+  autostart: true,
+  cipher: 'AES-256-GCM',
+  auth_digest: 'SHA256',
+  compress: 'none',
+  keepalive_interval: 10,
+  keepalive_timeout: 120,
+  max_clients: 100,
+  client_to_client: false,
+  log_verbosity: 3
 })
 
-// Watch for modal open to populate form
+// Toggle for advanced options visibility
+const showAdvancedOptions = ref(false)
+
+// Option arrays for Listbox components
+const protocolOptions = [
+  { value: 'udp', label: 'UDP (Recommended)' },
+  { value: 'tcp', label: 'TCP' }
+]
+
+const cipherOptions = ['AES-256-GCM', 'AES-128-GCM', 'AES-256-CBC', 'CHACHA20-POLY1305']
+const authDigestOptions = ['SHA256', 'SHA384', 'SHA512']
+const compressionOptions = [
+  { value: 'none', label: 'None' },
+  { value: 'lz4-v2', label: 'LZ4 v2' },
+  { value: 'lz4', label: 'LZ4' },
+  { value: 'lzo', label: 'LZO' }
+]
+const verbosityOptions = [
+  { value: 0, label: '0 - Silent' },
+  { value: 1, label: '1 - Minimal' },
+  { value: 3, label: '3 - Normal' },
+  { value: 5, label: '5 - Debug' }
+]
+
+// Label helper functions
+const getProtocolLabel = (val) => protocolOptions.find(o => o.value === val)?.label || val
+const getCompressionLabel = (val) => compressionOptions.find(o => o.value === val)?.label || val
+const getVerbosityLabel = (val) => verbosityOptions.find(o => o.value === val)?.label || val
+
+// Watch for modal open to populate form with interface data
 watch(() => props.open, (isOpen) => {
   if (isOpen && props.interfaceData) {
+    const iface = props.interfaceData
+    console.log('[OpenVPNEditModal] Interface data received:', iface)
+
     formData.value = {
-      protocol: props.interfaceData.protocol || 'udp',
-      listen_port: props.interfaceData.listen_port || 1194,
-      subnet: props.interfaceData.server_network || '',
-      dns: props.interfaceData.push_dns ? props.interfaceData.push_dns.join(', ') : '',
-      push_routes: props.interfaceData.push_routes ? props.interfaceData.push_routes.join('\n') : ''
+      protocol: iface.protocol || 'udp',
+      listen_port: iface.listen_port || 1194,
+      subnet: iface.server_network || '',
+      dns: Array.isArray(iface.push_dns) ? iface.push_dns.join(', ') : (iface.push_dns || ''),
+      push_routes: Array.isArray(iface.push_routes) ? iface.push_routes.join('\n') : (iface.push_routes || ''),
+      // Advanced options - read from interface data
+      tun_mtu: iface.tun_mtu || 1500,
+      description: iface.description || '',
+      autostart: iface.autostart ?? true,
+      cipher: iface.cipher || 'AES-256-GCM',
+      auth_digest: iface.auth_digest || 'SHA256',
+      compress: iface.compress || 'none',
+      keepalive_interval: iface.keepalive_interval || 10,
+      keepalive_timeout: iface.keepalive_timeout || 120,
+      max_clients: iface.max_clients || 100,
+      client_to_client: iface.client_to_client || false,
+      log_verbosity: iface.log_verbosity ?? 3
     }
+
+    console.log('[OpenVPNEditModal] Form data set to:', formData.value)
   }
 }, { immediate: true })
 
@@ -195,7 +529,19 @@ const handleSubmit = async () => {
       listen_port: parseInt(formData.value.listen_port),
       server_network: formData.value.subnet,
       push_dns: formData.value.dns ? formData.value.dns.split(',').map(d => d.trim()).filter(d => d) : [],
-      push_routes: formData.value.push_routes ? formData.value.push_routes.split(/[\n,]/).map(r => r.trim()).filter(r => r) : []
+      push_routes: formData.value.push_routes ? formData.value.push_routes.split(/[\n,]/).map(r => r.trim()).filter(r => r) : [],
+      // Advanced options
+      tun_mtu: formData.value.tun_mtu || 1500,
+      description: formData.value.description || '',
+      autostart: formData.value.autostart,
+      cipher: formData.value.cipher || 'AES-256-GCM',
+      auth_digest: formData.value.auth_digest || 'SHA256',
+      compress: formData.value.compress || 'none',
+      keepalive_interval: formData.value.keepalive_interval || 10,
+      keepalive_timeout: formData.value.keepalive_timeout || 120,
+      max_clients: formData.value.max_clients || 100,
+      client_to_client: formData.value.client_to_client || false,
+      log_verbosity: formData.value.log_verbosity ?? 3
     }
 
     await apiRequest(`/api/v1/openvpn/interfaces/${props.interfaceData.id}`, {

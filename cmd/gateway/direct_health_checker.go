@@ -18,8 +18,8 @@ type DirectHealthChecker struct {
 	stopChan   chan struct{}
 	wg         sync.WaitGroup
 
-	// Callback for health changes
-	onHealthChange func(peerName, oldStatus, newStatus string)
+	// Callback for health changes (includes latency from health check)
+	onHealthChange func(peerName, oldStatus, newStatus string, latencyMs float64)
 
 	// Auto-recovery callback (attempts to restart failed exits)
 	onRecoveryNeeded func(exitType, peerName, namespace string)
@@ -45,8 +45,8 @@ func NewDirectHealthChecker(db *sql.DB, interval time.Duration) *DirectHealthChe
 	}
 }
 
-// SetHealthChangeCallback sets callback for health status changes
-func (dhc *DirectHealthChecker) SetHealthChangeCallback(callback func(peerName, oldStatus, newStatus string)) {
+// SetHealthChangeCallback sets callback for health status changes (includes latency)
+func (dhc *DirectHealthChecker) SetHealthChangeCallback(callback func(peerName, oldStatus, newStatus string, latencyMs float64)) {
 	dhc.onHealthChange = callback
 }
 
@@ -133,7 +133,8 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 			defer func() { <-semaphore }()
 
 			// DIRECT PING TEST through namespace (determines health_status)
-			isHealthy := dhc.pingThroughNamespace(e.Namespace)
+			// Now also returns latency in milliseconds
+			isHealthy, latencyMs := dhc.pingThroughNamespace(e.Namespace)
 
 			// Determine is_connected based on:
 			// - WireGuard: LIVE handshake check from namespace (not stale DB data)
@@ -178,7 +179,8 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 				dhc.updateExitHealth(e, newStatus, isConnected)
 
 				if e.CurrentStatus != newStatus && dhc.onHealthChange != nil {
-					dhc.onHealthChange(e.PeerName, e.CurrentStatus, newStatus)
+					// Pass latency to callback (will be 0 for offline transitions)
+					dhc.onHealthChange(e.PeerName, e.CurrentStatus, newStatus, latencyMs)
 				}
 
 				// Trigger recovery for newly offline exits (no handshake = tunnel down)
@@ -196,19 +198,71 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 }
 
 // pingThroughNamespace performs actual ping test through the namespace
-func (dhc *DirectHealthChecker) pingThroughNamespace(namespace string) bool {
+// Returns success and latency in milliseconds
+func (dhc *DirectHealthChecker) pingThroughNamespace(namespace string) (bool, float64) {
 	if namespace == "" {
-		return false
+		return false, 0
 	}
 
 	// Execute: sudo ip netns exec <namespace> ping -c 1 -W 2 8.8.8.8
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	start := time.Now()
 	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
-	err := cmd.Run()
+	output, err := cmd.Output()
+	elapsed := time.Since(start)
 
-	return err == nil
+	if err != nil {
+		return false, 0
+	}
+
+	// Try to parse RTT from ping output (e.g., "time=12.3 ms")
+	latencyMs := float64(elapsed.Milliseconds())
+	outputStr := string(output)
+	for _, line := range splitLines(outputStr) {
+		if containsString(line, "time=") {
+			// Extract time value
+			for i := 0; i < len(line)-5; i++ {
+				if line[i:i+5] == "time=" {
+					// Parse the number after "time="
+					numStr := ""
+					for j := i + 5; j < len(line); j++ {
+						c := line[j]
+						if (c >= '0' && c <= '9') || c == '.' {
+							numStr += string(c)
+						} else {
+							break
+						}
+					}
+					if numStr != "" {
+						// Parse manually to avoid importing strconv
+						var parsed float64
+						var decimal float64 = 0
+						var inDecimal bool = false
+						var decimalPlace float64 = 0.1
+						for _, c := range numStr {
+							if c == '.' {
+								inDecimal = true
+								continue
+							}
+							digit := float64(c - '0')
+							if inDecimal {
+								decimal += digit * decimalPlace
+								decimalPlace *= 0.1
+							} else {
+								parsed = parsed*10 + digit
+							}
+						}
+						latencyMs = parsed + decimal
+					}
+					break
+				}
+			}
+		}
+	}
+
+	return true, latencyMs
 }
 
 // checkHandshakeInNamespace checks if WireGuard has a recent handshake in the namespace

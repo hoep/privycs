@@ -317,7 +317,7 @@ func equalStringSlices(a, b []string) bool {
 	return true
 }
 
-func containsString(slice []string, item string) bool {
+func sliceContainsString(slice []string, item string) bool {
 	for _, s := range slice {
 		if s == item {
 			return true

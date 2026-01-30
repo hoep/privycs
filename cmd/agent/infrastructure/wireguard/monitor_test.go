@@ -243,10 +243,10 @@ func TestParseInterfaceKeyValue(t *testing.T) {
 			return len(i.DNS) == 2 && i.DNS[0] == "8.8.8.8" && i.DNS[1] == "1.1.1.1"
 		}},
 		{"MTU", "1300", func(i *Interface) bool { return i.MTU == 1300 }},
-		{"PreUp", "echo pre up", func(i *Interface) bool { return i.PreUp == "echo pre up" }},
-		{"PostUp", "iptables rule", func(i *Interface) bool { return i.PostUp == "iptables rule" }},
-		{"PreDown", "echo pre down", func(i *Interface) bool { return i.PreDown == "echo pre down" }},
-		{"PostDown", "iptables cleanup", func(i *Interface) bool { return i.PostDown == "iptables cleanup" }},
+		{"PreUp", "echo pre up", func(i *Interface) bool { return len(i.PreUp) == 1 && i.PreUp[0] == "echo pre up" }},
+		{"PostUp", "iptables rule", func(i *Interface) bool { return len(i.PostUp) == 1 && i.PostUp[0] == "iptables rule" }},
+		{"PreDown", "echo pre down", func(i *Interface) bool { return len(i.PreDown) == 1 && i.PreDown[0] == "echo pre down" }},
+		{"PostDown", "iptables cleanup", func(i *Interface) bool { return len(i.PostDown) == 1 && i.PostDown[0] == "iptables cleanup" }},
 	}
 
 	for _, tt := range tests {

@@ -1132,37 +1132,84 @@ const handleRestart = async (iface) => {
   }
 }
 
-const handleEdit = (iface) => {
-  if (iface.protocol === 'wireguard') {
-    // Open WireGuard edit modal
-    editingInterface.value = iface
+const handleEdit = async (iface) => {
+  try {
+    if (iface.protocol === 'wireguard') {
+      // Fetch detailed WireGuard interface data from protocol-specific API
+      const detailedIface = await apiRequest(`/api/v1/interfaces/${iface.id}`)
+      console.log('[UnifiedInterfacesView] Fetched detailed WireGuard interface:', detailedIface)
 
-    // Separate IPv4 and IPv6 addresses
-    const addressArray = iface.address || []
-    const ipv4 = addressArray.find(addr => addr && addr.includes('.')) || ''
-    const ipv6 = addressArray.find(addr => addr && addr.includes(':')) || ''
-    const dnsArray = iface.dns || []
+      editingInterface.value = { ...iface, ...detailedIface }
 
-    wireGuardEditData.value = {
-      agentId: iface.agent_id || '',
-      interfaceName: iface.interface_name || '',
-      role: iface.interface_role || 'server',
-      mode: iface.interface_mode || 'server',
-      listenPort: iface.listen_port ?? 51820,
-      address: ipv4,
-      ipv6Address: ipv6,
-      dns: dnsArray.join(', '),
-      mtu: iface.mtu || 1420,
-      natConfig: {
-        enableIPv4NAT: true,
-        enableIPv6NAT: false
+      // Separate IPv4 and IPv6 addresses from the detailed response
+      const addressArray = detailedIface.address || []
+      const ipv4 = addressArray.find(addr => addr && addr.includes('.')) || ''
+      const ipv6 = addressArray.find(addr => addr && addr.includes(':')) || ''
+      const dnsArray = detailedIface.dns || []
+
+      wireGuardEditData.value = {
+        agentId: detailedIface.agent_id || iface.agent_id || '',
+        interfaceName: detailedIface.interface_name || iface.interface_name || '',
+        role: detailedIface.interface_role || iface.interface_role || 'server',
+        mode: detailedIface.interface_mode || iface.interface_mode || 'server',
+        listenPort: detailedIface.listen_port ?? iface.listen_port ?? 51820,
+        address: ipv4,
+        ipv6Address: ipv6,
+        dns: dnsArray.join(', '),
+        mtu: detailedIface.mtu || 1420,
+        natConfig: {
+          enableIPv4NAT: detailedIface.nat_config?.enable_ipv4_nat ?? true,
+          enableIPv6NAT: detailedIface.nat_config?.enable_ipv6_nat ?? false
+        },
+        // Advanced options from detailed API response
+        fwMark: detailedIface.fw_mark || 0,
+        table: detailedIface.table || 'auto',
+        description: detailedIface.description || '',
+        autostart: detailedIface.autostart ?? true,
+        preUp: detailedIface.pre_up || '',
+        postUp: detailedIface.post_up || '',
+        preDown: detailedIface.pre_down || '',
+        postDown: detailedIface.post_down || '',
+        // Overlay provider config
+        overlayProviderInterfaceId: detailedIface.overlay_provider_interface_id || null,
+        overlayRoutingPolicy: detailedIface.overlay_routing_policy || 'lowest_latency'
       }
+      showWireGuardEditModal.value = true
+    } else {
+      // Fetch detailed OpenVPN interface data from protocol-specific API
+      const detailedIface = await apiRequest(`/api/v1/openvpn/interfaces/${iface.id}`)
+      console.log('[UnifiedInterfacesView] Fetched detailed OpenVPN interface:', detailedIface)
+
+      editingInterface.value = { ...iface, ...detailedIface }
+      showOpenVPNEditModal.value = true
     }
-    showWireGuardEditModal.value = true
-  } else {
-    // Open OpenVPN edit modal
+  } catch (err) {
+    console.error('Failed to fetch detailed interface data:', err)
+    // Fallback to basic data if detailed fetch fails
     editingInterface.value = iface
-    showOpenVPNEditModal.value = true
+    if (iface.protocol === 'wireguard') {
+      const addressArray = iface.address || []
+      const ipv4 = addressArray.find(addr => addr && addr.includes('.')) || ''
+      const ipv6 = addressArray.find(addr => addr && addr.includes(':')) || ''
+      wireGuardEditData.value = {
+        agentId: iface.agent_id || '',
+        interfaceName: iface.interface_name || '',
+        role: iface.interface_role || 'server',
+        mode: iface.interface_mode || 'server',
+        listenPort: iface.listen_port ?? 51820,
+        address: ipv4,
+        ipv6Address: ipv6,
+        dns: (iface.dns || []).join(', '),
+        mtu: iface.mtu || 1420,
+        natConfig: { enableIPv4NAT: true, enableIPv6NAT: false },
+        fwMark: 0, table: 'auto', description: '', autostart: true,
+        preUp: '', postUp: '', preDown: '', postDown: '',
+        overlayProviderInterfaceId: null, overlayRoutingPolicy: 'lowest_latency'
+      }
+      showWireGuardEditModal.value = true
+    } else {
+      showOpenVPNEditModal.value = true
+    }
   }
 }
 
@@ -1186,28 +1233,40 @@ const viewInterfaceDetails = (iface) => {
 }
 
 // Handle WireGuard edit modal submission
+// Note: Modal emits snake_case keys, we forward them directly to the API
 const handleWireGuardEditSubmit = async (config) => {
   showWireGuardEditModal.value = false
 
   if (!editingInterface.value) return
 
   try {
-    // Build addresses array
-    const addresses = []
-    if (config.address) addresses.push(config.address)
-    if (config.ipv6Address) addresses.push(config.ipv6Address)
-
-    // Build DNS array
-    const dns = config.dns ? config.dns.split(',').map(d => d.trim()).filter(d => d) : []
-
+    // The modal already provides properly formatted data with snake_case keys
+    // We just need to ensure all required fields are present
     const payload = {
-      interface_name: config.interfaceName,
-      interface_role: config.role,
-      interface_mode: config.mode,
-      listen_port: config.listenPort,
-      address: addresses,
-      dns: dns,
-      mtu: config.mtu
+      interface_name: config.interface_name,
+      interface_role: config.interface_role,
+      interface_mode: config.interface_mode,
+      listen_port: config.listen_port,
+      address: config.address,
+      dns: config.dns,
+      mtu: config.mtu,
+      // Advanced options (already snake_case from modal)
+      fw_mark: config.fw_mark || 0,
+      table: config.table || 'auto',
+      pre_up: config.pre_up || '',
+      post_up: config.post_up || '',
+      pre_down: config.pre_down || '',
+      post_down: config.post_down || '',
+      description: config.description || '',
+      autostart: config.autostart ?? true,
+      // NAT configuration
+      nat_config: config.nat_config || {
+        enable_ipv4_nat: true,
+        enable_ipv6_nat: false
+      },
+      // Overlay provider config (if applicable)
+      overlay_provider_interface_id: config.overlay_provider_interface_id || null,
+      overlay_routing_policy: config.overlay_routing_policy || 'lowest_latency'
     }
 
     await apiRequest(`/api/v1/interfaces/${editingInterface.value.id}`, {

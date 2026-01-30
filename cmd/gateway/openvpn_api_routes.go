@@ -100,6 +100,7 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router, authMiddleware *Auth
 	// Overlay Routing Routes
 	// ========================================================================
 	router.Handle("/api/v1/openvpn/routing/trigger-missing", wrap(g.HandleTriggerMissingOpenVPNRouting)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/openvpn/routing/repair-empty", wrap(g.HandleRepairEmptyOpenVPNRouting)).Methods("POST", "OPTIONS")
 }
 
 // ============================================================================

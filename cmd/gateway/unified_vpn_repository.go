@@ -678,7 +678,12 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 		}
 
 		// Set is_connected based on health status
-		exit.IsConnected = exit.HealthStatus == "healthy" || exit.HealthStatus == "connected"
+		// Connected means the exit is reachable (healthy, degraded, or unhealthy but responding)
+		// Disconnected means no connection at all (offline, unreachable, unknown)
+		exit.IsConnected = exit.HealthStatus == "healthy" ||
+			exit.HealthStatus == "connected" ||
+			exit.HealthStatus == "degraded" ||
+			exit.HealthStatus == "unhealthy"
 
 		exits = append(exits, exit)
 	}
@@ -762,7 +767,11 @@ func (r *UnifiedVPNRepository) GetExitPoint(ctx context.Context, protocol string
 		exit.AgentID = &agentID.String
 	}
 
-	exit.IsConnected = exit.HealthStatus == "healthy" || exit.HealthStatus == "connected"
+	// Connected means the exit is reachable (healthy, degraded, or unhealthy but responding)
+	exit.IsConnected = exit.HealthStatus == "healthy" ||
+		exit.HealthStatus == "connected" ||
+		exit.HealthStatus == "degraded" ||
+		exit.HealthStatus == "unhealthy"
 
 	return &exit, nil
 }
@@ -856,7 +865,11 @@ func (r *UnifiedVPNRepository) GetInterfaceExitPoints(ctx context.Context, proto
 			exit.AgentID = &agentID.String
 		}
 
-		exit.IsConnected = exit.HealthStatus == "healthy" || exit.HealthStatus == "connected"
+		// Connected means the exit is reachable (healthy, degraded, or unhealthy but responding)
+		exit.IsConnected = exit.HealthStatus == "healthy" ||
+			exit.HealthStatus == "connected" ||
+			exit.HealthStatus == "degraded" ||
+			exit.HealthStatus == "unhealthy"
 
 		exits = append(exits, exit)
 	}

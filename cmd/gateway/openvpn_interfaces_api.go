@@ -514,7 +514,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Send update command to agent (async)
+	// Send update command to agent (async) with all configuration options
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent != nil {
 		msg := GatewayMessage{
@@ -523,12 +523,24 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			Timestamp: time.Now(),
 			RequestID: uuid.New().String(),
 			Data: map[string]interface{}{
-				"interface_name": existing.InterfaceName,
-				"interface_type": req.InterfaceType,
-				"interface_role": req.InterfaceRole,
-				"interface_mode": req.InterfaceMode,
-				"listen_port":    req.ListenPort,
-				"protocol":       req.Protocol,
+				"interface_name":     existing.InterfaceName,
+				"interface_type":     coalesceString(req.InterfaceType, existing.InterfaceType),
+				"interface_role":     coalesceString(req.InterfaceRole, existing.InterfaceRole),
+				"interface_mode":     coalesceString(req.InterfaceMode, existing.InterfaceMode),
+				"listen_port":        coalesceInt(req.ListenPort, existing.ListenPort),
+				"protocol":           coalesceString(req.Protocol, existing.Protocol),
+				"server_network":     coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork)),
+				"push_dns":           coalesceStringSlice(req.PushDNS, existing.PushDNS),
+				"push_routes":        coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
+				"cipher":             coalesceString(req.Cipher, existing.Cipher),
+				"auth_digest":        coalesceString(req.AuthDigest, existing.AuthDigest),
+				"compress":           coalesceString(req.Compress, ptrToString(existing.Compress)),
+				"keepalive_interval": coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval),
+				"keepalive_timeout":  coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout),
+				"max_clients":        coalesceInt(req.MaxClients, existing.MaxClients),
+				"client_to_client":   coalesceBool(req.ClientToClient, existing.ClientToClient),
+				"log_verbosity":      coalesceInt(req.LogVerbosity, existing.LogVerbosity),
+				"autostart":          coalesceBool(req.Autostart, existing.Autostart),
 			},
 		}
 
@@ -539,17 +551,102 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		}()
 	}
 
-	// Build update request
+	// Build update request - preserve existing values and merge with new values
+	// Start with existing interface data as base, then override with request values
 	updateReq := &CreateOpenVPNInterfaceRequest{
-		AgentID:       existing.AgentID,       // Can't change agent
-		InterfaceName: existing.InterfaceName, // Can't change name
-		InterfaceType: req.InterfaceType,
-		InterfaceRole: req.InterfaceRole,
-		InterfaceMode: req.InterfaceMode,
+		// Identity (immutable)
+		AgentID:       existing.AgentID,
+		InterfaceName: existing.InterfaceName,
+
+		// Type/Role/Mode - use new values if provided, else keep existing
+		InterfaceType: coalesceString(req.InterfaceType, existing.InterfaceType),
+		InterfaceRole: coalesceString(req.InterfaceRole, existing.InterfaceRole),
+		InterfaceMode: coalesceString(req.InterfaceMode, existing.InterfaceMode),
+
+		// Network configuration
 		OVPNInterfaceNetwork: OVPNInterfaceNetwork{
-			ListenPort: req.ListenPort,
-			Protocol:   req.Protocol,
+			ListenAddress:     coalesceString(existing.ListenAddress, "0.0.0.0"),
+			ListenPort:        coalesceInt(req.ListenPort, existing.ListenPort),
+			Protocol:          coalesceString(req.Protocol, existing.Protocol),
+			DeviceType:        coalesceString(existing.DeviceType, "tun"),
+			Topology:          coalesceString(existing.Topology, "subnet"),
+			ServerNetwork:     coalesceStringPtr(req.ServerNetwork, existing.ServerNetwork),
+			ServerNetworkIPv6: existing.ServerNetworkIPv6,
+			PushRoutes:        coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
+			PushDNS:           coalesceStringSlice(req.PushDNS, existing.PushDNS),
+			PushOptions:       existing.PushOptions,
 		},
+
+		// PKI - preserve existing (not editable via this endpoint)
+		OVPNInterfacePKI: OVPNInterfacePKI{
+			CAID:               existing.CAID,
+			ServerCert:         existing.ServerCert,
+			ServerKeyEncrypted: existing.ServerKeyEncrypted,
+			DHParams:           existing.DHParams,
+			TLSAuthKey:         existing.TLSAuthKey,
+			TLSCryptKey:        existing.TLSCryptKey,
+			CRLVerify:          existing.CRLVerify,
+		},
+
+		// Authentication - preserve existing
+		OVPNInterfaceAuth: OVPNInterfaceAuth{
+			AuthType:             coalesceString(req.AuthType, existing.AuthType),
+			AuthUserPassVerify:   existing.AuthUserPassVerify,
+			AuthUserPassOptional: existing.AuthUserPassOptional,
+			UsernameAsCommonName: existing.UsernameAsCommonName,
+		},
+
+		// Security options
+		OVPNInterfaceSecurity: OVPNInterfaceSecurity{
+			Cipher:        coalesceString(req.Cipher, existing.Cipher),
+			AuthDigest:    coalesceString(req.AuthDigest, existing.AuthDigest),
+			TLSVersionMin: coalesceString(req.TLSVersionMin, existing.TLSVersionMin),
+			TLSCipher:     existing.TLSCipher,
+		},
+
+		// Connection options
+		OVPNInterfaceConnection: OVPNInterfaceConnection{
+			KeepaliveInterval: coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval),
+			KeepaliveTimeout:  coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout),
+			MaxClients:        coalesceInt(req.MaxClients, existing.MaxClients),
+			DuplicateCN:       coalesceBool(req.DuplicateCN, existing.DuplicateCN),
+			ClientToClient:    coalesceBool(req.ClientToClient, existing.ClientToClient),
+			Compress:          coalesceStringPtrFromString(req.Compress, existing.Compress),
+		},
+
+		// Logging
+		OVPNInterfaceLogging: OVPNInterfaceLogging{
+			LogFile:        existing.LogFile,
+			LogVerbosity:   coalesceInt(req.LogVerbosity, existing.LogVerbosity),
+			StatusFile:     existing.StatusFile,
+			StatusInterval: coalesceInt(req.StatusInterval, existing.StatusInterval),
+		},
+
+		// Management interface - preserve existing
+		OVPNInterfaceManagement: OVPNInterfaceManagement{
+			ManagementAddress:           existing.ManagementAddress,
+			ManagementPort:              existing.ManagementPort,
+			ManagementPasswordEncrypted: existing.ManagementPasswordEncrypted,
+		},
+
+		// Scripts - preserve existing
+		OVPNInterfaceScripts: OVPNInterfaceScripts{
+			ClientConnectScript:    existing.ClientConnectScript,
+			ClientDisconnectScript: existing.ClientDisconnectScript,
+			UpScript:               existing.UpScript,
+			DownScript:             existing.DownScript,
+			LearnAddressScript:     existing.LearnAddressScript,
+		},
+
+		// Overlay configuration
+		OVPNInterfaceOverlay: OVPNInterfaceOverlay{
+			OverlayProviderInterfaceID: existing.OverlayProviderInterfaceID,
+			OverlayProviderVPNType:     existing.OverlayProviderVPNType,
+			OverlayRoutingPolicy:       coalesceString(existing.OverlayRoutingPolicy, "manual"),
+		},
+
+		// Service management
+		Autostart: coalesceBool(req.Autostart, existing.Autostart),
 	}
 
 	updated, err := repo.Update(r.Context(), id, updateReq)
@@ -789,6 +886,21 @@ func convertOpenVPNInterfaceToResponse(iface OpenVPNInterface) OpenVPNInterfaceR
 	}
 	if iface.ProcessID != nil {
 		resp.ProcessID = iface.ProcessID
+	}
+
+	// Network configuration arrays
+	resp.PushRoutes = iface.PushRoutes
+	resp.PushDNS = iface.PushDNS
+	resp.PushOptions = iface.PushOptions
+
+	// Compression
+	if iface.Compress != nil {
+		resp.Compress = *iface.Compress
+	}
+
+	// TLS configuration
+	if iface.TLSCipher != nil {
+		resp.TLSCipher = *iface.TLSCipher
 	}
 
 	// Overlay configuration (for overlay_clients role)
@@ -1159,4 +1271,65 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			"name": createdCA.Name,
 		},
 	})
+}
+
+// ============================================================================
+// Helper functions for merging update requests with existing data
+// ============================================================================
+
+// coalesceString returns newVal if non-empty, otherwise existing
+func coalesceString(newVal, existing string) string {
+	if newVal != "" {
+		return newVal
+	}
+	return existing
+}
+
+// coalesceStringPtr returns a pointer to newVal if non-empty, otherwise existing
+func coalesceStringPtr(newVal string, existing *string) *string {
+	if newVal != "" {
+		return &newVal
+	}
+	return existing
+}
+
+// coalesceStringPtrFromString returns a pointer to newVal if non-empty, otherwise existing
+func coalesceStringPtrFromString(newVal string, existing *string) *string {
+	if newVal != "" {
+		return &newVal
+	}
+	return existing
+}
+
+// coalesceInt returns newVal if non-zero, otherwise existing
+func coalesceInt(newVal, existing int) int {
+	if newVal != 0 {
+		return newVal
+	}
+	return existing
+}
+
+// coalesceBool returns newVal (since we can't distinguish false from unset)
+// For boolean fields, the request value is always used
+func coalesceBool(newVal, existing bool) bool {
+	// For bool, we can't distinguish "explicitly set to false" from "not set"
+	// So we prefer the existing value unless the update explicitly changes behavior
+	// In practice, the frontend should send all boolean values
+	return newVal || existing
+}
+
+// coalesceStringSlice returns newVal if non-empty, otherwise existing
+func coalesceStringSlice(newVal, existing []string) []string {
+	if len(newVal) > 0 {
+		return newVal
+	}
+	return existing
+}
+
+// ptrToString safely dereferences a string pointer, returning empty string if nil
+func ptrToString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

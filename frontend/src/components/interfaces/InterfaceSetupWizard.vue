@@ -402,6 +402,47 @@
                         Recommended: 1420 bytes (range: 1280-9000)
                       </p>
                     </div>
+
+                    <!-- Additional Options Row -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-border">
+                      <!-- Description -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">Description</label>
+                        <input
+                          v-model="wizardData.description"
+                          type="text"
+                          placeholder="Optional interface notes"
+                          class="mt-1 w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">Optional notes for this interface</p>
+                      </div>
+
+                      <!-- Auto-Start -->
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-2">Auto-Start on Boot</label>
+                        <div class="flex items-center mt-1">
+                          <button
+                            type="button"
+                            :class="[
+                              wizardData.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                            ]"
+                            role="switch"
+                            :aria-checked="wizardData.autostart"
+                            @click="wizardData.autostart = !wizardData.autostart"
+                          >
+                            <span
+                              :class="[
+                                wizardData.autostart ? 'translate-x-5' : 'translate-x-0',
+                                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                              ]"
+                            />
+                          </button>
+                          <span class="ml-3 text-sm text-text">{{ wizardData.autostart ? 'Enabled' : 'Disabled' }}</span>
+                        </div>
+                        <p class="mt-1 text-xs text-text-secondary">Automatically start this interface when the system boots</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -618,6 +659,27 @@
                           </span>
                         </dd>
                       </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt class="text-sm font-medium text-text">
+                          Auto-Start
+                        </dt>
+                        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
+                          <span
+                            class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
+                            :class="wizardData.autostart ? 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-text-secondary ring-border'"
+                          >
+                            {{ wizardData.autostart ? 'Enabled' : 'Disabled' }}
+                          </span>
+                        </dd>
+                      </div>
+                      <div v-if="wizardData.description" class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
+                        <dt class="text-sm font-medium text-text">
+                          Description
+                        </dt>
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
+                          {{ wizardData.description }}
+                        </dd>
+                      </div>
                     </dl>
                   </div>
                 </div>
@@ -758,7 +820,10 @@ const wizardData = ref({
     selectionStrategy: 'manual',
     preferredCountries: [],
     rotationIntervalMinutes: 0
-  }
+  },
+  // Essential advanced options
+  description: '',
+  autostart: true
 })
 
 // Track validation errors for wizard fields
@@ -1047,7 +1112,9 @@ const closeWizard = () => {
       selectionStrategy: 'manual',
       preferredCountries: [],
       rotationIntervalMinutes: 0
-    }
+    },
+    description: '',
+    autostart: true
   }
   emit('close')
 }
@@ -1078,7 +1145,10 @@ const completeWizard = () => {
     } : {
       enable_ipv4_nat: false,
       enable_ipv6_nat: false
-    }
+    },
+    // Essential advanced options
+    description: wizardData.value.description || '',
+    autostart: wizardData.value.autostart
   })
   closeWizard()
 }

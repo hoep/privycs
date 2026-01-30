@@ -213,12 +213,12 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	if err != nil {
 		logger.Error("Failed to apply routing for OpenVPN client %d: %v", clientID, err)
-		g.logOpenVPNRoutingEvent(ctx, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, false, err.Error())
+		g.logOpenVPNRoutingEvent(ctx, agentID, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, false, err.Error())
 		// Continue to send bypass networks even if routing fails
 		// Bypass networks are independent and should still be applied
 	} else {
 		logger.Info("Routing applied for OpenVPN client %d: %v", clientID, response)
-		g.logOpenVPNRoutingEvent(ctx, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, true, "")
+		g.logOpenVPNRoutingEvent(ctx, agentID, clientID, exit.ExitID, string(exit.Protocol), overlayRoutingPolicy, realAddress, true, "")
 	}
 
 	// 9. Send bypass networks to agent (like WireGuard does)
@@ -334,11 +334,18 @@ func (g *Gateway) storeOpenVPNClientEvent(eventType, commonName, realAddress, vi
 }
 
 // logOpenVPNRoutingEvent logs routing setup result
-func (g *Gateway) logOpenVPNRoutingEvent(ctx context.Context, clientID, exitID int, exitProtocol, policy, clientIP string, success bool, errorMsg string) {
+func (g *Gateway) logOpenVPNRoutingEvent(ctx context.Context, agentID string, clientID, exitID int, exitProtocol, policy, clientIP string, success bool, errorMsg string) {
 	db := g.dbManager.GetDB()
+
+	// Truncate client_ip if too long for IPv6 with port info
+	if len(clientIP) > 100 {
+		clientIP = clientIP[:100]
+	}
 
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO routing_events (
+			agent_id,
+			event_type,
 			openvpn_client_id,
 			exit_peer_id,
 			exit_protocol,
@@ -348,8 +355,8 @@ func (g *Gateway) logOpenVPNRoutingEvent(ctx context.Context, clientID, exitID i
 			success,
 			error_message,
 			created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-	`, clientID, exitID, exitProtocol, policy, "openvpn_client_connected", clientIP, success, errorMsg)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+	`, agentID, "openvpn_routing", clientID, exitID, exitProtocol, policy, "openvpn_client_connected", clientIP, success, errorMsg)
 
 	if err != nil {
 		logger.Error("Failed to log OpenVPN routing event: %v", err)
@@ -698,4 +705,181 @@ func (g *Gateway) TriggerMissingOpenVPNRouting() (int, error) {
 	}
 
 	return triggered, nil
+}
+
+// ============================================================================
+// REPAIR EMPTY ROUTING TABLES FOR CONNECTED CLIENTS
+// ============================================================================
+
+// RepairEmptyOpenVPNRoutingTables finds connected OpenVPN clients that have
+// routing rules in the database but empty routing tables in the kernel.
+// This can happen when:
+// - The exit namespace wasn't ready when routing was first applied
+// - The system was rebooted and routing tables weren't persisted
+// - There was a transient error during initial routing setup
+//
+// This function re-applies routing for all affected clients.
+func (g *Gateway) RepairEmptyOpenVPNRoutingTables() (int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+
+	// Find connected OpenVPN clients on overlay_clients interfaces
+	// that HAVE routing rules (unlike TriggerMissingOpenVPNRouting which finds those WITHOUT)
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			c.id AS client_id,
+			c.certificate_cn AS common_name,
+			c.real_address,
+			c.virtual_address::text,
+			i.interface_name,
+			i.agent_id,
+			COALESCE(i.overlay_routing_policy, 'manual'),
+			i.overlay_provider_interface_id,
+			i.overlay_provider_vpn_type,
+			r.routing_provider_peer_id,
+			r.exit_protocol
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		JOIN peer_routing_rules r ON r.openvpn_client_id = c.id AND r.enabled = true
+		WHERE i.interface_role = 'overlay_clients'
+		  AND i.overlay_provider_interface_id IS NOT NULL
+		  AND c.is_connected = true
+		  AND r.routing_provider_peer_id IS NOT NULL
+	`)
+	if err != nil {
+		return 0, fmt.Errorf("failed to query connected clients with routing: %w", err)
+	}
+	defer rows.Close()
+
+	type clientToRepair struct {
+		ClientID               int
+		CommonName             string
+		RemoteAddress          string
+		VirtualAddress         string
+		InterfaceName          string
+		AgentID                string
+		RoutingPolicy          string
+		OverlayProviderID      int
+		OverlayProviderVPNType string
+		ExitPeerID             int
+		ExitProtocol           string
+	}
+
+	var clientsToCheck []clientToRepair
+
+	for rows.Next() {
+		var client clientToRepair
+		var remoteAddr, virtualAddr sql.NullString
+		var providerID, exitPeerID sql.NullInt64
+		var providerType, exitProtocol sql.NullString
+
+		err := rows.Scan(
+			&client.ClientID,
+			&client.CommonName,
+			&remoteAddr,
+			&virtualAddr,
+			&client.InterfaceName,
+			&client.AgentID,
+			&client.RoutingPolicy,
+			&providerID,
+			&providerType,
+			&exitPeerID,
+			&exitProtocol,
+		)
+		if err != nil {
+			logger.Error("[REPAIR-ROUTING] Failed to scan client: %v", err)
+			continue
+		}
+
+		if remoteAddr.Valid {
+			client.RemoteAddress = remoteAddr.String
+		}
+		if virtualAddr.Valid {
+			client.VirtualAddress = virtualAddr.String
+		}
+		if providerID.Valid {
+			client.OverlayProviderID = int(providerID.Int64)
+		}
+		if providerType.Valid {
+			client.OverlayProviderVPNType = providerType.String
+		}
+		if exitPeerID.Valid {
+			client.ExitPeerID = int(exitPeerID.Int64)
+		}
+		if exitProtocol.Valid {
+			client.ExitProtocol = exitProtocol.String
+		}
+
+		clientsToCheck = append(clientsToCheck, client)
+	}
+
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("error iterating clients: %w", err)
+	}
+
+	if len(clientsToCheck) == 0 {
+		logger.Debug("[REPAIR-ROUTING] No connected OpenVPN clients with routing rules found")
+		return 0, nil
+	}
+
+	logger.Info("[REPAIR-ROUTING] Checking %d connected OpenVPN client(s) for empty routing tables", len(clientsToCheck))
+
+	// Check each client's routing table and repair if empty
+	repaired := 0
+	for _, client := range clientsToCheck {
+		// Calculate the routing table number for this client
+		tableNum := 5000 + client.ClientID
+
+		// Check if agent is connected
+		agent := g.GetAgentByID(client.AgentID)
+		if agent == nil {
+			logger.Warning("[REPAIR-ROUTING] Agent %s not connected, skipping client %d", client.AgentID, client.ClientID)
+			continue
+		}
+
+		// Check if routing table has routes
+		checkResult, err := g.SendCommandAndWait(client.AgentID, "check_routing_table_empty", map[string]interface{}{
+			"table_num": tableNum,
+		}, 5*time.Second)
+
+		if err != nil {
+			logger.Warning("[REPAIR-ROUTING] Failed to check routing table for client %d: %v", client.ClientID, err)
+			// Assume table is empty and try to repair
+		}
+
+		isEmpty := true
+		if checkResult != nil {
+			if empty, ok := checkResult["is_empty"].(bool); ok {
+				isEmpty = empty
+			}
+		}
+
+		if !isEmpty {
+			logger.Debug("[REPAIR-ROUTING] Client %d (%s) routing table %d is not empty, skipping",
+				client.ClientID, client.CommonName, tableNum)
+			continue
+		}
+
+		// Table is empty - re-apply routing
+		logger.Info("[REPAIR-ROUTING] Repairing empty routing table for OpenVPN client %d (%s) on %s",
+			client.ClientID, client.CommonName, client.InterfaceName)
+
+		// Trigger the auto-routing process to re-apply
+		g.processOpenVPNAutoRouting(
+			client.AgentID,
+			client.InterfaceName,
+			client.CommonName,
+			client.RemoteAddress,
+			client.VirtualAddress,
+		)
+		repaired++
+	}
+
+	if repaired > 0 {
+		logger.Info("[REPAIR-ROUTING] Repaired routing for %d OpenVPN client(s)", repaired)
+	}
+
+	return repaired, nil
 }

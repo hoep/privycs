@@ -779,23 +779,23 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 			COALESCE(a.weight, 100) as weight,
 			CASE
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.network_namespace
-				ELSE NULL
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.network_namespace
 			END AS namespace,
 			CASE
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_host
-				ELSE NULL
+				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
 			END AS veth_host,
 			CASE
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_namespace
-				ELSE NULL
+				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
 			END AS veth_namespace,
 			CASE
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.veth_subnet
-				ELSE NULL
+				WHEN a.exit_vpn_type = 'wireguard' THEN wp.overlay_veth_subnet::TEXT
 			END AS veth_subnet,
 			CASE
 				WHEN a.exit_vpn_type = 'openvpn' THEN oe.tunnel_ip
-				ELSE NULL
+				WHEN a.exit_vpn_type = 'wireguard' THEN NULL
 			END AS tunnel_ip,
 			CASE
 				WHEN a.exit_vpn_type = 'wireguard' THEN COALESCE(wi.mtu, 1420)
@@ -827,10 +827,10 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 			wp.health_status,
 			50 AS priority,  -- Higher priority (lower number) for native WireGuard exits
 			100 AS weight,
-			NULL AS namespace,
+			wp.network_namespace AS namespace,
 			NULL AS veth_host,
 			NULL AS veth_namespace,
-			NULL AS veth_subnet,
+			wp.overlay_veth_subnet::TEXT AS veth_subnet,
 			NULL AS tunnel_ip,
 			COALESCE(provider_if.mtu, 1420) AS overlay_mtu
 		FROM wireguard_interfaces client_if
@@ -857,10 +857,10 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 			wp.health_status,
 			50 AS priority,  -- Higher priority for native WireGuard exits
 			100 AS weight,
-			NULL AS namespace,
+			wp.network_namespace AS namespace,
 			NULL AS veth_host,
 			NULL AS veth_namespace,
-			NULL AS veth_subnet,
+			wp.overlay_veth_subnet::TEXT AS veth_subnet,
 			NULL AS tunnel_ip,
 			COALESCE(provider_if.mtu, 1420) AS overlay_mtu
 		FROM openvpn_interfaces client_if

@@ -101,6 +101,45 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 
 	log.Printf("SUCCESS: Agent %s updated interface %s", req.AgentID, req.InterfaceName)
 
+	// Update database with new configuration values
+	updateQuery := `
+		UPDATE wireguard_interfaces SET
+			interface_type = COALESCE(NULLIF($1, ''), interface_type),
+			interface_role = COALESCE(NULLIF($2, ''), interface_role),
+			interface_mode = COALESCE(NULLIF($3, ''), interface_mode),
+			listen_port = CASE WHEN $4 > 0 THEN $4 ELSE listen_port END,
+			mtu = CASE WHEN $5 > 0 THEN $5 ELSE mtu END,
+			fw_mark = $6,
+			routing_table = COALESCE(NULLIF($7, ''), routing_table),
+			pre_up = $8,
+			post_up = $9,
+			pre_down = $10,
+			post_down = $11,
+			description = $12,
+			autostart = $13,
+			updated_at = NOW()
+		WHERE id = $14
+	`
+	_, dbErr := g.dbManager.GetDB().ExecContext(r.Context(), updateQuery,
+		req.InterfaceType,
+		req.InterfaceRole,
+		req.InterfaceMode,
+		req.ListenPort,
+		req.MTU,
+		req.FwMark,
+		req.Table,
+		req.PreUp,
+		req.PostUp,
+		req.PreDown,
+		req.PostDown,
+		req.Description,
+		req.Autostart,
+		interfaceID,
+	)
+	if dbErr != nil {
+		log.Printf("WARN: Failed to update interface in database: %v (agent update succeeded)", dbErr)
+	}
+
 	// Log system activity event for interface update
 	userEmail := r.Context().Value("user_email")
 	userID := r.Context().Value("user_id")

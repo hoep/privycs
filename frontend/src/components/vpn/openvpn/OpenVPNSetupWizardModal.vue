@@ -389,6 +389,59 @@
                       />
                       <p class="mt-1 text-xs text-text-secondary">Comma-separated routes to push to clients</p>
                     </div>
+
+                    <!-- Additional Options Row -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-border">
+                      <!-- MTU -->
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-2">Tunnel MTU</label>
+                        <NumberInput
+                          v-model="formData.tun_mtu"
+                          :min="576"
+                          :max="9000"
+                          placeholder="1500"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">Default: 1500 bytes</p>
+                      </div>
+
+                      <!-- Description -->
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-2">Description</label>
+                        <input
+                          v-model="formData.description"
+                          type="text"
+                          placeholder="Optional notes"
+                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">Interface notes</p>
+                      </div>
+
+                      <!-- Auto-Start -->
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-2">Auto-Start</label>
+                        <div class="flex items-center mt-2">
+                          <button
+                            type="button"
+                            :class="[
+                              formData.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                            ]"
+                            role="switch"
+                            :aria-checked="formData.autostart"
+                            @click="formData.autostart = !formData.autostart"
+                          >
+                            <span
+                              :class="[
+                                formData.autostart ? 'translate-x-5' : 'translate-x-0',
+                                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                              ]"
+                            />
+                          </button>
+                          <span class="ml-3 text-sm text-text">{{ formData.autostart ? 'Enabled' : 'Disabled' }}</span>
+                        </div>
+                        <p class="mt-1 text-xs text-text-secondary">Start on boot</p>
+                      </div>
+                    </div>
                   </form>
                 </div>
 
@@ -438,6 +491,25 @@
                       <div v-if="formData.push_routes" class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt class="text-sm font-medium text-text-secondary">Push Routes</dt>
                         <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">{{ formData.push_routes }}</dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
+                        <dt class="text-sm font-medium text-text-secondary">MTU</dt>
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">{{ formData.tun_mtu || 1500 }} bytes</dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt class="text-sm font-medium text-text-secondary">Auto-Start</dt>
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">
+                          <span
+                            class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
+                            :class="formData.autostart ? 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20' : 'bg-surface-secondary text-text-secondary ring-border'"
+                          >
+                            {{ formData.autostart ? 'Enabled' : 'Disabled' }}
+                          </span>
+                        </dd>
+                      </div>
+                      <div v-if="formData.description" class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
+                        <dt class="text-sm font-medium text-text-secondary">Description</dt>
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">{{ formData.description }}</dd>
                       </div>
                       <!-- Overlay Configuration (only shown for overlay_clients role) -->
                       <template v-if="formData.interface_role === 'overlay_clients'">
@@ -573,7 +645,11 @@ const formData = ref({
   dns_servers: '',
   push_routes: '',
   overlay_provider_interface_id: null,
-  overlay_routing_policy: 'lowest_latency'
+  overlay_routing_policy: 'lowest_latency',
+  // Essential advanced options
+  tun_mtu: 1500,
+  description: '',
+  autostart: true
 })
 
 // Overlay provider interfaces
@@ -980,7 +1056,10 @@ const closeWizard = () => {
     dns_servers: '',
     push_routes: '',
     overlay_provider_interface_id: null,
-    overlay_routing_policy: 'lowest_latency'
+    overlay_routing_policy: 'lowest_latency',
+    tun_mtu: 1500,
+    description: '',
+    autostart: true
   }
   serverNetworkError.value = ''
   serverNetworkIPv6Error.value = ''
@@ -1015,7 +1094,11 @@ const createInterface = async () => {
       interface_role: formData.value.interface_role,
       interface_mode: formData.value.interface_mode,
       device_type: 'tun',
-      topology: 'subnet'
+      topology: 'subnet',
+      // Essential advanced options
+      tun_mtu: formData.value.tun_mtu || 1500,
+      description: formData.value.description || '',
+      autostart: formData.value.autostart
     }
 
     if (!isClientMode.value) {

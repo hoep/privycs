@@ -190,6 +190,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.applyCrossProtocolRoutingCommand(args)
 	case "remove_cross_protocol_routing":
 		return w.removeCrossProtocolRoutingCommand(args)
+	case "check_routing_table_empty":
+		return w.checkRoutingTableEmptyCommand(args)
 	// OpenVPN Interface Management Commands (Phase 4.1)
 	case "openvpn_create_interface":
 		return w.createOpenVPNInterfaceCommand(args)

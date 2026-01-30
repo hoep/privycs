@@ -111,13 +111,13 @@ func (m *WireGuardMonitor) parseInterfaceKeyValue(iface *Interface, key, value s
 			iface.MTU = mtu
 		}
 	case "PreUp":
-		iface.PreUp = value
+		iface.PreUp = append(iface.PreUp, value)
 	case "PostUp":
-		iface.PostUp = value
+		iface.PostUp = append(iface.PostUp, value)
 	case "PreDown":
-		iface.PreDown = value
+		iface.PreDown = append(iface.PreDown, value)
 	case "PostDown":
-		iface.PostDown = value
+		iface.PostDown = append(iface.PostDown, value)
 	}
 }
 

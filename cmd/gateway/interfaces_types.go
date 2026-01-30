@@ -15,10 +15,13 @@ type InterfaceResponse struct {
 	Address                    []string             `json:"address"`
 	DNS                        []string             `json:"dns"`
 	MTU                        int                  `json:"mtu"`
+	FwMark                     int                  `json:"fw_mark,omitempty"` // Firewall mark for policy routing
+	Table                      string               `json:"table,omitempty"`   // Routing table
 	PreUp                      string               `json:"pre_up,omitempty"`
 	PostUp                     string               `json:"post_up,omitempty"`
 	PreDown                    string               `json:"pre_down,omitempty"`
 	PostDown                   string               `json:"post_down,omitempty"`
+	Description                string               `json:"description,omitempty"` // Interface description/notes
 	ConfigFilePath             string               `json:"config_file_path"`
 	Status                     string               `json:"status"`
 	PeerCount                  int                  `json:"peer_count"`
@@ -72,10 +75,14 @@ type InterfaceCreateRequest struct {
 	Address                    []string            `json:"address"`
 	DNS                        []string            `json:"dns,omitempty"`
 	MTU                        int                 `json:"mtu,omitempty"`
-	PreUp                      string              `json:"pre_up,omitempty"`    // Legacy: will be auto-generated if Role+Mode provided
-	PostUp                     string              `json:"post_up,omitempty"`   // Legacy: will be auto-generated if Role+Mode provided
-	PreDown                    string              `json:"pre_down,omitempty"`  // Legacy: will be auto-generated if Role+Mode provided
-	PostDown                   string              `json:"post_down,omitempty"` // Legacy: will be auto-generated if Role+Mode provided
+	FwMark                     int                 `json:"fw_mark,omitempty"`     // Firewall mark for policy routing
+	Table                      string              `json:"table,omitempty"`       // Routing table (e.g., "off", "auto", or table number)
+	PreUp                      string              `json:"pre_up,omitempty"`      // Hook script before interface up
+	PostUp                     string              `json:"post_up,omitempty"`     // Hook script after interface up
+	PreDown                    string              `json:"pre_down,omitempty"`    // Hook script before interface down
+	PostDown                   string              `json:"post_down,omitempty"`   // Hook script after interface down
+	Description                string              `json:"description,omitempty"` // Interface description/notes
+	Autostart                  bool                `json:"autostart,omitempty"`   // Auto-start on boot
 	Peers                      []PeerCreateRequest `json:"peers,omitempty"`
 	NATConfig                  *NATConfigRequest   `json:"nat_config,omitempty"`                    // NEW: NAT configuration
 	OverlayProviderInterfaceID *int                `json:"overlay_provider_interface_id,omitempty"` // For overlay_clients: link to provider interface

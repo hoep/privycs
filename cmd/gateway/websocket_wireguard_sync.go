@@ -135,7 +135,10 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 		payload.InterfaceRole, payload.InterfaceMode,
 		payload.ListenPort, payload.PrivateKeyEncrypted, payload.PublicKey,
 		strings.Join(payload.Address, ","), strings.Join(payload.DNS, ","),
-		payload.MTU, payload.PreUp, payload.PostUp, payload.PreDown, payload.PostDown,
+		payload.MTU,
+		// Hook scripts joined with newlines for multi-line support
+		strings.Join(payload.PreUp, "\n"), strings.Join(payload.PostUp, "\n"),
+		strings.Join(payload.PreDown, "\n"), strings.Join(payload.PostDown, "\n"),
 		payload.ConfigFilePath, payload.ConfigFileMTime, payload.Status, time.Now(),
 	).Scan(&interfaceID)
 

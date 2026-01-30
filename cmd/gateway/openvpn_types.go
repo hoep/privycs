@@ -11,19 +11,19 @@ import (
 
 // OpenVPNInterfaceResponse represents an OpenVPN interface in API responses.
 type OpenVPNInterfaceResponse struct {
-	ID            int       `json:"id"`
-	AgentID       string    `json:"agent_id"`
-	InterfaceName string    `json:"interface_name"`
-	InterfaceType string    `json:"interface_type"` // server, client, p2p
-	InterfaceRole string    `json:"interface_role"` // server, client, routing, overlay
-	InterfaceMode string    `json:"interface_mode"` // server, client, hybrid
+	ID            int    `json:"id"`
+	AgentID       string `json:"agent_id"`
+	InterfaceName string `json:"interface_name"`
+	InterfaceType string `json:"interface_type"` // server, client, p2p
+	InterfaceRole string `json:"interface_role"` // server, client, routing, overlay
+	InterfaceMode string `json:"interface_mode"` // server, client, hybrid
 
 	// Network Configuration
 	ListenAddress  string `json:"listen_address"`
 	ListenPort     int    `json:"listen_port"`
-	Protocol       string `json:"protocol"`    // udp, tcp, udp6, tcp6
-	DeviceType     string `json:"device_type"` // tun, tap
-	Topology       string `json:"topology"`    // net30, p2p, subnet
+	Protocol       string `json:"protocol"`                  // udp, tcp, udp6, tcp6
+	DeviceType     string `json:"device_type"`               // tun, tap
+	Topology       string `json:"topology"`                  // net30, p2p, subnet
 	PublicEndpoint string `json:"public_endpoint,omitempty"` // Resolved from agent_configurations (FQDN > IPv4 > IPv6)
 
 	// Server Network
@@ -43,14 +43,14 @@ type OpenVPNInterfaceResponse struct {
 	CRLVerify      bool   `json:"crl_verify"`
 
 	// Authentication
-	AuthType              string `json:"auth_type"`                         // certificate, password, both, none
-	AuthUserPassVerify    string `json:"auth_user_pass_verify,omitempty"`   // External auth script path
-	AuthUserPassOptional  bool   `json:"auth_user_pass_optional,omitempty"` // Allow cert-only auth when using both
-	UsernameAsCommonName  bool   `json:"username_as_common_name,omitempty"`
+	AuthType             string `json:"auth_type"`                         // certificate, password, both, none
+	AuthUserPassVerify   string `json:"auth_user_pass_verify,omitempty"`   // External auth script path
+	AuthUserPassOptional bool   `json:"auth_user_pass_optional,omitempty"` // Allow cert-only auth when using both
+	UsernameAsCommonName bool   `json:"username_as_common_name,omitempty"`
 
 	// Security Options
-	Cipher        string `json:"cipher"`         // AES-256-GCM, etc.
-	AuthDigest    string `json:"auth_digest"`    // SHA256, SHA512, etc.
+	Cipher        string `json:"cipher"`      // AES-256-GCM, etc.
+	AuthDigest    string `json:"auth_digest"` // SHA256, SHA512, etc.
 	TLSVersionMin string `json:"tls_version_min"`
 	TLSCipher     string `json:"tls_cipher,omitempty"`
 
@@ -150,6 +150,12 @@ type OpenVPNInterfaceCreateRequest struct {
 	// Compression
 	Compress string `json:"compress,omitempty"`
 
+	// MTU Configuration
+	TunMTU int `json:"tun_mtu,omitempty"` // Tunnel MTU (default: 1500)
+
+	// Description
+	Description string `json:"description,omitempty"`
+
 	// Logging
 	LogVerbosity   int `json:"log_verbosity,omitempty"`
 	StatusInterval int `json:"status_interval,omitempty"`
@@ -195,6 +201,12 @@ type OpenVPNInterfaceUpdateRequest struct {
 	LogVerbosity   *int `json:"log_verbosity,omitempty"`
 	StatusInterval *int `json:"status_interval,omitempty"`
 
+	// MTU Configuration
+	TunMTU *int `json:"tun_mtu,omitempty"`
+
+	// Description
+	Description *string `json:"description,omitempty"`
+
 	// Service Management
 	Autostart *bool `json:"autostart,omitempty"`
 }
@@ -212,14 +224,14 @@ type OpenVPNClientResponse struct {
 	UserID      string `json:"user_id,omitempty"`
 
 	// Certificate Information
-	CertificateCN          string     `json:"certificate_cn,omitempty"`
-	CertificateSerial      string     `json:"certificate_serial,omitempty"`
-	CertificateFingerprint string     `json:"certificate_fingerprint,omitempty"`
-	CertificateIssuedAt    *time.Time `json:"certificate_issued_at,omitempty"`
-	CertificateExpiresAt   *time.Time `json:"certificate_expires_at,omitempty"`
-	CertificateRevoked     bool       `json:"certificate_revoked"`
-	CertificateRevokedAt   *time.Time `json:"certificate_revoked_at,omitempty"`
-	CertificateRevokedReason string   `json:"certificate_revoked_reason,omitempty"`
+	CertificateCN            string     `json:"certificate_cn,omitempty"`
+	CertificateSerial        string     `json:"certificate_serial,omitempty"`
+	CertificateFingerprint   string     `json:"certificate_fingerprint,omitempty"`
+	CertificateIssuedAt      *time.Time `json:"certificate_issued_at,omitempty"`
+	CertificateExpiresAt     *time.Time `json:"certificate_expires_at,omitempty"`
+	CertificateRevoked       bool       `json:"certificate_revoked"`
+	CertificateRevokedAt     *time.Time `json:"certificate_revoked_at,omitempty"`
+	CertificateRevokedReason string     `json:"certificate_revoked_reason,omitempty"`
 
 	// Network Assignment
 	AssignedIP     string   `json:"assigned_ip,omitempty"`
@@ -293,11 +305,11 @@ type OpenVPNCAResponse struct {
 	AgentID string `json:"agent_id"`
 
 	// CA Certificate Info (public info only - no private key)
-	CACert     string `json:"ca_cert,omitempty"`
-	CASerial   int    `json:"ca_serial"`
-	KeySize    int    `json:"key_size"`
-	Digest     string `json:"digest"`
-	DaysValid  int    `json:"days_valid"`
+	CACert    string `json:"ca_cert,omitempty"`
+	CASerial  int    `json:"ca_serial"`
+	KeySize   int    `json:"key_size"`
+	Digest    string `json:"digest"`
+	DaysValid int    `json:"days_valid"`
 
 	// Subject Fields
 	Country            string `json:"country,omitempty"`
@@ -309,8 +321,8 @@ type OpenVPNCAResponse struct {
 	Email              string `json:"email,omitempty"`
 
 	// CRL Information
-	CRLUpdatedAt   *time.Time `json:"crl_updated_at,omitempty"`
-	CRLNextUpdate  *time.Time `json:"crl_next_update,omitempty"`
+	CRLUpdatedAt  *time.Time `json:"crl_updated_at,omitempty"`
+	CRLNextUpdate *time.Time `json:"crl_next_update,omitempty"`
 
 	// Computed Fields
 	InterfaceCount      int `json:"interface_count"`
@@ -349,18 +361,18 @@ type OpenVPNCACreateRequest struct {
 
 // OpenVPNControlEvent represents an audit log entry for OpenVPN operations.
 type OpenVPNControlEvent struct {
-	ID            int             `json:"id"`
-	EventID       string          `json:"event_id"`
-	InterfaceID   *int            `json:"interface_id,omitempty"`
-	InterfaceName string          `json:"interface_name"`
-	AgentID       string          `json:"agent_id"`
-	EventType     string          `json:"event_type"`
-	UserEmail     string          `json:"user_email,omitempty"`
-	Success       bool            `json:"success"`
-	ErrorMessage  string          `json:"error_message,omitempty"`
-	CommandSent   json.RawMessage `json:"command_sent,omitempty"`
+	ID              int             `json:"id"`
+	EventID         string          `json:"event_id"`
+	InterfaceID     *int            `json:"interface_id,omitempty"`
+	InterfaceName   string          `json:"interface_name"`
+	AgentID         string          `json:"agent_id"`
+	EventType       string          `json:"event_type"`
+	UserEmail       string          `json:"user_email,omitempty"`
+	Success         bool            `json:"success"`
+	ErrorMessage    string          `json:"error_message,omitempty"`
+	CommandSent     json.RawMessage `json:"command_sent,omitempty"`
 	CommandResponse json.RawMessage `json:"command_response,omitempty"`
-	CreatedAt     time.Time       `json:"created_at"`
+	CreatedAt       time.Time       `json:"created_at"`
 }
 
 // ============================================================================
@@ -369,22 +381,22 @@ type OpenVPNControlEvent struct {
 
 // OpenVPNClientEvent represents a client connection/disconnection event.
 type OpenVPNClientEvent struct {
-	ID              int        `json:"id"`
-	EventID         string     `json:"event_id"`
-	ClientID        *int       `json:"client_id,omitempty"`
-	InterfaceID     *int       `json:"interface_id,omitempty"`
-	InterfaceName   string     `json:"interface_name"`
-	AgentID         string     `json:"agent_id"`
-	CommonName      string     `json:"common_name"`
-	EventType       string     `json:"event_type"` // connected, disconnected, reconnected, auth_failed, cert_error
-	RealAddress     string     `json:"real_address,omitempty"`
-	VirtualAddress  string     `json:"virtual_address,omitempty"`
-	BytesReceived   int64      `json:"bytes_received"`
-	BytesSent       int64      `json:"bytes_sent"`
-	ConnectedSince  *time.Time `json:"connected_since,omitempty"`
-	DurationSeconds *int       `json:"duration_seconds,omitempty"`
-	DisconnectReason string    `json:"disconnect_reason,omitempty"`
-	CreatedAt       time.Time  `json:"created_at"`
+	ID               int        `json:"id"`
+	EventID          string     `json:"event_id"`
+	ClientID         *int       `json:"client_id,omitempty"`
+	InterfaceID      *int       `json:"interface_id,omitempty"`
+	InterfaceName    string     `json:"interface_name"`
+	AgentID          string     `json:"agent_id"`
+	CommonName       string     `json:"common_name"`
+	EventType        string     `json:"event_type"` // connected, disconnected, reconnected, auth_failed, cert_error
+	RealAddress      string     `json:"real_address,omitempty"`
+	VirtualAddress   string     `json:"virtual_address,omitempty"`
+	BytesReceived    int64      `json:"bytes_received"`
+	BytesSent        int64      `json:"bytes_sent"`
+	ConnectedSince   *time.Time `json:"connected_since,omitempty"`
+	DurationSeconds  *int       `json:"duration_seconds,omitempty"`
+	DisconnectReason string     `json:"disconnect_reason,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
 }
 
 // ============================================================================
@@ -399,13 +411,13 @@ type OpenVPNCreateInterfaceCommand struct {
 
 // OpenVPNInterfaceConfig represents the full configuration for an OpenVPN interface.
 type OpenVPNInterfaceConfig struct {
-	Mode              string   `json:"mode"`                // server, client, p2p
-	Protocol          string   `json:"protocol"`            // udp, tcp
-	ListenPort        int      `json:"listen_port"`
-	DeviceType        string   `json:"device_type"`         // tun, tap
-	Topology          string   `json:"topology"`            // subnet, net30, p2p
-	ServerNetwork     string   `json:"server_network"`
-	ServerNetworkIPv6 string   `json:"server_network_ipv6,omitempty"`
+	Mode              string `json:"mode"`     // server, client, p2p
+	Protocol          string `json:"protocol"` // udp, tcp
+	ListenPort        int    `json:"listen_port"`
+	DeviceType        string `json:"device_type"` // tun, tap
+	Topology          string `json:"topology"`    // subnet, net30, p2p
+	ServerNetwork     string `json:"server_network"`
+	ServerNetworkIPv6 string `json:"server_network_ipv6,omitempty"`
 
 	// PKI (sent from Gateway to Agent for config generation)
 	CACert           string `json:"ca_cert"`
@@ -453,11 +465,11 @@ type OpenVPNInterfaceConfig struct {
 
 // OpenVPNGenerateClientCertCommand is sent to agent to generate a client certificate.
 type OpenVPNGenerateClientCertCommand struct {
-	ClientName   string `json:"client_name"`
-	DaysValid    int    `json:"days_valid"`
-	CACert       string `json:"ca_cert"`
-	CAKey        string `json:"ca_key"` // Decrypted before sending
-	CASerial     int    `json:"ca_serial"`
+	ClientName string `json:"client_name"`
+	DaysValid  int    `json:"days_valid"`
+	CACert     string `json:"ca_cert"`
+	CAKey      string `json:"ca_key"` // Decrypted before sending
+	CASerial   int    `json:"ca_serial"`
 }
 
 // OpenVPNGenerateClientCertResponse is returned from agent after cert generation.
@@ -485,7 +497,7 @@ type OpenVPNUpdateClientCCDCommand struct {
 type OpenVPNRevokeClientCommand struct {
 	ClientName string `json:"client_name"`
 	CACert     string `json:"ca_cert"`
-	CAKey      string `json:"ca_key"` // Decrypted before sending
+	CAKey      string `json:"ca_key"`        // Decrypted before sending
 	CRL        string `json:"crl,omitempty"` // Current CRL
 }
 
@@ -517,7 +529,7 @@ type OpenVPNClientStatus struct {
 
 // OpenVPNStats represents aggregate server statistics.
 type OpenVPNStats struct {
-	ConnectedClients  int   `json:"connected_clients"`
+	ConnectedClients   int   `json:"connected_clients"`
 	TotalBytesReceived int64 `json:"total_bytes_received"`
 	TotalBytesSent     int64 `json:"total_bytes_sent"`
 	UptimeSeconds      int   `json:"uptime_seconds,omitempty"`

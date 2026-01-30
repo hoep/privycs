@@ -42,10 +42,10 @@ type Interface struct {
 	Address             []string
 	DNS                 []string
 	MTU                 int
-	PreUp               string
-	PostUp              string
-	PreDown             string
-	PostDown            string
+	PreUp               []string
+	PostUp              []string
+	PreDown             []string
+	PostDown            []string
 	ConfigFilePath      string
 	ConfigFileMTime     int64
 	Status              string

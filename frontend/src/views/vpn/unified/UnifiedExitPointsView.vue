@@ -150,6 +150,18 @@
             >
               <MapIcon class="h-5 w-5" />
             </button>
+            <button
+              @click="viewMode = 'history'; loadHistory()"
+              :class="[
+                viewMode === 'history'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="History"
+            >
+              <ClockIcon class="h-5 w-5" />
+            </button>
           </nav>
 
           <!-- Search -->
@@ -239,8 +251,8 @@
         </div>
       </div>
 
-      <!-- Error State - Only show for table/cards, not geo (geo has own error) -->
-      <div v-else-if="error && viewMode !== 'geo'" class="mt-8 pb-12">
+      <!-- Error State - Only show for table/cards, not geo or history (they have own states) -->
+      <div v-else-if="error && viewMode !== 'geo' && viewMode !== 'history'" class="mt-8 pb-12">
         <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
             <p class="text-sm text-error-600 dark:text-error-400">{{ error }}</p>
@@ -620,8 +632,322 @@
         />
       </div>
 
-      <!-- Empty State - Only for table/cards -->
-      <div v-else-if="viewMode !== 'geo' && sortedExits.length === 0" class="mt-8 pb-12">
+      <!-- History View -->
+      <div v-if="viewMode === 'history'" class="mt-8 pb-12">
+        <!-- History Filters -->
+        <div class="mb-6 flex flex-col sm:flex-row sm:items-center gap-4">
+          <!-- Active Filter Badge -->
+          <div v-if="historyFilters.eventType" class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-x-1.5 rounded-full px-3 py-1.5 text-sm font-medium bg-primary-100 text-primary-700 dark:bg-primary-900 dark:text-primary-300">
+              <span>Filtered: {{ historyEventTypeLabels[historyFilters.eventType] }}</span>
+              <button @click="filterByEventType(historyFilters.eventType)" class="hover:text-primary-900 dark:hover:text-primary-100">
+                <XMarkIcon class="h-4 w-4" />
+              </button>
+            </span>
+          </div>
+
+          <!-- Event Type Filter - Headless UI Dropdown -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+              {{ historyFilters.eventType ? historyEventTypeLabels[historyFilters.eventType] : 'All Events' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="historyFilters.eventType = ''; loadHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ClockIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      All Events
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="historyFilters.eventType = 'health_change'; loadHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <HeartIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      Health Changes
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="historyFilters.eventType = 'client_assignment'; loadHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <UserGroupIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      Client Assignments
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="historyFilters.eventType = 'client_reroute'; loadHistory()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ArrowPathRoundedSquareIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      Client Reroutes
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <!-- Time Range Filter - Button Group -->
+          <div class="flex rounded-lg bg-surface-tertiary p-1">
+            <button
+              v-for="range in historyTimeRanges"
+              :key="range.value"
+              @click="historyFilters.hours = range.value; loadHistory()"
+              :class="[
+                'px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
+                historyFilters.hours === range.value
+                  ? 'bg-surface text-text shadow-sm'
+                  : 'text-text-secondary hover:text-text'
+              ]"
+            >
+              {{ range.label }}
+            </button>
+          </div>
+
+          <!-- Spacer -->
+          <div class="flex-1"></div>
+
+          <!-- Refresh Button -->
+          <button
+            @click="loadHistory()"
+            :disabled="historyLoading"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': historyLoading }" />
+            Refresh
+          </button>
+
+          <!-- Export Button -->
+          <button
+            @click="exportHistoryToCSV"
+            :disabled="historyData.length === 0"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ArrowDownTrayIcon class="h-4 w-4" />
+            Export CSV
+          </button>
+        </div>
+
+        <!-- Stats Cards - Clickable to filter table -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <!-- Health Changes Card -->
+          <button
+            @click="filterByEventType('health_change')"
+            class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-success-300 dark:hover:border-success-600 cursor-pointer group"
+            :class="{ 'ring-2 ring-success-500 border-success-500': historyFilters.eventType === 'health_change' }"
+            title="Exit-Point Status Changes (healthy/unhealthy/offline)"
+          >
+            <div class="flex items-center">
+              <div class="flex-shrink-0">
+                <HeartIcon class="h-8 w-8 text-success-500 group-hover:scale-110 transition-transform" />
+              </div>
+              <div class="ml-4">
+                <p class="text-sm font-medium text-text-secondary">Health Changes</p>
+                <p class="text-2xl font-semibold text-text">{{ historyStats.healthChanges }}</p>
+                <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+              </div>
+            </div>
+          </button>
+
+          <!-- Client Reroutes Card -->
+          <button
+            @click="filterByEventType('client_reroute')"
+            class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-primary-300 dark:hover:border-primary-600 cursor-pointer group"
+            :class="{ 'ring-2 ring-primary-500 border-primary-500': historyFilters.eventType === 'client_reroute' }"
+            title="Clients rerouted to different exit (when old exit became unhealthy)"
+          >
+            <div class="flex items-center">
+              <div class="flex-shrink-0">
+                <ArrowPathRoundedSquareIcon class="h-8 w-8 text-primary-500 group-hover:scale-110 transition-transform" />
+              </div>
+              <div class="ml-4">
+                <p class="text-sm font-medium text-text-secondary">Client Reroutes</p>
+                <p class="text-2xl font-semibold text-text">{{ historyStats.reroutes }}</p>
+                <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+              </div>
+            </div>
+          </button>
+
+          <!-- Client Assignments Card -->
+          <button
+            @click="filterByEventType('client_assignment')"
+            class="bg-surface rounded-lg shadow-sm border border-border p-4 text-left transition-all hover:shadow-md hover:border-secondary-300 dark:hover:border-secondary-600 cursor-pointer group"
+            :class="{ 'ring-2 ring-secondary-500 border-secondary-500': historyFilters.eventType === 'client_assignment' }"
+            title="First-time client assignments to an exit point"
+          >
+            <div class="flex items-center">
+              <div class="flex-shrink-0">
+                <UserGroupIcon class="h-8 w-8 text-secondary-500 group-hover:scale-110 transition-transform" />
+              </div>
+              <div class="ml-4">
+                <p class="text-sm font-medium text-text-secondary">Initial Assignments</p>
+                <p class="text-2xl font-semibold text-text">{{ historyStats.assignments }}</p>
+                <p class="text-xs text-text-tertiary mt-1">Click to filter</p>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Loading State -->
+        <div v-if="historyLoading" class="card p-12 text-center">
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+          <p class="mt-2 text-sm text-text-secondary">Loading history...</p>
+        </div>
+
+        <!-- Error State -->
+        <div v-else-if="historyError" class="card p-12 text-center">
+          <p class="text-sm text-error-600 dark:text-error-400">{{ historyError }}</p>
+          <button
+            @click="loadHistory()"
+            class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500"
+          >
+            <ArrowPathIcon class="h-4 w-4" />
+            Retry
+          </button>
+        </div>
+
+        <!-- History Table -->
+        <div v-else-if="sortedHistoryData.length > 0" class="card">
+          <div class="p-6 border-b border-border">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-text">History Entries</h3>
+                <p class="mt-1 text-sm text-text-secondary">{{ historyTotalCount }} total entries</p>
+              </div>
+              <div v-if="historyTotalPages > 1" class="flex items-center space-x-2">
+                <span class="text-sm text-text-secondary">{{ historyCurrentPage }} / {{ historyTotalPages }}</span>
+                <button
+                  @click="historyPreviousPage"
+                  :disabled="historyCurrentPage <= 1"
+                  class="p-1.5 rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronLeftIcon class="h-5 w-5" />
+                </button>
+                <button
+                  @click="historyNextPage"
+                  :disabled="historyCurrentPage >= historyTotalPages"
+                  class="p-1.5 rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronRightIcon class="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-border">
+              <thead class="bg-surface-secondary">
+                <tr>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortHistoryBy('created_at')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                      Timestamp
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
+                        <ChevronDownIcon v-if="historySortColumn === 'created_at' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                        <ChevronUpIcon v-else-if="historySortColumn === 'created_at' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortHistoryBy('event_type')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                      Event
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
+                        <ChevronDownIcon v-if="historySortColumn === 'event_type' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                        <ChevronUpIcon v-else-if="historySortColumn === 'event_type' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Exit Point</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Summary</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortHistoryBy('latency_ms')" class="group inline-flex items-center cursor-pointer hover:text-text transition-colors">
+                      Latency
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
+                        <ChevronDownIcon v-if="historySortColumn === 'latency_ms' && historySortOrder === 'desc'" class="h-5 w-5 text-primary-500" />
+                        <ChevronUpIcon v-else-if="historySortColumn === 'latency_ms' && historySortOrder === 'asc'" class="h-5 w-5 text-primary-500" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </span>
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="bg-surface divide-y divide-border">
+                <tr v-for="entry in sortedHistoryData" :key="entry.id" class="hover:bg-surface-secondary transition-colors">
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-text">
+                    <div class="flex flex-col">
+                      <span class="font-medium">{{ formatHistoryDate(entry.created_at) }}</span>
+                      <span class="text-text-tertiary text-xs">{{ formatHistoryTime(entry.created_at) }}</span>
+                    </div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span :class="[
+                      'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset',
+                      getHealthChangeBadgeClass(entry)
+                    ]">
+                      {{ formatHealthChangeLabel(entry) }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="flex items-center space-x-2">
+                      <FlagIcon v-if="entry.exit_country" :country-code="entry.exit_country" size="lg" :show-tooltip="true" />
+                      <div class="flex flex-col">
+                        <span class="text-sm font-medium text-text">{{ entry.exit_peer_name || entry.peer_name || '-' }}</span>
+                        <span v-if="entry.exit_endpoint" class="text-sm text-text-secondary font-mono">{{ entry.exit_endpoint }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <!-- Status transition for health changes -->
+                    <div v-if="entry.event_type === 'health_change' && (entry.old_status || entry.new_status)" class="flex items-center gap-2">
+                      <span class="text-sm text-text-secondary">{{ entry.old_status || 'unknown' }}</span>
+                      <ArrowsRightLeftIcon class="h-4 w-4 text-text-tertiary" />
+                      <span :class="[
+                        'text-sm font-medium',
+                        entry.new_status === 'healthy' || entry.new_status === 'connected' ? 'text-success-600 dark:text-success-400' :
+                        entry.new_status === 'degraded' ? 'text-warning-600 dark:text-warning-400' :
+                        entry.new_status === 'unhealthy' ? 'text-warning-600 dark:text-warning-400' :
+                        entry.new_status === 'offline' ? 'text-error-600 dark:text-error-400' :
+                        'text-text-secondary'
+                      ]">{{ entry.new_status || 'unknown' }}</span>
+                    </div>
+                    <!-- Trigger for other events -->
+                    <span v-else-if="entry.trigger_reason" :class="[
+                      'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset',
+                      getTriggerBadgeClass(entry.trigger_reason)
+                    ]">
+                      {{ formatTrigger(entry.trigger_reason) }}
+                    </span>
+                    <span v-else class="text-sm text-text-tertiary">-</span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div v-if="entry.latency_ms && entry.latency_ms > 0" class="flex items-center gap-1.5">
+                      <span :class="getLatencyClass(entry.latency_ms)" class="text-sm font-mono">
+                        {{ entry.latency_ms.toFixed(1) }} ms
+                      </span>
+                      <div class="w-16 h-1.5 bg-surface-tertiary rounded-full overflow-hidden">
+                        <div
+                          :class="getLatencyBarClass(entry.latency_ms)"
+                          class="h-full rounded-full transition-all"
+                          :style="{ width: Math.min(100, (entry.latency_ms / 300) * 100) + '%' }"
+                        ></div>
+                      </div>
+                    </div>
+                    <span v-else class="text-sm text-text-tertiary">-</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div v-else class="card p-12 text-center">
+          <ClockIcon class="mx-auto h-12 w-12 text-text-secondary" />
+          <h3 class="mt-2 text-sm font-semibold text-text">No events</h3>
+          <p class="mt-1 text-sm text-text-secondary">Health changes and routing events will appear here.</p>
+        </div>
+      </div>
+
+      <!-- Empty State - Only for table/cards (not geo or history which have their own empty states) -->
+      <div v-else-if="viewMode !== 'geo' && viewMode !== 'history' && sortedExits.length === 0" class="mt-8 pb-12">
         <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
           <div class="px-4 py-12 text-center bg-surface">
             <GlobeAltIcon class="mx-auto h-12 w-12 text-text-tertiary" />
@@ -768,11 +1094,22 @@ import {
   PencilIcon,
   UsersIcon,
   ChevronLeftIcon,
-  ChevronRightIcon
+  ChevronRightIcon,
+  ClockIcon,
+  ArrowsRightLeftIcon,
+  BoltIcon,
+  ExclamationTriangleIcon,
+  XCircleIcon,
+  HeartIcon,
+  ArrowPathRoundedSquareIcon,
+  UserGroupIcon,
+  ArrowDownTrayIcon
 } from '@heroicons/vue/24/outline'
+import { formatDistanceToNow, parseISO, format } from 'date-fns'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { apiRequest } from '@/config/api'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
+import * as overlayApi from '@/services/overlayApi'
 
 // Router and Toast
 const router = useRouter()
@@ -818,6 +1155,34 @@ const stats = ref({
   openvpn_count: 0,
   wireguard_count: 0
 })
+
+// History state
+const historyLoading = ref(false)
+const historyError = ref('')
+const historyData = ref([])
+const historyTotalCount = ref(0)
+const historyCurrentPage = ref(1)
+const historyPageSize = ref(50)
+const historyStatsFromApi = ref(null)
+const historyFilters = ref({
+  eventType: '',
+  hours: '24'
+})
+const historySortColumn = ref('created_at')
+const historySortOrder = ref('desc')
+
+const historyTimeRanges = [
+  { label: '1h', value: '1' },
+  { label: '24h', value: '24' },
+  { label: '7d', value: '168' },
+  { label: '30d', value: '720' }
+]
+
+const historyEventTypeLabels = {
+  'health_change': 'Health Changes',
+  'client_assignment': 'Client Assignments',
+  'client_reroute': 'Client Reroutes'
+}
 
 // Tooltip state for geolocation hover
 const tooltipVisible = ref(false)
@@ -1272,6 +1637,299 @@ const fetchStats = async () => {
   } catch (err) {
     console.error('Failed to fetch exit point stats:', err)
   }
+}
+
+// History methods
+const loadHistory = async () => {
+  historyLoading.value = true
+  historyError.value = ''
+
+  try {
+    const params = {
+      limit: historyPageSize.value,
+      offset: (historyCurrentPage.value - 1) * historyPageSize.value,
+      hours: parseInt(historyFilters.value.hours)
+    }
+
+    if (historyFilters.value.eventType) {
+      params.event_type = historyFilters.value.eventType
+    }
+
+    const response = await overlayApi.getEndpointHistory(params)
+    historyData.value = response.history || []
+    historyTotalCount.value = response.total_count || 0
+    // Store stats from API response for accurate totals across all pages
+    if (response.stats) {
+      historyStatsFromApi.value = response.stats
+    }
+  } catch (err) {
+    historyError.value = err.message || 'Failed to load history'
+    console.error('Failed to load history:', err)
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+// Filter history by event type (called when clicking stat cards)
+const filterByEventType = (eventType) => {
+  // Toggle filter: if already selected, clear it to show all
+  if (historyFilters.value.eventType === eventType) {
+    historyFilters.value.eventType = ''
+  } else {
+    historyFilters.value.eventType = eventType
+  }
+  // Reset to first page when filtering
+  historyCurrentPage.value = 1
+  loadHistory()
+}
+
+const historyPreviousPage = () => {
+  if (historyCurrentPage.value > 1) {
+    historyCurrentPage.value--
+    loadHistory()
+  }
+}
+
+const historyNextPage = () => {
+  if (historyCurrentPage.value * historyPageSize.value < historyTotalCount.value) {
+    historyCurrentPage.value++
+    loadHistory()
+  }
+}
+
+const historyTotalPages = computed(() => Math.ceil(historyTotalCount.value / historyPageSize.value))
+
+const historyStats = computed(() => {
+  // Use API stats when available (accurate totals for the entire time range)
+  if (historyStatsFromApi.value) {
+    return {
+      healthChanges: historyStatsFromApi.value.health_changes,
+      reroutes: historyStatsFromApi.value.client_reroutes,
+      assignments: historyStatsFromApi.value.client_assignments
+    }
+  }
+  // Fallback to counting current page data
+  const healthChanges = historyData.value.filter(e => e.event_type === 'health_change').length
+  const reroutes = historyData.value.filter(e => e.event_type === 'client_reroute').length
+  const assignments = historyData.value.filter(e => e.event_type === 'client_assignment').length
+  return { healthChanges, reroutes, assignments }
+})
+
+const sortHistoryBy = (column) => {
+  if (historySortColumn.value === column) {
+    if (historySortOrder.value === 'asc') {
+      historySortOrder.value = 'desc'
+    } else if (historySortOrder.value === 'desc') {
+      historySortColumn.value = 'created_at'
+      historySortOrder.value = 'desc'
+    }
+  } else {
+    historySortColumn.value = column
+    historySortOrder.value = 'asc'
+  }
+}
+
+const sortedHistoryData = computed(() => {
+  if (!historySortColumn.value || !historySortOrder.value) {
+    return historyData.value
+  }
+
+  return [...historyData.value].sort((a, b) => {
+    const column = historySortColumn.value
+    let aVal = a[column]
+    let bVal = b[column]
+
+    if (aVal == null) aVal = ''
+    if (bVal == null) bVal = ''
+
+    if (typeof aVal === 'string') aVal = aVal.toLowerCase()
+    if (typeof bVal === 'string') bVal = bVal.toLowerCase()
+
+    if (aVal < bVal) return historySortOrder.value === 'asc' ? -1 : 1
+    if (aVal > bVal) return historySortOrder.value === 'asc' ? 1 : -1
+    return 0
+  })
+})
+
+const formatHistoryDate = (timestamp) => {
+  if (!timestamp) return ''
+  try {
+    return format(parseISO(timestamp), 'MMM d, yyyy HH:mm')
+  } catch {
+    return timestamp
+  }
+}
+
+const formatHistoryTime = (timestamp) => {
+  if (!timestamp) return 'Unknown'
+  try {
+    return formatDistanceToNow(parseISO(timestamp), { addSuffix: true })
+  } catch {
+    return timestamp
+  }
+}
+
+const getHistoryEventIcon = (type) => {
+  switch (type) {
+    case 'health_change': return ExclamationTriangleIcon
+    case 'client_assignment': return CheckCircleIcon
+    case 'client_reroute': return ArrowsRightLeftIcon
+    case 'activated': return CheckCircleIcon
+    case 'deactivated': return XCircleIcon
+    default: return BoltIcon
+  }
+}
+
+const getHistoryEventIconClass = (type) => {
+  switch (type) {
+    case 'health_change': return 'bg-warning-500'
+    case 'client_assignment': return 'bg-success-500'
+    case 'client_reroute': return 'bg-primary-500'
+    case 'activated': return 'bg-success-500'
+    case 'deactivated': return 'bg-error-500'
+    default: return 'bg-surface-tertiary'
+  }
+}
+
+const getHistoryEventBadgeClass = (type) => {
+  switch (type) {
+    case 'health_change': return 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300'
+    case 'client_assignment': return 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-300'
+    case 'client_reroute': return 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300'
+    case 'activated': return 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-300'
+    case 'deactivated': return 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300'
+    default: return 'bg-surface-tertiary text-text-secondary'
+  }
+}
+
+const formatHistoryEventType = (type) => {
+  switch (type) {
+    case 'health_change': return 'Health Change'
+    case 'client_assignment': return 'Client Assignment'
+    case 'client_reroute': return 'Client Reroute'
+    case 'activated': return 'Activated'
+    case 'deactivated': return 'Deactivated'
+    default: return type
+  }
+}
+
+// Health change direction helper - determines if a health change is an upgrade, downgrade, or unknown
+const getHealthChangeDirection = (oldStatus, newStatus) => {
+  // Priority: healthy/connected > degraded > unhealthy > offline > unknown
+  const statusPriority = {
+    'healthy': 4,
+    'connected': 4,
+    'degraded': 3,
+    'unhealthy': 2,
+    'offline': 1,
+    'unknown': 0
+  }
+
+  const oldPriority = statusPriority[oldStatus] ?? 0
+  const newPriority = statusPriority[newStatus] ?? 0
+
+  if (newPriority > oldPriority) return 'upgrade'
+  if (newPriority < oldPriority) return 'downgrade'
+  return 'unknown'
+}
+
+// Format status transition summary (e.g., "unhealthy → healthy")
+const formatStatusTransition = (entry) => {
+  if (entry.event_type !== 'health_change') return null
+  if (!entry.old_status && !entry.new_status) return null
+
+  const oldStatus = entry.old_status || 'unknown'
+  const newStatus = entry.new_status || 'unknown'
+  return `${oldStatus} → ${newStatus}`
+}
+
+// Get formatted label for health change direction
+const formatHealthChangeLabel = (entry) => {
+  if (entry.event_type !== 'health_change') {
+    return formatHistoryEventType(entry.event_type)
+  }
+
+  const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
+  if (direction === 'upgrade') return 'Upgrade'
+  if (direction === 'downgrade') return 'Downgrade'
+  return 'Health Change'
+}
+
+// Get badge class for health change based on direction (upgrade=green, downgrade=red)
+const getHealthChangeBadgeClass = (entry) => {
+  if (entry.event_type !== 'health_change') {
+    return getHistoryEventBadgeClass(entry.event_type)
+  }
+
+  const direction = getHealthChangeDirection(entry.old_status, entry.new_status)
+
+  if (direction === 'upgrade') {
+    return 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10'
+  }
+  if (direction === 'downgrade') {
+    return 'text-error-700 bg-error-50 ring-error-600/20 dark:text-error-400 dark:bg-error-400/10'
+  }
+  // unknown
+  return 'text-warning-700 bg-warning-50 ring-warning-600/20 dark:text-warning-400 dark:bg-warning-400/10'
+}
+
+// Format trigger reason for display
+const formatTrigger = (trigger) => {
+  const labels = {
+    'health_check': 'Health Check',
+    'health_check_stabilized': 'Health Check',
+    'direct_health_checker': 'Health Check',
+    'unhealthy_exit': 'Unhealthy Exit',
+    'round_robin_rotation': 'Round Robin',
+    'manual': 'Manual'
+  }
+  return labels[trigger] || trigger || '-'
+}
+
+// Get badge class for trigger reason
+const getTriggerBadgeClass = (trigger) => {
+  const classes = {
+    'health_check': 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
+    'health_check_stabilized': 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
+    'direct_health_checker': 'text-success-700 bg-success-50 ring-success-600/20 dark:text-success-400 dark:bg-success-400/10',
+    'unhealthy_exit': 'text-error-700 bg-error-50 ring-error-600/20 dark:text-error-400 dark:bg-error-400/10',
+    'round_robin_rotation': 'text-secondary-700 bg-secondary-50 ring-secondary-600/20 dark:text-secondary-400 dark:bg-secondary-400/10',
+    'manual': 'text-info-700 bg-info-50 ring-info-600/20 dark:text-info-400 dark:bg-info-400/10'
+  }
+  return classes[trigger] || 'text-text-secondary bg-surface-tertiary ring-border'
+}
+
+// Latency progress bar class
+const getLatencyBarClass = (latency) => {
+  if (latency < 50) return 'bg-success-500'
+  if (latency < 100) return 'bg-primary-500'
+  if (latency < 200) return 'bg-warning-500'
+  return 'bg-error-500'
+}
+
+const exportHistoryToCSV = () => {
+  if (historyData.value.length === 0) return
+
+  const headers = ['Timestamp', 'Event Type', 'Exit Point', 'Country', 'Old Status', 'New Status', 'Trigger Reason', 'Latency (ms)']
+  const rows = historyData.value.map(entry => [
+    entry.created_at,
+    entry.event_type,
+    entry.exit_peer_name || entry.peer_name || '',
+    entry.exit_country || '',
+    entry.old_status || '',
+    entry.new_status || '',
+    entry.trigger_reason || '',
+    entry.latency_ms ? entry.latency_ms.toFixed(1) : ''
+  ])
+
+  const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${v}"`).join(','))].join('\n')
+  const blob = new Blob([csv], { type: 'text/csv' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `exit-history-${new Date().toISOString().split('T')[0]}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
 // Watchers

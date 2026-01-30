@@ -276,13 +276,20 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 	g.triggerRoutingUpdate(ctx, peerID, selectedExitPeerID, interfaceID)
 
 	// 7. Log auto-routing event
-	g.logAutoRoutingEvent(ctx, peerID, selectedExitPeerID, routingPolicy, endpointIP)
+	g.logAutoRoutingEvent(ctx, agentID, peerID, selectedExitPeerID, routingPolicy, endpointIP)
 }
 
 // logAutoRoutingEvent logs automatic routing setup to database
-func (g *Gateway) logAutoRoutingEvent(ctx context.Context, peerID, exitPeerID int, policy, clientIP string) {
+func (g *Gateway) logAutoRoutingEvent(ctx context.Context, agentID string, peerID, exitPeerID int, policy, clientIP string) {
+	// Truncate client_ip if too long for IPv6 with port info
+	if len(clientIP) > 100 {
+		clientIP = clientIP[:100]
+	}
+
 	_, err := g.dbManager.GetDB().ExecContext(ctx, `
 		INSERT INTO routing_events (
+			agent_id,
+			event_type,
 			peer_id,
 			exit_peer_id,
 			routing_policy,
@@ -290,8 +297,8 @@ func (g *Gateway) logAutoRoutingEvent(ctx context.Context, peerID, exitPeerID in
 			client_ip,
 			success,
 			created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, NOW())
-	`, peerID, exitPeerID, policy, "peer_connected", clientIP, true)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+	`, agentID, "wireguard_routing", peerID, exitPeerID, policy, "peer_connected", clientIP, true)
 
 	if err != nil {
 		logger.Error("Failed to log auto-routing event: %v", err)

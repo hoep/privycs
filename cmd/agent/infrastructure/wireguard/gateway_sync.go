@@ -22,10 +22,10 @@ type InterfaceSyncPayload struct {
 	Address             []string          `json:"address"`
 	DNS                 []string          `json:"dns"`
 	MTU                 int               `json:"mtu"`
-	PreUp               string            `json:"pre_up"`
-	PostUp              string            `json:"post_up"`
-	PreDown             string            `json:"pre_down"`
-	PostDown            string            `json:"post_down"`
+	PreUp               []string          `json:"pre_up"`
+	PostUp              []string          `json:"post_up"`
+	PreDown             []string          `json:"pre_down"`
+	PostDown            []string          `json:"post_down"`
 	ConfigFilePath      string            `json:"config_file_path"`
 	ConfigFileMTime     int64             `json:"config_file_mtime"`
 	Status              string            `json:"status"`

@@ -415,6 +415,229 @@
                   </div>
                 </div>
 
+                <!-- Advanced Options Section (Collapsible) -->
+                <div class="border-t border-border pt-6">
+                  <button
+                    type="button"
+                    @click="showAdvancedOptions = !showAdvancedOptions"
+                    class="flex items-center justify-between w-full text-left"
+                  >
+                    <h4 class="text-base font-semibold text-text">Advanced Options</h4>
+                    <ChevronDownIcon
+                      :class="[showAdvancedOptions ? 'rotate-180' : '', 'h-5 w-5 text-text-secondary transition-transform duration-200']"
+                    />
+                  </button>
+
+                  <div v-show="showAdvancedOptions" class="mt-4 space-y-6">
+                    <!-- Row 1: General Settings -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <!-- Description -->
+                      <div class="lg:col-span-2">
+                        <label class="block text-sm font-medium text-text">
+                          Description
+                        </label>
+                        <input
+                          v-model="formData.description"
+                          type="text"
+                          class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                          placeholder="Interface description or notes"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Optional notes for this interface
+                        </p>
+                      </div>
+
+                      <!-- Auto-Start -->
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-2">
+                          Auto-Start
+                        </label>
+                        <button
+                          type="button"
+                          :class="[
+                            formData.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                          ]"
+                          role="switch"
+                          :aria-checked="formData.autostart"
+                          @click="formData.autostart = !formData.autostart"
+                        >
+                          <span
+                            :class="[
+                              formData.autostart ? 'translate-x-5' : 'translate-x-0',
+                              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                            ]"
+                          />
+                        </button>
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Start on boot
+                        </p>
+                      </div>
+
+                      <!-- MTU -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Tunnel MTU
+                        </label>
+                        <NumberInput
+                          v-model="formData.tun_mtu"
+                          :min="576"
+                          :max="9000"
+                          placeholder="1500"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Default: 1500
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Row 2: Security Settings -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <!-- Cipher -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Cipher
+                        </label>
+                        <ThemedSelect
+                          v-model="formData.cipher"
+                          :options="cipherOptions"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Data encryption
+                        </p>
+                      </div>
+
+                      <!-- Auth Digest -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Auth Digest
+                        </label>
+                        <ThemedSelect
+                          v-model="formData.auth"
+                          :options="authOptions"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          HMAC authentication
+                        </p>
+                      </div>
+
+                      <!-- Compression -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Compression
+                        </label>
+                        <ThemedSelect
+                          v-model="formData.compression"
+                          :options="compressionOptions"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          LZ4 recommended
+                        </p>
+                      </div>
+
+                      <!-- Verbosity -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Log Verbosity
+                        </label>
+                        <ThemedSelect
+                          v-model="formData.verbosity"
+                          :options="verbosityOptions"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          0=silent, 9=debug
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Row 3: Connection Settings -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <!-- Keepalive Interval -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Keepalive Interval
+                        </label>
+                        <NumberInput
+                          v-model="formData.keepalive_interval"
+                          :min="1"
+                          :max="3600"
+                          placeholder="10"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Ping every N seconds
+                        </p>
+                      </div>
+
+                      <!-- Keepalive Timeout -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Keepalive Timeout
+                        </label>
+                        <NumberInput
+                          v-model="formData.keepalive_timeout"
+                          :min="10"
+                          :max="3600"
+                          placeholder="60"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Restart after N sec
+                        </p>
+                      </div>
+
+                      <!-- Max Clients -->
+                      <div v-if="formData.interface_mode !== 'client'">
+                        <label class="block text-sm font-medium text-text">
+                          Max Clients
+                        </label>
+                        <NumberInput
+                          v-model="formData.max_clients"
+                          :min="1"
+                          :max="10000"
+                          placeholder="100"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Concurrent limit
+                        </p>
+                      </div>
+
+                      <!-- Client-to-Client -->
+                      <div v-if="formData.interface_mode !== 'client'">
+                        <label class="block text-sm font-medium text-text mb-2">
+                          Client-to-Client
+                        </label>
+                        <button
+                          type="button"
+                          :class="[
+                            formData.client_to_client ? 'bg-primary-600' : 'bg-surface-tertiary',
+                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                          ]"
+                          role="switch"
+                          :aria-checked="formData.client_to_client"
+                          @click="formData.client_to_client = !formData.client_to_client"
+                        >
+                          <span
+                            :class="[
+                              formData.client_to_client ? 'translate-x-5' : 'translate-x-0',
+                              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                            ]"
+                          />
+                        </button>
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Allow inter-client
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Action Buttons -->
                 <div class="mt-6 flex gap-3 justify-end border-t border-border pt-6">
                   <button
@@ -490,6 +713,39 @@ const protocolOptions = [
   { value: 'tcp', label: 'TCP' }
 ]
 
+// Advanced option select arrays
+const cipherOptions = [
+  { value: 'AES-256-GCM', label: 'AES-256-GCM (Recommended)' },
+  { value: 'AES-128-GCM', label: 'AES-128-GCM' },
+  { value: 'AES-256-CBC', label: 'AES-256-CBC' },
+  { value: 'AES-128-CBC', label: 'AES-128-CBC' },
+  { value: 'CHACHA20-POLY1305', label: 'ChaCha20-Poly1305' }
+]
+
+const authOptions = [
+  { value: 'SHA256', label: 'SHA256 (Recommended)' },
+  { value: 'SHA384', label: 'SHA384' },
+  { value: 'SHA512', label: 'SHA512' },
+  { value: 'SHA1', label: 'SHA1 (Legacy)' }
+]
+
+const compressionOptions = [
+  { value: 'none', label: 'None (Recommended)' },
+  { value: 'lz4-v2', label: 'LZ4 v2' },
+  { value: 'lz4', label: 'LZ4' },
+  { value: 'lzo', label: 'LZO (Legacy)' }
+]
+
+const verbosityOptions = [
+  { value: 0, label: '0 - Silent' },
+  { value: 1, label: '1 - Minimal' },
+  { value: 2, label: '2 - Low' },
+  { value: 3, label: '3 - Normal (Default)' },
+  { value: 4, label: '4 - Detailed' },
+  { value: 5, label: '5 - Debug' },
+  { value: 6, label: '6 - Verbose Debug' }
+]
+
 // Form Data
 const formData = ref({
   agent_id: '',
@@ -503,8 +759,23 @@ const formData = ref({
   dns_servers: '',
   push_routes: '',
   overlay_provider_interface_id: null,
-  overlay_routing_policy: 'lowest_latency'
+  overlay_routing_policy: 'lowest_latency',
+  // Advanced options
+  tun_mtu: 1500,
+  description: '',
+  autostart: true,
+  compression: 'none',
+  cipher: 'AES-256-GCM',
+  auth: 'SHA256',
+  keepalive_interval: 10,
+  keepalive_timeout: 60,
+  max_clients: 100,
+  client_to_client: false,
+  verbosity: 3
 })
+
+// Advanced options visibility toggle
+const showAdvancedOptions = ref(false)
 
 // Overlay provider interfaces
 const overlayProviderInterfaces = ref([])
@@ -895,7 +1166,19 @@ const handleSubmit = async () => {
       interface_role: formData.value.interface_role,
       interface_mode: formData.value.interface_mode,
       device_type: 'tun',
-      topology: 'subnet'
+      topology: 'subnet',
+      // Advanced options
+      tun_mtu: formData.value.tun_mtu || 1500,
+      description: formData.value.description || '',
+      autostart: formData.value.autostart,
+      compression: formData.value.compression || 'none',
+      cipher: formData.value.cipher || 'AES-256-GCM',
+      auth: formData.value.auth || 'SHA256',
+      keepalive_interval: formData.value.keepalive_interval || 10,
+      keepalive_timeout: formData.value.keepalive_timeout || 60,
+      max_clients: formData.value.max_clients || 100,
+      client_to_client: formData.value.client_to_client || false,
+      verbosity: formData.value.verbosity || 3
     }
 
     if (!isClientMode) {

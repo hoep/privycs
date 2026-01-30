@@ -149,7 +149,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	interfaceID := vars["id"]
 
-	// Get interface details
+	// Get interface details including advanced options (fw_mark, routing_table, description)
 	query := `
 		SELECT
 			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
@@ -159,6 +159,9 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 			i.overlay_provider_interface_id, i.overlay_routing_policy,
 			COALESCE(i.autostart, false) as autostart,
 			COALESCE(i.systemd_enabled, false) as systemd_enabled,
+			COALESCE(i.fw_mark, 0) as fw_mark,
+			COALESCE(i.routing_table, 'auto') as routing_table,
+			COALESCE(i.description, '') as description,
 			COUNT(p.id) as peer_count,
 			COUNT(CASE WHEN tm.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
@@ -177,7 +180,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 			i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,
 			i.pre_down, i.post_down, i.config_file_path, i.status,
 			i.created_at, i.updated_at, i.overlay_provider_interface_id, i.overlay_routing_policy,
-			i.autostart, i.systemd_enabled
+			i.autostart, i.systemd_enabled, i.fw_mark, i.routing_table, i.description
 	`
 
 	var iface InterfaceResponse
@@ -194,6 +197,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 		&iface.ConfigFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
 		&overlayProviderInterfaceID, &overlayRoutingPolicy,
 		&iface.Autostart, &iface.SystemdEnabled,
+		&iface.FwMark, &iface.Table, &iface.Description,
 		&iface.PeerCount, &iface.ConnectedPeers,
 	)
 

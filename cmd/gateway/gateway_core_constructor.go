@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -278,17 +279,18 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 	// Only DirectHealthChecker should broadcast exit health changes.
 
 	// Register on DirectHealthChecker (PRIMARY source of truth - REAL namespace ping tests)
-	// DirectHealthChecker has a different callback signature, so we adapt it
+	// DirectHealthChecker callback now includes latency from the ping test
 	if g.directHealthChecker != nil {
-		g.directHealthChecker.SetHealthChangeCallback(func(peerName, oldStatus, newStatus string) {
+		g.directHealthChecker.SetHealthChangeCallback(func(peerName, oldStatus, newStatus string, latencyMs float64) {
 			healthChangeHandler(ExitHealthChangeEvent{
 				PeerName:  peerName,
 				OldStatus: oldStatus,
 				NewStatus: newStatus,
+				LatencyMs: latencyMs,
 				Timestamp: time.Now(),
 			})
 		})
-		log.Printf("[INFO] Exit health callback registered on DirectHealthChecker (REAL ping tests)")
+		log.Printf("[INFO] Exit health callback registered on DirectHealthChecker (REAL ping tests with latency)")
 	}
 
 	log.Printf("[INFO] Exit health change callbacks registered for live activity broadcasts and immediate rerouting")
@@ -304,6 +306,7 @@ func (g *Gateway) SetExitHealthRerouter(rerouter interface{}) {
 }
 
 // broadcastExitHealthChange broadcasts a VPN exit health status change to frontend clients
+// and logs the event to overlay_endpoint_history for audit trail
 func (g *Gateway) broadcastExitHealthChange(event ExitHealthChangeEvent) {
 	// Build activity message similar to peer_activity_update
 	updateMessage := map[string]interface{}{
@@ -325,4 +328,83 @@ func (g *Gateway) broadcastExitHealthChange(event ExitHealthChangeEvent) {
 
 	log.Printf("[BROADCAST] Exit health change: %s %s -> %s (latency: %.1fms)",
 		event.PeerName, event.OldStatus, event.NewStatus, event.LatencyMs)
+
+	// Log health change event to database for audit trail
+	g.logExitHealthChangeEvent(event)
+}
+
+// logExitHealthChangeEvent logs a health change event to overlay_endpoint_history
+func (g *Gateway) logExitHealthChangeEvent(event ExitHealthChangeEvent) {
+	if g.dbManager == nil {
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	var exitPeerID sql.NullInt64
+	var exitEndpoint sql.NullString
+	var exitCountry sql.NullString
+	var agentID sql.NullString
+
+	// First try WireGuard peers
+	err := db.QueryRowContext(ctx, `
+		SELECT p.id, p.endpoint, COALESCE(p.provider_country_code, p.country_code), i.agent_id
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.peer_name = $1
+		LIMIT 1
+	`, event.PeerName).Scan(&exitPeerID, &exitEndpoint, &exitCountry, &agentID)
+
+	if err == sql.ErrNoRows {
+		// Not found in WireGuard - try OpenVPN exits
+		err = db.QueryRowContext(ctx, `
+			SELECT e.id, COALESCE(e.server_ip, e.server_hostname), e.country_code, p.agent_id
+			FROM openvpn_overlay_exits e
+			JOIN openvpn_overlay_providers p ON e.provider_id = p.id
+			WHERE e.exit_name = $1
+			LIMIT 1
+		`, event.PeerName).Scan(&exitPeerID, &exitEndpoint, &exitCountry, &agentID)
+	}
+
+	if err != nil && err != sql.ErrNoRows {
+		log.Printf("[WARN] Failed to look up exit peer details for %s: %v", event.PeerName, err)
+	}
+
+	// If still no country, try to extract from peer name (e.g., "NL-PR-OVN-472" -> "NL")
+	if !exitCountry.Valid || exitCountry.String == "" {
+		if len(event.PeerName) >= 2 {
+			// Extract first 2 characters as country code
+			countryCode := event.PeerName[:2]
+			// Validate it looks like a country code (uppercase letters)
+			if countryCode[0] >= 'A' && countryCode[0] <= 'Z' && countryCode[1] >= 'A' && countryCode[1] <= 'Z' {
+				exitCountry = sql.NullString{String: countryCode, Valid: true}
+			}
+		}
+	}
+
+	// Insert health change event
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO overlay_endpoint_history (
+			event_type, exit_peer_id, exit_peer_name, exit_endpoint, exit_country,
+			old_status, new_status, latency_ms, trigger_reason, agent_id, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+	`, "health_change",
+		exitPeerID,
+		event.PeerName,
+		exitEndpoint,
+		exitCountry,
+		event.OldStatus,
+		event.NewStatus,
+		event.LatencyMs,
+		"direct_health_checker",
+		agentID,
+	)
+
+	if err != nil {
+		log.Printf("[WARN] Failed to log exit health change event: %v", err)
+	} else {
+		log.Printf("[DB] Logged health_change event: %s %s -> %s", event.PeerName, event.OldStatus, event.NewStatus)
+	}
 }

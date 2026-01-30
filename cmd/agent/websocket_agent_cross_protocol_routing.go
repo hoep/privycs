@@ -599,3 +599,57 @@ func (w *WebSocketAgent) getInterfaceMTU(ifName string) (int, error) {
 
 	return mtu, nil
 }
+
+// ============================================================================
+// ROUTING TABLE DIAGNOSTICS
+// ============================================================================
+
+// checkRoutingTableEmptyCommand checks if a routing table is empty (has no routes)
+// This is used by the gateway to detect clients that have ip rules but empty routing tables
+// Args: table_num (int) - the routing table number to check
+func (w *WebSocketAgent) checkRoutingTableEmptyCommand(args map[string]interface{}) *CommandResult {
+	tableNum, _ := args["table_num"].(float64)
+
+	if tableNum == 0 {
+		return &CommandResult{Success: false, Error: "table_num required"}
+	}
+
+	tableNumInt := int(tableNum)
+	tableName := strconv.Itoa(tableNumInt)
+
+	// Check if routing table has any routes
+	cmd := execCommand("ip", "route", "show", "table", tableName) // #nosec G204
+	output, err := cmd.Output()
+	if err != nil {
+		// Table might not exist or be empty
+		return &CommandResult{
+			Success: true,
+			Result: map[string]interface{}{
+				"table_num": tableNumInt,
+				"is_empty":  true,
+				"error":     err.Error(),
+			},
+		}
+	}
+
+	routes := strings.TrimSpace(string(output))
+	isEmpty := routes == ""
+
+	// Count routes if not empty
+	routeCount := 0
+	if !isEmpty {
+		routeCount = len(strings.Split(routes, "\n"))
+	}
+
+	logger.Debug("Routing table %d check: isEmpty=%v, routeCount=%d", tableNumInt, isEmpty, routeCount)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"table_num":   tableNumInt,
+			"is_empty":    isEmpty,
+			"route_count": routeCount,
+			"routes":      routes,
+		},
+	}
+}

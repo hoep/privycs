@@ -485,6 +485,173 @@
                   </div>
                 </div>
 
+                <!-- Advanced Options Section (Collapsible) -->
+                <div class="border-t border-border pt-6">
+                  <button
+                    type="button"
+                    @click="showAdvancedOptions = !showAdvancedOptions"
+                    class="flex items-center justify-between w-full text-left"
+                  >
+                    <h4 class="text-base font-semibold text-text">Advanced Options</h4>
+                    <ChevronDownIcon
+                      :class="[showAdvancedOptions ? 'rotate-180' : '', 'h-5 w-5 text-text-secondary transition-transform duration-200']"
+                    />
+                  </button>
+
+                  <div v-show="showAdvancedOptions" class="mt-4 space-y-6">
+                    <!-- Row 1: General Settings -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <!-- Description -->
+                      <div class="lg:col-span-2">
+                        <label class="block text-sm font-medium text-text">
+                          Description
+                        </label>
+                        <input
+                          v-model="formData.description"
+                          type="text"
+                          class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                          placeholder="Interface description or notes"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Optional notes for this interface
+                        </p>
+                      </div>
+
+                      <!-- Auto-Start -->
+                      <div>
+                        <label class="block text-sm font-medium text-text mb-2">
+                          Auto-Start
+                        </label>
+                        <button
+                          type="button"
+                          :class="[
+                            formData.autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                          ]"
+                          role="switch"
+                          :aria-checked="formData.autostart"
+                          @click="formData.autostart = !formData.autostart"
+                        >
+                          <span
+                            :class="[
+                              formData.autostart ? 'translate-x-5' : 'translate-x-0',
+                              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                            ]"
+                          />
+                        </button>
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Start on boot
+                        </p>
+                      </div>
+
+                      <!-- FwMark -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Firewall Mark
+                        </label>
+                        <NumberInput
+                          v-model="formData.fwMark"
+                          :min="0"
+                          :max="4294967295"
+                          placeholder="0"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          0 = disabled
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Row 2: Routing Settings -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <!-- Routing Table -->
+                      <div>
+                        <label class="block text-sm font-medium text-text">
+                          Routing Table
+                        </label>
+                        <ThemedSelect
+                          v-model="formData.table"
+                          :options="tableOptions"
+                          class="mt-1"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">
+                          Routing table selection
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Row 3: Hook Scripts -->
+                    <div class="space-y-4">
+                      <h5 class="text-sm font-medium text-text">Hook Scripts</h5>
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- PreUp -->
+                        <div>
+                          <label class="block text-sm font-medium text-text">
+                            PreUp
+                          </label>
+                          <textarea
+                            v-model="formData.preUp"
+                            rows="3"
+                            class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono resize-y"
+                            placeholder="iptables -A FORWARD ...&#10;(one command per line)"
+                          ></textarea>
+                          <p class="mt-1 text-xs text-text-secondary">
+                            Commands before interface up (one per line)
+                          </p>
+                        </div>
+
+                        <!-- PostUp -->
+                        <div>
+                          <label class="block text-sm font-medium text-text">
+                            PostUp
+                          </label>
+                          <textarea
+                            v-model="formData.postUp"
+                            rows="3"
+                            class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono resize-y"
+                            placeholder="iptables -A FORWARD ...&#10;(one command per line)"
+                          ></textarea>
+                          <p class="mt-1 text-xs text-text-secondary">
+                            Commands after interface up (one per line)
+                          </p>
+                        </div>
+
+                        <!-- PreDown -->
+                        <div>
+                          <label class="block text-sm font-medium text-text">
+                            PreDown
+                          </label>
+                          <textarea
+                            v-model="formData.preDown"
+                            rows="3"
+                            class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono resize-y"
+                            placeholder="iptables -D FORWARD ...&#10;(one command per line)"
+                          ></textarea>
+                          <p class="mt-1 text-xs text-text-secondary">
+                            Commands before interface down (one per line)
+                          </p>
+                        </div>
+
+                        <!-- PostDown -->
+                        <div>
+                          <label class="block text-sm font-medium text-text">
+                            PostDown
+                          </label>
+                          <textarea
+                            v-model="formData.postDown"
+                            rows="3"
+                            class="mt-1 block w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm font-mono resize-y"
+                            placeholder="iptables -D FORWARD ...&#10;(one command per line)"
+                          ></textarea>
+                          <p class="mt-1 text-xs text-text-secondary">
+                            Commands after interface down (one per line)
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Action Buttons -->
                 <div class="mt-6 flex gap-3 justify-end border-t border-border pt-6">
                   <button
@@ -528,6 +695,14 @@ import {
   ChevronUpIcon,
   CheckIcon
 } from '@heroicons/vue/24/outline'
+
+// Routing table options for WireGuard
+const tableOptions = [
+  { value: 'auto', label: 'Auto (Default)' },
+  { value: 'off', label: 'Off (No routing)' },
+  { value: 'main', label: 'Main (Table 254)' },
+  { value: 'custom', label: 'Custom (Enter Number)' }
+]
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -602,8 +777,20 @@ const formData = ref({
     enableIPv6NAT: props.initialData.natConfig?.enableIPv6NAT ?? false
   },
   overlayProviderInterfaceId: props.initialData.overlayProviderInterfaceId || null,
-  overlayRoutingPolicy: props.initialData.overlayRoutingPolicy || 'lowest_latency'
+  overlayRoutingPolicy: props.initialData.overlayRoutingPolicy || 'lowest_latency',
+  // Advanced options
+  fwMark: props.initialData.fwMark || 0,
+  table: props.initialData.table || 'auto',
+  description: props.initialData.description || '',
+  autostart: props.initialData.autostart ?? true,
+  preUp: props.initialData.preUp || '',
+  postUp: props.initialData.postUp || '',
+  preDown: props.initialData.preDown || '',
+  postDown: props.initialData.postDown || ''
 })
+
+// Advanced options visibility toggle
+const showAdvancedOptions = ref(false)
 
 // Watch for modal opening to update formData with current initialData
 // This ensures edit mode properly populates fields with existing interface values
@@ -644,7 +831,16 @@ watch(
           enableIPv6NAT: data.natConfig?.enableIPv6NAT ?? false
         },
         overlayProviderInterfaceId: data.overlayProviderInterfaceId || null,
-        overlayRoutingPolicy: data.overlayRoutingPolicy || 'lowest_latency'
+        overlayRoutingPolicy: data.overlayRoutingPolicy || 'lowest_latency',
+        // Advanced options
+        fwMark: data.fwMark || 0,
+        table: data.table || 'auto',
+        description: data.description || '',
+        autostart: data.autostart ?? true,
+        preUp: data.preUp || '',
+        postUp: data.postUp || '',
+        preDown: data.preDown || '',
+        postDown: data.postDown || ''
       }
 
       console.log('[InterfaceRoleModeModal] formData set to:', formData.value)
@@ -935,7 +1131,16 @@ const handleSubmit = () => {
     } : {
       enable_ipv4_nat: false,
       enable_ipv6_nat: false
-    }
+    },
+    // Advanced options
+    fw_mark: formData.value.fwMark || 0,
+    table: formData.value.table || 'auto',
+    description: formData.value.description || '',
+    autostart: formData.value.autostart,
+    pre_up: formData.value.preUp || '',
+    post_up: formData.value.postUp || '',
+    pre_down: formData.value.preDown || '',
+    post_down: formData.value.postDown || ''
   }
 
   // Add overlay provider configuration if overlay_clients role
