@@ -119,6 +119,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'System Configuration' }
           },
           {
+            path: 'vpn-software',
+            name: 'server-config-vpn-software',
+            component: () => import('@/views/servers/config/VpnSoftwareConfig.vue'),
+            meta: { requiresAuth: true, title: 'VPN Software' }
+          },
+          {
             path: 'monitoring',
             name: 'server-config-monitoring',
             component: () => import('@/views/servers/config/MonitoringConfig.vue'),

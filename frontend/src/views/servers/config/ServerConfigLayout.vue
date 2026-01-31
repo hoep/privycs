@@ -42,7 +42,8 @@ import {
   ExclamationTriangleIcon,
   ClockIcon,
   ChartBarIcon,
-  ShareIcon
+  ShareIcon,
+  WrenchScrewdriverIcon
 } from '@heroicons/vue/24/outline'
 
 const route = useRoute()
@@ -60,6 +61,12 @@ const sections = computed(() => [
     name: 'System Settings',
     icon: ServerIcon,
     to: `/sites/${serverId.value}/config/system`
+  },
+  {
+    id: 'vpn-software',
+    name: 'VPN Software',
+    icon: WrenchScrewdriverIcon,
+    to: `/sites/${serverId.value}/config/vpn-software`
   },
   {
     id: 'dns',

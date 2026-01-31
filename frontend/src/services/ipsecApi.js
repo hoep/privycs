@@ -252,11 +252,26 @@ export async function setIPSecInterfaceAutostart(id, autostart) {
 // ============================================================================
 
 /**
- * Get all connections for an interface
- * @param {string} interfaceId - Interface ID
- * @returns {Promise<Object>} List of child SA connections
+ * Get all IPSec connections across all interfaces
+ * @param {Object} [params] - Query parameters
+ * @param {string} [params.agent_id] - Filter by agent ID
+ * @param {string} [params.interface_id] - Filter by interface ID
+ * @param {string} [params.state] - Filter by state (installed, rekeying, deleting)
+ * @returns {Promise<Object>} List of all child SA connections
  */
-export async function getIPSecConnections(interfaceId) {
+export async function getIPSecConnections(params = {}) {
+  return await apiRequest(`${API_BASE}/connections`, {
+    method: 'GET',
+    params
+  })
+}
+
+/**
+ * Get all connections for a specific interface
+ * @param {string} interfaceId - Interface ID
+ * @returns {Promise<Object>} List of child SA connections for that interface
+ */
+export async function getIPSecInterfaceConnections(interfaceId) {
   if (!interfaceId) {
     throw new Error('Interface ID is required')
   }
@@ -339,14 +354,32 @@ export async function initiateIPSecConnection(interfaceId, connectionId, options
 }
 
 /**
- * Terminate specific child SA
+ * Terminate specific child SA by connection ID (global endpoint)
+ * @param {string} connectionId - Connection ID
+ * @param {Object} [options] - Termination options
+ * @param {boolean} [options.force=false] - Force termination
+ * @returns {Promise<Object>} Termination result
+ */
+export async function terminateIPSecConnection(connectionId, options = {}) {
+  if (!connectionId) {
+    throw new Error('Connection ID is required')
+  }
+
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/terminate`, {
+    method: 'POST',
+    data: options
+  })
+}
+
+/**
+ * Terminate specific child SA within an interface context
  * @param {string} interfaceId - Interface ID
  * @param {string} connectionId - Connection ID
  * @param {Object} [options] - Termination options
  * @param {boolean} [options.force=false] - Force termination
  * @returns {Promise<Object>} Termination result
  */
-export async function terminateIPSecConnection(interfaceId, connectionId, options = {}) {
+export async function terminateIPSecInterfaceConnection(interfaceId, connectionId, options = {}) {
   if (!interfaceId) {
     throw new Error('Interface ID is required')
   }
@@ -754,18 +787,28 @@ export async function issueIPSecCertificate(caId, data) {
     throw new Error('Common name is required')
   }
 
-  if (!data.cert_type) {
+  // Accept both cert_type and certificate_type for convenience
+  const certType = data.cert_type || data.certificate_type
+  if (!certType) {
     throw new Error('Certificate type is required')
   }
 
   const validTypes = ['server', 'client']
-  if (!validTypes.includes(data.cert_type)) {
+  if (!validTypes.includes(certType)) {
     throw new Error(`Invalid certificate type. Must be one of: ${validTypes.join(', ')}`)
   }
 
+  // Map to backend expected field name
+  const requestData = {
+    ...data,
+    certificate_type: certType
+  }
+  // Remove the frontend-style field if present
+  delete requestData.cert_type
+
   return await apiRequest(`${API_BASE}/ca/${caId}/certificates`, {
     method: 'POST',
-    data
+    data: requestData
   })
 }
 
@@ -992,10 +1035,12 @@ export default {
 
   // Connection Management
   getIPSecConnections,
+  getIPSecInterfaceConnections,
   addIPSecConnection,
   removeIPSecConnection,
   initiateIPSecConnection,
   terminateIPSecConnection,
+  terminateIPSecInterfaceConnection,
 
   // Overlay Providers
   getIPSecOverlayProviders,

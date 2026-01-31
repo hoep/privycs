@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
 
@@ -26,13 +27,31 @@ func (g *Gateway) sendUnifiedVPNCommand(agentID string, command string, data map
 	if agent == nil {
 		return fmt.Errorf("agent %s not connected", agentID)
 	}
-	response := g.sendCommandToAgent(agent, command, data, 30*time.Second)
-	if response == nil {
-		return fmt.Errorf("no response from agent %s", agentID)
+
+	// Create command message with proper RequestID for response tracking
+	msg := GatewayMessage{
+		Type:      "command",
+		AgentID:   agentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"command":   command,
+			"arguments": data,
+		},
 	}
-	if errStr, ok := response["error"].(string); ok && errStr != "" {
-		return fmt.Errorf("agent error: %s", errStr)
+
+	response, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		return fmt.Errorf("command failed: %w", err)
 	}
+
+	if response != nil && response.Data != nil {
+		if success, _ := response.Data["success"].(bool); !success {
+			errStr, _ := response.Data["error"].(string)
+			return fmt.Errorf("agent error: %s", errStr)
+		}
+	}
+
 	return nil
 }
 
@@ -382,6 +401,16 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 			return
 		}
 
+	case "ipsec":
+		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_delete_interface", map[string]interface{}{
+			"interface_name": iface.InterfaceName,
+			"interface_id":   id,
+		}); err != nil {
+			log.Printf("[ERROR] HandleDeleteUnifiedInterface sendCommand: %v", err)
+			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			return
+		}
+
 	default:
 		http.Error(w, "unsupported protocol", http.StatusBadRequest)
 		return
@@ -432,12 +461,57 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		}
 
 	case "ipsec":
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_start_tunnel", map[string]interface{}{
-			"tunnel_name": iface.InterfaceName,
-		}); err != nil {
+		// Fetch full IPSec configuration for the agent to create swanctl config
+		ipsecIface, err := g.getIPSecInterfaceByID(ctx, id)
+		if err != nil {
+			log.Printf("[ERROR] HandleStartUnifiedInterface getIPSecInterfaceByID: %v", err)
+			http.Error(w, "failed to get IPSec configuration", http.StatusInternalServerError)
+			return
+		}
+
+		// Build configuration data for the agent
+		configData := map[string]interface{}{
+			"interface_name":   ipsecIface.InterfaceName,
+			"interface_id":     id,
+			"interface_type":   ipsecIface.InterfaceType,
+			"version":          ipsecIface.IKEVersion,
+			"local_addrs":      ipsecIface.LocalAddrs,
+			"remote_addrs":     ipsecIface.RemoteAddrs,
+			"local_port":       ipsecIface.ListenPort,
+			"ike_proposals":    ipsecIface.IKEProposals,
+			"esp_proposals":    ipsecIface.ESPProposals,
+			"ike_lifetime":     ipsecIface.IKELifetime,
+			"esp_lifetime":     ipsecIface.ESPLifetime,
+			"dpd_delay":        ipsecIface.DPDDelay,
+			"dpd_timeout":      ipsecIface.DPDTimeout,
+			"auth_method":      ipsecIface.AuthMethod,
+			"local_id":         ipsecIface.LocalID,
+			"remote_id":        ipsecIface.RemoteID,
+			"local_ts":         ipsecIface.LocalTS,
+			"remote_ts":        ipsecIface.RemoteTS,
+			"mode":             "tunnel",
+			"start_action":     "trap",
+			"create_config":    true, // Signal agent to create config if missing
+		}
+
+		// Add virtual IP pool if set
+		if ipsecIface.VirtualIPPool != nil && *ipsecIface.VirtualIPPool != "" {
+			configData["pool_name"] = ipsecIface.InterfaceName + "-pool"
+			configData["pool_addrs"] = *ipsecIface.VirtualIPPool
+		}
+		if len(ipsecIface.PushDNS) > 0 {
+			configData["pool_dns"] = ipsecIface.PushDNS
+		}
+
+		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_start_interface", configData); err != nil {
 			log.Printf("[ERROR] HandleStartUnifiedInterface sendCommand: %v", err)
 			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
 			return
+		}
+
+		// Update IPSec interface status to active
+		if err := g.updateIPSecInterfaceStatus(ctx, id, "active"); err != nil {
+			log.Printf("[WARN] HandleStartUnifiedInterface: Failed to update IPSec status: %v", err)
 		}
 
 	default:
@@ -489,12 +563,18 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 		}
 
 	case "ipsec":
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_stop_tunnel", map[string]interface{}{
-			"tunnel_name": iface.InterfaceName,
+		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_stop_interface", map[string]interface{}{
+			"interface_name": iface.InterfaceName,
+			"interface_id":   id,
 		}); err != nil {
 			log.Printf("[ERROR] HandleStopUnifiedInterface sendCommand: %v", err)
 			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
 			return
+		}
+
+		// Update IPSec interface status to inactive
+		if err := g.updateIPSecInterfaceStatus(ctx, id, "inactive"); err != nil {
+			log.Printf("[WARN] HandleStopUnifiedInterface: Failed to update IPSec status: %v", err)
 		}
 
 	default:
@@ -546,8 +626,9 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 		}
 
 	case "ipsec":
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_rekey_tunnel", map[string]interface{}{
-			"tunnel_name": iface.InterfaceName,
+		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_restart_interface", map[string]interface{}{
+			"interface_name": iface.InterfaceName,
+			"interface_id":   id,
 		}); err != nil {
 			log.Printf("[ERROR] HandleRestartUnifiedInterface sendCommand: %v", err)
 			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
@@ -640,6 +721,14 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 		}); err != nil {
 			log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
 			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			return
+		}
+
+	case "ipsec":
+		// Use existing IPSec autostart update function
+		if err := g.updateIPSecInterfaceAutostart(ctx, id, req.Autostart); err != nil {
+			log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart ipsec update: %v", err)
+			http.Error(w, "failed to update autostart", http.StatusInternalServerError)
 			return
 		}
 

@@ -30,7 +30,7 @@
                 <div class="flex items-center justify-between">
                   <div class="flex items-center space-x-3">
                     <div class="w-10 h-10 rounded-lg flex items-center justify-center bg-info-600">
-                      <KeyIcon class="w-6 h-6 text-white" />
+                      <StrongSwanIcon class="w-6 h-6 text-white" />
                     </div>
                     <div>
                       <h2 class="text-lg font-semibold text-text">Create IPSec/IKEv2 Interface</h2>
@@ -101,6 +101,18 @@
                   <div>
                     <h3 class="text-base font-semibold text-text border-b border-border pb-2 mb-4">Network Configuration</h3>
                     <div class="grid grid-cols-2 gap-4">
+                      <!-- Server VPN Address (for roadwarrior and overlay_clients) -->
+                      <div v-if="formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients'" class="col-span-2">
+                        <label class="block text-sm font-medium text-text mb-2">Server VPN Address</label>
+                        <input
+                          v-model="formData.address"
+                          type="text"
+                          placeholder="e.g., 10.100.125.254/24"
+                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono"
+                        />
+                        <p class="mt-1 text-xs text-text-secondary">Server's IP in CIDR. Defines gateway (10.100.125.254) and client pool (.0/24)</p>
+                      </div>
+
                       <!-- Local Addresses -->
                       <div>
                         <label class="block text-sm font-medium text-text mb-2">Local Addresses</label>
@@ -466,11 +478,11 @@
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
-  KeyIcon,
   XMarkIcon,
   EyeIcon,
   EyeSlashIcon
 } from '@heroicons/vue/24/outline'
+import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import { createIPSecInterface, getIPSecCAs, getIPSecCertificates } from '@/services/ipsecApi'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import { useToast } from '@/composables/useToast'
@@ -508,6 +520,7 @@ const formData = ref({
   interface_name: '',
   interface_type: 'roadwarrior',
   ike_version: 2,
+  address: '', // Server VPN address in CIDR (e.g., 10.100.125.254/24)
   local_addrs: '',
   remote_addrs: '',
   local_port: null,
@@ -548,7 +561,8 @@ const agentOptions = computed(() => {
 const interfaceTypeOptions = [
   { value: 'roadwarrior', label: 'Road Warrior (Remote Access)' },
   { value: 'site_to_site', label: 'Site-to-Site' },
-  { value: 'overlay_exit', label: 'Overlay Exit' }
+  { value: 'overlay_providers', label: 'Overlay Provider' },
+  { value: 'overlay_clients', label: 'Overlay Client' }
 ]
 
 const ikeVersionOptions = [
@@ -625,6 +639,7 @@ const closeModal = () => {
     interface_name: '',
     interface_type: 'roadwarrior',
     ike_version: 2,
+    address: '',
     local_addrs: '',
     remote_addrs: '',
     local_port: null,
@@ -673,6 +688,9 @@ const createInterface = async () => {
     }
 
     // Network settings
+    if (formData.value.address) {
+      payload.address = formData.value.address
+    }
     if (formData.value.local_addrs) {
       payload.local_addrs = formData.value.local_addrs.split(',').map(s => s.trim())
     }

@@ -212,7 +212,8 @@ const exampleVethIPs = computed(() => {
 async function loadAgents() {
   try {
     const response = await apiRequest('/api/v1/agents', { method: 'GET' })
-    agents.value = response.agents || []
+    // API returns array directly, not wrapped in object
+    agents.value = Array.isArray(response) ? response : (response.agents || [])
     if (agents.value.length > 0 && !selectedAgentId.value) {
       selectedAgentId.value = agents.value[0].agent_id
     }

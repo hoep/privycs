@@ -32,6 +32,9 @@ type IPSecInterfaceNetwork struct {
 	RemoteID      *string  `json:"remote_id,omitempty" db:"remote_id"`
 	LocalAddrs    []string `json:"local_addrs,omitempty" db:"local_addrs"`
 	RemoteAddrs   []string `json:"remote_addrs,omitempty" db:"remote_addrs"`
+	// Address is the server's VPN address in CIDR notation (e.g., "10.100.125.254/24")
+	// Like WireGuard/OpenVPN: defines both the gateway IP and the internal network
+	Address       *string  `json:"address,omitempty" db:"address"`
 	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty" db:"virtual_ip_pool"`
 	PushDNS       []string `json:"push_dns,omitempty" db:"push_dns"`
 	PushRoutes    []string `json:"push_routes,omitempty" db:"push_routes"`
@@ -271,9 +274,9 @@ type IPSecOverlayExit struct {
 type CreateIPSecInterfaceRequest struct {
 	AgentID       string `json:"agent_id" validate:"required"`
 	InterfaceName string `json:"interface_name" validate:"required,min=1,max=15"`
-	InterfaceType string `json:"interface_type" validate:"required,oneof=roadwarrior site-to-site hub-spoke"`
+	InterfaceType string `json:"interface_type" validate:"required,oneof=roadwarrior site-to-site site_to_site hub-spoke overlay_providers overlay_clients"`
 	InterfaceRole string `json:"interface_role,omitempty" validate:"omitempty,oneof=server client gateway overlay_providers overlay_clients"`
-	InterfaceMode string `json:"interface_mode,omitempty"`
+	InterfaceMode string `json:"interface_mode,omitempty"` // Auto-set to ikev1/ikev2 based on IKEVersion if empty
 
 	// Network Configuration
 	ListenPort    int      `json:"listen_port" validate:"omitempty,min=1,max=65535"`
@@ -281,6 +284,7 @@ type CreateIPSecInterfaceRequest struct {
 	RemoteID      *string  `json:"remote_id,omitempty"`
 	LocalAddrs    []string `json:"local_addrs,omitempty"`
 	RemoteAddrs   []string `json:"remote_addrs,omitempty"`
+	Address       *string  `json:"address,omitempty" validate:"omitempty,cidr"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
 	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty"`
 	PushDNS       []string `json:"push_dns,omitempty"`
 	PushRoutes    []string `json:"push_routes,omitempty"`
@@ -322,6 +326,7 @@ type UpdateIPSecInterfaceRequest struct {
 	RemoteID      *string  `json:"remote_id,omitempty"`
 	LocalAddrs    []string `json:"local_addrs,omitempty"`
 	RemoteAddrs   []string `json:"remote_addrs,omitempty"`
+	Address       *string  `json:"address,omitempty"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
 	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty"`
 	PushDNS       []string `json:"push_dns,omitempty"`
 	PushRoutes    []string `json:"push_routes,omitempty"`
@@ -402,6 +407,7 @@ type IPSecInterfaceResponse struct {
 	ListenPort    int      `json:"listen_port"`
 	LocalID       *string  `json:"local_id,omitempty"`
 	RemoteID      *string  `json:"remote_id,omitempty"`
+	Address       *string  `json:"address,omitempty"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
 	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty"`
 	PushDNS       []string `json:"push_dns,omitempty"`
 

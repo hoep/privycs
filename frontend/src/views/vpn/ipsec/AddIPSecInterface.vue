@@ -12,7 +12,7 @@
           </router-link>
           <div class="flex items-center space-x-3">
             <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
-              <KeyIcon class="w-6 h-6 text-white" />
+              <StrongSwanIcon class="w-6 h-6 text-white" />
             </div>
             <div>
               <h1 class="text-2xl font-semibold text-text">Create IPSec Interface</h1>
@@ -65,7 +65,10 @@
           <div class="space-y-6">
             <!-- Agent Selection -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">Agent <span class="text-danger-500">*</span></label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Agent <span class="text-danger-500 ml-1">*</span>
+                <HelpTooltip :text="helpTexts.agent" />
+              </label>
               <select
                 v-model="formData.agent_id"
                 class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
@@ -80,7 +83,10 @@
 
             <!-- Interface Name -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">Interface Name <span class="text-danger-500">*</span></label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Interface Name <span class="text-danger-500 ml-1">*</span>
+                <HelpTooltip :text="helpTexts.interfaceName" />
+              </label>
               <input
                 v-model="formData.interface_name"
                 type="text"
@@ -92,7 +98,10 @@
 
             <!-- Interface Type -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">Interface Type <span class="text-danger-500">*</span></label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Interface Type <span class="text-danger-500 ml-1">*</span>
+                <HelpTooltip :text="helpTexts.interfaceType" />
+              </label>
               <div class="grid grid-cols-3 gap-4">
                 <button
                   v-for="type in interfaceTypes"
@@ -114,7 +123,10 @@
 
             <!-- IKE Version -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">IKE Version</label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                IKE Version
+                <HelpTooltip :text="helpTexts.ikeVersion" />
+              </label>
               <div class="flex space-x-4">
                 <label class="flex items-center">
                   <input
@@ -144,9 +156,27 @@
           <h2 class="text-lg font-semibold text-text mb-6">Network Configuration</h2>
 
           <div class="space-y-6">
+            <!-- Server Address (for roadwarrior and overlay_clients) -->
+            <div v-if="formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients'">
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Server VPN Address <span class="text-danger-500 ml-1">*</span>
+                <HelpTooltip :text="helpTexts.serverAddress" />
+              </label>
+              <input
+                v-model="formData.address"
+                type="text"
+                placeholder="e.g., 10.100.125.254/24"
+                class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background font-mono"
+              />
+              <p class="mt-1.5 text-xs text-text-secondary">Server's IP in CIDR notation. Defines gateway (10.100.125.254) and client pool network (10.100.125.0/24)</p>
+            </div>
+
             <!-- Local Addresses -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">Local Addresses</label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Local Addresses
+                <HelpTooltip :text="helpTexts.localAddrs" />
+              </label>
               <input
                 v-model="formData.local_addrs"
                 type="text"
@@ -158,7 +188,10 @@
 
             <!-- Remote Addresses -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">Remote Addresses <span class="text-danger-500">*</span></label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Remote Addresses <span class="text-danger-500 ml-1">*</span>
+                <HelpTooltip :text="helpTexts.remoteAddrs" />
+              </label>
               <input
                 v-model="formData.remote_addrs"
                 type="text"
@@ -171,7 +204,10 @@
             <!-- Ports -->
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-text mb-2">Local IKE Port</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  Local IKE Port
+                  <HelpTooltip :text="helpTexts.localPort" />
+                </label>
                 <input
                   v-model.number="formData.local_port"
                   type="number"
@@ -180,7 +216,10 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">Remote IKE Port</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  Remote IKE Port
+                  <HelpTooltip :text="helpTexts.remotePort" />
+                </label>
                 <input
                   v-model.number="formData.remote_port"
                   type="number"
@@ -193,7 +232,10 @@
             <!-- Traffic Selectors -->
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-text mb-2">Local Traffic Selector</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  Local Traffic Selector
+                  <HelpTooltip :text="helpTexts.localTs" />
+                </label>
                 <input
                   v-model="formData.local_ts"
                   type="text"
@@ -203,7 +245,10 @@
                 <p class="mt-1.5 text-xs text-text-secondary">Networks to send through tunnel</p>
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">Remote Traffic Selector</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  Remote Traffic Selector
+                  <HelpTooltip :text="helpTexts.remoteTs" />
+                </label>
                 <input
                   v-model="formData.remote_ts"
                   type="text"
@@ -221,7 +266,10 @@
                 type="checkbox"
                 class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
               />
-              <label class="ml-2 text-sm text-text">Force UDP encapsulation (NAT-T)</label>
+              <label class="ml-2 text-sm text-text flex items-center">
+                Force UDP encapsulation (NAT-T)
+                <HelpTooltip :text="helpTexts.encap" />
+              </label>
             </div>
           </div>
         </div>
@@ -233,7 +281,10 @@
           <div class="space-y-6">
             <!-- Auth Method -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">Authentication Method <span class="text-danger-500">*</span></label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Authentication Method <span class="text-danger-500 ml-1">*</span>
+                <HelpTooltip :text="helpTexts.authMethod" />
+              </label>
               <div class="grid grid-cols-2 gap-4">
                 <button
                   v-for="method in authMethods"
@@ -255,7 +306,10 @@
 
             <!-- Local ID -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">Local Identity <span class="text-danger-500">*</span></label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Local Identity <span class="text-danger-500 ml-1">*</span>
+                <HelpTooltip :text="helpTexts.localId" />
+              </label>
               <input
                 v-model="formData.local_id"
                 type="text"
@@ -267,7 +321,10 @@
 
             <!-- Remote ID -->
             <div>
-              <label class="block text-sm font-medium text-text mb-2">Remote Identity</label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Remote Identity
+                <HelpTooltip :text="helpTexts.remoteId" />
+              </label>
               <input
                 v-model="formData.remote_id"
                 type="text"
@@ -279,7 +336,10 @@
 
             <!-- PSK (for psk auth) -->
             <div v-if="formData.auth_method === 'psk'">
-              <label class="block text-sm font-medium text-text mb-2">Pre-Shared Key <span class="text-danger-500">*</span></label>
+              <label class="flex items-center text-sm font-medium text-text mb-2">
+                Pre-Shared Key <span class="text-danger-500 ml-1">*</span>
+                <HelpTooltip :text="helpTexts.psk" />
+              </label>
               <div class="relative">
                 <input
                   v-model="formData.psk"
@@ -302,7 +362,10 @@
             <!-- Certificate Selection (for pubkey auth) -->
             <div v-if="formData.auth_method === 'pubkey'" class="space-y-4">
               <div>
-                <label class="block text-sm font-medium text-text mb-2">Local Certificate</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  Local Certificate
+                  <HelpTooltip :text="helpTexts.localCert" />
+                </label>
                 <select
                   v-model="formData.local_cert_id"
                   class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
@@ -314,7 +377,10 @@
                 </select>
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">CA Certificate</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  CA Certificate
+                  <HelpTooltip :text="helpTexts.caCert" />
+                </label>
                 <select
                   v-model="formData.ca_cert_id"
                   class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
@@ -330,7 +396,10 @@
             <!-- EAP Username/Password (for eap-mschapv2) -->
             <div v-if="formData.auth_method === 'eap-mschapv2'" class="space-y-4">
               <div>
-                <label class="block text-sm font-medium text-text mb-2">EAP Username <span class="text-danger-500">*</span></label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  EAP Username <span class="text-danger-500 ml-1">*</span>
+                  <HelpTooltip :text="helpTexts.eapUsername" />
+                </label>
                 <input
                   v-model="formData.eap_identity"
                   type="text"
@@ -339,7 +408,10 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">EAP Password <span class="text-danger-500">*</span></label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  EAP Password <span class="text-danger-500 ml-1">*</span>
+                  <HelpTooltip :text="helpTexts.eapPassword" />
+                </label>
                 <div class="relative">
                   <input
                     v-model="formData.eap_secret"
@@ -369,7 +441,10 @@
             <!-- Crypto Proposals -->
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-text mb-2">IKE Proposals</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  IKE Proposals
+                  <HelpTooltip :text="helpTexts.ikeProposals" />
+                </label>
                 <input
                   v-model="formData.ike_proposals"
                   type="text"
@@ -378,7 +453,10 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">ESP Proposals</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  ESP Proposals
+                  <HelpTooltip :text="helpTexts.espProposals" />
+                </label>
                 <input
                   v-model="formData.esp_proposals"
                   type="text"
@@ -391,7 +469,10 @@
             <!-- Lifetimes -->
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-text mb-2">IKE Lifetime</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  IKE Lifetime
+                  <HelpTooltip :text="helpTexts.ikeLifetime" />
+                </label>
                 <input
                   v-model="formData.ike_lifetime"
                   type="text"
@@ -400,7 +481,10 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">ESP Lifetime</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  ESP Lifetime
+                  <HelpTooltip :text="helpTexts.espLifetime" />
+                </label>
                 <input
                   v-model="formData.esp_lifetime"
                   type="text"
@@ -413,7 +497,10 @@
             <!-- DPD Settings -->
             <div class="grid grid-cols-3 gap-4">
               <div>
-                <label class="block text-sm font-medium text-text mb-2">DPD Delay</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  DPD Delay
+                  <HelpTooltip :text="helpTexts.dpdDelay" />
+                </label>
                 <input
                   v-model="formData.dpd_delay"
                   type="text"
@@ -422,7 +509,10 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">DPD Timeout</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  DPD Timeout
+                  <HelpTooltip :text="helpTexts.dpdTimeout" />
+                </label>
                 <input
                   v-model="formData.dpd_timeout"
                   type="text"
@@ -431,7 +521,10 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">DPD Action</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  DPD Action
+                  <HelpTooltip :text="helpTexts.dpdAction" />
+                </label>
                 <select
                   v-model="formData.dpd_action"
                   class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
@@ -447,7 +540,10 @@
             <!-- Actions -->
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-text mb-2">Start Action</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  Start Action
+                  <HelpTooltip :text="helpTexts.startAction" />
+                </label>
                 <select
                   v-model="formData.start_action"
                   class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
@@ -458,7 +554,10 @@
                 </select>
               </div>
               <div>
-                <label class="block text-sm font-medium text-text mb-2">Close Action</label>
+                <label class="flex items-center text-sm font-medium text-text mb-2">
+                  Close Action
+                  <HelpTooltip :text="helpTexts.closeAction" />
+                </label>
                 <select
                   v-model="formData.close_action"
                   class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background"
@@ -478,7 +577,10 @@
                   type="checkbox"
                   class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
                 />
-                <label class="ml-2 text-sm text-text">Enable MOBIKE (mobile IKE)</label>
+                <label class="ml-2 text-sm text-text flex items-center">
+                  Enable MOBIKE (mobile IKE)
+                  <HelpTooltip :text="helpTexts.mobike" />
+                </label>
               </div>
               <div class="flex items-center">
                 <input
@@ -486,7 +588,10 @@
                   type="checkbox"
                   class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
                 />
-                <label class="ml-2 text-sm text-text">Start automatically on agent boot</label>
+                <label class="ml-2 text-sm text-text flex items-center">
+                  Start automatically on agent boot
+                  <HelpTooltip :text="helpTexts.autostart" />
+                </label>
               </div>
             </div>
           </div>
@@ -597,7 +702,6 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import {
-  KeyIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
@@ -610,10 +714,55 @@ import {
   LockClosedIcon,
   ShieldCheckIcon,
   UserIcon,
-  IdentificationIcon
+  IdentificationIcon,
+  ServerIcon
 } from '@heroicons/vue/24/outline'
+import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import { createIPSecInterface, getIPSecCAs, getIPSecCertificates } from '@/services/ipsecApi'
 import { apiRequest } from '@/config/api'
+import HelpTooltip from '@/components/ui/HelpTooltip.vue'
+
+// Help text definitions for all form fields (English)
+const helpTexts = {
+  // Basic Configuration
+  agent: 'The Privycs agent that will manage this IPSec connection. Each agent runs on a server and handles VPN tunnel establishment and traffic routing.',
+  interfaceName: 'A unique identifier for this connection used in strongSwan swanctl configuration. Use lowercase letters, numbers, and hyphens only.',
+  interfaceType: 'Road Warrior: for mobile clients connecting from various locations. Site-to-Site: for permanent connections between two fixed networks. Overlay Exit: for routing traffic through external VPN providers.',
+  ikeVersion: 'IKEv2 offers better security, MOBIKE support for seamless network switching, and faster reconnection. Use IKEv1 only for legacy device compatibility.',
+
+  // Network Configuration
+  serverAddress: 'The server\'s VPN address in CIDR notation (e.g., 10.100.125.254/24). This defines both the gateway IP (10.100.125.254) that clients route through, and the network range (10.100.125.0/24) for the virtual IP pool. Similar to WireGuard and OpenVPN address configuration.',
+  localAddrs: 'Local IP address(es) for the VPN endpoint. Use %any (default) to listen on all interfaces, or specify explicit IPs for multi-homed setups.',
+  remoteAddrs: 'Remote VPN gateway hostname or IP address. Can be comma-separated for multiple addresses (failover). Use %any for Road Warrior servers.',
+  localPort: 'Local UDP port for IKE negotiation. Default is 500, or 4500 when NAT-T is used. Only change if you have specific port requirements.',
+  remotePort: 'Remote UDP port for IKE negotiation. Default is 500. Some providers use non-standard ports for obfuscation.',
+  localTs: 'Traffic selector defining which local networks to route through the tunnel. CIDR format (e.g., 10.0.0.0/24). Use 0.0.0.0/0 for all traffic.',
+  remoteTs: 'Traffic selector for remote networks accessible via tunnel. Use 0.0.0.0/0 to route all traffic, or specific subnets for split tunneling.',
+  encap: 'Force UDP encapsulation (NAT-T) on port 4500 even without NAT detection. Enable if ESP protocol is blocked by your ISP or firewall.',
+
+  // Authentication
+  authMethod: 'PSK: shared secret (simple but less scalable). Certificate: X.509 for strongest security. EAP-MSCHAPv2: username/password via EAP. EAP-TLS: certificate via EAP.',
+  localId: 'This endpoint\'s identity during IKE negotiation. Formats: email (user@example.com), FQDN (@hostname), Distinguished Name (CN=...), or IP address.',
+  remoteId: 'Expected identity of the remote endpoint. Leave empty or %any to accept any identity. Required for strict identity matching.',
+  psk: 'Shared secret string known by both endpoints. Should be at least 32 random characters. Avoid dictionary words or predictable patterns.',
+  localCert: 'Your X.509 certificate for this endpoint. Must include the private key. Used to prove your identity to the remote peer.',
+  caCert: 'Certificate Authority used to verify remote certificates. All valid client/peer certificates must be signed by this CA or its intermediates.',
+  eapUsername: 'Username for EAP authentication. Typically provided by your VPN provider or from Active Directory/LDAP.',
+  eapPassword: 'Password for EAP authentication. Will be encrypted before storage in the database.',
+
+  // Advanced Settings
+  ikeProposals: 'Cryptographic algorithms for IKE SA negotiation. Format: encryption-integrity-dhgroup (e.g., aes256gcm16-sha384-ecp384). Leave empty for strongSwan defaults.',
+  espProposals: 'Cryptographic algorithms for ESP (data encryption). Format: encryption-integrity (e.g., aes256gcm16-sha384). Leave empty for strongSwan defaults.',
+  ikeLifetime: 'How long the IKE SA remains valid before rekeying. Format: number with suffix (s/m/h/d). Default: 4h. Shorter = more secure but more overhead.',
+  espLifetime: 'How long the ESP SA (child SA) remains valid. Format: number with suffix. Default: 1h. Should be shorter than IKE lifetime.',
+  dpdDelay: 'Dead Peer Detection interval - how often to check if the peer is alive. Format: number with suffix (e.g., 30s). Default: 30s.',
+  dpdTimeout: 'Time to wait for DPD response before declaring peer dead. Format: number with suffix (e.g., 120s). Should be > dpdDelay.',
+  dpdAction: 'Action when peer is declared dead. Restart: reconnect immediately. Clear: remove SA. Trap: install trap policy. None: do nothing.',
+  startAction: 'Action on strongSwan startup. None: passive wait. Trap: on-demand connection. Start: initiate connection immediately.',
+  closeAction: 'Action when SA is closed by peer. None: do nothing. Trap: install trap for on-demand. Restart: reconnect immediately.',
+  mobike: 'MOBIKE (RFC 4555) enables seamless IP address changes without re-authentication. Essential for mobile clients switching between WiFi and cellular.',
+  autostart: 'Automatically initiate this connection when the Privycs agent starts. Useful for always-on VPN tunnels.'
+}
 
 const router = useRouter()
 const toast = useToast()
@@ -643,6 +792,7 @@ const formData = ref({
   interface_name: '',
   interface_type: 'roadwarrior',
   ike_version: 2,
+  address: '', // Server VPN address in CIDR (e.g., 10.100.125.254/24)
   local_addrs: '',
   remote_addrs: '',
   local_port: null,
@@ -686,10 +836,16 @@ const interfaceTypes = [
     icon: BuildingOfficeIcon
   },
   {
-    value: 'overlay_exit',
-    label: 'Overlay Exit',
-    description: 'VPN exit point for overlay routing',
+    value: 'overlay_providers',
+    label: 'Overlay Provider',
+    description: 'Connect to external VPN provider',
     icon: GlobeAltIcon
+  },
+  {
+    value: 'overlay_clients',
+    label: 'Overlay Client',
+    description: 'Accept clients, route through overlay',
+    icon: ShieldCheckIcon
   }
 ]
 
@@ -751,7 +907,8 @@ function nextStep() {
 async function fetchAgents() {
   try {
     const response = await apiRequest('/api/v1/agents', { method: 'GET' })
-    agents.value = response.agents || []
+    // API returns array directly, not wrapped in object
+    agents.value = Array.isArray(response) ? response : (response.agents || [])
   } catch (error) {
     console.error('Failed to fetch agents:', error)
   }
@@ -794,6 +951,9 @@ async function createInterface() {
     }
 
     // Add optional fields if provided
+    if (formData.value.address) {
+      data.address = formData.value.address
+    }
     if (formData.value.local_addrs) {
       data.local_addrs = formData.value.local_addrs.split(',').map(s => s.trim())
     }
@@ -847,7 +1007,8 @@ function getTypeLabel(type) {
   const labels = {
     roadwarrior: 'Road Warrior',
     site_to_site: 'Site-to-Site',
-    overlay_exit: 'Overlay Exit'
+    overlay_providers: 'Overlay Provider',
+    overlay_clients: 'Overlay Client'
   }
   return labels[type] || type
 }

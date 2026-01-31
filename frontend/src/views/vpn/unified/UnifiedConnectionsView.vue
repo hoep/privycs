@@ -70,7 +70,7 @@
       <!-- Connections Tab Content -->
       <div v-show="activeTab === 'connections'">
         <!-- Stats Overview Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 mb-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
           <!-- Total Connections -->
           <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
             <div class="p-6 h-[150px] flex flex-col justify-between">
@@ -182,7 +182,10 @@
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                    <KeyIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                    <!-- Official strongSwan Swan Logo -->
+                    <svg class="h-7 w-7" viewBox="0 0 80 50" fill="#2563eb">
+                      <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
+                    </svg>
                   </div>
                 </div>
               </div>
@@ -275,7 +278,7 @@
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
                       <button @click="filters.protocol = 'ipsec'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <KeyIcon :class="[active ? 'text-text' : 'text-info-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <StrongSwanIcon :class="[active ? 'text-text' : 'text-info-500', 'mr-3 size-5']" aria-hidden="true" />
                         IPSec
                       </button>
                     </MenuItem>
@@ -510,7 +513,7 @@
                           <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                         </svg>
                         <!-- IPSec Icon -->
-                        <KeyIcon v-else class="h-5 w-5 text-info-500" />
+                        <StrongSwanIcon v-else class="h-5 w-5 text-info-500" />
                       </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
@@ -1577,9 +1580,9 @@ import {
   DocumentDuplicateIcon,
   PlusIcon,
   BoltIcon,
-  Cog6ToothIcon,
-  KeyIcon
+  Cog6ToothIcon
 } from '@heroicons/vue/24/outline'
+import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { listPeerTemplates, deletePeerTemplate } from '@/services/peerTemplatesApi'
 import { listClientTemplates, deleteClientTemplate } from '@/services/openvpnClientTemplatesApi'

@@ -281,7 +281,8 @@ const error = ref('')
 async function loadAgents() {
   try {
     const response = await gatewayService.getAgents()
-    agents.value = response.agents || []
+    // API returns array directly, not wrapped in object
+    agents.value = Array.isArray(response) ? response : (response.agents || [])
     // Auto-select first agent if only one
     if (agents.value.length === 1) {
       form.value.agent_id = agents.value[0].agent_id

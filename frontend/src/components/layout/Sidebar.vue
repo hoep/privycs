@@ -274,6 +274,7 @@ import {
   LockClosedIcon,
   CalculatorIcon,
 } from '@heroicons/vue/24/outline'
+import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import packageJson from '../../../package.json'
 
 // Props
@@ -712,6 +713,21 @@ const navigationItems = computed(() => [
         to: '/vpn/openvpn/pki',
         icon: LockClosedIcon,
         badge: pkiCount.value > 0 ? pkiCount.value.toString() : null,
+      },
+      {
+        name: 'IPSec Interfaces',
+        to: '/vpn/ipsec/interfaces',
+        icon: StrongSwanIcon,
+      },
+      {
+        name: 'IPSec Connections',
+        to: '/vpn/ipsec/connections',
+        icon: ArrowsRightLeftIcon,
+      },
+      {
+        name: 'IPSec Overlay',
+        to: '/vpn/ipsec/overlay',
+        icon: GlobeAltIcon,
       },
     ],
   },

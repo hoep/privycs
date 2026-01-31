@@ -150,15 +150,11 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Set defaults
+	// Set defaults for required fields
+	// Note: InterfaceRole and InterfaceMode are derived in createIPSecInterface
+	// based on InterfaceType and IKEVersion respectively
 	if req.InterfaceType == "" {
 		req.InterfaceType = "roadwarrior"
-	}
-	if req.InterfaceRole == "" {
-		req.InterfaceRole = "server"
-	}
-	if req.InterfaceMode == "" {
-		req.InterfaceMode = "server"
 	}
 	if req.IKEVersion == 0 {
 		req.IKEVersion = 2 // Default to IKEv2
@@ -167,60 +163,10 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		req.ListenPort = 500 // IKE default port
 	}
 
-	// Send command to agent to create IPSec interface
-	msg := GatewayMessage{
-		Type:      "ipsec_create_interface",
-		AgentID:   req.AgentID,
-		Timestamp: time.Now(),
-		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"interface_name":  req.InterfaceName,
-			"interface_id":    0, // Will be set after DB insert
-			"interface_type":  req.InterfaceType,
-			"interface_role":  req.InterfaceRole,
-			"interface_mode":  req.InterfaceMode,
-			"version":         req.IKEVersion,
-			"listen_port":     req.ListenPort,
-			"local_id":        req.LocalID,
-			"remote_id":       req.RemoteID,
-			"local_addrs":     req.LocalAddrs,
-			"remote_addrs":    req.RemoteAddrs,
-			"virtual_ip_pool": req.VirtualIPPool,
-			"push_dns":        req.PushDNS,
-			"push_routes":     req.PushRoutes,
-			"auth_method":     req.AuthMethod,
-			"ike_proposals":   req.IKEProposals,
-			"ike_lifetime":    req.IKELifetime,
-			"esp_proposals":   req.ESPProposals,
-			"esp_lifetime":    req.ESPLifetime,
-			"local_ts":        req.LocalTS,
-			"remote_ts":       req.RemoteTS,
-			"dpd_delay":       req.DPDDelay,
-			"dpd_timeout":     req.DPDTimeout,
-			"psk":             req.PSK,
-			"ca_id":           req.CAID,
-			"local_cert_id":   req.LocalCertID,
-			"eap_identity":    req.EAPIdentity,
-			"eap_method":      req.EAPMethod,
-		},
-	}
-
-	log.Printf("INFO: Sending ipsec_create_interface command for interface %s", req.InterfaceName)
-	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
-	if err != nil {
-		log.Printf("ERROR: Failed to create IPSec interface on agent: %v", err)
-		http.Error(w, "Failed to create interface on agent: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	if resp != nil && resp.Data != nil {
-		if success, _ := resp.Data["success"].(bool); !success {
-			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Interface creation failed: "+errMsg, http.StatusInternalServerError)
-			return
-		}
-	}
+	// TODO: Send command to agent to create IPSec interface when strongSwan is available
+	// For now, skip agent command and just create DB entry since strongSwan may not be installed
+	// The actual swanctl configuration will be deployed when the interface is started
+	log.Printf("INFO: Creating IPSec interface %s in database (agent deployment pending strongSwan installation)", req.InterfaceName)
 
 	// Create interface in database
 	created, err := g.createIPSecInterface(r.Context(), &req)
@@ -453,8 +399,8 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	// Update status in database
-	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "running"); err != nil {
+	// Update status in database to 'active'
+	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "active"); err != nil {
 		log.Printf("WARN: Failed to update interface status: %v", err)
 	}
 
@@ -525,8 +471,8 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	// Update status in database
-	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "stopped"); err != nil {
+	// Update status in database to 'inactive'
+	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "inactive"); err != nil {
 		log.Printf("WARN: Failed to update interface status: %v", err)
 	}
 
@@ -929,7 +875,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 			ike_version, ike_proposals, ike_lifetime, dpd_delay, dpd_timeout,
 			esp_proposals, esp_lifetime, local_ts, remote_ts,
 			auth_method, ca_id, local_cert_id, psk_encrypted, eap_identity, eap_method,
-			status, autostart
+			status, autostart, address
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9, $10,
@@ -937,7 +883,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 			$14, $15, $16, $17, $18,
 			$19, $20, $21, $22,
 			$23, $24, $25, $26, $27, $28,
-			$29, $30
+			$29, $30, $31
 		) RETURNING id, created_at, updated_at
 	`
 
@@ -948,16 +894,41 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		pskEncrypted = &enc
 	}
 
+	// Set interface_mode based on IKE version if not provided
+	interfaceMode := req.InterfaceMode
+	if interfaceMode == "" {
+		if req.IKEVersion == 1 {
+			interfaceMode = "ikev1"
+		} else {
+			interfaceMode = "ikev2" // Default to IKEv2
+		}
+	}
+
+	// Set interface_role if not provided (derive from type)
+	interfaceRole := req.InterfaceRole
+	if interfaceRole == "" {
+		switch req.InterfaceType {
+		case "roadwarrior":
+			interfaceRole = "server"
+		case "overlay_providers":
+			interfaceRole = "overlay_providers"
+		case "overlay_clients":
+			interfaceRole = "overlay_clients"
+		default:
+			interfaceRole = "client"
+		}
+	}
+
 	var id int
 	var createdAt, updatedAt time.Time
 	err := db.QueryRowContext(ctx, query,
-		req.AgentID, req.InterfaceName, req.InterfaceType, req.InterfaceRole, req.InterfaceMode,
+		req.AgentID, req.InterfaceName, req.InterfaceType, interfaceRole, interfaceMode,
 		req.ListenPort, req.LocalID, req.RemoteID, pq.Array(req.LocalAddrs), pq.Array(req.RemoteAddrs),
 		req.VirtualIPPool, pq.Array(req.PushDNS), pq.Array(req.PushRoutes),
 		req.IKEVersion, pq.Array(req.IKEProposals), req.IKELifetime, req.DPDDelay, req.DPDTimeout,
 		pq.Array(req.ESPProposals), req.ESPLifetime, pq.Array(req.LocalTS), pq.Array(req.RemoteTS),
 		req.AuthMethod, req.CAID, req.LocalCertID, pskEncrypted, req.EAPIdentity, req.EAPMethod,
-		"stopped", req.Autostart,
+		"inactive", req.Autostart, req.Address,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err

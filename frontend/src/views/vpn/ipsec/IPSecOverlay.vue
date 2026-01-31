@@ -150,7 +150,7 @@
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-4">
                   <div class="w-12 h-12 bg-orange-100 dark:bg-orange-900/30 rounded-lg flex items-center justify-center">
-                    <KeyIcon class="w-6 h-6 text-orange-600 dark:text-orange-400" />
+                    <StrongSwanIcon class="w-6 h-6 text-orange-600 dark:text-orange-400" />
                   </div>
                   <div>
                     <h4 class="text-lg font-semibold text-text">{{ provider.name }}</h4>
@@ -523,9 +523,9 @@ import {
   StopIcon,
   SignalIcon,
   HeartIcon,
-  ExclamationCircleIcon,
-  KeyIcon
+  ExclamationCircleIcon
 } from '@heroicons/vue/24/outline'
+import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import {
   getIPSecOverlayProviders,
@@ -605,7 +605,8 @@ async function fetchExits() {
 async function fetchAgents() {
   try {
     const response = await apiRequest('/api/v1/agents', { method: 'GET' })
-    agents.value = response.agents || []
+    // API returns array directly, not wrapped in object
+    agents.value = Array.isArray(response) ? response : (response.agents || [])
   } catch (error) {
     console.error('Failed to fetch agents:', error)
   }

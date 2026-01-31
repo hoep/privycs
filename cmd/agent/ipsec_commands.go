@@ -338,6 +338,7 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 	interfaceName, _ := args["interface_name"].(string)
 	childName, _ := args["child_name"].(string)
 	timeout := getIntArg(args, "timeout", 30)
+	createConfig := getBoolArg(args, "create_config", false)
 
 	if interfaceName == "" {
 		return &CommandResult{
@@ -346,10 +347,74 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 		}
 	}
 
-	logger.Info("IPSec: Starting interface %s", interfaceName)
+	logger.Info("IPSec: Starting interface %s (create_config=%v)", interfaceName, createConfig)
 
-	// Use swanctl to initiate the connection
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	// Check if configuration exists, create if needed
+	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
+	if _, err := os.Stat(configPath); os.IsNotExist(err) || createConfig {
+		logger.Info("IPSec: Configuration file not found or create_config set, creating configuration")
+
+		// Build swanctl configuration from provided args
+		config := buildSwanctlConfigFromRequest(&IPSecCommandRequest{
+			InterfaceName: interfaceName,
+			Version:       getIntArg(args, "version", 2),
+			LocalAddrs:    getStringSliceArg(args, "local_addrs", nil),
+			RemoteAddrs:   getStringSliceArg(args, "remote_addrs", nil),
+			LocalPort:     getIntArg(args, "local_port", 500),
+			IKEProposals:  getStringSliceArg(args, "ike_proposals", nil),
+			ESPProposals:  getStringSliceArg(args, "esp_proposals", nil),
+			IKELifetime:   getStringArg(args, "ike_lifetime", ""),
+			ESPLifetime:   getStringArg(args, "esp_lifetime", ""),
+			DPDDelay:      getStringArg(args, "dpd_delay", ""),
+			DPDTimeout:    getStringArg(args, "dpd_timeout", ""),
+			AuthMethod:    getStringArg(args, "auth_method", "pubkey"),
+			LocalID:       getStringArg(args, "local_id", ""),
+			RemoteID:      getStringArg(args, "remote_id", ""),
+			LocalTS:       getStringSliceArg(args, "local_ts", nil),
+			RemoteTS:      getStringSliceArg(args, "remote_ts", nil),
+			Mode:          getStringArg(args, "mode", "tunnel"),
+			StartAction:   getStringArg(args, "start_action", "trap"),
+			PoolName:      getStringArg(args, "pool_name", ""),
+			PoolAddrs:     getStringArg(args, "pool_addrs", ""),
+			PoolDNS:       getStringSliceArg(args, "pool_dns", nil),
+		})
+
+		generator := NewIPSecConfigGenerator()
+		if _, err := generator.WriteConfig(interfaceName, config); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to write config: %v", err),
+			}
+		}
+		logger.Info("IPSec: Configuration written to %s", configPath)
+
+		// Load configuration into strongSwan
+		if err := loadSwanctlConfig(); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("failed to load configuration: %v", err),
+			}
+		}
+		logger.Info("IPSec: Configuration loaded into strongSwan")
+	}
+
+	// For roadwarrior/server configurations, we don't initiate - we wait for clients
+	// Just return success after ensuring config is loaded
+	interfaceType := getStringArg(args, "interface_type", "roadwarrior")
+	if interfaceType == "roadwarrior" {
+		logger.Info("IPSec: Roadwarrior/server interface %s is ready for incoming connections", interfaceName)
+		return &CommandResult{
+			Success: true,
+			Result: map[string]interface{}{
+				"interface_name": interfaceName,
+				"message":        fmt.Sprintf("IPSec server interface %s is ready for connections", interfaceName),
+				"status":         "listening",
+			},
+		}
+	}
+
+	// For client/site-to-site, initiate the connection
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -370,7 +435,7 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -404,8 +469,8 @@ func (w *WebSocketAgent) ipsecStopInterfaceCommand(args map[string]interface{}) 
 
 	logger.Info("IPSec: Stopping interface %s", interfaceName)
 
-	// Use swanctl to terminate the connection
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	// Use swanctl to terminate active connections (if any)
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -428,14 +493,34 @@ func (w *WebSocketAgent) ipsecStopInterfaceCommand(args map[string]interface{}) 
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	// Try to terminate, but don't fail if there's nothing to terminate
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
+	outputStr := string(output)
 	if err != nil {
+		// Check if error is because there's no SA to terminate (expected for server mode)
+		if !strings.Contains(outputStr, "no matching") && !strings.Contains(outputStr, "not found") {
+			logger.Warning("IPSec: Terminate returned error (may be OK): %v - %s", err, outputStr)
+		}
+		// Continue anyway - we still want to unload the connection
+	}
+
+	// Unload the connection configuration
+	unloadArgs := []string{"--unload-conn", "--ike", interfaceName}
+	if err := security.ValidateArguments(unloadArgs); err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to terminate connection: %v - %s", err, string(output)),
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
+
+	cmd = execCommand("sudo", append([]string{"swanctl"}, unloadArgs...)...)
+	unloadOutput, unloadErr := cmd.CombinedOutput()
+	if unloadErr != nil {
+		logger.Warning("IPSec: Unload connection failed: %v - %s", unloadErr, string(unloadOutput))
+	}
+
+	logger.Info("IPSec: Interface %s stopped successfully", interfaceName)
 
 	return &CommandResult{
 		Success: true,
@@ -485,7 +570,7 @@ func (w *WebSocketAgent) ipsecGetStatusCommand(args map[string]interface{}) *Com
 	logger.Info("IPSec: Getting status for %s", interfaceName)
 
 	// Use swanctl to list SAs
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -505,7 +590,7 @@ func (w *WebSocketAgent) ipsecGetStatusCommand(args map[string]interface{}) *Com
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -531,7 +616,7 @@ func (w *WebSocketAgent) ipsecGetStatsCommand(args map[string]interface{}) *Comm
 	logger.Info("IPSec: Getting daemon statistics")
 
 	// Use swanctl to get stats
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -547,7 +632,7 @@ func (w *WebSocketAgent) ipsecGetStatsCommand(args map[string]interface{}) *Comm
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -572,7 +657,7 @@ func (w *WebSocketAgent) ipsecGetStatsCommand(args map[string]interface{}) *Comm
 func (w *WebSocketAgent) ipsecListSAsCommand(args map[string]interface{}) *CommandResult {
 	logger.Info("IPSec: Listing Security Associations")
 
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -588,7 +673,7 @@ func (w *WebSocketAgent) ipsecListSAsCommand(args map[string]interface{}) *Comma
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -610,7 +695,7 @@ func (w *WebSocketAgent) ipsecListSAsCommand(args map[string]interface{}) *Comma
 func (w *WebSocketAgent) ipsecListConnsCommand(args map[string]interface{}) *CommandResult {
 	logger.Info("IPSec: Listing connections")
 
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -626,7 +711,7 @@ func (w *WebSocketAgent) ipsecListConnsCommand(args map[string]interface{}) *Com
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -754,7 +839,7 @@ func (w *WebSocketAgent) ipsecInitiateCommand(args map[string]interface{}) *Comm
 
 	logger.Info("IPSec: Initiating child SA %s on interface %s", childName, interfaceName)
 
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -775,7 +860,7 @@ func (w *WebSocketAgent) ipsecInitiateCommand(args map[string]interface{}) *Comm
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -842,7 +927,7 @@ func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *Comm
 
 	logger.Info("IPSec: Loading certificate (type: %s)", certType)
 
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -886,7 +971,7 @@ func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *Comm
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -917,7 +1002,7 @@ func (w *WebSocketAgent) ipsecLoadKeyCommand(args map[string]interface{}) *Comma
 
 	logger.Info("IPSec: Loading private key (type: %s)", keyType)
 
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -961,7 +1046,7 @@ func (w *WebSocketAgent) ipsecLoadKeyCommand(args map[string]interface{}) *Comma
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -1182,20 +1267,21 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 
 // loadSwanctlConfig loads all swanctl configurations
 func loadSwanctlConfig() error {
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return err
 	}
 
-	cmdArgs := []string{"--load-all"}
+	cmdArgs := []string{"swanctl", "--load-all"}
 	if err := security.ValidateArguments(cmdArgs); err != nil {
 		return err
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	// Use sudo to run swanctl as it requires access to charon VICI socket
+	cmd := execCommand("sudo", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("swanctl --load-all failed: %v - %s", err, string(output))
+		return fmt.Errorf("sudo swanctl --load-all failed: %v - %s", err, string(output))
 	}
 
 	logger.Info("IPSec: Configuration loaded: %s", string(output))
@@ -1204,7 +1290,7 @@ func loadSwanctlConfig() error {
 
 // loadSwanctlSecrets loads swanctl secrets
 func loadSwanctlSecrets() error {
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return err
 	}
 
@@ -1214,7 +1300,7 @@ func loadSwanctlSecrets() error {
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl --load-creds failed: %v - %s", err, string(output))
@@ -1226,7 +1312,7 @@ func loadSwanctlSecrets() error {
 
 // unloadConnection unloads a connection from strongSwan
 func unloadConnection(name string) error {
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return err
 	}
 
@@ -1236,7 +1322,7 @@ func unloadConnection(name string) error {
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl --unload-conn failed: %v - %s", err, string(output))
@@ -1247,7 +1333,7 @@ func unloadConnection(name string) error {
 
 // terminateConnection terminates a connection
 func terminateConnection(ike string, child string, force bool) error {
-	if err := security.ValidateCommand("swanctl"); err != nil {
+	if err := security.ValidateCommand("sudo"); err != nil {
 		return err
 	}
 
@@ -1267,7 +1353,7 @@ func terminateConnection(ike string, child string, force bool) error {
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("swanctl", cmdArgs...)
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl --terminate failed: %v - %s", err, string(output))

@@ -29,6 +29,7 @@ import (
 // - Cross-Protocol Routing: (see websocket_agent_cross_protocol_routing.go)
 // - CrowdSec Integration: (see crowdsec_commands.go)
 // - Suricata IDS/IPS: (see suricata_commands.go)
+// - VPN Software Management: (see vpn_software_commands.go) - Install/Enable WireGuard, OpenVPN, strongSwan
 
 // executeCommand executes a command received from gateway
 func (w *WebSocketAgent) executeCommand(command string, args map[string]interface{}) *CommandResult {
@@ -314,6 +315,15 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.ipsecOverlayHealthCheckCommand(args)
 	case "ipsec_overlay_list":
 		return w.ipsecOverlayListCommand(args)
+	// VPN Software Management Commands (Install/Enable WireGuard, OpenVPN, strongSwan)
+	case "vpn_software_status":
+		return w.vpnSoftwareStatusCommand(args)
+	case "vpn_software_install":
+		return w.vpnSoftwareInstallCommand(args)
+	case "vpn_software_enable":
+		return w.vpnSoftwareEnableCommand(args)
+	case "vpn_software_disable":
+		return w.vpnSoftwareDisableCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

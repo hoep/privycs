@@ -7,7 +7,7 @@
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
               <div class="w-10 h-10 bg-info-600 rounded-lg flex items-center justify-center">
-                <KeyIcon class="w-6 h-6 text-white" />
+                <StrongSwanIcon class="w-6 h-6 text-white" />
               </div>
               <div>
                 <h1 class="text-2xl font-semibold text-text">
@@ -49,7 +49,7 @@
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
-                  <KeyIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                  <StrongSwanIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                 </div>
               </div>
             </div>
@@ -305,7 +305,7 @@
         </div>
 
         <div v-else-if="filteredInterfaces.length === 0" class="p-12 text-center">
-          <KeyIcon class="mx-auto h-12 w-12 text-text-secondary" />
+          <StrongSwanIcon class="mx-auto h-12 w-12 text-text-secondary" />
           <h3 class="mt-2 text-sm font-medium text-text">No interfaces</h3>
           <p class="mt-1 text-sm text-text-secondary">Get started by creating a new IPSec interface.</p>
           <div class="mt-6">
@@ -361,7 +361,7 @@
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
-                    <KeyIcon class="h-5 w-5 text-info-500 mr-2" />
+                    <StrongSwanIcon class="h-5 w-5 text-info-500 mr-2" />
                     <span class="text-sm font-medium text-text">{{ iface.interface_name }}</span>
                   </div>
                 </td>
@@ -405,13 +405,13 @@
                     >
                       <StopIcon class="h-5 w-5" />
                     </button>
-                    <router-link
-                      :to="`/vpn/ipsec/interfaces/${iface.id}`"
+                    <button
+                      @click="openEditModal(iface)"
                       class="text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300"
-                      title="View Details"
+                      title="Edit Interface"
                     >
-                      <EyeIcon class="h-5 w-5" />
-                    </router-link>
+                      <PencilSquareIcon class="h-5 w-5" />
+                    </button>
                     <button
                       @click="confirmDelete(iface)"
                       class="text-danger-600 hover:text-danger-900 dark:text-danger-400 dark:hover:text-danger-300"
@@ -435,7 +435,7 @@
         </div>
 
         <div v-else-if="filteredInterfaces.length === 0" class="col-span-full p-12 text-center">
-          <KeyIcon class="mx-auto h-12 w-12 text-text-secondary" />
+          <StrongSwanIcon class="mx-auto h-12 w-12 text-text-secondary" />
           <h3 class="mt-2 text-sm font-medium text-text">No interfaces</h3>
           <p class="mt-1 text-sm text-text-secondary">Get started by creating a new IPSec interface.</p>
         </div>
@@ -450,7 +450,7 @@
             <div class="flex items-start justify-between mb-4">
               <div class="flex items-center">
                 <div class="w-10 h-10 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center">
-                  <KeyIcon class="w-6 h-6 text-info-600 dark:text-info-400" />
+                  <StrongSwanIcon class="w-6 h-6 text-info-600 dark:text-info-400" />
                 </div>
                 <div class="ml-3">
                   <h3 class="text-lg font-semibold text-text">{{ iface.interface_name }}</h3>
@@ -512,13 +512,13 @@
                 </button>
               </div>
               <div class="flex space-x-2">
-                <router-link
-                  :to="`/vpn/ipsec/interfaces/${iface.id}`"
+                <button
+                  @click="openEditModal(iface)"
                   class="inline-flex items-center rounded-md bg-info-100 dark:bg-info-900/30 px-2.5 py-1.5 text-xs font-medium text-info-700 dark:text-info-400 hover:bg-info-200"
                 >
-                  <EyeIcon class="h-4 w-4 mr-1" />
-                  Details
-                </router-link>
+                  <PencilSquareIcon class="h-4 w-4 mr-1" />
+                  Edit
+                </button>
                 <button
                   @click="confirmDelete(iface)"
                   class="inline-flex items-center rounded-md bg-danger-100 dark:bg-danger-900/30 px-2.5 py-1.5 text-xs font-medium text-danger-700 dark:text-danger-400 hover:bg-danger-200"
@@ -598,6 +598,14 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Edit Interface Modal -->
+    <IPSecEditModal
+      :open="showEditModal"
+      :interface-data="editingInterface"
+      @close="showEditModal = false"
+      @saved="handleEditSaved"
+    />
   </div>
 </template>
 
@@ -605,7 +613,6 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useToast } from '@/composables/useToast'
 import {
-  KeyIcon,
   PlusIcon,
   ServerIcon,
   CheckCircleIcon,
@@ -622,8 +629,11 @@ import {
   StopIcon,
   EyeIcon,
   TrashIcon,
+  PencilSquareIcon,
   ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
+import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import {
   getIPSecInterfaces,
@@ -636,6 +646,8 @@ const toast = useToast()
 
 // State
 const loading = ref(false)
+const showEditModal = ref(false)
+const editingInterface = ref(null)
 const interfaces = ref([])
 const viewMode = ref('table')
 const showDeleteModal = ref(false)
@@ -788,6 +800,16 @@ async function deleteInterface() {
   } finally {
     deleting.value = false
   }
+}
+
+// Edit Modal functions
+function openEditModal(iface) {
+  editingInterface.value = iface
+  showEditModal.value = true
+}
+
+function handleEditSaved() {
+  fetchInterfaces()
 }
 
 // Helper functions
