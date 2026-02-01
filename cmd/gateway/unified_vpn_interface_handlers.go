@@ -380,15 +380,14 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Dispatch to protocol-specific delete
+	// Send delete command to agent (non-blocking, agent will handle stop and file deletion)
 	switch protocol {
 	case "wireguard":
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "delete_wireguard_interface", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[ERROR] HandleDeleteUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
-			return
+			log.Printf("[WARN] HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
+			// Continue to delete from DB even if agent command fails
 		}
 
 	case "openvpn":
@@ -396,9 +395,8 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 			"interface_id":   id,
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[ERROR] HandleDeleteUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
-			return
+			log.Printf("[WARN] HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
+			// Continue to delete from DB even if agent command fails
 		}
 
 	case "ipsec":
@@ -406,9 +404,8 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 			"interface_name": iface.InterfaceName,
 			"interface_id":   id,
 		}); err != nil {
-			log.Printf("[ERROR] HandleDeleteUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
-			return
+			log.Printf("[WARN] HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
+			// Continue to delete from DB even if agent command fails
 		}
 
 	default:
@@ -416,8 +413,53 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	w.WriteHeader(http.StatusAccepted)
-	if err := json.NewEncoder(w).Encode(map[string]string{"status": "deleting"}); err != nil {
+	// Delete from database based on protocol
+	db := g.dbManager.GetDB()
+	var dbErr error
+
+	switch protocol {
+	case "wireguard":
+		// Delete peers first (foreign key constraint)
+		_, dbErr = db.ExecContext(ctx, "DELETE FROM wireguard_peers WHERE interface_id = $1", id)
+		if dbErr != nil {
+			log.Printf("[WARN] HandleDeleteUnifiedInterface delete peers: %v", dbErr)
+		}
+		// Delete interface
+		_, dbErr = db.ExecContext(ctx, "DELETE FROM wireguard_interfaces WHERE id = $1", id)
+
+	case "openvpn":
+		// Delete clients first (foreign key constraint)
+		_, dbErr = db.ExecContext(ctx, "DELETE FROM openvpn_clients WHERE interface_id = $1", id)
+		if dbErr != nil {
+			log.Printf("[WARN] HandleDeleteUnifiedInterface delete clients: %v", dbErr)
+		}
+		// Delete interface
+		_, dbErr = db.ExecContext(ctx, "DELETE FROM openvpn_interfaces WHERE id = $1", id)
+
+	case "ipsec":
+		// Delete connections first (foreign key constraint)
+		_, dbErr = db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE interface_id = $1", id)
+		if dbErr != nil {
+			log.Printf("[WARN] HandleDeleteUnifiedInterface delete connections: %v", dbErr)
+		}
+		// Delete interface
+		_, dbErr = db.ExecContext(ctx, "DELETE FROM ipsec_interfaces WHERE id = $1", id)
+	}
+
+	if dbErr != nil {
+		log.Printf("[ERROR] HandleDeleteUnifiedInterface DB delete: %v", dbErr)
+		http.Error(w, "failed to delete interface from database", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("[INFO] HandleDeleteUnifiedInterface: Successfully deleted %s interface %s (id=%d)", protocol, iface.InterfaceName, id)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		"status":  "deleted",
+		"message": fmt.Sprintf("Interface %s deleted successfully", iface.InterfaceName),
+	}); err != nil {
 		log.Printf("[ERROR] HandleDeleteUnifiedInterface encode: %v", err)
 	}
 }

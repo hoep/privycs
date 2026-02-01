@@ -241,6 +241,13 @@ export function useAgentMetrics(options = {}) {
       openvpn_exits_connected: agentSummary.value.openvpn_exits_connected || 0,
       openvpn_exits_healthy: agentSummary.value.openvpn_exits_healthy || 0,
       openvpn_exits_total: agentSummary.value.openvpn_exits_total || 0,
+      // IPSec Statistics
+      ipsec_endpoints: agentSummary.value.ipsec_endpoints || 0,
+      ipsec_connections_connected: agentSummary.value.ipsec_connections_connected || 0,
+      ipsec_connections_total: agentSummary.value.ipsec_connections_total || 0,
+      ipsec_exits_connected: agentSummary.value.ipsec_exits_connected || 0,
+      ipsec_exits_healthy: agentSummary.value.ipsec_exits_healthy || 0,
+      ipsec_exits_total: agentSummary.value.ipsec_exits_total || 0,
       last_updated: agentSummary.value.timestamp || null,
 
       // Health indicators

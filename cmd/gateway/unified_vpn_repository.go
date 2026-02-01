@@ -232,6 +232,7 @@ func (r *UnifiedVPNRepository) GetInterfaceStats(ctx context.Context) (*UnifiedV
 		&stats.ActiveInterfaces,
 		&stats.WireGuardCount,
 		&stats.OpenVPNCount,
+		&stats.IPSecCount,
 		&stats.TotalConnections,
 		&stats.ConnectedConnections,
 	)

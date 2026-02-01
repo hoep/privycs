@@ -30,6 +30,7 @@ type AgentSummaryResponse struct {
 	TotalPeers                int       `json:"total_peers"`
 	WireguardEndpoints        int       `json:"wireguard_endpoints"`
 	OpenVPNEndpoints          int       `json:"openvpn_endpoints"`
+	IPSecEndpoints            int       `json:"ipsec_endpoints"`
 	VPNProviderPeersConnected int       `json:"vpn_provider_peers_connected"`
 	VPNProviderPeersHealthy   int       `json:"vpn_provider_peers_healthy"`
 	VPNProviderPeersTotal     int       `json:"vpn_provider_peers_total"`
@@ -42,8 +43,14 @@ type AgentSummaryResponse struct {
 	OpenVPNExitsConnected   int `json:"openvpn_exits_connected"`
 	OpenVPNExitsHealthy     int `json:"openvpn_exits_healthy"`
 	OpenVPNExitsTotal       int `json:"openvpn_exits_total"`
-	Source                  string `json:"source"`
-	QueryWindow             string `json:"query_window"`
+	// IPSec Client Statistics
+	IPSecConnectionsConnected int    `json:"ipsec_connections_connected"`
+	IPSecConnectionsTotal     int    `json:"ipsec_connections_total"`
+	IPSecExitsConnected       int    `json:"ipsec_exits_connected"`
+	IPSecExitsHealthy         int    `json:"ipsec_exits_healthy"`
+	IPSecExitsTotal           int    `json:"ipsec_exits_total"`
+	Source                    string `json:"source"`
+	QueryWindow               string `json:"query_window"`
 }
 
 // VPNAggregatedResponse represents the response structure for VPN aggregated metrics
@@ -124,6 +131,7 @@ func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *ht
 		TotalPeers:                summary.TotalPeers,
 		WireguardEndpoints:        summary.WireguardEndpoints,
 		OpenVPNEndpoints:          summary.OpenVPNEndpoints,
+		IPSecEndpoints:            summary.IPSecEndpoints,
 		VPNProviderPeersConnected: summary.VPNProviderPeersConnected,
 		VPNProviderPeersHealthy:   summary.VPNProviderPeersHealthy,
 		VPNProviderPeersTotal:     summary.VPNProviderPeersTotal,
@@ -135,6 +143,11 @@ func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *ht
 		OpenVPNExitsConnected:     summary.OpenVPNExitsConnected,
 		OpenVPNExitsHealthy:       summary.OpenVPNExitsHealthy,
 		OpenVPNExitsTotal:         summary.OpenVPNExitsTotal,
+		IPSecConnectionsConnected: summary.IPSecConnectionsConnected,
+		IPSecConnectionsTotal:     summary.IPSecConnectionsTotal,
+		IPSecExitsConnected:       summary.IPSecExitsConnected,
+		IPSecExitsHealthy:         summary.IPSecExitsHealthy,
+		IPSecExitsTotal:           summary.IPSecExitsTotal,
 		Source:                    "database_aggregated",
 		QueryWindow:               "2_minutes_active",
 	}

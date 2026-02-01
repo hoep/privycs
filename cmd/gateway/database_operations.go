@@ -24,6 +24,7 @@ type AgentSummary struct {
 	TotalPeers                int
 	WireguardEndpoints        int
 	OpenVPNEndpoints          int
+	IPSecEndpoints            int // IPSec/IKEv2 interfaces count
 	VPNProviderPeersConnected int
 	VPNProviderPeersHealthy   int
 	VPNProviderPeersTotal     int // Total number of VPN provider/exit point peers
@@ -36,6 +37,12 @@ type AgentSummary struct {
 	OpenVPNExitsConnected   int // Connected OpenVPN overlay provider clients
 	OpenVPNExitsHealthy     int // Healthy OpenVPN overlay provider clients
 	OpenVPNExitsTotal       int // Total OpenVPN overlay provider clients
+	// IPSec Client Statistics
+	IPSecConnectionsConnected int // Connected IPSec connections
+	IPSecConnectionsTotal     int // Total IPSec connections
+	IPSecExitsConnected       int // Connected IPSec overlay provider connections
+	IPSecExitsHealthy         int // Healthy IPSec overlay provider connections
+	IPSecExitsTotal           int // Total IPSec overlay provider connections
 }
 
 // VPNAggregatedMetrics represents aggregated VPN metrics from database queries
@@ -233,8 +240,8 @@ func (dm *DatabaseManager) GetAgentSummary() (*AgentSummary, error) {
 	// ConnectedPeers = ConnectedClients (existing field)
 	summary.ConnectedPeers = summary.ConnectedClients
 
-	// TotalInterfaces = WG + OpenVPN endpoints
-	summary.TotalInterfaces = summary.WireguardEndpoints + summary.OpenVPNEndpoints
+	// TotalInterfaces = WG + OpenVPN + IPSec endpoints
+	summary.TotalInterfaces = summary.WireguardEndpoints + summary.OpenVPNEndpoints + summary.IPSecEndpoints
 
 	return summary, nil
 }

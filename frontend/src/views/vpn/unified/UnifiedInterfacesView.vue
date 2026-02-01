@@ -861,13 +861,89 @@
       @close="showOpenVPNEditModal = false; editingInterface = null"
       @updated="fetchInterfaces"
     />
+
+    <!-- Delete Confirmation Modal -->
+    <TransitionRoot as="template" :show="showDeleteModal">
+      <Dialog class="relative z-50" @close="closeDeleteModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 dark:bg-black/70 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6">
+                <div class="sm:flex sm:items-start">
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-error-100 dark:bg-error-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-error-600 dark:text-error-400" />
+                  </div>
+                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                    <DialogTitle class="text-base font-semibold leading-6 text-text">
+                      Delete Interface
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-text-secondary">
+                        Are you sure you want to delete the interface
+                        <span class="font-medium text-text">{{ interfaceToDelete?.interface_name }}</span>?
+                        This will stop the interface and remove it from the system. This action cannot be undone.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
+                  <button
+                    type="button"
+                    :disabled="deleteLoading"
+                    @click="executeDeleteInterface"
+                    class="inline-flex w-full justify-center rounded-md bg-error-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-error-500 disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto"
+                  >
+                    <span v-if="deleteLoading" class="flex items-center">
+                      <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Deleting...
+                    </span>
+                    <span v-else>Delete Interface</span>
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="deleteLoading"
+                    @click="closeDeleteModal"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary disabled:opacity-50 sm:mt-0 sm:w-auto"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Menu, MenuButton, MenuItems, MenuItem, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItems, MenuItem, Switch, SwitchGroup, SwitchLabel, TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import {
   GlobeAltIcon,
   CheckCircleIcon,
@@ -891,10 +967,12 @@ import {
   MapIcon,
   ShareIcon,
   ShieldCheckIcon,
-  PlusIcon
+  PlusIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
-import { listInterfaces, getInterfaceStats, startInterface, stopInterface, restartInterface, setInterfaceAutostart } from '@/services/unifiedVpnApi'
+import { listInterfaces, getInterfaceStats, startInterface, stopInterface, restartInterface, setInterfaceAutostart, deleteInterface } from '@/services/unifiedVpnApi'
+import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfaceModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
@@ -902,6 +980,7 @@ import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeMod
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 
 const router = useRouter()
+const { showToast } = useToast()
 
 // State
 const loading = ref(true)
@@ -935,6 +1014,11 @@ const showOpenVPNEditModal = ref(false)
 const wireguardInterfaces = ref([])
 const openvpnInterfaces = ref([])
 const ipsecInterfaces = ref([])
+
+// Delete confirmation modal state
+const showDeleteModal = ref(false)
+const interfaceToDelete = ref(null)
+const deleteLoading = ref(false)
 
 // Sorting
 const sortColumn = ref('interface_name')
@@ -1276,17 +1360,48 @@ const handleEdit = async (iface) => {
   }
 }
 
-const handleDelete = async (iface) => {
-  if (!confirm(`Are you sure you want to delete interface "${iface.interface_name}"?`)) {
+// Open delete confirmation modal
+const handleDelete = (iface) => {
+  // Check if interface has connections - prevent deletion
+  if (iface.connection_count > 0 || iface.connected_count > 0) {
+    showToast(`Cannot delete interface "${iface.interface_name}" - it has ${iface.connection_count} connection(s). Please remove all connections first.`, 'error')
     return
   }
+  interfaceToDelete.value = iface
+  showDeleteModal.value = true
+}
+
+// Close delete modal
+const closeDeleteModal = () => {
+  showDeleteModal.value = false
+  interfaceToDelete.value = null
+  deleteLoading.value = false
+}
+
+// Execute delete after confirmation
+const executeDeleteInterface = async () => {
+  if (!interfaceToDelete.value) return
+
+  deleteLoading.value = true
+  const iface = interfaceToDelete.value
+
   try {
-    // TODO: Implement delete API
-    console.log('Delete interface:', iface)
-    await fetchInterfaces()
-    await fetchStats()
+    // Call the API to delete the interface
+    // This triggers: agent stops interface -> agent deletes interface -> gateway deletes from DB
+    await deleteInterface(iface.protocol, iface.id)
+
+    showToast(`Interface "${iface.interface_name}" deleted successfully`, 'success')
+    closeDeleteModal()
+
+    // Wait for backend to process before refreshing
+    setTimeout(async () => {
+      await fetchInterfaces()
+      await fetchStats()
+    }, 1500)
   } catch (err) {
     console.error('Failed to delete interface:', err)
+    showToast(`Failed to delete interface "${iface.interface_name}": ${err.response?.data?.message || err.message}`, 'error')
+    deleteLoading.value = false
   }
 }
 

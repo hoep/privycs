@@ -149,6 +149,7 @@ type UnifiedVPNStats struct {
 	ActiveInterfaces     int `json:"active_interfaces"`
 	WireGuardCount       int `json:"wireguard_count"`
 	OpenVPNCount         int `json:"openvpn_count"`
+	IPSecCount           int `json:"ipsec_count"`
 	TotalConnections     int `json:"total_connections"`
 	ConnectedConnections int `json:"connected_connections"`
 }

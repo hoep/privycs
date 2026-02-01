@@ -144,8 +144,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		return nil, fmt.Errorf("failed to count OpenVPN interfaces: %w", err)
 	}
 
-	// Calculate total VPN endpoints
-	summary.VPNEndpoints = summary.WireguardEndpoints + summary.OpenVPNEndpoints
+	// NOTE: VPNEndpoints is calculated AFTER IPSec count (see below)
 
 	// Query for VPN Provider (exit point) statistics
 	// VPN Provider peers are on interfaces with role = 'overlay_providers' and have network_namespace set
@@ -227,6 +226,41 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		// Non-fatal: just log and continue with zero values
 		log.Printf("WARN: Failed to get OpenVPN overlay exit stats: %v", err)
 	}
+
+	// Count IPSec interfaces (only active, consistent with WireGuard and OpenVPN)
+	ipsecCountQuery := `SELECT COUNT(*) FROM ipsec_interfaces WHERE status = 'active'`
+	err = dmr.connectionPool.GetDB().QueryRow(ipsecCountQuery).Scan(&summary.IPSecEndpoints)
+	if err != nil {
+		log.Printf("WARN: Failed to count IPSec interfaces: %v", err)
+	}
+
+	// Calculate total VPN endpoints (WireGuard + OpenVPN + IPSec)
+	summary.VPNEndpoints = summary.WireguardEndpoints + summary.OpenVPNEndpoints + summary.IPSecEndpoints
+
+	// Query for IPSec Connection statistics (non-overlay interfaces)
+	ipsecConnectionsQuery := `
+		SELECT
+			COALESCE(COUNT(*), 0) as total,
+			COALESCE(SUM(CASE WHEN c.is_connected = true THEN 1 ELSE 0 END), 0) as connected
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE i.interface_role NOT IN ('overlay_providers', 'overlay')
+	`
+	err = dmr.connectionPool.GetDB().QueryRow(ipsecConnectionsQuery).Scan(
+		&summary.IPSecConnectionsTotal,
+		&summary.IPSecConnectionsConnected,
+	)
+	if err != nil {
+		// Non-fatal: just log and continue with zero values
+		log.Printf("WARN: Failed to get IPSec connection stats: %v", err)
+	}
+
+	// Query for IPSec Overlay Exit Point statistics
+	// Note: This will be implemented when IPSec overlay support is added
+	// For now, these remain at zero
+	summary.IPSecExitsTotal = 0
+	summary.IPSecExitsConnected = 0
+	summary.IPSecExitsHealthy = 0
 
 	return &summary, nil
 }

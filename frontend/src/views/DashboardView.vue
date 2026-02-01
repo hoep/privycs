@@ -126,7 +126,7 @@
               <p class="text-2xl font-bold text-text">{{ interfacesRunning }}/{{ vpnEndpoints }}</p>
             </div>
           </div>
-          <div v-if="vpnBreakdown && vpnBreakdown.total > 0" class="grid grid-cols-2 gap-2 mt-2">
+          <div v-if="vpnBreakdown && vpnBreakdown.total > 0" class="grid grid-cols-3 gap-2 mt-2">
             <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
               <div class="w-2 h-2 bg-error-500 rounded-full"></div>
               <div class="flex-1 min-w-0">
@@ -135,10 +135,17 @@
               </div>
             </div>
             <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
-              <div class="w-2 h-2 bg-primary-500 rounded-full"></div>
+              <div class="w-2 h-2 bg-warning-500 rounded-full"></div>
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-medium text-primary-700 dark:text-primary-300">OpenVPN</p>
-                <p class="text-sm font-bold text-primary-900 dark:text-primary-100">{{ vpnBreakdown.openvpn }}</p>
+                <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ vpnBreakdown.openvpn }}</p>
+              </div>
+            </div>
+            <div class="flex items-center space-x-2 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
+              <div class="w-2 h-2 bg-info-500 rounded-full"></div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-medium text-primary-700 dark:text-primary-300">IPSec</p>
+                <p class="text-sm font-bold text-info-900 dark:text-info-100">{{ vpnBreakdown.ipsec }}</p>
               </div>
             </div>
           </div>
@@ -160,6 +167,20 @@
             <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors" @click.stop="router.push('/vpn/openvpn/clients?tab=exitpoints')">
               <GlobeAltIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
               <span class="text-base font-bold text-text">{{ openvpnProviderStats?.connected || 0 }}/<span class="text-primary-600 dark:text-primary-400">{{ openvpnProviderStats?.healthy || 0 }}</span><span class="text-text-tertiary text-sm">/{{ openvpnProviderStats?.total || 0 }}</span></span>
+            </div>
+          </div>
+          <!-- IPSec/StrongSwan Row -->
+          <div class="flex items-center justify-between py-0.5 border-t border-border pt-1.5">
+            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors" @click.stop="router.push('/vpn/ipsec/connections')">
+              <!-- strongSwan Swan Logo -->
+              <svg class="h-5 w-5" viewBox="0 0 80 50" fill="#2563eb">
+                <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
+              </svg>
+              <span class="text-base font-bold text-text">{{ ipsecProviderStats?.connections || 0 }}<span class="text-text-tertiary text-sm">/{{ ipsecProviderStats?.totalConnections || 0 }}</span></span>
+            </div>
+            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors" @click.stop="router.push('/vpn/ipsec/overlay')">
+              <GlobeAltIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
+              <span class="text-base font-bold text-text">{{ ipsecProviderStats?.connected || 0 }}/<span class="text-primary-600 dark:text-primary-400">{{ ipsecProviderStats?.healthy || 0 }}</span><span class="text-text-tertiary text-sm">/{{ ipsecProviderStats?.total || 0 }}</span></span>
             </div>
           </div>
         </div>
@@ -478,14 +499,27 @@ const interfacesRunning = computed(() => {
 // VPN breakdown for mini cards
 const vpnBreakdown = computed(() => {
   if (!agentSummary.value) {
-    return { total: 0, wireguard: 0, openvpn: 0 }
+    return { total: 0, wireguard: 0, openvpn: 0, ipsec: 0 }
   }
   const wireguardCount = agentSummary.value?.wireguard_endpoints || 0
   const openvpnCount = agentSummary.value?.openvpn_endpoints || 0
+  const ipsecCount = agentSummary.value?.ipsec_endpoints || 0
   return {
-    total: wireguardCount + openvpnCount,
+    total: wireguardCount + openvpnCount + ipsecCount,
     wireguard: wireguardCount,
-    openvpn: openvpnCount
+    openvpn: openvpnCount,
+    ipsec: ipsecCount
+  }
+})
+
+// IPSec Provider Stats
+const ipsecProviderStats = computed(() => {
+  return {
+    connections: agentSummary.value?.ipsec_connections_connected || 0,
+    totalConnections: agentSummary.value?.ipsec_connections_total || 0,
+    connected: agentSummary.value?.ipsec_exits_connected || 0,
+    healthy: agentSummary.value?.ipsec_exits_healthy || 0,
+    total: agentSummary.value?.ipsec_exits_total || 0
   }
 })
 
@@ -681,18 +715,20 @@ const stats = ref([
       if (agentSummary) {
         const wireguardCount = agentSummary.wireguard_endpoints || 0
         const openvpnCount = agentSummary.openvpn_endpoints || 0
-        const total = wireguardCount + openvpnCount
+        const ipsecCount = agentSummary.ipsec_endpoints || 0
+        const total = wireguardCount + openvpnCount + ipsecCount
 
         if (total > 0) {
           return {
             total: total,
             wireguard: wireguardCount,
-            openvpn: openvpnCount
+            openvpn: openvpnCount,
+            ipsec: ipsecCount
           }
         }
       }
 
-      return { total: 0, wireguard: 0, openvpn: 0 }
+      return { total: 0, wireguard: 0, openvpn: 0, ipsec: 0 }
     }),
     // VPN Provider Peers Statistics (overlay exit points)
     vpnProviderStats: computed(() => {

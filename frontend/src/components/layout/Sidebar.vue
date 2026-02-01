@@ -321,6 +321,9 @@ const networksCount = ref(0)
 const unifiedInterfaceCount = ref(0)
 const unifiedConnectionCount = ref(0)
 const unifiedExitPointCount = ref(0)
+// IPSec counts
+const ipsecInterfaceCount = ref(0)
+const ipsecConnectionCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -614,15 +617,16 @@ const loadUnifiedVPNCounts = async () => {
     // Load interface stats
     const response = await apiRequest('/api/v1/vpn/interfaces/stats')
     if (response) {
-      // Backend field names: wireguard_count, openvpn_count
+      // Backend field names: wireguard_count, openvpn_count, ipsec_count
       const wgCount = response.wireguard_count || 0
       const ovpnCount = response.openvpn_count || 0
-      unifiedInterfaceCount.value = wgCount + ovpnCount
+      const ipsCount = response.ipsec_count || 0
+      unifiedInterfaceCount.value = wgCount + ovpnCount + ipsCount
     }
   } catch (error) {
     console.error('Failed to load unified interface count:', error)
     // Fallback: calculate from individual counts
-    unifiedInterfaceCount.value = interfaceCount.value + openVPNInterfaceCount.value
+    unifiedInterfaceCount.value = interfaceCount.value + openVPNInterfaceCount.value + ipsecInterfaceCount.value
   }
 
   // Load connection count from the unified connections endpoint (excludes exit points)
@@ -634,7 +638,7 @@ const loadUnifiedVPNCounts = async () => {
   } catch (error) {
     console.error('Failed to load unified connection count:', error)
     // Fallback: calculate from individual counts
-    unifiedConnectionCount.value = peerCount.value + openVPNClientCount.value
+    unifiedConnectionCount.value = peerCount.value + openVPNClientCount.value + ipsecConnectionCount.value
   }
 
   // Load exit point stats separately
@@ -646,6 +650,36 @@ const loadUnifiedVPNCounts = async () => {
   } catch (error) {
     console.error('Failed to load exit point stats:', error)
     unifiedExitPointCount.value = 0
+  }
+}
+
+// Load IPSec interface count from API
+const loadIPSecInterfaceCount = async () => {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const response = await apiRequest('/api/v1/ipsec/interfaces')
+    const interfaces = Array.isArray(response) ? response : (response.interfaces || [])
+    ipsecInterfaceCount.value = interfaces.length
+  } catch (error) {
+    console.error('Failed to load IPSec interface count:', error)
+  }
+}
+
+// Load IPSec connection count from API
+const loadIPSecConnectionCount = async () => {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const response = await apiRequest('/api/v1/ipsec/connections')
+    const connections = Array.isArray(response) ? response : (response.connections || [])
+    ipsecConnectionCount.value = connections.length
+  } catch (error) {
+    console.error('Failed to load IPSec connection count:', error)
   }
 }
 
@@ -718,11 +752,13 @@ const navigationItems = computed(() => [
         name: 'IPSec Interfaces',
         to: '/vpn/ipsec/interfaces',
         icon: StrongSwanIcon,
+        badge: ipsecInterfaceCount.value > 0 ? ipsecInterfaceCount.value.toString() : null,
       },
       {
         name: 'IPSec Connections',
         to: '/vpn/ipsec/connections',
         icon: ArrowsRightLeftIcon,
+        badge: ipsecConnectionCount.value > 0 ? ipsecConnectionCount.value.toString() : null,
       },
       {
         name: 'IPSec Overlay',
@@ -885,6 +921,8 @@ onMounted(() => {
   loadAccessControlMatrixCount()
   loadNetworksCount()
   loadUnifiedVPNCounts()
+  loadIPSecInterfaceCount()
+  loadIPSecConnectionCount()
 
   // Subscribe to real-time updates via WebSocket
   const { on } = useWebSocket()
@@ -948,6 +986,8 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadAccessControlMatrixCount()
     loadNetworksCount()
     loadUnifiedVPNCounts()
+    loadIPSecInterfaceCount()
+    loadIPSecConnectionCount()
   } else {
     serverCount.value = 0
     userCount.value = 0
@@ -964,6 +1004,8 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     unifiedInterfaceCount.value = 0
     unifiedConnectionCount.value = 0
     unifiedExitPointCount.value = 0
+    ipsecInterfaceCount.value = 0
+    ipsecConnectionCount.value = 0
   }
 })
 
