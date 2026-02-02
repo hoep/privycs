@@ -224,6 +224,7 @@ func (w *WebSocketAgent) ipsecCreateInterfaceCommand(args map[string]interface{}
 }
 
 // ipsecUpdateInterfaceCommand updates an existing IPSec interface
+// When identity fields (local_id, remote_id) change, performs full stop-update-start cycle
 func (w *WebSocketAgent) ipsecUpdateInterfaceCommand(args map[string]interface{}) *CommandResult {
 	logger.Info("IPSec: Updating interface")
 
@@ -243,7 +244,31 @@ func (w *WebSocketAgent) ipsecUpdateInterfaceCommand(args map[string]interface{}
 		}
 	}
 
-	// Unload existing connection first
+	// Check if restart is required (identity fields changed)
+	restartRequired := false
+	if v, ok := args["restart_required"].(bool); ok && v {
+		restartRequired = true
+	}
+	identityChanged := false
+	if v, ok := args["identity_changed"].(bool); ok && v {
+		identityChanged = true
+		restartRequired = true // Identity changes always require restart
+	}
+
+	if restartRequired || identityChanged {
+		logger.Info("IPSec: Identity changed for %s, performing full stop-update-start cycle", req.InterfaceName)
+
+		// Step 1: Terminate all active SAs (full stop)
+		if err := terminateConnection(req.InterfaceName, "", true); err != nil {
+			logger.Warning("IPSec: Failed to terminate connection %s: %v", req.InterfaceName, err)
+			// Continue - connection might not be active
+		}
+
+		// Small delay to ensure clean termination
+		time.Sleep(500 * time.Millisecond)
+	}
+
+	// Unload existing connection configuration
 	if err := unloadConnection(req.InterfaceName); err != nil {
 		logger.Warning("IPSec: Failed to unload existing connection: %v", err)
 		// Continue anyway - connection might not exist
@@ -273,6 +298,42 @@ func (w *WebSocketAgent) ipsecUpdateInterfaceCommand(args map[string]interface{}
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to reload configuration: %v", err),
+		}
+	}
+
+	// If restart was required, re-initiate the connection
+	if restartRequired {
+		logger.Info("IPSec: Re-initiating connection %s after identity update", req.InterfaceName)
+
+		// Small delay to ensure config is fully loaded
+		time.Sleep(300 * time.Millisecond)
+
+		if err := initiateConnection(req.InterfaceName, ""); err != nil {
+			logger.Warning("IPSec: Failed to re-initiate connection %s: %v", req.InterfaceName, err)
+			// Return success anyway - config is updated, connection can be started manually
+			return &CommandResult{
+				Success: true,
+				Result: map[string]interface{}{
+					"interface_name":   req.InterfaceName,
+					"config_path":      configPath,
+					"identity_changed": identityChanged,
+					"restart_required": restartRequired,
+					"connection_state": "config_updated_start_failed",
+					"message":          fmt.Sprintf("IPSec interface %s config updated, but auto-start failed: %v", req.InterfaceName, err),
+				},
+			}
+		}
+
+		return &CommandResult{
+			Success: true,
+			Result: map[string]interface{}{
+				"interface_name":   req.InterfaceName,
+				"config_path":      configPath,
+				"identity_changed": identityChanged,
+				"restart_required": restartRequired,
+				"connection_state": "restarted",
+				"message":          fmt.Sprintf("IPSec interface %s updated and restarted successfully", req.InterfaceName),
+			},
 		}
 	}
 
@@ -1365,6 +1426,36 @@ func terminateConnection(ike string, child string, force bool) error {
 // terminateChildSA terminates a specific child SA
 func terminateChildSA(ike string, child string, force bool) error {
 	return terminateConnection(ike, child, force)
+}
+
+// initiateConnection initiates an IKE/Child SA using swanctl --initiate
+func initiateConnection(ike string, child string) error {
+	if err := security.ValidateCommand("sudo"); err != nil {
+		return err
+	}
+
+	cmdArgs := []string{"--initiate"}
+	if ike != "" {
+		cmdArgs = append(cmdArgs, "--ike", ike)
+	}
+	if child != "" {
+		cmdArgs = append(cmdArgs, "--child", child)
+	}
+	cmdArgs = append(cmdArgs, "--timeout", "30")
+
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return err
+	}
+
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("swanctl --initiate failed: %v - %s", err, string(output))
+	}
+
+	logger.Info("IPSec: Connection initiated successfully: %s", string(output))
+	return nil
 }
 
 // parseSwanctlSAOutput parses swanctl --list-sas output

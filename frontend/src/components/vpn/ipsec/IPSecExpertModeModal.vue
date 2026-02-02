@@ -47,267 +47,408 @@
                 </div>
               </div>
 
-              <!-- Content -->
-              <div class="px-4 py-6 sm:px-6 max-h-[70vh] overflow-y-auto">
-                <div class="space-y-8">
-                  <!-- Section: Basic -->
-                  <div>
-                    <h3 class="text-base font-semibold text-text border-b border-border pb-2 mb-4">Basic Configuration</h3>
-                    <div class="grid grid-cols-2 gap-4">
-                      <!-- Agent Selection -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Agent <span class="text-error-500">*</span></label>
-                        <ThemedSelect
-                          v-model="formData.agent_id"
-                          :options="agentOptions"
-                          placeholder="Select agent..."
-                        />
-                      </div>
+              <!-- Tab Navigation -->
+              <div class="border-b border-border">
+                <nav class="grid grid-cols-4 -mb-px px-6" aria-label="Tabs">
+                  <button
+                    v-for="tab in tabs"
+                    :key="tab.id"
+                    @click="activeTab = tab.id"
+                    :class="[
+                      'min-h-[56px] py-3 flex items-center justify-center gap-2 border-b-2 font-medium text-sm transition-colors',
+                      activeTab === tab.id
+                        ? 'border-info-500 text-info-600 dark:text-info-400'
+                        : 'border-transparent text-text-secondary hover:text-text hover:border-border'
+                    ]"
+                  >
+                    <component
+                      :is="tab.icon"
+                      :class="[
+                        activeTab === tab.id ? 'text-info-500' : 'text-text-tertiary',
+                        'h-5 w-5 flex-shrink-0'
+                      ]"
+                    />
+                    <span>{{ tab.name }}</span>
+                    <!-- Validation indicator - always takes space -->
+                    <span
+                      :class="['h-2 w-2 rounded-full flex-shrink-0', !isTabValid(tab.id) ? 'bg-error-500' : 'bg-transparent']"
+                      :title="!isTabValid(tab.id) ? 'Required fields missing' : ''"
+                    ></span>
+                  </button>
+                </nav>
+              </div>
 
-                      <!-- Interface Name -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Interface Name <span class="text-error-500">*</span></label>
-                        <input
-                          v-model="formData.interface_name"
-                          type="text"
-                          placeholder="e.g., vpn-provider-us"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
+              <!-- Tab Content -->
+              <div class="px-4 py-6 sm:px-6">
+                <!-- Tab 1: Basic & Identity -->
+                <div v-show="activeTab === 'basic'" class="space-y-6">
+                  <!-- Basic Configuration -->
+                  <div class="grid grid-cols-2 gap-4">
+                    <!-- Agent Selection -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Agent <span class="text-error-500">*</span></label>
+                      <ThemedSelect
+                        v-model="formData.agent_id"
+                        :options="agentOptions"
+                        placeholder="Select agent..."
+                      />
+                    </div>
 
-                      <!-- Interface Type -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Interface Type <span class="text-error-500">*</span></label>
-                        <ThemedSelect
-                          v-model="formData.interface_type"
-                          :options="interfaceTypeOptions"
-                          placeholder="Select type..."
-                        />
-                      </div>
+                    <!-- Interface Name -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Interface Name <span class="text-error-500">*</span></label>
+                      <input
+                        v-model="formData.interface_name"
+                        type="text"
+                        placeholder="e.g., vpn-provider-us"
+                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
+                      />
+                    </div>
 
-                      <!-- IKE Version -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">IKE Version</label>
-                        <ThemedSelect
-                          v-model="formData.ike_version"
-                          :options="ikeVersionOptions"
-                          placeholder="Select version..."
-                        />
+                    <!-- Interface Type -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Interface Type <span class="text-error-500">*</span></label>
+                      <ThemedSelect
+                        v-model="formData.interface_type"
+                        :options="interfaceTypeOptions"
+                        placeholder="Select type..."
+                      />
+                    </div>
+
+                    <!-- IKE Version -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">IKE Version</label>
+                      <ThemedSelect
+                        v-model="formData.ike_version"
+                        :options="ikeVersionOptions"
+                        placeholder="Select version..."
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Overlay Client Parent Selection -->
+                  <div v-if="formData.interface_type === 'overlay_clients'" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+                    <label class="flex items-center text-sm font-medium text-text mb-3">
+                      <GlobeAltIcon class="h-5 w-5 mr-2 text-info-600" />
+                      Parent Overlay Provider <span class="text-error-500 ml-1">*</span>
+                    </label>
+                    <p class="text-xs text-text-secondary mb-3">
+                      Select the overlay provider interface that will route traffic from this client.
+                    </p>
+
+                    <div v-if="loadingOverlayProviders" class="flex items-center justify-center py-4">
+                      <svg class="animate-spin h-5 w-5 text-info-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      <span class="ml-2 text-sm text-text-secondary">Loading overlay providers...</span>
+                    </div>
+
+                    <div v-else-if="overlayProviderInterfaces.length === 0" class="rounded-md bg-warning-50 dark:bg-warning-900/30 p-3">
+                      <div class="flex">
+                        <ExclamationTriangleIcon class="h-5 w-5 text-warning-400" />
+                        <div class="ml-3">
+                          <p class="text-sm text-warning-700 dark:text-warning-300">
+                            No overlay provider interfaces found. Create a WireGuard, OpenVPN, or IPSec overlay provider first.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div v-else class="space-y-2 max-h-40 overflow-y-auto">
+                      <div
+                        v-for="provider in overlayProviderInterfaces"
+                        :key="`${provider.vpn_type}-${provider.id}`"
+                        @click="selectOverlayParent(provider)"
+                        :class="[
+                          'p-3 rounded-lg border-2 cursor-pointer transition-all flex items-center justify-between',
+                          isSelectedOverlayParent(provider)
+                            ? 'border-info-600 bg-info-50 dark:bg-info-900/30'
+                            : 'border-border hover:border-info-400 dark:hover:border-info-500'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <div :class="[
+                            'w-8 h-8 rounded-full flex items-center justify-center mr-3',
+                            getVpnTypeBadgeClass(provider.vpn_type)
+                          ]">
+                            <span class="text-xs font-bold text-white">{{ getVpnTypeShort(provider.vpn_type) }}</span>
+                          </div>
+                          <div>
+                            <p class="font-medium text-text">{{ provider.name || provider.interface_name }}</p>
+                            <p class="text-xs text-text-secondary">{{ provider.agent_id }} - {{ getVpnTypeName(provider.vpn_type) }}</p>
+                          </div>
+                        </div>
+                        <div v-if="isSelectedOverlayParent(provider)">
+                          <CheckCircleIcon class="h-5 w-5 text-info-600" />
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <!-- Section: Network -->
-                  <div>
-                    <h3 class="text-base font-semibold text-text border-b border-border pb-2 mb-4">Network Configuration</h3>
-                    <div class="grid grid-cols-2 gap-4">
-                      <!-- Server VPN Address (for roadwarrior and overlay_clients) -->
-                      <div v-if="formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients'" class="col-span-2">
-                        <label class="block text-sm font-medium text-text mb-2">Server VPN Address</label>
-                        <input
-                          v-model="formData.address"
-                          type="text"
-                          placeholder="e.g., 10.100.125.254/24"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">Server's IP in CIDR. Defines gateway (10.100.125.254) and client pool (.0/24)</p>
-                      </div>
+                  <!-- Identity Section -->
+                  <div class="border-t border-border pt-6">
+                    <h4 class="text-sm font-semibold text-text mb-4 flex items-center">
+                      <FingerPrintIcon class="h-5 w-5 mr-2 text-info-600" />
+                      IKE Identities
+                    </h4>
 
-                      <!-- Local Addresses -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Local Addresses</label>
-                        <input
-                          v-model="formData.local_addrs"
-                          type="text"
-                          placeholder="%any (default)"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">Comma-separated IPs or %any</p>
-                      </div>
-
-                      <!-- Remote Addresses -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Remote Addresses <span class="text-error-500">*</span></label>
-                        <input
-                          v-model="formData.remote_addrs"
-                          type="text"
-                          placeholder="vpn.provider.com"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                        <p class="mt-1 text-xs text-text-secondary">Gateway hostname or IP</p>
-                      </div>
-
-                      <!-- Local Port -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Local IKE Port</label>
-                        <input
-                          v-model.number="formData.local_port"
-                          type="number"
-                          placeholder="500"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
-
-                      <!-- Remote Port -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Remote IKE Port</label>
-                        <input
-                          v-model.number="formData.remote_port"
-                          type="number"
-                          placeholder="500"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
-
-                      <!-- Local Traffic Selector -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Local Traffic Selector</label>
-                        <input
-                          v-model="formData.local_ts"
-                          type="text"
-                          placeholder="0.0.0.0/0"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono text-sm"
-                        />
-                      </div>
-
-                      <!-- Remote Traffic Selector -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Remote Traffic Selector</label>
-                        <input
-                          v-model="formData.remote_ts"
-                          type="text"
-                          placeholder="0.0.0.0/0"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono text-sm"
-                        />
-                      </div>
-
-                      <!-- UDP Encapsulation -->
-                      <div class="col-span-2">
-                        <label class="flex items-center">
-                          <input
-                            v-model="formData.encap"
-                            type="checkbox"
-                            class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
-                          />
-                          <span class="ml-2 text-sm text-text">Force UDP encapsulation (NAT-T)</span>
-                        </label>
+                    <!-- Identity Info Box -->
+                    <div class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-3 mb-4">
+                      <div class="flex items-start space-x-2">
+                        <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" />
+                        <div class="flex-1">
+                          <p class="text-xs text-info-700 dark:text-info-400">
+                            <strong>Local Identity</strong> and <strong>Remote Identity</strong> are the key fields strongSwan uses to differentiate IPSec connections.
+                            <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="font-semibold"> Both are required for {{ formData.interface_type === 'overlay_providers' ? 'Overlay Provider' : 'Site-to-Site' }} connections.</span>
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <!-- Section: Authentication -->
-                  <div>
-                    <h3 class="text-base font-semibold text-text border-b border-border pb-2 mb-4">Authentication</h3>
                     <div class="grid grid-cols-2 gap-4">
-                      <!-- Auth Method -->
-                      <div>
-                        <label class="block text-sm font-medium text-text mb-2">Auth Method <span class="text-error-500">*</span></label>
-                        <ThemedSelect
-                          v-model="formData.auth_method"
-                          :options="authMethodOptions"
-                          placeholder="Select method..."
-                        />
-                      </div>
-
                       <!-- Local Identity -->
                       <div>
-                        <label class="block text-sm font-medium text-text mb-2">Local Identity <span class="text-error-500">*</span></label>
+                        <label class="block text-sm font-medium text-text mb-2">
+                          Local Identity <span class="text-error-500">*</span>
+                          <span class="ml-1 px-1 py-0.5 text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 rounded">Differentiator</span>
+                        </label>
                         <input
                           v-model="formData.local_id"
                           type="text"
                           placeholder="user@provider.com"
                           class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
                         />
+                        <p class="mt-1 text-xs text-text-tertiary">Must be unique per interface</p>
                       </div>
 
                       <!-- Remote Identity -->
                       <div>
-                        <label class="block text-sm font-medium text-text mb-2">Remote Identity</label>
+                        <label class="block text-sm font-medium text-text mb-2">
+                          Remote Identity
+                          <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="text-error-500">*</span>
+                          <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="ml-1 px-1 py-0.5 text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 rounded">Differentiator</span>
+                        </label>
                         <input
                           v-model="formData.remote_id"
                           type="text"
-                          placeholder="Optional"
+                          :placeholder="(formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site') ? 'vpn.provider.com (REQUIRED)' : 'Optional'"
                           class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
                         />
-                      </div>
-
-                      <!-- PSK -->
-                      <div v-if="formData.auth_method === 'psk'">
-                        <label class="block text-sm font-medium text-text mb-2">Pre-Shared Key <span class="text-error-500">*</span></label>
-                        <div class="relative">
-                          <input
-                            v-model="formData.psk"
-                            :type="showPsk ? 'text' : 'password'"
-                            placeholder="Enter PSK"
-                            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 pr-10 font-mono"
-                          />
-                          <button
-                            type="button"
-                            @click="showPsk = !showPsk"
-                            class="absolute inset-y-0 right-0 flex items-center pr-3"
-                          >
-                            <EyeIcon v-if="!showPsk" class="h-5 w-5 text-text-secondary" />
-                            <EyeSlashIcon v-else class="h-5 w-5 text-text-secondary" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <!-- EAP Username -->
-                      <div v-if="formData.auth_method === 'eap-mschapv2'">
-                        <label class="block text-sm font-medium text-text mb-2">EAP Username <span class="text-error-500">*</span></label>
-                        <input
-                          v-model="formData.eap_identity"
-                          type="text"
-                          placeholder="VPN username"
-                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
-                        />
-                      </div>
-
-                      <!-- EAP Password -->
-                      <div v-if="formData.auth_method === 'eap-mschapv2'">
-                        <label class="block text-sm font-medium text-text mb-2">EAP Password <span class="text-error-500">*</span></label>
-                        <div class="relative">
-                          <input
-                            v-model="formData.eap_secret"
-                            :type="showEapSecret ? 'text' : 'password'"
-                            placeholder="VPN password"
-                            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 pr-10"
-                          />
-                          <button
-                            type="button"
-                            @click="showEapSecret = !showEapSecret"
-                            class="absolute inset-y-0 right-0 flex items-center pr-3"
-                          >
-                            <EyeIcon v-if="!showEapSecret" class="h-5 w-5 text-text-secondary" />
-                            <EyeSlashIcon v-else class="h-5 w-5 text-text-secondary" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <!-- Certificate Selection (pubkey) -->
-                      <div v-if="formData.auth_method === 'pubkey'">
-                        <label class="block text-sm font-medium text-text mb-2">Local Certificate</label>
-                        <ThemedSelect
-                          v-model="formData.local_cert_id"
-                          :options="certificateOptions"
-                          placeholder="Select certificate..."
-                        />
-                      </div>
-
-                      <div v-if="formData.auth_method === 'pubkey'">
-                        <label class="block text-sm font-medium text-text mb-2">CA Certificate</label>
-                        <ThemedSelect
-                          v-model="formData.ca_cert_id"
-                          :options="caOptions"
-                          placeholder="Select CA..."
-                        />
+                        <p v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="mt-1 text-xs text-warning-600 dark:text-warning-400">Required for server verification</p>
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  <!-- Section: Crypto -->
+                <!-- Tab 2: Network -->
+                <div v-show="activeTab === 'network'" class="space-y-6">
+                  <!-- Server VPN Address (for roadwarrior and overlay_clients) -->
+                  <div v-if="formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients'">
+                    <label class="block text-sm font-medium text-text mb-2">Server VPN Address</label>
+                    <input
+                      v-model="formData.address"
+                      type="text"
+                      placeholder="e.g., 10.100.125.254/24"
+                      class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono"
+                    />
+                    <p class="mt-1 text-xs text-text-secondary">Server's IP in CIDR. Defines gateway (10.100.125.254) and client pool (.0/24)</p>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-4">
+                    <!-- Local Addresses -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Local Addresses</label>
+                      <input
+                        v-model="formData.local_addrs"
+                        type="text"
+                        placeholder="%any (default)"
+                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
+                      />
+                      <p class="mt-1 text-xs text-text-secondary">Comma-separated IPs or %any</p>
+                    </div>
+
+                    <!-- Remote Addresses -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Remote Addresses <span class="text-error-500">*</span></label>
+                      <input
+                        v-model="formData.remote_addrs"
+                        type="text"
+                        placeholder="vpn.provider.com"
+                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
+                      />
+                      <p class="mt-1 text-xs text-text-secondary">Gateway hostname or IP</p>
+                    </div>
+
+                    <!-- Local Port -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Local IKE Port</label>
+                      <input
+                        v-model.number="formData.local_port"
+                        type="number"
+                        placeholder="500"
+                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
+                      />
+                    </div>
+
+                    <!-- Remote Port -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Remote IKE Port</label>
+                      <input
+                        v-model.number="formData.remote_port"
+                        type="number"
+                        placeholder="500"
+                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
+                      />
+                    </div>
+
+                    <!-- Local Traffic Selector -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Local Traffic Selector</label>
+                      <input
+                        v-model="formData.local_ts"
+                        type="text"
+                        placeholder="0.0.0.0/0"
+                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono text-sm"
+                      />
+                    </div>
+
+                    <!-- Remote Traffic Selector -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">Remote Traffic Selector</label>
+                      <input
+                        v-model="formData.remote_ts"
+                        type="text"
+                        placeholder="0.0.0.0/0"
+                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 font-mono text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- UDP Encapsulation -->
+                  <div class="pt-2">
+                    <label class="flex items-center">
+                      <input
+                        v-model="formData.encap"
+                        type="checkbox"
+                        class="h-4 w-4 rounded border-border text-info-600 focus:ring-info-600"
+                      />
+                      <span class="ml-2 text-sm text-text">Force UDP encapsulation (NAT-T)</span>
+                    </label>
+                    <p class="mt-1 ml-6 text-xs text-text-secondary">Enable for networks with NAT devices between peers</p>
+                  </div>
+                </div>
+
+                <!-- Tab 3: Authentication -->
+                <div v-show="activeTab === 'auth'" class="space-y-6">
+                  <div class="grid grid-cols-2 gap-4">
+                    <!-- Auth Method -->
+                    <div class="col-span-2">
+                      <label class="block text-sm font-medium text-text mb-2">Authentication Method <span class="text-error-500">*</span></label>
+                      <ThemedSelect
+                        v-model="formData.auth_method"
+                        :options="authMethodOptions"
+                        placeholder="Select method..."
+                      />
+                    </div>
+
+                    <!-- PSK -->
+                    <div v-if="formData.auth_method === 'psk'" class="col-span-2">
+                      <label class="block text-sm font-medium text-text mb-2">Pre-Shared Key <span class="text-error-500">*</span></label>
+                      <div class="relative">
+                        <input
+                          v-model="formData.psk"
+                          :type="showPsk ? 'text' : 'password'"
+                          placeholder="Enter PSK"
+                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 pr-10 font-mono"
+                        />
+                        <button
+                          type="button"
+                          @click="showPsk = !showPsk"
+                          class="absolute inset-y-0 right-0 flex items-center pr-3"
+                        >
+                          <EyeIcon v-if="!showPsk" class="h-5 w-5 text-text-secondary" />
+                          <EyeSlashIcon v-else class="h-5 w-5 text-text-secondary" />
+                        </button>
+                      </div>
+                      <p class="mt-1 text-xs text-text-secondary">The shared secret key for IKE authentication</p>
+                    </div>
+
+                    <!-- EAP Username -->
+                    <div v-if="formData.auth_method === 'eap-mschapv2'">
+                      <label class="block text-sm font-medium text-text mb-2">EAP Username <span class="text-error-500">*</span></label>
+                      <input
+                        v-model="formData.eap_identity"
+                        type="text"
+                        placeholder="VPN username"
+                        class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
+                      />
+                    </div>
+
+                    <!-- EAP Password -->
+                    <div v-if="formData.auth_method === 'eap-mschapv2'">
+                      <label class="block text-sm font-medium text-text mb-2">EAP Password <span class="text-error-500">*</span></label>
+                      <div class="relative">
+                        <input
+                          v-model="formData.eap_secret"
+                          :type="showEapSecret ? 'text' : 'password'"
+                          placeholder="VPN password"
+                          class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500 pr-10"
+                        />
+                        <button
+                          type="button"
+                          @click="showEapSecret = !showEapSecret"
+                          class="absolute inset-y-0 right-0 flex items-center pr-3"
+                        >
+                          <EyeIcon v-if="!showEapSecret" class="h-5 w-5 text-text-secondary" />
+                          <EyeSlashIcon v-else class="h-5 w-5 text-text-secondary" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Certificate Selection (pubkey) -->
+                    <div v-if="formData.auth_method === 'pubkey'">
+                      <label class="block text-sm font-medium text-text mb-2">Local Certificate</label>
+                      <ThemedSelect
+                        v-model="formData.local_cert_id"
+                        :options="certificateOptions"
+                        placeholder="Select certificate..."
+                      />
+                    </div>
+
+                    <div v-if="formData.auth_method === 'pubkey'">
+                      <label class="block text-sm font-medium text-text mb-2">CA Certificate</label>
+                      <ThemedSelect
+                        v-model="formData.ca_cert_id"
+                        :options="caOptions"
+                        placeholder="Select CA..."
+                      />
+                    </div>
+
+                    <!-- EAP-TLS Notice -->
+                    <div v-if="formData.auth_method === 'eap-tls'" class="col-span-2">
+                      <div class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+                        <div class="flex items-start space-x-2">
+                          <InformationCircleIcon class="h-5 w-5 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" />
+                          <div class="flex-1">
+                            <p class="text-sm text-info-700 dark:text-info-400">
+                              EAP-TLS requires certificate-based authentication. Please ensure both local and CA certificates are configured in the PKI management section.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tab 4: Security & Options -->
+                <div v-show="activeTab === 'security'" class="space-y-6">
+                  <!-- Cryptographic Settings -->
                   <div>
-                    <h3 class="text-base font-semibold text-text border-b border-border pb-2 mb-4">Cryptographic Settings</h3>
+                    <h4 class="text-sm font-semibold text-text mb-4 flex items-center">
+                      <LockClosedIcon class="h-5 w-5 mr-2 text-info-600" />
+                      Cryptographic Settings
+                    </h4>
                     <div class="grid grid-cols-2 gap-4">
                       <!-- IKE Proposals -->
                       <div>
@@ -357,9 +498,12 @@
                     </div>
                   </div>
 
-                  <!-- Section: DPD & Actions -->
-                  <div>
-                    <h3 class="text-base font-semibold text-text border-b border-border pb-2 mb-4">Dead Peer Detection & Actions</h3>
+                  <!-- Dead Peer Detection -->
+                  <div class="border-t border-border pt-6">
+                    <h4 class="text-sm font-semibold text-text mb-4 flex items-center">
+                      <SignalIcon class="h-5 w-5 mr-2 text-info-600" />
+                      Dead Peer Detection (DPD)
+                    </h4>
                     <div class="grid grid-cols-3 gap-4">
                       <!-- DPD Delay -->
                       <div>
@@ -392,7 +536,16 @@
                           placeholder="Select..."
                         />
                       </div>
+                    </div>
+                  </div>
 
+                  <!-- Actions & Options -->
+                  <div class="border-t border-border pt-6">
+                    <h4 class="text-sm font-semibold text-text mb-4 flex items-center">
+                      <Cog6ToothIcon class="h-5 w-5 mr-2 text-info-600" />
+                      Actions & Options
+                    </h4>
+                    <div class="grid grid-cols-3 gap-4">
                       <!-- Start Action -->
                       <div>
                         <label class="block text-sm font-medium text-text mb-2">Start Action</label>
@@ -426,7 +579,7 @@
                     </div>
 
                     <!-- Toggles -->
-                    <div class="flex flex-wrap gap-6 mt-4">
+                    <div class="flex flex-wrap gap-6 mt-6">
                       <label class="flex items-center">
                         <input
                           v-model="formData.mobike"
@@ -449,22 +602,57 @@
               </div>
 
               <!-- Footer -->
-              <div class="bg-surface-secondary/50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-3 border-t border-border">
-                <button
-                  type="button"
-                  :disabled="!canCreate || creating"
-                  class="inline-flex w-full justify-center rounded-md bg-info-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-info-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
-                  @click="createInterface"
-                >
-                  {{ creating ? 'Creating...' : 'Create Interface' }}
-                </button>
-                <button
-                  type="button"
-                  class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto"
-                  @click="closeModal"
-                >
-                  Cancel
-                </button>
+              <div class="bg-surface-secondary/50 px-6 py-4 border-t border-border">
+                <div class="flex items-center justify-between">
+                  <!-- Left side: Cancel or Back -->
+                  <div>
+                    <button
+                      v-if="currentTabIndex === 0"
+                      type="button"
+                      @click="closeModal"
+                      :disabled="creating"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-secondary disabled:opacity-50 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      @click="goToPreviousTab"
+                      :disabled="creating"
+                      class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-lg hover:bg-surface-secondary disabled:opacity-50 transition-colors flex items-center gap-2"
+                    >
+                      <ChevronLeftIcon class="h-4 w-4" />
+                      Back
+                    </button>
+                  </div>
+
+                  <!-- Right side: Continue or Create -->
+                  <div>
+                    <button
+                      v-if="currentTabIndex < tabs.length - 1"
+                      type="button"
+                      @click="goToNextTab"
+                      class="px-4 py-2 text-sm font-medium text-white bg-info-600 hover:bg-info-500 rounded-lg transition-colors flex items-center gap-2"
+                    >
+                      Continue
+                      <ChevronRightIcon class="h-4 w-4" />
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      :disabled="!canCreate || creating"
+                      class="px-4 py-2 text-sm font-medium text-white bg-info-600 hover:bg-info-500 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center"
+                      @click="createInterface"
+                    >
+                      <svg v-if="creating" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      {{ creating ? 'Creating...' : 'Create Interface' }}
+                    </button>
+                  </div>
+                </div>
               </div>
             </DialogPanel>
           </TransitionChild>
@@ -475,15 +663,26 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   XMarkIcon,
   EyeIcon,
-  EyeSlashIcon
+  EyeSlashIcon,
+  GlobeAltIcon,
+  ExclamationTriangleIcon,
+  CheckCircleIcon,
+  InformationCircleIcon,
+  FingerPrintIcon,
+  LockClosedIcon,
+  SignalIcon,
+  Cog6ToothIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import { createIPSecInterface, getIPSecCAs, getIPSecCertificates } from '@/services/ipsecApi'
+import { getProviderInterfaces } from '@/services/overlayApi'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import { useToast } from '@/composables/useToast'
 
@@ -506,6 +705,33 @@ const emit = defineEmits(['close', 'complete'])
 
 const { showToast } = useToast()
 
+// Tab Navigation
+const tabs = [
+  { id: 'basic', name: 'Basic & Identity', icon: FingerPrintIcon },
+  { id: 'network', name: 'Network', icon: GlobeAltIcon },
+  { id: 'auth', name: 'Authentication', icon: LockClosedIcon },
+  { id: 'security', name: 'Security & Options', icon: Cog6ToothIcon }
+]
+
+const activeTab = ref('basic')
+
+// Tab navigation
+const currentTabIndex = computed(() => tabs.findIndex(t => t.id === activeTab.value))
+
+const goToNextTab = () => {
+  const nextIndex = currentTabIndex.value + 1
+  if (nextIndex < tabs.length) {
+    activeTab.value = tabs[nextIndex].id
+  }
+}
+
+const goToPreviousTab = () => {
+  const prevIndex = currentTabIndex.value - 1
+  if (prevIndex >= 0) {
+    activeTab.value = tabs[prevIndex].id
+  }
+}
+
 const creating = ref(false)
 const showPsk = ref(false)
 const showEapSecret = ref(false)
@@ -513,6 +739,10 @@ const showEapSecret = ref(false)
 // Data for certificates
 const certificates = ref([])
 const cas = ref([])
+
+// Overlay provider interfaces (for parent selection)
+const overlayProviderInterfaces = ref([])
+const loadingOverlayProviders = ref(false)
 
 // Form Data with all options
 const formData = ref({
@@ -547,7 +777,10 @@ const formData = ref({
   close_action: 'none',
   rekey_time: '',
   mobike: true,
-  autostart: false
+  autostart: false,
+  // Overlay client specific
+  overlay_provider_interface_id: null,
+  overlay_provider_vpn_type: null
 })
 
 // Select options
@@ -610,30 +843,40 @@ const caOptions = computed(() => {
   }))
 })
 
-// Validation
+// Tab validation
+const isTabValid = (tabId) => {
+  switch (tabId) {
+    case 'basic':
+      if (!formData.value.agent_id || !formData.value.interface_name || !formData.value.local_id) return false
+      if ((formData.value.interface_type === 'overlay_providers' || formData.value.interface_type === 'site_to_site') && !formData.value.remote_id) return false
+      if (formData.value.interface_type === 'overlay_clients' && !formData.value.overlay_provider_interface_id) return false
+      return true
+    case 'network':
+      return !!formData.value.remote_addrs
+    case 'auth':
+      if (!formData.value.auth_method) return false
+      if (formData.value.auth_method === 'psk' && !formData.value.psk) return false
+      if (formData.value.auth_method === 'pubkey' && !formData.value.local_cert_id) return false
+      if (formData.value.auth_method === 'eap-mschapv2' && (!formData.value.eap_identity || !formData.value.eap_secret)) return false
+      return true
+    case 'security':
+      return true // Security tab has no required fields
+    default:
+      return true
+  }
+}
+
+// Overall Validation
 const canCreate = computed(() => {
-  if (!formData.value.agent_id || !formData.value.interface_name || !formData.value.remote_addrs) {
-    return false
-  }
-  if (!formData.value.auth_method || !formData.value.local_id) {
-    return false
-  }
-  if (formData.value.auth_method === 'psk' && !formData.value.psk) {
-    return false
-  }
-  if (formData.value.auth_method === 'pubkey' && !formData.value.local_cert_id) {
-    return false
-  }
-  if (formData.value.auth_method === 'eap-mschapv2' && (!formData.value.eap_identity || !formData.value.eap_secret)) {
-    return false
-  }
-  return true
+  return isTabValid('basic') && isTabValid('network') && isTabValid('auth')
 })
 
 // Methods
 const closeModal = () => {
+  activeTab.value = 'basic'
   showPsk.value = false
   showEapSecret.value = false
+  overlayProviderInterfaces.value = []
   formData.value = {
     agent_id: '',
     interface_name: '',
@@ -666,7 +909,9 @@ const closeModal = () => {
     close_action: 'none',
     rekey_time: '',
     mobike: true,
-    autostart: false
+    autostart: false,
+    overlay_provider_interface_id: null,
+    overlay_provider_vpn_type: null
   }
   emit('close')
 }
@@ -742,6 +987,12 @@ const createInterface = async () => {
     if (formData.value.close_action) payload.close_action = formData.value.close_action
     if (formData.value.rekey_time) payload.rekey_time = formData.value.rekey_time
 
+    // Overlay client specific - add parent provider reference
+    if (formData.value.interface_type === 'overlay_clients' && formData.value.overlay_provider_interface_id) {
+      payload.overlay_provider_interface_id = formData.value.overlay_provider_interface_id
+      payload.overlay_provider_vpn_type = formData.value.overlay_provider_vpn_type
+    }
+
     const response = await createIPSecInterface(payload)
 
     showToast(`IPSec interface "${formData.value.interface_name}" created successfully`, 'success')
@@ -778,10 +1029,88 @@ const fetchCAsAndCerts = async () => {
   }
 }
 
+// Load overlay provider interfaces from all protocols
+const loadOverlayProviders = async () => {
+  loadingOverlayProviders.value = true
+  try {
+    const response = await getProviderInterfaces()
+    overlayProviderInterfaces.value = response.interfaces || response || []
+  } catch (error) {
+    console.warn('Failed to load overlay provider interfaces:', error)
+    overlayProviderInterfaces.value = []
+  } finally {
+    loadingOverlayProviders.value = false
+  }
+}
+
+// Overlay provider selection helpers
+const selectOverlayParent = (provider) => {
+  formData.value.overlay_provider_interface_id = provider.id
+  formData.value.overlay_provider_vpn_type = provider.vpn_type
+}
+
+const isSelectedOverlayParent = (provider) => {
+  return formData.value.overlay_provider_interface_id === provider.id &&
+         formData.value.overlay_provider_vpn_type === provider.vpn_type
+}
+
+const getVpnTypeBadgeClass = (vpnType) => {
+  switch (vpnType) {
+    case 'wireguard':
+      return 'bg-purple-600'
+    case 'openvpn':
+      return 'bg-orange-600'
+    case 'ipsec':
+      return 'bg-info-600'
+    default:
+      return 'bg-gray-600'
+  }
+}
+
+const getVpnTypeShort = (vpnType) => {
+  switch (vpnType) {
+    case 'wireguard':
+      return 'WG'
+    case 'openvpn':
+      return 'OV'
+    case 'ipsec':
+      return 'IP'
+    default:
+      return '?'
+  }
+}
+
+const getVpnTypeName = (vpnType) => {
+  switch (vpnType) {
+    case 'wireguard':
+      return 'WireGuard Overlay Provider'
+    case 'openvpn':
+      return 'OpenVPN Overlay Provider'
+    case 'ipsec':
+      return 'IPSec Overlay Provider'
+    default:
+      return 'Unknown Type'
+  }
+}
+
+// Watch interface type changes to load overlay providers
+watch(() => formData.value.interface_type, (newType) => {
+  if (newType === 'overlay_clients') {
+    loadOverlayProviders()
+  } else {
+    formData.value.overlay_provider_interface_id = null
+    formData.value.overlay_provider_vpn_type = null
+  }
+})
+
 // Initialize on open
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
     fetchCAsAndCerts()
+    // Load overlay providers if overlay_clients is already selected
+    if (formData.value.interface_type === 'overlay_clients') {
+      loadOverlayProviders()
+    }
   }
 }, { immediate: true })
 </script>

@@ -862,6 +862,14 @@
       @updated="fetchInterfaces"
     />
 
+    <!-- IPSec Edit Modal -->
+    <IPSecEditModal
+      :open="showIPSecEditModal"
+      :interface-data="editingInterface"
+      @close="showIPSecEditModal = false; editingInterface = null"
+      @saved="fetchInterfaces"
+    />
+
     <!-- Delete Confirmation Modal -->
     <TransitionRoot as="template" :show="showDeleteModal">
       <Dialog class="relative z-50" @close="closeDeleteModal">
@@ -978,6 +986,7 @@ import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfa
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
 import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
+import IPSecEditModal from '@/components/vpn/ipsec/IPSecEditModal.vue'
 
 const router = useRouter()
 const { showToast } = useToast()
@@ -1014,6 +1023,9 @@ const showOpenVPNEditModal = ref(false)
 const wireguardInterfaces = ref([])
 const openvpnInterfaces = ref([])
 const ipsecInterfaces = ref([])
+
+// IPSec Edit Modal state
+const showIPSecEditModal = ref(false)
 
 // Delete confirmation modal state
 const showDeleteModal = ref(false)
@@ -1322,6 +1334,13 @@ const handleEdit = async (iface) => {
         overlayRoutingPolicy: detailedIface.overlay_routing_policy || 'lowest_latency'
       }
       showWireGuardEditModal.value = true
+    } else if (iface.protocol === 'ipsec') {
+      // Fetch detailed IPSec interface data from protocol-specific API
+      const detailedIface = await apiRequest(`/api/v1/ipsec/interfaces/${iface.id}`)
+      console.log('[UnifiedInterfacesView] Fetched detailed IPSec interface:', detailedIface)
+
+      editingInterface.value = { ...iface, ...detailedIface }
+      showIPSecEditModal.value = true
     } else {
       // Fetch detailed OpenVPN interface data from protocol-specific API
       const detailedIface = await apiRequest(`/api/v1/openvpn/interfaces/${iface.id}`)
@@ -1354,6 +1373,8 @@ const handleEdit = async (iface) => {
         overlayProviderInterfaceId: null, overlayRoutingPolicy: 'lowest_latency'
       }
       showWireGuardEditModal.value = true
+    } else if (iface.protocol === 'ipsec') {
+      showIPSecEditModal.value = true
     } else {
       showOpenVPNEditModal.value = true
     }

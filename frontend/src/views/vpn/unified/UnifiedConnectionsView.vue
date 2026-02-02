@@ -803,7 +803,7 @@
       <!-- Templates Tab Content -->
       <div v-if="activeTab === 'templates'" class="space-y-6">
         <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <!-- Total Templates -->
           <div class="card relative overflow-hidden rounded-xl shadow-sm">
             <div class="p-6 h-[120px] flex flex-col justify-between">
@@ -854,6 +854,24 @@
               </div>
             </div>
             <div class="h-1 bg-[#EA7E20]"></div>
+          </div>
+
+          <!-- IPSec Templates -->
+          <div class="card relative overflow-hidden rounded-xl shadow-sm">
+            <div class="p-6 h-[120px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">IPSec</p>
+                  <p class="mt-2 text-3xl font-bold text-text">{{ templateStats.ipsec }}</p>
+                </div>
+                <div class="p-2 bg-[#2563eb]/10 dark:bg-[#2563eb]/20 rounded-lg">
+                  <svg class="h-6 w-6 flex-shrink-0" viewBox="0 0 80 50" fill="#2563eb">
+                    <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="h-1 bg-[#2563eb]"></div>
           </div>
 
         </div>
@@ -948,6 +966,17 @@
                         OpenVPN
                       </button>
                     </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="templateProtocolFilter = 'ipsec'"
+                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center gap-2 w-full px-4 py-2 text-left text-sm text-text']"
+                      >
+                        <svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 80 50" fill="#2563eb">
+                          <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
+                        </svg>
+                        IPSec/IKEv2
+                      </button>
+                    </MenuItem>
                   </div>
                 </MenuItems>
               </transition>
@@ -1040,9 +1069,15 @@
                   <!-- Protocol -->
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center gap-2">
+                      <!-- WireGuard -->
                       <svg v-if="template.protocol === 'wireguard'" class="h-5 w-5 flex-shrink-0" viewBox="0 0 24 24" fill="#88171A" style="shape-rendering: geometricPrecision;">
                         <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
                       </svg>
+                      <!-- IPSec/IKEv2 (strongSwan) -->
+                      <svg v-else-if="template.protocol === 'ipsec'" class="h-5 w-5 flex-shrink-0" viewBox="0 0 80 50" fill="#2563eb">
+                        <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
+                      </svg>
+                      <!-- OpenVPN -->
                       <svg v-else class="h-5 w-5 flex-shrink-0" viewBox="0 0 24 24" fill="#EA7E20" style="shape-rendering: geometricPrecision;">
                         <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                       </svg>
@@ -1082,6 +1117,15 @@
                         </div>
                         <div v-if="template.peer_networks?.length" class="text-xs">
                           <span class="font-medium">Peer:</span> {{ template.peer_networks.length }}
+                        </div>
+                      </template>
+                      <!-- IPSec Traffic Selectors -->
+                      <template v-else-if="template.protocol === 'ipsec'">
+                        <div v-if="template.local_ts?.length" class="text-xs">
+                          <span class="font-medium">Local:</span> {{ template.local_ts.length }}
+                        </div>
+                        <div v-if="template.remote_ts?.length" class="text-xs">
+                          <span class="font-medium">Remote:</span> {{ template.remote_ts.length }}
                         </div>
                       </template>
                       <!-- OpenVPN Networks -->
@@ -1133,12 +1177,19 @@
                 <!-- Protocol Icon -->
                 <div class="mx-auto flex-shrink-0">
                   <div :class="[
-                    template.protocol === 'wireguard' ? 'bg-[#88171A]/10' : 'bg-[#EA7E20]/10',
+                    template.protocol === 'wireguard' ? 'bg-[#88171A]/10' :
+                    template.protocol === 'ipsec' ? 'bg-[#2563eb]/10' : 'bg-[#EA7E20]/10',
                     'w-16 h-16 rounded-full flex items-center justify-center'
                   ]">
+                    <!-- WireGuard -->
                     <svg v-if="template.protocol === 'wireguard'" class="h-8 w-8" viewBox="0 0 24 24" fill="#88171A" style="shape-rendering: geometricPrecision;">
                       <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
                     </svg>
+                    <!-- IPSec/IKEv2 -->
+                    <svg v-else-if="template.protocol === 'ipsec'" class="h-8 w-8" viewBox="0 0 80 50" fill="#2563eb">
+                      <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
+                    </svg>
+                    <!-- OpenVPN -->
                     <svg v-else class="h-8 w-8" viewBox="0 0 24 24" fill="#EA7E20" style="shape-rendering: geometricPrecision;">
                       <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                     </svg>
@@ -1151,7 +1202,7 @@
                 <dl class="mt-1 flex grow flex-col justify-between">
                   <!-- Protocol -->
                   <dd class="text-xs text-text-secondary">
-                    {{ template.protocol === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}
+                    {{ template.protocol === 'wireguard' ? 'WireGuard' : template.protocol === 'ipsec' ? 'IPSec/IKEv2' : 'OpenVPN' }}
                   </dd>
 
                   <!-- Interface -->
@@ -1179,6 +1230,9 @@
                   <dd v-if="template.tunnel_type === 'split'" class="mt-3 text-xs text-text-tertiary">
                     <template v-if="template.protocol === 'wireguard'">
                       {{ (template.server_networks?.length || 0) + (template.peer_networks?.length || 0) }} networks
+                    </template>
+                    <template v-else-if="template.protocol === 'ipsec'">
+                      {{ (template.local_ts?.length || 0) + (template.remote_ts?.length || 0) }} selectors
                     </template>
                     <template v-else>
                       {{ (template.push_routes?.length || 0) + (template.iroute?.length || 0) }} routes
@@ -1280,6 +1334,23 @@
       @created="handleSimpleTemplateSaved"
     />
 
+    <!-- Simple IPSec Template Modal -->
+    <AddSimpleIPSecTemplateModal
+      v-if="showSimpleIpsecTemplateModal"
+      :open="showSimpleIpsecTemplateModal"
+      @close="showSimpleIpsecTemplateModal = false"
+      @saved="handleSimpleTemplateSaved"
+    />
+
+    <!-- Extended IPSec Template Modal -->
+    <IPSecTemplateModal
+      v-if="showIpsecTemplateModal"
+      :open="showIpsecTemplateModal"
+      :template="selectedTemplate?.protocol === 'ipsec' ? selectedTemplate : null"
+      @close="showIpsecTemplateModal = false; selectedTemplate = null"
+      @saved="handleTemplateSaved"
+    />
+
     <!-- Protocol Selector Modal -->
     <ProtocolSelectorModal
       :open="showProtocolSelector"
@@ -1304,6 +1375,14 @@
       v-if="showAddSimpleClientModal"
       :open="showAddSimpleClientModal"
       @close="showAddSimpleClientModal = false"
+      @created="handleConnectionCreated"
+    />
+
+    <!-- Add Simple IPSec Connection Modal -->
+    <AddSimpleIPSecConnectionModal
+      v-if="showAddSimpleIPSecConnectionModal"
+      :open="showAddSimpleIPSecConnectionModal"
+      @close="showAddSimpleIPSecConnectionModal = false"
       @created="handleConnectionCreated"
     />
 
@@ -1545,6 +1624,9 @@ import AddSimpleClientTemplateModal from '@/components/openvpn/AddSimpleClientTe
 import ProtocolSelectorModal from '@/components/unified/ProtocolSelectorModal.vue'
 import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
 import AddSimpleClientModal from '@/components/openvpn/AddSimpleClientModal.vue'
+import AddSimpleIPSecConnectionModal from '@/components/ipsec/AddSimpleIPSecConnectionModal.vue'
+import AddSimpleIPSecTemplateModal from '@/components/ipsec/AddSimpleIPSecTemplateModal.vue'
+import IPSecTemplateModal from '@/components/ipsec/IPSecTemplateModal.vue'
 import AddExtendedPeerModal from '@/components/peers/AddExtendedPeerModal.vue'
 import AddExtendedClientModal from '@/components/openvpn/AddExtendedClientModal.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
@@ -1586,6 +1668,7 @@ import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { listPeerTemplates, deletePeerTemplate } from '@/services/peerTemplatesApi'
 import { listClientTemplates, deleteClientTemplate } from '@/services/openvpnClientTemplatesApi'
+import { listIPSecTemplates, deleteIPSecTemplate } from '@/services/ipsecTemplatesApi'
 
 const router = useRouter()
 const { showToast } = useToast()
@@ -1704,6 +1787,7 @@ const viewMode = ref('table')
 // Templates data
 const wireguardTemplates = ref([])
 const openvpnTemplates = ref([])
+const ipsecTemplates = ref([])
 const openvpnInterfaces = ref([])
 
 // Template unified view state
@@ -1718,15 +1802,16 @@ const protocolSelectorSubtitle = ref('Choose the VPN protocol for the new connec
 const pendingAddMode = ref(null) // 'simple', 'manual', 'template'
 const showAddSimplePeerModal = ref(false)
 const showAddSimpleClientModal = ref(false)
+const showAddSimpleIPSecConnectionModal = ref(false)
 const showAddExtendedPeerModal = ref(false)
 const showAddExtendedClientModal = ref(false)
 const templateFirstMode = ref(false) // For "Add from Template" mode
 const wireguardInterfaces = ref([])
 const users = ref([])
 
-const totalTemplates = computed(() => wireguardTemplates.value.length + openvpnTemplates.value.length)
+const totalTemplates = computed(() => wireguardTemplates.value.length + openvpnTemplates.value.length + ipsecTemplates.value.length)
 
-// Unified templates - merge both protocols with protocol indicator
+// Unified templates - merge all protocols with protocol indicator
 const unifiedTemplates = computed(() => {
   const wgTemplates = wireguardTemplates.value.map(t => ({
     ...t,
@@ -1742,7 +1827,26 @@ const unifiedTemplates = computed(() => {
     networks_count: (t.push_routes?.length || 0) + (t.iroute?.length || 0)
   }))
 
-  return [...wgTemplates, ...ovpnTemplates]
+  const ipsTemplates = ipsecTemplates.value.map(t => {
+    // Determine tunnel type from traffic selectors
+    const localTs = t.local_ts || []
+    const remoteTs = t.remote_ts || []
+    const isFullTunnel = localTs.includes('0.0.0.0/0') ||
+                         localTs.includes('::/0') ||
+                         remoteTs.includes('0.0.0.0/0') ||
+                         remoteTs.includes('::/0') ||
+                         (localTs.length === 0 && remoteTs.length === 0)
+
+    return {
+      ...t,
+      protocol: 'ipsec',
+      tunnel_type: isFullTunnel ? 'full' : 'split',
+      type_label: t.template_type || 'custom',
+      networks_count: (localTs.length || 0) + (remoteTs.length || 0)
+    }
+  })
+
+  return [...wgTemplates, ...ovpnTemplates, ...ipsTemplates]
 })
 
 // Filtered unified templates
@@ -1771,12 +1875,16 @@ const filteredUnifiedTemplates = computed(() => {
 const templateStats = computed(() => ({
   total: unifiedTemplates.value.length,
   wireguard: wireguardTemplates.value.length,
-  openvpn: openvpnTemplates.value.length
+  openvpn: openvpnTemplates.value.length,
+  ipsec: ipsecTemplates.value.length
 }))
 
 const templateProtocolLabel = computed(() => {
   if (!templateProtocolFilter.value) return 'All Protocols'
-  return templateProtocolFilter.value === 'wireguard' ? 'WireGuard' : 'OpenVPN'
+  if (templateProtocolFilter.value === 'wireguard') return 'WireGuard'
+  if (templateProtocolFilter.value === 'openvpn') return 'OpenVPN'
+  if (templateProtocolFilter.value === 'ipsec') return 'IPSec/IKEv2'
+  return 'All Protocols'
 })
 
 // Template sorting
@@ -1822,8 +1930,10 @@ const sortedTemplates = computed(() => {
 const showTemplateCreationModal = ref(false)
 const showSimpleWireguardTemplateModal = ref(false)
 const showSimpleOpenvpnTemplateModal = ref(false)
+const showSimpleIpsecTemplateModal = ref(false)
 const showWireguardTemplateModal = ref(false)
 const showOpenvpnTemplateModal = ref(false)
+const showIpsecTemplateModal = ref(false)
 const selectedTemplate = ref(null)
 
 // Template type formatters
@@ -1871,19 +1981,22 @@ const openTemplateCreationDialog = () => {
 const handleTemplateCreate = ({ protocol, mode }) => {
   selectedTemplate.value = null
   if (mode === 'simple') {
-    // Use the existing AddSimpleTemplateModal for WireGuard
-    // Use the new AddSimpleClientTemplateModal for OpenVPN
+    // Use simple modals for quick creation
     if (protocol === 'wireguard') {
       showSimpleWireguardTemplateModal.value = true
-    } else {
+    } else if (protocol === 'openvpn') {
       showSimpleOpenvpnTemplateModal.value = true
+    } else if (protocol === 'ipsec') {
+      showSimpleIpsecTemplateModal.value = true
     }
   } else {
-    // Extended mode - use existing full modals
+    // Extended mode - use full configuration modals
     if (protocol === 'wireguard') {
       showWireguardTemplateModal.value = true
-    } else {
+    } else if (protocol === 'openvpn') {
       showOpenvpnTemplateModal.value = true
+    } else if (protocol === 'ipsec') {
+      showIpsecTemplateModal.value = true
     }
   }
 }
@@ -1891,6 +2004,7 @@ const handleTemplateCreate = ({ protocol, mode }) => {
 const handleSimpleTemplateSaved = () => {
   showSimpleWireguardTemplateModal.value = false
   showSimpleOpenvpnTemplateModal.value = false
+  showSimpleIpsecTemplateModal.value = false
   fetchTemplates()
 }
 
@@ -1898,14 +2012,17 @@ const openEditTemplateModal = (template) => {
   selectedTemplate.value = template
   if (template.protocol === 'wireguard') {
     showWireguardTemplateModal.value = true
-  } else {
+  } else if (template.protocol === 'openvpn') {
     showOpenvpnTemplateModal.value = true
+  } else if (template.protocol === 'ipsec') {
+    showIpsecTemplateModal.value = true
   }
 }
 
 const closeTemplateModal = () => {
   showWireguardTemplateModal.value = false
   showOpenvpnTemplateModal.value = false
+  showIpsecTemplateModal.value = false
   selectedTemplate.value = null
 }
 
@@ -1927,8 +2044,10 @@ const confirmDeleteTemplate = async (template) => {
   try {
     if (template.protocol === 'wireguard') {
       await deletePeerTemplate(template.id)
-    } else {
+    } else if (template.protocol === 'openvpn') {
       await deleteClientTemplate(template.id)
+    } else if (template.protocol === 'ipsec') {
+      await deleteIPSecTemplate(template.id)
     }
     showToast('Template deleted successfully', 'success')
     fetchTemplates()
@@ -2179,6 +2298,10 @@ const fetchTemplates = async () => {
     // Fetch OpenVPN templates - API returns { data: [...] }
     const ovpnResponse = await listClientTemplates()
     openvpnTemplates.value = ovpnResponse?.data || []
+
+    // Fetch IPSec templates - API returns { templates: [...] }
+    const ipsecResponse = await listIPSecTemplates()
+    ipsecTemplates.value = ipsecResponse?.templates || []
 
     // Fetch OpenVPN interfaces for template component
     const interfacesResponse = await unifiedVpnApi.listInterfaces({ protocol: 'openvpn' })
@@ -2444,8 +2567,11 @@ const handleProtocolSelected = async (protocol) => {
     await loadUsers()
     if (protocol === 'wireguard') {
       showAddExtendedPeerModal.value = true
-    } else {
+    } else if (protocol === 'openvpn') {
       showAddExtendedClientModal.value = true
+    } else if (protocol === 'ipsec') {
+      // IPSec uses simple modal for manual add (no extended modal yet)
+      showAddSimpleIPSecConnectionModal.value = true
     }
   } else if (pendingAddMode.value === 'template') {
     // Add from Template - show extended modals with template-first mode
@@ -2454,8 +2580,11 @@ const handleProtocolSelected = async (protocol) => {
     await loadUsers()
     if (protocol === 'wireguard') {
       showAddExtendedPeerModal.value = true
-    } else {
+    } else if (protocol === 'openvpn') {
       showAddExtendedClientModal.value = true
+    } else if (protocol === 'ipsec') {
+      // IPSec uses simple modal (no template support yet)
+      showAddSimpleIPSecConnectionModal.value = true
     }
   } else {
     // Add Simple - use the simple modals
@@ -2463,8 +2592,10 @@ const handleProtocolSelected = async (protocol) => {
     if (protocol === 'wireguard') {
       await fetchWireguardInterfaces()
       showAddSimplePeerModal.value = true
-    } else {
+    } else if (protocol === 'openvpn') {
       showAddSimpleClientModal.value = true
+    } else if (protocol === 'ipsec') {
+      showAddSimpleIPSecConnectionModal.value = true
     }
   }
 
@@ -2474,6 +2605,7 @@ const handleProtocolSelected = async (protocol) => {
 const handleConnectionCreated = () => {
   showAddSimplePeerModal.value = false
   showAddSimpleClientModal.value = false
+  showAddSimpleIPSecConnectionModal.value = false
   showAddExtendedPeerModal.value = false
   showAddExtendedClientModal.value = false
   templateFirstMode.value = false

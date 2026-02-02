@@ -51,6 +51,16 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/connections/{id}/terminate", wrap(g.HandleTerminateIPSecConnection)).Methods("POST", "OPTIONS")
 
 	// ========================================================================
+	// Connection Templates Routes
+	// ========================================================================
+	router.Handle("/api/v1/ipsec/templates", wrap(g.HandleListIPSecTemplates)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/templates", wrap(g.HandleCreateIPSecTemplate)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/ipsec/templates/{id}", wrap(g.HandleGetIPSecTemplate)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/templates/{id}", wrap(g.HandleUpdateIPSecTemplate)).Methods("PUT", "OPTIONS")
+	router.Handle("/api/v1/ipsec/templates/{id}", wrap(g.HandleDeleteIPSecTemplate)).Methods("DELETE", "OPTIONS")
+	router.Handle("/api/v1/ipsec/interfaces/{id}/templates", wrap(g.HandleListIPSecTemplatesByInterface)).Methods("GET", "OPTIONS")
+
+	// ========================================================================
 	// Overlay Provider Routes
 	// ========================================================================
 	router.Handle("/api/v1/ipsec/overlay/providers", wrap(g.HandleGetIPSecOverlayProviders)).Methods("GET", "OPTIONS")

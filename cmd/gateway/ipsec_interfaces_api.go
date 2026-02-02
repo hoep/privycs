@@ -219,6 +219,16 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Determine if identity changed (requires restart)
+	identityChanged := false
+	if req.IdentityChanged != nil && *req.IdentityChanged {
+		identityChanged = true
+	}
+	restartRequired := identityChanged
+	if req.RestartRequired != nil && *req.RestartRequired {
+		restartRequired = true
+	}
+
 	// Send update command to agent
 	msg := GatewayMessage{
 		Type:      "ipsec_update_interface",
@@ -226,24 +236,26 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		Timestamp: time.Now(),
 		RequestID: uuid.New().String(),
 		Data: map[string]interface{}{
-			"interface_name":  existing.InterfaceName,
-			"interface_id":    id,
-			"listen_port":     req.ListenPort,
-			"local_id":        req.LocalID,
-			"remote_id":       req.RemoteID,
-			"local_addrs":     req.LocalAddrs,
-			"remote_addrs":    req.RemoteAddrs,
-			"virtual_ip_pool": req.VirtualIPPool,
-			"push_dns":        req.PushDNS,
-			"push_routes":     req.PushRoutes,
-			"ike_proposals":   req.IKEProposals,
-			"ike_lifetime":    req.IKELifetime,
-			"esp_proposals":   req.ESPProposals,
-			"esp_lifetime":    req.ESPLifetime,
-			"local_ts":        req.LocalTS,
-			"remote_ts":       req.RemoteTS,
-			"dpd_delay":       req.DPDDelay,
-			"dpd_timeout":     req.DPDTimeout,
+			"interface_name":   existing.InterfaceName,
+			"interface_id":     id,
+			"listen_port":      req.ListenPort,
+			"local_id":         req.LocalID,
+			"remote_id":        req.RemoteID,
+			"local_addrs":      req.LocalAddrs,
+			"remote_addrs":     req.RemoteAddrs,
+			"virtual_ip_pool":  req.VirtualIPPool,
+			"push_dns":         req.PushDNS,
+			"push_routes":      req.PushRoutes,
+			"ike_proposals":    req.IKEProposals,
+			"ike_lifetime":     req.IKELifetime,
+			"esp_proposals":    req.ESPProposals,
+			"esp_lifetime":     req.ESPLifetime,
+			"local_ts":         req.LocalTS,
+			"remote_ts":        req.RemoteTS,
+			"dpd_delay":        req.DPDDelay,
+			"dpd_timeout":      req.DPDTimeout,
+			"restart_required": restartRequired,
+			"identity_changed": identityChanged,
 		},
 	}
 

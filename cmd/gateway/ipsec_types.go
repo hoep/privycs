@@ -345,6 +345,10 @@ type UpdateIPSecInterfaceRequest struct {
 
 	// Options
 	Autostart *bool `json:"autostart,omitempty"`
+
+	// Restart Control - signals that identity fields changed and interface must be restarted
+	RestartRequired *bool `json:"restart_required,omitempty"`
+	IdentityChanged *bool `json:"identity_changed,omitempty"`
 }
 
 // CreateIPSecConnectionRequest is the API request for creating an IPSec connection

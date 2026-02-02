@@ -243,17 +243,26 @@ func (r *OvpnOverlayHealthRecovery) identifyUnhealthyExits(exits []*OvpnOverlayE
 			continue
 		}
 
-		// Backoff check: skip exits that have failed multiple times recently
+		// Backoff check with 24-hour automatic reset
+		// Gives permanently failing exits a fresh chance after 24 hours
 		if entry.RetryCount >= 3 && !entry.LastStart.IsZero() {
-			// Exponential backoff: 3 retries = 15min, 6 retries = 30min, 9 retries = 1h
-			backoffMinutes := (entry.RetryCount / 3) * 15
-			if backoffMinutes > 60 {
-				backoffMinutes = 60 // Cap at 1 hour
-			}
 			timeSinceLastAttempt := time.Since(entry.LastStart)
-			if timeSinceLastAttempt < time.Duration(backoffMinutes)*time.Minute {
-				skippedBackoff++
-				continue // Skip this exit due to backoff
+
+			// Reset retry counter after 24 hours to allow fresh recovery attempts
+			if timeSinceLastAttempt >= 24*time.Hour {
+				logger.Info("OpenVPN exit %s: resetting retry counter after 24h (was %d)", entry.ExitName, entry.RetryCount)
+				entry.RetryCount = 0
+				// Continue with normal health check - do not skip
+			} else {
+				// Exponential backoff: 3 retries = 15min, 6 retries = 30min, 9 retries = 1h
+				backoffMinutes := (entry.RetryCount / 3) * 15
+				if backoffMinutes > 60 {
+					backoffMinutes = 60 // Cap at 1 hour
+				}
+				if timeSinceLastAttempt < time.Duration(backoffMinutes)*time.Minute {
+					skippedBackoff++
+					continue // Skip this exit due to backoff
+				}
 			}
 		}
 

@@ -63,6 +63,15 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		overlayHealthInterval,
 	)
 
+	// Initialize IPSec overlay state and health recovery service
+	agent.ipsecOverlayState = NewIPSecOverlayState(config.AgentID)
+	agent.ipsecOverlayHealthRecovery = NewIPSecOverlayHealthRecovery(
+		agent.ipsecOverlayState,
+		agent,
+		overlayHealthInterval,
+	)
+	logger.Info("IPSec overlay health recovery initialized")
+
 	// Run overlay startup sequences (restore autostart namespaces)
 	go func() {
 		// WireGuard overlay startup
@@ -85,7 +94,8 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		time.Sleep(2 * time.Minute)
 		agent.overlayHealthRecovery.Start()
 		agent.ovpnOverlayHealthRecovery.Start()
-		logger.Info("Health recovery services started for WireGuard and OpenVPN overlay")
+		agent.ipsecOverlayHealthRecovery.Start()
+		logger.Info("Health recovery services started for WireGuard, OpenVPN and IPSec overlay")
 	}()
 
 	return agent
@@ -218,6 +228,12 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, vpnMonitorInterval
 	if w.ovpnOverlayHealthRecovery != nil && overlayHealthInterval != oldOverlayHealthInterval {
 		logger.Info("Notifying OpenVPN overlay health recovery of interval change: %v -> %v", oldOverlayHealthInterval, overlayHealthInterval)
 		w.ovpnOverlayHealthRecovery.UpdateInterval(overlayHealthInterval)
+	}
+
+	// Notify IPSec overlay health recovery if interval changed
+	if w.ipsecOverlayHealthRecovery != nil && overlayHealthInterval != oldOverlayHealthInterval {
+		logger.Info("Notifying IPSec overlay health recovery of interval change: %v -> %v", oldOverlayHealthInterval, overlayHealthInterval)
+		w.ipsecOverlayHealthRecovery.UpdateInterval(overlayHealthInterval)
 	}
 }
 

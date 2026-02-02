@@ -777,18 +777,54 @@ func (api *SimplifiedOverlayProviderAPI) HandleHealthCheckProviderPeer(w http.Re
 func (api *SimplifiedOverlayProviderAPI) HandleListProviderInterfaces(w http.ResponseWriter, r *http.Request) {
 	db := api.getDB()
 
+	// Multi-protocol query: WireGuard, OpenVPN, and IPSec overlay provider interfaces
 	rows, err := db.Query(`
+		-- WireGuard overlay provider interfaces
 		SELECT
 			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role,
 			i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.status,
 			i.created_at, i.updated_at,
+			'wireguard' as vpn_type,
 			COUNT(p.id) as peer_count,
 			COUNT(CASE WHEN p.health_status = 'healthy' THEN 1 END) as healthy_peers
 		FROM wireguard_interfaces i
 		LEFT JOIN wireguard_peers p ON i.id = p.interface_id
 		WHERE i.interface_role = 'overlay_providers'
 		GROUP BY i.id
-		ORDER BY i.interface_name
+
+		UNION ALL
+
+		-- OpenVPN overlay provider interfaces
+		SELECT
+			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role,
+			i.listen_port, '' as public_key, COALESCE(i.server_network, '') as address,
+			COALESCE(array_to_string(i.push_dns, ','), '') as dns, 0 as mtu, i.status,
+			i.created_at, i.updated_at,
+			'openvpn' as vpn_type,
+			COUNT(c.id) as peer_count,
+			COUNT(CASE WHEN c.connected_since IS NOT NULL THEN 1 END) as healthy_peers
+		FROM openvpn_interfaces i
+		LEFT JOIN openvpn_clients c ON i.id = c.interface_id
+		WHERE i.interface_role = 'overlay_providers' OR i.interface_type = 'overlay_providers'
+		GROUP BY i.id
+
+		UNION ALL
+
+		-- IPSec overlay provider interfaces
+		SELECT
+			i.id, i.agent_id, i.interface_name, i.interface_type, COALESCE(i.interface_role, i.interface_type) as interface_role,
+			i.listen_port, '' as public_key, COALESCE(i.virtual_ip_pool::text, '') as address,
+			COALESCE(array_to_string(i.push_dns, ','), '') as dns, 0 as mtu, i.status,
+			i.created_at, i.updated_at,
+			'ipsec' as vpn_type,
+			COUNT(conn.id) as peer_count,
+			COUNT(CASE WHEN conn.health_status = 'healthy' THEN 1 END) as healthy_peers
+		FROM ipsec_interfaces i
+		LEFT JOIN ipsec_connections conn ON i.id = conn.interface_id
+		WHERE i.interface_role = 'overlay_providers' OR i.interface_type = 'overlay_providers'
+		GROUP BY i.id
+
+		ORDER BY interface_name
 	`)
 
 	if err != nil {
@@ -802,16 +838,18 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderInterfaces(w http.Res
 		ID            int       `json:"id"`
 		AgentID       string    `json:"agent_id"`
 		InterfaceName string    `json:"interface_name"`
+		Name          string    `json:"name"` // Alias for interface_name (frontend compatibility)
 		InterfaceType string    `json:"interface_type"`
 		InterfaceRole string    `json:"interface_role"`
 		ListenPort    *int      `json:"listen_port,omitempty"`
-		PublicKey     string    `json:"public_key"`
+		PublicKey     string    `json:"public_key,omitempty"`
 		Address       string    `json:"address"`
 		DNS           string    `json:"dns,omitempty"`
 		MTU           int       `json:"mtu"`
 		Status        string    `json:"status"`
 		CreatedAt     time.Time `json:"created_at"`
 		UpdatedAt     time.Time `json:"updated_at"`
+		VpnType       string    `json:"vpn_type"` // wireguard, openvpn, ipsec
 		PeerCount     int       `json:"peer_count"`
 		HealthyPeers  int       `json:"healthy_peers"`
 	}
@@ -826,7 +864,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderInterfaces(w http.Res
 			&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &iface.InterfaceRole,
 			&listenPort, &iface.PublicKey, &iface.Address, &dns, &iface.MTU, &iface.Status,
 			&iface.CreatedAt, &iface.UpdatedAt,
-			&iface.PeerCount, &iface.HealthyPeers,
+			&iface.VpnType, &iface.PeerCount, &iface.HealthyPeers,
 		)
 		if err != nil {
 			logger.Error("Scan provider interface failed: %v", err)
@@ -840,6 +878,8 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderInterfaces(w http.Res
 		if dns.Valid {
 			iface.DNS = dns.String
 		}
+		// Set Name alias for frontend compatibility
+		iface.Name = iface.InterfaceName
 
 		interfaces = append(interfaces, iface)
 	}

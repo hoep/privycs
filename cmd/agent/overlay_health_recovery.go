@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 
@@ -254,17 +255,26 @@ func (r *OverlayHealthRecovery) identifyUnhealthyNamespaces(namespaces []*Overla
 			continue
 		}
 
-		// Backoff check: skip peers that have failed multiple times recently
+		// Backoff check with 24-hour automatic reset
+		// Gives permanently failing exits a fresh chance after 24 hours
 		if entry.RetryCount >= 3 && !entry.LastStart.IsZero() {
-			// Exponential backoff: 3 retries = 15min, 6 retries = 30min, 9 retries = 1h
-			backoffMinutes := (entry.RetryCount / 3) * 15
-			if backoffMinutes > 60 {
-				backoffMinutes = 60 // Cap at 1 hour
-			}
 			timeSinceLastAttempt := time.Since(entry.LastStart)
-			if timeSinceLastAttempt < time.Duration(backoffMinutes)*time.Minute {
-				skippedBackoff++
-				continue // Skip this peer due to backoff
+
+			// Reset retry counter after 24 hours to allow fresh recovery attempts
+			if timeSinceLastAttempt >= 24*time.Hour {
+				logger.Info("WireGuard peer %s: resetting retry counter after 24h (was %d)", entry.PeerName, entry.RetryCount)
+				entry.RetryCount = 0
+				// Continue with normal health check - do not skip
+			} else {
+				// Exponential backoff: 3 retries = 15min, 6 retries = 30min, 9 retries = 1h
+				backoffMinutes := (entry.RetryCount / 3) * 15
+				if backoffMinutes > 60 {
+					backoffMinutes = 60 // Cap at 1 hour
+				}
+				if timeSinceLastAttempt < time.Duration(backoffMinutes)*time.Minute {
+					skippedBackoff++
+					continue // Skip this peer due to backoff
+				}
 			}
 		}
 
@@ -374,6 +384,9 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	// Step 2: Wait briefly for clean shutdown
 	time.Sleep(1 * time.Second)
 
+	// Step 2.3: Verify and repair veth pair if needed
+	r.repairVethPairIfNeeded(entry)
+
 	// Step 2.5: Re-resolve DNS endpoint before restart (fixes IP rotation issues)
 	// This is critical for providers like Surfshark/Mullvad that rotate server IPs
 	configPath := "/etc/wireguard/" + peerName + ".conf"
@@ -460,4 +473,117 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	entry.LastStart = time.Now()
 	entry.RetryCount = 0 // Reset on success
 	return nil
+}
+
+// repairVethPairIfNeeded checks and repairs the veth pair for a WireGuard namespace
+func (r *OverlayHealthRecovery) repairVethPairIfNeeded(entry *OverlayNamespaceEntry) {
+	if entry.PeerID == 0 {
+		return // Cannot repair without PeerID
+	}
+
+	peerName := entry.PeerName
+	namespace := namespacePrefix + peerName
+	peerID := entry.PeerID
+
+	// Calculate expected veth names
+	vethHost := fmt.Sprintf("veth0-%d", peerID)
+	vethNS := fmt.Sprintf("veth1-%d", peerID)
+
+	// Get expected IPs
+	var hostIP, nsIP string
+	if entry.VethSubnet != "" {
+		hostIP, nsIP, _, _ = parseSubnetToVethIPs(entry.VethSubnet)
+	} else {
+		hostIP, nsIP, _, _ = CalculateVethSubnet(peerID)
+	}
+
+	// Check if host-side veth exists
+	// #nosec G204 -- vethHost is constructed from validated integer peerID
+	checkHostVeth := execCommand("ip", "link", "show", vethHost)
+	hostVethExists := checkHostVeth.Run() == nil
+
+	// Check if namespace-side veth exists
+	// #nosec G204 -- namespace and vethNS are validated
+	checkNSVeth := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", vethNS)
+	nsVethExists := checkNSVeth.Run() == nil
+
+	// If both exist, just verify they're up
+	if hostVethExists && nsVethExists {
+		// Ensure interfaces are up
+		// #nosec G204
+		_ = execCommand("ip", "link", "set", vethHost, "up").Run()
+		// #nosec G204
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", vethNS, "up").Run()
+		return
+	}
+
+	// Veth pair is broken - recreate it
+	logger.Info("Recovery: Veth pair incomplete for %s (host: %v, ns: %v), recreating", peerName, hostVethExists, nsVethExists)
+
+	// Delete any remnants
+	if hostVethExists {
+		// #nosec G204
+		_ = execCommand("ip", "link", "delete", vethHost).Run()
+	}
+
+	// Create new veth pair
+	// #nosec G204
+	createCmd := execCommand("ip", "link", "add", vethHost, "type", "veth", "peer", "name", vethNS)
+	if output, err := createCmd.CombinedOutput(); err != nil {
+		logger.Warning("Recovery: Failed to create veth pair for %s: %v, output: %s", peerName, err, string(output))
+		return
+	}
+
+	// Move namespace-side veth into namespace
+	// #nosec G204
+	moveCmd := execCommand("ip", "link", "set", vethNS, "netns", namespace)
+	if output, err := moveCmd.CombinedOutput(); err != nil {
+		logger.Warning("Recovery: Failed to move veth to namespace %s: %v, output: %s", peerName, err, string(output))
+		return
+	}
+
+	// Set MTU (1420 for WireGuard)
+	// #nosec G204
+	_ = execCommand("ip", "link", "set", vethHost, "mtu", "1420").Run()
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", vethNS, "mtu", "1420").Run()
+
+	// Assign IPs
+	if hostIP != "" {
+		// #nosec G204
+		_ = execCommand("ip", "addr", "add", hostIP+"/30", "dev", vethHost).Run()
+	}
+	if nsIP != "" {
+		// #nosec G204
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", nsIP+"/30", "dev", vethNS).Run()
+	}
+
+	// Bring up interfaces
+	// #nosec G204
+	_ = execCommand("ip", "link", "set", vethHost, "up").Run()
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", vethNS, "up").Run()
+
+	// Add default route in namespace
+	if hostIP != "" {
+		// Remove mask from hostIP for gateway
+		gatewayIP := hostIP
+		if idx := strings.Index(gatewayIP, "/"); idx > 0 {
+			gatewayIP = gatewayIP[:idx]
+		}
+		// #nosec G204
+		_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", gatewayIP).Run()
+	}
+
+	// Add NAT rule
+	if nsIP != "" {
+		nsIPOnly := nsIP
+		if idx := strings.Index(nsIPOnly, "/"); idx > 0 {
+			nsIPOnly = nsIPOnly[:idx]
+		}
+		// #nosec G204
+		_ = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIPOnly+"/32", "-j", "MASQUERADE").Run()
+	}
+
+	logger.Info("Recovery: Recreated veth pair %s <-> %s for %s", vethHost, vethNS, peerName)
 }

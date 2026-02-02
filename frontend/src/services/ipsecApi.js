@@ -1020,9 +1020,13 @@ export function getSAStateInfo(state) {
   return states[state] || { label: state || 'Unknown', color: 'gray' }
 }
 
+// Alias for consistency with other API modules
+export const listIPSecInterfaces = getIPSecInterfaces
+
 export default {
   // Interface Management
   getIPSecInterfaces,
+  listIPSecInterfaces,
   getIPSecInterface,
   createIPSecInterface,
   updateIPSecInterface,

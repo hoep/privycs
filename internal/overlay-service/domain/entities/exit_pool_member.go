@@ -16,13 +16,13 @@ type ExitPoolMember struct {
 	// Pool Reference
 	PoolID uuid.UUID
 
-	// Exit Reference (polymorphic - can be WireGuard peer or OpenVPN client)
-	ExitID      int    // peer_id for WireGuard, client_id for OpenVPN
-	ExitVPNType string // "wireguard" or "openvpn"
+	// Exit Reference (polymorphic - can be WireGuard peer, OpenVPN client, or IPSec connection)
+	ExitID      int    // peer_id for WireGuard, client_id for OpenVPN, connection_id for IPSec
+	ExitVPNType string // "wireguard", "openvpn", or "ipsec"
 
 	// Provider Reference (where this exit comes from)
 	ProviderInterfaceID   int    // The overlay_providers interface ID
-	ProviderInterfaceType string // "wireguard" or "openvpn"
+	ProviderInterfaceType string // "wireguard", "openvpn", or "ipsec"
 
 	// Exit Metadata (cached from source for display)
 	ExitName       string
@@ -66,14 +66,14 @@ func NewExitPoolMember(
 	if exitID <= 0 {
 		return nil, fmt.Errorf("invalid exit_id: must be positive")
 	}
-	if exitVPNType != "wireguard" && exitVPNType != "openvpn" {
-		return nil, fmt.Errorf("invalid exit_vpn_type: must be wireguard or openvpn")
+	if exitVPNType != "wireguard" && exitVPNType != "openvpn" && exitVPNType != "ipsec" {
+		return nil, fmt.Errorf("invalid exit_vpn_type: must be wireguard, openvpn, or ipsec")
 	}
 	if providerInterfaceID <= 0 {
 		return nil, fmt.Errorf("invalid provider_interface_id: must be positive")
 	}
-	if providerInterfaceType != "wireguard" && providerInterfaceType != "openvpn" {
-		return nil, fmt.Errorf("invalid provider_interface_type: must be wireguard or openvpn")
+	if providerInterfaceType != "wireguard" && providerInterfaceType != "openvpn" && providerInterfaceType != "ipsec" {
+		return nil, fmt.Errorf("invalid provider_interface_type: must be wireguard, openvpn, or ipsec")
 	}
 
 	member := &ExitPoolMember{
@@ -105,7 +105,7 @@ func (epm *ExitPoolMember) Validate() error {
 	if epm.ExitID <= 0 {
 		return fmt.Errorf("invalid exit_id")
 	}
-	if epm.ExitVPNType != "wireguard" && epm.ExitVPNType != "openvpn" {
+	if epm.ExitVPNType != "wireguard" && epm.ExitVPNType != "openvpn" && epm.ExitVPNType != "ipsec" {
 		return fmt.Errorf("invalid exit_vpn_type")
 	}
 	if epm.ProviderInterfaceID <= 0 {

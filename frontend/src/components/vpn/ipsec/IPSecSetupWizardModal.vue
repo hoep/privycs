@@ -393,34 +393,59 @@
                     </div>
                   </div>
 
+                  <!-- Identity Fields Info Box -->
+                  <div class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+                    <div class="flex items-start space-x-3">
+                      <ShieldCheckIcon class="h-5 w-5 text-info-600 dark:text-info-400 mt-0.5 flex-shrink-0" />
+                      <div class="flex-1">
+                        <h4 class="text-sm font-semibold text-info-900 dark:text-info-300">Connection Identities - Critical for Differentiation</h4>
+                        <p class="text-sm text-info-700 dark:text-info-400 mt-1">
+                          <strong>Local Identity</strong> and <strong>Remote Identity</strong> are the primary fields strongSwan uses to distinguish between multiple IPSec connections.
+                          All connections share UDP ports 500/4500 - these identities determine which tunnel handles which traffic.
+                        </p>
+                        <p v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="text-sm text-info-700 dark:text-info-400 mt-2 font-medium">
+                          For {{ formData.interface_type === 'overlay_providers' ? 'Overlay Provider' : 'Site-to-Site' }} connections, both identities are required for security verification and connection routing.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
                   <!-- Local Identity -->
                   <div>
                     <label class="flex items-center text-sm font-medium text-text mb-2">
                       Local Identity <span class="text-error-500 ml-1">*</span>
+                      <span class="ml-2 px-1.5 py-0.5 text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 rounded">Key Differentiator</span>
                       <HelpTooltip :text="helpTexts.localIdentity" />
                     </label>
                     <input
                       v-model="formData.local_id"
                       type="text"
-                      placeholder="e.g., user@provider.com or %any"
+                      placeholder="e.g., user@provider.com or my-gateway.example.com"
                       class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">Your identity (email, FQDN, or DN)</p>
+                    <p class="mt-1 text-xs text-text-secondary">Your unique identity for this connection (email, FQDN, or certificate DN). Must be unique per interface!</p>
                   </div>
 
                   <!-- Remote Identity -->
                   <div>
                     <label class="flex items-center text-sm font-medium text-text mb-2">
                       Remote Identity
-                      <HelpTooltip :text="helpTexts.remoteIdentity" />
+                      <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="text-error-500 ml-1">*</span>
+                      <span v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="ml-2 px-1.5 py-0.5 text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 rounded">Key Differentiator</span>
+                      <HelpTooltip :text="(formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site') ? helpTexts.remoteIdentity : helpTexts.remoteIdentityOptional" />
                     </label>
                     <input
                       v-model="formData.remote_id"
                       type="text"
-                      placeholder="e.g., vpn.provider.com (optional)"
+                      :placeholder="(formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site') ? 'e.g., vpn.mullvad.net or partner-gateway.example.com (REQUIRED)' : 'e.g., vpn.provider.com (optional for Road Warrior)'"
                       class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">Leave empty to accept any identity</p>
+                    <p v-if="formData.interface_type === 'overlay_providers' || formData.interface_type === 'site_to_site'" class="mt-1 text-xs text-warning-600 dark:text-warning-400 font-medium">
+                      Required: Verifies the remote server identity and distinguishes this connection from others
+                    </p>
+                    <p v-else class="mt-1 text-xs text-text-secondary">
+                      Optional for Road Warrior: Leave empty or use %any to accept any client identity
+                    </p>
                   </div>
 
                   <!-- PSK Input (for psk auth) -->
@@ -712,8 +737,9 @@ const helpTexts = {
 
   // Step 3 - Authentication
   authMethod: 'Choose how both endpoints authenticate: PSK uses a shared secret, Certificate uses X.509 certificates, EAP-MSCHAPv2 uses username/password.',
-  localIdentity: 'How this endpoint identifies itself during IKE negotiation. Can be an email address, FQDN, IP address, or Distinguished Name from a certificate.',
-  remoteIdentity: 'Expected identity of the remote endpoint. Leave empty or use %any to accept any identity (common for Road Warrior setups).',
+  localIdentity: 'CRITICAL FOR INTERFACE DIFFERENTIATION: This is the primary identifier strongSwan uses to distinguish between multiple IPSec connections. Each interface MUST have a unique Local Identity. Format: email (user@provider.com), FQDN, IP, or certificate DN.',
+  remoteIdentity: 'CRITICAL FOR INTERFACE DIFFERENTIATION: The expected identity of the remote VPN server. For Overlay Providers and Site-to-Site connections, this MUST be set to verify the server and distinguish connections. strongSwan uses Local + Remote Identity to match incoming/outgoing connections.',
+  remoteIdentityOptional: 'Expected identity of the remote endpoint. For Road Warrior servers accepting multiple clients, leave empty or use %any.',
   preSharedKey: 'A secret string known by both endpoints for symmetric authentication. Should be at least 32 random characters for security.',
   eapUsername: 'Username for EAP-MSCHAPv2 authentication. This is typically provided by your VPN provider or Active Directory.',
   eapPassword: 'Password for EAP-MSCHAPv2 authentication. Will be encrypted before storage in the database.',
@@ -914,6 +940,8 @@ const canProceed = computed(() => {
       return formData.value.remote_addrs
     case 2: // Auth
       if (!formData.value.auth_method || !formData.value.local_id) return false
+      // Remote Identity is REQUIRED for overlay_providers and site_to_site (security + differentiation)
+      if ((formData.value.interface_type === 'overlay_providers' || formData.value.interface_type === 'site_to_site') && !formData.value.remote_id) return false
       if (formData.value.auth_method === 'psk' && !formData.value.psk) return false
       if (formData.value.auth_method === 'pubkey' && !formData.value.local_cert_id) return false
       if (formData.value.auth_method === 'eap-mschapv2' && (!formData.value.eap_identity || !formData.value.eap_secret)) return false

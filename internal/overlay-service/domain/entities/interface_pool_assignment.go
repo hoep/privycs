@@ -14,8 +14,8 @@ type InterfacePoolAssignment struct {
 	ID uuid.UUID
 
 	// Interface Reference (the overlay_clients interface)
-	InterfaceID      int    // wireguard or openvpn interface ID
-	InterfaceVPNType string // "wireguard" or "openvpn"
+	InterfaceID      int    // wireguard, openvpn, or ipsec interface ID
+	InterfaceVPNType string // "wireguard", "openvpn", or "ipsec"
 
 	// Pool Reference
 	PoolID uuid.UUID
@@ -51,8 +51,8 @@ func NewInterfacePoolAssignment(
 	if interfaceID <= 0 {
 		return nil, fmt.Errorf("invalid interface_id: must be positive")
 	}
-	if interfaceVPNType != "wireguard" && interfaceVPNType != "openvpn" {
-		return nil, fmt.Errorf("invalid interface_vpn_type: must be wireguard or openvpn")
+	if interfaceVPNType != "wireguard" && interfaceVPNType != "openvpn" && interfaceVPNType != "ipsec" {
+		return nil, fmt.Errorf("invalid interface_vpn_type: must be wireguard, openvpn, or ipsec")
 	}
 	if poolID == uuid.Nil {
 		return nil, fmt.Errorf("pool_id required")
@@ -82,7 +82,7 @@ func (ipa *InterfacePoolAssignment) Validate() error {
 	if ipa.InterfaceID <= 0 {
 		return fmt.Errorf("invalid interface_id")
 	}
-	if ipa.InterfaceVPNType != "wireguard" && ipa.InterfaceVPNType != "openvpn" {
+	if ipa.InterfaceVPNType != "wireguard" && ipa.InterfaceVPNType != "openvpn" && ipa.InterfaceVPNType != "ipsec" {
 		return fmt.Errorf("invalid interface_vpn_type")
 	}
 	if ipa.PoolID == uuid.Nil {
