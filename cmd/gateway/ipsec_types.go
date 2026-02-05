@@ -411,6 +411,8 @@ type IPSecInterfaceResponse struct {
 	ListenPort    int      `json:"listen_port"`
 	LocalID       *string  `json:"local_id,omitempty"`
 	RemoteID      *string  `json:"remote_id,omitempty"`
+	LocalAddrs    []string `json:"local_addrs,omitempty"`
+	RemoteAddrs   []string `json:"remote_addrs,omitempty"`
 	Address       *string  `json:"address,omitempty"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
 	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty"`
 	PushDNS       []string `json:"push_dns,omitempty"`

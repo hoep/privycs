@@ -550,19 +550,33 @@ const loadOpenVPNClientCount = async () => {
   }
 }
 
-// Load PKI count from API
+// Load PKI count from API (OpenVPN + IPSec CAs combined)
 const loadPKICount = async () => {
   if (!authStore.isAuthenticated) {
     return
   }
 
+  let totalCAs = 0
+
+  // Load OpenVPN CAs
   try {
     const response = await apiRequest('/api/v1/openvpn/pki')
     const cas = Array.isArray(response) ? response : (response.cas || [])
-    pkiCount.value = cas.length
+    totalCAs += cas.length
   } catch (error) {
-    console.error('Failed to load PKI count:', error)
+    console.error('Failed to load OpenVPN PKI count:', error)
   }
+
+  // Load IPSec CAs
+  try {
+    const response = await apiRequest('/api/v1/ipsec/ca')
+    const cas = Array.isArray(response) ? response : (response.cas || [])
+    totalCAs += cas.length
+  } catch (error) {
+    console.error('Failed to load IPSec CA count:', error)
+  }
+
+  pkiCount.value = totalCAs
 }
 
 // Load access control matrix count from API
@@ -719,6 +733,12 @@ const navigationItems = computed(() => [
         badge: unifiedExitPointCount.value > 0 ? unifiedExitPointCount.value.toString() : null,
       },
       {
+        name: 'Certificates',
+        to: '/vpn/certificates',
+        icon: LockClosedIcon,
+        badge: pkiCount.value > 0 ? pkiCount.value.toString() : null,
+      },
+      {
         name: 'WG Interfaces',
         to: '/vpn/wireguard/interfaces',
         icon: GlobeAltIcon,
@@ -741,12 +761,6 @@ const navigationItems = computed(() => [
         to: '/vpn/openvpn/clients',
         icon: UsersIcon,
         badge: openVPNClientCount.value > 0 ? openVPNClientCount.value.toString() : null,
-      },
-      {
-        name: 'OpenVPN PKI',
-        to: '/vpn/openvpn/pki',
-        icon: LockClosedIcon,
-        badge: pkiCount.value > 0 ? pkiCount.value.toString() : null,
       },
       {
         name: 'IPSec Interfaces',

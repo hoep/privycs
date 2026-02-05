@@ -355,6 +355,17 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/openvpn/pki'
   },
 
+  // Unified Certificates Management (OpenVPN + IPSec)
+  {
+    path: '/vpn/certificates',
+    name: 'UnifiedCertificates',
+    component: () => import('@/views/vpn/certificates/UnifiedCertificatesView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'VPN Certificates'
+    }
+  },
+
   // IPSec/IKEv2 Management
   {
     path: '/vpn/ipsec',

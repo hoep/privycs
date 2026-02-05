@@ -76,10 +76,16 @@ func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg Gateway
 	// Find pending command channel (legacy/generic commands)
 	g.pendingCommandsMutex.RLock()
 	responseChan, exists := g.pendingCommands[requestID]
+	pendingCount := len(g.pendingCommands)
+	pendingKeys := make([]string, 0, len(g.pendingCommands))
+	for k := range g.pendingCommands {
+		pendingKeys = append(pendingKeys, k)
+	}
 	g.pendingCommandsMutex.RUnlock()
 
+	log.Printf("[DEBUG] Looking for pendingCommand requestID=%s, exists=%v, totalPending=%d", requestID, exists, pendingCount)
 	if !exists {
-		log.Printf("WARNING: No pending command found for request %s from agent %s", requestID, agent.ID)
+		log.Printf("WARNING: No pending command found for request %s from agent %s. Pending keys: %v", requestID, agent.ID, pendingKeys)
 		return
 	}
 

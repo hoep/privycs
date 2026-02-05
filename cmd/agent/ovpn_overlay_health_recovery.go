@@ -12,6 +12,20 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
+const (
+	// ovpnMaxRetryCount caps the retry counter to prevent unbounded growth
+	ovpnMaxRetryCount = 12
+
+	// ovpnBackoffResetDuration is how long before retry counters auto-reset
+	ovpnBackoffResetDuration = 2 * time.Hour
+
+	// ovpnForceRecoveryInterval bypasses all backoff and retries every unhealthy exit
+	ovpnForceRecoveryInterval = 30 * time.Minute
+
+	// ovpnConnectionWaitTime is how long to wait for OpenVPN TLS handshake to complete
+	ovpnConnectionWaitTime = 15 * time.Second
+)
+
 // ============================================================================
 // OPENVPN OVERLAY HEALTH RECOVERY
 // ============================================================================
@@ -24,19 +38,21 @@ import (
 // - Periodic health checks (connectivity test via ping)
 // - Automatic recovery for failed exits
 // - Exponential backoff for repeatedly failing exits
+// - Force-recovery every 30 minutes for stuck exits
 // - Status sync to Gateway via WebSocket
 
 // OvpnOverlayHealthRecovery periodically checks unhealthy OpenVPN overlay exits
 // and attempts to restart them.
 type OvpnOverlayHealthRecovery struct {
-	state      *OvpnOverlayState
-	startup    *OvpnOverlayStartupManager
-	interval   time.Duration
-	intervalMu sync.RWMutex
-	stopCh     chan struct{}
-	restartCh  chan struct{} // Signal to restart ticker with new interval
-	running    bool
-	mu         sync.Mutex
+	state             *OvpnOverlayState
+	startup           *OvpnOverlayStartupManager
+	interval          time.Duration
+	intervalMu        sync.RWMutex
+	stopCh            chan struct{}
+	restartCh         chan struct{} // Signal to restart ticker with new interval
+	running           bool
+	mu                sync.Mutex
+	lastForceRecovery time.Time
 }
 
 // NewOvpnOverlayHealthRecovery creates a new health recovery service
@@ -144,6 +160,22 @@ func (r *OvpnOverlayHealthRecovery) checkAndRecoverExits() {
 	// Update status for healthy exits based on ping connectivity
 	r.updateHealthyExitStatus(exits)
 
+	// Force-recovery: every 30 minutes, bypass backoff for all unhealthy exits
+	if time.Since(r.lastForceRecovery) >= ovpnForceRecoveryInterval {
+		r.lastForceRecovery = time.Now()
+		resetCount := 0
+		for _, entry := range exits {
+			if entry.Autostart && entry.RetryCount > 0 && entry.Status != "active" {
+				logger.Info("OpenVPN force-recovery: resetting retry counter for %s (was %d)", entry.ExitName, entry.RetryCount)
+				entry.RetryCount = 0
+				resetCount++
+			}
+		}
+		if resetCount > 0 {
+			logger.Info("OpenVPN force-recovery triggered: reset %d exit retry counters to bypass backoff", resetCount)
+		}
+	}
+
 	unhealthyList := r.identifyUnhealthyExits(exits)
 	if len(unhealthyList) == 0 {
 		// Even if no unhealthy exits, sync status to Gateway
@@ -243,14 +275,14 @@ func (r *OvpnOverlayHealthRecovery) identifyUnhealthyExits(exits []*OvpnOverlayE
 			continue
 		}
 
-		// Backoff check with 24-hour automatic reset
-		// Gives permanently failing exits a fresh chance after 24 hours
+		// Backoff check with automatic reset
+		// Gives permanently failing exits a fresh chance after backoff reset duration
 		if entry.RetryCount >= 3 && !entry.LastStart.IsZero() {
 			timeSinceLastAttempt := time.Since(entry.LastStart)
 
-			// Reset retry counter after 24 hours to allow fresh recovery attempts
-			if timeSinceLastAttempt >= 24*time.Hour {
-				logger.Info("OpenVPN exit %s: resetting retry counter after 24h (was %d)", entry.ExitName, entry.RetryCount)
+			// Reset retry counter after backoff reset duration to allow fresh recovery attempts
+			if timeSinceLastAttempt >= ovpnBackoffResetDuration {
+				logger.Info("OpenVPN exit %s: resetting retry counter after %v (was %d)", entry.ExitName, ovpnBackoffResetDuration, entry.RetryCount)
 				entry.RetryCount = 0
 				// Continue with normal health check - do not skip
 			} else {
@@ -476,11 +508,14 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	startCmd := execCommand(openvpnArgs[0], openvpnArgs[1:]...)
 	if output, err := startCmd.CombinedOutput(); err != nil {
 		entry.RetryCount++
+		if entry.RetryCount > ovpnMaxRetryCount {
+			entry.RetryCount = ovpnMaxRetryCount
+		}
 		return fmt.Errorf("openvpn start failed: %s", string(output))
 	}
 
-	// Step 5: Wait for OpenVPN to establish connection
-	time.Sleep(5 * time.Second)
+	// Step 5: Wait for OpenVPN to establish connection (TLS handshake needs 10-15s)
+	time.Sleep(ovpnConnectionWaitTime)
 
 	// Step 6: Re-add NAT MASQUERADE rule
 	// #nosec G204
@@ -490,6 +525,9 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	// Step 7: Verify connectivity with ping
 	if !r.checkConnectivity(exitName) {
 		entry.RetryCount++
+		if entry.RetryCount > ovpnMaxRetryCount {
+			entry.RetryCount = ovpnMaxRetryCount
+		}
 		entry.Status = "disconnected"
 		entry.LastStart = time.Now()
 		return fmt.Errorf("recovery failed: no connectivity after restart (attempt %d)", entry.RetryCount)

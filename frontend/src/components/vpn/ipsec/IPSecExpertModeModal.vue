@@ -78,8 +78,8 @@
                 </nav>
               </div>
 
-              <!-- Tab Content -->
-              <div class="px-4 py-6 sm:px-6">
+              <!-- Tab Content - Fixed height to prevent modal jumping -->
+              <div class="px-4 py-6 sm:px-6 h-[420px] overflow-y-auto">
                 <!-- Tab 1: Basic & Identity -->
                 <div v-show="activeTab === 'basic'" class="space-y-6">
                   <!-- Basic Configuration -->

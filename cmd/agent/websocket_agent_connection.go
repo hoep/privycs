@@ -275,6 +275,27 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleOpenvpnClientCommand(msg, "openvpn_generate_dh")
 		case "openvpn_generate_tls_auth":
 			w.handleOpenvpnClientCommand(msg, "openvpn_generate_tls_auth")
+		// IPSec/IKEv2 Interface Management Commands
+		case "ipsec_create_interface":
+			w.handleIPSecCommand(msg, "ipsec_create_interface")
+		case "ipsec_update_interface":
+			w.handleIPSecCommand(msg, "ipsec_update_interface")
+		case "ipsec_delete_interface":
+			w.handleIPSecCommand(msg, "ipsec_delete_interface")
+		case "ipsec_start_interface", "ipsec_start":
+			w.handleIPSecCommand(msg, "ipsec_start_interface")
+		case "ipsec_stop_interface", "ipsec_stop":
+			w.handleIPSecCommand(msg, "ipsec_stop_interface")
+		case "ipsec_restart_interface", "ipsec_restart":
+			w.handleIPSecCommand(msg, "ipsec_restart_interface")
+		case "ipsec_get_status", "ipsec_status":
+			w.handleIPSecCommand(msg, "ipsec_get_status")
+		case "ipsec_get_stats", "ipsec_stats":
+			w.handleIPSecCommand(msg, "ipsec_get_stats")
+		case "ipsec_list_sas":
+			w.handleIPSecCommand(msg, "ipsec_list_sas")
+		case "ipsec_list_conns":
+			w.handleIPSecCommand(msg, "ipsec_list_conns")
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}
@@ -687,5 +708,40 @@ func (w *WebSocketAgent) handleOpenvpnClientCommand(msg GatewayMessage, commandT
 		logger.Error("Failed to send %s response to gateway: %v", commandType, err)
 	} else {
 		logger.Info("OpenVPN %s response sent to gateway: success=%v", commandType, result.Success)
+	}
+}
+
+// handleIPSecCommand handles IPSec/IKEv2 interface management commands from gateway
+func (w *WebSocketAgent) handleIPSecCommand(msg GatewayMessage, commandType string) {
+	logger.Info("Received IPSec %s request from gateway, msg.RequestID=%s", commandType, msg.RequestID)
+
+	// Extract request_id from Data or use message-level RequestID
+	requestID, _ := msg.Data["request_id"].(string)
+	logger.Info("[DEBUG] IPSec %s: data[request_id]=%s, msg.RequestID=%s", commandType, requestID, msg.RequestID)
+	if requestID == "" {
+		// Try the message-level RequestID
+		requestID = msg.RequestID
+	}
+	logger.Info("[DEBUG] IPSec %s: using final requestID=%s", commandType, requestID)
+
+	// Execute the appropriate command via the command handler
+	result := w.executeCommand(commandType, msg.Data)
+
+	// Send response back to gateway
+	response := GatewayMessage{
+		Type:      "response",
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"success": result.Success,
+			"error":   result.Error,
+			"result":  result.Result,
+		},
+	}
+
+	logger.Info("[DEBUG] IPSec %s: Sending response Type=%s, RequestID=%s, success=%v", commandType, response.Type, response.RequestID, result.Success)
+	if err := w.sendMessage(response); err != nil {
+		logger.Error("Failed to send IPSec %s response to gateway: %v", commandType, err)
+	} else {
+		logger.Info("IPSec %s response sent to gateway: success=%v, requestID=%s", commandType, result.Success, requestID)
 	}
 }

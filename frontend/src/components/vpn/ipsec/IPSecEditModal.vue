@@ -82,9 +82,9 @@
                 </nav>
               </div>
 
-              <!-- Tab Content -->
+              <!-- Tab Content - Fixed height to prevent modal jumping -->
               <form @submit.prevent="handleSubmit" class="flex-1">
-                <div class="p-6">
+                <div class="p-6 h-[320px] overflow-y-auto">
                   <!-- Tab 1: Identity & Network -->
                   <div v-show="activeTab === 'identity'" class="space-y-5">
                     <!-- Identity Warning Box -->
@@ -147,7 +147,17 @@
                       <h4 class="text-sm font-medium text-text mb-3">Network</h4>
                       <div class="grid grid-cols-2 gap-4">
                         <div>
-                          <label class="block text-sm font-medium text-text mb-1.5">Server Address (CIDR)</label>
+                          <label class="block text-sm font-medium text-text mb-1.5">Remote Server Address <span class="text-error-500">*</span></label>
+                          <input
+                            v-model="formData.remote_addrs"
+                            type="text"
+                            placeholder="vpn.provider.com"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                          />
+                          <p class="mt-1 text-xs text-text-tertiary">VPN server hostname or IP address</p>
+                        </div>
+                        <div>
+                          <label class="block text-sm font-medium text-text mb-1.5">Local Address (CIDR)</label>
                           <input
                             v-model="formData.address"
                             type="text"
@@ -166,7 +176,7 @@
                             class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
                           />
                         </div>
-                        <div class="col-span-2">
+                        <div>
                           <label class="block text-sm font-medium text-text mb-1.5">Virtual IP Pool</label>
                           <input
                             v-model="formData.virtual_ip_pool"
@@ -407,6 +417,7 @@ const originalIdentity = reactive({
 
 const formData = reactive({
   address: '',
+  remote_addrs: '',
   listen_port: 500,
   local_id: '',
   remote_id: '',
@@ -435,6 +446,8 @@ const requiresRemoteId = computed(() => {
 watch(() => props.interfaceData, (data) => {
   if (data) {
     formData.address = data.address || ''
+    // remote_addrs comes as array from API, convert to string for editing
+    formData.remote_addrs = Array.isArray(data.remote_addrs) ? data.remote_addrs.join(', ') : (data.remote_addrs || '')
     formData.listen_port = data.listen_port || 500
     formData.local_id = data.local_id || ''
     formData.remote_id = data.remote_id || ''
@@ -515,6 +528,10 @@ async function handleSubmit() {
       autostart: formData.autostart
     }
 
+    // Convert remote_addrs string to array
+    if (formData.remote_addrs) {
+      updateData.remote_addrs = formData.remote_addrs.split(',').map(s => s.trim()).filter(Boolean)
+    }
     if (formData.push_dns_string) {
       updateData.push_dns = formData.push_dns_string.split(',').map(s => s.trim()).filter(Boolean)
     }

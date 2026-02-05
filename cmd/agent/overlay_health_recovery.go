@@ -11,18 +11,33 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
+const (
+	// wgMaxRetryCount caps the retry counter to prevent unbounded growth
+	wgMaxRetryCount = 12
+
+	// wgBackoffResetDuration is how long before retry counters auto-reset
+	wgBackoffResetDuration = 2 * time.Hour
+
+	// wgForceRecoveryInterval bypasses all backoff and retries every unhealthy exit
+	wgForceRecoveryInterval = 30 * time.Minute
+
+	// wgConnectionWaitTime is how long to wait after wg-quick up for handshake
+	wgConnectionWaitTime = 5 * time.Second
+)
+
 // OverlayHealthRecovery periodically checks unhealthy overlay namespaces
 // and attempts to restart them. This provides self-healing capability
 // for VPN exit points that lose connectivity.
 type OverlayHealthRecovery struct {
-	state      *OverlayState
-	startup    *OverlayStartupManager
-	interval   time.Duration
-	intervalMu sync.RWMutex
-	stopCh     chan struct{}
-	restartCh  chan struct{} // Signal to restart ticker with new interval
-	running    bool
-	mu         sync.Mutex
+	state             *OverlayState
+	startup           *OverlayStartupManager
+	interval          time.Duration
+	intervalMu        sync.RWMutex
+	stopCh            chan struct{}
+	restartCh         chan struct{} // Signal to restart ticker with new interval
+	running           bool
+	mu                sync.Mutex
+	lastForceRecovery time.Time
 }
 
 // NewOverlayHealthRecovery creates a new health recovery service
@@ -136,6 +151,22 @@ func (r *OverlayHealthRecovery) checkAndRecoverNamespaces() {
 
 	// Update status for healthy namespaces based on ping connectivity
 	r.updateHealthyNamespaceStatus(namespaces)
+
+	// Force-recovery: every 30 minutes, bypass backoff for all unhealthy exits
+	if time.Since(r.lastForceRecovery) >= wgForceRecoveryInterval {
+		r.lastForceRecovery = time.Now()
+		resetCount := 0
+		for _, entry := range namespaces {
+			if entry.Autostart && entry.RetryCount > 0 && entry.Status != "active" {
+				logger.Info("WireGuard force-recovery: resetting retry counter for %s (was %d)", entry.PeerName, entry.RetryCount)
+				entry.RetryCount = 0
+				resetCount++
+			}
+		}
+		if resetCount > 0 {
+			logger.Info("WireGuard force-recovery triggered: reset %d exit retry counters to bypass backoff", resetCount)
+		}
+	}
 
 	unhealthyList, unhealthyStats := r.identifyUnhealthyNamespaces(namespaces)
 	if len(unhealthyList) == 0 {
@@ -255,14 +286,14 @@ func (r *OverlayHealthRecovery) identifyUnhealthyNamespaces(namespaces []*Overla
 			continue
 		}
 
-		// Backoff check with 24-hour automatic reset
-		// Gives permanently failing exits a fresh chance after 24 hours
+		// Backoff check with automatic reset
+		// Gives permanently failing exits a fresh chance after backoff reset duration
 		if entry.RetryCount >= 3 && !entry.LastStart.IsZero() {
 			timeSinceLastAttempt := time.Since(entry.LastStart)
 
-			// Reset retry counter after 24 hours to allow fresh recovery attempts
-			if timeSinceLastAttempt >= 24*time.Hour {
-				logger.Info("WireGuard peer %s: resetting retry counter after 24h (was %d)", entry.PeerName, entry.RetryCount)
+			// Reset retry counter after backoff reset duration to allow fresh recovery attempts
+			if timeSinceLastAttempt >= wgBackoffResetDuration {
+				logger.Info("WireGuard peer %s: resetting retry counter after %v (was %d)", entry.PeerName, wgBackoffResetDuration, entry.RetryCount)
 				entry.RetryCount = 0
 				// Continue with normal health check - do not skip
 			} else {
@@ -431,6 +462,9 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	startCmd := execCommand("ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
 	if output, err := startCmd.CombinedOutput(); err != nil {
 		entry.RetryCount++
+		if entry.RetryCount > wgMaxRetryCount {
+			entry.RetryCount = wgMaxRetryCount
+		}
 		return fmt.Errorf("wg-quick up failed: %s", string(output))
 	}
 
@@ -440,7 +474,7 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 	_ = natCmd.Run() // Ignore error if rule already exists
 
 	// Step 5: Wait for connection to establish (handshake needs time)
-	time.Sleep(3 * time.Second)
+	time.Sleep(wgConnectionWaitTime)
 
 	// Step 6: VERIFY connectivity with ping - this is the real success check
 	if !r.checkConnectivity(peerName) {
@@ -463,6 +497,9 @@ func (r *OverlayHealthRecovery) recoverNamespace(entry *OverlayNamespaceEntry) e
 		}
 
 		entry.RetryCount++
+		if entry.RetryCount > wgMaxRetryCount {
+			entry.RetryCount = wgMaxRetryCount
+		}
 		entry.Status = "disconnected"
 		entry.LastStart = time.Now() // Track attempt time for backoff
 		return fmt.Errorf("recovery failed: no connectivity after restart (attempt %d)", entry.RetryCount)

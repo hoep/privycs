@@ -1031,6 +1031,8 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 		ListenPort:                 iface.ListenPort,
 		LocalID:                    iface.LocalID,
 		RemoteID:                   iface.RemoteID,
+		LocalAddrs:                 iface.LocalAddrs,
+		RemoteAddrs:                iface.RemoteAddrs,
 		VirtualIPPool:              iface.VirtualIPPool,
 		PushDNS:                    iface.PushDNS,
 		IKEVersion:                 iface.IKEVersion,

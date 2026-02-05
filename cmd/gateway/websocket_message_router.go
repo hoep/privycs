@@ -36,6 +36,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Processing heartbeat message from agent %s", agent.ID)
 		g.handleAgentHeartbeat(agent, msg)
 	case MessageTypeResponse:
+		log.Printf("[DEBUG] Received RESPONSE message from agent %s, RequestID=%s, success=%v", agent.ID, msg.RequestID, msg.Data["success"])
 		g.handleAgentCommandResponse(agent, msg)
 	case MessageTypeStatus:
 		g.handleAgentStatus(agent, msg)

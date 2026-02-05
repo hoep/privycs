@@ -11,6 +11,20 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
+const (
+	// ipsecMaxRetryCount caps the retry counter to prevent unbounded growth
+	ipsecMaxRetryCount = 12
+
+	// ipsecBackoffResetDuration is how long before retry counters auto-reset
+	ipsecBackoffResetDuration = 2 * time.Hour
+
+	// ipsecForceRecoveryInterval bypasses all backoff and retries every unhealthy exit
+	ipsecForceRecoveryInterval = 30 * time.Minute
+
+	// ipsecConnectionWaitTime is how long to wait for IKE negotiation to complete
+	ipsecConnectionWaitTime = 10 * time.Second
+)
+
 // ============================================================================
 // IPSEC OVERLAY HEALTH RECOVERY
 // ============================================================================
@@ -22,20 +36,21 @@ import (
 // - Periodic health checks (connectivity test via ping)
 // - Automatic recovery for failed exits
 // - Exponential backoff for repeatedly failing exits
-// - 24-hour automatic reset for permanently failing exits
+// - Force-recovery every 30 minutes for stuck exits
 // - Status sync to Gateway via WebSocket
 
 // IPSecOverlayHealthRecovery periodically checks unhealthy IPSec overlay exits
 // and attempts to restart them.
 type IPSecOverlayHealthRecovery struct {
-	state      *IPSecOverlayState
-	interval   time.Duration
-	intervalMu sync.RWMutex
-	stopCh     chan struct{}
-	restartCh  chan struct{}
-	running    bool
-	mu         sync.Mutex
-	agent      *WebSocketAgent
+	state             *IPSecOverlayState
+	interval          time.Duration
+	intervalMu        sync.RWMutex
+	stopCh            chan struct{}
+	restartCh         chan struct{}
+	running           bool
+	mu                sync.Mutex
+	agent             *WebSocketAgent
+	lastForceRecovery time.Time
 }
 
 // NewIPSecOverlayHealthRecovery creates a new health recovery service
@@ -140,6 +155,23 @@ func (r *IPSecOverlayHealthRecovery) checkAndRecoverExits() {
 	// Update status for healthy exits based on ping connectivity
 	r.updateHealthyExitStatus(exits)
 
+	// Force-recovery: every 30 minutes, reset retry counters for all unhealthy exits
+	// This ensures no exit stays permanently dead due to accumulated backoff
+	if time.Since(r.lastForceRecovery) >= ipsecForceRecoveryInterval {
+		r.lastForceRecovery = time.Now()
+		resetCount := 0
+		for _, entry := range exits {
+			if entry.Autostart && entry.RetryCount > 0 && entry.Status != "active" {
+				logger.Info("IPSec force-recovery: resetting retry counter for %s (was %d)", entry.ExitName, entry.RetryCount)
+				entry.RetryCount = 0
+				resetCount++
+			}
+		}
+		if resetCount > 0 {
+			logger.Info("IPSec force-recovery triggered: reset %d exit retry counters to bypass backoff", resetCount)
+		}
+	}
+
 	unhealthyList := r.identifyUnhealthyExits(exits)
 	if len(unhealthyList) == 0 {
 		r.syncHealthStatusToGateway()
@@ -200,7 +232,7 @@ func (r *IPSecOverlayHealthRecovery) syncHealthStatusToGateway() {
 }
 
 // identifyUnhealthyExits scans all exits and returns those that need recovery
-// Implements exponential backoff with 24-hour automatic reset
+// Implements exponential backoff with 2-hour automatic reset
 func (r *IPSecOverlayHealthRecovery) identifyUnhealthyExits(exits []*IPSecOverlayExitEntry) []ipsecUnhealthyEntry {
 	var unhealthyList []ipsecUnhealthyEntry
 	var skippedBackoff int
@@ -212,14 +244,14 @@ func (r *IPSecOverlayHealthRecovery) identifyUnhealthyExits(exits []*IPSecOverla
 			continue
 		}
 
-		// Backoff check with 24-hour automatic reset
-		// Gives permanently failing exits a fresh chance after 24 hours
+		// Backoff check with 2-hour automatic reset
+		// Gives permanently failing exits a fresh chance after 2 hours
 		if entry.RetryCount >= 3 && !entry.LastStart.IsZero() {
 			timeSinceLastAttempt := time.Since(entry.LastStart)
 
-			// Reset retry counter after 24 hours to allow fresh recovery attempts
-			if timeSinceLastAttempt >= 24*time.Hour {
-				logger.Info("IPSec exit %s: resetting retry counter after 24h (was %d)", entry.ExitName, entry.RetryCount)
+			// Reset retry counter after 2 hours to allow fresh recovery attempts
+			if timeSinceLastAttempt >= ipsecBackoffResetDuration {
+				logger.Info("IPSec exit %s: resetting retry counter after 2h (was %d)", entry.ExitName, entry.RetryCount)
 				entry.RetryCount = 0
 				// Continue with normal health check - do not skip
 			} else {
@@ -367,6 +399,9 @@ func (r *IPSecOverlayHealthRecovery) recoverExit(entry *IPSecOverlayExitEntry) e
 		_, err := manager.CreateNamespace(exitName, entry.ExitID)
 		if err != nil {
 			entry.RetryCount++
+			if entry.RetryCount > ipsecMaxRetryCount {
+				entry.RetryCount = ipsecMaxRetryCount
+			}
 			return fmt.Errorf("failed to recreate namespace: %w", err)
 		}
 
@@ -389,16 +424,22 @@ func (r *IPSecOverlayHealthRecovery) recoverExit(entry *IPSecOverlayExitEntry) e
 	// Step 5: Initiate connection
 	if err := manager.InitiateConnectionInNamespace(exitName, connectionName, 30); err != nil {
 		entry.RetryCount++
+		if entry.RetryCount > ipsecMaxRetryCount {
+			entry.RetryCount = ipsecMaxRetryCount
+		}
 		entry.LastStart = time.Now()
 		return fmt.Errorf("failed to initiate connection: %w", err)
 	}
 
-	// Step 6: Wait for tunnel to establish
-	time.Sleep(5 * time.Second)
+	// Step 6: Wait for tunnel to establish (IKE negotiation needs time)
+	time.Sleep(ipsecConnectionWaitTime)
 
 	// Step 7: Verify connectivity
 	if !r.checkConnectivity(exitName) {
 		entry.RetryCount++
+		if entry.RetryCount > ipsecMaxRetryCount {
+			entry.RetryCount = ipsecMaxRetryCount
+		}
 		entry.Status = "disconnected"
 		entry.LastStart = time.Now()
 		return fmt.Errorf("recovery failed: no connectivity after restart (attempt %d)", entry.RetryCount)

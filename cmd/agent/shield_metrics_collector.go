@@ -219,8 +219,15 @@ func (c *ShieldMetricsCollector) CollectShieldMetrics(ctx context.Context) ([]*S
 				continue
 			}
 
-			// Parse endpoint IP for GeoIP (mock for now)
+			// Parse endpoint IP for GeoIP
 			clientIP := c.parseEndpointIP(peer.Endpoint)
+
+			// Skip peers without a valid endpoint IP (e.g., "(none)" means peer never connected)
+			if clientIP == "" {
+				logger.Debug("Skipping peer %s - no endpoint IP (never connected or currently offline)", peer.PublicKey[:16])
+				continue
+			}
+
 			clientGeo := c.mockGeoIPLookup(clientIP)
 
 			// Get exit point geo location (mock for now)
@@ -681,16 +688,29 @@ func (c *ShieldMetricsCollector) measureLatency(ctx context.Context, endpoint st
 // UTILITY METHODS
 // ============================================================================
 
-// parseEndpointIP extracts IP from endpoint string (format: "IP:port")
+// parseEndpointIP extracts IP from endpoint string
+// Handles both IPv4 (IP:port) and IPv6 ([IPv6]:port) formats
 func (c *ShieldMetricsCollector) parseEndpointIP(endpoint string) string {
 	if endpoint == "" || endpoint == "(none)" {
 		return ""
 	}
 
-	parts := strings.Split(endpoint, ":")
-	if len(parts) >= 1 {
-		return parts[0]
+	// Handle IPv6 format: [2001:db8:...]:51418
+	if strings.HasPrefix(endpoint, "[") {
+		// Find closing bracket
+		closeBracket := strings.Index(endpoint, "]")
+		if closeBracket > 1 {
+			// Extract IPv6 without brackets
+			return endpoint[1:closeBracket]
+		}
 	}
+
+	// Handle IPv4 format: 192.168.1.1:51820
+	// Use LastIndex to handle IPv4 correctly (only one colon for port)
+	if colonIdx := strings.LastIndex(endpoint, ":"); colonIdx > 0 {
+		return endpoint[:colonIdx]
+	}
+
 	return endpoint
 }
 
