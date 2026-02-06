@@ -93,6 +93,7 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/ca/{id}/certificates", wrap(g.HandleGetIPSecCertificates)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/ca/{id}/certificates", wrap(g.HandleIssueIPSecCertificate)).Methods("POST", "OPTIONS")
 	router.Handle("/api/v1/ipsec/certificates/{id}", wrap(g.HandleRevokeIPSecCertificate)).Methods("DELETE", "OPTIONS")
+	router.Handle("/api/v1/ipsec/certificates/{id}/download", wrap(g.HandleDownloadIPSecCertificate)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/ca/{id}/crl", wrap(g.HandleGetIPSecCRL)).Methods("GET", "OPTIONS")
 }
 
@@ -135,14 +136,15 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 //   POST   /api/v1/ipsec/overlay/exits/{id}/connect        - Connect exit (establish IPSec tunnel)
 //   POST   /api/v1/ipsec/overlay/exits/{id}/disconnect     - Disconnect exit (terminate tunnel)
 //
-// PKI MANAGEMENT (7 routes):
+// PKI MANAGEMENT (8 routes):
 //   GET    /api/v1/ipsec/ca                                - List Certificate Authorities
-//   POST   /api/v1/ipsec/ca                                - Create CA
+//   POST   /api/v1/ipsec/ca                                - Create CA (generates real X.509)
 //   GET    /api/v1/ipsec/ca/{id}                           - Get CA details
 //   DELETE /api/v1/ipsec/ca/{id}                           - Delete CA
 //   GET    /api/v1/ipsec/ca/{id}/certificates              - List certificates
-//   POST   /api/v1/ipsec/ca/{id}/certificates              - Issue certificate
+//   POST   /api/v1/ipsec/ca/{id}/certificates              - Issue certificate (CA-signed X.509)
 //   DELETE /api/v1/ipsec/certificates/{id}                 - Revoke certificate
+//   GET    /api/v1/ipsec/certificates/{id}/download        - Download certificate bundle (PEM)
 //   GET    /api/v1/ipsec/ca/{id}/crl                       - Get Certificate Revocation List
 //
-// TOTAL: 34 IPSec API routes
+// TOTAL: 35 IPSec API routes

@@ -167,6 +167,7 @@ type IPSecCertificateAuthority struct {
 	ValidityDays          int       `json:"validity_days" db:"validity_days"`
 	CACertificate         string    `json:"ca_certificate" db:"ca_certificate"`
 	CAKeyEncrypted        string    `json:"ca_key_encrypted" db:"ca_key_encrypted"`
+	CASerial              int       `json:"ca_serial" db:"ca_serial"`
 	CRLDistributionPoints []string  `json:"crl_distribution_points,omitempty" db:"crl_distribution_points"`
 	IssuedAt              time.Time `json:"issued_at" db:"issued_at"`
 	ExpiresAt             time.Time `json:"expires_at" db:"expires_at"`
@@ -343,6 +344,11 @@ type UpdateIPSecInterfaceRequest struct {
 	LocalTS      []string `json:"local_ts,omitempty"`
 	RemoteTS     []string `json:"remote_ts,omitempty"`
 
+	// Authentication / PKI
+	AuthMethod  *string `json:"auth_method,omitempty"`
+	CAID        *int    `json:"ca_id,omitempty"`
+	LocalCertID *int    `json:"local_cert_id,omitempty"`
+
 	// Options
 	Autostart *bool `json:"autostart,omitempty"`
 
@@ -425,9 +431,10 @@ type IPSecInterfaceResponse struct {
 	ESPProposals []string `json:"esp_proposals,omitempty"`
 
 	// Auth
-	AuthMethod string  `json:"auth_method"`
-	CAID       *int    `json:"ca_id,omitempty"`
-	CAName     string  `json:"ca_name,omitempty"`
+	AuthMethod  string `json:"auth_method"`
+	CAID        *int   `json:"ca_id,omitempty"`
+	LocalCertID *int   `json:"local_cert_id,omitempty"`
+	CAName      string `json:"ca_name,omitempty"`
 
 	// Status
 	Status          string `json:"status"`

@@ -1,25 +1,131 @@
 package main
 
 import (
+	"context"
+	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 )
 
-// execCommand wraps exec.Command to automatically prepend sudo for all system commands
-// This function should be used instead of exec.Command directly throughout the agent
+// ============================================================================
+// CENTRALIZED COMMAND EXECUTION HELPERS
+// ============================================================================
+//
+// All system commands in the agent MUST go through these helpers.
+// This ensures consistent sudo usage and provides a single audit point.
+//
+// Usage rules:
+//   - Use execCommand() for all system commands (auto-prepends sudo)
+//   - Use execCommandContext() for commands with context/timeout (auto-prepends sudo)
+//   - Use writeFileWithSudo() for writing files to privileged directories
+//   - Use readFileWithSudo() for reading files from privileged directories
+//   - Use mkdirWithSudo() for creating directories in privileged locations
+//   - Use execCommandWithoutSudo() ONLY when sudo must NOT be used
+//
+// IMPORTANT: Since execCommand() already prepends sudo, do NOT pass "sudo"
+// as the command name. This would result in "sudo sudo ..." execution.
+//   CORRECT:   execCommand("swanctl", "--load-all")     // -> sudo swanctl --load-all
+//   INCORRECT: execCommand("sudo", "swanctl", "--load-all") // -> sudo sudo swanctl --load-all
+// ============================================================================
+
+// execCommand wraps exec.Command to automatically prepend sudo for all system commands.
+// This function should be used instead of exec.Command directly throughout the agent.
 //
 // Usage:
-//   cmd := execCommand("ip", "addr", "show")  // becomes: sudo ip addr show
-//   cmd := execCommand("wg", "show")          // becomes: sudo wg show
+//
+//	cmd := execCommand("ip", "addr", "show")  // becomes: sudo ip addr show
+//	cmd := execCommand("wg", "show")          // becomes: sudo wg show
+//	cmd := execCommand("swanctl", "--load-all") // becomes: sudo swanctl --load-all
 func execCommand(name string, args ...string) *exec.Cmd {
-	// Prepend "sudo" to the command
 	sudoArgs := append([]string{name}, args...)
 	return exec.Command("sudo", sudoArgs...)
 }
 
-// execCommandWithoutSudo is for rare cases where sudo should NOT be used
-// Use this ONLY when you explicitly need to run without sudo
+// execCommandContext wraps exec.CommandContext to automatically prepend sudo.
+// Use this instead of exec.CommandContext for commands that need a context/timeout.
+//
+// Usage:
+//
+//	cmd := execCommandContext(ctx, "ping", "-c", "1", host)  // becomes: sudo ping -c 1 host
+//	cmd := execCommandContext(ctx, "wg", "show", "interfaces") // becomes: sudo wg show interfaces
+func execCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
+	sudoArgs := append([]string{name}, args...)
+	return exec.CommandContext(ctx, "sudo", sudoArgs...)
+}
+
+// execCommandWithoutSudo is for rare cases where sudo should NOT be used.
+// Use this ONLY when you explicitly need to run without elevated privileges.
 func execCommandWithoutSudo(name string, args ...string) *exec.Cmd {
 	return exec.Command(name, args...)
 }
 
-// Note: writeFileWithSudo is defined in openvpn_pki.go and uses a temp file + sudo mv approach
+// ============================================================================
+// SUDO FILE OPERATIONS
+// ============================================================================
+
+// writeFileWithSudo writes a file to a privileged location using sudo.
+// It writes to a temp file first, then uses sudo mv to place it at the target path,
+// and finally sets the requested permissions via sudo chmod.
+//
+// Usage:
+//
+//	err := writeFileWithSudo("/etc/swanctl/x509ca/ca.pem", certData, 0644)
+//	err := writeFileWithSudo("/etc/swanctl/private/key.pem", keyData, 0600)
+func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
+	// Write to temp file first (in /tmp, always writable)
+	tmpFile := "/tmp/privycs_sudo_temp_" + filepath.Base(path)
+	if err := os.WriteFile(tmpFile, data, 0600); err != nil {
+		return fmt.Errorf("failed to write temp file: %w", err)
+	}
+	// Clean up temp file on any error path
+	defer os.Remove(tmpFile)
+
+	// Move with sudo to target location
+	cmd := execCommand("mv", tmpFile, path)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("sudo mv failed: %v - %s", err, string(output))
+	}
+
+	// Set permissions with sudo
+	cmd = execCommand("chmod", fmt.Sprintf("%o", perm), path)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("sudo chmod failed: %v - %s", err, string(output))
+	}
+
+	return nil
+}
+
+// readFileWithSudo reads a file from a privileged location using sudo cat.
+//
+// Usage:
+//
+//	data, err := readFileWithSudo("/etc/swanctl/private/key.pem")
+func readFileWithSudo(path string) ([]byte, error) {
+	cmd := execCommand("cat", path)
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("sudo cat %s failed: %w", path, err)
+	}
+	return output, nil
+}
+
+// mkdirWithSudo creates a directory (including parents) with sudo.
+//
+// Usage:
+//
+//	err := mkdirWithSudo("/etc/swanctl/x509ca", 0755)
+//	err := mkdirWithSudo("/etc/swanctl/private", 0700)
+func mkdirWithSudo(path string, perm os.FileMode) error {
+	cmd := execCommand("mkdir", "-p", path)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("sudo mkdir -p %s failed: %v - %s", path, err, string(output))
+	}
+
+	cmd = execCommand("chmod", fmt.Sprintf("%o", perm), path)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("sudo chmod %s failed: %v - %s", path, err, string(output))
+	}
+
+	return nil
+}

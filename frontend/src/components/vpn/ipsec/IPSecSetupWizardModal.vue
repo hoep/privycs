@@ -285,17 +285,17 @@
                   <div>
                     <label class="flex items-center text-sm font-medium text-text mb-2">
                       Remote Address
-                      <span v-if="formData.interface_type !== 'roadwarrior'" class="text-error-500 ml-1">*</span>
+                      <span v-if="formData.interface_type !== 'roadwarrior' && formData.interface_type !== 'overlay_clients'" class="text-error-500 ml-1">*</span>
                       <HelpTooltip :text="remoteAddressHelpText" />
                     </label>
                     <input
                       v-model="formData.remote_addrs"
                       type="text"
                       :placeholder="remoteAddressPlaceholder"
-                      :disabled="formData.interface_type === 'roadwarrior'"
+                      :disabled="formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients'"
                       :class="[
                         'w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-info-500 focus:ring-info-500',
-                        formData.interface_type === 'roadwarrior' ? 'bg-surface-secondary cursor-not-allowed' : ''
+                        (formData.interface_type === 'roadwarrior' || formData.interface_type === 'overlay_clients') ? 'bg-surface-secondary cursor-not-allowed' : ''
                       ]"
                     />
                     <p class="mt-1 text-xs text-text-secondary">{{ remoteAddressDescription }}</p>
@@ -550,7 +550,18 @@
                     </div>
 
                     <!-- Certificate Selection (when available) -->
-                    <template v-if="cas.length > 0 && certificates.length > 0">
+                    <template v-if="cas.length > 0">
+                      <div>
+                        <label class="flex items-center text-sm font-medium text-text mb-2">
+                          CA Certificate <span class="text-error-500 ml-1">*</span>
+                          <HelpTooltip :text="helpTexts.caCertificate" />
+                        </label>
+                        <ThemedSelect
+                          v-model="formData.ca_cert_id"
+                          :options="caOptions"
+                          placeholder="Select CA..."
+                        />
+                      </div>
                       <div>
                         <label class="flex items-center text-sm font-medium text-text mb-2">
                           Local Certificate
@@ -561,17 +572,9 @@
                           :options="certificateOptions"
                           placeholder="Select certificate..."
                         />
-                      </div>
-                      <div>
-                        <label class="flex items-center text-sm font-medium text-text mb-2">
-                          CA Certificate
-                          <HelpTooltip :text="helpTexts.caCertificate" />
-                        </label>
-                        <ThemedSelect
-                          v-model="formData.ca_cert_id"
-                          :options="caOptions"
-                          placeholder="Select CA..."
-                        />
+                        <p v-if="!formData.local_cert_id && formData.ca_cert_id" class="mt-1 text-xs text-info-600 dark:text-info-400">
+                          No certificate selected - one will be auto-created as "{{ formData.interface_name || 'interface' }}-cert" on submit
+                        </p>
                       </div>
                     </template>
 
@@ -943,7 +946,7 @@ const canProceed = computed(() => {
       // Remote Identity is REQUIRED for overlay_providers and site_to_site (security + differentiation)
       if ((formData.value.interface_type === 'overlay_providers' || formData.value.interface_type === 'site_to_site') && !formData.value.remote_id) return false
       if (formData.value.auth_method === 'psk' && !formData.value.psk) return false
-      if (formData.value.auth_method === 'pubkey' && !formData.value.local_cert_id) return false
+      if (formData.value.auth_method === 'pubkey' && !formData.value.local_cert_id && !formData.value.ca_cert_id) return false
       if (formData.value.auth_method === 'eap-mschapv2' && (!formData.value.eap_identity || !formData.value.eap_secret)) return false
       return true
     case 3: // Review
@@ -1083,6 +1086,27 @@ const closeWizard = () => {
 const createInterface = async () => {
   try {
     creating.value = true
+
+    // Auto-create certificate if pubkey auth with CA but no cert selected
+    if (formData.value.auth_method === 'pubkey' && formData.value.ca_cert_id && !formData.value.local_cert_id) {
+      try {
+        const certName = `${formData.value.interface_name}-cert`
+        showToast(`Auto-creating certificate "${certName}"...`, 'info')
+        const certResponse = await issueIPSecCertificate(formData.value.ca_cert_id, {
+          common_name: certName,
+          cert_type: 'client',
+          validity_days: 365
+        })
+        const newCert = certResponse.certificate || certResponse
+        formData.value.local_cert_id = newCert.id
+        certificates.value = [...certificates.value, newCert]
+      } catch (certError) {
+        console.error('Failed to auto-create certificate:', certError)
+        showToast('Failed to auto-create certificate: ' + (certError.message || 'Unknown error'), 'error')
+        creating.value = false
+        return
+      }
+    }
 
     // Build request payload
     const payload = {
@@ -1255,10 +1279,11 @@ const fetchCAsAndCerts = async () => {
 
 // Auto-set remote_addrs based on interface type and load overlay providers
 watch(() => formData.value.interface_type, (newType) => {
-  if (newType === 'roadwarrior') {
+  if (newType === 'roadwarrior' || newType === 'overlay_clients') {
+    // Both roadwarrior and overlay_clients act as servers accepting incoming connections
     formData.value.remote_addrs = '%any'
   } else if (formData.value.remote_addrs === '%any') {
-    // Clear %any when switching away from roadwarrior
+    // Clear %any when switching to site_to_site or overlay_providers
     formData.value.remote_addrs = ''
   }
 

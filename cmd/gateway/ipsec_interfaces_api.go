@@ -179,6 +179,16 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// Log control event
 	g.logIPSecControlEvent(req.AgentID, req.InterfaceName, "create", r, true, "")
 
+	// Auto-provision PKI when auth_method is pubkey and no CA/cert was explicitly provided
+	if req.AuthMethod == "pubkey" && req.CAID == nil && req.LocalCertID == nil {
+		g.autoProvisonIPSecPKI(r.Context(), req.AgentID, req.InterfaceName, &req, created.ID)
+		// Re-fetch the interface so the response includes ca_id and local_cert_id
+		refreshed, err := g.getIPSecInterfaceByID(r.Context(), created.ID)
+		if err == nil {
+			created = refreshed
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	g.respondJSON(w, convertIPSecInterfaceToResponse(*created))
@@ -382,19 +392,85 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Send start command to agent
+	// Resolve certificate file paths from DB for pubkey auth
+	localCerts, caCerts := g.resolveIPSecCertPaths(r.Context(), existing)
+
+	// Send start command to agent with full config for rebuilding
+	startData := map[string]interface{}{
+		"interface_name": existing.InterfaceName,
+		"interface_id":   id,
+		"interface_type": existing.InterfaceType,
+		"create_config":  true,
+		"auth_method":    existing.AuthMethod,
+	}
+	if existing.LocalID != nil {
+		startData["local_id"] = *existing.LocalID
+	}
+	if existing.RemoteID != nil {
+		startData["remote_id"] = *existing.RemoteID
+	}
+	if len(localCerts) > 0 {
+		startData["local_certs"] = localCerts
+	}
+	if len(caCerts) > 0 {
+		startData["ca_certs"] = caCerts
+	}
+	if existing.VirtualIPPool != nil {
+		startData["pool_name"] = existing.InterfaceName + "-pool"
+		startData["pool_addrs"] = *existing.VirtualIPPool
+	}
+	if len(existing.PushDNS) > 0 {
+		startData["pool_dns"] = existing.PushDNS
+	}
+	if len(existing.IKEProposals) > 0 {
+		startData["ike_proposals"] = existing.IKEProposals
+	}
+	if len(existing.ESPProposals) > 0 {
+		startData["esp_proposals"] = existing.ESPProposals
+	}
+	if len(existing.LocalAddrs) > 0 {
+		startData["local_addrs"] = existing.LocalAddrs
+	}
+	if len(existing.RemoteAddrs) > 0 {
+		startData["remote_addrs"] = existing.RemoteAddrs
+	}
+	if len(existing.LocalTS) > 0 {
+		startData["local_ts"] = existing.LocalTS
+	}
+	if len(existing.RemoteTS) > 0 {
+		startData["remote_ts"] = existing.RemoteTS
+	}
+	if existing.IKELifetime != nil {
+		startData["ike_lifetime"] = *existing.IKELifetime
+	}
+	if existing.ESPLifetime != nil {
+		startData["esp_lifetime"] = *existing.ESPLifetime
+	}
+	if existing.DPDDelay != nil {
+		startData["dpd_delay"] = *existing.DPDDelay
+	}
+	if existing.DPDTimeout != nil {
+		startData["dpd_timeout"] = *existing.DPDTimeout
+	}
+	if existing.PSKEncrypted != nil {
+		startData["psk"] = *existing.PSKEncrypted
+	}
+	if existing.StartAction != nil {
+		startData["start_action"] = *existing.StartAction
+	}
+	if existing.Mode != nil {
+		startData["mode"] = *existing.Mode
+	}
+
 	msg := GatewayMessage{
 		Type:      "ipsec_start_interface",
 		AgentID:   existing.AgentID,
 		Timestamp: time.Now(),
 		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"interface_name": existing.InterfaceName,
-			"interface_id":   id,
-		},
+		Data:      startData,
 	}
 
-	log.Printf("INFO: Sending ipsec_start_interface command for interface %s", existing.InterfaceName)
+	log.Printf("INFO: Sending ipsec_start_interface command for interface %s (certs: %v, ca: %v)", existing.InterfaceName, localCerts, caCerts)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to start IPSec interface on agent: %v", err)
@@ -526,19 +602,85 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Send restart command to agent
+	// Resolve certificate file paths from DB for pubkey auth
+	localCerts, caCerts := g.resolveIPSecCertPaths(r.Context(), existing)
+
+	// Send restart command to agent with full config for rebuilding
+	restartData := map[string]interface{}{
+		"interface_name": existing.InterfaceName,
+		"interface_id":   id,
+		"interface_type": existing.InterfaceType,
+		"create_config":  true,
+		"auth_method":    existing.AuthMethod,
+	}
+	if existing.LocalID != nil {
+		restartData["local_id"] = *existing.LocalID
+	}
+	if existing.RemoteID != nil {
+		restartData["remote_id"] = *existing.RemoteID
+	}
+	if len(localCerts) > 0 {
+		restartData["local_certs"] = localCerts
+	}
+	if len(caCerts) > 0 {
+		restartData["ca_certs"] = caCerts
+	}
+	if existing.VirtualIPPool != nil {
+		restartData["pool_name"] = existing.InterfaceName + "-pool"
+		restartData["pool_addrs"] = *existing.VirtualIPPool
+	}
+	if len(existing.PushDNS) > 0 {
+		restartData["pool_dns"] = existing.PushDNS
+	}
+	if len(existing.IKEProposals) > 0 {
+		restartData["ike_proposals"] = existing.IKEProposals
+	}
+	if len(existing.ESPProposals) > 0 {
+		restartData["esp_proposals"] = existing.ESPProposals
+	}
+	if len(existing.LocalAddrs) > 0 {
+		restartData["local_addrs"] = existing.LocalAddrs
+	}
+	if len(existing.RemoteAddrs) > 0 {
+		restartData["remote_addrs"] = existing.RemoteAddrs
+	}
+	if len(existing.LocalTS) > 0 {
+		restartData["local_ts"] = existing.LocalTS
+	}
+	if len(existing.RemoteTS) > 0 {
+		restartData["remote_ts"] = existing.RemoteTS
+	}
+	if existing.IKELifetime != nil {
+		restartData["ike_lifetime"] = *existing.IKELifetime
+	}
+	if existing.ESPLifetime != nil {
+		restartData["esp_lifetime"] = *existing.ESPLifetime
+	}
+	if existing.DPDDelay != nil {
+		restartData["dpd_delay"] = *existing.DPDDelay
+	}
+	if existing.DPDTimeout != nil {
+		restartData["dpd_timeout"] = *existing.DPDTimeout
+	}
+	if existing.PSKEncrypted != nil {
+		restartData["psk"] = *existing.PSKEncrypted
+	}
+	if existing.StartAction != nil {
+		restartData["start_action"] = *existing.StartAction
+	}
+	if existing.Mode != nil {
+		restartData["mode"] = *existing.Mode
+	}
+
 	msg := GatewayMessage{
 		Type:      "ipsec_restart_interface",
 		AgentID:   existing.AgentID,
 		Timestamp: time.Now(),
 		RequestID: uuid.New().String(),
-		Data: map[string]interface{}{
-			"interface_name": existing.InterfaceName,
-			"interface_id":   id,
-		},
+		Data:      restartData,
 	}
 
-	log.Printf("INFO: Sending ipsec_restart_interface command for interface %s", existing.InterfaceName)
+	log.Printf("INFO: Sending ipsec_restart_interface command for interface %s (certs: %v, ca: %v)", existing.InterfaceName, localCerts, caCerts)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 90*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to restart IPSec interface on agent: %v", err)
@@ -971,6 +1113,9 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 			local_ts = COALESCE($16, local_ts),
 			remote_ts = COALESCE($17, remote_ts),
 			autostart = COALESCE($18, autostart),
+			ca_id = COALESCE($19, ca_id),
+			local_cert_id = COALESCE($20, local_cert_id),
+			auth_method = COALESCE($21, auth_method),
 			updated_at = NOW()
 		WHERE id = $1
 	`
@@ -982,6 +1127,7 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 		pq.Array(req.IKEProposals), req.IKELifetime, req.DPDDelay, req.DPDTimeout,
 		pq.Array(req.ESPProposals), req.ESPLifetime, pq.Array(req.LocalTS), pq.Array(req.RemoteTS),
 		req.Autostart,
+		req.CAID, req.LocalCertID, req.AuthMethod,
 	)
 	if err != nil {
 		return nil, err
@@ -1040,6 +1186,7 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 		ESPProposals:               iface.ESPProposals,
 		AuthMethod:                 iface.AuthMethod,
 		CAID:                       iface.CAID,
+		LocalCertID:                iface.LocalCertID,
 		CAName:                     iface.CAName,
 		Status:                     iface.Status,
 		Autostart:                  iface.Autostart,
@@ -1049,6 +1196,175 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 		OverlayRoutingPolicy:       iface.OverlayRoutingPolicy,
 		CreatedAt:                  iface.CreatedAt,
 		UpdatedAt:                  iface.UpdatedAt,
+	}
+}
+
+// resolveIPSecCertPaths looks up certificate and CA names from the DB
+// and returns the file paths (e.g., ["my-cert.pem"]) for swanctl config.
+func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterface) (localCerts, caCerts []string) {
+	db := g.dbManager.GetDB()
+
+	// Resolve local certificate path from local_cert_id
+	if iface.LocalCertID != nil {
+		var certName string
+		err := db.QueryRowContext(ctx,
+			"SELECT common_name FROM ipsec_certificates WHERE id = $1",
+			*iface.LocalCertID,
+		).Scan(&certName)
+		if err == nil && certName != "" {
+			localCerts = append(localCerts, sanitizeCertNameForPath(certName)+".pem")
+		} else if err != nil {
+			log.Printf("WARN: Could not resolve cert name for local_cert_id=%d: %v", *iface.LocalCertID, err)
+		}
+	}
+
+	// Resolve CA certificate path from ca_id
+	if iface.CAID != nil {
+		var caName string
+		err := db.QueryRowContext(ctx,
+			"SELECT name FROM ipsec_certificate_authorities WHERE id = $1",
+			*iface.CAID,
+		).Scan(&caName)
+		if err == nil && caName != "" {
+			caCerts = append(caCerts, sanitizeCertNameForPath(caName)+".pem")
+		} else if err != nil {
+			log.Printf("WARN: Could not resolve CA name for ca_id=%d: %v", *iface.CAID, err)
+		}
+	}
+
+	return localCerts, caCerts
+}
+
+// sanitizeCertNameForPath produces a safe filename component.
+func sanitizeCertNameForPath(name string) string {
+	safe := make([]byte, 0, len(name))
+	for _, c := range []byte(name) {
+		switch {
+		case c >= 'a' && c <= 'z',
+			c >= 'A' && c <= 'Z',
+			c >= '0' && c <= '9',
+			c == '-', c == '_', c == '.':
+			safe = append(safe, c)
+		case c == ' ':
+			safe = append(safe, '_')
+		default:
+			safe = append(safe, '_')
+		}
+	}
+	if len(safe) == 0 {
+		return "cert"
+	}
+	return string(safe)
+}
+
+// autoProvisonIPSecPKI creates a CA, issues a server certificate, deploys both
+// to the agent, and links them to the interface. Errors are logged but non-fatal:
+// the interface is always created regardless of PKI provisioning outcome.
+func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceName string, req *CreateIPSecInterfaceRequest, interfaceID int) {
+	org := "Privycs"
+
+	// 1. Generate CA certificate and key
+	caReq := &CreateIPSecCARequest{
+		AgentID:      agentID,
+		Name:         interfaceName + "-CA",
+		CommonName:   interfaceName + " IPSec CA",
+		Organization: &org,
+		KeyType:      "rsa",
+		KeySize:      4096,
+		ValidityDays: 3650,
+	}
+	certPEM, keyPEM, err := generateIPSecCACertKeyPair(caReq)
+	if err != nil {
+		log.Printf("WARN: Auto-PKI: failed to generate CA for interface %s: %v", interfaceName, err)
+		return
+	}
+	caReq.CACertificate = certPEM
+	caReq.CAKey = keyPEM
+
+	// 2. Store CA in database
+	ca, err := g.createIPSecCA(ctx, caReq)
+	if err != nil {
+		log.Printf("WARN: Auto-PKI: failed to create CA in DB for interface %s: %v", interfaceName, err)
+		return
+	}
+	log.Printf("INFO: Auto-PKI: created CA %q (id=%d) for interface %s", ca.Name, ca.ID, interfaceName)
+
+	// 3. Deploy CA certificate to agent (fire-and-forget)
+	if deployErr := g.deployIPSecCAToAgent(agentID, ca.ID, ca.Name, certPEM); deployErr != nil {
+		log.Printf("WARN: Auto-PKI: failed to deploy CA to agent (can retry later): %v", deployErr)
+	}
+
+	// 4. Get serial number and generate server certificate
+	serial, err := g.getAndIncrementCASerial(ctx, ca.ID)
+	if err != nil {
+		log.Printf("WARN: Auto-PKI: failed to get serial for CA %d: %v", ca.ID, err)
+		// Still link the CA even without a server cert
+		g.linkCertToInterface(ctx, interfaceID, ca.ID, 0)
+		return
+	}
+
+	certReq := &CreateIPSecCertificateRequest{
+		CAID:            ca.ID,
+		CommonName:      interfaceName + "-server",
+		CertificateType: "server",
+		ValidityDays:    365,
+		SubjectAltNames: buildSANsFromInterface(req),
+	}
+
+	serverCertPEM, serverKeyPEM, err := generateIPSecCertKeyPair(certPEM, keyPEM, certReq, serial)
+	if err != nil {
+		log.Printf("WARN: Auto-PKI: failed to generate server cert for interface %s: %v", interfaceName, err)
+		g.linkCertToInterface(ctx, interfaceID, ca.ID, 0)
+		return
+	}
+
+	// 5. Store server certificate in database
+	cert, err := g.createIPSecCertificate(ctx, certReq, serverCertPEM, serverKeyPEM)
+	if err != nil {
+		log.Printf("WARN: Auto-PKI: failed to create server cert in DB for interface %s: %v", interfaceName, err)
+		g.linkCertToInterface(ctx, interfaceID, ca.ID, 0)
+		return
+	}
+	log.Printf("INFO: Auto-PKI: issued server cert %q (id=%d) for interface %s", cert.CommonName, cert.ID, interfaceName)
+
+	// 6. Deploy server cert and key to agent (fire-and-forget)
+	if deployErr := g.deployIPSecCertToAgent(agentID, cert.ID, certReq.CommonName, serverCertPEM, serverKeyPEM); deployErr != nil {
+		log.Printf("WARN: Auto-PKI: failed to deploy server cert to agent (can retry later): %v", deployErr)
+	}
+
+	// 7. Link CA and cert to the interface
+	g.linkCertToInterface(ctx, interfaceID, ca.ID, cert.ID)
+}
+
+// buildSANsFromInterface extracts Subject Alternative Names from the interface request.
+// If LocalID is set, it is added as a SAN (IP or DNS name).
+func buildSANsFromInterface(req *CreateIPSecInterfaceRequest) []string {
+	var sans []string
+	if req.LocalID != nil && *req.LocalID != "" {
+		sans = append(sans, *req.LocalID)
+	}
+	return sans
+}
+
+// linkCertToInterface updates the interface's ca_id and optionally local_cert_id.
+func (g *Gateway) linkCertToInterface(ctx context.Context, interfaceID, caID, certID int) {
+	db := g.dbManager.GetDB()
+	if certID > 0 {
+		_, err := db.ExecContext(ctx,
+			"UPDATE ipsec_interfaces SET ca_id = $1, local_cert_id = $2, updated_at = NOW() WHERE id = $3",
+			caID, certID, interfaceID,
+		)
+		if err != nil {
+			log.Printf("WARN: Auto-PKI: failed to link ca_id=%d cert_id=%d to interface %d: %v", caID, certID, interfaceID, err)
+		}
+	} else {
+		_, err := db.ExecContext(ctx,
+			"UPDATE ipsec_interfaces SET ca_id = $1, updated_at = NOW() WHERE id = $2",
+			caID, interfaceID,
+		)
+		if err != nil {
+			log.Printf("WARN: Auto-PKI: failed to link ca_id=%d to interface %d: %v", caID, interfaceID, err)
+		}
 	}
 }
 

@@ -119,9 +119,9 @@ export async function createIPSecInterface(data) {
     throw new Error('Pre-shared key is required for PSK authentication')
   }
 
-  // Certificates required for pubkey auth
-  if (data.auth_method === 'pubkey' && (!data.local_certs || data.local_certs.length === 0)) {
-    throw new Error('Local certificates are required for certificate authentication')
+  // Certificates required for pubkey auth (local_certs or ca_certs must be provided)
+  if (data.auth_method === 'pubkey' && (!data.local_certs || data.local_certs.length === 0) && (!data.ca_certs || data.ca_certs.length === 0)) {
+    throw new Error('Local certificates or CA certificates are required for certificate authentication')
   }
 
   return await apiRequest(`${API_BASE}/interfaces`, {

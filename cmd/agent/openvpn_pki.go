@@ -8,7 +8,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -359,27 +358,4 @@ func loadCA(paths PKIPaths) (*x509.Certificate, *rsa.PrivateKey, error) {
 	return caCert, caKey, nil
 }
 
-// writeFileWithSudo writes file using sudo tee
-func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
-	// Write to temp file first
-	tmpFile := "/tmp/pki_temp_" + filepath.Base(path)
-	if err := os.WriteFile(tmpFile, data, 0600); err != nil {
-		return err
-	}
-
-	// Move with sudo
-	cmd := execCommand("mv", tmpFile, path)
-	if err := cmd.Run(); err != nil {
-		return err
-	}
-
-	// Set permissions
-	cmd = execCommand("chmod", fmt.Sprintf("%o", perm), path)
-	return cmd.Run()
-}
-
-// readFileWithSudo reads file using sudo cat
-func readFileWithSudo(path string) ([]byte, error) {
-	cmd := execCommand("cat", path)
-	return cmd.Output()
-}
+// writeFileWithSudo and readFileWithSudo are defined in exec_helper.go

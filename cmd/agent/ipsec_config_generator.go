@@ -527,8 +527,8 @@ func (g *IPSecConfigGenerator) WriteConfig(name string, config *SwanctlConfig) (
 		return "", fmt.Errorf("failed to generate config: %w", err)
 	}
 
-	// Ensure directory exists
-	if err := os.MkdirAll(g.configDir, 0755); err != nil {
+	// Ensure directory exists (using sudo for privileged paths)
+	if err := mkdirWithSudo(g.configDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create config directory: %w", err)
 	}
 
@@ -536,8 +536,8 @@ func (g *IPSecConfigGenerator) WriteConfig(name string, config *SwanctlConfig) (
 	safeName := sanitizeConfigName(name)
 	configPath := filepath.Join(g.configDir, safeName+".conf")
 
-	// Write file with secure permissions
-	if err := os.WriteFile(configPath, []byte(content), 0600); err != nil {
+	// Write file with secure permissions (using sudo for privileged paths)
+	if err := writeFileWithSudo(configPath, []byte(content), 0600); err != nil {
 		return "", fmt.Errorf("failed to write config file: %w", err)
 	}
 
@@ -549,8 +549,9 @@ func (g *IPSecConfigGenerator) DeleteConfig(name string) error {
 	safeName := sanitizeConfigName(name)
 	configPath := filepath.Join(g.configDir, safeName+".conf")
 
-	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("failed to delete config file: %w", err)
+	cmd := execCommand("rm", "-f", configPath)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to delete config file: %v - %s", err, string(output))
 	}
 
 	return nil

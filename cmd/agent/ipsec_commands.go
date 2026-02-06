@@ -431,6 +431,8 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 			AuthMethod:    getStringArg(args, "auth_method", "pubkey"),
 			LocalID:       getStringArg(args, "local_id", ""),
 			RemoteID:      getStringArg(args, "remote_id", ""),
+			LocalCerts:    getStringSliceArg(args, "local_certs", nil),
+			CACerts:       getStringSliceArg(args, "ca_certs", nil),
 			LocalTS:       getStringSliceArg(args, "local_ts", nil),
 			RemoteTS:      getStringSliceArg(args, "remote_ts", nil),
 			Mode:          getStringArg(args, "mode", "tunnel"),
@@ -459,11 +461,11 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 		logger.Info("IPSec: Configuration loaded into strongSwan")
 	}
 
-	// For roadwarrior/server configurations, we don't initiate - we wait for clients
+	// For server-type configurations (roadwarrior + overlay_clients), we don't initiate - we wait for clients
 	// Just return success after ensuring config is loaded
 	interfaceType := getStringArg(args, "interface_type", "roadwarrior")
-	if interfaceType == "roadwarrior" {
-		logger.Info("IPSec: Roadwarrior/server interface %s is ready for incoming connections", interfaceName)
+	if interfaceType == "roadwarrior" || interfaceType == "overlay_clients" {
+		logger.Info("IPSec: Server interface %s (%s) is ready for incoming connections", interfaceName, interfaceType)
 		return &CommandResult{
 			Success: true,
 			Result: map[string]interface{}{
@@ -496,7 +498,7 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -555,7 +557,7 @@ func (w *WebSocketAgent) ipsecStopInterfaceCommand(args map[string]interface{}) 
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
 	// Try to terminate, but don't fail if there's nothing to terminate
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	outputStr := string(output)
 	if err != nil {
@@ -575,7 +577,7 @@ func (w *WebSocketAgent) ipsecStopInterfaceCommand(args map[string]interface{}) 
 		}
 	}
 
-	cmd = execCommand("sudo", append([]string{"swanctl"}, unloadArgs...)...)
+	cmd = execCommand("swanctl", unloadArgs...)
 	unloadOutput, unloadErr := cmd.CombinedOutput()
 	if unloadErr != nil {
 		logger.Warning("IPSec: Unload connection failed: %v - %s", unloadErr, string(unloadOutput))
@@ -651,7 +653,7 @@ func (w *WebSocketAgent) ipsecGetStatusCommand(args map[string]interface{}) *Com
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -693,7 +695,7 @@ func (w *WebSocketAgent) ipsecGetStatsCommand(args map[string]interface{}) *Comm
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -734,7 +736,7 @@ func (w *WebSocketAgent) ipsecListSAsCommand(args map[string]interface{}) *Comma
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -772,7 +774,7 @@ func (w *WebSocketAgent) ipsecListConnsCommand(args map[string]interface{}) *Com
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -816,7 +818,7 @@ func (w *WebSocketAgent) ipsecAddConnectionCommand(args map[string]interface{}) 
 	_ = NewIPSecConfigGenerator() // Validate generator is available
 	configPath := filepath.Join(SwanctlConfigDir, sanitizeConfigName(interfaceName)+".conf")
 
-	content, err := os.ReadFile(configPath)
+	content, err := readFileWithSudo(configPath)
 	if err != nil {
 		return &CommandResult{
 			Success: false,
@@ -921,7 +923,7 @@ func (w *WebSocketAgent) ipsecInitiateCommand(args map[string]interface{}) *Comm
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -976,17 +978,20 @@ func (w *WebSocketAgent) ipsecTerminateCommand(args map[string]interface{}) *Com
 // CERTIFICATE AND KEY MANAGEMENT COMMANDS
 // ============================================================================
 
-// ipsecLoadCertCommand loads a certificate into charon
+// ipsecLoadCertCommand loads a certificate into charon.
+// Supports type=x509 (end-entity certs) and type=x509ca (CA certs).
+// Supports name parameter for clean filenames (e.g., "my-ca" -> "my-ca.pem").
 func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *CommandResult {
 	certType, _ := args["type"].(string)
 	certData, _ := args["data"].(string)
 	certFile, _ := args["file"].(string)
+	certName, _ := args["name"].(string)
 
 	if certType == "" {
 		certType = "x509" // Default to X.509
 	}
 
-	logger.Info("IPSec: Loading certificate (type: %s)", certType)
+	logger.Info("IPSec: Loading certificate (type: %s, name: %s)", certType, certName)
 
 	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
@@ -995,21 +1000,32 @@ func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *Comm
 		}
 	}
 
+	// Determine target directory based on certificate type
+	certDir := "/etc/swanctl/x509"
+	if certType == "x509ca" {
+		certDir = "/etc/swanctl/x509ca"
+	}
+
 	// If file path provided, load from file
-	// If data provided, write to temp file first
+	// If data provided, write to appropriate swanctl directory
 	var targetFile string
 	if certFile != "" {
 		targetFile = certFile
 	} else if certData != "" {
-		// Write to swanctl/x509 directory
-		targetFile = filepath.Join("/etc/swanctl/x509", fmt.Sprintf("cert_%d.pem", time.Now().UnixNano()))
-		if err := os.MkdirAll(filepath.Dir(targetFile), 0755); err != nil {
+		// Build filename: prefer name parameter, fall back to timestamp
+		fileName := fmt.Sprintf("cert_%d.pem", time.Now().UnixNano())
+		if certName != "" {
+			fileName = certName + ".pem"
+		}
+
+		targetFile = filepath.Join(certDir, fileName)
+		if err := mkdirWithSudo(certDir, 0755); err != nil {
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("failed to create certificate directory: %v", err),
 			}
 		}
-		if err := os.WriteFile(targetFile, []byte(certData), 0644); err != nil {
+		if err := writeFileWithSudo(targetFile, []byte(certData), 0644); err != nil {
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("failed to write certificate: %v", err),
@@ -1032,7 +1048,7 @@ func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *Comm
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -1051,17 +1067,19 @@ func (w *WebSocketAgent) ipsecLoadCertCommand(args map[string]interface{}) *Comm
 	}
 }
 
-// ipsecLoadKeyCommand loads a private key into charon
+// ipsecLoadKeyCommand loads a private key into charon.
+// Supports name parameter for clean filenames (e.g., "my-cert" -> "my-cert.pem").
 func (w *WebSocketAgent) ipsecLoadKeyCommand(args map[string]interface{}) *CommandResult {
 	keyType, _ := args["type"].(string)
 	keyData, _ := args["data"].(string)
 	keyFile, _ := args["file"].(string)
+	keyName, _ := args["name"].(string)
 
 	if keyType == "" {
 		keyType = "rsa" // Default to RSA
 	}
 
-	logger.Info("IPSec: Loading private key (type: %s)", keyType)
+	logger.Info("IPSec: Loading private key (type: %s, name: %s)", keyType, keyName)
 
 	if err := security.ValidateCommand("sudo"); err != nil {
 		return &CommandResult{
@@ -1071,20 +1089,26 @@ func (w *WebSocketAgent) ipsecLoadKeyCommand(args map[string]interface{}) *Comma
 	}
 
 	// If file path provided, use it
-	// If data provided, write to temp file first
+	// If data provided, write to swanctl/private directory
 	var targetFile string
 	if keyFile != "" {
 		targetFile = keyFile
 	} else if keyData != "" {
-		// Write to swanctl/private directory
-		targetFile = filepath.Join("/etc/swanctl/private", fmt.Sprintf("key_%d.pem", time.Now().UnixNano()))
-		if err := os.MkdirAll(filepath.Dir(targetFile), 0700); err != nil {
+		// Build filename: prefer name parameter, fall back to timestamp
+		fileName := fmt.Sprintf("key_%d.pem", time.Now().UnixNano())
+		if keyName != "" {
+			fileName = keyName + ".pem"
+		}
+
+		keyDir := "/etc/swanctl/private"
+		targetFile = filepath.Join(keyDir, fileName)
+		if err := mkdirWithSudo(keyDir, 0700); err != nil {
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("failed to create private key directory: %v", err),
 			}
 		}
-		if err := os.WriteFile(targetFile, []byte(keyData), 0600); err != nil {
+		if err := writeFileWithSudo(targetFile, []byte(keyData), 0600); err != nil {
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("failed to write private key: %v", err),
@@ -1107,7 +1131,7 @@ func (w *WebSocketAgent) ipsecLoadKeyCommand(args map[string]interface{}) *Comma
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -1161,7 +1185,7 @@ secrets {
 	}
 	secretsContent += "    }\n}\n"
 
-	if err := os.WriteFile(secretsFile, []byte(secretsContent), 0600); err != nil {
+	if err := writeFileWithSudo(secretsFile, []byte(secretsContent), 0600); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to write secrets file: %v", err),
@@ -1332,14 +1356,14 @@ func loadSwanctlConfig() error {
 		return err
 	}
 
-	cmdArgs := []string{"swanctl", "--load-all"}
+	cmdArgs := []string{"--load-all"}
 	if err := security.ValidateArguments(cmdArgs); err != nil {
 		return err
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	// Use sudo to run swanctl as it requires access to charon VICI socket
-	cmd := execCommand("sudo", cmdArgs...)
+	// execCommand auto-prepends sudo for charon VICI socket access
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("sudo swanctl --load-all failed: %v - %s", err, string(output))
@@ -1361,7 +1385,7 @@ func loadSwanctlSecrets() error {
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl --load-creds failed: %v - %s", err, string(output))
@@ -1383,7 +1407,7 @@ func unloadConnection(name string) error {
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl --unload-conn failed: %v - %s", err, string(output))
@@ -1414,7 +1438,7 @@ func terminateConnection(ike string, child string, force bool) error {
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl --terminate failed: %v - %s", err, string(output))
@@ -1448,7 +1472,7 @@ func initiateConnection(ike string, child string) error {
 	}
 
 	// #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd := execCommand("sudo", append([]string{"swanctl"}, cmdArgs...)...)
+	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl --initiate failed: %v - %s", err, string(output))

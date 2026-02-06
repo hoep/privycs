@@ -119,84 +119,119 @@
         </div>
       </div>
 
-      <!-- Tabs -->
-      <div class="card overflow-hidden">
-        <div class="border-b border-border">
-          <nav class="flex -mb-px" aria-label="Tabs">
+      <!-- Toolbar: Tab Toggle + Search + Filter Dropdowns -->
+      <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center space-x-2 flex-wrap gap-2">
+          <!-- Tab Toggle (like view toggle in /vpn/interfaces) -->
+          <nav class="flex space-x-1" aria-label="Tab toggle">
             <button
-              v-for="tab in tabs"
-              :key="tab.id"
-              @click="activeTab = tab.id"
+              @click="activeTab = 'cas'"
               :class="[
-                activeTab === tab.id
-                  ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-text-secondary hover:text-text hover:border-border',
-                'whitespace-nowrap py-4 px-6 border-b-2 font-medium text-sm transition-colors'
+                activeTab === 'cas'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'inline-flex items-center gap-x-1.5 rounded-md px-3 py-2 text-sm font-medium'
               ]"
+              title="Certificate Authorities"
             >
-              {{ tab.name }}
+              <LockClosedIcon class="h-5 w-5" />
+              <span>CAs</span>
               <span
-                v-if="tab.count > 0"
+                v-if="allCAs.length > 0"
                 :class="[
-                  activeTab === tab.id
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                  activeTab === 'cas'
+                    ? 'bg-primary-200 dark:bg-primary-800/50 text-primary-700 dark:text-primary-300'
                     : 'bg-surface-secondary text-text-secondary',
-                  'ml-2 py-0.5 px-2 rounded-full text-xs font-medium'
+                  'py-0.5 px-1.5 rounded-full text-xs font-medium'
                 ]"
-              >
-                {{ tab.count }}
-              </span>
+              >{{ allCAs.length }}</span>
+            </button>
+            <button
+              @click="activeTab = 'certificates'"
+              :class="[
+                activeTab === 'certificates'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'inline-flex items-center gap-x-1.5 rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Certificates"
+            >
+              <DocumentIcon class="h-5 w-5" />
+              <span>Certificates</span>
+              <span
+                v-if="allCertificates.length > 0"
+                :class="[
+                  activeTab === 'certificates'
+                    ? 'bg-primary-200 dark:bg-primary-800/50 text-primary-700 dark:text-primary-300'
+                    : 'bg-surface-secondary text-text-secondary',
+                  'py-0.5 px-1.5 rounded-full text-xs font-medium'
+                ]"
+              >{{ allCertificates.length }}</span>
             </button>
           </nav>
-        </div>
-
-        <!-- Filter Bar -->
-        <div class="px-6 py-4 bg-surface-secondary border-b border-border flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <!-- Protocol Filter -->
-            <div class="flex items-center space-x-2">
-              <span class="text-sm text-text-secondary">Protocol:</span>
-              <div class="flex rounded-lg border border-border overflow-hidden">
-                <button
-                  v-for="filter in protocolFilters"
-                  :key="filter.value"
-                  @click="selectedProtocol = filter.value"
-                  :class="[
-                    selectedProtocol === filter.value
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-surface text-text-secondary hover:bg-surface-hover',
-                    'px-3 py-1.5 text-sm font-medium transition-colors'
-                  ]"
-                >
-                  {{ filter.label }}
-                </button>
-              </div>
-            </div>
-          </div>
 
           <!-- Search -->
           <div class="relative">
-            <MagnifyingGlassIcon class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-secondary" />
+            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
             <input
-              v-model="searchQuery"
               type="text"
-              placeholder="Search..."
-              class="input pl-9 py-1.5 text-sm w-64"
+              v-model="searchQuery"
+              placeholder="Search certificates..."
+              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
             />
           </div>
+
+          <!-- Protocol Filter Dropdown -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+              {{ protocolLabel }}
+              <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-48 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="selectedProtocol = 'all'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                      All Protocols
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="selectedProtocol = 'openvpn'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <svg class="mr-3 h-5 w-5" viewBox="0 0 24 24" fill="#EA7E20">
+                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                      </svg>
+                      OpenVPN
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="selectedProtocol = 'ipsec'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <StrongSwanIcon :class="[active ? 'text-text' : 'text-info-500', 'mr-3 h-5 w-5']" />
+                      IPSec
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
         </div>
+      </div>
 
-        <!-- Tab Content -->
-        <div class="p-6">
-          <!-- Loading State -->
-          <div v-if="loading" class="flex items-center justify-center py-12">
+      <!-- Loading State -->
+      <div v-if="loading" class="mt-8 pb-12">
+        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
             <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
-            <p class="ml-4 text-sm text-text-secondary">Loading certificates...</p>
+            <p class="mt-2 text-sm text-text-secondary">Loading certificates...</p>
           </div>
+        </div>
+      </div>
 
-          <!-- Certificate Authorities Tab -->
-          <div v-else-if="activeTab === 'cas'">
-            <div v-if="filteredCAs.length === 0" class="text-center py-12">
+      <!-- Certificate Authorities Tab -->
+      <div v-else-if="activeTab === 'cas'" class="mt-8 pb-12">
+        <div v-if="filteredCAs.length === 0">
+          <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+            <div class="px-4 py-12 text-center bg-surface">
               <LockClosedIcon class="mx-auto h-12 w-12 text-text-secondary" />
               <h3 class="mt-2 text-sm font-medium text-text">No Certificate Authorities</h3>
               <p class="mt-1 text-sm text-text-secondary">Get started by creating a new CA.</p>
@@ -210,180 +245,337 @@
                 </button>
               </div>
             </div>
+          </div>
+        </div>
 
-            <div v-else class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead>
-                  <tr>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">CA Name</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Common Name</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Agent</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Key</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Certificates</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Expires</th>
-                    <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-border">
-                  <tr v-for="ca in filteredCAs" :key="`${ca.protocol}-${ca.id}`" class="hover:bg-surface-hover">
-                    <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
-                      <!-- WireGuard Icon (red) - not used for CAs currently -->
-                      <!-- OpenVPN Icon (orange: #EA7E20) -->
-                      <svg v-if="ca.protocol === 'openvpn'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20">
-                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                      </svg>
-                      <!-- IPSec/strongSwan Icon (blue: info color) -->
-                      <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap">
-                      <button
-                        @click="openCADetail(ca)"
-                        class="text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline"
-                      >
-                        {{ ca.name }}
-                      </button>
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-text">
-                      {{ ca.common_name || ca.commonName || '-' }}
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
-                      {{ ca.agent_id }}
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
-                      {{ ca.key_type?.toUpperCase() || 'RSA' }} {{ ca.key_size || 4096 }}
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-text">
-                      {{ ca.certificate_count || ca.certificates_issued || 0 }}
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm">
-                      <span :class="getExpiryClass(ca.expires_at || ca.not_after)">
-                        {{ formatExpiry(ca.expires_at || ca.not_after) }}
-                      </span>
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-right">
-                      <div class="flex items-center justify-end space-x-2">
-                        <button
-                          @click="openCADetail(ca)"
-                          class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
-                          title="View Details"
-                        >
-                          <EyeIcon class="h-5 w-5" />
-                        </button>
-                        <button
-                          @click="openIssueCertModal(ca)"
-                          class="p-1.5 text-text-secondary hover:text-success-600 dark:hover:text-success-400 hover:bg-surface-hover rounded-md transition-colors"
-                          title="Issue Certificate"
-                        >
-                          <DocumentPlusIcon class="h-5 w-5" />
-                        </button>
-                        <button
-                          @click="confirmDeleteCA(ca)"
-                          class="p-1.5 text-text-secondary hover:text-error-600 dark:hover:text-error-400 hover:bg-surface-hover rounded-md transition-colors"
-                          title="Delete CA"
-                        >
-                          <TrashIcon class="h-5 w-5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+        <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
+          <div class="p-6 border-b border-border">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-text">Certificate Authorities</h3>
+                <p class="mt-1 text-sm text-text-secondary">{{ filteredCAs.length }} CA(s) total</p>
+              </div>
             </div>
           </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-border">
+              <thead class="bg-surface-secondary">
+                <tr>
+                  <th scope="col" class="w-12 px-3 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCABy('name')" class="group inline-flex items-center">
+                      CA Name
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="caSortColumn === 'name' && caSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'name' && caSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCABy('common_name')" class="group inline-flex items-center">
+                      Common Name
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="caSortColumn === 'common_name' && caSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'common_name' && caSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCABy('agent_id')" class="group inline-flex items-center">
+                      Agent
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="caSortColumn === 'agent_id' && caSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'agent_id' && caSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Key</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCABy('certificate_count')" class="group inline-flex items-center">
+                      Certificates
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="caSortColumn === 'certificate_count' && caSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'certificate_count' && caSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCABy('expires_at')" class="group inline-flex items-center">
+                      Expires
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="caSortColumn === 'expires_at' && caSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="caSortColumn === 'expires_at' && caSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="bg-surface divide-y divide-border">
+                <tr v-for="ca in paginatedCAs" :key="`${ca.protocol}-${ca.id}`" class="hover:bg-surface-hover transition-colors">
+                  <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
+                    <svg v-if="ca.protocol === 'openvpn'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20">
+                      <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                    </svg>
+                    <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap">
+                    <button
+                      @click="openCADetail(ca)"
+                      class="text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline"
+                    >
+                      {{ ca.name }}
+                    </button>
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text">
+                    {{ ca.common_name || ca.commonName || '-' }}
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
+                    {{ ca.agent_id }}
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
+                    {{ ca.key_type?.toUpperCase() || 'RSA' }} {{ ca.key_size || 4096 }}
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text">
+                    {{ ca.certificate_count || ca.certificates_issued || 0 }}
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm">
+                    <span :class="getExpiryClass(ca.expires_at || ca.not_after)">
+                      {{ formatExpiry(ca.expires_at || ca.not_after) }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-right">
+                    <div class="flex items-center justify-end space-x-2">
+                      <button
+                        @click="openCADetail(ca)"
+                        class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
+                        title="View Details"
+                      >
+                        <EyeIcon class="h-5 w-5" />
+                      </button>
+                      <button
+                        @click="openIssueCertModal(ca)"
+                        class="p-1.5 text-text-secondary hover:text-success-600 dark:hover:text-success-400 hover:bg-surface-hover rounded-md transition-colors"
+                        title="Issue Certificate"
+                      >
+                        <DocumentPlusIcon class="h-5 w-5" />
+                      </button>
+                      <button
+                        @click="confirmDeleteCA(ca)"
+                        class="p-1.5 text-text-secondary hover:text-error-600 dark:hover:text-error-400 hover:bg-surface-hover rounded-md transition-colors"
+                        title="Delete CA"
+                      >
+                        <TrashIcon class="h-5 w-5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- CA Pagination -->
+          <div v-if="caTotalPages > 1" class="px-6 py-4 border-t border-border flex items-center justify-between">
+            <p class="text-sm text-text-secondary">
+              Showing {{ (caPage - 1) * pageSize + 1 }} to {{ Math.min(caPage * pageSize, filteredCAs.length) }} of {{ filteredCAs.length }}
+            </p>
+            <div class="flex items-center space-x-2">
+              <button
+                @click="caPage = Math.max(1, caPage - 1)"
+                :disabled="caPage <= 1"
+                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <span class="text-sm text-text-secondary">Page {{ caPage }} of {{ caTotalPages }}</span>
+              <button
+                @click="caPage = Math.min(caTotalPages, caPage + 1)"
+                :disabled="caPage >= caTotalPages"
+                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
 
-          <!-- Certificates Tab -->
-          <div v-else-if="activeTab === 'certificates'">
-            <div v-if="filteredCertificates.length === 0" class="text-center py-12">
+      <!-- Certificates Tab -->
+      <div v-else-if="activeTab === 'certificates'" class="mt-8 pb-12">
+        <div v-if="filteredCertificates.length === 0">
+          <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+            <div class="px-4 py-12 text-center bg-surface">
               <DocumentIcon class="mx-auto h-12 w-12 text-text-secondary" />
               <h3 class="mt-2 text-sm font-medium text-text">No Certificates</h3>
               <p class="mt-1 text-sm text-text-secondary">Issue certificates from a Certificate Authority.</p>
             </div>
+          </div>
+        </div>
 
-            <div v-else class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-border">
-                <thead>
-                  <tr>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Common Name</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Type</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">CA</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Serial</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Expires</th>
-                    <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-border">
-                  <tr v-for="cert in filteredCertificates" :key="`${cert.protocol}-${cert.id}`" class="hover:bg-surface-hover">
-                    <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
-                      <!-- OpenVPN Icon (orange: #EA7E20) -->
-                      <svg v-if="cert.protocol === 'openvpn'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20">
-                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
-                      </svg>
-                      <!-- IPSec/strongSwan Icon (blue: info color) -->
-                      <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-text">
-                      {{ cert.common_name }}
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary capitalize">
-                      {{ cert.certificate_type || cert.type || 'client' }}
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
-                      {{ cert.ca_name || '-' }}
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">
-                      {{ cert.serial_number?.slice(0, 12) || '-' }}...
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap">
-                      <span
-                        :class="[
-                          cert.revoked_at
-                            ? 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-300'
-                            : 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300',
-                          'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium'
-                        ]"
+        <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
+          <div class="p-6 border-b border-border">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-text">Certificates</h3>
+                <p class="mt-1 text-sm text-text-secondary">{{ filteredCertificates.length }} certificate(s) total</p>
+              </div>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-border">
+              <thead class="bg-surface-secondary">
+                <tr>
+                  <th scope="col" class="w-12 px-3 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">Protocol</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCertBy('common_name')" class="group inline-flex items-center">
+                      Common Name
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="certSortColumn === 'common_name' && certSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'common_name' && certSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCertBy('certificate_type')" class="group inline-flex items-center">
+                      Type
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="certSortColumn === 'certificate_type' && certSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'certificate_type' && certSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCertBy('ca_name')" class="group inline-flex items-center">
+                      CA
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="certSortColumn === 'ca_name' && certSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'ca_name' && certSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Serial</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCertBy('status')" class="group inline-flex items-center">
+                      Status
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="certSortColumn === 'status' && certSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'status' && certSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortCertBy('expires_at')" class="group inline-flex items-center">
+                      Expires
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="certSortColumn === 'expires_at' && certSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="certSortColumn === 'expires_at' && certSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="bg-surface divide-y divide-border">
+                <tr v-for="cert in paginatedCertificates" :key="`${cert.protocol}-${cert.id}`" class="hover:bg-surface-hover transition-colors">
+                  <td class="w-12 px-3 py-4 whitespace-nowrap text-center">
+                    <svg v-if="cert.protocol === 'openvpn'" class="h-5 w-5 mx-auto" viewBox="0 0 24 24" fill="#EA7E20">
+                      <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                    </svg>
+                    <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-text">
+                    {{ cert.common_name }}
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary capitalize">
+                    {{ cert.certificate_type || cert.type || 'client' }}
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary">
+                    {{ cert.ca_name || '-' }}
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">
+                    {{ cert.serial_number?.slice(0, 12) || '-' }}...
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap">
+                    <span
+                      :class="[
+                        cert.revoked_at
+                          ? 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-300'
+                          : 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300',
+                        'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium'
+                      ]"
+                    >
+                      {{ cert.revoked_at ? 'Revoked' : 'Active' }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-sm">
+                    <span :class="getExpiryClass(cert.expires_at)">
+                      {{ formatExpiry(cert.expires_at) }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-4 whitespace-nowrap text-right">
+                    <div class="flex items-center justify-end space-x-2">
+                      <button
+                        v-if="!cert.revoked_at"
+                        @click="confirmRevokeCert(cert)"
+                        class="p-1.5 text-text-secondary hover:text-error-600 dark:hover:text-error-400 hover:bg-surface-hover rounded-md transition-colors"
+                        title="Revoke Certificate"
                       >
-                        {{ cert.revoked_at ? 'Revoked' : 'Active' }}
-                      </span>
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm">
-                      <span :class="getExpiryClass(cert.expires_at)">
-                        {{ formatExpiry(cert.expires_at) }}
-                      </span>
-                    </td>
-                    <td class="px-4 py-4 whitespace-nowrap text-right">
-                      <div class="flex items-center justify-end space-x-2">
-                        <button
-                          v-if="!cert.revoked_at"
-                          @click="confirmRevokeCert(cert)"
-                          class="p-1.5 text-text-secondary hover:text-error-600 dark:hover:text-error-400 hover:bg-surface-hover rounded-md transition-colors"
-                          title="Revoke Certificate"
-                        >
-                          <NoSymbolIcon class="h-5 w-5" />
-                        </button>
-                        <button
-                          @click="downloadCert(cert)"
-                          class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
-                          title="Download"
-                        >
-                          <ArrowDownTrayIcon class="h-5 w-5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                        <NoSymbolIcon class="h-5 w-5" />
+                      </button>
+                      <button
+                        @click="downloadCert(cert)"
+                        class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
+                        title="Download"
+                      >
+                        <ArrowDownTrayIcon class="h-5 w-5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- Certificates Pagination -->
+          <div v-if="certTotalPages > 1" class="px-6 py-4 border-t border-border flex items-center justify-between">
+            <p class="text-sm text-text-secondary">
+              Showing {{ (certPage - 1) * pageSize + 1 }} to {{ Math.min(certPage * pageSize, filteredCertificates.length) }} of {{ filteredCertificates.length }}
+            </p>
+            <div class="flex items-center space-x-2">
+              <button
+                @click="certPage = Math.max(1, certPage - 1)"
+                :disabled="certPage <= 1"
+                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <span class="text-sm text-text-secondary">Page {{ certPage }} of {{ certTotalPages }}</span>
+              <button
+                @click="certPage = Math.min(certTotalPages, certPage + 1)"
+                :disabled="certPage >= certTotalPages"
+                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Create CA Modal -->
+    <!-- ================================================================== -->
+    <!-- CREATE CA MODAL (Headless UI)                                      -->
+    <!-- ================================================================== -->
     <TransitionRoot as="template" :show="showCreateCAModal">
-      <Dialog class="relative z-50" @close="closeCreateCAModal">
+      <Dialog as="div" class="relative z-50" @close="closeCreateCAModal">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -401,18 +593,33 @@
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
-              enter-from="opacity-0 translate-y-4 sm:scale-95"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
               enter-to="opacity-100 translate-y-0 sm:scale-100"
               leave="ease-in duration-200"
               leave-from="opacity-100 translate-y-0 sm:scale-100"
-              leave-to="opacity-0 translate-y-4 sm:scale-95"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl border border-border">
-                <div class="px-6 py-4 border-b border-border">
-                  <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                    Create Certificate Authority
-                  </DialogTitle>
-                  <p class="mt-1 text-sm text-text-secondary">Create a new CA for OpenVPN or IPSec certificates</p>
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-2xl flex flex-col border border-border">
+                <!-- Header -->
+                <div class="px-6 py-4 border-b border-border flex items-center justify-between flex-shrink-0">
+                  <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
+                      <LockClosedIcon class="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                        Create Certificate Authority
+                      </DialogTitle>
+                      <p class="text-sm text-text-secondary">Create a new CA for OpenVPN or IPSec</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="rounded-md text-text-tertiary hover:text-text-secondary transition-colors"
+                    @click="closeCreateCAModal"
+                  >
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
                 </div>
 
                 <form @submit.prevent="submitCreateCA" class="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
@@ -428,7 +635,7 @@
                         :class="[
                           caForm.protocol === 'openvpn'
                             ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20'
-                            : 'border-border hover:border-orange-300',
+                            : 'border-border hover:border-orange-300 dark:hover:border-orange-700',
                           'relative flex items-center justify-center p-4 rounded-lg border-2 transition-colors'
                         ]"
                       >
@@ -445,7 +652,7 @@
                         :class="[
                           caForm.protocol === 'ipsec'
                             ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                            : 'border-border hover:border-blue-300',
+                            : 'border-border hover:border-blue-300 dark:hover:border-blue-700',
                           'relative flex items-center justify-center p-4 rounded-lg border-2 transition-colors'
                         ]"
                       >
@@ -560,7 +767,7 @@
                   </div>
                 </form>
 
-                <div class="flex justify-end px-6 py-4 border-t border-border space-x-3">
+                <div class="flex justify-end px-6 py-4 border-t border-border space-x-3 flex-shrink-0">
                   <button type="button" @click="closeCreateCAModal" class="btn btn-secondary">
                     Cancel
                   </button>
@@ -579,9 +786,11 @@
       </Dialog>
     </TransitionRoot>
 
-    <!-- Issue Certificate Modal -->
+    <!-- ================================================================== -->
+    <!-- ISSUE CERTIFICATE MODAL (Headless UI)                              -->
+    <!-- ================================================================== -->
     <TransitionRoot as="template" :show="showIssueCertModal">
-      <Dialog class="relative z-50" @close="closeIssueCertModal">
+      <Dialog as="div" class="relative z-50" @close="closeIssueCertModal">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -599,24 +808,32 @@
             <TransitionChild
               as="template"
               enter="ease-out duration-300"
-              enter-from="opacity-0 translate-y-4 sm:scale-95"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
               enter-to="opacity-100 translate-y-0 sm:scale-100"
               leave="ease-in duration-200"
               leave-from="opacity-100 translate-y-0 sm:scale-100"
-              leave-to="opacity-0 translate-y-4 sm:scale-95"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg border border-border">
-                <div class="px-6 py-4 border-b border-border">
-                  <DialogTitle as="h3" class="text-lg font-semibold text-text">
-                    Issue Certificate
-                  </DialogTitle>
-                  <p class="mt-1 text-sm text-text-secondary">
-                    Issue a new certificate from {{ selectedCAForCert?.name }}
-                  </p>
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-lg flex flex-col border border-border">
+                <div class="px-6 py-4 border-b border-border flex items-center justify-between flex-shrink-0">
+                  <div>
+                    <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                      Issue Certificate
+                    </DialogTitle>
+                    <p class="text-sm text-text-secondary">
+                      Issue from {{ selectedCAForCert?.name }}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="rounded-md text-text-tertiary hover:text-text-secondary transition-colors"
+                    @click="closeIssueCertModal"
+                  >
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
                 </div>
 
                 <form @submit.prevent="submitIssueCert" class="p-6 space-y-6">
-                  <!-- Common Name -->
                   <div>
                     <label class="block text-sm font-medium text-text mb-2">
                       Common Name <span class="text-error-500">*</span>
@@ -630,7 +847,6 @@
                     />
                   </div>
 
-                  <!-- Certificate Type -->
                   <div>
                     <label class="block text-sm font-medium text-text mb-2">
                       Certificate Type <span class="text-error-500">*</span>
@@ -642,7 +858,7 @@
                         :class="[
                           certForm.certificate_type === 'client'
                             ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border hover:border-primary-300',
+                            : 'border-border hover:border-primary-300 dark:hover:border-primary-700',
                           'relative flex items-center justify-center p-3 rounded-lg border-2 transition-colors'
                         ]"
                       >
@@ -654,7 +870,7 @@
                         :class="[
                           certForm.certificate_type === 'server'
                             ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-border hover:border-primary-300',
+                            : 'border-border hover:border-primary-300 dark:hover:border-primary-700',
                           'relative flex items-center justify-center p-3 rounded-lg border-2 transition-colors'
                         ]"
                       >
@@ -663,7 +879,6 @@
                     </div>
                   </div>
 
-                  <!-- Validity -->
                   <div>
                     <label class="block text-sm font-medium text-text mb-2">Validity (days)</label>
                     <input
@@ -677,7 +892,7 @@
                   </div>
                 </form>
 
-                <div class="flex justify-end px-6 py-4 border-t border-border space-x-3">
+                <div class="flex justify-end px-6 py-4 border-t border-border space-x-3 flex-shrink-0">
                   <button type="button" @click="closeIssueCertModal" class="btn btn-secondary">
                     Cancel
                   </button>
@@ -687,6 +902,350 @@
                     class="btn btn-primary disabled:opacity-50"
                   >
                     {{ issuingCert ? 'Issuing...' : 'Issue Certificate' }}
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- ================================================================== -->
+    <!-- CA DETAIL MODAL (OpenVPN + IPSec) - Headless UI                    -->
+    <!-- ================================================================== -->
+    <TransitionRoot as="template" :show="showCADetailModal">
+      <Dialog as="div" class="relative z-50" @close="closeCADetailModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-4xl flex flex-col border border-border max-h-[85vh]">
+                <!-- Header -->
+                <div class="px-6 py-4 border-b border-border flex items-center justify-between flex-shrink-0">
+                  <div class="flex items-center space-x-3">
+                    <div :class="[
+                      'w-10 h-10 rounded-lg flex items-center justify-center',
+                      detailCA?.protocol === 'openvpn' ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-info-100 dark:bg-info-900/30'
+                    ]">
+                      <svg v-if="detailCA?.protocol === 'openvpn'" class="w-6 h-6" viewBox="0 0 24 24" fill="#EA7E20">
+                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                      </svg>
+                      <StrongSwanIcon v-else class="w-6 h-6 text-info-600 dark:text-info-400" />
+                    </div>
+                    <div>
+                      <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                        {{ detailCA?.name || 'Certificate Authority' }}
+                      </DialogTitle>
+                      <p class="text-sm text-text-secondary">
+                        {{ detailCA?.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec/IKEv2' }} PKI
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="rounded-md text-text-tertiary hover:text-text-secondary transition-colors"
+                    @click="closeCADetailModal"
+                  >
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
+                </div>
+
+                <!-- Loading -->
+                <div v-if="detailLoading" class="flex items-center justify-center py-16">
+                  <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+                  <p class="ml-4 text-sm text-text-secondary">Loading CA details...</p>
+                </div>
+
+                <!-- Content -->
+                <div v-else class="flex-1 overflow-y-auto">
+                  <!-- Stats Row -->
+                  <div class="grid grid-cols-3 gap-4 px-6 pt-5 pb-3">
+                    <div class="bg-surface-secondary rounded-lg p-4 border border-border text-center">
+                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Issued</p>
+                      <p class="mt-1 text-2xl font-bold text-text tabular-nums">{{ detailStats.totalIssued }}</p>
+                    </div>
+                    <div class="bg-surface-secondary rounded-lg p-4 border border-border text-center">
+                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
+                      <p class="mt-1 text-2xl font-bold text-success-600 dark:text-success-400 tabular-nums">{{ detailStats.active }}</p>
+                    </div>
+                    <div class="bg-surface-secondary rounded-lg p-4 border border-border text-center">
+                      <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Revoked</p>
+                      <p class="mt-1 text-2xl font-bold text-error-600 dark:text-error-400 tabular-nums">{{ detailStats.revoked }}</p>
+                    </div>
+                  </div>
+
+                  <!-- Tabs -->
+                  <div class="border-b border-border px-6">
+                    <nav class="flex -mb-px space-x-6">
+                      <button
+                        v-for="tab in detailTabs"
+                        :key="tab.id"
+                        @click="detailActiveTab = tab.id"
+                        :class="[
+                          detailActiveTab === tab.id
+                            ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                            : 'border-transparent text-text-secondary hover:text-text hover:border-border',
+                          'py-3 border-b-2 font-medium text-sm transition-colors whitespace-nowrap'
+                        ]"
+                      >
+                        {{ tab.name }}
+                      </button>
+                    </nav>
+                  </div>
+
+                  <!-- Tab Content -->
+                  <div class="p-6">
+                    <!-- Overview Tab -->
+                    <div v-if="detailActiveTab === 'overview'" class="space-y-6">
+                      <div>
+                        <h4 class="text-sm font-semibold text-text mb-4">CA Information</h4>
+                        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                          <div>
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">CA Name</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData?.name || '-' }}</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Common Name</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData?.common_name || detailCAData?.commonName || '-' }}</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Agent ID</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData?.agent_id || '-' }}</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Key</dt>
+                            <dd class="mt-1 text-sm text-text">{{ (detailCAData?.key_type || 'RSA').toUpperCase() }} {{ detailCAData?.key_size || 4096 }} bit</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Digest</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData?.digest || detailCAData?.digest_algorithm || 'SHA256' }}</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Serial</dt>
+                            <dd class="mt-1 text-sm font-mono text-text">{{ detailCAData?.ca_serial || detailCAData?.serial_number || '-' }}</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Validity</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData?.days_valid || detailCAData?.validity_days || '-' }} days</dd>
+                          </div>
+                          <div>
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Created</dt>
+                            <dd class="mt-1 text-sm text-text">{{ formatDate(detailCAData?.created_at) }}</dd>
+                          </div>
+                          <div v-if="detailCAData?.organization">
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Organization</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData.organization }}</dd>
+                          </div>
+                          <div v-if="detailCAData?.country">
+                            <dt class="text-xs font-medium text-text-secondary uppercase tracking-wider">Country</dt>
+                            <dd class="mt-1 text-sm text-text">{{ detailCAData.country }}</dd>
+                          </div>
+                        </dl>
+                      </div>
+
+                      <!-- Certificate PEM Preview -->
+                      <div v-if="detailCAData?.ca_cert || detailCACertPEM">
+                        <h4 class="text-sm font-semibold text-text mb-3">CA Certificate</h4>
+                        <div class="bg-surface-secondary rounded-lg p-4 border border-border">
+                          <pre class="text-xs text-text-secondary overflow-x-auto font-mono leading-relaxed">{{ formatCertificate(detailCAData?.ca_cert || detailCACertPEM) }}</pre>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Certificates Tab -->
+                    <div v-else-if="detailActiveTab === 'certificates'">
+                      <div v-if="detailCerts.length === 0" class="text-center py-10">
+                        <DocumentIcon class="mx-auto h-10 w-10 text-text-secondary" />
+                        <p class="mt-2 text-sm text-text-secondary">No certificates issued by this CA yet.</p>
+                      </div>
+                      <div v-else class="overflow-hidden rounded-lg border border-border">
+                        <table class="min-w-full divide-y divide-border">
+                          <thead class="bg-surface-secondary">
+                            <tr>
+                              <th class="py-3 pl-4 pr-3 text-left text-xs font-medium text-text-secondary uppercase">Common Name</th>
+                              <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Type</th>
+                              <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Serial</th>
+                              <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Expires</th>
+                              <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-border">
+                            <tr v-for="cert in detailCerts" :key="cert.id || cert.serial" class="hover:bg-surface-hover">
+                              <td class="whitespace-nowrap py-3 pl-4 pr-3 text-sm font-medium text-text">
+                                {{ cert.cn || cert.common_name }}
+                              </td>
+                              <td class="whitespace-nowrap px-3 py-3 text-sm text-text-secondary capitalize">
+                                {{ cert.certificate_type || cert.type || 'client' }}
+                              </td>
+                              <td class="whitespace-nowrap px-3 py-3 text-sm font-mono text-text-secondary">
+                                {{ (cert.serial || cert.serial_number || '-').toString().slice(0, 16) }}
+                              </td>
+                              <td class="whitespace-nowrap px-3 py-3 text-sm text-text-secondary">
+                                {{ formatDate(cert.expires_at || cert.not_after) }}
+                              </td>
+                              <td class="whitespace-nowrap px-3 py-3 text-sm">
+                                <span
+                                  :class="[
+                                    (cert.revoked || cert.revoked_at)
+                                      ? 'bg-error-100 dark:bg-error-900/30 text-error-700 dark:text-error-300'
+                                      : 'bg-success-100 dark:bg-success-900/30 text-success-700 dark:text-success-300',
+                                    'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium'
+                                  ]"
+                                >
+                                  {{ (cert.revoked || cert.revoked_at) ? 'Revoked' : 'Valid' }}
+                                </span>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <!-- CRL & Security Tab -->
+                    <div v-else-if="detailActiveTab === 'security'" class="space-y-6">
+                      <div>
+                        <h4 class="text-sm font-semibold text-text mb-3">Certificate Revocation List (CRL)</h4>
+                        <div v-if="detailCRL" class="bg-surface-secondary rounded-lg p-4 border border-border">
+                          <pre class="text-xs text-text-secondary overflow-x-auto max-h-64 font-mono">{{ detailCRL }}</pre>
+                        </div>
+                        <div v-else class="text-center py-6 bg-surface-secondary rounded-lg border border-border">
+                          <p class="text-sm text-text-secondary">No CRL data available.</p>
+                        </div>
+                      </div>
+
+                      <!-- OpenVPN-specific: DH & TLS-Auth -->
+                      <div v-if="detailCA?.protocol === 'openvpn'">
+                        <h4 class="text-sm font-semibold text-text mb-3">Diffie-Hellman Parameters</h4>
+                        <div class="bg-surface-secondary rounded-lg p-4 border border-border">
+                          <p class="text-sm text-text-secondary">
+                            Key Size: {{ detailCAData?.key_size || 4096 }} bit. DH parameters enhance Perfect Forward Secrecy (PFS).
+                          </p>
+                        </div>
+                      </div>
+
+                      <div v-if="detailCA?.protocol === 'openvpn'">
+                        <h4 class="text-sm font-semibold text-text mb-3">TLS-Auth Key</h4>
+                        <div class="bg-surface-secondary rounded-lg p-4 border border-border">
+                          <p class="text-sm text-text-secondary">
+                            TLS-Auth adds an additional HMAC layer to SSL/TLS handshake packets for extra security.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Footer Actions -->
+                <div class="flex items-center justify-between px-6 py-4 border-t border-border flex-shrink-0 bg-surface-secondary">
+                  <div class="flex items-center space-x-2">
+                    <button
+                      @click="downloadCADetailCert"
+                      class="btn btn-secondary text-sm"
+                    >
+                      <ArrowDownTrayIcon class="h-4 w-4 mr-1.5" />
+                      Download CA Cert
+                    </button>
+                    <button
+                      v-if="detailCA?.protocol === 'openvpn'"
+                      @click="generateDetailDH"
+                      class="btn btn-secondary text-sm"
+                    >
+                      <KeyIcon class="h-4 w-4 mr-1.5" />
+                      Generate DH
+                    </button>
+                  </div>
+                  <button
+                    @click="closeCADetailModal"
+                    class="btn btn-secondary text-sm"
+                  >
+                    Close
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- ================================================================== -->
+    <!-- CONFIRM DELETE MODAL (Headless UI)                                  -->
+    <!-- ================================================================== -->
+    <TransitionRoot as="template" :show="showConfirmDialog">
+      <Dialog as="div" class="relative z-[60]" @close="showConfirmDialog = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-surface shadow-xl transition-all w-full max-w-md border border-border">
+                <div class="p-6">
+                  <div class="flex items-start space-x-4">
+                    <div class="flex-shrink-0 w-10 h-10 bg-error-100 dark:bg-error-900/20 rounded-full flex items-center justify-center">
+                      <ExclamationTriangleIcon class="h-5 w-5 text-error-600 dark:text-error-400" />
+                    </div>
+                    <div class="flex-1">
+                      <DialogTitle as="h3" class="text-base font-semibold text-text">
+                        {{ confirmConfig.title }}
+                      </DialogTitle>
+                      <p class="mt-2 text-sm text-text-secondary">
+                        {{ confirmConfig.message }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex justify-end px-6 py-4 border-t border-border space-x-3 bg-surface-secondary">
+                  <button
+                    type="button"
+                    @click="showConfirmDialog = false"
+                    class="btn btn-secondary text-sm"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    @click="handleConfirmAction"
+                    class="btn btn-danger text-sm"
+                  >
+                    {{ confirmConfig.confirmText || 'Delete' }}
                   </button>
                 </div>
               </DialogPanel>
@@ -714,18 +1273,42 @@ import {
   ArrowDownTrayIcon,
   MagnifyingGlassIcon,
   ShieldCheckIcon,
-  KeyIcon
+  KeyIcon,
+  XMarkIcon,
+  ExclamationTriangleIcon,
+  GlobeAltIcon
 } from '@heroicons/vue/24/outline'
+import { ChevronDownIcon, ChevronUpIcon, ChevronUpDownIcon } from '@heroicons/vue/20/solid'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItems, MenuItem, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 
 // OpenVPN API
-import { getOpenVPNCAs, createOpenVPNCA } from '@/services/openvpnApi'
+import {
+  getOpenVPNCAs,
+  createOpenVPNCA,
+  getOpenVPNCA,
+  getOpenVPNInterfaces,
+  getOpenVPNClients,
+  getOpenVPNCRL,
+  generateOpenVPNDH,
+  deleteOpenVPNCA,
+  downloadOpenVPNClientConfig
+} from '@/services/openvpnApi'
 
 // IPSec API
-import { getIPSecCAs, createIPSecCA, getIPSecCertificates, issueIPSecCertificate } from '@/services/ipsecApi'
+import {
+  getIPSecCAs,
+  createIPSecCA,
+  getIPSecCA,
+  getIPSecCertificates,
+  issueIPSecCertificate,
+  getIPSecCACertificate,
+  getIPSecCRL,
+  deleteIPSecCA,
+  downloadIPSecCertificate
+} from '@/services/ipsecApi'
 
 const { showToast } = useToast()
 
@@ -735,9 +1318,51 @@ const activeTab = ref('cas')
 const selectedProtocol = ref('all')
 const searchQuery = ref('')
 
+// Sorting state (separate per tab)
+const caSortColumn = ref(null)
+const caSortOrder = ref(null)
+const certSortColumn = ref(null)
+const certSortOrder = ref(null)
+
+// Pagination state
+const caPage = ref(1)
+const certPage = ref(1)
+const pageSize = ref(10)
+
+// Protocol label for dropdown
+const protocolLabel = computed(() => {
+  if (selectedProtocol.value === 'openvpn') return 'OpenVPN'
+  if (selectedProtocol.value === 'ipsec') return 'IPSec'
+  return 'All Protocols'
+})
+
+// 3-state sort toggle (asc -> desc -> clear)
+const sortCABy = (column) => {
+  if (caSortColumn.value === column) {
+    if (caSortOrder.value === 'asc') caSortOrder.value = 'desc'
+    else { caSortColumn.value = null; caSortOrder.value = null }
+  } else {
+    caSortColumn.value = column
+    caSortOrder.value = 'asc'
+  }
+  caPage.value = 1
+}
+
+const sortCertBy = (column) => {
+  if (certSortColumn.value === column) {
+    if (certSortOrder.value === 'asc') certSortOrder.value = 'desc'
+    else { certSortColumn.value = null; certSortOrder.value = null }
+  } else {
+    certSortColumn.value = column
+    certSortOrder.value = 'asc'
+  }
+  certPage.value = 1
+}
+
 // Data
 const openVPNCAs = ref([])
 const ipsecCAs = ref([])
+const openVPNCertificates = ref([])
 const ipsecCertificates = ref([])
 const availableAgents = ref([])
 
@@ -747,6 +1372,21 @@ const showIssueCertModal = ref(false)
 const selectedCAForCert = ref(null)
 const creatingCA = ref(false)
 const issuingCert = ref(false)
+
+// CA Detail Modal
+const showCADetailModal = ref(false)
+const detailCA = ref(null)
+const detailCAData = ref(null)
+const detailLoading = ref(false)
+const detailActiveTab = ref('overview')
+const detailCerts = ref([])
+const detailCRL = ref(null)
+const detailCACertPEM = ref(null)
+const detailStats = ref({ totalIssued: 0, active: 0, revoked: 0 })
+
+// Confirm Dialog
+const showConfirmDialog = ref(false)
+const confirmConfig = ref({ title: '', message: '', confirmText: 'Delete', onConfirm: null })
 
 // Forms
 const caForm = ref({
@@ -767,17 +1407,11 @@ const certForm = ref({
   validity_days: 365
 })
 
-// Tabs
-const tabs = computed(() => [
-  { id: 'cas', name: 'Certificate Authorities', count: allCAs.value.length },
-  { id: 'certificates', name: 'Certificates', count: allCertificates.value.length }
-])
-
-// Protocol filters
-const protocolFilters = [
-  { value: 'all', label: 'All' },
-  { value: 'openvpn', label: 'OpenVPN' },
-  { value: 'ipsec', label: 'IPSec' }
+// Detail tabs
+const detailTabs = [
+  { id: 'overview', name: 'Overview' },
+  { id: 'certificates', name: 'Issued Certificates' },
+  { id: 'security', name: 'CRL & Security' }
 ]
 
 // Combined CAs
@@ -787,16 +1421,12 @@ const allCAs = computed(() => {
   return [...openvpn, ...ipsec]
 })
 
-// Filtered CAs
+// Filtered CAs (with sorting)
 const filteredCAs = computed(() => {
   let cas = allCAs.value
-
-  // Protocol filter
   if (selectedProtocol.value !== 'all') {
     cas = cas.filter(ca => ca.protocol === selectedProtocol.value)
   }
-
-  // Search filter
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
     cas = cas.filter(ca =>
@@ -805,26 +1435,53 @@ const filteredCAs = computed(() => {
       ca.agent_id?.toLowerCase().includes(query)
     )
   }
-
+  // Apply sorting
+  if (caSortColumn.value && caSortOrder.value) {
+    cas = [...cas].sort((a, b) => {
+      let aVal = a[caSortColumn.value]
+      let bVal = b[caSortColumn.value]
+      // Handle certificate_count alias
+      if (caSortColumn.value === 'certificate_count') {
+        aVal = a.certificate_count || a.certificates_issued || 0
+        bVal = b.certificate_count || b.certificates_issued || 0
+      }
+      // Handle expires alias
+      if (caSortColumn.value === 'expires_at') {
+        aVal = a.expires_at || a.not_after || ''
+        bVal = b.expires_at || b.not_after || ''
+      }
+      if (aVal == null) aVal = ''
+      if (bVal == null) bVal = ''
+      if (typeof aVal === 'string') aVal = aVal.toLowerCase()
+      if (typeof bVal === 'string') bVal = bVal.toLowerCase()
+      if (aVal < bVal) return caSortOrder.value === 'asc' ? -1 : 1
+      if (aVal > bVal) return caSortOrder.value === 'asc' ? 1 : -1
+      return 0
+    })
+  }
   return cas
+})
+
+// Paginated CAs
+const caTotalPages = computed(() => Math.max(1, Math.ceil(filteredCAs.value.length / pageSize.value)))
+const paginatedCAs = computed(() => {
+  const start = (caPage.value - 1) * pageSize.value
+  return filteredCAs.value.slice(start, start + pageSize.value)
 })
 
 // All Certificates
 const allCertificates = computed(() => {
-  // IPSec certificates (OpenVPN doesn't have separate certificate listing yet)
-  return ipsecCertificates.value.map(cert => ({ ...cert, protocol: 'ipsec' }))
+  const openvpn = openVPNCertificates.value.map(cert => ({ ...cert, protocol: 'openvpn' }))
+  const ipsec = ipsecCertificates.value.map(cert => ({ ...cert, protocol: 'ipsec' }))
+  return [...openvpn, ...ipsec]
 })
 
-// Filtered Certificates
+// Filtered Certificates (with sorting)
 const filteredCertificates = computed(() => {
   let certs = allCertificates.value
-
-  // Protocol filter
   if (selectedProtocol.value !== 'all') {
     certs = certs.filter(cert => cert.protocol === selectedProtocol.value)
   }
-
-  // Search filter
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
     certs = certs.filter(cert =>
@@ -832,8 +1489,38 @@ const filteredCertificates = computed(() => {
       cert.ca_name?.toLowerCase().includes(query)
     )
   }
-
+  // Apply sorting
+  if (certSortColumn.value && certSortOrder.value) {
+    certs = [...certs].sort((a, b) => {
+      let aVal = a[certSortColumn.value]
+      let bVal = b[certSortColumn.value]
+      // Handle status sorting (revoked_at presence)
+      if (certSortColumn.value === 'status') {
+        aVal = a.revoked_at ? 'revoked' : 'active'
+        bVal = b.revoked_at ? 'revoked' : 'active'
+      }
+      // Handle type alias
+      if (certSortColumn.value === 'certificate_type') {
+        aVal = a.certificate_type || a.type || 'client'
+        bVal = b.certificate_type || b.type || 'client'
+      }
+      if (aVal == null) aVal = ''
+      if (bVal == null) bVal = ''
+      if (typeof aVal === 'string') aVal = aVal.toLowerCase()
+      if (typeof bVal === 'string') bVal = bVal.toLowerCase()
+      if (aVal < bVal) return certSortOrder.value === 'asc' ? -1 : 1
+      if (aVal > bVal) return certSortOrder.value === 'asc' ? 1 : -1
+      return 0
+    })
+  }
   return certs
+})
+
+// Paginated Certificates
+const certTotalPages = computed(() => Math.max(1, Math.ceil(filteredCertificates.value.length / pageSize.value)))
+const paginatedCertificates = computed(() => {
+  const start = (certPage.value - 1) * pageSize.value
+  return filteredCertificates.value.slice(start, start + pageSize.value)
 })
 
 // Stats
@@ -853,7 +1540,6 @@ const formatExpiry = (date) => {
   const d = new Date(date)
   const now = new Date()
   const daysUntil = Math.ceil((d - now) / (1000 * 60 * 60 * 24))
-
   if (daysUntil < 0) return 'Expired'
   if (daysUntil < 30) return `${daysUntil} days`
   if (daysUntil < 365) return `${Math.floor(daysUntil / 30)} months`
@@ -865,21 +1551,40 @@ const getExpiryClass = (date) => {
   const d = new Date(date)
   const now = new Date()
   const daysUntil = Math.ceil((d - now) / (1000 * 60 * 60 * 24))
-
   if (daysUntil < 0) return 'text-error-600 dark:text-error-400'
   if (daysUntil < 30) return 'text-warning-600 dark:text-warning-400'
   return 'text-text-secondary'
+}
+
+const formatDate = (date) => {
+  if (!date) return 'N/A'
+  return new Date(date).toLocaleString()
+}
+
+const formatCertificate = (cert) => {
+  if (!cert) return 'No certificate data'
+  const lines = cert.split('\n')
+  const filtered = lines.filter(line =>
+    !line.includes('BEGIN CERTIFICATE') &&
+    !line.includes('END CERTIFICATE')
+  )
+  return `-----BEGIN CERTIFICATE-----\n${filtered.slice(0, 8).join('\n')}\n... (truncated) ...\n-----END CERTIFICATE-----`
 }
 
 // Load Data
 const loadData = async () => {
   loading.value = true
   try {
+    // Phase 1: Load CAs and agents in parallel
     await Promise.all([
       loadOpenVPNCAs(),
       loadIPSecCAs(),
-      loadIPSecCertificates(),
       loadAgents()
+    ])
+    // Phase 2: Load certificates (depends on CAs being loaded first)
+    await Promise.all([
+      loadOpenVPNCertificates(),
+      loadIPSecCertificates()
     ])
   } finally {
     loading.value = false
@@ -904,17 +1609,49 @@ const loadIPSecCAs = async () => {
   }
 }
 
+const loadOpenVPNCertificates = async () => {
+  try {
+    const allClients = []
+    for (const ca of openVPNCAs.value) {
+      try {
+        // Get interfaces for this CA, then get clients per interface
+        const ifaceResponse = await getOpenVPNInterfaces()
+        const allInterfaces = ifaceResponse.data?.interfaces || ifaceResponse.interfaces || []
+        const caInterfaces = allInterfaces.filter(iface => iface.ca_id === ca.id)
+
+        for (const iface of caInterfaces) {
+          const clientsResponse = await getOpenVPNClients({ interface_id: iface.id })
+          const clients = clientsResponse.data?.clients || clientsResponse.clients || []
+          clients.forEach(client => {
+            allClients.push({
+              id: client.id,
+              common_name: client.client_name || client.common_name,
+              certificate_type: 'client',
+              serial_number: client.certificate_serial || '',
+              ca_name: ca.name,
+              expires_at: client.certificate_expires_at,
+              revoked_at: client.certificate_revoked ? client.certificate_revoked_at || true : null
+            })
+          })
+        }
+      } catch (err) {
+        console.warn(`Failed to load OpenVPN certificates for CA ${ca.id}:`, err)
+      }
+    }
+    openVPNCertificates.value = allClients
+  } catch (error) {
+    console.error('Failed to load OpenVPN certificates:', error)
+  }
+}
+
 const loadIPSecCertificates = async () => {
   try {
-    // Load certificates for each IPSec CA
     const allCerts = []
     for (const ca of ipsecCAs.value) {
       try {
         const response = await getIPSecCertificates(ca.id)
         const certs = response.certificates || response || []
-        certs.forEach(cert => {
-          cert.ca_name = ca.name
-        })
+        certs.forEach(cert => { cert.ca_name = ca.name })
         allCerts.push(...certs)
       } catch (err) {
         console.warn(`Failed to load certificates for CA ${ca.id}:`, err)
@@ -931,7 +1668,6 @@ const loadAgents = async () => {
     const response = await apiRequest('/api/v1/agents')
     const agents = response.agents || response || []
     availableAgents.value = agents.map(a => a.id || a.agent_id).filter(Boolean)
-
     if (availableAgents.value.length === 0) {
       availableAgents.value = ['agent-privycs-dev']
     }
@@ -941,23 +1677,13 @@ const loadAgents = async () => {
   }
 }
 
-// Modal handlers
-const openCreateCAModal = () => {
-  showCreateCAModal.value = true
-}
-
+// Create CA Modal
+const openCreateCAModal = () => { showCreateCAModal.value = true }
 const closeCreateCAModal = () => {
   showCreateCAModal.value = false
   caForm.value = {
-    protocol: 'openvpn',
-    agent_id: '',
-    name: '',
-    common_name: '',
-    organization: '',
-    country: '',
-    key_type: 'rsa',
-    key_size: 4096,
-    validity_days: 3650
+    protocol: 'openvpn', agent_id: '', name: '', common_name: '',
+    organization: '', country: '', key_type: 'rsa', key_size: 4096, validity_days: 3650
   }
 }
 
@@ -974,13 +1700,11 @@ const submitCreateCA = async () => {
       key_size: caForm.value.key_size,
       validity_days: caForm.value.validity_days
     }
-
     if (caForm.value.protocol === 'openvpn') {
       await createOpenVPNCA(data)
     } else {
       await createIPSecCA(data)
     }
-
     showToast(`CA "${data.name}" created successfully`, 'success')
     closeCreateCAModal()
     await loadData()
@@ -992,6 +1716,7 @@ const submitCreateCA = async () => {
   }
 }
 
+// Issue Certificate Modal
 const openIssueCertModal = (ca) => {
   selectedCAForCert.value = ca
   showIssueCertModal.value = true
@@ -1000,16 +1725,11 @@ const openIssueCertModal = (ca) => {
 const closeIssueCertModal = () => {
   showIssueCertModal.value = false
   selectedCAForCert.value = null
-  certForm.value = {
-    common_name: '',
-    certificate_type: 'client',
-    validity_days: 365
-  }
+  certForm.value = { common_name: '', certificate_type: 'client', validity_days: 365 }
 }
 
 const submitIssueCert = async () => {
   if (!selectedCAForCert.value) return
-
   issuingCert.value = true
   try {
     const data = {
@@ -1017,16 +1737,13 @@ const submitIssueCert = async () => {
       certificate_type: certForm.value.certificate_type,
       validity_days: certForm.value.validity_days
     }
-
     if (selectedCAForCert.value.protocol === 'ipsec') {
       await issueIPSecCertificate(selectedCAForCert.value.id, data)
     } else {
-      // OpenVPN certificate issuance would go here
       showToast('OpenVPN certificate issuance not yet implemented', 'warning')
       closeIssueCertModal()
       return
     }
-
     showToast(`Certificate for "${data.common_name}" issued successfully`, 'success')
     closeIssueCertModal()
     await loadData()
@@ -1038,27 +1755,235 @@ const submitIssueCert = async () => {
   }
 }
 
-const openCADetail = (ca) => {
-  if (ca.protocol === 'openvpn') {
-    // Navigate to OpenVPN CA detail
-    window.location.href = `/vpn/openvpn/pki/cas/${ca.id}`
-  } else {
-    // For IPSec, show inline details or navigate
-    showToast('IPSec CA detail view coming soon', 'info')
+// CA Detail Modal
+const openCADetail = async (ca) => {
+  detailCA.value = ca
+  detailActiveTab.value = 'overview'
+  detailCAData.value = null
+  detailCerts.value = []
+  detailCRL.value = null
+  detailCACertPEM.value = null
+  detailStats.value = { totalIssued: 0, active: 0, revoked: 0 }
+  showCADetailModal.value = true
+  detailLoading.value = true
+
+  try {
+    if (ca.protocol === 'openvpn') {
+      await loadOpenVPNCADetail(ca.id)
+    } else {
+      await loadIPSecCADetail(ca.id)
+    }
+  } catch (error) {
+    console.error('Failed to load CA detail:', error)
+    showToast('Failed to load CA details', 'error')
+  } finally {
+    detailLoading.value = false
   }
 }
 
+const loadOpenVPNCADetail = async (caId) => {
+  const response = await getOpenVPNCA(caId)
+  detailCAData.value = response.data || response
+
+  // Load certificates from interfaces using this CA
+  try {
+    const interfacesResponse = await getOpenVPNInterfaces()
+    const allInterfaces = interfacesResponse.data?.interfaces || interfacesResponse.interfaces || []
+    const caInterfaces = allInterfaces.filter(iface => iface.ca_id === parseInt(caId))
+
+    const allClients = []
+    for (const iface of caInterfaces) {
+      const clientsResponse = await getOpenVPNClients({ interface_id: iface.id })
+      const clients = clientsResponse.data?.clients || clientsResponse.clients || []
+      allClients.push(...clients)
+    }
+
+    detailCerts.value = allClients.map(client => ({
+      cn: client.client_name,
+      serial: client.certificate_serial || 'N/A',
+      issued_at: client.certificate_issued_at,
+      expires_at: client.certificate_expires_at,
+      revoked: client.certificate_revoked
+    }))
+
+    detailStats.value = {
+      totalIssued: allClients.length,
+      active: allClients.filter(c => !c.certificate_revoked).length,
+      revoked: allClients.filter(c => c.certificate_revoked).length
+    }
+  } catch (error) {
+    console.warn('Failed to load OpenVPN CA statistics:', error)
+  }
+
+  // Load CRL
+  try {
+    const crlResponse = await getOpenVPNCRL(caId)
+    detailCRL.value = crlResponse?.crl_pem || crlResponse?.data?.crl_pem || null
+  } catch (error) {
+    if (!error.message?.includes('404') && error.status !== 404) {
+      console.warn('Failed to load CRL:', error)
+    }
+  }
+}
+
+const loadIPSecCADetail = async (caId) => {
+  const response = await getIPSecCA(caId)
+  detailCAData.value = response.data || response
+
+  // Load certificate PEM
+  try {
+    const certResponse = await getIPSecCACertificate(caId)
+    detailCACertPEM.value = certResponse?.certificate || certResponse?.ca_cert || certResponse?.data?.certificate || null
+  } catch (error) {
+    console.warn('Failed to load IPSec CA certificate:', error)
+  }
+
+  // Load certificates
+  try {
+    const certsResponse = await getIPSecCertificates(caId)
+    const certs = certsResponse.certificates || certsResponse || []
+    detailCerts.value = certs
+
+    detailStats.value = {
+      totalIssued: certs.length,
+      active: certs.filter(c => !c.revoked_at).length,
+      revoked: certs.filter(c => c.revoked_at).length
+    }
+  } catch (error) {
+    console.warn('Failed to load IPSec certificates:', error)
+  }
+
+  // Load CRL
+  try {
+    const crlResponse = await getIPSecCRL(caId)
+    detailCRL.value = crlResponse?.crl_pem || crlResponse?.data?.crl_pem || null
+  } catch (error) {
+    if (!error.message?.includes('404') && error.status !== 404) {
+      console.warn('Failed to load IPSec CRL:', error)
+    }
+  }
+}
+
+const closeCADetailModal = () => {
+  showCADetailModal.value = false
+  detailCA.value = null
+  detailCAData.value = null
+}
+
+const downloadCADetailCert = () => {
+  const certPEM = detailCAData.value?.ca_cert || detailCACertPEM.value
+  if (!certPEM) {
+    showToast('No CA certificate available for download', 'warning')
+    return
+  }
+  const blob = new Blob([certPEM], { type: 'application/x-pem-file' })
+  const url = window.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${detailCA.value?.name || 'ca'}-certificate.crt`
+  document.body.appendChild(a)
+  a.click()
+  window.URL.revokeObjectURL(url)
+  document.body.removeChild(a)
+  showToast('CA certificate downloaded', 'success')
+}
+
+const generateDetailDH = async () => {
+  if (!detailCA.value || detailCA.value.protocol !== 'openvpn') return
+  try {
+    await generateOpenVPNDH(detailCA.value.id, detailCAData.value?.key_size || 2048)
+    showToast('DH parameters generation started', 'success')
+  } catch (error) {
+    console.error('Failed to generate DH params:', error)
+    showToast(error.message || 'Failed to generate DH parameters', 'error')
+  }
+}
+
+// Delete CA
 const confirmDeleteCA = (ca) => {
-  showToast('Delete CA functionality coming soon', 'info')
+  confirmConfig.value = {
+    title: `Delete ${ca.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec'} CA`,
+    message: `Are you sure you want to delete CA "${ca.name}"? This action cannot be undone and will invalidate all certificates issued by this CA.`,
+    confirmText: 'Delete CA',
+    onConfirm: async () => {
+      try {
+        if (ca.protocol === 'openvpn') {
+          await deleteOpenVPNCA(ca.id)
+        } else {
+          await deleteIPSecCA(ca.id)
+        }
+        showToast(`CA "${ca.name}" deleted successfully`, 'success')
+        await loadData()
+      } catch (error) {
+        console.error('Failed to delete CA:', error)
+        showToast(error.message || 'Failed to delete CA', 'error')
+      }
+    }
+  }
+  showConfirmDialog.value = true
+}
+
+const handleConfirmAction = () => {
+  showConfirmDialog.value = false
+  if (confirmConfig.value.onConfirm) {
+    confirmConfig.value.onConfirm()
+  }
 }
 
 const confirmRevokeCert = (cert) => {
   showToast('Revoke certificate functionality coming soon', 'info')
 }
 
-const downloadCert = (cert) => {
-  showToast('Download certificate functionality coming soon', 'info')
+const downloadCert = async (cert) => {
+  try {
+    // Route download by protocol
+    if (cert.protocol === 'openvpn') {
+      await downloadOpenVPNClientConfig(cert.id)
+      showToast(`Configuration for "${cert.common_name}" downloaded`, 'success')
+      return
+    }
+
+    // IPSec: download PEM bundle
+    const bundle = await downloadIPSecCertificate(cert.id)
+
+    // Build PEM bundle content
+    let content = ''
+    if (bundle.certificate) {
+      content += `# Client Certificate: ${bundle.common_name}\n`
+      content += bundle.certificate + '\n'
+    }
+    if (bundle.private_key) {
+      content += `# Private Key: ${bundle.common_name}\n`
+      content += bundle.private_key + '\n'
+    }
+    if (bundle.ca_certificate) {
+      content += `# CA Certificate: ${bundle.ca_name}\n`
+      content += bundle.ca_certificate + '\n'
+    }
+
+    // Trigger browser download
+    const blob = new Blob([content], { type: 'application/x-pem-file' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${cert.common_name || 'certificate'}.pem`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+
+    showToast(`Certificate "${cert.common_name}" downloaded`, 'success')
+  } catch (err) {
+    console.error('Failed to download certificate:', err)
+    showToast('Failed to download certificate: ' + (err.message || 'Unknown error'), 'error')
+  }
 }
+
+// Reset pagination when filters change
+watch([selectedProtocol, searchQuery], () => {
+  caPage.value = 1
+  certPage.value = 1
+})
 
 // Watch for key type changes to adjust key size
 watch(() => caForm.value.key_type, (newType) => {

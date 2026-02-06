@@ -255,6 +255,8 @@ const loadInterface = async () => {
     let endpoint
     if (props.vpnType === 'openvpn') {
       endpoint = `/api/v1/openvpn/interfaces/${props.interfaceId}`
+    } else if (props.vpnType === 'ipsec') {
+      endpoint = `/api/v1/ipsec/interfaces/${props.interfaceId}`
     } else {
       endpoint = `/api/v1/interfaces/${props.interfaceId}`
     }
@@ -283,7 +285,16 @@ const loadPrimaryProvider = async () => {
 
   primaryProviderLoading.value = true
   try {
-    const response = await apiRequest(`/api/v1/interfaces/${interfaceData.value.overlay_provider_interface_id}`)
+    // Route to correct API endpoint based on VPN type
+    let providerEndpoint
+    if (props.vpnType === 'openvpn') {
+      providerEndpoint = `/api/v1/openvpn/interfaces/${interfaceData.value.overlay_provider_interface_id}`
+    } else if (props.vpnType === 'ipsec') {
+      providerEndpoint = `/api/v1/ipsec/interfaces/${interfaceData.value.overlay_provider_interface_id}`
+    } else {
+      providerEndpoint = `/api/v1/interfaces/${interfaceData.value.overlay_provider_interface_id}`
+    }
+    const response = await apiRequest(providerEndpoint)
     primaryProvider.value = response
   } catch (err) {
     console.error('Failed to load primary provider:', err)

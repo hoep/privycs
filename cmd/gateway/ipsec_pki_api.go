@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/lib/pq"
 )
@@ -121,8 +122,17 @@ func (g *Gateway) HandleCreateIPSecCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Send command to agent to generate CA certificate
-	// For now, we'll generate a self-signed CA locally or expect cert/key to be provided
+	// Generate real CA certificate and private key
+	certPEM, keyPEM, err := generateIPSecCACertKeyPair(&req)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate IPSec CA certificate: %v", err)
+		http.Error(w, "Failed to generate CA certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Set on request so createIPSecCA stores real PEM data
+	req.CACertificate = certPEM
+	req.CAKey = keyPEM
 
 	// Create CA in database
 	created, err := g.createIPSecCA(r.Context(), &req)
@@ -130,6 +140,11 @@ func (g *Gateway) HandleCreateIPSecCA(w http.ResponseWriter, r *http.Request) {
 		log.Printf("ERROR: Failed to create IPSec CA: %v", err)
 		http.Error(w, "Failed to create CA", http.StatusInternalServerError)
 		return
+	}
+
+	// Deploy CA certificate to agent (fire-and-forget)
+	if deployErr := g.deployIPSecCAToAgent(req.AgentID, created.ID, created.Name, certPEM); deployErr != nil {
+		log.Printf("WARN: Failed to deploy CA cert to agent (can retry later): %v", deployErr)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -262,16 +277,40 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 		req.ValidityDays = 365 // 1 year
 	}
 
-	// TODO: Send command to agent to issue certificate using CA
-	// For now, create placeholder in database
-	_ = ca
+	// Verify CA has real certificate and key data
+	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
+		log.Printf("ERROR: CA %d has no certificate or key data", caID)
+		http.Error(w, "CA has no certificate data - regenerate the CA first", http.StatusPreconditionFailed)
+		return
+	}
 
-	// Create certificate in database
-	created, err := g.createIPSecCertificate(r.Context(), &req)
+	// Get next serial number from CA
+	nextSerial, err := g.getAndIncrementCASerial(r.Context(), caID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get next serial for CA %d: %v", caID, err)
+		http.Error(w, "Failed to allocate serial number", http.StatusInternalServerError)
+		return
+	}
+
+	// Generate real certificate signed by the CA
+	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, &req, nextSerial)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate IPSec certificate: %v", err)
+		http.Error(w, "Failed to generate certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Create certificate in database with real PEM data
+	created, err := g.createIPSecCertificate(r.Context(), &req, certPEM, keyPEM)
 	if err != nil {
 		log.Printf("ERROR: Failed to create IPSec certificate: %v", err)
 		http.Error(w, "Failed to issue certificate", http.StatusInternalServerError)
 		return
+	}
+
+	// Deploy certificate and key to agent (fire-and-forget)
+	if deployErr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, req.CommonName, certPEM, keyPEM); deployErr != nil {
+		log.Printf("WARN: Failed to deploy cert to agent (can retry later): %v", deployErr)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -443,7 +482,8 @@ func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset
 	query := `
 		SELECT ca.id, ca.agent_id, ca.name, ca.common_name, ca.organization, ca.organizational_unit,
 		       ca.country, ca.state, ca.locality, ca.key_type, ca.key_size, ca.validity_days,
-		       ca.ca_certificate, ca.ca_key_encrypted, ca.crl_distribution_points,
+		       ca.ca_certificate, ca.ca_key_encrypted, COALESCE(ca.ca_serial, 1),
+		       ca.crl_distribution_points,
 		       ca.issued_at, ca.expires_at, ca.created_at, ca.updated_at,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_certificates c WHERE c.ca_id = ca.id), 0) as certificate_count
 		FROM ipsec_certificate_authorities ca
@@ -487,7 +527,8 @@ func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset
 		err := rows.Scan(
 			&ca.ID, &ca.AgentID, &ca.Name, &ca.CommonName, &ca.Organization, &ca.OrganizationalUnit,
 			&ca.Country, &ca.State, &ca.Locality, &ca.KeyType, &ca.KeySize, &ca.ValidityDays,
-			&ca.CACertificate, &ca.CAKeyEncrypted, pq.Array(&ca.CRLDistributionPoints),
+			&ca.CACertificate, &ca.CAKeyEncrypted, &ca.CASerial,
+			pq.Array(&ca.CRLDistributionPoints),
 			&ca.IssuedAt, &ca.ExpiresAt, &ca.CreatedAt, &ca.UpdatedAt,
 			&ca.CertificateCount,
 		)
@@ -507,7 +548,8 @@ func (g *Gateway) getIPSecCAByID(ctx context.Context, id int) (*IPSecCertificate
 	query := `
 		SELECT ca.id, ca.agent_id, ca.name, ca.common_name, ca.organization, ca.organizational_unit,
 		       ca.country, ca.state, ca.locality, ca.key_type, ca.key_size, ca.validity_days,
-		       ca.ca_certificate, ca.ca_key_encrypted, ca.crl_distribution_points,
+		       ca.ca_certificate, ca.ca_key_encrypted, COALESCE(ca.ca_serial, 1),
+		       ca.crl_distribution_points,
 		       ca.issued_at, ca.expires_at, ca.created_at, ca.updated_at,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_certificates c WHERE c.ca_id = ca.id), 0) as certificate_count
 		FROM ipsec_certificate_authorities ca
@@ -518,7 +560,8 @@ func (g *Gateway) getIPSecCAByID(ctx context.Context, id int) (*IPSecCertificate
 	err := db.QueryRowContext(ctx, query, id).Scan(
 		&ca.ID, &ca.AgentID, &ca.Name, &ca.CommonName, &ca.Organization, &ca.OrganizationalUnit,
 		&ca.Country, &ca.State, &ca.Locality, &ca.KeyType, &ca.KeySize, &ca.ValidityDays,
-		&ca.CACertificate, &ca.CAKeyEncrypted, pq.Array(&ca.CRLDistributionPoints),
+		&ca.CACertificate, &ca.CAKeyEncrypted, &ca.CASerial,
+		pq.Array(&ca.CRLDistributionPoints),
 		&ca.IssuedAt, &ca.ExpiresAt, &ca.CreatedAt, &ca.UpdatedAt,
 		&ca.CertificateCount,
 	)
@@ -683,7 +726,7 @@ func (g *Gateway) getIPSecCertificateByID(ctx context.Context, id int) (*IPSecCe
 	return &c, nil
 }
 
-func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCertificateRequest) (*IPSecCertificate, error) {
+func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCertificateRequest, certPEM, keyPEM string) (*IPSecCertificate, error) {
 	db := g.dbManager.GetDB()
 
 	// Generate serial number
@@ -702,15 +745,11 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 		RETURNING id, created_at
 	`
 
-	// TODO: Generate actual certificate using CA
-	certificatePem := "" // Placeholder - will be generated by agent
-	privateKey := ""     // Placeholder - will be generated by agent
-
 	var id int
 	var createdAt time.Time
 	err := db.QueryRowContext(ctx, query,
 		req.CAID, req.CommonName, req.CertificateType, serialNumber,
-		certificatePem, privateKey,
+		certPEM, keyPEM,
 		issuedAt, expiresAt,
 	).Scan(&id, &createdAt)
 	if err != nil {
@@ -791,4 +830,185 @@ func convertIPSecCertificateToResponse(c IPSecCertificate) IPSecCertificateRespo
 		CreatedAt:        c.CreatedAt,
 		UpdatedAt:        c.UpdatedAt,
 	}
+}
+
+// ============================================================================
+// Agent Deployment Helpers
+// ============================================================================
+
+// deployIPSecCAToAgent sends the CA certificate to the agent for deployment
+// to /etc/swanctl/x509ca/. Fire-and-forget: logs errors but doesn't block.
+func (g *Gateway) deployIPSecCAToAgent(agentID string, caID int, name, certPEM string) error {
+	agent := g.GetAgentByID(agentID)
+	if agent == nil {
+		return fmt.Errorf("agent %s not connected", agentID)
+	}
+
+	msg := GatewayMessage{
+		Type:      "ipsec_load_cert",
+		AgentID:   agentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"type": "x509ca",
+			"name": sanitizeCertName(name),
+			"data": certPEM,
+		},
+	}
+
+	log.Printf("INFO: Deploying IPSec CA %q (id=%d) to agent %s", name, caID, agentID)
+	if err := agent.SendMessage(msg); err != nil {
+		return fmt.Errorf("failed to send CA cert to agent: %w", err)
+	}
+	return nil
+}
+
+// deployIPSecCertToAgent sends a certificate and its private key to the agent
+// for deployment to /etc/swanctl/x509/ and /etc/swanctl/private/.
+func (g *Gateway) deployIPSecCertToAgent(agentID string, certID int, name, certPEM, keyPEM string) error {
+	agent := g.GetAgentByID(agentID)
+	if agent == nil {
+		return fmt.Errorf("agent %s not connected", agentID)
+	}
+
+	safeName := sanitizeCertName(name)
+
+	// Deploy certificate
+	certMsg := GatewayMessage{
+		Type:      "ipsec_load_cert",
+		AgentID:   agentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"type": "x509",
+			"name": safeName,
+			"data": certPEM,
+		},
+	}
+
+	log.Printf("INFO: Deploying IPSec cert %q (id=%d) to agent %s", name, certID, agentID)
+	if err := agent.SendMessage(certMsg); err != nil {
+		return fmt.Errorf("failed to send cert to agent: %w", err)
+	}
+
+	// Deploy private key
+	keyMsg := GatewayMessage{
+		Type:      "ipsec_load_key",
+		AgentID:   agentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data: map[string]interface{}{
+			"type": "rsa",
+			"name": safeName,
+			"data": keyPEM,
+		},
+	}
+
+	if err := agent.SendMessage(keyMsg); err != nil {
+		return fmt.Errorf("failed to send private key to agent: %w", err)
+	}
+
+	return nil
+}
+
+// getAndIncrementCASerial atomically reads and increments the CA serial counter.
+func (g *Gateway) getAndIncrementCASerial(ctx context.Context, caID int) (int64, error) {
+	db := g.dbManager.GetDB()
+
+	var serial int64
+	err := db.QueryRowContext(ctx,
+		`UPDATE ipsec_certificate_authorities
+		 SET ca_serial = ca_serial + 1, updated_at = NOW()
+		 WHERE id = $1
+		 RETURNING ca_serial`,
+		caID,
+	).Scan(&serial)
+	if err != nil {
+		return 0, fmt.Errorf("failed to increment CA serial: %w", err)
+	}
+
+	return serial, nil
+}
+
+// sanitizeCertName produces a safe filename component from a certificate name.
+func sanitizeCertName(name string) string {
+	safe := make([]byte, 0, len(name))
+	for _, c := range []byte(name) {
+		switch {
+		case c >= 'a' && c <= 'z',
+			c >= 'A' && c <= 'Z',
+			c >= '0' && c <= '9',
+			c == '-', c == '_', c == '.':
+			safe = append(safe, c)
+		case c == ' ':
+			safe = append(safe, '_')
+		default:
+			safe = append(safe, '_')
+		}
+	}
+	if len(safe) == 0 {
+		return "cert"
+	}
+	return string(safe)
+}
+
+// ============================================================================
+// Certificate Download Handler
+// ============================================================================
+
+// HandleDownloadIPSecCertificate returns a certificate bundle for client configuration.
+// GET /api/v1/ipsec/certificates/{id}/download
+func (g *Gateway) HandleDownloadIPSecCertificate(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid certificate ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get certificate
+	cert, err := g.getIPSecCertificateByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Certificate not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec certificate %d: %v", id, err)
+		http.Error(w, "Failed to retrieve certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Verify certificate has PEM data
+	if cert.Certificate == "" {
+		http.Error(w, "Certificate has no PEM data", http.StatusPreconditionFailed)
+		return
+	}
+
+	// Get CA certificate for the bundle
+	ca, err := g.getIPSecCAByID(r.Context(), cert.CAID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get CA for certificate %d: %v", id, err)
+		http.Error(w, "Failed to retrieve CA certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Build response bundle
+	bundle := map[string]interface{}{
+		"certificate_id":   cert.ID,
+		"common_name":      cert.CommonName,
+		"certificate_type": cert.CertificateType,
+		"ca_name":          ca.Name,
+		"ca_certificate":   ca.CACertificate,
+		"certificate":      cert.Certificate,
+		"issued_at":        cert.IssuedAt,
+		"expires_at":       cert.ExpiresAt,
+	}
+
+	// Include private key only for the certificate owner
+	if cert.PrivateKeyEncrypted != nil && *cert.PrivateKeyEncrypted != "" {
+		bundle["private_key"] = *cert.PrivateKeyEncrypted
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, bundle)
 }

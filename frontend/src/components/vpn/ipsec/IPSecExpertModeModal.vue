@@ -408,21 +408,24 @@
 
                     <!-- Certificate Selection (pubkey) -->
                     <div v-if="formData.auth_method === 'pubkey'">
+                      <label class="block text-sm font-medium text-text mb-2">CA Certificate <span class="text-error-500">*</span></label>
+                      <ThemedSelect
+                        v-model="formData.ca_cert_id"
+                        :options="caOptions"
+                        placeholder="Select CA..."
+                      />
+                    </div>
+
+                    <div v-if="formData.auth_method === 'pubkey'">
                       <label class="block text-sm font-medium text-text mb-2">Local Certificate</label>
                       <ThemedSelect
                         v-model="formData.local_cert_id"
                         :options="certificateOptions"
                         placeholder="Select certificate..."
                       />
-                    </div>
-
-                    <div v-if="formData.auth_method === 'pubkey'">
-                      <label class="block text-sm font-medium text-text mb-2">CA Certificate</label>
-                      <ThemedSelect
-                        v-model="formData.ca_cert_id"
-                        :options="caOptions"
-                        placeholder="Select CA..."
-                      />
+                      <p v-if="!formData.local_cert_id && formData.ca_cert_id" class="mt-1 text-xs text-info-600 dark:text-info-400">
+                        Auto-create "{{ formData.interface_name || 'interface' }}-cert" on submit
+                      </p>
                     </div>
 
                     <!-- EAP-TLS Notice -->
@@ -681,7 +684,7 @@ import {
   ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
-import { createIPSecInterface, getIPSecCAs, getIPSecCertificates } from '@/services/ipsecApi'
+import { createIPSecInterface, getIPSecCAs, getIPSecCertificates, issueIPSecCertificate } from '@/services/ipsecApi'
 import { getProviderInterfaces } from '@/services/overlayApi'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import { useToast } from '@/composables/useToast'
@@ -856,7 +859,7 @@ const isTabValid = (tabId) => {
     case 'auth':
       if (!formData.value.auth_method) return false
       if (formData.value.auth_method === 'psk' && !formData.value.psk) return false
-      if (formData.value.auth_method === 'pubkey' && !formData.value.local_cert_id) return false
+      if (formData.value.auth_method === 'pubkey' && !formData.value.local_cert_id && !formData.value.ca_cert_id) return false
       if (formData.value.auth_method === 'eap-mschapv2' && (!formData.value.eap_identity || !formData.value.eap_secret)) return false
       return true
     case 'security':
@@ -919,6 +922,27 @@ const closeModal = () => {
 const createInterface = async () => {
   try {
     creating.value = true
+
+    // Auto-create certificate if pubkey auth with CA but no cert selected
+    if (formData.value.auth_method === 'pubkey' && formData.value.ca_cert_id && !formData.value.local_cert_id) {
+      try {
+        const certName = `${formData.value.interface_name}-cert`
+        showToast(`Auto-creating certificate "${certName}"...`, 'info')
+        const certResponse = await issueIPSecCertificate(formData.value.ca_cert_id, {
+          common_name: certName,
+          cert_type: 'client',
+          validity_days: 365
+        })
+        const newCert = certResponse.certificate || certResponse
+        formData.value.local_cert_id = newCert.id
+        certificates.value = [...certificates.value, newCert]
+      } catch (certError) {
+        console.error('Failed to auto-create certificate:', certError)
+        showToast('Failed to auto-create certificate: ' + (certError.message || 'Unknown error'), 'error')
+        creating.value = false
+        return
+      }
+    }
 
     // Build request payload with all provided values
     const payload = {
@@ -1095,6 +1119,13 @@ const getVpnTypeName = (vpnType) => {
 
 // Watch interface type changes to load overlay providers
 watch(() => formData.value.interface_type, (newType) => {
+  // Auto-set remote_addrs for server-type interfaces
+  if (newType === 'roadwarrior' || newType === 'overlay_clients') {
+    formData.value.remote_addrs = '%any'
+  } else if (formData.value.remote_addrs === '%any') {
+    formData.value.remote_addrs = ''
+  }
+
   if (newType === 'overlay_clients') {
     loadOverlayProviders()
   } else {

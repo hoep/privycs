@@ -296,6 +296,13 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleIPSecCommand(msg, "ipsec_list_sas")
 		case "ipsec_list_conns":
 			w.handleIPSecCommand(msg, "ipsec_list_conns")
+		// IPSec Certificate and Key Management Commands
+		case "ipsec_load_cert":
+			w.handleIPSecCommand(msg, "ipsec_load_cert")
+		case "ipsec_load_key":
+			w.handleIPSecCommand(msg, "ipsec_load_key")
+		case "ipsec_load_shared":
+			w.handleIPSecCommand(msg, "ipsec_load_shared")
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}
