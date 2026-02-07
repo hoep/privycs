@@ -20,6 +20,14 @@ func getMapKeys(m map[string]interface{}) []string {
 
 // processAgentMessage routes messages to appropriate handlers
 func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
+	// Update health monitor on EVERY message from this agent.
+	// This prevents false disconnect AND false metrics-stale alerts when the
+	// agent is actively sending any kind of data.
+	if g.healthMonitor != nil && agent.ID != "" {
+		g.healthMonitor.UpdateAgentLastSeen(agent.ID, agent.Hostname)
+		g.healthMonitor.UpdateMetricsLastSeen(agent.ID, agent.Hostname)
+	}
+
 	// Debug log for overlay_shield_metrics routing
 	if msg.Type == "overlay_shield_metrics" {
 		log.Printf("[ROUTE-ENTRY] Entered processAgentMessage with type: '%s' from agent %s", msg.Type, agent.ID)

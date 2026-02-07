@@ -824,9 +824,10 @@ export async function revokeIPSecCertificate(certId, data = {}) {
     throw new Error('Certificate ID is required')
   }
 
-  return await apiRequest(`${API_BASE}/certificates/${certId}/revoke`, {
-    method: 'POST',
-    data
+  const params = data.reason ? { reason: data.reason } : {}
+  return await apiRequest(`${API_BASE}/certificates/${certId}`, {
+    method: 'DELETE',
+    params
   })
 }
 

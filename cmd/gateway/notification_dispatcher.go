@@ -164,7 +164,10 @@ func (d *NotificationDispatcher) processEvents() {
 // handleEvent processes a single notification event
 func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	// Check cooldown to prevent spam
-	cooldownKey := fmt.Sprintf("%s:%s", event.Type, event.SourceID)
+	// For agent connect/disconnect pairs, use a unified cooldown key so that
+	// a disconnect followed by a quick reconnect (or vice versa) shares the
+	// same cooldown window, preventing rapid notification pairs.
+	cooldownKey := d.getCooldownKey(event)
 	if d.isInCooldown(cooldownKey) {
 		log.Printf("[DEBUG] Event %s in cooldown, skipping notification", cooldownKey)
 		return
@@ -478,6 +481,20 @@ func (d *NotificationDispatcher) logNotificationEvent(event NotificationEvent) {
 
 	if err != nil {
 		log.Printf("[WARN] Failed to log notification event: %v", err)
+	}
+}
+
+// getCooldownKey returns the cooldown key for an event.
+// Paired events (agent connected/disconnected, VPN interface up/down) share
+// a unified key so that rapid state oscillations are suppressed together.
+func (d *NotificationDispatcher) getCooldownKey(event NotificationEvent) string {
+	switch event.Type {
+	case EventAgentDisconnected, EventAgentConnected:
+		return fmt.Sprintf("agent_status:%s", event.SourceID)
+	case EventVPNInterfaceDown, EventVPNInterfaceUp:
+		return fmt.Sprintf("vpn_interface_status:%s", event.SourceID)
+	default:
+		return fmt.Sprintf("%s:%s", event.Type, event.SourceID)
 	}
 }
 

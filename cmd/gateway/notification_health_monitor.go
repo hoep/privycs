@@ -34,10 +34,10 @@ type HealthMonitorConfig struct {
 func DefaultHealthMonitorConfig() HealthMonitorConfig {
 	return HealthMonitorConfig{
 		VPNMetricsCheckInterval:  30 * time.Second,
-		VPNMetricsStaleThreshold: 60 * time.Second, // 1 minute
+		VPNMetricsStaleThreshold: 180 * time.Second, // 3 minutes
 
 		AgentCheckInterval:  30 * time.Second,
-		AgentStaleThreshold: 60 * time.Second,
+		AgentStaleThreshold: 180 * time.Second, // 3 minutes - tolerates multiple missed heartbeats
 
 		CertCheckInterval: 1 * time.Hour,
 		CertWarningDays:   30,
@@ -156,6 +156,13 @@ func (h *HealthMonitor) UpdateAgentLastSeen(agentID, hostname string) {
 			displayName = agentID
 		}
 		log.Printf("[INFO] Agent reconnected: %s", displayName)
+
+		// Check flapping detector before dispatching reconnect notification
+		if h.shouldSuppressFlapping(agentID, "agent", string(EventAgentConnected)) {
+			log.Printf("[INFO] Agent reconnect notification suppressed (flapping): %s", displayName)
+			return
+		}
+
 		go h.dispatcher.Dispatch(NotificationEvent{
 			Type:     EventAgentConnected,
 			Severity: SeverityInfo,
@@ -235,6 +242,12 @@ func (h *HealthMonitor) checkAgentConnectivity() {
 				}
 				log.Printf("[WARN] Agent disconnected: %s, last seen: %s (threshold: %v)",
 					displayName, lastSeen.Format(time.RFC3339), config.AgentStaleThreshold)
+
+				// Check flapping detector before dispatching disconnect notification
+				if h.shouldSuppressFlapping(agentID, "agent", string(EventAgentDisconnected)) {
+					log.Printf("[INFO] Agent disconnect notification suppressed (flapping): %s", displayName)
+					continue
+				}
 
 				go h.dispatcher.Dispatch(CreateAgentDisconnectedEvent(agentID, displayName))
 			}
@@ -366,6 +379,38 @@ func (h *HealthMonitor) checkCertificates() {
 			}
 		}
 	}
+}
+
+// shouldSuppressFlapping checks the flapping detector and returns true if the notification should be suppressed.
+// This method must be called WITHOUT holding h.mutex (it acquires its own lock internally via DB calls).
+func (h *HealthMonitor) shouldSuppressFlapping(sourceID, sourceType, eventType string) bool {
+	if h.flappingDetector == nil {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// Get admin user ID for threshold lookup
+	db := h.getDB()
+	var adminUserID string
+	err := db.QueryRowContext(ctx, `SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1`).Scan(&adminUserID)
+	if err != nil {
+		// No admin user found or DB error - don't suppress
+		return false
+	}
+
+	suppressed, reason, err := h.flappingDetector.RecordStateChange(ctx, adminUserID, sourceID, sourceType, eventType)
+	if err != nil {
+		log.Printf("[WARN] Flapping detector error for %s/%s: %v", sourceType, sourceID, err)
+		return false
+	}
+
+	if suppressed {
+		log.Printf("[INFO] Notification suppressed by flapping detector: source=%s type=%s reason=%s", sourceID, eventType, reason)
+	}
+
+	return suppressed
 }
 
 // RecordSecurityEvent records and dispatches a security event

@@ -357,12 +357,12 @@ func (s *NotificationThresholdService) GetPresets() []map[string]interface{} {
 func (s *NotificationThresholdService) getBalancedDefaults() *NotificationThresholds {
 	return &NotificationThresholds{
 		PresetName:                      string(PresetBalanced),
-		AgentDisconnectThresholdSeconds: 60,
+		AgentDisconnectThresholdSeconds: 180,
 		AgentReconnectCooldownSeconds:   300,
 		AgentFlapProtectionEnabled:      true,
 		AgentFlapWindowSeconds:          300,
 		AgentFlapThresholdCount:         3,
-		VPNMetricsStaleThresholdSeconds: 60,
+		VPNMetricsStaleThresholdSeconds: 180,
 		VPNMetricsFailureCount:          3,
 		VPNHighLatencyThresholdMs:       200,
 		VPNPacketLossThresholdPercent:   10,
@@ -391,12 +391,12 @@ func (s *NotificationThresholdService) getBalancedDefaults() *NotificationThresh
 func (s *NotificationThresholdService) getRelaxedDefaults() *NotificationThresholds {
 	return &NotificationThresholds{
 		PresetName:                      string(PresetRelaxed),
-		AgentDisconnectThresholdSeconds: 120,
+		AgentDisconnectThresholdSeconds: 300,
 		AgentReconnectCooldownSeconds:   600,
 		AgentFlapProtectionEnabled:      true,
 		AgentFlapWindowSeconds:          600,
 		AgentFlapThresholdCount:         5,
-		VPNMetricsStaleThresholdSeconds: 120,
+		VPNMetricsStaleThresholdSeconds: 300,
 		VPNMetricsFailureCount:          5,
 		VPNHighLatencyThresholdMs:       300,
 		VPNPacketLossThresholdPercent:   15,
@@ -425,12 +425,12 @@ func (s *NotificationThresholdService) getRelaxedDefaults() *NotificationThresho
 func (s *NotificationThresholdService) getAggressiveDefaults() *NotificationThresholds {
 	return &NotificationThresholds{
 		PresetName:                      string(PresetAggressive),
-		AgentDisconnectThresholdSeconds: 30,
+		AgentDisconnectThresholdSeconds: 90,
 		AgentReconnectCooldownSeconds:   120,
 		AgentFlapProtectionEnabled:      true,
 		AgentFlapWindowSeconds:          180,
 		AgentFlapThresholdCount:         2,
-		VPNMetricsStaleThresholdSeconds: 30,
+		VPNMetricsStaleThresholdSeconds: 90,
 		VPNMetricsFailureCount:          2,
 		VPNHighLatencyThresholdMs:       100,
 		VPNPacketLossThresholdPercent:   5,

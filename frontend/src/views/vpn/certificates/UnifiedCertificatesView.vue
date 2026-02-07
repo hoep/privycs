@@ -502,7 +502,8 @@
                     {{ cert.ca_name || '-' }}
                   </td>
                   <td class="px-4 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">
-                    {{ cert.serial_number?.slice(0, 12) || '-' }}...
+                    <template v-if="cert.serial_number">{{ cert.serial_number.slice(0, 12) }}...</template>
+                    <span v-else class="text-text-tertiary">-</span>
                   </td>
                   <td class="px-4 py-4 whitespace-nowrap">
                     <span
@@ -532,9 +533,10 @@
                         <NoSymbolIcon class="h-5 w-5" />
                       </button>
                       <button
+                        v-if="cert.protocol === 'ipsec'"
                         @click="downloadCert(cert)"
                         class="p-1.5 text-text-secondary hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-hover rounded-md transition-colors"
-                        title="Download"
+                        title="Download PEM Bundle"
                       >
                         <ArrowDownTrayIcon class="h-5 w-5" />
                       </button>
@@ -1294,7 +1296,8 @@ import {
   getOpenVPNCRL,
   generateOpenVPNDH,
   deleteOpenVPNCA,
-  downloadOpenVPNClientConfig
+  downloadOpenVPNClientConfig,
+  revokeOpenVPNClientCert
 } from '@/services/openvpnApi'
 
 // IPSec API
@@ -1307,7 +1310,8 @@ import {
   getIPSecCACertificate,
   getIPSecCRL,
   deleteIPSecCA,
-  downloadIPSecCertificate
+  downloadIPSecCertificate,
+  revokeIPSecCertificate
 } from '@/services/ipsecApi'
 
 const { showToast } = useToast()
@@ -1931,7 +1935,27 @@ const handleConfirmAction = () => {
 }
 
 const confirmRevokeCert = (cert) => {
-  showToast('Revoke certificate functionality coming soon', 'info')
+  const protocolLabel = cert.protocol === 'openvpn' ? 'OpenVPN' : 'IPSec'
+  confirmConfig.value = {
+    title: `Revoke ${protocolLabel} Certificate`,
+    message: `Are you sure you want to revoke "${cert.common_name}"? This will permanently invalidate the certificate and disconnect any active VPN sessions using it. This action cannot be undone.`,
+    confirmText: 'Revoke Certificate',
+    onConfirm: async () => {
+      try {
+        if (cert.protocol === 'openvpn') {
+          await revokeOpenVPNClientCert(cert.id)
+        } else {
+          await revokeIPSecCertificate(cert.id)
+        }
+        showToast(`Certificate "${cert.common_name}" has been revoked`, 'success')
+        await loadData()
+      } catch (error) {
+        console.error('Failed to revoke certificate:', error)
+        showToast(error.message || 'Failed to revoke certificate', 'error')
+      }
+    }
+  }
+  showConfirmDialog.value = true
 }
 
 const downloadCert = async (cert) => {
