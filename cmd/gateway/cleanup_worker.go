@@ -247,6 +247,11 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_openvpn_traffic_1min",
 		"cleanup_openvpn_traffic_5min",
 		"cleanup_openvpn_traffic_hourly",
+		// IPSec (4)
+		"cleanup_ipsec_traffic_timeseries",
+		"cleanup_ipsec_traffic_1min",
+		"cleanup_ipsec_traffic_5min",
+		"cleanup_ipsec_traffic_hourly",
 		// Network (4)
 		"cleanup_network_raw",
 		"cleanup_network_1min",
@@ -328,6 +333,10 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 		"cleanup_openvpn_traffic_1min":        true,
 		"cleanup_openvpn_traffic_5min":        true,
 		"cleanup_openvpn_traffic_hourly":      true,
+		"cleanup_ipsec_traffic_timeseries":    true,
+		"cleanup_ipsec_traffic_1min":          true,
+		"cleanup_ipsec_traffic_5min":          true,
+		"cleanup_ipsec_traffic_hourly":        true,
 		"cleanup_network_raw":                 true,
 		"cleanup_network_1min":                true,
 		"cleanup_network_5min":                true,

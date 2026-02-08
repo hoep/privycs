@@ -168,8 +168,8 @@
               </div>
               <span class="text-lg font-semibold text-text">VPN Status</span>
             </div>
-            <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients -->
-            <div v-if="(agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200">
+            <!-- CONSOLIDATED: WireGuard peers + OpenVPN clients + IPSec connections -->
+            <div v-if="(agentSummary?.connected_peers || 0) + (agentSummary?.openvpn_clients_connected || 0) + (agentSummary?.ipsec_connections_connected || 0) > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-success-100 text-success-800 dark:bg-success-800/80 dark:text-success-200">
               ACTIVE
             </div>
             <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-warning-100 text-warning-800 dark:bg-warning-800/80 dark:text-warning-200">
@@ -377,19 +377,21 @@ const {
   autoRefresh: true
 })
 
-// CONSOLIDATED connection counts: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits
+// CONSOLIDATED connection counts: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits + IPSec connections
 const consolidatedConnections = computed(() => {
   const wgClients = agentSummary.value?.connected_users || 0
   const ovpnClients = agentSummary.value?.openvpn_clients_connected || 0
   const wgExits = agentSummary.value?.vpn_provider_peers_connected || 0
   const ovpnExits = agentSummary.value?.openvpn_exits_connected || 0
-  const connected = wgClients + ovpnClients + wgExits + ovpnExits
+  const ipsecConns = agentSummary.value?.ipsec_connections_connected || 0
+  const connected = wgClients + ovpnClients + wgExits + ovpnExits + ipsecConns
 
   const wgClientsTotal = agentSummary.value?.total_users || 0
   const ovpnClientsTotal = agentSummary.value?.openvpn_clients_total || 0
   const wgExitsTotal = agentSummary.value?.vpn_provider_peers_total || 0
   const ovpnExitsTotal = agentSummary.value?.openvpn_exits_total || 0
-  const total = wgClientsTotal + ovpnClientsTotal + wgExitsTotal + ovpnExitsTotal
+  const ipsecConnsTotal = agentSummary.value?.ipsec_connections_total || 0
+  const total = wgClientsTotal + ovpnClientsTotal + wgExitsTotal + ovpnExitsTotal + ipsecConnsTotal
 
   return { connected, total }
 })

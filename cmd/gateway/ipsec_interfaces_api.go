@@ -255,7 +255,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 			"remote_addrs":     req.RemoteAddrs,
 			"pool_name":        existing.InterfaceName + "-pool",
 			"pool_addrs":       req.VirtualIPPool,
-			"pool_dns":         req.PushDNS,
+			"pool_dns":         g.resolveIPSecPoolDNS(r.Context(), req.PushDNS, existing.AgentID),
 			"ike_proposals":    req.IKEProposals,
 			"ike_lifetime":     req.IKELifetime,
 			"esp_proposals":    req.ESPProposals,
@@ -419,8 +419,8 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool
 	}
-	if len(existing.PushDNS) > 0 {
-		startData["pool_dns"] = existing.PushDNS
+	if poolDNS := g.resolveIPSecPoolDNS(r.Context(), existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
+		startData["pool_dns"] = poolDNS
 	}
 	if len(existing.IKEProposals) > 0 {
 		startData["ike_proposals"] = existing.IKEProposals
@@ -629,8 +629,8 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		restartData["pool_name"] = existing.InterfaceName + "-pool"
 		restartData["pool_addrs"] = *existing.VirtualIPPool
 	}
-	if len(existing.PushDNS) > 0 {
-		restartData["pool_dns"] = existing.PushDNS
+	if poolDNS := g.resolveIPSecPoolDNS(r.Context(), existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
+		restartData["pool_dns"] = poolDNS
 	}
 	if len(existing.IKEProposals) > 0 {
 		restartData["ike_proposals"] = existing.IKEProposals
@@ -1381,4 +1381,28 @@ func (g *Gateway) logIPSecControlEvent(agentID, interfaceName, action string, r 
 	if err != nil {
 		log.Printf("WARN: Failed to log IPSec control event: %v", err)
 	}
+}
+
+// resolveIPSecPoolDNS returns the DNS servers for an IPSec interface pool.
+// If the interface has explicit push_dns configured, those are returned.
+// Otherwise falls back to the agent's DNS configuration (upstream_servers
+// from dns_configurations table, e.g. the servers set under /sites/{id}/config/dns).
+func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, agentID string) []string {
+	if len(pushDNS) > 0 {
+		return pushDNS
+	}
+
+	// Fallback: load upstream DNS servers from agent's DNS configuration
+	dnsRepo := NewDNSRepository(g.dbManager.GetDB())
+	dnsConfig, err := dnsRepo.GetDNSConfigByAgentID(ctx, agentID)
+	if err != nil {
+		log.Printf("DEBUG: Failed to load DNS config for agent %s (IPSec DNS fallback): %v", agentID, err)
+		return nil
+	}
+	if dnsConfig == nil || len(dnsConfig.UpstreamServers) == 0 {
+		return nil
+	}
+
+	log.Printf("INFO: IPSec DNS fallback for agent %s: using site DNS servers %v", agentID, dnsConfig.UpstreamServers)
+	return dnsConfig.UpstreamServers
 }

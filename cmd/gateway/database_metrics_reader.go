@@ -350,11 +350,28 @@ func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetri
 			WHERE time >= NOW() - INTERVAL '2 minutes'
 			GROUP BY agent_id, interface_name
 		),
+		ipsec_latest_metrics AS (
+			-- Get IPSec metrics from 1-minute aggregation (delta-based)
+			SELECT
+				agent_id,
+				interface_name,
+				SUM(rx_bytes) as rx_bytes,
+				SUM(tx_bytes) as tx_bytes,
+				SUM(rx_bytes) / 60.0 as rx_rate_bytes_per_sec,
+				SUM(tx_bytes) / 60.0 as tx_rate_bytes_per_sec,
+				0::float as latency_ms,
+				0::float as packet_loss_percent
+			FROM ipsec_traffic_metrics_1min
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+			GROUP BY agent_id, interface_name
+		),
 		combined_metrics AS (
-			-- Combine WireGuard and OpenVPN metrics
+			-- Combine WireGuard, OpenVPN, and IPSec metrics
 			SELECT * FROM wg_latest_metrics
 			UNION ALL
 			SELECT * FROM ovpn_latest_metrics
+			UNION ALL
+			SELECT * FROM ipsec_latest_metrics
 		)
 		SELECT
 			COALESCE(SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0), 0) as total_bandwidth_mbps,

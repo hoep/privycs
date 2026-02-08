@@ -224,6 +224,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent detected IPSec client SA removal - cleanup routing
 		logger.Info("Received ipsec_client_disconnected from agent %s", agent.ID)
 		go g.handleIPSecClientDisconnected(agent, msg)
+	case "ipsec_metrics":
+		// Agent sends periodic IPSec traffic metrics from swanctl --list-sas
+		logger.Debug("Received ipsec_metrics from agent %s", agent.ID)
+		go g.handleIPSecMetrics(agent, msg)
 
 	// System Updates Messages (apt package management)
 	case "update_check_result":

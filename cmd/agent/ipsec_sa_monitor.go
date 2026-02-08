@@ -96,7 +96,8 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 		return
 	}
 
-	currentSAs := m.parseSAStates(string(output))
+	outputStr := string(output)
+	currentSAs := m.parseSAStates(outputStr)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -126,6 +127,9 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 			delete(m.known, key)
 		}
 	}
+
+	// Collect and send traffic metrics to gateway (reuses same swanctl output)
+	m.collectAndSendIPSecMetricsFromOutput(outputStr)
 }
 
 // parseSAStates extracts SA state info from swanctl --list-sas output.

@@ -683,14 +683,15 @@ const stats = ref([
     }),
     connectedUsers: computed(() => {
       // Prioritize Agent database data for accurate peer count
-      // CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits
+      // CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits + IPSec connections
       const agentSummary = agentMetrics.value?.summary?.value
       if (agentSummary) {
         const wgClients = agentSummary.connected_users || 0
         const ovpnClients = agentSummary.openvpn_clients_connected || 0
         const wgExits = agentSummary.vpn_provider_peers_connected || 0
         const ovpnExits = agentSummary.openvpn_exits_connected || 0
-        return wgClients + ovpnClients + wgExits + ovpnExits
+        const ipsecConns = agentSummary.ipsec_connections_connected || 0
+        return wgClients + ovpnClients + wgExits + ovpnExits + ipsecConns
       }
 
       // Fallback to Gateway/performance metrics
@@ -704,7 +705,8 @@ const stats = ref([
         const ovpnClients = agentSummary.openvpn_clients_total || 0
         const wgExits = agentSummary.vpn_provider_peers_total || 0
         const ovpnExits = agentSummary.openvpn_exits_total || 0
-        return wgClients + ovpnClients + wgExits + ovpnExits
+        const ipsecConnsTotal = agentSummary.ipsec_connections_total || 0
+        return wgClients + ovpnClients + wgExits + ovpnExits + ipsecConnsTotal
       }
       return 0
     }),

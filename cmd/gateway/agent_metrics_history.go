@@ -405,7 +405,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 	switch rangeParam {
 	case "1h":
 		// 3-minute bucket aggregation for 1h
-		// CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits
+		// CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits + IPSec connections
 		limit = 20
 		query = `
 			WITH wg_buckets AS (
@@ -447,13 +447,21 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 			ovpn_exit_count AS (
 				SELECT COUNT(*) as count FROM openvpn_overlay_exits
 				WHERE network_namespace IS NOT NULL AND network_namespace != ''
+			),
+			-- IPSec connection counts
+			ipsec_conn_count AS (
+				SELECT COUNT(*) as count FROM ipsec_connections c
+				JOIN ipsec_interfaces i ON c.interface_id = i.id
+				WHERE c.is_connected = true
+				  AND i.interface_role NOT IN ('overlay_providers', 'overlay')
 			)
 			SELECT
 				wct.bucket as time,
 				(wct.wg_clients +
 				 COALESCE((SELECT count FROM wg_exit_count), 0) +
 				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_exit_count), 0))::int as total_connected_clients
+				 COALESCE((SELECT count FROM ovpn_exit_count), 0) +
+				 COALESCE((SELECT count FROM ipsec_conn_count), 0))::int as total_connected_clients
 			FROM wg_client_totals wct
 			ORDER BY wct.bucket DESC
 			LIMIT $1`
@@ -461,7 +469,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 
 	case "1d":
 		// Hourly aggregation for last 24 hours
-		// CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits
+		// CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits + IPSec connections
 		// JOIN with wireguard_interfaces to exclude overlay_providers from hourly (they're added separately)
 		limit = 24
 		query = `
@@ -497,13 +505,21 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 			ovpn_exit_count AS (
 				SELECT COUNT(*) as count FROM openvpn_overlay_exits
 				WHERE network_namespace IS NOT NULL AND network_namespace != ''
+			),
+			-- IPSec connection counts
+			ipsec_conn_count AS (
+				SELECT COUNT(*) as count FROM ipsec_connections c
+				JOIN ipsec_interfaces i ON c.interface_id = i.id
+				WHERE c.is_connected = true
+				  AND i.interface_role NOT IN ('overlay_providers', 'overlay')
 			)
 			SELECT
 				wh.hour as time,
 				(wh.wg_clients +
 				 COALESCE((SELECT count FROM wg_exit_count), 0) +
 				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_exit_count), 0))::int as total_connected_clients
+				 COALESCE((SELECT count FROM ovpn_exit_count), 0) +
+				 COALESCE((SELECT count FROM ipsec_conn_count), 0))::int as total_connected_clients
 			FROM wg_hourly wh
 			ORDER BY wh.hour DESC
 			LIMIT $1`
@@ -535,7 +551,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 
 	default:
 		// Default fallback uses same logic as 1h
-		// CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits
+		// CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits + IPSec connections
 		limit = 20
 		rangeParam = "1h"
 		query = `
@@ -574,13 +590,20 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 			ovpn_exit_count AS (
 				SELECT COUNT(*) as count FROM openvpn_overlay_exits
 				WHERE network_namespace IS NOT NULL AND network_namespace != ''
+			),
+			ipsec_conn_count AS (
+				SELECT COUNT(*) as count FROM ipsec_connections c
+				JOIN ipsec_interfaces i ON c.interface_id = i.id
+				WHERE c.is_connected = true
+				  AND i.interface_role NOT IN ('overlay_providers', 'overlay')
 			)
 			SELECT
 				wct.bucket as time,
 				(wct.wg_clients +
 				 COALESCE((SELECT count FROM wg_exit_count), 0) +
 				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_exit_count), 0))::int as total_connected_clients
+				 COALESCE((SELECT count FROM ovpn_exit_count), 0) +
+				 COALESCE((SELECT count FROM ipsec_conn_count), 0))::int as total_connected_clients
 			FROM wg_client_totals wct
 			ORDER BY wct.bucket DESC
 			LIMIT $1`

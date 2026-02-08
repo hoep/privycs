@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -541,20 +542,45 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			configData["pool_name"] = ipsecIface.InterfaceName + "-pool"
 			configData["pool_addrs"] = *ipsecIface.VirtualIPPool
 		}
-		if len(ipsecIface.PushDNS) > 0 {
-			configData["pool_dns"] = ipsecIface.PushDNS
+		if poolDNS := g.resolveIPSecPoolDNS(r.Context(), ipsecIface.PushDNS, iface.AgentID); len(poolDNS) > 0 {
+			configData["pool_dns"] = poolDNS
 		}
 
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_start_interface", configData); err != nil {
-			log.Printf("[ERROR] HandleStartUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+		// IPSec start is async because swanctl config generation + load can take >60s
+		agent := g.GetAgentByID(iface.AgentID)
+		if agent == nil {
+			http.Error(w, "agent not connected", http.StatusServiceUnavailable)
 			return
 		}
-
-		// Update IPSec interface status to active
-		if err := g.updateIPSecInterfaceStatus(ctx, id, "active"); err != nil {
-			log.Printf("[WARN] HandleStartUnifiedInterface: Failed to update IPSec status: %v", err)
+		startMsg := GatewayMessage{
+			Type:      "command",
+			AgentID:   iface.AgentID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data: map[string]interface{}{
+				"command":   "ipsec_start_interface",
+				"arguments": configData,
+			},
 		}
+		ifaceID := id // capture for goroutine
+		go func() {
+			resp, err := g.sendCommandWithTimeout(agent, startMsg, 120*time.Second)
+			if err != nil {
+				log.Printf("[ERROR] IPSec async start failed for %s: %v", iface.InterfaceName, err)
+				return
+			}
+			if resp != nil && resp.Data != nil {
+				if success, _ := resp.Data["success"].(bool); success {
+					log.Printf("[INFO] IPSec interface %s started successfully", iface.InterfaceName)
+					if err := g.updateIPSecInterfaceStatus(context.Background(), ifaceID, "active"); err != nil {
+						log.Printf("[WARN] Failed to update IPSec status: %v", err)
+					}
+				} else {
+					errStr, _ := resp.Data["error"].(string)
+					log.Printf("[ERROR] IPSec start agent error for %s: %s", iface.InterfaceName, errStr)
+				}
+			}
+		}()
 
 	default:
 		http.Error(w, "unsupported protocol", http.StatusBadRequest)
@@ -668,14 +694,41 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 		}
 
 	case "ipsec":
-		if err := g.sendUnifiedVPNCommand(iface.AgentID, "ipsec_restart_interface", map[string]interface{}{
-			"interface_name": iface.InterfaceName,
-			"interface_id":   id,
-		}); err != nil {
-			log.Printf("[ERROR] HandleRestartUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+		// IPSec restart is async because swanctl reload can take >60s
+		// (stopping connections, reloading certs, re-establishing SAs)
+		agent := g.GetAgentByID(iface.AgentID)
+		if agent == nil {
+			http.Error(w, "agent not connected", http.StatusServiceUnavailable)
 			return
 		}
+		restartMsg := GatewayMessage{
+			Type:      "command",
+			AgentID:   iface.AgentID,
+			Timestamp: time.Now(),
+			RequestID: uuid.New().String(),
+			Data: map[string]interface{}{
+				"command": "ipsec_restart_interface",
+				"arguments": map[string]interface{}{
+					"interface_name": iface.InterfaceName,
+					"interface_id":   id,
+				},
+			},
+		}
+		go func() {
+			resp, err := g.sendCommandWithTimeout(agent, restartMsg, 120*time.Second)
+			if err != nil {
+				log.Printf("[ERROR] IPSec async restart failed for %s: %v", iface.InterfaceName, err)
+				return
+			}
+			if resp != nil && resp.Data != nil {
+				if success, _ := resp.Data["success"].(bool); success {
+					log.Printf("[INFO] IPSec interface %s restarted successfully", iface.InterfaceName)
+				} else {
+					errStr, _ := resp.Data["error"].(string)
+					log.Printf("[ERROR] IPSec restart agent error for %s: %s", iface.InterfaceName, errStr)
+				}
+			}
+		}()
 
 	default:
 		http.Error(w, "unsupported protocol", http.StatusBadRequest)
