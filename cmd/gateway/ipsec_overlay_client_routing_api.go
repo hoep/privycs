@@ -1,0 +1,596 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// IPSec Overlay Client Routing API
+// ============================================================================
+//
+// REST API for managing IPSec client routing through overlay exit namespaces.
+// Handles routing assignment, removal, bypass networks (split tunneling), and
+// status queries.
+//
+// Routes:
+//   POST   /api/v1/ipsec/connections/{id}/routing           - Assign routing
+//   DELETE /api/v1/ipsec/connections/{id}/routing           - Remove routing
+//   GET    /api/v1/ipsec/connections/{id}/routing           - Get routing assignment
+//   GET    /api/v1/ipsec/connections/{id}/bypass-networks   - List bypass networks
+//   POST   /api/v1/ipsec/connections/{id}/bypass-networks   - Add bypass network
+//   DELETE /api/v1/ipsec/connections/{id}/bypass-networks/{networkId} - Remove bypass network
+// ============================================================================
+
+// ============================================================================
+// REQUEST/RESPONSE TYPES
+// ============================================================================
+
+// AssignIPSecRoutingRequest is the body for POST /connections/{id}/routing
+type AssignIPSecRoutingRequest struct {
+	ExitID        int    `json:"exit_id"`
+	RoutingPolicy string `json:"routing_policy,omitempty"` // manual, geo, lowest_latency, round_robin
+}
+
+// AddIPSecBypassNetworkRequest is the body for POST /connections/{id}/bypass-networks
+type AddIPSecBypassNetworkRequest struct {
+	Network     string `json:"network"`
+	Description string `json:"description,omitempty"`
+	Priority    int    `json:"priority,omitempty"`
+}
+
+// IPSecBypassNetworkEntry represents a bypass network row
+type IPSecBypassNetworkEntry struct {
+	ID           int       `json:"id"`
+	ConnectionID int       `json:"connection_id"`
+	Network      string    `json:"network"`
+	Description  string    `json:"description"`
+	Enabled      bool      `json:"enabled"`
+	Priority     int       `json:"priority"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// ============================================================================
+// ROUTING ASSIGNMENT HANDLERS
+// ============================================================================
+
+// HandleAssignIPSecConnectionRouting assigns an IPSec connection to an overlay exit.
+// POST /api/v1/ipsec/connections/{id}/routing
+func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	var req AssignIPSecRoutingRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.ExitID == 0 {
+		http.Error(w, "exit_id is required", http.StatusBadRequest)
+		return
+	}
+
+	ctx := r.Context()
+
+	// Step 1: Get connection details (virtual_ip, interface, agent)
+	var virtualIP sql.NullString
+	var interfaceName, agentID string
+	var interfaceRole string
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT ic.virtual_ip, ii.interface_name, ii.agent_id, ii.interface_role
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connectionID).Scan(&virtualIP, &interfaceName, &agentID, &interfaceRole)
+
+	if err == sql.ErrNoRows {
+		http.Error(w, "Connection not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec connection %d: %v", connectionID, err)
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+
+	// Validate interface role
+	if interfaceRole != "overlay_clients" {
+		http.Error(w, "Connection interface must have role 'overlay_clients'", http.StatusBadRequest)
+		return
+	}
+
+	if !virtualIP.Valid || virtualIP.String == "" {
+		http.Error(w, "Connection has no virtual IP assigned (client must connect first)", http.StatusBadRequest)
+		return
+	}
+
+	// Step 2: Get exit details (namespace, veth info)
+	var exitNamespace sql.NullString
+	var exitName string
+	var exitActive bool
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT exit_name, network_namespace, is_active
+		FROM ipsec_overlay_exits
+		WHERE id = $1
+	`, req.ExitID).Scan(&exitName, &exitNamespace, &exitActive)
+
+	if err == sql.ErrNoRows {
+		http.Error(w, "Exit not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec exit %d: %v", req.ExitID, err)
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+
+	if !exitNamespace.Valid || exitNamespace.String == "" {
+		http.Error(w, "Exit has no namespace (create exit first)", http.StatusBadRequest)
+		return
+	}
+
+	// Step 3: Remove existing routing rule for this connection (if any)
+	_, _ = g.dbManager.GetDB().ExecContext(ctx, `
+		DELETE FROM peer_routing_rules
+		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec'
+	`, connectionID)
+
+	// Step 4: Insert routing rule
+	routingPolicy := req.RoutingPolicy
+	if routingPolicy == "" {
+		routingPolicy = "manual"
+	}
+
+	var ruleID int
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		INSERT INTO peer_routing_rules (
+			server_interface_id, ipsec_connection_id, ipsec_overlay_exit_id,
+			client_protocol, routing_policy, enabled, created_at, updated_at
+		)
+		SELECT ii.overlay_provider_interface_id, $1, $2,
+			'ipsec', $3, true, NOW(), NOW()
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+		RETURNING id
+	`, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
+
+	if err != nil {
+		// Fallback: insert with a default server_interface_id
+		err = g.dbManager.GetDB().QueryRowContext(ctx, `
+			INSERT INTO peer_routing_rules (
+				server_interface_id, ipsec_connection_id, ipsec_overlay_exit_id,
+				client_protocol, routing_policy, enabled, created_at, updated_at
+			)
+			SELECT wi.id, $1, $2, 'ipsec', $3, true, NOW(), NOW()
+			FROM wireguard_interfaces wi
+			LIMIT 1
+			RETURNING id
+		`, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
+
+		if err != nil {
+			log.Printf("ERROR: Failed to insert routing rule: %v", err)
+			http.Error(w, "Failed to create routing rule", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Step 5: Send routing command to agent
+	// Extract namespace name (remove ns-ipsec- prefix for command)
+	nsName := exitNamespace.String
+	exitNameForCmd := exitName
+
+	clientIP := virtualIP.String
+	if idx := len(clientIP) - 1; idx >= 0 {
+		// Strip /32 or any CIDR suffix
+		if slashIdx := findSlash(clientIP); slashIdx != -1 {
+			clientIP = clientIP[:slashIdx]
+		}
+	}
+
+	cmd := map[string]interface{}{
+		"command": "setup_ipsec_overlay_client_routing",
+		"args": map[string]interface{}{
+			"connection_id":     connectionID,
+			"client_virtual_ip": clientIP,
+			"exit_namespace":    exitNameForCmd,
+			"exit_id":           req.ExitID,
+			"client_interface":  interfaceName,
+		},
+	}
+
+	g.sendOverlayRoutingCommand(agentID, cmd)
+	logger.Info("IPSec routing assigned: connection %d -> exit %s (namespace: %s)", connectionID, exitName, nsName)
+
+	// Step 6: Send bypass networks if any exist
+	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, agentID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":        true,
+		"rule_id":        ruleID,
+		"connection_id":  connectionID,
+		"exit_id":        req.ExitID,
+		"exit_name":      exitName,
+		"namespace":      nsName,
+		"routing_policy": routingPolicy,
+	})
+}
+
+// HandleRemoveIPSecConnectionRouting removes routing for an IPSec connection.
+// DELETE /api/v1/ipsec/connections/{id}/routing
+func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	ctx := r.Context()
+
+	// Get connection info for agent command
+	var virtualIP sql.NullString
+	var agentID string
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT ic.virtual_ip, ii.agent_id
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connectionID).Scan(&virtualIP, &agentID)
+
+	if err == sql.ErrNoRows {
+		http.Error(w, "Connection not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get connection %d: %v", connectionID, err)
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+
+	// Delete routing rule from DB
+	result, err := g.dbManager.GetDB().ExecContext(ctx, `
+		DELETE FROM peer_routing_rules
+		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec'
+	`, connectionID)
+	if err != nil {
+		log.Printf("ERROR: Failed to delete routing rule: %v", err)
+		http.Error(w, "Failed to delete routing rule", http.StatusInternalServerError)
+		return
+	}
+
+	rowsDeleted, _ := result.RowsAffected()
+
+	// Send remove command to agent
+	clientIP := ""
+	if virtualIP.Valid {
+		clientIP = virtualIP.String
+		if slashIdx := findSlash(clientIP); slashIdx != -1 {
+			clientIP = clientIP[:slashIdx]
+		}
+	}
+
+	cmd := map[string]interface{}{
+		"command": "remove_ipsec_overlay_client_routing",
+		"args": map[string]interface{}{
+			"connection_id":     connectionID,
+			"client_virtual_ip": clientIP,
+		},
+	}
+
+	g.sendOverlayRoutingCommand(agentID, cmd)
+	logger.Info("IPSec routing removed: connection %d", connectionID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":       true,
+		"connection_id": connectionID,
+		"rows_deleted":  rowsDeleted,
+	})
+}
+
+// HandleGetIPSecConnectionRouting returns the current routing assignment for a connection.
+// GET /api/v1/ipsec/connections/{id}/routing
+func (g *Gateway) HandleGetIPSecConnectionRouting(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	ctx := r.Context()
+
+	// Query routing assignment using the unified function
+	var exitProtocol, exitName, routingPolicy sql.NullString
+	var exitID sql.NullInt64
+	var namespace, vethHost, vethNs sql.NullString
+
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT exit_protocol, exit_id, exit_name, routing_policy, namespace, veth_host, veth_ns
+		FROM get_client_routing_assignment($1, 'ipsec')
+	`, connectionID).Scan(&exitProtocol, &exitID, &exitName, &routingPolicy, &namespace, &vethHost, &vethNs)
+
+	if err == sql.ErrNoRows || !exitID.Valid {
+		g.respondJSON(w, map[string]interface{}{
+			"success":       true,
+			"connection_id": connectionID,
+			"assigned":      false,
+		})
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get routing assignment for connection %d: %v", connectionID, err)
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":        true,
+		"connection_id":  connectionID,
+		"assigned":       true,
+		"exit_protocol":  nullStringValue(exitProtocol),
+		"exit_id":        nullInt64Value(exitID),
+		"exit_name":      nullStringValue(exitName),
+		"routing_policy": nullStringValue(routingPolicy),
+		"namespace":      nullStringValue(namespace),
+		"veth_host":      nullStringValue(vethHost),
+		"veth_ns":        nullStringValue(vethNs),
+	})
+}
+
+// ============================================================================
+// BYPASS NETWORK HANDLERS
+// ============================================================================
+
+// HandleListIPSecBypassNetworks returns bypass networks for a connection.
+// GET /api/v1/ipsec/connections/{id}/bypass-networks
+func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
+		SELECT id, connection_id, network, COALESCE(description, ''), enabled, priority, created_at
+		FROM ipsec_bypass_networks
+		WHERE connection_id = $1
+		ORDER BY priority ASC, created_at ASC
+	`, connectionID)
+	if err != nil {
+		log.Printf("ERROR: Failed to list bypass networks: %v", err)
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	networks := []IPSecBypassNetworkEntry{}
+	for rows.Next() {
+		var entry IPSecBypassNetworkEntry
+		if err := rows.Scan(&entry.ID, &entry.ConnectionID, &entry.Network, &entry.Description, &entry.Enabled, &entry.Priority, &entry.CreatedAt); err != nil {
+			log.Printf("ERROR: Failed to scan bypass network: %v", err)
+			continue
+		}
+		networks = append(networks, entry)
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":       true,
+		"connection_id": connectionID,
+		"networks":      networks,
+		"count":         len(networks),
+	})
+}
+
+// HandleAddIPSecBypassNetwork adds a bypass network to a connection.
+// POST /api/v1/ipsec/connections/{id}/bypass-networks
+func (g *Gateway) HandleAddIPSecBypassNetwork(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	var req AddIPSecBypassNetworkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Network == "" {
+		http.Error(w, "network is required (CIDR notation, e.g. 192.168.1.0/24)", http.StatusBadRequest)
+		return
+	}
+
+	ctx := r.Context()
+	priority := req.Priority
+	if priority == 0 {
+		priority = 100
+	}
+
+	// Insert bypass network
+	var entryID int
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		INSERT INTO ipsec_bypass_networks (connection_id, network, description, priority)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id
+	`, connectionID, req.Network, req.Description, priority).Scan(&entryID)
+
+	if err != nil {
+		log.Printf("ERROR: Failed to add bypass network: %v", err)
+		http.Error(w, "Failed to add bypass network (check for duplicates)", http.StatusBadRequest)
+		return
+	}
+
+	// Send updated bypass networks to agent
+	g.syncIPSecBypassNetworksToAgent(ctx, connectionID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":       true,
+		"id":            entryID,
+		"connection_id": connectionID,
+		"network":       req.Network,
+		"description":   req.Description,
+	})
+}
+
+// HandleDeleteIPSecBypassNetwork removes a bypass network from a connection.
+// DELETE /api/v1/ipsec/connections/{id}/bypass-networks/{networkId}
+func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+	networkID, err := strconv.Atoi(vars["networkId"])
+	if err != nil {
+		http.Error(w, "Invalid network ID", http.StatusBadRequest)
+		return
+	}
+
+	ctx := r.Context()
+
+	result, err := g.dbManager.GetDB().ExecContext(ctx, `
+		DELETE FROM ipsec_bypass_networks
+		WHERE id = $1 AND connection_id = $2
+	`, networkID, connectionID)
+	if err != nil {
+		log.Printf("ERROR: Failed to delete bypass network: %v", err)
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+
+	rowsDeleted, _ := result.RowsAffected()
+	if rowsDeleted == 0 {
+		http.Error(w, "Bypass network not found", http.StatusNotFound)
+		return
+	}
+
+	// Sync updated bypass networks to agent
+	g.syncIPSecBypassNetworksToAgent(ctx, connectionID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":       true,
+		"connection_id": connectionID,
+		"network_id":    networkID,
+		"deleted":       true,
+	})
+}
+
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+// sendIPSecBypassNetworksToAgent sends current bypass networks for a connection to the agent.
+func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connectionID int, clientIP string, agentID string) {
+	networks, err := g.getIPSecBypassNetworkStrings(ctx, connectionID)
+	if err != nil || len(networks) == 0 {
+		return
+	}
+
+	cmd := map[string]interface{}{
+		"command": "update_ipsec_bypass_networks",
+		"args": map[string]interface{}{
+			"connection_id":     connectionID,
+			"client_virtual_ip": clientIP,
+			"networks":          networks,
+		},
+	}
+
+	g.sendOverlayRoutingCommand(agentID, cmd)
+	logger.Info("Sent IPSec bypass networks for connection %d: %d networks", connectionID, len(networks))
+}
+
+// syncIPSecBypassNetworksToAgent fetches connection info and syncs bypass networks.
+func (g *Gateway) syncIPSecBypassNetworksToAgent(ctx context.Context, connectionID int) {
+	var virtualIP sql.NullString
+	var agentID string
+	err := g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT ic.virtual_ip, ii.agent_id
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connectionID).Scan(&virtualIP, &agentID)
+
+	if err != nil {
+		logger.Warning("Failed to get connection info for bypass sync: %v", err)
+		return
+	}
+
+	if !virtualIP.Valid || virtualIP.String == "" {
+		return
+	}
+
+	clientIP := virtualIP.String
+	if slashIdx := findSlash(clientIP); slashIdx != -1 {
+		clientIP = clientIP[:slashIdx]
+	}
+
+	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, agentID)
+}
+
+// getIPSecBypassNetworkStrings returns enabled bypass network CIDR strings for a connection.
+func (g *Gateway) getIPSecBypassNetworkStrings(ctx context.Context, connectionID int) ([]string, error) {
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
+		SELECT network
+		FROM ipsec_bypass_networks
+		WHERE connection_id = $1 AND enabled = true
+		ORDER BY priority ASC
+	`, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var networks []string
+	for rows.Next() {
+		var network string
+		if err := rows.Scan(&network); err != nil {
+			continue
+		}
+		networks = append(networks, network)
+	}
+	return networks, nil
+}
+
+// findSlash returns the index of '/' in a string, or -1 if not found.
+func findSlash(s string) int {
+	for i, c := range s {
+		if c == '/' {
+			return i
+		}
+	}
+	return -1
+}
+
+// nullStringValue returns the string value or empty string for NULL.
+func nullStringValue(ns sql.NullString) string {
+	if ns.Valid {
+		return ns.String
+	}
+	return ""
+}
+
+// nullInt64Value returns the int64 value or 0 for NULL.
+func nullInt64Value(ni sql.NullInt64) int64 {
+	if ni.Valid {
+		return ni.Int64
+	}
+	return 0
+}

@@ -215,6 +215,16 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Received ovpn_overlay_health_check from agent %s", agent.ID)
 		g.handleOvpnOverlayHealthCheck(agent, msg)
 
+	// IPSec Client Connection Events (SA monitor)
+	case "ipsec_client_connected":
+		// Agent detected new IPSec client SA - trigger auto-routing
+		logger.Info("Received ipsec_client_connected from agent %s", agent.ID)
+		go g.handleIPSecClientConnected(agent, msg)
+	case "ipsec_client_disconnected":
+		// Agent detected IPSec client SA removal - cleanup routing
+		logger.Info("Received ipsec_client_disconnected from agent %s", agent.ID)
+		go g.handleIPSecClientDisconnected(agent, msg)
+
 	// System Updates Messages (apt package management)
 	case "update_check_result":
 		logger.Debug("Received update_check_result from agent %s", agent.ID)

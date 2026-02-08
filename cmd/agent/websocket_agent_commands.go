@@ -188,6 +188,15 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	// Round-Robin Rotation Command (automatic exit rotation for round-robin policy)
 	case "rotate_round_robin_exit":
 		return w.rotateRoundRobinExitCommand(args)
+	// IPSec Overlay Client Routing Commands (policy-based routing through VPN exits)
+	case "setup_ipsec_overlay_client_routing":
+		return w.setupIPSecOverlayClientRoutingCommand(args)
+	case "remove_ipsec_overlay_client_routing":
+		return w.removeIPSecOverlayClientRoutingCommand(args)
+	case "update_ipsec_bypass_networks":
+		return w.updateIPSecBypassNetworksCommand(args)
+	case "get_ipsec_overlay_client_status":
+		return w.getIPSecOverlayClientRoutingStatusCommand(args)
 	// Cross-Protocol Routing Commands (Phase 7.2 - WireGuard/OpenVPN client to any exit)
 	case "apply_cross_protocol_routing":
 		return w.applyCrossProtocolRoutingCommand(args)

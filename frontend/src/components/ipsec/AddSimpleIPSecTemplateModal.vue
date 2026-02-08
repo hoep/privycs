@@ -218,6 +218,11 @@
                   </div>
                 </div>
 
+                <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
+                  <BypassNetworkSelector v-model="formData.bypass_networks" />
+                </div>
+
                 <!-- Description (optional) -->
                 <div>
                   <label class="block text-sm font-medium text-text">Description</label>
@@ -287,6 +292,7 @@ import { XMarkIcon, ArrowPathIcon, ExclamationCircleIcon, ChevronUpDownIcon, Che
 import { useToast } from '@/composables/useToast'
 import { createIPSecTemplate } from '@/services/ipsecTemplatesApi'
 import { listIPSecInterfaces } from '@/services/ipsecApi'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 
 const props = defineProps({
   open: {
@@ -321,12 +327,18 @@ const formData = reactive({
   template_name: '',
   template_type: 'site-to-site',
   description: '',
-  interface_id: null
+  interface_id: null,
+  bypass_networks: ''
 })
 
 // Computed
 const isFormValid = computed(() => {
   return formData.template_name?.trim() && selectedInterface.value
+})
+
+const isOverlayClientInterface = computed(() => {
+  if (!selectedInterface.value) return false
+  return selectedInterface.value.interface_role === 'overlay_clients'
 })
 
 // Methods
@@ -400,6 +412,7 @@ const resetForm = () => {
   formData.template_type = 'site-to-site'
   formData.description = ''
   formData.interface_id = null
+  formData.bypass_networks = ''
   tunnelMode.value = 'full'
   localTsInput.value = ''
   remoteTsInput.value = ''
@@ -476,7 +489,10 @@ const submitCreate = async () => {
       dpd_action: 'restart',
       start_action: startAction,
       close_action: closeAction,
-      mode: 'tunnel'
+      mode: 'tunnel',
+      bypass_networks: isOverlayClientInterface.value && formData.bypass_networks
+        ? formData.bypass_networks.split(',').map(s => s.trim()).filter(s => s)
+        : []
     }
 
     await createIPSecTemplate(payload)

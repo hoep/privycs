@@ -20,8 +20,10 @@ const (
 	// SwanctlConfigDir is the directory for swanctl configuration files
 	SwanctlConfigDir = "/etc/swanctl/conf.d"
 
-	// Default IKE proposals (strong modern cryptography)
-	DefaultIKEProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384"
+	// Default IKE proposals (strong modern cryptography + Apple/Windows compatibility)
+	// ECP groups first (preferred), MODP_2048 last for iOS/macOS/Windows clients
+	// that don't support or prefer elliptic curve DH groups.
+	DefaultIKEProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384,aes256-sha256-modp2048"
 
 	// Default ESP proposals (strong modern cryptography)
 	DefaultESPProposals = "aes256gcm16-sha384,aes256gcm16-sha256,aes256-sha256"

@@ -117,13 +117,53 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM openvpn_clients WHERE id = $1)`, req.ClientPeerID).Scan(&ovpnExists)
 			if err == nil && ovpnExists {
 				clientProtocol = "openvpn"
+			} else {
+				// Check IPSec
+				var ipsecExists bool
+				err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ipsec_connections WHERE id = $1)`, req.ClientPeerID).Scan(&ipsecExists)
+				if err == nil && ipsecExists {
+					clientProtocol = "ipsec"
+				}
 			}
 		}
 	}
 
 	if clientProtocol == "" {
-		http.Error(w, "Client not found in wireguard_peers or openvpn_clients", http.StatusBadRequest)
+		http.Error(w, "Client not found in wireguard_peers, openvpn_clients, or ipsec_connections", http.StatusBadRequest)
 		return
+	}
+
+	// For IPSec and OpenVPN: override provider_interface_id with the actual
+	// overlay_provider_interface_id from the connection's interface.
+	// The frontend may send a generic overlay_providers interface (e.g., the first
+	// one it finds), but each protocol-specific interface has its own FK to the
+	// correct provider (e.g., IPSec -> WireGuard provider 2939, not OpenVPN 24).
+	if clientProtocol == "ipsec" {
+		var actualProviderID int
+		err := db.QueryRowContext(ctx, `
+			SELECT ii.overlay_provider_interface_id
+			FROM ipsec_connections ic
+			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+			WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
+		`, req.ClientPeerID).Scan(&actualProviderID)
+		if err == nil && actualProviderID > 0 {
+			logger.Debug("SelectExit: Overriding provider_interface_id %d -> %d for IPSec connection %d",
+				req.ProviderInterfaceID, actualProviderID, req.ClientPeerID)
+			req.ProviderInterfaceID = actualProviderID
+		}
+	} else if clientProtocol == "openvpn" {
+		var actualProviderID int
+		err := db.QueryRowContext(ctx, `
+			SELECT oi.overlay_provider_interface_id
+			FROM openvpn_clients oc
+			JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+			WHERE oc.id = $1 AND oi.overlay_provider_interface_id IS NOT NULL
+		`, req.ClientPeerID).Scan(&actualProviderID)
+		if err == nil && actualProviderID > 0 {
+			logger.Debug("SelectExit: Overriding provider_interface_id %d -> %d for OpenVPN client %d",
+				req.ProviderInterfaceID, actualProviderID, req.ClientPeerID)
+			req.ProviderInterfaceID = actualProviderID
+		}
 	}
 
 	// Determine client interface ID for exit pool lookup
@@ -142,6 +182,11 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			_ = db.QueryRowContext(ctx, `
 				SELECT interface_id FROM openvpn_clients WHERE id = $1
 			`, req.ClientPeerID).Scan(&clientInterfaceID)
+		} else if clientProtocol == "ipsec" {
+			// Get the IPSec interface the connection belongs to
+			_ = db.QueryRowContext(ctx, `
+				SELECT interface_id FROM ipsec_connections WHERE id = $1
+			`, req.ClientPeerID).Scan(&clientInterfaceID)
 		}
 	}
 
@@ -159,7 +204,39 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	// Store the routing policy and selected exit in database
 	serverInterfaceID := req.ServerInterfaceID
 
-	if clientProtocol == "openvpn" {
+	if clientProtocol == "ipsec" {
+		// IPSec connection: get the overlay_provider_interface_id (WireGuard interface)
+		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
+		err := db.QueryRowContext(ctx, `
+			SELECT i.overlay_provider_interface_id
+			FROM ipsec_connections c
+			JOIN ipsec_interfaces i ON c.interface_id = i.id
+			WHERE c.id = $1 AND i.overlay_provider_interface_id IS NOT NULL
+		`, req.ClientPeerID).Scan(&serverInterfaceID)
+		if err != nil {
+			logger.Error("Failed to get IPSec connection overlay provider interface: %v", err)
+			http.Error(w, "Failed to get client interface (no overlay provider configured for IPSec interface)", http.StatusBadRequest)
+			return
+		}
+		logger.Debug("SelectExit: IPSec connection %d using overlay_provider_interface_id=%d", req.ClientPeerID, serverInterfaceID)
+
+		// Upsert the routing rule for IPSec connection
+		_, err = db.ExecContext(ctx, `
+			INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
+			VALUES ($1, $2, $3, $4, 'ipsec', true)
+			ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
+			DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, server_interface_id = $1, updated_at = NOW()
+		`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+
+		if err != nil {
+			logger.Error("Failed to store routing rule for IPSec connection: %v", err)
+			http.Error(w, "Failed to store routing rule", http.StatusInternalServerError)
+			return
+		}
+
+		logger.Info("Stored routing policy '%s' for IPSec connection %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
+
+	} else if clientProtocol == "openvpn" {
 		// OpenVPN client: ALWAYS get the overlay_provider_interface_id (WireGuard interface)
 		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces
 		// The frontend may send the OpenVPN interface ID, but we need the WireGuard provider ID
@@ -432,7 +509,21 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 
 	// Build query based on client type
 	var query string
-	if clientType == ClientTypeOpenVPN {
+	if clientType == ClientTypeIPSec {
+		query = `
+			SELECT
+				COALESCE(prr.routing_policy, 'lowest_latency'),
+				COALESCE(prr.round_robin_region, ''),
+				COALESCE(prr.round_robin_interval_seconds, 300),
+				COALESCE(prr.round_robin_current_index, 0),
+				COALESCE(prr.routing_provider_peer_id, 0),
+				COALESCE(ep.peer_name, '')
+			FROM peer_routing_rules prr
+			LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
+			WHERE prr.ipsec_connection_id = $1 AND prr.enabled = true
+			LIMIT 1
+		`
+	} else if clientType == ClientTypeOpenVPN {
 		query = `
 			SELECT
 				COALESCE(prr.routing_policy, 'lowest_latency'),
@@ -999,7 +1090,26 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 
 	var agentID, interfaceName, clientAllowedIPs string
 
-	if clientType == ClientTypeOpenVPN {
+	if clientType == ClientTypeIPSec {
+		// Get IPSec connection details - use virtual_ip as clientAllowedIPs
+		err := db.QueryRowContext(ctx, `
+			SELECT ii.agent_id, ii.interface_name, COALESCE(ic.virtual_ip, '')
+			FROM ipsec_connections ic
+			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+			WHERE ic.id = $1
+		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs)
+
+		if err != nil {
+			logger.Error("Failed to get IPSec connection details for bypass update: %v", err)
+			return
+		}
+
+		// For IPSec, use the dedicated IPSec bypass sync instead
+		if clientAllowedIPs != "" {
+			g.sendIPSecBypassNetworksToAgent(ctx, clientID, clientAllowedIPs, agentID)
+		}
+		return
+	} else if clientType == ClientTypeOpenVPN {
 		// Get OpenVPN client details
 		err := db.QueryRowContext(ctx, `
 			SELECT i.agent_id, i.interface_name, COALESCE(host(c.virtual_address)::text, '')

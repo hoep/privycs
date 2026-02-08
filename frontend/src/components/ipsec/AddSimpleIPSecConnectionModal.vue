@@ -168,6 +168,11 @@
                   </div>
                 </div>
 
+                <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
+                  <BypassNetworkSelector v-model="bypassNetworks" />
+                </div>
+
                 <!-- Error Message -->
                 <div v-if="errorMessage" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                   <div class="flex">
@@ -211,6 +216,8 @@ import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu
 import { XMarkIcon, ChevronDownIcon, ArrowPathIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
+import { addIPSecBypassNetwork } from '@/services/ipsecApi'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 
 const props = defineProps({
   open: {
@@ -230,6 +237,7 @@ const interfaces = ref([])
 const selectedInterface = ref(null)
 const localTsInput = ref('')
 const remoteTsInput = ref('')
+const bypassNetworks = ref('')
 
 const formData = reactive({
   connection_name: '',
@@ -240,6 +248,11 @@ const formData = reactive({
 // Computed
 const isFormValid = computed(() => {
   return selectedInterface.value && formData.connection_name.trim()
+})
+
+const isOverlayClientInterface = computed(() => {
+  if (!selectedInterface.value) return false
+  return selectedInterface.value.interface_role === 'overlay_clients'
 })
 
 // Methods
@@ -263,6 +276,7 @@ const resetForm = () => {
   formData.remote_address = ''
   localTsInput.value = ''
   remoteTsInput.value = ''
+  bypassNetworks.value = ''
   selectedInterface.value = null
   errorMessage.value = ''
   isSubmitting.value = false
@@ -303,6 +317,25 @@ const submitCreate = async () => {
         body: JSON.stringify(payload)
       }
     )
+
+    // Add bypass networks after connection creation
+    if (isOverlayClientInterface.value && bypassNetworks.value) {
+      const networks = bypassNetworks.value
+        .split(',')
+        .map(n => n.trim())
+        .filter(n => n)
+
+      const connectionId = response?.id || response?.connection_id
+      if (connectionId && networks.length > 0) {
+        for (const network of networks) {
+          try {
+            await addIPSecBypassNetwork(connectionId, { network })
+          } catch (error) {
+            console.error('Failed to add bypass network:', network, error)
+          }
+        }
+      }
+    }
 
     showToast(`IPSec connection "${formData.connection_name}" created successfully`, 'success')
     emit('created', response)

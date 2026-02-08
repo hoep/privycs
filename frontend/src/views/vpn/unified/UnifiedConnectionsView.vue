@@ -266,13 +266,13 @@
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
                       <button @click="filters.protocol = 'wireguard'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <ShieldCheckIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        <svg class="mr-3 size-5" viewBox="0 0 24 24" fill="#88171A" aria-hidden="true"><path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/></svg>
                         WireGuard
                       </button>
                     </MenuItem>
                     <MenuItem v-slot="{ active }">
                       <button @click="filters.protocol = 'openvpn'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <LockClosedIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        <svg class="mr-3 size-5" viewBox="0 0 24 24" fill="#EA7E20" aria-hidden="true"><path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/></svg>
                         OpenVPN
                       </button>
                     </MenuItem>
@@ -1288,6 +1288,8 @@
       v-if="routingConfigPeer"
       :peer="routingConfigPeer"
       :is-open="showRoutingConfig"
+      :provider-interface-id="overlayProviderInterfaceId"
+      :server-interface-id="routingConfigPeer?.interface_id"
       @close="closeRoutingConfig"
       @saved="handleRoutingSaved"
     />
@@ -1407,6 +1409,16 @@
       @created="handleConnectionCreated"
     />
 
+    <!-- Add Extended IPSec Connection Modal (Manual or Template-First) -->
+    <AddExtendedIPSecConnectionModal
+      v-if="showAddExtendedIPSecConnectionModal"
+      :open="showAddExtendedIPSecConnectionModal"
+      :users="users"
+      :template-first-mode="templateFirstMode"
+      @close="showAddExtendedIPSecConnectionModal = false; templateFirstMode = false"
+      @created="handleConnectionCreated"
+    />
+
     <!-- WireGuard Client Config Download Modal -->
     <ClientConfigDownloadModal
       v-if="showConfigDownloadModal && selectedPeerForConfig"
@@ -1498,6 +1510,134 @@
                     <span class="ml-3 text-text-secondary">Loading configuration...</span>
                   </div>
                   <pre v-else class="p-4 text-xs font-mono text-text overflow-x-auto max-h-96 whitespace-pre-wrap">{{ openVPNConfigContent }}</pre>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- IPSec Profile Download Modal -->
+    <TransitionRoot as="template" :show="showIPSecProfileModal">
+      <Dialog class="relative z-50" @close="closeIPSecProfileModal">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-50 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+                <!-- Header -->
+                <div class="flex items-start justify-between mb-5">
+                  <div class="flex items-center space-x-3">
+                    <div class="flex-shrink-0">
+                      <div class="w-10 h-10 rounded-lg bg-info-600 flex items-center justify-center">
+                        <ArrowDownTrayIcon class="h-6 w-6 text-white" />
+                      </div>
+                    </div>
+                    <div>
+                      <DialogTitle class="text-lg font-semibold text-text">
+                        Download VPN Profile
+                      </DialogTitle>
+                      <p class="text-sm text-text-secondary mt-0.5">
+                        {{ ipsecProfileConnection?.connection_name }}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    @click="closeIPSecProfileModal"
+                    class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
+                  >
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
+                </div>
+
+                <!-- Platform Download Buttons -->
+                <div class="space-y-3">
+                  <!-- iOS / macOS -->
+                  <button
+                    @click="downloadIPSecProfile('ios')"
+                    :disabled="ipsecProfileDownloading"
+                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
+                  >
+                    <div class="flex items-center space-x-3">
+                      <div class="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-gray-800 dark:text-gray-200" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+                      </div>
+                      <div class="text-left">
+                        <p class="text-sm font-medium text-text">iPhone / iPad / macOS</p>
+                        <p class="text-xs text-text-secondary">.mobileconfig profile</p>
+                      </div>
+                    </div>
+                    <div v-if="ipsecProfileDownloading === 'ios'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
+                  </button>
+
+                  <!-- Android -->
+                  <button
+                    @click="downloadIPSecProfile('android')"
+                    :disabled="ipsecProfileDownloading"
+                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
+                  >
+                    <div class="flex items-center space-x-3">
+                      <div class="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-green-600 dark:text-green-400" viewBox="0 0 24 24" fill="currentColor"><path d="M17.523 15.341a.947.947 0 0 0 0-1.887.947.947 0 0 0 0 1.887zm-11.046 0a.947.947 0 0 0 0-1.887.947.947 0 0 0 0 1.887zm11.405-6.02l1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.024 3.505A12.24 12.24 0 0 0 12 7.739c-1.836 0-3.573.415-5.135 1.152L4.84 5.446a.416.416 0 0 0-.567-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.688 0 18.84h24c-.344-4.152-2.689-7.654-6.118-9.519z"/></svg>
+                      </div>
+                      <div class="text-left">
+                        <p class="text-sm font-medium text-text">Android</p>
+                        <p class="text-xs text-text-secondary">.sswan strongSwan profile</p>
+                      </div>
+                    </div>
+                    <div v-if="ipsecProfileDownloading === 'android'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
+                  </button>
+
+                  <!-- PKCS#12 Certificate Bundle -->
+                  <button
+                    @click="downloadIPSecProfile('pkcs12')"
+                    :disabled="ipsecProfileDownloading"
+                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
+                  >
+                    <div class="flex items-center space-x-3">
+                      <div class="w-10 h-10 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-purple-600 dark:text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      </div>
+                      <div class="text-left">
+                        <p class="text-sm font-medium text-text">PKCS#12 Certificate</p>
+                        <p class="text-xs text-text-secondary">.p12 bundle for Windows / Linux / macOS</p>
+                      </div>
+                    </div>
+                    <div v-if="ipsecProfileDownloading === 'pkcs12'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
+                  </button>
+                </div>
+
+                <!-- Footer -->
+                <div class="mt-5 flex justify-end">
+                  <button
+                    @click="closeIPSecProfileModal"
+                    class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border rounded-md hover:bg-surface-secondary transition-colors"
+                  >
+                    Close
+                  </button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -1629,6 +1769,7 @@ import AddSimpleIPSecTemplateModal from '@/components/ipsec/AddSimpleIPSecTempla
 import IPSecTemplateModal from '@/components/ipsec/IPSecTemplateModal.vue'
 import AddExtendedPeerModal from '@/components/peers/AddExtendedPeerModal.vue'
 import AddExtendedClientModal from '@/components/openvpn/AddExtendedClientModal.vue'
+import AddExtendedIPSecConnectionModal from '@/components/ipsec/AddExtendedIPSecConnectionModal.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import OpenVPNClientEditModal from '@/components/vpn/openvpn/OpenVPNClientEditModal.vue'
@@ -1643,8 +1784,6 @@ import {
   UsersIcon,
   ArrowPathIcon,
   MagnifyingGlassIcon,
-  ShieldCheckIcon,
-  LockClosedIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
@@ -1669,6 +1808,7 @@ import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { listPeerTemplates, deletePeerTemplate } from '@/services/peerTemplatesApi'
 import { listClientTemplates, deleteClientTemplate } from '@/services/openvpnClientTemplatesApi'
 import { listIPSecTemplates, deleteIPSecTemplate } from '@/services/ipsecTemplatesApi'
+import { downloadIPSecIOSProfile, downloadIPSecAndroidProfile, downloadIPSecPKCS12 } from '@/services/ipsecApi'
 
 const router = useRouter()
 const { showToast } = useToast()
@@ -1689,6 +1829,12 @@ const activeTab = ref('connections')
 // Routing config modal
 const showRoutingConfig = ref(false)
 const routingConfigPeer = ref(null)
+const overlayProviderInterfaceId = ref(null)
+
+// IPSec Profile Download Modal
+const showIPSecProfileModal = ref(false)
+const ipsecProfileConnection = ref(null)
+const ipsecProfileDownloading = ref(null)
 
 // WireGuard Config Download Modal
 const showConfigDownloadModal = ref(false)
@@ -1805,6 +1951,7 @@ const showAddSimpleClientModal = ref(false)
 const showAddSimpleIPSecConnectionModal = ref(false)
 const showAddExtendedPeerModal = ref(false)
 const showAddExtendedClientModal = ref(false)
+const showAddExtendedIPSecConnectionModal = ref(false)
 const templateFirstMode = ref(false) // For "Add from Template" mode
 const wireguardInterfaces = ref([])
 const users = ref([])
@@ -2334,6 +2481,11 @@ const downloadConfig = async (conn) => {
       interface_name: conn.interface_name
     }
     showConfigDownloadModal.value = true
+  } else if (conn.protocol === 'ipsec') {
+    // IPSec: Open profile download modal with iOS/Android/PKCS12 options
+    ipsecProfileConnection.value = conn
+    ipsecProfileDownloading.value = null
+    showIPSecProfileModal.value = true
   } else {
     // OpenVPN: Open config view modal
     openVPNConfigClientName.value = conn.connection_name
@@ -2353,6 +2505,50 @@ const downloadConfig = async (conn) => {
       openVPNConfigLoading.value = false
     }
   }
+}
+
+// IPSec Profile Download handlers
+const downloadIPSecProfile = async (type) => {
+  if (!ipsecProfileConnection.value) return
+  const connId = ipsecProfileConnection.value.id
+  const connName = ipsecProfileConnection.value.connection_name
+  ipsecProfileDownloading.value = type
+
+  try {
+    let blob, filename
+    if (type === 'ios') {
+      blob = await downloadIPSecIOSProfile(connId)
+      filename = `${connName}.mobileconfig`
+    } else if (type === 'android') {
+      blob = await downloadIPSecAndroidProfile(connId)
+      filename = `${connName}.sswan`
+    } else {
+      blob = await downloadIPSecPKCS12(connId)
+      filename = `${connName}.p12`
+    }
+
+    // Trigger browser download
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    window.URL.revokeObjectURL(url)
+    showToast(`Downloaded ${filename}`, 'success')
+  } catch (err) {
+    console.error(`Failed to download IPSec ${type} profile:`, err)
+    showToast(`Failed to download ${type} profile`, 'error')
+  } finally {
+    ipsecProfileDownloading.value = null
+  }
+}
+
+const closeIPSecProfileModal = () => {
+  showIPSecProfileModal.value = false
+  ipsecProfileConnection.value = null
+  ipsecProfileDownloading.value = null
 }
 
 // Close WireGuard config download modal
@@ -2508,7 +2704,7 @@ const regenerateCertificate = async (conn) => {
 }
 
 // Open routing config modal
-const openRoutingConfig = (conn) => {
+const openRoutingConfig = async (conn) => {
   // Transform connection to peer format for PeerRoutingConfig
   routingConfigPeer.value = {
     id: conn.id,
@@ -2518,6 +2714,18 @@ const openRoutingConfig = (conn) => {
     interface_name: conn.interface_name,
     protocol: conn.protocol
   }
+
+  // Look up the overlay_providers interface (cross-protocol - providers may be WireGuard/OpenVPN)
+  try {
+    const response = await unifiedVpnApi.listInterfaces({})
+    const interfaces = response.interfaces || response || []
+    const providerInterface = interfaces.find(i => i.interface_role === 'overlay_providers')
+    overlayProviderInterfaceId.value = providerInterface?.id || null
+  } catch (err) {
+    console.error('Failed to find overlay provider interface:', err)
+    overlayProviderInterfaceId.value = null
+  }
+
   showRoutingConfig.value = true
 }
 
@@ -2570,8 +2778,7 @@ const handleProtocolSelected = async (protocol) => {
     } else if (protocol === 'openvpn') {
       showAddExtendedClientModal.value = true
     } else if (protocol === 'ipsec') {
-      // IPSec uses simple modal for manual add (no extended modal yet)
-      showAddSimpleIPSecConnectionModal.value = true
+      showAddExtendedIPSecConnectionModal.value = true
     }
   } else if (pendingAddMode.value === 'template') {
     // Add from Template - show extended modals with template-first mode
@@ -2583,8 +2790,7 @@ const handleProtocolSelected = async (protocol) => {
     } else if (protocol === 'openvpn') {
       showAddExtendedClientModal.value = true
     } else if (protocol === 'ipsec') {
-      // IPSec uses simple modal (no template support yet)
-      showAddSimpleIPSecConnectionModal.value = true
+      showAddExtendedIPSecConnectionModal.value = true
     }
   } else {
     // Add Simple - use the simple modals
@@ -2608,6 +2814,7 @@ const handleConnectionCreated = () => {
   showAddSimpleIPSecConnectionModal.value = false
   showAddExtendedPeerModal.value = false
   showAddExtendedClientModal.value = false
+  showAddExtendedIPSecConnectionModal.value = false
   templateFirstMode.value = false
   fetchConnections()
   showToast('Connection created successfully', 'success')

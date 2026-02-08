@@ -470,6 +470,44 @@ const handleOpenVPNClientDisconnected = (data) => {
   enqueueMessage(newActivity)
 }
 
+// Handle IPSec client connected via WebSocket
+const handleIPSecClientConnected = (data) => {
+  console.log('[LiveActivity] IPSec client connected:', data)
+
+  const newActivity = {
+    id: `ws_ipsec_client_${Date.now()}_${Math.random()}`,
+    type: 'ipsec_client',
+    event_type: 'ipsec_client_connected',
+    interface_name: data.connection_name || '',
+    agent_id: data.agent_id || '',
+    peer_name: data.remote_id || data.connection_name || '',
+    virtual_address: data.virtual_ip || '',
+    timestamp: new Date(data.timestamp || Date.now()),
+    severity: 'info'
+  }
+
+  enqueueMessage(newActivity)
+}
+
+// Handle IPSec client disconnected via WebSocket
+const handleIPSecClientDisconnected = (data) => {
+  console.log('[LiveActivity] IPSec client disconnected:', data)
+
+  const newActivity = {
+    id: `ws_ipsec_client_${Date.now()}_${Math.random()}`,
+    type: 'ipsec_client',
+    event_type: 'ipsec_client_disconnected',
+    interface_name: data.connection_name || '',
+    agent_id: data.agent_id || '',
+    peer_name: data.remote_id || data.connection_name || '',
+    virtual_address: data.virtual_ip || '',
+    timestamp: new Date(data.timestamp || Date.now()),
+    severity: 'info'
+  }
+
+  enqueueMessage(newActivity)
+}
+
 // Handle Suricata activity updates via WebSocket
 const handleSuricataActivityUpdate = (data) => {
   console.log('[LiveActivity] Suricata activity update:', data)
@@ -522,6 +560,13 @@ const getInterfaceDisplay = (activity) => {
       activity.event_type === 'openvpn_client_connected' ||
       activity.event_type === 'openvpn_client_disconnected') {
     return 'OpenVPN'
+  }
+
+  // For IPSec client events, show "IPSec" as fallback
+  if (activity.type === 'ipsec_client' ||
+      activity.event_type === 'ipsec_client_connected' ||
+      activity.event_type === 'ipsec_client_disconnected') {
+    return 'IPSec'
   }
 
   // For other events, return the interface name as-is (may be empty)
@@ -593,6 +638,11 @@ const getActivityIcon = (type, eventType) => {
     return eventType === 'openvpn_client_connected' ? SignalIcon : SignalSlashIcon
   }
 
+  // IPSec client events
+  if (type === 'ipsec_client') {
+    return eventType === 'ipsec_client_connected' ? SignalIcon : SignalSlashIcon
+  }
+
   // Interface events
   if (eventType === 'state_change_up' || eventType === 'start') return ArrowUpIcon
   if (eventType === 'state_change_down' || eventType === 'stop') return ArrowDownIcon
@@ -654,6 +704,14 @@ const getActivityColor = (eventType, severity) => {
     return 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200'
   }
   if (eventType === 'openvpn_client_disconnected') {
+    return 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200'
+  }
+
+  // IPSec client events (primary theme - unified with WireGuard/OpenVPN)
+  if (eventType === 'ipsec_client_connected') {
+    return 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200'
+  }
+  if (eventType === 'ipsec_client_disconnected') {
     return 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200'
   }
 
@@ -835,6 +893,17 @@ const getActivityMessage = (activity) => {
     }
   }
 
+  // IPSec client events
+  if (activity.type === 'ipsec_client') {
+    const clientName = activity.peer_name || 'IPSec Client'
+    if (activity.event_type === 'ipsec_client_connected') {
+      return `${clientName} connected${activity.virtual_address ? ' (' + activity.virtual_address + ')' : ''}`
+    }
+    if (activity.event_type === 'ipsec_client_disconnected') {
+      return `${clientName} disconnected`
+    }
+  }
+
   // Peer events
   if (activity.type === 'peer') {
     // Use peer_name if available, otherwise fall back to public key
@@ -924,6 +993,9 @@ onMounted(() => {
   // OpenVPN client events
   const unsubscribeOpenVPNClientConnected = on('openvpn_client_connected', handleOpenVPNClientConnected)
   const unsubscribeOpenVPNClientDisconnected = on('openvpn_client_disconnected', handleOpenVPNClientDisconnected)
+  // IPSec client events
+  const unsubscribeIPSecClientConnected = on('ipsec_client_connected', handleIPSecClientConnected)
+  const unsubscribeIPSecClientDisconnected = on('ipsec_client_disconnected', handleIPSecClientDisconnected)
 
   // Cleanup on unmount
   onUnmounted(() => {
@@ -935,6 +1007,8 @@ onMounted(() => {
     unsubscribeSuricata()
     unsubscribeOpenVPNClientConnected()
     unsubscribeOpenVPNClientDisconnected()
+    unsubscribeIPSecClientConnected()
+    unsubscribeIPSecClientDisconnected()
   })
 })
 </script>

@@ -1021,6 +1021,89 @@ export function getSAStateInfo(state) {
   return states[state] || { label: state || 'Unknown', color: 'gray' }
 }
 
+// ============================================================================
+// Client Routing (Overlay Client -> Exit)
+// ============================================================================
+
+export async function assignIPSecConnectionRouting(connectionId, data) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  if (!data.exit_id) throw new Error('Exit ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/routing`, {
+    method: 'POST',
+    data
+  })
+}
+
+export async function removeIPSecConnectionRouting(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/routing`, {
+    method: 'DELETE'
+  })
+}
+
+export async function getIPSecConnectionRouting(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/routing`, {
+    method: 'GET'
+  })
+}
+
+// ============================================================================
+// Bypass Networks (Split Tunneling)
+// ============================================================================
+
+export async function listIPSecBypassNetworks(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks`, {
+    method: 'GET'
+  })
+}
+
+export async function addIPSecBypassNetwork(connectionId, data) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  if (!data.network) throw new Error('Network CIDR is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks`, {
+    method: 'POST',
+    data
+  })
+}
+
+export async function deleteIPSecBypassNetwork(connectionId, networkId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  if (!networkId) throw new Error('Network ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks/${networkId}`, {
+    method: 'DELETE'
+  })
+}
+
+// ============================================================================
+// Mobile Profile Downloads
+// ============================================================================
+
+export async function downloadIPSecIOSProfile(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/ios`, {
+    method: 'GET',
+    responseType: 'blob'
+  })
+}
+
+export async function downloadIPSecAndroidProfile(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/android`, {
+    method: 'GET',
+    responseType: 'blob'
+  })
+}
+
+export async function downloadIPSecPKCS12(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/pkcs12`, {
+    method: 'GET',
+    responseType: 'blob'
+  })
+}
+
 // Alias for consistency with other API modules
 export const listIPSecInterfaces = getIPSecInterfaces
 
@@ -1084,6 +1167,21 @@ export default {
   getIPSecLoadedConnections,
   getIPSecInterfaceCounts,
   getIPSecConnectionStats,
+
+  // Client Routing
+  assignIPSecConnectionRouting,
+  removeIPSecConnectionRouting,
+  getIPSecConnectionRouting,
+
+  // Bypass Networks
+  listIPSecBypassNetworks,
+  addIPSecBypassNetwork,
+  deleteIPSecBypassNetwork,
+
+  // Mobile Profiles
+  downloadIPSecIOSProfile,
+  downloadIPSecAndroidProfile,
+  downloadIPSecPKCS12,
 
   // Utilities
   validateIPSecConfig,

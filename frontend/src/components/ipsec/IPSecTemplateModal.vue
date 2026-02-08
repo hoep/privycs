@@ -203,6 +203,11 @@
                       </div>
                     </div>
 
+                    <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                    <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
+                      <BypassNetworkSelector v-model="formData.bypass_networks" />
+                    </div>
+
                     <!-- Full Tunnel Toggle -->
                     <SwitchGroup>
                       <div class="flex items-center">
@@ -605,6 +610,7 @@ import {
   DEFAULT_TEMPLATE
 } from '@/services/ipsecTemplatesApi'
 import { listIPSecInterfaces } from '@/services/ipsecApi'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 
 const props = defineProps({
   open: {
@@ -632,7 +638,7 @@ const loadingInterfaces = ref(false)
 const selectedInterface = ref(null)
 
 // Form data
-const formData = reactive({ ...DEFAULT_TEMPLATE })
+const formData = reactive({ ...DEFAULT_TEMPLATE, bypass_networks: '' })
 
 // Constants
 const templateTypes = TEMPLATE_TYPES
@@ -702,6 +708,11 @@ const currentAuthDescription = computed(() => {
 
 const isFormValid = computed(() => {
   return formData.template_name?.trim() && selectedInterface.value !== null
+})
+
+const isOverlayClientInterface = computed(() => {
+  if (!selectedInterface.value) return false
+  return selectedInterface.value.interface_role === 'overlay_clients'
 })
 
 // Helper methods for interface info display
@@ -792,7 +803,7 @@ const onInterfaceSelected = (iface) => {
 
 // Methods
 const resetForm = () => {
-  Object.assign(formData, { ...DEFAULT_TEMPLATE })
+  Object.assign(formData, { ...DEFAULT_TEMPLATE, bypass_networks: '' })
   localTsInput.value = ''
   remoteTsInput.value = ''
   fullTunnel.value = false
@@ -826,7 +837,8 @@ const loadTemplate = (template) => {
     mode: template.mode || 'tunnel',
     rekey_time: template.rekey_time || '3h',
     reauth_time: template.reauth_time || '0s',
-    fragmentation: template.fragmentation || 'yes'
+    fragmentation: template.fragmentation || 'yes',
+    bypass_networks: Array.isArray(template.bypass_networks) ? template.bypass_networks.join(', ') : (template.bypass_networks || '')
   })
 
   // Find and set the selected interface if interface_id exists
@@ -898,7 +910,10 @@ const submitForm = async () => {
       mode: formData.mode,
       rekey_time: formData.rekey_time,
       reauth_time: formData.reauth_time,
-      fragmentation: formData.fragmentation
+      fragmentation: formData.fragmentation,
+      bypass_networks: isOverlayClientInterface.value && formData.bypass_networks
+        ? formData.bypass_networks.split(',').map(s => s.trim()).filter(s => s)
+        : []
     }
 
     if (isEditMode.value) {

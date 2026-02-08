@@ -58,6 +58,9 @@ type IPSecConnectionTemplate struct {
 	// Fragmentation
 	Fragmentation string `json:"fragmentation"`
 
+	// Bypass Networks (for overlay_clients interfaces)
+	BypassNetworks []string `json:"bypass_networks"`
+
 	// Audit
 	CreatedBy string     `json:"created_by,omitempty"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -84,9 +87,10 @@ type CreateIPSecTemplateRequest struct {
 	StartAction   string   `json:"start_action,omitempty"`
 	CloseAction   string   `json:"close_action,omitempty"`
 	Mode          string   `json:"mode,omitempty"`
-	RekeyTime     string   `json:"rekey_time,omitempty"`
-	ReauthTime    string   `json:"reauth_time,omitempty"`
-	Fragmentation string   `json:"fragmentation,omitempty"`
+	RekeyTime      string   `json:"rekey_time,omitempty"`
+	ReauthTime     string   `json:"reauth_time,omitempty"`
+	Fragmentation  string   `json:"fragmentation,omitempty"`
+	BypassNetworks []string `json:"bypass_networks,omitempty"`
 }
 
 // UpdateIPSecTemplateRequest is the API request for updating a template
@@ -109,9 +113,10 @@ type UpdateIPSecTemplateRequest struct {
 	StartAction   *string  `json:"start_action,omitempty"`
 	CloseAction   *string  `json:"close_action,omitempty"`
 	Mode          *string  `json:"mode,omitempty"`
-	RekeyTime     *string  `json:"rekey_time,omitempty"`
-	ReauthTime    *string  `json:"reauth_time,omitempty"`
-	Fragmentation *string  `json:"fragmentation,omitempty"`
+	RekeyTime      *string  `json:"rekey_time,omitempty"`
+	ReauthTime     *string  `json:"reauth_time,omitempty"`
+	Fragmentation  *string  `json:"fragmentation,omitempty"`
+	BypassNetworks []string `json:"bypass_networks,omitempty"`
 }
 
 // ============================================================================
@@ -132,6 +137,7 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 			t.dpd_delay, t.dpd_timeout, t.dpd_action,
 			t.start_action, t.close_action, t.mode,
 			t.rekey_time, t.reauth_time, t.fragmentation,
+			t.bypass_networks,
 			t.created_by, t.created_at, t.updated_at,
 			COALESCE(i.interface_name, '') as interface_name
 		FROM ipsec_connection_templates t
@@ -161,6 +167,7 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 			&t.DPDDelay, &t.DPDTimeout, &t.DPDAction,
 			&t.StartAction, &t.CloseAction, &t.Mode,
 			&t.RekeyTime, &t.ReauthTime, &t.Fragmentation,
+			pq.Array(&t.BypassNetworks),
 			&createdBy, &createdAt, &updatedAt,
 			&t.InterfaceName,
 		)
@@ -199,6 +206,9 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 		if t.ESPProposals == nil {
 			t.ESPProposals = []string{}
 		}
+		if t.BypassNetworks == nil {
+			t.BypassNetworks = []string{}
+		}
 
 		templates = append(templates, t)
 	}
@@ -231,6 +241,7 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 			t.dpd_delay, t.dpd_timeout, t.dpd_action,
 			t.start_action, t.close_action, t.mode,
 			t.rekey_time, t.reauth_time, t.fragmentation,
+			t.bypass_networks,
 			t.created_by, t.created_at, t.updated_at,
 			COALESCE(i.interface_name, '') as interface_name
 		FROM ipsec_connection_templates t
@@ -251,6 +262,7 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 		&t.DPDDelay, &t.DPDTimeout, &t.DPDAction,
 		&t.StartAction, &t.CloseAction, &t.Mode,
 		&t.RekeyTime, &t.ReauthTime, &t.Fragmentation,
+		pq.Array(&t.BypassNetworks),
 		&createdBy, &createdAt, &updatedAt,
 		&t.InterfaceName,
 	)
@@ -292,6 +304,9 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 	}
 	if t.ESPProposals == nil {
 		t.ESPProposals = []string{}
+	}
+	if t.BypassNetworks == nil {
+		t.BypassNetworks = []string{}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -368,6 +383,9 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	if req.RemoteTS == nil {
 		req.RemoteTS = []string{}
 	}
+	if req.BypassNetworks == nil {
+		req.BypassNetworks = []string{}
+	}
 
 	// Get user from context
 	createdBy := "user"
@@ -386,8 +404,9 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 			dpd_delay, dpd_timeout, dpd_action,
 			start_action, close_action, mode,
 			rekey_time, reauth_time, fragmentation,
+			bypass_networks,
 			created_by
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -415,6 +434,7 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 		req.RekeyTime,
 		req.ReauthTime,
 		req.Fragmentation,
+		pq.Array(req.BypassNetworks),
 		createdBy,
 	).Scan(&id, &createdAt, &updatedAt)
 
@@ -430,31 +450,32 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 
 	// Build response
 	template := IPSecConnectionTemplate{
-		ID:            id,
-		TemplateName:  strings.TrimSpace(req.TemplateName),
-		InterfaceID:   req.InterfaceID,
-		Description:   req.Description,
-		TemplateType:  req.TemplateType,
-		LocalTS:       req.LocalTS,
-		RemoteTS:      req.RemoteTS,
-		AuthMethod:    req.AuthMethod,
-		IKEVersion:    req.IKEVersion,
-		IKEProposals:  req.IKEProposals,
-		IKELifetime:   req.IKELifetime,
-		ESPProposals:  req.ESPProposals,
-		ChildLifetime: req.ChildLifetime,
-		DPDDelay:      req.DPDDelay,
-		DPDTimeout:    req.DPDTimeout,
-		DPDAction:     req.DPDAction,
-		StartAction:   req.StartAction,
-		CloseAction:   req.CloseAction,
-		Mode:          req.Mode,
-		RekeyTime:     req.RekeyTime,
-		ReauthTime:    req.ReauthTime,
-		Fragmentation: req.Fragmentation,
-		CreatedBy:     createdBy,
-		CreatedAt:     &createdAt,
-		UpdatedAt:     &updatedAt,
+		ID:             id,
+		TemplateName:   strings.TrimSpace(req.TemplateName),
+		InterfaceID:    req.InterfaceID,
+		Description:    req.Description,
+		TemplateType:   req.TemplateType,
+		LocalTS:        req.LocalTS,
+		RemoteTS:       req.RemoteTS,
+		AuthMethod:     req.AuthMethod,
+		IKEVersion:     req.IKEVersion,
+		IKEProposals:   req.IKEProposals,
+		IKELifetime:    req.IKELifetime,
+		ESPProposals:   req.ESPProposals,
+		ChildLifetime:  req.ChildLifetime,
+		DPDDelay:       req.DPDDelay,
+		DPDTimeout:     req.DPDTimeout,
+		DPDAction:      req.DPDAction,
+		StartAction:    req.StartAction,
+		CloseAction:    req.CloseAction,
+		Mode:           req.Mode,
+		RekeyTime:      req.RekeyTime,
+		ReauthTime:     req.ReauthTime,
+		Fragmentation:  req.Fragmentation,
+		BypassNetworks: req.BypassNetworks,
+		CreatedBy:      createdBy,
+		CreatedAt:      &createdAt,
+		UpdatedAt:      &updatedAt,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -612,6 +633,11 @@ func (g *Gateway) HandleUpdateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 		args = append(args, *req.Fragmentation)
 		argIndex++
 	}
+	if req.BypassNetworks != nil {
+		setClauses = append(setClauses, "bypass_networks = $"+strconv.Itoa(argIndex))
+		args = append(args, pq.Array(req.BypassNetworks))
+		argIndex++
+	}
 
 	if len(setClauses) == 0 {
 		http.Error(w, "No fields to update", http.StatusBadRequest)
@@ -698,6 +724,7 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 			t.dpd_delay, t.dpd_timeout, t.dpd_action,
 			t.start_action, t.close_action, t.mode,
 			t.rekey_time, t.reauth_time, t.fragmentation,
+			t.bypass_networks,
 			t.created_by, t.created_at, t.updated_at,
 			COALESCE(i.interface_name, '') as interface_name
 		FROM ipsec_connection_templates t
@@ -728,6 +755,7 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 			&t.DPDDelay, &t.DPDTimeout, &t.DPDAction,
 			&t.StartAction, &t.CloseAction, &t.Mode,
 			&t.RekeyTime, &t.ReauthTime, &t.Fragmentation,
+			pq.Array(&t.BypassNetworks),
 			&createdBy, &createdAt, &updatedAt,
 			&t.InterfaceName,
 		)
@@ -765,6 +793,9 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 		}
 		if t.ESPProposals == nil {
 			t.ESPProposals = []string{}
+		}
+		if t.BypassNetworks == nil {
+			t.BypassNetworks = []string{}
 		}
 
 		templates = append(templates, t)

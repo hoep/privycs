@@ -1,0 +1,359 @@
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+	"net/http"
+	"strconv"
+
+	"github.com/gorilla/mux"
+)
+
+// ============================================================================
+// IPSec Mobile Profile Download API
+// ============================================================================
+//
+// HTTP handlers for downloading IPSec/IKEv2 mobile device profiles.
+// Each handler: loads connection + interface + cert from DB -> generates
+// PKCS12 -> generates profile -> returns with proper Content-Type.
+//
+// Routes:
+//   GET /api/v1/ipsec/connections/{id}/profile/ios      - Apple .mobileconfig
+//   GET /api/v1/ipsec/connections/{id}/profile/android   - strongSwan .sswan
+//   GET /api/v1/ipsec/connections/{id}/profile/pkcs12    - PKCS#12 .p12 bundle
+// ============================================================================
+
+// connectionProfileData holds all DB data needed for profile generation.
+type connectionProfileData struct {
+	// Connection
+	ConnectionName string
+	RemoteAddress  string
+	RemoteID       string
+	LocalID        string
+
+	// Interface
+	InterfaceName string
+	IKEProposals  string
+	ESPProposals  string
+
+	// Certificate
+	CertPEM    string
+	KeyPEM     string
+	CACertPEM  string
+	CACName    string
+	CAKeyType  string
+	OrgName    string
+}
+
+// loadConnectionProfileData loads all data needed for profile generation from the DB.
+func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (*connectionProfileData, error) {
+	ctx := r.Context()
+
+	// Load connection + interface data, including the site's public FQDN
+	// from agent_configurations for use as the server address in profiles.
+	var data connectionProfileData
+	var remoteAddress, remoteID, localID, ikeProposals, espProposals, publicFQDN sql.NullString
+	var certID sql.NullInt64
+
+	err := g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT ic.connection_name,
+		       ic.remote_address, ic.remote_id, ii.local_id,
+		       ii.interface_name, ii.ike_proposals, ii.esp_proposals,
+		       ic.remote_cert_id,
+		       ac.public_fqdn
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id
+		WHERE ic.id = $1
+	`, connectionID).Scan(
+		&data.ConnectionName,
+		&remoteAddress, &remoteID, &localID,
+		&data.InterfaceName, &ikeProposals, &espProposals,
+		&certID,
+		&publicFQDN,
+	)
+
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("connection not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to load connection: %w", err)
+	}
+
+	// For mobile profiles, the RemoteAddress is the server the client connects TO.
+	// If the connection's remote_address is "%any" (roadwarrior) or empty,
+	// use the site's public FQDN from endpoint configuration instead.
+	addr := nullStr(remoteAddress)
+	if (addr == "" || addr == "%any") && publicFQDN.Valid && publicFQDN.String != "" {
+		data.RemoteAddress = publicFQDN.String
+	} else {
+		data.RemoteAddress = addr
+	}
+
+	// Swap identities for client-side profile: the server stores identities from
+	// its own perspective, but mobile profiles are from the CLIENT's perspective.
+	// Server's local_id (= server identity) becomes the client's RemoteID.
+	// Server's remote_id (= client identity) becomes the client's LocalID.
+	data.RemoteID = nullStr(localID)
+	data.LocalID = nullStr(remoteID)
+	data.IKEProposals = nullStr(ikeProposals)
+	data.ESPProposals = nullStr(espProposals)
+
+	// Load client certificate associated with this connection
+	// Try remote_cert_id first, then fall back to finding a client cert on the same interface
+	var certQueryID int64
+	if certID.Valid && certID.Int64 > 0 {
+		certQueryID = certID.Int64
+	} else {
+		// Find latest client certificate for this interface's CA
+		err = g.dbManager.GetDB().QueryRowContext(ctx, `
+			SELECT c.id
+			FROM ipsec_certificates c
+			JOIN ipsec_certificate_authorities ca ON c.ca_id = ca.id
+			JOIN ipsec_interfaces ii ON ii.agent_id = ca.agent_id
+			JOIN ipsec_connections ic ON ic.interface_id = ii.id
+			WHERE ic.id = $1
+			  AND c.certificate_type = 'client'
+			  AND c.revoked = false
+			ORDER BY c.created_at DESC
+			LIMIT 1
+		`, connectionID).Scan(&certQueryID)
+
+		if err != nil {
+			return nil, fmt.Errorf("no client certificate found for this connection")
+		}
+	}
+
+	// Load certificate + CA data
+	cert, err := g.getIPSecCertificateByID(ctx, int(certQueryID))
+	if err != nil {
+		return nil, fmt.Errorf("failed to load certificate: %w", err)
+	}
+
+	ca, err := g.getIPSecCAByID(ctx, cert.CAID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load CA: %w", err)
+	}
+
+	data.CertPEM = cert.Certificate
+	if cert.PrivateKeyEncrypted != nil {
+		data.KeyPEM = *cert.PrivateKeyEncrypted
+	}
+	data.CACertPEM = ca.CACertificate
+	data.CACName = ca.CommonName
+	data.CAKeyType = ca.KeyType
+
+	if ca.Organization != nil {
+		data.OrgName = *ca.Organization
+	}
+
+	return &data, nil
+}
+
+// generatePKCS12ForConnection creates a PKCS12 bundle from the connection's certificate data.
+func (g *Gateway) generatePKCS12ForConnection(data *connectionProfileData) ([]byte, string, error) {
+	if data.CertPEM == "" || data.KeyPEM == "" || data.CACertPEM == "" {
+		return nil, "", fmt.Errorf("missing certificate data (cert, key, or CA)")
+	}
+
+	// Generate a password for the PKCS12 bundle
+	password := "privycs-vpn"
+
+	p12Data, err := generatePKCS12Bundle(data.CACertPEM, data.CertPEM, data.KeyPEM, password)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to generate PKCS12: %w", err)
+	}
+
+	return p12Data, password, nil
+}
+
+// ============================================================================
+// API HANDLERS
+// ============================================================================
+
+// HandleDownloadIPSecIOSProfile generates and downloads an iOS .mobileconfig file.
+// GET /api/v1/ipsec/connections/{id}/profile/ios
+func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	data, err := g.loadConnectionProfileData(r, connectionID)
+	if err != nil {
+		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Generate PKCS12 bundle
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get bypass networks for split tunneling
+	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+
+	// Build profile parameters
+	params := buildMobileProfileParams(
+		data.ConnectionName,
+		data.RemoteAddress,
+		data.RemoteID,
+		data.LocalID,
+		data.IKEProposals,
+		data.ESPProposals,
+		p12Data,
+		p12Password,
+		bypassNetworks,
+		data.OrgName,
+		data.CACertPEM,
+		data.CAKeyType,
+	)
+
+	// Generate iOS profile
+	profileData, err := generateIOSMobileConfig(params, data.CACName)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate iOS profile for connection %d: %v", connectionID, err)
+		http.Error(w, "Failed to generate profile", http.StatusInternalServerError)
+		return
+	}
+
+	// Send as downloadable file
+	filename := fmt.Sprintf("%s.mobileconfig", sanitizeFilename(data.ConnectionName))
+	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
+	w.Write(profileData)
+}
+
+// HandleDownloadIPSecAndroidProfile generates and downloads an Android .sswan file.
+// GET /api/v1/ipsec/connections/{id}/profile/android
+func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	data, err := g.loadConnectionProfileData(r, connectionID)
+	if err != nil {
+		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Generate PKCS12 bundle
+	p12Data, _, err := g.generatePKCS12ForConnection(data)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get bypass networks for split tunneling
+	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+
+	// Build profile parameters
+	params := buildMobileProfileParams(
+		data.ConnectionName,
+		data.RemoteAddress,
+		data.RemoteID,
+		data.LocalID,
+		data.IKEProposals,
+		data.ESPProposals,
+		p12Data,
+		"",
+		bypassNetworks,
+		data.OrgName,
+		data.CACertPEM,
+		data.CAKeyType,
+	)
+
+	// Generate Android profile
+	profileData, err := generateAndroidSSWANProfile(params)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate Android profile for connection %d: %v", connectionID, err)
+		http.Error(w, "Failed to generate profile", http.StatusInternalServerError)
+		return
+	}
+
+	// Send as downloadable file
+	filename := fmt.Sprintf("%s.sswan", sanitizeFilename(data.ConnectionName))
+	w.Header().Set("Content-Type", "application/vnd.strongswan.profile")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
+	w.Write(profileData)
+}
+
+// HandleDownloadIPSecPKCS12 generates and downloads a PKCS#12 (.p12) bundle.
+// GET /api/v1/ipsec/connections/{id}/profile/pkcs12
+func (g *Gateway) HandleDownloadIPSecPKCS12(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	data, err := g.loadConnectionProfileData(r, connectionID)
+	if err != nil {
+		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Generate PKCS12 bundle
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Send as downloadable file with password in header
+	filename := fmt.Sprintf("%s.p12", sanitizeFilename(data.ConnectionName))
+	w.Header().Set("Content-Type", "application/x-pkcs12")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(p12Data)))
+	w.Header().Set("X-PKCS12-Password", p12Password)
+	w.Write(p12Data)
+}
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+
+// sanitizeFilename removes characters unsafe for filenames.
+func sanitizeFilename(name string) string {
+	if name == "" {
+		return "privycs-vpn"
+	}
+	// Replace unsafe characters with hyphens
+	replacer := func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			return r
+		}
+		return '-'
+	}
+
+	result := []rune{}
+	for _, r := range name {
+		result = append(result, replacer(r))
+	}
+	return string(result)
+}
+
+// nullStr converts sql.NullString to plain string.
+func nullStr(ns sql.NullString) string {
+	if ns.Valid {
+		return ns.String
+	}
+	return ""
+}

@@ -118,6 +118,59 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 			WHERE c.is_connected = true
 			  AND i.interface_role = 'overlay_clients'
 			  AND i.overlay_provider_interface_id IS NOT NULL
+
+			UNION ALL
+
+			-- IPSec/IKEv2 Overlay Clients
+			SELECT
+				ic.id as id,
+				ic.id as peer_id,
+				ic.connection_name as peer_name,
+				''::text as peer_public_key,
+				'ipsec'::text as client_protocol,
+				COALESCE(ic.remote_address, ''::text) as client_ip,
+				''::text as client_country_code,
+				''::text as client_country_name,
+				''::text as client_city,
+				0::float8 as client_latitude,
+				0::float8 as client_longitude,
+				COALESCE(prr.routing_provider_peer_id, 0)::int as exit_peer_id,
+				COALESCE(exit_peer.peer_name, ''::text) as exit_peer_name,
+				COALESCE(exit_peer.provider_country_code, exit_peer.country_code, ''::text) as exit_country_code,
+				COALESCE(exit_peer.provider_country_code, exit_peer.country_code, ''::text) as exit_country_name,
+				COALESCE(exit_peer.provider_city, ''::text) as exit_city,
+				COALESCE(exit_peer.geo_latitude, 0)::float8 as exit_latitude,
+				COALESCE(exit_peer.geo_longitude, 0)::float8 as exit_longitude,
+				'active'::text as connection_status,
+				COALESCE(exit_peer.latency_ms, 0::float8) as latency_ms,
+				0::float8 as bandwidth_up_mbps,
+				0::float8 as bandwidth_down_mbps,
+				0::float8 as packet_loss_percent,
+				COALESCE(prr.routing_policy, ii.overlay_routing_policy, 'manual'::text) as routing_policy,
+				CASE
+					WHEN exit_peer.peer_name IS NOT NULL THEN 'wireguard -> ' || exit_peer.peer_name
+					ELSE COALESCE(prr.exit_protocol, 'wireguard'::text)
+				END as routing_via,
+				ii.interface_name::text,
+				ii.interface_role::text,
+				COALESCE(ic.connected_since, ic.updated_at, NOW()) as connected_at,
+				COALESCE(ic.updated_at, NOW()) as last_handshake,
+				COALESCE(ic.updated_at, NOW()) as updated_at,
+				CASE
+					WHEN COALESCE(exit_peer.latency_ms, 0) < 50 THEN 'excellent'::text
+					WHEN COALESCE(exit_peer.latency_ms, 0) < 100 THEN 'good'::text
+					WHEN COALESCE(exit_peer.latency_ms, 0) < 200 THEN 'acceptable'::text
+					ELSE 'poor'::text
+				END as latency_quality,
+				EXTRACT(EPOCH FROM (NOW() - COALESCE(ic.updated_at, NOW())))::INTEGER as seconds_since_handshake,
+				'ipsec_client'::text as peer_type
+			FROM ipsec_connections ic
+			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+			LEFT JOIN peer_routing_rules prr ON prr.ipsec_connection_id = ic.id AND prr.enabled = true
+			LEFT JOIN wireguard_peers exit_peer ON prr.routing_provider_peer_id = exit_peer.id
+			WHERE ic.is_connected = true
+			  AND ii.interface_role = 'overlay_clients'
+			  AND ii.overlay_provider_interface_id IS NOT NULL
 		) AS shields
 		WHERE 1=1
 	`

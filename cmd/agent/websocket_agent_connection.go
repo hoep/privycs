@@ -123,6 +123,9 @@ func (w *WebSocketAgent) connect() error {
 	// Sync overlay client routing for already-connected peers
 	go w.syncOverlayClientRouting()
 
+	// Start IPSec SA monitor to detect IKEv2 client connections/disconnections
+	go w.startIPSecSAMonitor()
+
 	logger.Info("DEBUG: connect() COMPLETED successfully")
 	return nil
 }
@@ -303,6 +306,15 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleIPSecCommand(msg, "ipsec_load_key")
 		case "ipsec_load_shared":
 			w.handleIPSecCommand(msg, "ipsec_load_shared")
+		// IPSec Child SA Management Commands
+		case "ipsec_add_connection":
+			w.handleIPSecCommand(msg, "ipsec_add_connection")
+		case "ipsec_remove_connection":
+			w.handleIPSecCommand(msg, "ipsec_remove_connection")
+		case "ipsec_initiate":
+			w.handleIPSecCommand(msg, "ipsec_initiate")
+		case "ipsec_terminate":
+			w.handleIPSecCommand(msg, "ipsec_terminate")
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

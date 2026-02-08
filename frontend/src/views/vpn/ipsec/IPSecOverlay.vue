@@ -55,6 +55,17 @@
           >
             Exit Points
           </button>
+          <button
+            @click="activeTab = 'clients'"
+            :class="[
+              activeTab === 'clients'
+                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                : 'border-transparent text-text-secondary hover:text-text hover:border-border',
+              'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm'
+            ]"
+          >
+            Clients
+          </button>
         </nav>
       </div>
 
@@ -362,6 +373,238 @@
           </div>
         </div>
       </div>
+
+      <!-- Clients Tab -->
+      <div v-show="activeTab === 'clients'">
+        <!-- Client Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Clients</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ clientConnections.length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                    <DevicePhoneMobileIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">IPSec client connections</p>
+            </div>
+            <div class="h-1 bg-purple-500"></div>
+          </div>
+
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Routed</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ clientConnections.filter(c => c.routing_assigned).length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                    <ArrowsRightLeftIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">Assigned to overlay exits</p>
+            </div>
+            <div class="h-1 bg-success-500"></div>
+          </div>
+
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ clientConnections.filter(c => c.is_connected).length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                    <SignalIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">Active connections</p>
+            </div>
+            <div class="h-1 bg-info-500"></div>
+          </div>
+        </div>
+
+        <!-- Client Connections List -->
+        <div class="card">
+          <div class="p-6 border-b border-border flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-semibold text-text">Client Connections</h3>
+              <p class="mt-1 text-sm text-text-secondary">IPSec/IKEv2 client connections with overlay routing and mobile profiles</p>
+            </div>
+            <button
+              @click="openAddClientModal"
+              class="inline-flex items-center rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
+            >
+              <PlusIcon class="h-4 w-4 mr-1.5" />
+              Add Client
+            </button>
+          </div>
+
+          <div v-if="loadingClients" class="p-12 text-center">
+            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-purple-600 border-r-transparent"></div>
+          </div>
+
+          <div v-else-if="clientConnections.length === 0" class="p-12 text-center">
+            <DevicePhoneMobileIcon class="mx-auto h-12 w-12 text-text-secondary" />
+            <h3 class="mt-2 text-sm font-medium text-text">No client connections</h3>
+            <p class="mt-1 text-sm text-text-secondary">Add a client connection to get started with mobile device provisioning.</p>
+            <button
+              @click="openAddClientModal"
+              class="mt-4 inline-flex items-center rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
+            >
+              <PlusIcon class="h-4 w-4 mr-1.5" />
+              Add Client
+            </button>
+          </div>
+
+          <div v-else class="divide-y divide-border">
+            <div v-for="conn in clientConnections" :key="conn.id" class="p-6 hover:bg-surface-secondary transition-colors">
+              <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-4">
+                  <div :class="[
+                    conn.is_connected ? 'bg-success-100 dark:bg-success-900/30' : 'bg-gray-100 dark:bg-gray-800',
+                    'w-12 h-12 rounded-lg flex items-center justify-center'
+                  ]">
+                    <DevicePhoneMobileIcon :class="[
+                      conn.is_connected ? 'text-success-600 dark:text-success-400' : 'text-gray-600 dark:text-gray-400',
+                      'w-6 h-6'
+                    ]" />
+                  </div>
+                  <div>
+                    <h4 class="text-lg font-semibold text-text">{{ conn.connection_name }}</h4>
+                    <p class="text-sm text-text-secondary">
+                      {{ conn.remote_address || 'No remote address' }}
+                      <span v-if="conn.virtual_ip" class="ml-2 font-mono text-xs bg-surface-tertiary px-1.5 py-0.5 rounded">{{ conn.virtual_ip }}</span>
+                    </p>
+                    <div class="flex items-center mt-1 space-x-3">
+                      <span v-if="conn.is_connected" class="inline-flex items-center text-xs text-success-600 dark:text-success-400">
+                        <CheckCircleIcon class="h-4 w-4 mr-1" />
+                        Connected
+                      </span>
+                      <span v-else class="inline-flex items-center text-xs text-text-secondary">
+                        <XCircleIcon class="h-4 w-4 mr-1" />
+                        Disconnected
+                      </span>
+                      <span v-if="conn.routing_assigned" class="inline-flex items-center text-xs text-info-600 dark:text-info-400">
+                        <ArrowsRightLeftIcon class="h-3.5 w-3.5 mr-1" />
+                        {{ conn.routing_exit_name || 'Routed' }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex flex-col items-end space-y-2">
+                  <!-- Routing Controls -->
+                  <div class="flex items-center space-x-2">
+                    <select
+                      v-model="conn.selectedExitId"
+                      class="block rounded-lg border-0 py-1.5 px-2 text-xs text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background"
+                    >
+                      <option value="">Select exit...</option>
+                      <option v-for="exit in healthyExits" :key="exit.id" :value="exit.id">
+                        {{ exit.exit_name }} {{ exit.country_code ? `(${exit.country_code})` : '' }}
+                      </option>
+                    </select>
+                    <button
+                      v-if="!conn.routing_assigned"
+                      @click="assignRouting(conn)"
+                      :disabled="!conn.selectedExitId"
+                      class="inline-flex items-center rounded-md bg-purple-100 dark:bg-purple-900/30 px-2.5 py-1.5 text-xs font-medium text-purple-700 dark:text-purple-400 hover:bg-purple-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ArrowsRightLeftIcon class="h-4 w-4 mr-1" />
+                      Route
+                    </button>
+                    <button
+                      v-else
+                      @click="removeRouting(conn)"
+                      class="inline-flex items-center rounded-md bg-warning-100 dark:bg-warning-900/30 px-2.5 py-1.5 text-xs font-medium text-warning-700 dark:text-warning-400 hover:bg-warning-200"
+                    >
+                      <XCircleIcon class="h-4 w-4 mr-1" />
+                      Unroute
+                    </button>
+                  </div>
+                  <!-- Mobile Profile Downloads -->
+                  <div class="flex items-center space-x-1">
+                    <button
+                      @click="downloadProfile(conn.id, 'ios')"
+                      class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
+                      title="Download iOS profile"
+                    >
+                      iOS
+                    </button>
+                    <button
+                      @click="downloadProfile(conn.id, 'android')"
+                      class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
+                      title="Download Android profile"
+                    >
+                      Android
+                    </button>
+                    <button
+                      @click="downloadProfile(conn.id, 'pkcs12')"
+                      class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
+                      title="Download PKCS12 bundle"
+                    >
+                      P12
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bypass Networks (expandable) -->
+              <div v-if="conn.routing_assigned" class="mt-4 ml-16">
+                <div class="flex items-center justify-between mb-2">
+                  <p class="text-xs font-medium text-text-secondary uppercase">Bypass Networks (Split Tunneling)</p>
+                  <button
+                    @click="showBypassInput(conn)"
+                    class="text-xs text-purple-600 dark:text-purple-400 hover:underline"
+                  >
+                    + Add Network
+                  </button>
+                </div>
+                <div v-if="conn.showBypassForm" class="flex items-center space-x-2 mb-2">
+                  <input
+                    v-model="conn.newBypassNetwork"
+                    type="text"
+                    placeholder="e.g. 192.168.1.0/24"
+                    class="block w-48 rounded-lg border-0 py-1 px-2 text-xs text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background font-mono"
+                    @keyup.enter="addBypassNetwork(conn)"
+                  />
+                  <button
+                    @click="addBypassNetwork(conn)"
+                    class="text-xs text-success-600 hover:text-success-500"
+                  >Save</button>
+                  <button
+                    @click="conn.showBypassForm = false"
+                    class="text-xs text-text-secondary hover:text-text"
+                  >Cancel</button>
+                </div>
+                <div v-if="conn.bypassNetworks && conn.bypassNetworks.length > 0" class="flex flex-wrap gap-1">
+                  <span
+                    v-for="bn in conn.bypassNetworks"
+                    :key="bn.id"
+                    class="inline-flex items-center rounded-full bg-surface-tertiary px-2.5 py-0.5 text-xs font-mono text-text"
+                  >
+                    {{ bn.network }}
+                    <button
+                      @click="removeBypassNetwork(conn, bn)"
+                      class="ml-1 text-text-secondary hover:text-danger-500"
+                    >&times;</button>
+                  </span>
+                </div>
+                <p v-else class="text-xs text-text-secondary italic">No bypass networks configured</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Add Provider Modal -->
@@ -505,6 +748,79 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Add Client Connection Modal -->
+    <TransitionRoot as="template" :show="showAddClientModal">
+      <Dialog as="div" class="relative z-50" @close="showAddClientModal = false">
+        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+                <div>
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/30">
+                    <DevicePhoneMobileIcon class="h-6 w-6 text-purple-600" aria-hidden="true" />
+                  </div>
+                  <div class="mt-3 text-center sm:mt-5">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">Add Client Connection</DialogTitle>
+                    <p class="mt-1 text-sm text-text-secondary">Create a new IPSec/IKEv2 client connection for mobile device provisioning.</p>
+                  </div>
+                </div>
+
+                <div class="mt-6 space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Interface</label>
+                    <select v-model="newClient.interface_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background">
+                      <option value="">Select interface...</option>
+                      <option v-for="iface in clientInterfaces" :key="iface.id" :value="iface.id">
+                        {{ iface.interface_name }} ({{ iface.agent_hostname || iface.agent_id }})
+                      </option>
+                    </select>
+                    <p v-if="clientInterfaces.length === 0" class="mt-1 text-xs text-warning-600">No overlay_clients interfaces found. Create one first via IPSec Interfaces.</p>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Connection Name</label>
+                    <input v-model="newClient.connection_name" type="text" placeholder="e.g., iphone-max, android-work" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Remote Address</label>
+                    <input v-model="newClient.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background font-mono" />
+                    <p class="mt-1 text-xs text-text-secondary">Use %any for mobile clients with dynamic IPs.</p>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Remote ID (Client Identity)</label>
+                    <input v-model="newClient.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
+                    <p class="mt-1 text-xs text-text-secondary">The identity the client uses to authenticate (often the certificate CN).</p>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Client Certificate (optional)</label>
+                    <select v-model="newClient.remote_cert_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background">
+                      <option :value="null">Auto-detect (latest client cert)</option>
+                      <option v-for="cert in availableCerts" :key="cert.id" :value="cert.id">
+                        {{ cert.common_name }} ({{ cert.certificate_type }})
+                      </option>
+                    </select>
+                    <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
+                  </div>
+                </div>
+
+                <div class="mt-6 sm:flex sm:flex-row-reverse gap-3">
+                  <button type="button" @click="createClientConnection" :disabled="creatingClient || !newClient.interface_id || !newClient.connection_name" class="inline-flex w-full justify-center rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed">
+                    {{ creatingClient ? 'Creating...' : 'Create Client' }}
+                  </button>
+                  <button type="button" @click="showAddClientModal = false" class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto">
+                    Cancel
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
@@ -523,7 +839,9 @@ import {
   StopIcon,
   SignalIcon,
   HeartIcon,
-  ExclamationCircleIcon
+  ExclamationCircleIcon,
+  DevicePhoneMobileIcon,
+  ArrowsRightLeftIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
@@ -535,7 +853,21 @@ import {
   createIPSecOverlayExit,
   deleteIPSecOverlayExit,
   connectIPSecOverlayExit,
-  disconnectIPSecOverlayExit
+  disconnectIPSecOverlayExit,
+  getIPSecInterfaces,
+  getIPSecConnections,
+  addIPSecConnection,
+  getIPSecCAs,
+  getIPSecCertificates,
+  assignIPSecConnectionRouting,
+  removeIPSecConnectionRouting,
+  getIPSecConnectionRouting,
+  listIPSecBypassNetworks,
+  addIPSecBypassNetwork,
+  deleteIPSecBypassNetwork,
+  downloadIPSecIOSProfile,
+  downloadIPSecAndroidProfile,
+  downloadIPSecPKCS12
 } from '@/services/ipsecApi'
 import { apiRequest } from '@/config/api'
 
@@ -575,6 +907,26 @@ const newExit = ref({
   agent_id: ''
 })
 
+// Clients state
+const clientConnections = ref([])
+const loadingClients = ref(false)
+
+// Add Client modal state
+const showAddClientModal = ref(false)
+const creatingClient = ref(false)
+const clientInterfaces = ref([])
+const availableCerts = ref([])
+const newClient = ref({
+  interface_id: '',
+  connection_name: '',
+  remote_address: '%any',
+  remote_id: '',
+  remote_cert_id: null
+})
+
+// Computed: healthy exits for routing selection
+const healthyExits = ref([])
+
 // Methods
 async function fetchProviders() {
   loadingProviders.value = true
@@ -609,6 +961,83 @@ async function fetchAgents() {
     agents.value = Array.isArray(response) ? response : (response.agents || [])
   } catch (error) {
     console.error('Failed to fetch agents:', error)
+  }
+}
+
+async function fetchClientInterfaces() {
+  try {
+    const response = await getIPSecInterfaces({ interface_role: 'overlay_clients' })
+    const ifaces = response.interfaces || response || []
+    clientInterfaces.value = Array.isArray(ifaces) ? ifaces : []
+  } catch (error) {
+    console.error('Failed to fetch client interfaces:', error)
+  }
+}
+
+async function fetchAvailableCerts() {
+  try {
+    const casResponse = await getIPSecCAs()
+    const cas = casResponse.certificate_authorities || casResponse || []
+    const allCerts = []
+    for (const ca of cas) {
+      try {
+        const certsResponse = await getIPSecCertificates(ca.id)
+        const certs = certsResponse.certificates || certsResponse || []
+        for (const cert of certs) {
+          if (cert.certificate_type === 'client' && !cert.revoked) {
+            allCerts.push(cert)
+          }
+        }
+      } catch (e) {
+        // Skip CA if certs can't be loaded
+      }
+    }
+    availableCerts.value = allCerts
+  } catch (error) {
+    console.error('Failed to fetch certificates:', error)
+  }
+}
+
+async function openAddClientModal() {
+  showAddClientModal.value = true
+  newClient.value = {
+    interface_id: '',
+    connection_name: '',
+    remote_address: '%any',
+    remote_id: '',
+    remote_cert_id: null
+  }
+  // Load interfaces and certs in parallel
+  await Promise.all([fetchClientInterfaces(), fetchAvailableCerts()])
+  // Auto-select if only one interface
+  if (clientInterfaces.value.length === 1) {
+    newClient.value.interface_id = clientInterfaces.value[0].id
+  }
+}
+
+async function createClientConnection() {
+  if (!newClient.value.interface_id || !newClient.value.connection_name) return
+  creatingClient.value = true
+  try {
+    const data = {
+      connection_name: newClient.value.connection_name,
+      remote_address: newClient.value.remote_address || '%any',
+    }
+    if (newClient.value.remote_id) {
+      data.remote_id = newClient.value.remote_id
+    }
+    if (newClient.value.remote_cert_id) {
+      data.remote_cert_id = newClient.value.remote_cert_id
+    }
+    await addIPSecConnection(newClient.value.interface_id, data)
+    toast.success(`Client connection "${newClient.value.connection_name}" created`)
+    showAddClientModal.value = false
+    fetchClientConnections()
+  } catch (error) {
+    console.error('Failed to create client connection:', error)
+    toast.error(`Failed to create client: ${error.message}`)
+  } finally {
+    creatingClient.value = false
   }
 }
 
@@ -714,6 +1143,146 @@ async function deleteExitConfirmed(exit) {
   }
 }
 
+// Client connection methods
+async function fetchClientConnections() {
+  loadingClients.value = true
+  try {
+    const response = await getIPSecConnections({ interface_role: 'overlay_clients' })
+    const connections = response.connections || response || []
+    const connList = Array.isArray(connections) ? connections : []
+
+    // Enrich each connection with routing and bypass data
+    for (const conn of connList) {
+      conn.selectedExitId = ''
+      conn.routing_assigned = false
+      conn.routing_exit_name = ''
+      conn.bypassNetworks = []
+      conn.showBypassForm = false
+      conn.newBypassNetwork = ''
+
+      try {
+        const routing = await getIPSecConnectionRouting(conn.id)
+        if (routing && routing.assigned) {
+          conn.routing_assigned = true
+          conn.routing_exit_name = routing.exit_name || ''
+          conn.selectedExitId = routing.exit_id || ''
+        }
+      } catch (e) {
+        // No routing assigned
+      }
+
+      try {
+        const bypass = await listIPSecBypassNetworks(conn.id)
+        conn.bypassNetworks = bypass.networks || []
+      } catch (e) {
+        // No bypass networks
+      }
+    }
+
+    clientConnections.value = connList
+  } catch (error) {
+    console.error('Failed to fetch client connections:', error)
+    toast.error('Failed to load client connections')
+  } finally {
+    loadingClients.value = false
+  }
+}
+
+async function assignRouting(conn) {
+  if (!conn.selectedExitId) return
+  try {
+    await assignIPSecConnectionRouting(conn.id, { exit_id: parseInt(conn.selectedExitId) })
+    toast.success(`Routing assigned for ${conn.connection_name}`)
+    fetchClientConnections()
+  } catch (error) {
+    console.error('Failed to assign routing:', error)
+    toast.error(`Failed to assign routing: ${error.message}`)
+  }
+}
+
+async function removeRouting(conn) {
+  try {
+    await removeIPSecConnectionRouting(conn.id)
+    toast.success(`Routing removed for ${conn.connection_name}`)
+    fetchClientConnections()
+  } catch (error) {
+    console.error('Failed to remove routing:', error)
+    toast.error(`Failed to remove routing: ${error.message}`)
+  }
+}
+
+function showBypassInput(conn) {
+  conn.showBypassForm = true
+  conn.newBypassNetwork = ''
+}
+
+async function addBypassNetwork(conn) {
+  if (!conn.newBypassNetwork) return
+  try {
+    await addIPSecBypassNetwork(conn.id, { network: conn.newBypassNetwork })
+    toast.success(`Bypass network added: ${conn.newBypassNetwork}`)
+    conn.showBypassForm = false
+    conn.newBypassNetwork = ''
+    // Refresh bypass networks
+    const bypass = await listIPSecBypassNetworks(conn.id)
+    conn.bypassNetworks = bypass.networks || []
+  } catch (error) {
+    console.error('Failed to add bypass network:', error)
+    toast.error(`Failed to add bypass network: ${error.message}`)
+  }
+}
+
+async function removeBypassNetwork(conn, bn) {
+  try {
+    await deleteIPSecBypassNetwork(conn.id, bn.id)
+    toast.success(`Bypass network removed: ${bn.network}`)
+    conn.bypassNetworks = conn.bypassNetworks.filter(n => n.id !== bn.id)
+  } catch (error) {
+    console.error('Failed to remove bypass network:', error)
+    toast.error(`Failed to remove bypass network: ${error.message}`)
+  }
+}
+
+async function downloadProfile(connectionId, format) {
+  try {
+    let downloadFn, filename, mimeType
+    switch (format) {
+      case 'ios':
+        downloadFn = downloadIPSecIOSProfile
+        filename = `connection-${connectionId}.mobileconfig`
+        mimeType = 'application/x-apple-aspen-config'
+        break
+      case 'android':
+        downloadFn = downloadIPSecAndroidProfile
+        filename = `connection-${connectionId}.sswan`
+        mimeType = 'application/vnd.strongswan.profile'
+        break
+      case 'pkcs12':
+        downloadFn = downloadIPSecPKCS12
+        filename = `connection-${connectionId}.p12`
+        mimeType = 'application/x-pkcs12'
+        break
+      default:
+        return
+    }
+
+    const blob = await downloadFn(connectionId)
+    // Create download link
+    const url = window.URL.createObjectURL(blob instanceof Blob ? blob : new Blob([blob], { type: mimeType }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    window.URL.revokeObjectURL(url)
+    document.body.removeChild(a)
+    toast.success(`${format.toUpperCase()} profile downloaded`)
+  } catch (error) {
+    console.error(`Failed to download ${format} profile:`, error)
+    toast.error(`Failed to download profile: ${error.message}`)
+  }
+}
+
 function editProvider(provider) {
   toast.info('Edit provider functionality coming soon')
 }
@@ -773,11 +1342,17 @@ function getHealthDotClass(status) {
 let refreshInterval
 onMounted(() => {
   fetchProviders()
-  fetchExits()
+  fetchExits().then(() => {
+    // Update healthy exits list for routing selection
+    healthyExits.value = exits.value.filter(e => e.is_active || e.health_status === 'healthy')
+  })
   fetchAgents()
+  fetchClientConnections()
   refreshInterval = setInterval(() => {
     fetchProviders()
-    fetchExits()
+    fetchExits().then(() => {
+      healthyExits.value = exits.value.filter(e => e.is_active || e.health_status === 'healthy')
+    })
   }, 30000)
 })
 

@@ -272,6 +272,10 @@
                           <svg v-else-if="conn.client_protocol === 'openvpn'" class="h-5 w-5" viewBox="0 0 24 24" fill="#EA7E20">
                             <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
                           </svg>
+                          <!-- IPSec/StrongSwan Logo (blue) -->
+                          <svg v-else-if="conn.client_protocol === 'ipsec'" class="h-5 w-5" viewBox="0 0 24 24" fill="#2563eb">
+                            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 2.18l7 3.12v4.7c0 4.83-3.13 9.37-7 10.5-3.87-1.13-7-5.67-7-10.5V6.3l7-3.12zm-1 5.82v2h2v-2h-2zm0 4v4h2v-4h-2z"/>
+                          </svg>
                           <!-- Fallback icon -->
                           <span v-else class="text-text-secondary text-xs">{{ formatProtocol(conn.client_protocol) }}</span>
                         </div>
@@ -839,16 +843,18 @@ function getLatencyBadge(quality) {
 function formatProtocol(protocol) {
   const protocols = {
     wireguard: 'WireGuard',
-    openvpn: 'OpenVPN'
+    openvpn: 'OpenVPN',
+    ipsec: 'IPSec/IKEv2'
   }
   return protocols[protocol] || protocol || 'Unknown'
 }
 
 function getProtocolBadge(protocol) {
-  // Distinct styling for VPN protocols: WireGuard=error(red), OpenVPN=warning(orange)
+  // Distinct styling for VPN protocols: WireGuard=error(red), OpenVPN=warning(orange), IPSec=info(blue)
   const badges = {
     wireguard: 'bg-error-50 dark:bg-error-900/30 text-error-700 dark:text-error-400 ring-1 ring-inset ring-error-600/20',
-    openvpn: 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-1 ring-inset ring-warning-600/20'
+    openvpn: 'bg-warning-50 dark:bg-warning-900/30 text-warning-700 dark:text-warning-400 ring-1 ring-inset ring-warning-600/20',
+    ipsec: 'bg-info-50 dark:bg-info-900/30 text-info-700 dark:text-info-400 ring-1 ring-inset ring-info-600/20'
   }
   return badges[protocol] || 'bg-surface-secondary text-text-secondary ring-1 ring-inset ring-border'
 }

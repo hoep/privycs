@@ -1,0 +1,106 @@
+-- ============================================================================
+-- FIX UNIFIED VPN CONNECTIONS VIEW - ADD IPSEC
+-- ============================================================================
+-- Version: 1.0.0
+-- Date: 2026-02-07
+-- Description: Recreates unified_vpn_connections to include IPSec connections
+--              The view was missing the IPSec UNION ALL after a previous migration
+--              recreated it with new columns but omitted the IPSec branch.
+-- ============================================================================
+
+CREATE OR REPLACE VIEW unified_vpn_connections AS
+-- WireGuard Peers
+SELECT
+    'wireguard'::text AS protocol,
+    wp.id,
+    wp.interface_id,
+    wi.interface_name,
+    wi.agent_id,
+    COALESCE(wp.peer_name, ('Peer-'::text || wp.id::text)::character varying) AS connection_name,
+    wp.public_key AS identifier,
+    NULL::text AS certificate_cn,
+    wp.endpoint,
+    wp.allowed_ips AS assigned_networks,
+    wp.peer_networks,
+    wp.server_networks,
+    wp.persistent_keepalive,
+    wp.is_connected,
+    wp.last_handshake AS last_handshake_time,
+    COALESCE(wp.rx_bytes, 0::bigint) AS transfer_rx,
+    COALESCE(wp.tx_bytes, 0::bigint) AS transfer_tx,
+    wp.routing_provider_peer_id,
+    wp.routing_policy,
+    wp.created_at,
+    wp.updated_at,
+    COALESCE(wp.peer_type, 'other'::character varying)::text AS peer_type,
+    ''::text AS client_type,
+    COALESCE(wi.interface_role, wi.interface_type, 'server'::character varying)::text AS interface_role,
+    wp.user_id
+FROM wireguard_peers wp
+JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+
+UNION ALL
+
+-- OpenVPN Clients
+SELECT
+    'openvpn'::text AS protocol,
+    oc.id,
+    oc.interface_id,
+    oi.interface_name,
+    oi.agent_id,
+    COALESCE(oc.client_name, ('Client-'::text || oc.id::text)::character varying) AS connection_name,
+    NULL::text AS identifier,
+    oc.certificate_cn,
+    oc.real_address AS endpoint,
+    oc.assigned_ip::text AS assigned_networks,
+    NULL::text AS peer_networks,
+    NULL::text AS server_networks,
+    NULL::integer AS persistent_keepalive,
+    COALESCE(oc.is_connected, false) AS is_connected,
+    oc.connected_since AS last_handshake_time,
+    COALESCE(oc.bytes_received, 0::bigint) AS transfer_rx,
+    COALESCE(oc.bytes_sent, 0::bigint) AS transfer_tx,
+    NULL::integer AS routing_provider_peer_id,
+    NULL::text AS routing_policy,
+    oc.created_at,
+    oc.updated_at,
+    ''::text AS peer_type,
+    COALESCE(oc.client_type, 'standard'::character varying)::text AS client_type,
+    COALESCE(oi.interface_role, 'server'::character varying)::text AS interface_role,
+    oc.user_id
+FROM openvpn_clients oc
+JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+
+UNION ALL
+
+-- IPSec Connections
+SELECT
+    'ipsec'::text AS protocol,
+    ic.id,
+    ic.interface_id,
+    ii.interface_name,
+    ii.agent_id,
+    ic.connection_name,
+    ic.remote_id AS identifier,
+    NULL::text AS certificate_cn,
+    ic.remote_address AS endpoint,
+    array_to_string(ic.remote_ts, ',') AS assigned_networks,
+    NULL::text AS peer_networks,
+    NULL::text AS server_networks,
+    NULL::integer AS persistent_keepalive,
+    COALESCE(ic.is_connected, false) AS is_connected,
+    ic.connected_since AS last_handshake_time,
+    COALESCE(ic.bytes_in, 0::bigint) AS transfer_rx,
+    COALESCE(ic.bytes_out, 0::bigint) AS transfer_tx,
+    NULL::integer AS routing_provider_peer_id,
+    NULL::text AS routing_policy,
+    ic.created_at,
+    ic.updated_at,
+    ''::text AS peer_type,
+    COALESCE(ii.interface_type, 'roadwarrior')::text AS client_type,
+    COALESCE(ii.interface_role, 'server')::text AS interface_role,
+    ic.user_id
+FROM ipsec_connections ic
+JOIN ipsec_interfaces ii ON ic.interface_id = ii.id;
+
+COMMENT ON VIEW unified_vpn_connections IS 'Unified view of all VPN connections (WireGuard peers, OpenVPN clients, IPSec connections)';

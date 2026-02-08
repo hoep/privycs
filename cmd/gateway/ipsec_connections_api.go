@@ -154,6 +154,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 			"interface_name":  iface.InterfaceName,
 			"interface_id":    interfaceID,
 			"connection_name": req.ConnectionName,
+			"child_name":      req.ConnectionName,
 			"remote_id":       req.RemoteID,
 			"remote_address":  req.RemoteAddress,
 			"local_ts":        req.LocalTS,
@@ -550,8 +551,8 @@ func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecCon
 	query := `
 		INSERT INTO ipsec_connections (
 			interface_id, connection_name, remote_id, remote_address,
-			local_ts, remote_ts, user_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7)
+			local_ts, remote_ts, user_id, remote_cert_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -559,7 +560,7 @@ func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecCon
 	var createdAt, updatedAt time.Time
 	err := db.QueryRowContext(ctx, query,
 		req.InterfaceID, req.ConnectionName, req.RemoteID, req.RemoteAddress,
-		pq.Array(req.LocalTS), pq.Array(req.RemoteTS), req.UserID,
+		pq.Array(req.LocalTS), pq.Array(req.RemoteTS), req.UserID, req.RemoteCertID,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err

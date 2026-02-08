@@ -138,7 +138,7 @@ type IPSecConnection struct {
 	IKESAState     *string   `json:"ike_sa_state,omitempty" db:"ike_sa_state"`
 	ChildSAState   *string   `json:"child_sa_state,omitempty" db:"child_sa_state"`
 	RekeyTime      *time.Time `json:"rekey_time,omitempty" db:"rekey_time"`
-	UserID         *int      `json:"user_id,omitempty" db:"user_id"`
+	UserID         *string   `json:"user_id,omitempty" db:"user_id"`
 	CreatedAt      time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
 
@@ -365,7 +365,8 @@ type CreateIPSecConnectionRequest struct {
 	RemoteAddress  *string  `json:"remote_address,omitempty"`
 	LocalTS        []string `json:"local_ts,omitempty"`
 	RemoteTS       []string `json:"remote_ts,omitempty"`
-	UserID         *int     `json:"user_id,omitempty"`
+	UserID         *string  `json:"user_id,omitempty"`
+	RemoteCertID   *int     `json:"remote_cert_id,omitempty"`
 }
 
 // CreateIPSecOverlayProviderRequest is the API request for creating an overlay provider
@@ -470,7 +471,7 @@ type IPSecConnectionResponse struct {
 	BytesOut       int64      `json:"bytes_out"`
 	IKESAState     *string    `json:"ike_sa_state,omitempty"`
 	ChildSAState   *string    `json:"child_sa_state,omitempty"`
-	UserID         *int       `json:"user_id,omitempty"`
+	UserID         *string    `json:"user_id,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }

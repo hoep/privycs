@@ -209,7 +209,7 @@ export const apiRequest = async (url, options = {}) => {
 
     // Merge options but ensure headers are not overwritten
     // Convert 'data' to 'body' if present (axios-style API)
-    const { headers: optionsHeaders, data: requestData, params, ...restOptions } = options
+    const { headers: optionsHeaders, data: requestData, params, responseType, ...restOptions } = options
     const fetchOptions = {
       ...restOptions,
       headers
@@ -306,6 +306,11 @@ export const apiRequest = async (url, options = {}) => {
       const error = new Error(`HTTP ${response.status}: ${errorMessage}`)
       error.status = response.status
       throw error
+    }
+
+    // Handle blob response type
+    if (responseType === 'blob') {
+      return await response.blob()
     }
 
     // Parse JSON response for API consumption

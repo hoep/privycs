@@ -13,6 +13,8 @@ import (
 	"net"
 	"strings"
 	"time"
+
+	gopkcs12 "software.sslmate.com/src/go-pkcs12"
 )
 
 // ============================================================================
@@ -225,9 +227,10 @@ func generateIPSecCertKeyPair(caCertPEM, caKeyPEM string, req *CreateIPSecCertif
 			if san == "" {
 				continue
 			}
-			// Check if SAN is an IP address
 			if ip := net.ParseIP(san); ip != nil {
 				certTemplate.IPAddresses = append(certTemplate.IPAddresses, ip)
+			} else if strings.Contains(san, "@") {
+				certTemplate.EmailAddresses = append(certTemplate.EmailAddresses, san)
 			} else {
 				certTemplate.DNSNames = append(certTemplate.DNSNames, san)
 			}
@@ -326,4 +329,35 @@ func encodePrivateKeyToPEM(key interface{}) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported key type: %T", key)
 	}
+}
+
+// generatePKCS12Bundle creates a PKCS#12 (.p12) bundle containing the client
+// certificate, private key, and CA certificate, protected by a password.
+// This format is used for iOS .mobileconfig and Android .sswan profiles.
+func generatePKCS12Bundle(caCertPEM, clientCertPEM, clientKeyPEM string, password string) ([]byte, error) {
+	// Parse CA certificate
+	caCert, err := parsePEMCertificate(caCertPEM)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse CA certificate: %w", err)
+	}
+
+	// Parse client certificate
+	clientCert, err := parsePEMCertificate(clientCertPEM)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse client certificate: %w", err)
+	}
+
+	// Parse client private key
+	clientKey, err := parsePEMPrivateKey(clientKeyPEM)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse client private key: %w", err)
+	}
+
+	// Create PKCS#12 bundle with CA cert chain
+	pfxData, err := gopkcs12.Encode(rand.Reader, clientKey, clientCert, []*x509.Certificate{caCert}, password)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode PKCS#12: %w", err)
+	}
+
+	return pfxData, nil
 }

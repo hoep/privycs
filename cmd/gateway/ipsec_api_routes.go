@@ -80,6 +80,23 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/overlay/exits/{id}/disconnect", wrap(g.HandleDisconnectIPSecOverlayExit)).Methods("POST", "OPTIONS")
 
 	// ========================================================================
+	// Client Routing Routes (Overlay Client -> Exit)
+	// ========================================================================
+	router.Handle("/api/v1/ipsec/connections/{id}/routing", wrap(g.HandleAssignIPSecConnectionRouting)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/routing", wrap(g.HandleRemoveIPSecConnectionRouting)).Methods("DELETE", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/routing", wrap(g.HandleGetIPSecConnectionRouting)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/bypass-networks", wrap(g.HandleListIPSecBypassNetworks)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/bypass-networks", wrap(g.HandleAddIPSecBypassNetwork)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/bypass-networks/{networkId}", wrap(g.HandleDeleteIPSecBypassNetwork)).Methods("DELETE", "OPTIONS")
+
+	// ========================================================================
+	// Mobile Profile Routes (iOS / Android / PKCS12)
+	// ========================================================================
+	router.Handle("/api/v1/ipsec/connections/{id}/profile/ios", wrap(g.HandleDownloadIPSecIOSProfile)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/profile/android", wrap(g.HandleDownloadIPSecAndroidProfile)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/profile/pkcs12", wrap(g.HandleDownloadIPSecPKCS12)).Methods("GET", "OPTIONS")
+
+	// ========================================================================
 	// PKI Management Routes (Certificate Authorities)
 	// ========================================================================
 	router.Handle("/api/v1/ipsec/ca", wrap(g.HandleGetIPSecCAs)).Methods("GET", "OPTIONS")
@@ -136,6 +153,19 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 //   POST   /api/v1/ipsec/overlay/exits/{id}/connect        - Connect exit (establish IPSec tunnel)
 //   POST   /api/v1/ipsec/overlay/exits/{id}/disconnect     - Disconnect exit (terminate tunnel)
 //
+// CLIENT ROUTING (6 routes):
+//   POST   /api/v1/ipsec/connections/{id}/routing              - Assign connection to overlay exit
+//   DELETE /api/v1/ipsec/connections/{id}/routing              - Remove routing assignment
+//   GET    /api/v1/ipsec/connections/{id}/routing              - Get routing assignment
+//   GET    /api/v1/ipsec/connections/{id}/bypass-networks      - List bypass networks
+//   POST   /api/v1/ipsec/connections/{id}/bypass-networks      - Add bypass network
+//   DELETE /api/v1/ipsec/connections/{id}/bypass-networks/{nId} - Remove bypass network
+//
+// MOBILE PROFILES (3 routes):
+//   GET    /api/v1/ipsec/connections/{id}/profile/ios      - Download .mobileconfig
+//   GET    /api/v1/ipsec/connections/{id}/profile/android  - Download .sswan
+//   GET    /api/v1/ipsec/connections/{id}/profile/pkcs12   - Download .p12 bundle
+//
 // PKI MANAGEMENT (8 routes):
 //   GET    /api/v1/ipsec/ca                                - List Certificate Authorities
 //   POST   /api/v1/ipsec/ca                                - Create CA (generates real X.509)
@@ -147,4 +177,4 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 //   GET    /api/v1/ipsec/certificates/{id}/download        - Download certificate bundle (PEM)
 //   GET    /api/v1/ipsec/ca/{id}/crl                       - Get Certificate Revocation List
 //
-// TOTAL: 35 IPSec API routes
+// TOTAL: 44 IPSec API routes
