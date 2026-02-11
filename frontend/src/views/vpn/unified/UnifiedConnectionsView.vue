@@ -1610,6 +1610,25 @@
                     <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
                   </button>
 
+                  <!-- Windows -->
+                  <button
+                    @click="downloadIPSecProfile('windows')"
+                    :disabled="ipsecProfileDownloading"
+                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
+                  >
+                    <div class="flex items-center space-x-3">
+                      <div class="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-blue-600 dark:text-blue-400" viewBox="0 0 24 24" fill="currentColor"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
+                      </div>
+                      <div class="text-left">
+                        <p class="text-sm font-medium text-text">Windows</p>
+                        <p class="text-xs text-text-secondary">.cmd auto-setup (double-click to install)</p>
+                      </div>
+                    </div>
+                    <div v-if="ipsecProfileDownloading === 'windows'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
+                  </button>
+
                   <!-- PKCS#12 Certificate Bundle -->
                   <button
                     @click="downloadIPSecProfile('pkcs12')"
@@ -1622,7 +1641,7 @@
                       </div>
                       <div class="text-left">
                         <p class="text-sm font-medium text-text">PKCS#12 Certificate</p>
-                        <p class="text-xs text-text-secondary">.p12 bundle for Windows / Linux / macOS</p>
+                        <p class="text-xs text-text-secondary">.p12 bundle for Linux / macOS</p>
                       </div>
                     </div>
                     <div v-if="ipsecProfileDownloading === 'pkcs12'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
@@ -1808,7 +1827,7 @@ import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { listPeerTemplates, deletePeerTemplate } from '@/services/peerTemplatesApi'
 import { listClientTemplates, deleteClientTemplate } from '@/services/openvpnClientTemplatesApi'
 import { listIPSecTemplates, deleteIPSecTemplate } from '@/services/ipsecTemplatesApi'
-import { downloadIPSecIOSProfile, downloadIPSecAndroidProfile, downloadIPSecPKCS12 } from '@/services/ipsecApi'
+import { downloadIPSecIOSProfile, downloadIPSecAndroidProfile, downloadIPSecWindowsProfile, downloadIPSecPKCS12 } from '@/services/ipsecApi'
 
 const router = useRouter()
 const { showToast } = useToast()
@@ -2522,6 +2541,9 @@ const downloadIPSecProfile = async (type) => {
     } else if (type === 'android') {
       blob = await downloadIPSecAndroidProfile(connId)
       filename = `${connName}.sswan`
+    } else if (type === 'windows') {
+      blob = await downloadIPSecWindowsProfile(connId)
+      filename = `${connName}-vpn-setup.cmd`
     } else {
       blob = await downloadIPSecPKCS12(connId)
       filename = `${connName}.p12`

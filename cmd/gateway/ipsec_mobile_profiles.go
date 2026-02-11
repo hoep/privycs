@@ -370,6 +370,360 @@ func generateAndroidSSWANProfile(params MobileProfileParams) ([]byte, error) {
 }
 
 // ============================================================================
+// WINDOWS POWERSHELL PROFILE GENERATION
+// ============================================================================
+
+// Windows polyglot .cmd template for IKEv2 VPN setup with certificate auth.
+// The file works as both a .cmd batch script AND a PowerShell script:
+//   - When double-clicked: the batch section auto-elevates as Administrator
+//     and re-launches itself as PowerShell with -ExecutionPolicy Bypass
+//   - The PowerShell section handles cert import + VPN creation
+// No manual steps required -- just double-click.
+const windowsPowerShellTemplate = `<# :
+@echo off
+title Privycs VPN Setup - {{.ConnectionName}}
+:: =========================================================================
+:: Privycs VPN Setup - {{.ConnectionName}}
+:: =========================================================================
+:: Double-click this file to install. Administrator privileges will be
+:: requested automatically.
+:: =========================================================================
+
+:: Check for administrator privileges
+net session >nul 2>&1
+if %errorlevel% neq 0 (
+    echo Requesting administrator privileges...
+    powershell -Command "Start-Process cmd.exe -ArgumentList '/c \"%~f0\"' -Verb RunAs"
+    exit /b
+)
+
+:: Copy as .ps1 and run (PowerShell requires .ps1 extension)
+copy "%~f0" "%TEMP%\privycs-vpn-setup.ps1" >nul
+powershell -ExecutionPolicy Bypass -NoProfile -File "%TEMP%\privycs-vpn-setup.ps1"
+del "%TEMP%\privycs-vpn-setup.ps1" >nul 2>&1
+echo.
+pause
+exit /b
+#>
+
+# =============================================================================
+# Privycs VPN Setup - {{.ConnectionName}}
+# =============================================================================
+
+$ErrorActionPreference = "Stop"
+$VPNName = "{{.ConnectionName}}"
+
+Write-Host ""
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host " Privycs VPN Setup: $VPNName" -ForegroundColor Cyan
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host ""
+
+# ---------------------------------------------------------------------------
+# Step 1: Import CA Certificate into Trusted Root Store
+# ---------------------------------------------------------------------------
+Write-Host "[1/5] Importing CA certificate..." -ForegroundColor Yellow
+
+$caCertBase64 = @"
+{{.CACertBase64Wrapped}}
+"@
+
+$caCertBytes = [Convert]::FromBase64String(($caCertBase64 -replace '\s',''))
+$caCert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($caCertBytes)
+$caStore = New-Object System.Security.Cryptography.X509Certificates.X509Store("Root", "LocalMachine")
+$caStore.Open("ReadWrite")
+$caStore.Add($caCert)
+$caStore.Close()
+Write-Host "  CA certificate imported: $($caCert.Subject)" -ForegroundColor Green
+
+# ---------------------------------------------------------------------------
+# Step 2: Import Client PKCS#12 Certificate
+# ---------------------------------------------------------------------------
+Write-Host "[2/5] Importing client certificate..." -ForegroundColor Yellow
+
+# Remove any existing client certs from the same CA to avoid certificate selection conflicts.
+# Windows IKEv2 can pick the wrong cert when multiple certs from the same CA exist.
+$caThumbprint = $caCert.Thumbprint
+Get-ChildItem Cert:\LocalMachine\My | Where-Object {
+    $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+    $chain.Build($_) | Out-Null
+    $chain.ChainElements | Where-Object { $_.Certificate.Thumbprint -eq $caThumbprint }
+} | Remove-Item -Force -ErrorAction SilentlyContinue
+Write-Host "  Cleaned up old certificates from same CA" -ForegroundColor DarkYellow
+
+$p12Base64 = @"
+{{.PKCS12Base64Wrapped}}
+"@
+
+$p12Bytes = [Convert]::FromBase64String(($p12Base64 -replace '\s',''))
+$p12TempFile = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "privycs-cert-$([guid]::NewGuid().ToString('N').Substring(0,8)).p12")
+[System.IO.File]::WriteAllBytes($p12TempFile, $p12Bytes)
+$p12Password = ConvertTo-SecureString "{{.PKCS12Password}}" -AsPlainText -Force
+$clientCert = Import-PfxCertificate -CertStoreLocation "Cert:\LocalMachine\My" -FilePath $p12TempFile -Password $p12Password
+Remove-Item $p12TempFile -Force -ErrorAction SilentlyContinue
+Write-Host "  Client certificate imported: $($clientCert.Subject)" -ForegroundColor Green
+
+# ---------------------------------------------------------------------------
+# Step 3: Configure IKEv2 Services and CRL Policy
+# ---------------------------------------------------------------------------
+Write-Host "[3/5] Configuring IKEv2 services..." -ForegroundColor Yellow
+
+# Disable strong CRL checking for VPN connections.
+# Self-signed CAs have no CRL Distribution Point, so Windows IKE rejects the
+# certificate with "RevocationStatusUnknown" unless we disable this check.
+$rasmanPath = "HKLM:\SYSTEM\CurrentControlSet\Services\RasMan\Parameters"
+$currentCRL = Get-ItemProperty -Path $rasmanPath -Name "StrongCRLCheck" -ErrorAction SilentlyContinue
+if (-not $currentCRL -or $currentCRL.StrongCRLCheck -ne 0) {
+    Set-ItemProperty -Path $rasmanPath -Name "StrongCRLCheck" -Type DWord -Value 0 -Force
+    Write-Host "  CRL revocation check disabled for VPN" -ForegroundColor DarkYellow
+    # RasMan must be restarted for registry change to take effect
+    Restart-Service RasMan
+    Start-Sleep -Seconds 1
+    Write-Host "  RasMan service restarted" -ForegroundColor Green
+} else {
+    Write-Host "  CRL policy already configured" -ForegroundColor Green
+}
+
+# Ensure IKEEXT (IKE and AuthIP IPsec Keying Modules) is running
+$ikeService = Get-Service -Name IKEEXT -ErrorAction SilentlyContinue
+if ($ikeService) {
+    if ($ikeService.StartType -eq "Disabled") {
+        Set-Service IKEEXT -StartupType Manual
+        Write-Host "  IKEEXT startup type set to Manual" -ForegroundColor DarkYellow
+    }
+    if ($ikeService.Status -ne "Running") {
+        try {
+            Start-Service IKEEXT -ErrorAction Stop
+            Write-Host "  IKEEXT service started" -ForegroundColor Green
+        } catch {
+            Write-Host "  IKEEXT will auto-start on connect (trigger start)" -ForegroundColor DarkYellow
+        }
+    } else {
+        Write-Host "  IKEEXT service already running" -ForegroundColor Green
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Step 4: Create IKEv2 VPN Connection
+# ---------------------------------------------------------------------------
+Write-Host "[4/5] Creating VPN connection..." -ForegroundColor Yellow
+
+# Remove existing connection with same name if present
+if (Get-VpnConnection -Name $VPNName -AllUserConnection -ErrorAction SilentlyContinue) {
+    Remove-VpnConnection -Name $VPNName -AllUserConnection -Force
+    Write-Host "  Removed existing all-user VPN: $VPNName" -ForegroundColor DarkYellow
+}
+if (Get-VpnConnection -Name $VPNName -ErrorAction SilentlyContinue) {
+    Remove-VpnConnection -Name $VPNName -Force
+    Write-Host "  Removed existing per-user VPN: $VPNName" -ForegroundColor DarkYellow
+}
+
+Add-VpnConnection ` + "`" + `
+    -Name $VPNName ` + "`" + `
+    -ServerAddress "{{.RemoteAddress}}" ` + "`" + `
+    -TunnelType "Ikev2" ` + "`" + `
+    -AuthenticationMethod "MachineCertificate" ` + "`" + `
+    -EncryptionLevel "Required" ` + "`" + `
+    -AllUserConnection
+
+Write-Host "  VPN connection created: $VPNName" -ForegroundColor Green
+
+# ---------------------------------------------------------------------------
+# Step 5: Configure IPSec Security Parameters
+# ---------------------------------------------------------------------------
+Write-Host "[5/5] Configuring IPSec security parameters..." -ForegroundColor Yellow
+
+Set-VpnConnectionIPsecConfiguration ` + "`" + `
+    -ConnectionName $VPNName ` + "`" + `
+    -AuthenticationTransformConstants {{.WinAuthTransform}} ` + "`" + `
+    -CipherTransformConstants {{.WinCipherTransform}} ` + "`" + `
+    -EncryptionMethod {{.WinEncryptionMethod}} ` + "`" + `
+    -IntegrityCheckMethod {{.WinIntegrityCheck}} ` + "`" + `
+    -DHGroup {{.WinDHGroup}} ` + "`" + `
+    -PfsGroup {{.WinPfsGroup}} ` + "`" + `
+    -AllUserConnection ` + "`" + `
+    -Force
+
+Write-Host "  IPSec parameters configured" -ForegroundColor Green
+
+Write-Host ""
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host " VPN Setup Complete!" -ForegroundColor Cyan
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host ""
+Write-Host "Connection:  $VPNName"
+Write-Host "Server:      {{.RemoteAddress}}"
+Write-Host ""
+Write-Host "To connect:"
+Write-Host "  Settings > Network & Internet > VPN > $VPNName > Connect"
+Write-Host "  Or run: rasphone -d $VPNName"
+Write-Host ""
+`
+
+// windowsTemplateData holds the expanded parameters for the Windows PowerShell template.
+type windowsTemplateData struct {
+	MobileProfileParams
+	CACertBase64Wrapped string
+	PKCS12Base64Wrapped string
+	WinAuthTransform    string
+	WinCipherTransform  string
+	WinEncryptionMethod string
+	WinIntegrityCheck   string
+	WinDHGroup          string
+	WinPfsGroup         string
+}
+
+// generateWindowsPowerShellProfile generates a polyglot .cmd file that works as
+// both a batch script and PowerShell script. The batch section auto-elevates as
+// Administrator and re-launches the file as PowerShell with -ExecutionPolicy Bypass.
+// The user just double-clicks the file -- no manual steps required.
+func generateWindowsPowerShellProfile(params MobileProfileParams) ([]byte, error) {
+	ikeProposals := params.IKEProposals
+	if ikeProposals == "" {
+		ikeProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384"
+	}
+	espProposals := params.ESPProposals
+	if espProposals == "" {
+		espProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384"
+	}
+
+	// Parse IKE proposals for Windows (IKE phase uses EncryptionMethod + IntegrityCheckMethod + DHGroup)
+	_, _, winEnc, winInt, winDH, _ := parseProposalForWindows(ikeProposals)
+	// Parse ESP proposals for Windows (ESP phase uses AuthTransform + CipherTransform + PfsGroup)
+	winAuth, winCipher, _, _, _, winPfs := parseProposalForWindows(espProposals)
+
+	data := windowsTemplateData{
+		MobileProfileParams: params,
+		CACertBase64Wrapped: wrapBase64(params.CACertBase64, 76),
+		PKCS12Base64Wrapped: wrapBase64(params.PKCS12Base64, 76),
+		WinAuthTransform:    winAuth,
+		WinCipherTransform:  winCipher,
+		WinEncryptionMethod: winEnc,
+		WinIntegrityCheck:   winInt,
+		WinDHGroup:          winDH,
+		WinPfsGroup:         winPfs,
+	}
+
+	tmpl, err := template.New("windows-ps1").Parse(windowsPowerShellTemplate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse template: %w", err)
+	}
+
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		return nil, fmt.Errorf("failed to execute template: %w", err)
+	}
+
+	return buf.Bytes(), nil
+}
+
+// parseProposalForWindows converts strongSwan proposal strings to Windows PowerShell
+// VPN IPSec configuration enum values.
+//
+// Returns: authTransform, cipherTransform (ESP), encMethod, intCheck (IKE), dhGroup, pfsGroup
+func parseProposalForWindows(proposal string) (authTransform, cipherTransform, encMethod, intCheck, dhGroup, pfsGroup string) {
+	// Defaults matching aes256gcm16-sha384-ecp384
+	authTransform = "GCMAES256"
+	cipherTransform = "GCMAES256"
+	encMethod = "GCMAES256"
+	intCheck = "SHA384"
+	dhGroup = "ECP384"
+	pfsGroup = "ECP384"
+
+	if proposal == "" {
+		return
+	}
+
+	parts := strings.Split(proposal, ",")
+	firstProposal := strings.TrimSpace(parts[0])
+	components := strings.Split(firstProposal, "-")
+
+	isGCM := false
+
+	for _, comp := range components {
+		comp = strings.ToLower(comp)
+		switch {
+		// Encryption algorithms
+		case comp == "aes256gcm16" || comp == "aes256gcm128":
+			cipherTransform = "GCMAES256"
+			encMethod = "GCMAES256"
+			isGCM = true
+		case comp == "aes256" || comp == "aes256cbc":
+			cipherTransform = "AES256"
+			encMethod = "AES256"
+		case comp == "aes128gcm16" || comp == "aes128gcm128":
+			cipherTransform = "GCMAES128"
+			encMethod = "GCMAES128"
+			isGCM = true
+		case comp == "aes128":
+			cipherTransform = "AES128"
+			encMethod = "AES128"
+
+		// Integrity / hash algorithms
+		case comp == "sha256" || comp == "sha2_256" || comp == "prfsha256":
+			intCheck = "SHA256"
+			if !isGCM {
+				authTransform = "SHA256128"
+			}
+		case comp == "sha384" || comp == "sha2_384" || comp == "prfsha384":
+			intCheck = "SHA384"
+			if !isGCM {
+				authTransform = "SHA256128" // Windows has no SHA384 for ESP AuthTransform
+			}
+		case comp == "sha1":
+			intCheck = "SHA1"
+			if !isGCM {
+				authTransform = "SHA196"
+			}
+
+		// DH groups
+		case comp == "modp2048":
+			dhGroup = "Group14"
+			pfsGroup = "PFS2048"
+		case comp == "modp3072":
+			dhGroup = "Group14" // Windows has no Group15, closest fallback
+			pfsGroup = "PFS2048"
+		case comp == "modp4096":
+			dhGroup = "Group24"
+			pfsGroup = "PFS24"
+		case comp == "ecp256":
+			dhGroup = "ECP256"
+			pfsGroup = "ECP256"
+		case comp == "ecp384":
+			dhGroup = "ECP384"
+			pfsGroup = "ECP384"
+		}
+	}
+
+	// For GCM ciphers, AuthenticationTransformConstants must also be GCM
+	if isGCM {
+		authTransform = cipherTransform
+	}
+
+	return
+}
+
+// wrapBase64 splits a base64 string into lines of the given width for embedding
+// in PowerShell here-strings.
+func wrapBase64(b64 string, lineWidth int) string {
+	if lineWidth <= 0 || len(b64) <= lineWidth {
+		return b64
+	}
+	var sb strings.Builder
+	for i := 0; i < len(b64); i += lineWidth {
+		end := i + lineWidth
+		if end > len(b64) {
+			end = len(b64)
+		}
+		sb.WriteString(b64[i:end])
+		if end < len(b64) {
+			sb.WriteString("\n")
+		}
+	}
+	return sb.String()
+}
+
+// ============================================================================
 // PROFILE DATA BUILDER
 // ============================================================================
 

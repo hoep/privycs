@@ -1304,11 +1304,12 @@ func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceNa
 	}
 
 	certReq := &CreateIPSecCertificateRequest{
-		CAID:            ca.ID,
-		CommonName:      interfaceName + "-server",
-		CertificateType: "server",
-		ValidityDays:    365,
-		SubjectAltNames: buildSANsFromInterface(req),
+		CAID:                  ca.ID,
+		CommonName:            interfaceName + "-server",
+		CertificateType:       "server",
+		ValidityDays:          365,
+		SubjectAltNames:       buildSANsFromInterface(req),
+		CRLDistributionPoints: ca.CRLDistributionPoints,
 	}
 
 	serverCertPEM, serverKeyPEM, err := generateIPSecCertKeyPair(certPEM, keyPEM, certReq, serial)

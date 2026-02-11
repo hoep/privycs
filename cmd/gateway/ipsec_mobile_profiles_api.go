@@ -326,6 +326,68 @@ func (g *Gateway) HandleDownloadIPSecPKCS12(w http.ResponseWriter, r *http.Reque
 	w.Write(p12Data)
 }
 
+// HandleDownloadIPSecWindowsProfile generates and downloads a Windows PowerShell
+// setup script (.ps1) that configures a native IKEv2 VPN connection with
+// certificate-based authentication.
+// GET /api/v1/ipsec/connections/{id}/profile/windows
+func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	data, err := g.loadConnectionProfileData(r, connectionID)
+	if err != nil {
+		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Generate PKCS12 bundle
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get bypass networks for split tunneling
+	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+
+	// Build profile parameters
+	params := buildMobileProfileParams(
+		data.ConnectionName,
+		data.RemoteAddress,
+		data.RemoteID,
+		data.LocalID,
+		data.IKEProposals,
+		data.ESPProposals,
+		p12Data,
+		p12Password,
+		bypassNetworks,
+		data.OrgName,
+		data.CACertPEM,
+		data.CAKeyType,
+	)
+
+	// Generate Windows PowerShell script
+	scriptData, err := generateWindowsPowerShellProfile(params)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate Windows profile for connection %d: %v", connectionID, err)
+		http.Error(w, "Failed to generate profile", http.StatusInternalServerError)
+		return
+	}
+
+	// Send as downloadable .cmd file (polyglot batch + PowerShell)
+	filename := fmt.Sprintf("%s-vpn-setup.cmd", sanitizeFilename(data.ConnectionName))
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
+	w.Write(scriptData)
+}
+
 // ============================================================================
 // HELPERS
 // ============================================================================

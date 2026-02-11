@@ -265,7 +265,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 		log.Printf("[ExitRecoveryWorker] No PID file found, used pattern-based kill for %s", exitName)
 	}
 
-	time.Sleep(1 * time.Second)
+	time.Sleep(3 * time.Second)
 
 	// Get OpenVPN config from database
 	var configPath string
@@ -329,15 +329,23 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 		return false
 	}
 
-	// Wait for connection and verify
-	time.Sleep(5 * time.Second)
-	pingCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8")
-	if err := pingCmd.Run(); err != nil {
-		log.Printf("[ExitRecoveryWorker] %s still not connected after OpenVPN restart", exitName)
-		return false
+	// Wait for OpenVPN TLS handshake to complete (typically takes 10-15 seconds)
+	time.Sleep(15 * time.Second)
+
+	// Verify connectivity with multiple attempts (TLS handshake timing can vary)
+	for attempt := 1; attempt <= 3; attempt++ {
+		pingCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8")
+		if err := pingCmd.Run(); err == nil {
+			log.Printf("[ExitRecoveryWorker] %s connectivity verified after OpenVPN restart (attempt %d)", exitName, attempt)
+			return true
+		}
+		if attempt < 3 {
+			time.Sleep(5 * time.Second)
+		}
 	}
 
-	return true
+	log.Printf("[ExitRecoveryWorker] %s still not connected after OpenVPN restart (3 attempts)", exitName)
+	return false
 }
 
 // getOfflineWireGuardExits returns WireGuard exits that are offline
@@ -348,7 +356,7 @@ func (erw *ExitRecoveryWorker) getOfflineWireGuardExits(ctx context.Context) ([]
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 		WHERE wi.interface_role = 'overlay_providers'
 		  AND wp.network_namespace IS NOT NULL
-		  AND wp.health_status = 'offline'
+		  AND wp.health_status IN ('offline', 'unhealthy')
 		ORDER BY wp.updated_at ASC
 		LIMIT 10
 	`
@@ -378,7 +386,7 @@ func (erw *ExitRecoveryWorker) getOfflineOpenVPNExits(ctx context.Context) ([]Ex
 		SELECT id, exit_name, network_namespace, health_status, is_active
 		FROM openvpn_overlay_exits
 		WHERE network_namespace IS NOT NULL
-		  AND health_status = 'offline'
+		  AND health_status IN ('offline', 'unhealthy')
 		ORDER BY updated_at ASC
 		LIMIT 10
 	`

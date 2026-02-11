@@ -277,6 +277,12 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 		req.ValidityDays = 365 // 1 year
 	}
 
+	// Inherit CRL Distribution Points from CA if not explicitly set on request.
+	// This ensures end-entity certs include a CDP so Windows IKEv2 can verify revocation.
+	if len(req.CRLDistributionPoints) == 0 && len(ca.CRLDistributionPoints) > 0 {
+		req.CRLDistributionPoints = ca.CRLDistributionPoints
+	}
+
 	// Verify CA has real certificate and key data
 	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
 		log.Printf("ERROR: CA %d has no certificate or key data", caID)
@@ -428,13 +434,14 @@ type CreateIPSecCARequest struct {
 
 // CreateIPSecCertificateRequest is the API request for issuing a certificate
 type CreateIPSecCertificateRequest struct {
-	CAID            int      `json:"ca_id" validate:"required"`
-	CommonName      string   `json:"common_name" validate:"required"`
-	CertificateType string   `json:"certificate_type" validate:"required,oneof=server client"`
-	SubjectAltNames []string `json:"subject_alt_names,omitempty"`
-	KeyUsage        []string `json:"key_usage,omitempty"`
-	ExtKeyUsage     []string `json:"ext_key_usage,omitempty"`
-	ValidityDays    int      `json:"validity_days,omitempty"`
+	CAID                  int      `json:"ca_id" validate:"required"`
+	CommonName            string   `json:"common_name" validate:"required"`
+	CertificateType       string   `json:"certificate_type" validate:"required,oneof=server client"`
+	SubjectAltNames       []string `json:"subject_alt_names,omitempty"`
+	KeyUsage              []string `json:"key_usage,omitempty"`
+	ExtKeyUsage           []string `json:"ext_key_usage,omitempty"`
+	ValidityDays          int      `json:"validity_days,omitempty"`
+	CRLDistributionPoints []string `json:"crl_distribution_points,omitempty"`
 }
 
 // IPSecCAResponse is the API response for a CA

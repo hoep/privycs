@@ -433,13 +433,20 @@ func parseFloat(s string) (float64, error) {
 	return f, err
 }
 
-// recoverExit attempts to restart OpenVPN inside an existing namespace
+// recoverExit attempts to restart OpenVPN inside an existing namespace.
+// It performs a full infrastructure verification to match the startup code's 12-step
+// setup, ensuring veth pairs, routes, DNS, and NAT rules are all intact before
+// restarting OpenVPN. This is critical because any of these components can degrade
+// independently while the namespace itself remains present.
 func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) error {
 	exitName := entry.ExitName
 	namespace := GetOvpnNamespaceName(exitName)
 	configPath := GetOvpnConfigPath(exitName)
 	pidPath := GetOvpnPidPath(exitName)
 	logPath := GetOvpnLogPath(exitName)
+
+	veth0, veth1 := GetOvpnVethNames(entry.ExitID)
+	hostIPWithMask, nsIPWithMask, hostIPNoMask, _ := CalculateOvpnVethSubnet(entry.ExitID)
 
 	// Step 1: Stop OpenVPN if running (ignore errors)
 	if IsOpenVPNRunningInNamespace(exitName) {
@@ -452,18 +459,31 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	// Step 3: Verify namespace exists, recreate if needed
 	if !IsOvpnOverlayNamespaceRunning(exitName) {
 		logger.Info("Recovery: Namespace missing for %s, recreating", exitName)
-		// Namespace is missing, need to recreate
 		// #nosec G204 -- namespace is validated
 		createCmd := execCommand("ip", "netns", "add", namespace)
 		if output, err := createCmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("recreate namespace failed: %s", string(output))
+			if !strings.Contains(string(output), "exists") {
+				return fmt.Errorf("recreate namespace failed: %s", string(output))
+			}
 		}
 		// Enable loopback
 		// #nosec G204
 		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up").Run()
+	}
 
-		// Recreate veth pair
-		veth0, veth1 := GetOvpnVethNames(entry.ExitID)
+	// Step 4: Clean up ALL stale tun interfaces, routes, and iptables rules
+	// This MUST happen before starting OpenVPN to prevent:
+	// - Stale tun device accumulation (tun0, tun1, ..., tun256+)
+	// - Route conflicts where redirect-gateway routes point to dead tun devices
+	// - Duplicate MASQUERADE rules from repeated recovery attempts
+	cleanupStaleTunInterfaces(exitName, namespace)
+
+	// Step 5: Verify and repair veth pair infrastructure
+	// Even when namespace exists, the veth pair or its configuration may be broken
+	// #nosec G204 -- veth interface name is calculated from validated exit ID
+	vethCheck := execCommand("ip", "link", "show", veth0)
+	if vethCheck.Run() != nil {
+		logger.Info("Recovery: Host veth %s missing for %s, recreating pair", veth0, exitName)
 		// #nosec G204
 		vethCmd := execCommand("ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1)
 		if output, err := vethCmd.CombinedOutput(); err != nil {
@@ -472,26 +492,51 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 		// Move veth1 to namespace
 		// #nosec G204
 		_ = execCommand("ip", "link", "set", veth1, "netns", namespace).Run()
-		// #nosec G204
-		_ = execCommand("ip", "link", "set", veth0, "up").Run()
-		// #nosec G204
-		_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run()
-
-		// Re-setup routing
-		hostIPWithMask, nsIPWithMask, hostIPNoMask, _ := CalculateOvpnVethSubnet(entry.ExitID)
-		// #nosec G204
-		_ = execCommand("ip", "addr", "add", hostIPWithMask, "dev", veth0).Run()
-		// #nosec G204
-		_ = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run()
-		// #nosec G204
-		_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", hostIPNoMask).Run()
 	}
 
-	// Step 3.5: Clean up stale tun interfaces in namespace
-	// This prevents accumulation of dead tun devices after failed restarts
-	cleanupStaleTunInterfaces(exitName, namespace)
+	// Ensure host-side veth is up with correct IP
+	// #nosec G204
+	_ = execCommand("ip", "addr", "add", hostIPWithMask, "dev", veth0).Run()
+	// #nosec G204
+	_ = execCommand("ip", "link", "set", veth0, "up").Run()
 
-	// Step 4: Start OpenVPN in namespace
+	// Ensure namespace-side veth is up with correct IP
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run()
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run()
+
+	// Step 6: Ensure default route exists in namespace
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "replace", "default", "via", hostIPNoMask).Run()
+
+	// Step 7: Ensure IP forwarding is enabled
+	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run()
+
+	// Step 8: Ensure host-side NAT MASQUERADE for veth subnet
+	// #nosec G204
+	natCheck := execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", nsIPWithMask, "-j", "MASQUERADE")
+	if natCheck.Run() != nil {
+		// #nosec G204
+		_ = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIPWithMask, "-j", "MASQUERADE").Run()
+	}
+
+	// Step 9: Ensure DNS redirect rules for CoreDNS
+	// #nosec G204
+	dnsCheck := execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	if dnsCheck.Run() != nil {
+		// #nosec G204
+		_ = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
+	}
+	// TCP DNS
+	// #nosec G204
+	dnsTcpCheck := execCommand("iptables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	if dnsTcpCheck.Run() != nil {
+		// #nosec G204
+		_ = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
+	}
+
+	// Step 10: Start OpenVPN in namespace
 	var openvpnArgs []string
 	openvpnArgs = append(openvpnArgs, "ip", "netns", "exec", namespace, "openvpn")
 	openvpnArgs = append(openvpnArgs, "--config", configPath)
@@ -514,15 +559,19 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 		return fmt.Errorf("openvpn start failed: %s", string(output))
 	}
 
-	// Step 5: Wait for OpenVPN to establish connection (TLS handshake needs 10-15s)
+	// Step 11: Wait for OpenVPN to establish connection (TLS handshake needs 10-15s)
 	time.Sleep(ovpnConnectionWaitTime)
 
-	// Step 6: Re-add NAT MASQUERADE rule
+	// Step 12: Add NAT MASQUERADE for OpenVPN traffic inside namespace
+	// Use -C to check first, preventing duplicate rules from repeated recoveries
 	// #nosec G204
-	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
-	_ = natCmd.Run()
+	tunNatCheck := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-C", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
+	if tunNatCheck.Run() != nil {
+		// #nosec G204
+		_ = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE").Run()
+	}
 
-	// Step 7: Verify connectivity with ping
+	// Step 13: Verify connectivity with ping
 	if !r.checkConnectivity(exitName) {
 		entry.RetryCount++
 		if entry.RetryCount > ovpnMaxRetryCount {
@@ -559,11 +608,12 @@ func (r *OvpnOverlayHealthRecovery) stopOpenVPN(exitName, pidPath string) {
 }
 
 // cleanupStaleTunInterfaces removes all tun interfaces from a namespace
-// This prevents accumulation of dead tun devices after failed OpenVPN restarts
+// This prevents accumulation of dead tun devices after failed OpenVPN restarts.
+// CRITICAL: Must use execCommand() (which prepends sudo) since agent runs as non-root user.
 func cleanupStaleTunInterfaces(exitName, namespace string) {
 	// List all interfaces in the namespace and find tun devices
 	// #nosec G204 -- namespace is validated internal identifier
-	cmd := exec.Command("ip", "netns", "exec", namespace, "ip", "-o", "link", "show")
+	cmd := execCommand("ip", "netns", "exec", namespace, "ip", "-o", "link", "show")
 	output, err := cmd.Output()
 	if err != nil {
 		logger.Warning("Failed to list interfaces in namespace %s: %v", namespace, err)
@@ -591,7 +641,7 @@ func cleanupStaleTunInterfaces(exitName, namespace string) {
 
 		// Delete this tun interface
 		// #nosec G204 -- namespace and ifName are validated
-		delCmd := exec.Command("ip", "netns", "exec", namespace, "ip", "link", "delete", ifName)
+		delCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "delete", ifName)
 		if err := delCmd.Run(); err != nil {
 			logger.Debug("Failed to delete %s in %s: %v", ifName, namespace, err)
 		} else {
@@ -602,4 +652,22 @@ func cleanupStaleTunInterfaces(exitName, namespace string) {
 	if tunCount > 0 {
 		logger.Info("Cleaned up %d stale tun interfaces in namespace %s before OpenVPN restart", tunCount, exitName)
 	}
+
+	// Also flush stale routes that reference dead tun interfaces
+	// This prevents route conflicts when OpenVPN creates a new tun device
+	// #nosec G204 -- namespace is validated internal identifier
+	flushCmd := execCommand("ip", "netns", "exec", namespace, "ip", "route", "flush", "dev", "tun0")
+	_ = flushCmd.Run() // Ignore error if tun0 doesn't exist or has no routes
+
+	// Flush the redirect-gateway split routes that may point to dead tun devices
+	// These are 0.0.0.0/1 and 128.0.0.0/1 added by OpenVPN's redirect-gateway
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "del", "0.0.0.0/1").Run()
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "del", "128.0.0.0/1").Run()
+
+	// Flush namespace iptables NAT to remove duplicate MASQUERADE rules
+	// The recovery code will re-add the correct rule after OpenVPN connects
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-F", "POSTROUTING").Run()
 }

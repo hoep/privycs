@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/pem"
 	"fmt"
 	"math/big"
@@ -16,6 +17,11 @@ import (
 
 	gopkcs12 "software.sslmate.com/src/go-pkcs12"
 )
+
+// oidIPSecIKEIntermediate is the OID for "IP Security IKE Intermediate" (1.3.6.1.5.5.8.2.2).
+// Required by Windows native IKEv2 client for MachineCertificate authentication.
+// Go's x509 package has no constant for this OID, so we define it here.
+var oidIPSecIKEIntermediate = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 8, 2, 2}
 
 // ============================================================================
 // IPSec PKI Crypto - X.509 Certificate Generation
@@ -212,12 +218,24 @@ func generateIPSecCertKeyPair(caCertPEM, caKeyPEM string, req *CreateIPSecCertif
 
 	// Build certificate template
 	certTemplate := &x509.Certificate{
-		SerialNumber: big.NewInt(serialNumber),
-		Subject:      subject,
-		NotBefore:    notBefore,
-		NotAfter:     notAfter,
-		KeyUsage:     keyUsage,
-		ExtKeyUsage:  extKeyUsage,
+		SerialNumber:       big.NewInt(serialNumber),
+		Subject:            subject,
+		NotBefore:          notBefore,
+		NotAfter:           notAfter,
+		KeyUsage:           keyUsage,
+		ExtKeyUsage:        extKeyUsage,
+		UnknownExtKeyUsage: []asn1.ObjectIdentifier{oidIPSecIKEIntermediate},
+	}
+
+	// Add CRL Distribution Points so that clients (especially Windows IKEv2)
+	// can verify the certificate's revocation status. Without a CDP, Windows
+	// IKEEXT rejects the cert with "no valid machine certificate found".
+	// Try CA cert first, then request override.
+	if len(caCert.CRLDistributionPoints) > 0 {
+		certTemplate.CRLDistributionPoints = caCert.CRLDistributionPoints
+	}
+	if len(req.CRLDistributionPoints) > 0 {
+		certTemplate.CRLDistributionPoints = req.CRLDistributionPoints
 	}
 
 	// Process Subject Alternative Names
