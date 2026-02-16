@@ -248,12 +248,31 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	// Client routes to push (push "route ..." for IPv4, push "route-ipv6 ..." for IPv6)
 	// When custom push_routes are defined, we add push-reset to clear server defaults
 	// (like redirect-gateway) so only the specific routes are applied (split tunneling)
+	// Build set of excluded networks to avoid duplicate routes
+	// Excluded networks get net_gateway routing, so they must NOT appear as normal push routes
+	excludedSet := make(map[string]bool)
+	if excludedNetworks, ok := args["excluded_networks"].(string); ok && excludedNetworks != "" {
+		for _, network := range strings.Split(excludedNetworks, ",") {
+			network = strings.TrimSpace(network)
+			if network != "" {
+				excludedSet[network] = true
+			}
+		}
+	}
+
 	if pushRoutes, ok := args["push_routes"].(string); ok && pushRoutes != "" {
 		// Reset server defaults to enable split tunneling
 		ccdConfig.WriteString("push-reset\n")
 
 		// Re-add topology subnet after push-reset (required for correct routing in OpenVPN 2.4+)
 		ccdConfig.WriteString("push \"topology subnet\"\n")
+
+		// Re-add redirect-gateway if server has it (push-reset cleared it)
+		// The gateway sends redirect_gateway flag so we know to re-add it
+		if redirectGW, ok := args["redirect_gateway"].(string); ok && redirectGW != "" {
+			ccdConfig.WriteString(fmt.Sprintf("push \"%s\"\n", redirectGW))
+			logger.Info("Re-added push \"%s\" after push-reset for client %s", redirectGW, clientName)
+		}
 
 		// Add route-gateway after push-reset (required for routes to work in topology subnet mode)
 		// Calculate server gateway IP from assigned client IP (server is always .254 in the network)
@@ -280,6 +299,10 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		for _, route := range routes {
 			route = strings.TrimSpace(route)
 			if route != "" {
+				// Skip routes that are in the excluded set (they'll be added with net_gateway below)
+				if excludedSet[route] {
+					continue
+				}
 				// Detect IPv6 by presence of colon
 				if strings.Contains(route, ":") {
 					ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s\"\n", route))
@@ -289,6 +312,23 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				}
 			}
 		}
+	}
+
+	// Excluded networks - client-side local routing via net_gateway
+	// These networks are routed via the client's original local default gateway,
+	// never entering the VPN tunnel. Works in both full-tunnel and split-tunnel modes.
+	if len(excludedSet) > 0 {
+		excludedNetworksStr := args["excluded_networks"].(string)
+		networks := strings.Split(excludedNetworksStr, ",")
+		for _, network := range networks {
+			network = strings.TrimSpace(network)
+			if network != "" {
+				// Convert CIDR to OpenVPN route format and add net_gateway
+				routeStr := cidrToOpenVPNRoute(network)
+				ccdConfig.WriteString(fmt.Sprintf("push \"route %s net_gateway\"\n", routeStr))
+			}
+		}
+		logger.Info("Added %d excluded networks (net_gateway) to CCD for client %s", len(networks), clientName)
 	}
 
 	// Internal routes (iroute for client subnets)

@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -14,6 +17,33 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
+
+// readRedirectGatewayFromConfig reads the server config file and extracts the
+// redirect-gateway push directive. This is needed because push-reset in CCD
+// clears all server-level push directives including redirect-gateway.
+func readRedirectGatewayFromConfig(interfaceName string) string {
+	confPath := fmt.Sprintf("/etc/openvpn/server/%s.conf", interfaceName)
+	data, err := os.ReadFile(confPath)
+	if err != nil {
+		// File is root-owned, try with sudo
+		cmd := exec.Command("sudo", "cat", confPath)
+		output, execErr := cmd.Output()
+		if execErr != nil {
+			return ""
+		}
+		data = output
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "push \"redirect-gateway") {
+			// Extract just the directive content: redirect-gateway def1 bypass-dhcp
+			content := strings.TrimPrefix(line, "push \"")
+			content = strings.TrimSuffix(content, "\"")
+			return content
+		}
+	}
+	return ""
+}
 
 // Placeholder pattern for client name validation (same as WireGuard peer validation)
 var clientNamePlaceholderPattern = regexp.MustCompile(`(?i)(insert|your|placeholder|example|xxx|replace|todo|fixme|change_me|edit_this|<.*>|\[.*\])`)
@@ -349,6 +379,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	// Create CCD file on agent (for server-side push options like persistent_tunnel)
 	// Send asynchronously to not block the response
+	createdClientID := created.ID
 	go func() {
 		ccdData := map[string]interface{}{
 			"command":           "openvpn_update_client_ccd",
@@ -371,6 +402,24 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// Send interface DNS servers (needed when push-reset is used for split tunneling)
 		if len(iface.PushDNS) > 0 {
 			ccdData["push_dns"] = strings.Join(iface.PushDNS, ",")
+		}
+		// Read redirect-gateway from server config (push-reset in CCD clears it)
+		if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
+			ccdData["redirect_gateway"] = rgw
+		}
+		// Fetch excluded networks for client-side local routing (net_gateway)
+		routingMgr := NewOverlayClientRoutingManager(g)
+		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(context.Background(), createdClientID, "excluded")
+		if exclErr == nil && len(excludedNets) > 0 {
+			var cidrs []string
+			for _, n := range excludedNets {
+				if n.Enabled {
+					cidrs = append(cidrs, n.Network)
+				}
+			}
+			if len(cidrs) > 0 {
+				ccdData["excluded_networks"] = strings.Join(cidrs, ",")
+			}
 		}
 
 		if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {
@@ -501,6 +550,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	// Update CCD file on agent (for server-side push options like persistent_tunnel)
 	// Get interface to determine agent_id
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
+	existingClientID := id
 	if iface, err := interfaceRepo.GetByID(r.Context(), existing.InterfaceID); err == nil {
 		// Send CCD update asynchronously (non-blocking)
 		go func() {
@@ -521,6 +571,24 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			// Send interface DNS servers (needed when push-reset is used for split tunneling)
 			if len(iface.PushDNS) > 0 {
 				ccdData["push_dns"] = strings.Join(iface.PushDNS, ",")
+			}
+			// Read redirect-gateway from server config (push-reset in CCD clears it)
+			if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
+				ccdData["redirect_gateway"] = rgw
+			}
+			// Fetch excluded networks for client-side local routing (net_gateway)
+			routingMgr := NewOverlayClientRoutingManager(g)
+			excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(context.Background(), existingClientID, "excluded")
+			if exclErr == nil && len(excludedNets) > 0 {
+				var cidrs []string
+				for _, n := range excludedNets {
+					if n.Enabled {
+						cidrs = append(cidrs, n.Network)
+					}
+				}
+				if len(cidrs) > 0 {
+					ccdData["excluded_networks"] = strings.Join(cidrs, ",")
+				}
 			}
 
 			if err := g.SendCommandToAgent(iface.AgentID, ccdData); err != nil {

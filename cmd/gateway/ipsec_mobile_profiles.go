@@ -484,6 +484,11 @@ if (-not $currentCRL -or $currentCRL.StrongCRLCheck -ne 0) {
     Write-Host "  CRL policy already configured" -ForegroundColor Green
 }
 
+# Enable AES-256 and DH Group 14+ for IKEv2 (strongSwan requirement)
+# Without this, Windows only proposes weak modp1024 (DH Group 2)
+Set-ItemProperty -Path $rasmanPath -Name "NegotiateDH2048_AES256" -Type DWord -Value 2 -Force
+Write-Host "  Enabled strong DH groups (modp2048+)" -ForegroundColor Green
+
 # Ensure IKEEXT (IKE and AuthIP IPsec Keying Modules) is running
 $ikeService = Get-Service -Name IKEEXT -ErrorAction SilentlyContinue
 if ($ikeService) {
@@ -781,4 +786,229 @@ func buildMobileProfileParams(
 		ProfileDescription: fmt.Sprintf("IKEv2 VPN profile for %s", displayName),
 		OrganizationName:   orgName,
 	}
+}
+
+// ============================================================================
+// WINDOWS EAP POWERSHELL PROFILE GENERATION
+// ============================================================================
+
+// Windows polyglot .cmd template for IKEv2 VPN setup with EAP authentication.
+// Unlike the certificate-based template, this does NOT import a PKCS12 client
+// certificate -- EAP users authenticate with username/password via EAP-MSCHAPv2.
+// Only the CA certificate is imported to validate the server's identity.
+const windowsEAPPowerShellTemplate = `<# :
+@echo off
+title Privycs VPN Setup (EAP) - {{.ConnectionName}}
+:: =========================================================================
+:: Privycs VPN Setup (EAP) - {{.ConnectionName}}
+:: =========================================================================
+:: Double-click this file to install. Administrator privileges will be
+:: requested automatically.
+:: =========================================================================
+
+:: Check for administrator privileges
+net session >nul 2>&1
+if %errorlevel% neq 0 (
+    echo Requesting administrator privileges...
+    powershell -Command "Start-Process cmd.exe -ArgumentList '/c \"%~f0\"' -Verb RunAs"
+    exit /b
+)
+
+:: Copy as .ps1 and run (PowerShell requires .ps1 extension)
+copy "%~f0" "%TEMP%\privycs-vpn-eap-setup.ps1" >nul
+powershell -ExecutionPolicy Bypass -NoProfile -File "%TEMP%\privycs-vpn-eap-setup.ps1"
+del "%TEMP%\privycs-vpn-eap-setup.ps1" >nul 2>&1
+echo.
+pause
+exit /b
+#>
+
+# =============================================================================
+# Privycs VPN Setup (EAP) - {{.ConnectionName}}
+# =============================================================================
+
+$ErrorActionPreference = "Stop"
+$VPNName = "{{.ConnectionName}}"
+
+Write-Host ""
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host " Privycs VPN Setup (EAP): $VPNName" -ForegroundColor Cyan
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host ""
+
+# ---------------------------------------------------------------------------
+# Step 1: Import CA Certificate into Trusted Root Store
+# ---------------------------------------------------------------------------
+Write-Host "[1/4] Importing CA certificate..." -ForegroundColor Yellow
+
+$caCertBase64 = @"
+{{.CACertBase64Wrapped}}
+"@
+
+$caCertBytes = [Convert]::FromBase64String(($caCertBase64 -replace '\s',''))
+$caCert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($caCertBytes)
+$caStore = New-Object System.Security.Cryptography.X509Certificates.X509Store("Root", "LocalMachine")
+$caStore.Open("ReadWrite")
+$caStore.Add($caCert)
+$caStore.Close()
+Write-Host "  CA certificate imported: $($caCert.Subject)" -ForegroundColor Green
+
+# ---------------------------------------------------------------------------
+# Step 2: Configure IKEv2 Services, CRL Policy, and DH Groups
+# ---------------------------------------------------------------------------
+Write-Host "[2/4] Configuring IKEv2 services..." -ForegroundColor Yellow
+
+# Disable strong CRL checking for VPN connections.
+# Self-signed CAs have no CRL Distribution Point, so Windows IKE rejects the
+# certificate with "RevocationStatusUnknown" unless we disable this check.
+$rasmanPath = "HKLM:\SYSTEM\CurrentControlSet\Services\RasMan\Parameters"
+$currentCRL = Get-ItemProperty -Path $rasmanPath -Name "StrongCRLCheck" -ErrorAction SilentlyContinue
+if (-not $currentCRL -or $currentCRL.StrongCRLCheck -ne 0) {
+    Set-ItemProperty -Path $rasmanPath -Name "StrongCRLCheck" -Type DWord -Value 0 -Force
+    Write-Host "  CRL revocation check disabled for VPN" -ForegroundColor DarkYellow
+    # RasMan must be restarted for registry change to take effect
+    Restart-Service RasMan
+    Start-Sleep -Seconds 1
+    Write-Host "  RasMan service restarted" -ForegroundColor Green
+} else {
+    Write-Host "  CRL policy already configured" -ForegroundColor Green
+}
+
+# Enable AES-256 and DH Group 14+ for IKEv2 (strongSwan requirement)
+# Without this, Windows only proposes weak modp1024 (DH Group 2)
+Set-ItemProperty -Path $rasmanPath -Name "NegotiateDH2048_AES256" -Type DWord -Value 2 -Force
+Write-Host "  Enabled strong DH groups (modp2048+)" -ForegroundColor Green
+
+# Ensure IKEEXT (IKE and AuthIP IPsec Keying Modules) is running
+$ikeService = Get-Service -Name IKEEXT -ErrorAction SilentlyContinue
+if ($ikeService) {
+    if ($ikeService.StartType -eq "Disabled") {
+        Set-Service IKEEXT -StartupType Manual
+        Write-Host "  IKEEXT startup type set to Manual" -ForegroundColor DarkYellow
+    }
+    if ($ikeService.Status -ne "Running") {
+        try {
+            Start-Service IKEEXT -ErrorAction Stop
+            Write-Host "  IKEEXT service started" -ForegroundColor Green
+        } catch {
+            Write-Host "  IKEEXT will auto-start on connect (trigger start)" -ForegroundColor DarkYellow
+        }
+    } else {
+        Write-Host "  IKEEXT service already running" -ForegroundColor Green
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Step 3: Create IKEv2 VPN Connection with EAP Authentication
+# ---------------------------------------------------------------------------
+Write-Host "[3/4] Creating VPN connection (EAP)..." -ForegroundColor Yellow
+
+# Remove existing connection with same name if present
+if (Get-VpnConnection -Name $VPNName -AllUserConnection -ErrorAction SilentlyContinue) {
+    Remove-VpnConnection -Name $VPNName -AllUserConnection -Force
+    Write-Host "  Removed existing all-user VPN: $VPNName" -ForegroundColor DarkYellow
+}
+if (Get-VpnConnection -Name $VPNName -ErrorAction SilentlyContinue) {
+    Remove-VpnConnection -Name $VPNName -Force
+    Write-Host "  Removed existing per-user VPN: $VPNName" -ForegroundColor DarkYellow
+}
+
+Add-VpnConnection ` + "`" + `
+    -Name $VPNName ` + "`" + `
+    -ServerAddress "{{.RemoteAddress}}" ` + "`" + `
+    -TunnelType "Ikev2" ` + "`" + `
+    -AuthenticationMethod "EAP" ` + "`" + `
+    -EncryptionLevel "Required"
+
+Write-Host "  VPN connection created (EAP auth): $VPNName" -ForegroundColor Green
+
+# ---------------------------------------------------------------------------
+# Step 4: Configure IPSec Security Parameters
+# ---------------------------------------------------------------------------
+Write-Host "[4/4] Configuring IPSec security parameters..." -ForegroundColor Yellow
+
+Set-VpnConnectionIPsecConfiguration ` + "`" + `
+    -ConnectionName $VPNName ` + "`" + `
+    -AuthenticationTransformConstants {{.WinAuthTransform}} ` + "`" + `
+    -CipherTransformConstants {{.WinCipherTransform}} ` + "`" + `
+    -EncryptionMethod {{.WinEncryptionMethod}} ` + "`" + `
+    -IntegrityCheckMethod {{.WinIntegrityCheck}} ` + "`" + `
+    -DHGroup {{.WinDHGroup}} ` + "`" + `
+    -PfsGroup {{.WinPfsGroup}} ` + "`" + `
+    -Force
+
+Write-Host "  IPSec parameters configured" -ForegroundColor Green
+
+Write-Host ""
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host " VPN Setup Complete!" -ForegroundColor Cyan
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host ""
+Write-Host "Connection:  $VPNName"
+Write-Host "Server:      {{.RemoteAddress}}"
+Write-Host "Auth:        EAP (username/password)"
+Write-Host ""
+Write-Host "To connect:"
+Write-Host "  Settings > Network & Internet > VPN > $VPNName > Connect"
+Write-Host "  Or run: rasphone -d $VPNName"
+Write-Host ""
+Write-Host "You will be prompted for your username and password" -ForegroundColor Yellow
+Write-Host "when connecting for the first time."
+Write-Host ""
+`
+
+// windowsEAPTemplateData holds the expanded parameters for the Windows EAP template.
+// Simpler than the cert-based version -- no PKCS12 fields needed.
+type windowsEAPTemplateData struct {
+	ConnectionName     string
+	RemoteAddress      string
+	CACertBase64Wrapped string
+	WinAuthTransform    string
+	WinCipherTransform  string
+	WinEncryptionMethod string
+	WinIntegrityCheck   string
+	WinDHGroup          string
+	WinPfsGroup         string
+}
+
+// generateWindowsEAPProfile generates a polyglot .cmd file for Windows IKEv2
+// VPN setup with EAP-MSCHAPv2 authentication. Unlike the cert-based profile,
+// this only imports the CA certificate (to verify the server) and sets the
+// authentication method to "EAP" instead of "MachineCertificate".
+func generateWindowsEAPProfile(connectionName, remoteAddress, caCertBase64, ikeProposals, espProposals string) ([]byte, error) {
+	if ikeProposals == "" {
+		ikeProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384"
+	}
+	if espProposals == "" {
+		espProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384"
+	}
+
+	// Parse IKE proposals for Windows (IKE phase uses EncryptionMethod + IntegrityCheckMethod + DHGroup)
+	_, _, winEnc, winInt, winDH, _ := parseProposalForWindows(ikeProposals)
+	// Parse ESP proposals for Windows (ESP phase uses AuthTransform + CipherTransform + PfsGroup)
+	winAuth, winCipher, _, _, _, winPfs := parseProposalForWindows(espProposals)
+
+	data := windowsEAPTemplateData{
+		ConnectionName:      connectionName,
+		RemoteAddress:       remoteAddress,
+		CACertBase64Wrapped: wrapBase64(caCertBase64, 76),
+		WinAuthTransform:    winAuth,
+		WinCipherTransform:  winCipher,
+		WinEncryptionMethod: winEnc,
+		WinIntegrityCheck:   winInt,
+		WinDHGroup:          winDH,
+		WinPfsGroup:         winPfs,
+	}
+
+	tmpl, err := template.New("windows-eap").Parse(windowsEAPPowerShellTemplate)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse EAP template: %w", err)
+	}
+
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		return nil, fmt.Errorf("failed to execute EAP template: %w", err)
+	}
+
+	return buf.Bytes(), nil
 }

@@ -208,7 +208,9 @@ func generateIPSecCertKeyPair(caCertPEM, caKeyPEM string, req *CreateIPSecCertif
 		keyUsage = x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment
 		extKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
 	case "client":
-		keyUsage = x509.KeyUsageDigitalSignature
+		// KeyEncipherment is required for Windows IKEv2 native client (MachineCertificate auth).
+		// Without it, Windows returns error 13806 "no valid machine certificate found".
+		keyUsage = x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment
 		extKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
 	default:
 		// Both server and client auth for unspecified type

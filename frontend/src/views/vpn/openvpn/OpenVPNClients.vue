@@ -2058,6 +2058,11 @@
                     v-model="formData.bypass_networks"
                   />
 
+                  <!-- Excluded Networks (client-side local routing) -->
+                  <ExcludedNetworkSelector
+                    v-model="formData.excluded_networks"
+                  />
+
                   <!-- Actions -->
                   <div class="mt-6 flex justify-end gap-3">
                     <button
@@ -2306,6 +2311,11 @@
                   <BypassNetworkSelector
                     v-if="isEditingOverlayClient"
                     v-model="editFormData.bypass_networks"
+                  />
+
+                  <!-- Excluded Networks (client-side local routing) -->
+                  <ExcludedNetworkSelector
+                    v-model="editFormData.excluded_networks"
                   />
 
                   <!-- Client-specific Push Routes (for overlay_clients) -->
@@ -2595,9 +2605,10 @@ import { getOpenVPNClients, getOpenVPNInterfaces, createOpenVPNClient, updateOpe
 import { apiRequest } from '@/config/api'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
 import { getExitHistory as getOpenVPNOverlayExitHistory } from '@/services/openvpnOverlayApi'
-import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
+import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
@@ -2895,6 +2906,7 @@ const formData = ref({
   server_networks: '',
   peer_networks: '',
   bypass_networks: '',
+  excluded_networks: '',
   persistent_tunnel: true // Default enabled for mobile devices
 })
 
@@ -2906,6 +2918,7 @@ const editFormData = ref({
   peer_networks: '',
   persistent_tunnel: true,
   bypass_networks: '',
+  excluded_networks: '',
   push_routes: ''
 })
 
@@ -3656,6 +3669,7 @@ const closeCreateModal = () => {
     server_networks: '',
     peer_networks: '',
     bypass_networks: '',
+    excluded_networks: '',
     persistent_tunnel: true
   }
   // Reset provider config
@@ -3786,6 +3800,27 @@ const submitCreate = async () => {
             await addPeerBypassNetwork(clientId, network)
           } catch (error) {
             console.error('Failed to add bypass network:', network, error)
+          }
+        }
+      }
+    }
+
+    // Save excluded networks (for all OpenVPN clients)
+    if (formData.value.excluded_networks) {
+      const excludedNetworks = formData.value.excluded_networks
+        .split(',')
+        .map(n => n.trim())
+        .filter(n => n)
+
+      const createdClient = response?.data || response
+      const clientId = createdClient?.id || createdClient?.client_id
+
+      if (clientId && excludedNetworks.length > 0) {
+        for (const network of excludedNetworks) {
+          try {
+            await addPeerExcludedNetwork(clientId, network)
+          } catch (error) {
+            console.error('Failed to add excluded network:', network, error)
           }
         }
       }
@@ -4011,6 +4046,7 @@ const openEditModal = async (client) => {
     peer_networks: (client.iroutes || []).join(', '),
     persistent_tunnel: client.persistent_tunnel !== false, // Default to true if undefined
     bypass_networks: '',
+    excluded_networks: '',
     // For overlay clients, show push_routes in multi-line format
     push_routes: isOverlay ? (client.push_routes || []).join('\n') : ''
   }
@@ -4025,6 +4061,16 @@ const openEditModal = async (client) => {
     } catch (error) {
       console.error('Failed to load bypass networks:', error)
     }
+  }
+
+  // Load excluded networks (for all OpenVPN clients)
+  try {
+    const excludedData = await listPeerExcludedNetworks(client.id)
+    if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
+      editFormData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
+    }
+  } catch (error) {
+    console.error('Failed to load excluded networks:', error)
   }
 
   showEditModal.value = true
@@ -4117,6 +4163,33 @@ const submitEdit = async () => {
       } catch (error) {
         console.error('Failed to update bypass networks:', error)
       }
+    }
+
+    // Handle excluded networks (client-side local routing) for ALL OpenVPN clients
+    try {
+      const existingExclData = await listPeerExcludedNetworks(clientToEdit.value.id)
+      const existingExclNetworks = existingExclData?.networks || []
+
+      const newExclNetworks = editFormData.value.excluded_networks
+        ? editFormData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
+        : []
+
+      // Delete networks that are no longer in the list
+      for (const existing of existingExclNetworks) {
+        if (!newExclNetworks.includes(existing.network)) {
+          await deletePeerExcludedNetwork(clientToEdit.value.id, existing.network)
+        }
+      }
+
+      // Add networks that are new
+      const existingExclCidrs = existingExclNetworks.map(n => n.network)
+      for (const network of newExclNetworks) {
+        if (!existingExclCidrs.includes(network)) {
+          await addPeerExcludedNetwork(clientToEdit.value.id, network)
+        }
+      }
+    } catch (error) {
+      console.error('Failed to update excluded networks:', error)
     }
 
     await loadClients()

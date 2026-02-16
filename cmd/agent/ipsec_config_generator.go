@@ -476,7 +476,7 @@ func (g *IPSecConfigGenerator) writeSecret(buf *bytes.Buffer, index int, secret 
 		buf.WriteString(fmt.Sprintf("%s    id = %s\n", prefix, secret.ID))
 	}
 	if secret.Secret != "" {
-		buf.WriteString(fmt.Sprintf("%s    secret = %s\n", prefix, secret.Secret))
+		buf.WriteString(fmt.Sprintf("%s    secret = \"%s\"\n", prefix, secret.Secret))
 	}
 	if secret.File != "" {
 		buf.WriteString(fmt.Sprintf("%s    file = %s\n", prefix, secret.File))
@@ -717,7 +717,7 @@ secrets {
 {{range $i, $secret := .Secrets}}
     {{$secret.Type}}-{{$i}} {
         {{if $secret.ID}}id = {{$secret.ID}}{{end}}
-        {{if $secret.Secret}}secret = {{$secret.Secret}}{{end}}
+        {{if $secret.Secret}}secret = "{{$secret.Secret}}"{{end}}
     }
 {{end}}
 }
@@ -780,7 +780,7 @@ func BuildRoadwarriorConfig(name string, localID string, pool string, dns []stri
 				},
 				Children: map[string]*SwanctlChild{
 					name + "-child": {
-						LocalTS:      []string{"0.0.0.0/0", "::/0"},
+						LocalTS:      []string{"0.0.0.0/0"},
 						RemoteTS:     []string{"dynamic"},
 						ESPProposals: strings.Split(DefaultESPProposals, ","),
 						StartAction:  "trap",

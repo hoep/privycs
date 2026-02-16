@@ -2,10 +2,13 @@ package main
 
 import (
 	"database/sql"
+	"encoding/base64"
+	"encoding/pem"
 	"fmt"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/mux"
 )
@@ -382,6 +385,104 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 
 	// Send as downloadable .cmd file (polyglot batch + PowerShell)
 	filename := fmt.Sprintf("%s-vpn-setup.cmd", sanitizeFilename(data.ConnectionName))
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
+	w.Write(scriptData)
+}
+
+// HandleDownloadIPSecWindowsEAPProfile generates and downloads a Windows PowerShell
+// setup script (.cmd) for IKEv2 VPN with EAP-MSCHAPv2 authentication.
+// Unlike cert-based profiles, EAP users have no "connection" row in the DB --
+// they authenticate against the interface-level EAP user table. So this endpoint
+// operates on an interface ID, not a connection ID.
+// GET /api/v1/ipsec/interfaces/{id}/profile/windows-eap
+func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	ctx := r.Context()
+
+	// Load the interface
+	iface, err := g.getIPSecInterfaceByID(ctx, interfaceID)
+	if err != nil {
+		log.Printf("ERROR: Failed to load interface %d for EAP profile: %v", interfaceID, err)
+		http.Error(w, "Interface not found", http.StatusNotFound)
+		return
+	}
+
+	// Verify EAP is enabled on this interface
+	if !iface.EAPEnabled {
+		http.Error(w, "EAP is not enabled on this interface", http.StatusBadRequest)
+		return
+	}
+
+	// Get server address from agent_configurations.public_fqdn
+	var serverAddress string
+	var publicFQDN sql.NullString
+	err = g.dbManager.GetDB().QueryRowContext(ctx,
+		`SELECT public_fqdn FROM agent_configurations WHERE agent_id = $1`,
+		iface.AgentID,
+	).Scan(&publicFQDN)
+	if err == nil && publicFQDN.Valid && publicFQDN.String != "" {
+		serverAddress = publicFQDN.String
+	} else {
+		// Fallback: use the interface's local_addrs if available
+		if len(iface.LocalAddrs) > 0 && iface.LocalAddrs[0] != "%any" {
+			serverAddress = iface.LocalAddrs[0]
+		} else {
+			http.Error(w, "No server address configured (set public_fqdn in endpoint settings)", http.StatusBadRequest)
+			return
+		}
+	}
+
+	// Load CA certificate for trust root import
+	if iface.CAID == nil {
+		http.Error(w, "No CA configured on this interface", http.StatusBadRequest)
+		return
+	}
+
+	ca, err := g.getIPSecCAByID(ctx, *iface.CAID)
+	if err != nil {
+		log.Printf("ERROR: Failed to load CA %d for EAP profile: %v", *iface.CAID, err)
+		http.Error(w, "Failed to load CA certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Convert CA cert PEM to DER base64
+	var caCertBase64 string
+	if ca.CACertificate != "" {
+		block, _ := pem.Decode([]byte(ca.CACertificate))
+		if block != nil {
+			caCertBase64 = base64.StdEncoding.EncodeToString(block.Bytes)
+		}
+	}
+	if caCertBase64 == "" {
+		http.Error(w, "Failed to decode CA certificate", http.StatusInternalServerError)
+		return
+	}
+
+	// Convert proposals from []string to comma-joined string
+	ikeProposals := strings.Join(iface.IKEProposals, ",")
+	espProposals := strings.Join(iface.ESPProposals, ",")
+
+	// Build a connection name from the interface name
+	connectionName := fmt.Sprintf("Privycs %s", iface.InterfaceName)
+
+	// Generate the EAP profile
+	scriptData, err := generateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate Windows EAP profile for interface %d: %v", interfaceID, err)
+		http.Error(w, "Failed to generate profile", http.StatusInternalServerError)
+		return
+	}
+
+	// Send as downloadable .cmd file
+	filename := fmt.Sprintf("%s-eap-vpn-setup.cmd", sanitizeFilename(iface.InterfaceName))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))

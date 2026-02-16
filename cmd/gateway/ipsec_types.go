@@ -80,6 +80,24 @@ type IPSecInterfaceAuth struct {
 	LocalKeyEncrypted *string `json:"local_key_encrypted,omitempty" db:"local_key_encrypted"`
 	EAPIdentity       *string `json:"eap_identity,omitempty" db:"eap_identity"`
 	EAPMethod         *string `json:"eap_method,omitempty" db:"eap_method"`
+	EAPEnabled        bool    `json:"eap_enabled" db:"eap_enabled"`
+}
+
+// IPSecEAPUser represents an EAP-MSCHAPv2 user for Windows IKEv2 clients
+type IPSecEAPUser struct {
+	ID                int       `json:"id" db:"id"`
+	InterfaceID       int       `json:"interface_id" db:"interface_id"`
+	Username          string    `json:"username" db:"username"`
+	PasswordEncrypted string    `json:"-" db:"password_encrypted"`
+	Enabled           bool      `json:"enabled" db:"enabled"`
+	CreatedAt         time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// CreateIPSecEAPUserRequest is the API request for creating an EAP user
+type CreateIPSecEAPUserRequest struct {
+	Username string `json:"username" validate:"required,min=1,max=255"`
+	Password string `json:"password" validate:"required,min=6"`
 }
 
 // IPSecInterfaceStatus contains status and metadata
@@ -348,6 +366,7 @@ type UpdateIPSecInterfaceRequest struct {
 	AuthMethod  *string `json:"auth_method,omitempty"`
 	CAID        *int    `json:"ca_id,omitempty"`
 	LocalCertID *int    `json:"local_cert_id,omitempty"`
+	EAPEnabled  *bool   `json:"eap_enabled,omitempty"`
 
 	// Options
 	Autostart *bool `json:"autostart,omitempty"`
@@ -436,6 +455,7 @@ type IPSecInterfaceResponse struct {
 	CAID        *int   `json:"ca_id,omitempty"`
 	LocalCertID *int   `json:"local_cert_id,omitempty"`
 	CAName      string `json:"ca_name,omitempty"`
+	EAPEnabled  bool   `json:"eap_enabled"`
 
 	// Status
 	Status          string `json:"status"`

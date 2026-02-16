@@ -951,7 +951,8 @@ func (g *Gateway) sendOverlayRoutingCommand(agentID string, cmd map[string]inter
 	}
 }
 
-// HandleListPeerBypassNetworks returns bypass networks (server_networks) for a specific peer
+// HandleListPeerBypassNetworks returns bypass or excluded networks for a specific peer
+// Accepts optional query param: ?network_type=bypass|excluded (default: bypass)
 func (g *Gateway) HandleListPeerBypassNetworks(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
@@ -960,39 +961,47 @@ func (g *Gateway) HandleListPeerBypassNetworks(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Get network_type from query param (default: bypass)
+	networkType := r.URL.Query().Get("network_type")
+	if networkType == "" {
+		networkType = "bypass"
+	}
+
 	routingManager := NewOverlayClientRoutingManager(g)
-	networks, err := routingManager.GetPeerBypassNetworks(r.Context(), peerID)
+	networks, err := routingManager.GetPeerBypassNetworks(r.Context(), peerID, networkType)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			// Peer not found - return empty list instead of error
 			g.respondJSON(w, map[string]interface{}{
-				"success":  true,
-				"peer_id":  peerID,
-				"networks": []PeerBypassNetworkEntry{},
-				"count":    0,
+				"success":      true,
+				"peer_id":      peerID,
+				"network_type": networkType,
+				"networks":     []PeerBypassNetworkEntry{},
+				"count":        0,
 			})
 			return
 		}
-		logger.Error("Failed to list peer bypass networks for peer %d: %v", peerID, err)
+		logger.Error("Failed to list peer %s networks for peer %d: %v", networkType, peerID, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	g.respondJSON(w, map[string]interface{}{
-		"success":  true,
-		"peer_id":  peerID,
-		"networks": networks,
-		"count":    len(networks),
+		"success":      true,
+		"peer_id":      peerID,
+		"network_type": networkType,
+		"networks":     networks,
+		"count":        len(networks),
 	})
 }
 
-// AddPeerBypassNetworkRequest represents a request to add a peer bypass network
+// AddPeerBypassNetworkRequest represents a request to add a peer bypass or excluded network
 type AddPeerBypassNetworkRequest struct {
-	Network string `json:"network"` // CIDR notation: 192.168.1.0/24
+	Network     string `json:"network"`      // CIDR notation: 192.168.1.0/24
+	NetworkType string `json:"network_type"` // "bypass" (default) or "excluded"
 }
 
-// HandleAddPeerBypassNetwork adds a network to server_networks (bypass routing)
+// HandleAddPeerBypassNetwork adds a bypass or excluded network for a peer
 func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
@@ -1012,32 +1021,43 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Default to bypass if not specified
+	if req.NetworkType == "" {
+		req.NetworkType = "bypass"
+	}
+
 	routingManager := NewOverlayClientRoutingManager(g)
-	err = routingManager.AddPeerBypassNetwork(r.Context(), peerID, req.Network)
+	err = routingManager.AddPeerBypassNetwork(r.Context(), peerID, req.Network, req.NetworkType)
 
 	if err != nil {
-		logger.Error("Failed to add peer bypass network: %v", err)
+		logger.Error("Failed to add peer %s network: %v", req.NetworkType, err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	// Trigger bypass network update via agent
-	g.triggerPeerBypassNetworkUpdate(r.Context(), peerID)
+	// Trigger appropriate update via agent
+	if req.NetworkType == "excluded" {
+		g.triggerExcludedNetworkCCDUpdate(r.Context(), peerID)
+	} else {
+		g.triggerPeerBypassNetworkUpdate(r.Context(), peerID)
+	}
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Bypass network added to server_networks",
-		"peer_id": peerID,
-		"network": req.Network,
+		"success":      true,
+		"message":      req.NetworkType + " network added",
+		"peer_id":      peerID,
+		"network":      req.Network,
+		"network_type": req.NetworkType,
 	})
 }
 
-// DeletePeerBypassNetworkRequest represents a request to delete a bypass network
+// DeletePeerBypassNetworkRequest represents a request to delete a bypass or excluded network
 type DeletePeerBypassNetworkRequest struct {
-	Network string `json:"network"` // CIDR to remove
+	Network     string `json:"network"`      // CIDR to remove
+	NetworkType string `json:"network_type"` // "bypass" (default) or "excluded"
 }
 
-// HandleDeletePeerBypassNetwork removes a network from server_networks
+// HandleDeletePeerBypassNetwork removes a bypass or excluded network from a peer
 func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
@@ -1057,21 +1077,31 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Default to bypass if not specified
+	if req.NetworkType == "" {
+		req.NetworkType = "bypass"
+	}
+
 	routingManager := NewOverlayClientRoutingManager(g)
-	err = routingManager.DeletePeerBypassNetwork(r.Context(), peerID, req.Network)
+	err = routingManager.DeletePeerBypassNetwork(r.Context(), peerID, req.Network, req.NetworkType)
 
 	if err != nil {
-		logger.Error("Failed to delete peer bypass network: %v", err)
+		logger.Error("Failed to delete peer %s network: %v", req.NetworkType, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	// Trigger bypass network update via agent
-	g.triggerPeerBypassNetworkUpdate(r.Context(), peerID)
+	// Trigger appropriate update via agent
+	if req.NetworkType == "excluded" {
+		g.triggerExcludedNetworkCCDUpdate(r.Context(), peerID)
+	} else {
+		g.triggerPeerBypassNetworkUpdate(r.Context(), peerID)
+	}
 
 	g.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "Bypass network removed from server_networks",
+		"success":      true,
+		"message":      req.NetworkType + " network removed",
+		"network_type": req.NetworkType,
 	})
 }
 
@@ -1164,4 +1194,95 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
+}
+
+// triggerExcludedNetworkCCDUpdate fetches excluded networks for an OpenVPN client
+// and sends a full CCD update command to the agent so the CCD file includes
+// push "route X.X.X.X MASK net_gateway" directives
+func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID int) {
+	db := g.dbManager.GetDB()
+
+	// Get OpenVPN client details
+	var clientName, interfaceName, agentID, interfaceRole string
+	var assignedIP sql.NullString
+	var persistentTunnel bool
+	var interfaceID int
+
+	err := db.QueryRowContext(ctx, `
+		SELECT c.client_name, i.interface_name, i.agent_id, c.assigned_ip,
+		       c.persistent_tunnel, c.interface_id, i.interface_role
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1
+	`, clientID).Scan(&clientName, &interfaceName, &agentID, &assignedIP, &persistentTunnel, &interfaceID, &interfaceRole)
+
+	if err != nil {
+		logger.Error("Failed to get OpenVPN client details for excluded network CCD update: %v", err)
+		return
+	}
+
+	// Get push_routes and iroutes from client
+	var pushRoutesRaw, iroutesRaw sql.NullString
+	_ = db.QueryRowContext(ctx, `
+		SELECT
+			array_to_string(push_routes, ','),
+			array_to_string(iroutes, ',')
+		FROM openvpn_clients WHERE id = $1
+	`, clientID).Scan(&pushRoutesRaw, &iroutesRaw)
+
+	// Get interface DNS servers
+	var pushDNSRaw sql.NullString
+	_ = db.QueryRowContext(ctx, `
+		SELECT array_to_string(push_dns, ',')
+		FROM openvpn_interfaces WHERE id = $1
+	`, interfaceID).Scan(&pushDNSRaw)
+
+	// Get excluded networks
+	routingManager := NewOverlayClientRoutingManager(g)
+	excludedNetworks, err := routingManager.GetPeerBypassNetworks(ctx, clientID, "excluded")
+	if err != nil {
+		logger.Error("Failed to get excluded networks for CCD update: %v", err)
+		return
+	}
+
+	var excludedCIDRs []string
+	for _, n := range excludedNetworks {
+		if n.Enabled {
+			excludedCIDRs = append(excludedCIDRs, n.Network)
+		}
+	}
+
+	// Build CCD command data
+	ccdData := map[string]interface{}{
+		"command":           "openvpn_update_client_ccd",
+		"interface_name":    interfaceName,
+		"client_name":       clientName,
+		"persistent_tunnel": persistentTunnel,
+	}
+
+	if assignedIP.Valid && assignedIP.String != "" {
+		ccdData["assigned_ip"] = assignedIP.String
+	}
+	if pushRoutesRaw.Valid && pushRoutesRaw.String != "" {
+		ccdData["push_routes"] = pushRoutesRaw.String
+	}
+	if iroutesRaw.Valid && iroutesRaw.String != "" {
+		ccdData["iroutes"] = iroutesRaw.String
+	}
+	// Read redirect-gateway from server config (push-reset in CCD clears it)
+	if rgw := readRedirectGatewayFromConfig(interfaceName); rgw != "" {
+		ccdData["redirect_gateway"] = rgw
+	}
+	if pushDNSRaw.Valid && pushDNSRaw.String != "" {
+		ccdData["push_dns"] = pushDNSRaw.String
+	}
+	if len(excludedCIDRs) > 0 {
+		ccdData["excluded_networks"] = strings.Join(excludedCIDRs, ",")
+	}
+
+	if err := g.SendCommandToAgent(agentID, ccdData); err != nil {
+		logger.Error("Failed to send excluded network CCD update to agent: %v", err)
+	} else {
+		logger.Info("Excluded network CCD update sent for client %s: %d networks", clientName, len(excludedCIDRs))
+	}
 }

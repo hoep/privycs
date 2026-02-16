@@ -100,6 +100,16 @@ type IPSecCommandRequest struct {
 	PoolName   string   `json:"pool_name"`
 	PoolAddrs  string   `json:"pool_addrs"`
 	PoolDNS    []string `json:"pool_dns"`
+
+	// EAP support (for Windows IKEv2 clients)
+	EAPEnabled bool           `json:"eap_enabled"`
+	EAPUsers   []IPSecEAPUser `json:"eap_users"`
+}
+
+// IPSecEAPUser represents an EAP-MSCHAPv2 credential for Windows IKEv2 clients
+type IPSecEAPUser struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
 }
 
 // IPSecConnectionRequest represents a request to add/manage a child SA
@@ -415,32 +425,37 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 	if _, err := os.Stat(configPath); os.IsNotExist(err) || createConfig {
 		logger.Info("IPSec: Configuration file not found or create_config set, creating configuration")
 
-		// Build swanctl configuration from provided args
-		config := buildSwanctlConfigFromRequest(&IPSecCommandRequest{
-			InterfaceName: interfaceName,
-			Version:       getIntArg(args, "version", 2),
-			LocalAddrs:    getStringSliceArg(args, "local_addrs", nil),
-			RemoteAddrs:   getStringSliceArg(args, "remote_addrs", nil),
-			LocalPort:     getIntArg(args, "local_port", 500),
-			IKEProposals:  getStringSliceArg(args, "ike_proposals", nil),
-			ESPProposals:  getStringSliceArg(args, "esp_proposals", nil),
-			IKELifetime:   getStringArg(args, "ike_lifetime", ""),
-			ESPLifetime:   getStringArg(args, "esp_lifetime", ""),
-			DPDDelay:      getStringArg(args, "dpd_delay", ""),
-			DPDTimeout:    getStringArg(args, "dpd_timeout", ""),
-			AuthMethod:    getStringArg(args, "auth_method", "pubkey"),
-			LocalID:       getStringArg(args, "local_id", ""),
-			RemoteID:      getStringArg(args, "remote_id", ""),
-			LocalCerts:    getStringSliceArg(args, "local_certs", nil),
-			CACerts:       getStringSliceArg(args, "ca_certs", nil),
-			LocalTS:       getStringSliceArg(args, "local_ts", nil),
-			RemoteTS:      getStringSliceArg(args, "remote_ts", nil),
-			Mode:          getStringArg(args, "mode", "tunnel"),
-			StartAction:   getStringArg(args, "start_action", "trap"),
-			PoolName:      getStringArg(args, "pool_name", ""),
-			PoolAddrs:     getStringArg(args, "pool_addrs", ""),
-			PoolDNS:       getStringSliceArg(args, "pool_dns", nil),
-		})
+		// Build swanctl configuration from provided args (JSON round-trip to pick up all fields including EAP)
+		req, parseErr := parseIPSecRequest(args)
+		if parseErr != nil {
+			logger.Warning("IPSec: Failed to parse request via JSON, falling back to manual: %v", parseErr)
+			req = &IPSecCommandRequest{
+				InterfaceName: interfaceName,
+				Version:       getIntArg(args, "version", 2),
+				LocalAddrs:    getStringSliceArg(args, "local_addrs", nil),
+				RemoteAddrs:   getStringSliceArg(args, "remote_addrs", nil),
+				LocalPort:     getIntArg(args, "local_port", 500),
+				IKEProposals:  getStringSliceArg(args, "ike_proposals", nil),
+				ESPProposals:  getStringSliceArg(args, "esp_proposals", nil),
+				IKELifetime:   getStringArg(args, "ike_lifetime", ""),
+				ESPLifetime:   getStringArg(args, "esp_lifetime", ""),
+				DPDDelay:      getStringArg(args, "dpd_delay", ""),
+				DPDTimeout:    getStringArg(args, "dpd_timeout", ""),
+				AuthMethod:    getStringArg(args, "auth_method", "pubkey"),
+				LocalID:       getStringArg(args, "local_id", ""),
+				RemoteID:      getStringArg(args, "remote_id", ""),
+				LocalCerts:    getStringSliceArg(args, "local_certs", nil),
+				CACerts:       getStringSliceArg(args, "ca_certs", nil),
+				LocalTS:       getStringSliceArg(args, "local_ts", nil),
+				RemoteTS:      getStringSliceArg(args, "remote_ts", nil),
+				Mode:          getStringArg(args, "mode", "tunnel"),
+				StartAction:   getStringArg(args, "start_action", "trap"),
+				PoolName:      getStringArg(args, "pool_name", ""),
+				PoolAddrs:     getStringArg(args, "pool_addrs", ""),
+				PoolDNS:       getStringSliceArg(args, "pool_dns", nil),
+			}
+		}
+		config := buildSwanctlConfigFromRequest(req)
 
 		generator := NewIPSecConfigGenerator()
 		if _, err := generator.WriteConfig(interfaceName, config); err != nil {
@@ -1175,7 +1190,7 @@ func (w *WebSocketAgent) ipsecLoadSharedCommand(args map[string]interface{}) *Co
 secrets {
     ike-%s {
         id = %s
-        secret = %s
+        secret = "%s"
 `, secretID, secretID, secretData)
 
 	if len(owners) > 0 {
@@ -1269,26 +1284,37 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		req.DPDAction = "restart"
 	}
 	if len(req.LocalTS) == 0 {
-		req.LocalTS = []string{"0.0.0.0/0", "::/0"}
+		req.LocalTS = []string{"0.0.0.0/0"}
 	}
 	if len(req.RemoteTS) == 0 {
 		req.RemoteTS = []string{"dynamic"}
 	}
 
+	// Determine Child SA rekey_time. For roadwarrior/overlay_clients interfaces,
+	// Windows clients behind NAT reject server-initiated CHILD_SA rekeying with
+	// Microsoft notify #12345 (ERROR_IPSEC_IKE_INVALID_SITUATION).
+	// Setting rekey_time=0 disables server-initiated rekeying; only the client rekeys.
+	// See: docs.strongswan.org/docs/latest/interop/windowsClients.html
+	childRekeyTime := req.ESPLifetime
+	if req.EAPEnabled {
+		childRekeyTime = "0"
+	}
+
 	// Build connection
 	conn := &SwanctlConnection{
-		Name:        req.InterfaceName,
-		Version:     req.Version,
-		LocalAddrs:  req.LocalAddrs,
-		RemoteAddrs: req.RemoteAddrs,
-		LocalPort:   req.LocalPort,
-		RemotePort:  req.RemotePort,
-		Proposals:   req.IKEProposals,
-		Encap:       req.Encap,
-		MobIke:      req.MobIke,
-		RekeyTime:   req.IKELifetime,
-		DPDDelay:    req.DPDDelay,
-		DPDTimeout:  req.DPDTimeout,
+		Name:          req.InterfaceName,
+		Version:       req.Version,
+		LocalAddrs:    req.LocalAddrs,
+		RemoteAddrs:   req.RemoteAddrs,
+		LocalPort:     req.LocalPort,
+		RemotePort:    req.RemotePort,
+		Proposals:     req.IKEProposals,
+		Encap:         req.Encap,
+		Fragmentation: "yes",
+		MobIke:        req.MobIke,
+		RekeyTime:     req.IKELifetime,
+		DPDDelay:      req.DPDDelay,
+		DPDTimeout:    req.DPDTimeout,
 		Local: &SwanctlAuth{
 			Auth:    req.AuthMethod,
 			ID:      req.LocalID,
@@ -1305,7 +1331,7 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 				LocalTS:      req.LocalTS,
 				RemoteTS:     req.RemoteTS,
 				ESPProposals: req.ESPProposals,
-				RekeyTime:    req.ESPLifetime,
+				RekeyTime:    childRekeyTime,
 				Mode:         req.Mode,
 				StartAction:  req.StartAction,
 				CloseAction:  req.CloseAction,
@@ -1347,7 +1373,86 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		}
 	}
 
+	// Add EAP companion connection for Windows IKEv2 clients
+	if req.EAPEnabled && len(req.EAPUsers) > 0 {
+		addEAPCompanionConnection(config, req)
+	}
+
 	return config
+}
+
+// addEAPCompanionConnection adds a companion connection for EAP-MSCHAPv2 clients
+// (e.g. Windows native IKEv2) alongside the existing pubkey connection.
+// The server still authenticates with its certificate, but the client uses
+// username/password via EAP-MSCHAPv2 instead of a client certificate.
+func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) {
+	// Find the primary connection to clone settings from
+	primaryConn, ok := config.Connections[req.InterfaceName]
+	if !ok {
+		return
+	}
+
+	// Clone the primary connection for EAP
+	eapName := req.InterfaceName + "-eap"
+	eapConn := &SwanctlConnection{
+		Name:        eapName,
+		Version:     primaryConn.Version,
+		LocalAddrs:  primaryConn.LocalAddrs,
+		RemoteAddrs: primaryConn.RemoteAddrs,
+		LocalPort:   primaryConn.LocalPort,
+		RemotePort:  primaryConn.RemotePort,
+		Proposals:     primaryConn.Proposals,
+		Encap:         primaryConn.Encap,
+		Fragmentation: "yes",
+		MobIke:        primaryConn.MobIke,
+		RekeyTime:     primaryConn.RekeyTime,
+		DPDDelay:      primaryConn.DPDDelay,
+		DPDTimeout:    primaryConn.DPDTimeout,
+		Pools:         primaryConn.Pools,
+		SendCertReq:   "no",
+		// Server still authenticates with pubkey (certificate)
+		Local: &SwanctlAuth{
+			Auth:    "pubkey",
+			ID:      primaryConn.Local.ID,
+			Certs:   primaryConn.Local.Certs,
+			CACerts: primaryConn.Local.CACerts,
+		},
+		// Client authenticates with EAP-MSCHAPv2 (username/password)
+		Remote: &SwanctlAuth{
+			Auth:    "eap-mschapv2",
+			EAPType: "%any",
+		},
+	}
+
+	// Clone children -- EAP connections are always Windows/mobile clients behind NAT,
+	// so disable server-initiated CHILD_SA rekeying (rekey_time = 0) to avoid
+	// Microsoft notify #12345 failures.
+	eapConn.Children = make(map[string]*SwanctlChild)
+	for childName, child := range primaryConn.Children {
+		eapChildName := strings.Replace(childName, req.InterfaceName, eapName, 1)
+		eapConn.Children[eapChildName] = &SwanctlChild{
+			Name:         eapChildName,
+			LocalTS:      child.LocalTS,
+			RemoteTS:     child.RemoteTS,
+			ESPProposals: child.ESPProposals,
+			RekeyTime:    "0",
+			Mode:         child.Mode,
+			StartAction:  child.StartAction,
+			CloseAction:  child.CloseAction,
+			DPDAction:    child.DPDAction,
+		}
+	}
+
+	config.Connections[eapName] = eapConn
+
+	// Add EAP secrets
+	for _, user := range req.EAPUsers {
+		config.Secrets = append(config.Secrets, &SwanctlSecret{
+			Type:   "eap",
+			ID:     user.Username,
+			Secret: user.Password,
+		})
+	}
 }
 
 // loadSwanctlConfig loads all swanctl configurations

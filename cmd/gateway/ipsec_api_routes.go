@@ -41,6 +41,13 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/interfaces/{id}/autostart", wrap(g.HandleSetIPSecAutostart)).Methods("PUT", "OPTIONS")
 
 	// ========================================================================
+	// EAP User Management Routes (Windows IKEv2 EAP-MSCHAPv2)
+	// ========================================================================
+	router.Handle("/api/v1/ipsec/interfaces/{id}/eap-users", wrap(g.HandleListIPSecEAPUsers)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/interfaces/{id}/eap-users", wrap(g.HandleCreateIPSecEAPUser)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/ipsec/eap-users/{id}", wrap(g.HandleDeleteIPSecEAPUser)).Methods("DELETE", "OPTIONS")
+
+	// ========================================================================
 	// Connection Management Routes (Child SAs / Peers)
 	// ========================================================================
 	router.Handle("/api/v1/ipsec/connections", wrap(g.HandleGetIPSecConnections)).Methods("GET", "OPTIONS")
@@ -96,6 +103,7 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/connections/{id}/profile/android", wrap(g.HandleDownloadIPSecAndroidProfile)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/profile/windows", wrap(g.HandleDownloadIPSecWindowsProfile)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/profile/pkcs12", wrap(g.HandleDownloadIPSecPKCS12)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/interfaces/{id}/profile/windows-eap", wrap(g.HandleDownloadIPSecWindowsEAPProfile)).Methods("GET", "OPTIONS")
 
 	// ========================================================================
 	// PKI Management Routes (Certificate Authorities)

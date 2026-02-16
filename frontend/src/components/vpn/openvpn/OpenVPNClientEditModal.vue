@@ -251,6 +251,11 @@
                   v-model="formData.bypass_networks"
                 />
 
+                <!-- Excluded Networks (for ALL OpenVPN clients - client-side local routing) -->
+                <ExcludedNetworkSelector
+                  v-model="formData.excluded_networks"
+                />
+
                 <!-- Client-specific Push Routes (for overlay_clients) -->
                 <div v-if="isOverlayClient">
                   <label class="block text-sm font-medium text-text mb-2">
@@ -321,10 +326,11 @@ import {
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import { apiRequest } from '@/config/api'
-import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi'
+import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({
@@ -359,6 +365,7 @@ const formData = ref({
   peer_networks: '',
   persistent_tunnel: true,
   bypass_networks: '',
+  excluded_networks: '',
   push_routes: '',
   iroutes: ''
 })
@@ -420,6 +427,7 @@ watch(() => props.open, async (isOpen) => {
         peer_networks: Array.isArray(props.client.iroutes) ? props.client.iroutes.join(', ') : (props.client.iroutes || ''),
         persistent_tunnel: props.client.persistent_tunnel !== false,
         bypass_networks: '',
+        excluded_networks: '',
         push_routes: isOverlayClient.value ? (Array.isArray(props.client.push_routes) ? props.client.push_routes.join('\n') : '') : '',
         iroutes: Array.isArray(props.client.iroutes) ? props.client.iroutes.join('\n') : ''
       }
@@ -434,6 +442,16 @@ watch(() => props.open, async (isOpen) => {
         } catch (err) {
           console.warn('Failed to load bypass networks:', err)
         }
+      }
+
+      // Load excluded networks (for all OpenVPN clients)
+      try {
+        const excludedData = await listPeerExcludedNetworks(props.client.id)
+        if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
+          formData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
+        }
+      } catch (err) {
+        console.warn('Failed to load excluded networks:', err)
       }
     } catch (err) {
       console.error('Failed to load data:', err)
@@ -502,27 +520,40 @@ const handleSubmit = async () => {
 
     // Handle bypass networks for overlay clients
     if (isOverlayClient.value) {
-      // Get current bypass networks
       const currentBypass = await listPeerBypassNetworks(props.client.id)
       const currentNetworks = (currentBypass?.networks || []).map(n => n.network)
       const newNetworks = formData.value.bypass_networks
         ? formData.value.bypass_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
 
-      // Delete removed networks
       for (const network of currentNetworks) {
         if (!newNetworks.includes(network)) {
-          const networkEntry = currentBypass.networks.find(n => n.network === network)
-          if (networkEntry) {
-            await deletePeerBypassNetwork(props.client.id, networkEntry.id)
-          }
+          await deletePeerBypassNetwork(props.client.id, network)
         }
       }
-
-      // Add new networks
       for (const network of newNetworks) {
         if (!currentNetworks.includes(network)) {
           await addPeerBypassNetwork(props.client.id, network)
+        }
+      }
+    }
+
+    // Handle excluded networks (for all OpenVPN clients)
+    {
+      const currentExcluded = await listPeerExcludedNetworks(props.client.id)
+      const currentExclNetworks = (currentExcluded?.networks || []).map(n => n.network)
+      const newExclNetworks = formData.value.excluded_networks
+        ? formData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
+        : []
+
+      for (const network of currentExclNetworks) {
+        if (!newExclNetworks.includes(network)) {
+          await deletePeerExcludedNetwork(props.client.id, network)
+        }
+      }
+      for (const network of newExclNetworks) {
+        if (!currentExclNetworks.includes(network)) {
+          await addPeerExcludedNetwork(props.client.id, network)
         }
       }
     }

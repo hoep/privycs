@@ -169,45 +169,83 @@ export const deleteBypassNetwork = async (networkId) => {
 // ============================================================================
 
 /**
- * List bypass networks for a specific peer (from server_networks field)
+ * List bypass networks for a specific peer
  * @param {number} peerId - Peer ID
+ * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
  * @returns {Promise} List of peer bypass networks
  */
-export const listPeerBypassNetworks = async (peerId) => {
-  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
+export const listPeerBypassNetworks = async (peerId, networkType = 'bypass') => {
+  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks?network_type=${networkType}`, {
     method: 'GET'
   })
 }
 
 /**
- * Add a bypass network for a specific peer (appends to server_networks)
- * Networks configured here will NOT be routed through the VPN exit
+ * Add a bypass network for a specific peer
  * @param {number} peerId - Peer ID
  * @param {string} network - CIDR notation (e.g., 192.168.1.0/24)
+ * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
  * @returns {Promise} Result
  */
-export const addPeerBypassNetwork = async (peerId, network) => {
+export const addPeerBypassNetwork = async (peerId, network, networkType = 'bypass') => {
   return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
     method: 'POST',
     data: {
-      network: network
+      network: network,
+      network_type: networkType
     }
   })
 }
 
 /**
- * Delete a bypass network from a peer (removes from server_networks)
+ * Delete a bypass network from a peer
  * @param {number} peerId - Peer ID
  * @param {string} network - CIDR to remove (e.g., 192.168.1.0/24)
+ * @param {string} networkType - Optional: 'bypass' (default) or 'excluded'
  * @returns {Promise} Deletion result
  */
-export const deletePeerBypassNetwork = async (peerId, network) => {
+export const deletePeerBypassNetwork = async (peerId, network, networkType = 'bypass') => {
   return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
     method: 'DELETE',
     data: {
-      network: network
+      network: network,
+      network_type: networkType
     }
   })
+}
+
+// ============================================================================
+// EXCLUDED NETWORKS (CLIENT-SIDE LOCAL ROUTING)
+// Routes traffic via the client's original local default gateway (net_gateway)
+// ============================================================================
+
+/**
+ * List excluded networks for a specific peer (client-side local routing)
+ * @param {number} peerId - Peer ID
+ * @returns {Promise} List of excluded networks
+ */
+export const listPeerExcludedNetworks = async (peerId) => {
+  return await listPeerBypassNetworks(peerId, 'excluded')
+}
+
+/**
+ * Add an excluded network for a peer (client-side local routing via net_gateway)
+ * @param {number} peerId - Peer ID
+ * @param {string} network - CIDR notation (e.g., 192.168.0.0/16)
+ * @returns {Promise} Result
+ */
+export const addPeerExcludedNetwork = async (peerId, network) => {
+  return await addPeerBypassNetwork(peerId, network, 'excluded')
+}
+
+/**
+ * Delete an excluded network from a peer
+ * @param {number} peerId - Peer ID
+ * @param {string} network - CIDR to remove
+ * @returns {Promise} Deletion result
+ */
+export const deletePeerExcludedNetwork = async (peerId, network) => {
+  return await deletePeerBypassNetwork(peerId, network, 'excluded')
 }
 
 // ============================================================================
@@ -290,6 +328,9 @@ export default {
   listPeerBypassNetworks,
   addPeerBypassNetwork,
   deletePeerBypassNetwork,
+  listPeerExcludedNetworks,
+  addPeerExcludedNetwork,
+  deletePeerExcludedNetwork,
   getPeerGeoInfo,
   updatePeerGeoInfo,
   getRoutingPolicyName,

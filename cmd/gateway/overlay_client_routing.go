@@ -1043,11 +1043,12 @@ func (m *OverlayClientRoutingManager) GetAvailableRegions(
 	return regions, nil
 }
 
-// PeerBypassNetworkEntry represents a bypass network from server_networks field
+// PeerBypassNetworkEntry represents a bypass or excluded network entry
 type PeerBypassNetworkEntry struct {
 	Network     string `json:"network"`
 	NetworkName string `json:"network_name,omitempty"` // Name from networks table if available
 	Enabled     bool   `json:"enabled"`
+	NetworkType string `json:"network_type"` // "bypass" (server-side ip rule) or "excluded" (client-side net_gateway)
 }
 
 // ClientType represents the type of overlay client
@@ -1098,6 +1099,12 @@ func (m *OverlayClientRoutingManager) DetectClientType(ctx context.Context, id i
 		return ClientTypeIPSec, true
 	}
 
+	// Fallback: check any OpenVPN client (for excluded networks on non-overlay clients)
+	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE id = $1`, id).Scan(&count)
+	if err == nil && count > 0 {
+		return ClientTypeOpenVPN, true
+	}
+
 	// Fallback: check any WireGuard peer (for backwards compatibility)
 	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE id = $1`, id).Scan(&count)
 	if err == nil && count > 0 {
@@ -1107,13 +1114,21 @@ func (m *OverlayClientRoutingManager) DetectClientType(ctx context.Context, id i
 	return "", false
 }
 
-// GetPeerBypassNetworks returns bypass networks from peer_bypass_networks or ipsec_bypass_networks table
+// GetPeerBypassNetworks returns bypass or excluded networks from peer_bypass_networks or ipsec_bypass_networks table
 // Supports WireGuard peers (peer_id), OpenVPN clients (openvpn_client_id), and IPSec connections
+// networkType: "bypass" (default), "excluded", or "" (both types)
 func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	ctx context.Context,
 	clientID int,
+	networkType ...string,
 ) ([]PeerBypassNetworkEntry, error) {
 	db := m.getDB()
+
+	// Determine network type filter
+	ntFilter := "bypass" // default
+	if len(networkType) > 0 && networkType[0] != "" {
+		ntFilter = networkType[0]
+	}
 
 	// Detect client type
 	clientType, exists := m.DetectClientType(ctx, clientID)
@@ -1137,6 +1152,7 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	var networks []PeerBypassNetworkEntry
 
 	// IPSec connections use ipsec_bypass_networks table (separate from peer_bypass_networks)
+	// IPSec does not support excluded networks yet
 	if clientType == ClientTypeIPSec {
 		ipsecRows, err := db.QueryContext(ctx, `
 			SELECT network, enabled
@@ -1153,8 +1169,9 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 					continue
 				}
 				entry := PeerBypassNetworkEntry{
-					Network: network,
-					Enabled: enabled,
+					Network:     network,
+					Enabled:     enabled,
+					NetworkType: "bypass",
 				}
 				if name, ok := networkNames[network]; ok {
 					entry.NetworkName = name
@@ -1165,39 +1182,41 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 		return networks, nil
 	}
 
-	// Query based on client type (WireGuard or OpenVPN)
+	// Query based on client type (WireGuard or OpenVPN) with network_type filter
 	var query string
 	if clientType == ClientTypeOpenVPN {
 		query = `
-			SELECT network, enabled
+			SELECT network, enabled, COALESCE(network_type, 'bypass')
 			FROM peer_bypass_networks
-			WHERE openvpn_client_id = $1
+			WHERE openvpn_client_id = $1 AND COALESCE(network_type, 'bypass') = $2
 			ORDER BY priority DESC, network ASC
 		`
 	} else {
 		query = `
-			SELECT network, enabled
+			SELECT network, enabled, COALESCE(network_type, 'bypass')
 			FROM peer_bypass_networks
-			WHERE peer_id = $1
+			WHERE peer_id = $1 AND COALESCE(network_type, 'bypass') = $2
 			ORDER BY priority DESC, network ASC
 		`
 	}
 
-	networkRows, err := db.QueryContext(ctx, query, clientID)
+	networkRows, err := db.QueryContext(ctx, query, clientID, ntFilter)
 
 	if err == nil {
 		defer networkRows.Close()
 		for networkRows.Next() {
 			var network string
 			var enabled bool
+			var nt string
 
-			if err := networkRows.Scan(&network, &enabled); err != nil {
+			if err := networkRows.Scan(&network, &enabled, &nt); err != nil {
 				continue
 			}
 
 			entry := PeerBypassNetworkEntry{
-				Network: network,
-				Enabled: enabled,
+				Network:     network,
+				Enabled:     enabled,
+				NetworkType: nt,
 			}
 			// Look up network name
 			if name, ok := networkNames[network]; ok {
@@ -1208,8 +1227,8 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	}
 
 	// If no networks found in peer_bypass_networks table, fall back to server_networks field
-	// (legacy implementation - only applies to WireGuard peers, OpenVPN clients don't have this field)
-	if len(networks) == 0 && clientType == ClientTypeWireGuard {
+	// (legacy implementation - only applies to WireGuard peers with bypass type, OpenVPN clients don't have this field)
+	if len(networks) == 0 && clientType == ClientTypeWireGuard && ntFilter == "bypass" {
 		var serverNetworks sql.NullString
 		err := db.QueryRowContext(ctx, `
 			SELECT server_networks FROM wireguard_peers WHERE id = $1
@@ -1225,8 +1244,9 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 				network = strings.TrimSpace(network)
 				if network != "" {
 					entry := PeerBypassNetworkEntry{
-						Network: network,
-						Enabled: true,
+						Network:     network,
+						Enabled:     true,
+						NetworkType: "bypass",
 					}
 					// Look up network name
 					if name, ok := networkNames[network]; ok {
@@ -1241,16 +1261,27 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	return networks, nil
 }
 
-// AddPeerBypassNetwork adds a bypass network for a WireGuard peer or OpenVPN client
+// AddPeerBypassNetwork adds a bypass or excluded network for a WireGuard peer or OpenVPN client
+// networkType: "bypass" (default) or "excluded"
 func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 	ctx context.Context,
 	clientID int,
 	network string,
+	networkType ...string,
 ) error {
 	// Validate CIDR
 	_, _, err := net.ParseCIDR(network)
 	if err != nil {
 		return fmt.Errorf("invalid CIDR: %w", err)
+	}
+
+	// Determine network type
+	nt := "bypass"
+	if len(networkType) > 0 && networkType[0] != "" {
+		nt = networkType[0]
+	}
+	if nt != "bypass" && nt != "excluded" {
+		return fmt.Errorf("invalid network_type: %s (must be 'bypass' or 'excluded')", nt)
 	}
 
 	db := m.getDB()
@@ -1269,35 +1300,45 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 			VALUES ($1, $2, true, 100)
 			ON CONFLICT (connection_id, network) DO NOTHING
 		`
+		_, err = db.ExecContext(ctx, query, clientID, network)
 	} else if clientType == ClientTypeOpenVPN {
 		query = `
-			INSERT INTO peer_bypass_networks (openvpn_client_id, network, enabled, priority)
-			VALUES ($1, $2, true, 100)
-			ON CONFLICT (openvpn_client_id, network) WHERE openvpn_client_id IS NOT NULL DO NOTHING
+			INSERT INTO peer_bypass_networks (openvpn_client_id, network, enabled, priority, network_type)
+			VALUES ($1, $2, true, 100, $3)
+			ON CONFLICT (openvpn_client_id, network, network_type) WHERE openvpn_client_id IS NOT NULL DO NOTHING
 		`
+		_, err = db.ExecContext(ctx, query, clientID, network, nt)
 	} else {
 		query = `
-			INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority)
-			VALUES ($1, $2, true, 100)
-			ON CONFLICT (peer_id, network) WHERE peer_id IS NOT NULL DO NOTHING
+			INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type)
+			VALUES ($1, $2, true, 100, $3)
+			ON CONFLICT (peer_id, network, network_type) WHERE peer_id IS NOT NULL DO NOTHING
 		`
+		_, err = db.ExecContext(ctx, query, clientID, network, nt)
 	}
 
-	_, err = db.ExecContext(ctx, query, clientID, network)
 	if err != nil {
-		return fmt.Errorf("failed to add bypass network: %w", err)
+		return fmt.Errorf("failed to add %s network: %w", nt, err)
 	}
 
 	return nil
 }
 
-// DeletePeerBypassNetwork removes a bypass network for a WireGuard peer or OpenVPN client
+// DeletePeerBypassNetwork removes a bypass or excluded network for a WireGuard peer or OpenVPN client
+// networkType: "bypass" (default) or "excluded"
 func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	ctx context.Context,
 	clientID int,
 	network string,
+	networkType ...string,
 ) error {
 	db := m.getDB()
+
+	// Determine network type
+	nt := "bypass"
+	if len(networkType) > 0 && networkType[0] != "" {
+		nt = networkType[0]
+	}
 
 	// Detect client type
 	clientType, exists := m.DetectClientType(ctx, clientID)
@@ -1310,22 +1351,28 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	if clientType == ClientTypeIPSec {
 		query = `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1 AND network = $2`
 	} else if clientType == ClientTypeOpenVPN {
-		query = `DELETE FROM peer_bypass_networks WHERE openvpn_client_id = $1 AND network = $2`
+		query = `DELETE FROM peer_bypass_networks WHERE openvpn_client_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
 	} else {
-		query = `DELETE FROM peer_bypass_networks WHERE peer_id = $1 AND network = $2`
+		query = `DELETE FROM peer_bypass_networks WHERE peer_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
 	}
 
-	result, err := db.ExecContext(ctx, query, clientID, network)
+	var result sql.Result
+	var err error
+	if clientType == ClientTypeIPSec {
+		result, err = db.ExecContext(ctx, query, clientID, network)
+	} else {
+		result, err = db.ExecContext(ctx, query, clientID, network, nt)
+	}
+
 	if err == nil {
 		rowsAffected, _ := result.RowsAffected()
 		if rowsAffected > 0 {
-			// Successfully deleted from peer_bypass_networks table
 			return nil
 		}
 	}
 
-	// For WireGuard peers only: fall back to server_networks field (legacy implementation)
-	if clientType == ClientTypeWireGuard {
+	// For WireGuard peers only: fall back to server_networks field (legacy implementation, bypass only)
+	if clientType == ClientTypeWireGuard && nt == "bypass" {
 		var serverNetworks sql.NullString
 		err = db.QueryRowContext(ctx, `
 			SELECT server_networks FROM wireguard_peers WHERE id = $1
@@ -1333,17 +1380,15 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 
 		if err != nil {
 			if err == sql.ErrNoRows {
-				return nil // Peer not found, nothing to delete
+				return nil
 			}
 			return err
 		}
 
-		// If server_networks is empty, the network is already not present (success)
 		if !serverNetworks.Valid || serverNetworks.String == "" {
-			return nil // Network already deleted or never existed - success
+			return nil
 		}
 
-		// Parse and filter out the network to delete
 		var remainingNetworks []string
 		found := false
 		for _, n := range strings.Split(serverNetworks.String, ",") {
@@ -1358,11 +1403,9 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 		}
 
 		if !found {
-			// Network not in server_networks field - already deleted or never existed
-			return nil // Success
+			return nil
 		}
 
-		// Update database
 		var newServerNetworks *string
 		if len(remainingNetworks) > 0 {
 			joined := strings.Join(remainingNetworks, ",")
@@ -1376,7 +1419,6 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 		return err
 	}
 
-	// For OpenVPN clients, if not found in table, nothing more to do
 	return nil
 }
 

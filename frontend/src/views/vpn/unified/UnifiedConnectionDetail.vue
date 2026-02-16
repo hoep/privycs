@@ -6,10 +6,12 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getConnection, disconnectConnection, downloadConnectionConfig, getProtocolDisplayName, formatTransferBytes } from '@/services/unifiedVpnApi'
+import { listPeerExcludedNetworks } from '@/services/overlayClientRoutingApi'
 import {
   ArrowLeftIcon,
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
+  ArrowUturnLeftIcon,
   NoSymbolIcon,
   DocumentArrowDownIcon,
   ClockIcon,
@@ -30,6 +32,7 @@ const loading = ref(true)
 const error = ref(null)
 const connection = ref(null)
 const actionLoading = ref(false)
+const excludedNetworks = ref([])
 
 // Route params
 const protocol = computed(() => route.params.protocol)
@@ -63,6 +66,15 @@ const fetchConnection = async () => {
   try {
     const response = await getConnection(protocol.value, connectionId.value)
     connection.value = response.data || response
+    // Load excluded networks for OpenVPN clients
+    if (connection.value?.protocol === 'openvpn' && connection.value?.id) {
+      try {
+        const exclData = await listPeerExcludedNetworks(connection.value.id)
+        excludedNetworks.value = exclData?.networks || []
+      } catch (e) {
+        excludedNetworks.value = []
+      }
+    }
   } catch (err) {
     console.error('Failed to fetch connection:', err)
     error.value = err.response?.data?.error || 'Failed to load connection details'
@@ -396,7 +408,7 @@ watch([protocol, connectionId], () => {
         </div>
 
         <!-- Routing (if applicable) -->
-        <div v-if="connection.push_routes || connection.iroutes" class="bg-surface rounded-xl shadow-sm border border-border lg:col-span-2">
+        <div v-if="connection.push_routes || connection.iroutes || excludedNetworks.length" class="bg-surface rounded-xl shadow-sm border border-border lg:col-span-2">
           <div class="px-6 py-4 border-b border-border">
             <h2 class="text-lg font-semibold text-text">Routing</h2>
           </div>
@@ -417,6 +429,16 @@ watch([protocol, connectionId], () => {
                     {{ route.trim() }}
                   </li>
                 </ul>
+              </div>
+              <div v-if="excludedNetworks.length">
+                <h3 class="text-sm font-medium text-text-secondary mb-2">Excluded Networks (Local Routing)</h3>
+                <ul class="space-y-1">
+                  <li v-for="net in excludedNetworks" :key="net.network" class="text-sm text-warning-700 dark:text-warning-300 font-mono flex items-center gap-2">
+                    <ArrowUturnLeftIcon class="h-3.5 w-3.5 text-warning-500" />
+                    {{ net.network }}
+                  </li>
+                </ul>
+                <p class="mt-2 text-xs text-text-tertiary">These networks are routed via the client's local gateway, bypassing the VPN tunnel.</p>
               </div>
             </div>
           </div>

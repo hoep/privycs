@@ -462,6 +462,22 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		startData["mode"] = *existing.Mode
 	}
 
+	// EAP-MSCHAPv2 support for Windows IKEv2 clients
+	if existing.EAPEnabled {
+		startData["eap_enabled"] = true
+		eapUsers := g.getIPSecEAPUsers(r.Context(), id)
+		if len(eapUsers) > 0 {
+			var users []map[string]string
+			for _, u := range eapUsers {
+				users = append(users, map[string]string{
+					"username": u.Username,
+					"password": u.PasswordEncrypted,
+				})
+			}
+			startData["eap_users"] = users
+		}
+	}
+
 	msg := GatewayMessage{
 		Type:      "ipsec_start_interface",
 		AgentID:   existing.AgentID,
@@ -470,7 +486,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		Data:      startData,
 	}
 
-	log.Printf("INFO: Sending ipsec_start_interface command for interface %s (certs: %v, ca: %v)", existing.InterfaceName, localCerts, caCerts)
+	log.Printf("INFO: Sending ipsec_start_interface command for interface %s (certs: %v, ca: %v, eap: %v)", existing.InterfaceName, localCerts, caCerts, existing.EAPEnabled)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to start IPSec interface on agent: %v", err)
@@ -672,6 +688,22 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		restartData["mode"] = *existing.Mode
 	}
 
+	// EAP-MSCHAPv2 support for Windows IKEv2 clients
+	if existing.EAPEnabled {
+		restartData["eap_enabled"] = true
+		eapUsers := g.getIPSecEAPUsers(r.Context(), id)
+		if len(eapUsers) > 0 {
+			var users []map[string]string
+			for _, u := range eapUsers {
+				users = append(users, map[string]string{
+					"username": u.Username,
+					"password": u.PasswordEncrypted,
+				})
+			}
+			restartData["eap_users"] = users
+		}
+	}
+
 	msg := GatewayMessage{
 		Type:      "ipsec_restart_interface",
 		AgentID:   existing.AgentID,
@@ -860,6 +892,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 		       i.dpd_action, i.mode, i.replay_window, i.compress,
 		       i.auth_method, i.local_auth_method, i.remote_auth_method, i.local_cert_id, i.remote_cert_id,
 		       i.ca_id, i.psk_encrypted, i.local_key_encrypted, i.eap_identity, i.eap_method,
+		       COALESCE(i.eap_enabled, false) as eap_enabled,
 		       i.status, i.autostart, i.created_at, i.updated_at,
 		       i.overlay_provider_interface_id, i.overlay_routing_policy,
 		       COALESCE(ca.name, '') as ca_name,
@@ -946,6 +979,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 			&iface.DPDAction, &iface.Mode, &iface.ReplayWindow, &iface.Compress,
 			&iface.AuthMethod, &iface.LocalAuthMethod, &iface.RemoteAuthMethod, &iface.LocalCertID, &iface.RemoteCertID,
 			&iface.CAID, &iface.PSKEncrypted, &iface.LocalKeyEncrypted, &iface.EAPIdentity, &iface.EAPMethod,
+			&iface.EAPEnabled,
 			&iface.Status, &iface.Autostart, &iface.CreatedAt, &iface.UpdatedAt,
 			&iface.OverlayProviderInterfaceID, &iface.OverlayRoutingPolicy,
 			&iface.CAName, &iface.ConnectionCount, &iface.ConnectedCount,
@@ -974,6 +1008,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		       i.dpd_action, i.mode, i.replay_window, i.compress,
 		       i.auth_method, i.local_auth_method, i.remote_auth_method, i.local_cert_id, i.remote_cert_id,
 		       i.ca_id, i.psk_encrypted, i.local_key_encrypted, i.eap_identity, i.eap_method,
+		       COALESCE(i.eap_enabled, false) as eap_enabled,
 		       i.status, i.autostart, i.created_at, i.updated_at,
 		       i.overlay_provider_interface_id, i.overlay_routing_policy,
 		       COALESCE(ca.name, '') as ca_name,
@@ -995,6 +1030,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		&iface.DPDAction, &iface.Mode, &iface.ReplayWindow, &iface.Compress,
 		&iface.AuthMethod, &iface.LocalAuthMethod, &iface.RemoteAuthMethod, &iface.LocalCertID, &iface.RemoteCertID,
 		&iface.CAID, &iface.PSKEncrypted, &iface.LocalKeyEncrypted, &iface.EAPIdentity, &iface.EAPMethod,
+		&iface.EAPEnabled,
 		&iface.Status, &iface.Autostart, &iface.CreatedAt, &iface.UpdatedAt,
 		&iface.OverlayProviderInterfaceID, &iface.OverlayRoutingPolicy,
 		&iface.CAName, &iface.ConnectionCount, &iface.ConnectedCount,
@@ -1116,6 +1152,7 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 			ca_id = COALESCE($19, ca_id),
 			local_cert_id = COALESCE($20, local_cert_id),
 			auth_method = COALESCE($21, auth_method),
+			eap_enabled = COALESCE($22, eap_enabled),
 			updated_at = NOW()
 		WHERE id = $1
 	`
@@ -1128,6 +1165,7 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 		pq.Array(req.ESPProposals), req.ESPLifetime, pq.Array(req.LocalTS), pq.Array(req.RemoteTS),
 		req.Autostart,
 		req.CAID, req.LocalCertID, req.AuthMethod,
+		req.EAPEnabled,
 	)
 	if err != nil {
 		return nil, err
@@ -1188,6 +1226,7 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 		CAID:                       iface.CAID,
 		LocalCertID:                iface.LocalCertID,
 		CAName:                     iface.CAName,
+		EAPEnabled:                 iface.EAPEnabled,
 		Status:                     iface.Status,
 		Autostart:                  iface.Autostart,
 		ConnectionCount:            iface.ConnectionCount,
@@ -1406,4 +1445,207 @@ func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, age
 
 	log.Printf("INFO: IPSec DNS fallback for agent %s: using site DNS servers %v", agentID, dnsConfig.UpstreamServers)
 	return dnsConfig.UpstreamServers
+}
+
+// ============================================================================
+// EAP User Management (for Windows IKEv2 EAP-MSCHAPv2 clients)
+// ============================================================================
+
+// getIPSecEAPUsers returns all enabled EAP users for a given interface.
+// Used internally by Start/Restart handlers to include credentials in agent commands.
+func (g *Gateway) getIPSecEAPUsers(ctx context.Context, interfaceID int) []IPSecEAPUser {
+	db := g.dbManager.GetDB()
+	rows, err := db.QueryContext(ctx, `
+		SELECT id, interface_id, username, password_encrypted, enabled, created_at, updated_at
+		FROM ipsec_eap_users
+		WHERE interface_id = $1 AND enabled = true
+		ORDER BY username
+	`, interfaceID)
+	if err != nil {
+		log.Printf("WARN: Failed to query EAP users for interface %d: %v", interfaceID, err)
+		return nil
+	}
+	defer rows.Close()
+
+	var users []IPSecEAPUser
+	for rows.Next() {
+		var u IPSecEAPUser
+		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &u.PasswordEncrypted, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
+			log.Printf("WARN: Failed to scan EAP user row: %v", err)
+			continue
+		}
+		users = append(users, u)
+	}
+	return users
+}
+
+// HandleListIPSecEAPUsers returns all EAP users for a given interface.
+// GET /api/v1/ipsec/interfaces/{id}/eap-users
+func (g *Gateway) HandleListIPSecEAPUsers(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	// Verify interface exists
+	_, err = g.getIPSecInterfaceByID(r.Context(), interfaceID)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Interface not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	rows, err := db.QueryContext(r.Context(), `
+		SELECT id, interface_id, username, enabled, created_at, updated_at
+		FROM ipsec_eap_users
+		WHERE interface_id = $1
+		ORDER BY username
+	`, interfaceID)
+	if err != nil {
+		log.Printf("ERROR: Failed to list EAP users: %v", err)
+		http.Error(w, "Failed to list EAP users", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	type eapUserResponse struct {
+		ID          int       `json:"id"`
+		InterfaceID int       `json:"interface_id"`
+		Username    string    `json:"username"`
+		Enabled     bool      `json:"enabled"`
+		CreatedAt   time.Time `json:"created_at"`
+		UpdatedAt   time.Time `json:"updated_at"`
+	}
+
+	var users []eapUserResponse
+	for rows.Next() {
+		var u eapUserResponse
+		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
+			log.Printf("WARN: Failed to scan EAP user: %v", err)
+			continue
+		}
+		users = append(users, u)
+	}
+
+	if users == nil {
+		users = []eapUserResponse{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"users": users,
+		"total": len(users),
+	})
+}
+
+// HandleCreateIPSecEAPUser creates a new EAP user for a given interface.
+// POST /api/v1/ipsec/interfaces/{id}/eap-users
+func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	var req CreateIPSecEAPUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Validate
+	if req.Username == "" {
+		http.Error(w, "Username is required", http.StatusBadRequest)
+		return
+	}
+	if len(req.Password) < 6 {
+		http.Error(w, "Password must be at least 6 characters", http.StatusBadRequest)
+		return
+	}
+
+	// Verify interface exists
+	existing, err := g.getIPSecInterfaceByID(r.Context(), interfaceID)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Interface not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		return
+	}
+
+	// Store password (EAP-MSCHAPv2 requires plaintext password for NTLM hash computation)
+	db := g.dbManager.GetDB()
+	var userID int
+	err = db.QueryRowContext(r.Context(), `
+		INSERT INTO ipsec_eap_users (interface_id, username, password_encrypted, enabled)
+		VALUES ($1, $2, $3, true)
+		RETURNING id
+	`, interfaceID, req.Username, req.Password).Scan(&userID)
+	if err != nil {
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
+			http.Error(w, fmt.Sprintf("User '%s' already exists for this interface", req.Username), http.StatusConflict)
+			return
+		}
+		log.Printf("ERROR: Failed to create EAP user: %v", err)
+		http.Error(w, "Failed to create EAP user", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("INFO: Created EAP user '%s' (id=%d) for IPSec interface %s (id=%d)", req.Username, userID, existing.InterfaceName, interfaceID)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	g.respondJSON(w, map[string]interface{}{
+		"id":           userID,
+		"interface_id": interfaceID,
+		"username":     req.Username,
+		"enabled":      true,
+		"message":      "EAP user created. Restart the interface to apply changes.",
+	})
+}
+
+// HandleDeleteIPSecEAPUser deletes an EAP user.
+// DELETE /api/v1/ipsec/eap-users/{id}
+func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	userID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+
+	// Check user exists and get interface info for logging
+	var username string
+	var interfaceID int
+	err = db.QueryRowContext(r.Context(),
+		"SELECT username, interface_id FROM ipsec_eap_users WHERE id = $1", userID,
+	).Scan(&username, &interfaceID)
+	if err == sql.ErrNoRows {
+		http.Error(w, "EAP user not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Failed to retrieve EAP user", http.StatusInternalServerError)
+		return
+	}
+
+	_, err = db.ExecContext(r.Context(), "DELETE FROM ipsec_eap_users WHERE id = $1", userID)
+	if err != nil {
+		log.Printf("ERROR: Failed to delete EAP user %d: %v", userID, err)
+		http.Error(w, "Failed to delete EAP user", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("INFO: Deleted EAP user '%s' (id=%d) from interface %d", username, userID, interfaceID)
+	w.WriteHeader(http.StatusNoContent)
 }
