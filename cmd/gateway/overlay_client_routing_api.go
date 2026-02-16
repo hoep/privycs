@@ -1223,12 +1223,15 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 
 	// Get push_routes and iroutes from client
 	var pushRoutesRaw, iroutesRaw sql.NullString
-	_ = db.QueryRowContext(ctx, `
+	pushRoutesErr := db.QueryRowContext(ctx, `
 		SELECT
 			array_to_string(push_routes, ','),
-			array_to_string(iroutes, ',')
+			array_to_string(iroute, ',')
 		FROM openvpn_clients WHERE id = $1
 	`, clientID).Scan(&pushRoutesRaw, &iroutesRaw)
+	if pushRoutesErr != nil {
+		logger.Error("Failed to get push_routes for client %d: %v", clientID, pushRoutesErr)
+	}
 
 	// Get interface DNS servers
 	var pushDNSRaw sql.NullString
