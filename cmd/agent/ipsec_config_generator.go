@@ -34,11 +34,12 @@ const (
 	// Default ESP lifetime (1 hour)
 	DefaultESPLifetime = "1h"
 
-	// Default DPD delay (30 seconds)
-	DefaultDPDDelay = "30s"
+	// Default DPD delay (60 seconds - relaxed for mobile clients on flaky networks)
+	DefaultDPDDelay = "60s"
 
-	// Default DPD timeout (120 seconds)
-	DefaultDPDTimeout = "120s"
+	// Default DPD timeout (300 seconds - gives mobile clients 5 minutes to recover
+	// from network interruptions like WiFi/cellular handoffs before SA teardown)
+	DefaultDPDTimeout = "300s"
 )
 
 // ============================================================================

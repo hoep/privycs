@@ -96,6 +96,10 @@ const props = defineProps({
   required: {
     type: Boolean,
     default: false
+  },
+  vpnSubnet: {
+    type: String,
+    default: ''
   }
 })
 
@@ -141,11 +145,40 @@ watch(() => props.modelValue, (newVal) => {
   selectedNetworks.value = parseNetworksInput(newVal)
 })
 
+// Reload available networks when VPN subnet changes (filters update)
+watch(() => props.vpnSubnet, () => {
+  loadNetworks()
+})
+
+// Convert gateway CIDR (e.g., 10.100.121.254/24) to network CIDR (10.100.121.0/24)
+function gatewayToNetworkCIDR(gatewayCidr) {
+  if (!gatewayCidr) return ''
+  const match = gatewayCidr.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/)
+  if (!match) return gatewayCidr
+  const octets = [parseInt(match[1]), parseInt(match[2]), parseInt(match[3]), parseInt(match[4])]
+  const prefix = parseInt(match[5])
+  const mask = ~((1 << (32 - prefix)) - 1) >>> 0
+  const ipInt = ((octets[0] << 24) + (octets[1] << 16) + (octets[2] << 8) + octets[3]) >>> 0
+  const netInt = (ipInt & mask) >>> 0
+  const a = (netInt >>> 24) & 0xFF
+  const b = (netInt >>> 16) & 0xFF
+  const c = (netInt >>> 8) & 0xFF
+  const d = netInt & 0xFF
+  return `${a}.${b}.${c}.${d}/${prefix}`
+}
+
 async function loadNetworks() {
   loading.value = true
   try {
     const data = await apiRequest('/api/v1/networks', { method: 'GET' })
-    allNetworks.value = data.networks || []
+    const networks = data.networks || []
+    const vpnNet = gatewayToNetworkCIDR(props.vpnSubnet)
+    // Filter out IPv6 networks and the client's own VPN tunnel subnet
+    allNetworks.value = networks.filter(n => {
+      if (n.network_cidr && n.network_cidr.includes(':')) return false
+      if (vpnNet && n.network_cidr === vpnNet) return false
+      return true
+    })
   } catch (err) {
     console.error('Failed to load networks:', err)
     allNetworks.value = []

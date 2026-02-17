@@ -46,6 +46,10 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 
 	db := g.dbManager.GetDB()
 
+	// Step 0: Cancel any pending disconnect timer for this connection.
+	// This is checked early (before DB lookup) by doing a pre-scan once we know the connectionID.
+	// We defer the actual cancellation to after the DB lookup gives us the connectionID.
+
 	// Step 1: Match connection in DB.
 	// The SA name from strongSwan (connection_name) maps to the interface name
 	// in our DB, not the connection_name. Each interface can have multiple
@@ -102,6 +106,34 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		return
 	}
 
+	// Step 1b: Cancel any pending disconnect timer for this connection.
+	// If the client reconnected within the 30s grace window, routing may still be intact --
+	// but only if the VIP hasn't changed. strongSwan pools often alternate VIPs on reconnect.
+	routingStillIntact := false
+	g.ipsecDisconnectMu.Lock()
+	if pending, exists := g.ipsecDisconnectTimers[connectionID]; exists {
+		pending.Timer.Stop()
+		oldVIP := pending.VIP
+		delete(g.ipsecDisconnectTimers, connectionID)
+		if oldVIP == clientVirtualIP {
+			routingStillIntact = true
+			logger.Info("IPSec reconnect within grace window (same VIP %s): cancelled routing teardown for connection %d", clientVirtualIP, connectionID)
+		} else {
+			// VIP changed -- old routing rules won't work for new VIP.
+			// Clean up old VIP routing on agent, then let full routing setup run for new VIP.
+			logger.Info("IPSec reconnect within grace window but VIP changed (%s -> %s): will re-setup routing for connection %d", oldVIP, clientVirtualIP, connectionID)
+			cleanupCmd := map[string]interface{}{
+				"command": "remove_ipsec_overlay_client_routing",
+				"args": map[string]interface{}{
+					"connection_id":     connectionID,
+					"client_virtual_ip": oldVIP,
+				},
+			}
+			g.sendOverlayRoutingCommand(agent.ID, cleanupCmd)
+		}
+	}
+	g.ipsecDisconnectMu.Unlock()
+
 	// Step 2: Update virtual_ip, remote_address, and connection status in DB
 	if remoteAddress != "" {
 		_, err = db.ExecContext(ctx, `
@@ -133,7 +165,14 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		return
 	}
 
-	// Step 4: Look up routing rule in peer_routing_rules
+	// Step 5: If routing was still intact from the previous session (reconnect within grace window),
+	// skip the full routing setup to avoid unnecessary teardown/re-setup churn.
+	if routingStillIntact {
+		logger.Info("IPSec connection %d: routing still intact from previous session, skipping re-setup", connectionID)
+		return
+	}
+
+	// Step 6: Look up routing rule in peer_routing_rules
 	g.processIPSecAutoRouting(ctx, agent.ID, connectionID, clientVirtualIP, connectionName)
 }
 
@@ -214,10 +253,11 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		effectiveVIP = storedVIP.String
 	}
 
-	// Step 2: Update DB - clear virtual_ip and connection status
+	// Step 2: Update DB - mark as disconnected immediately (UI accuracy),
+	// but KEEP virtual_ip intact so reconnect handler can detect routing-still-intact.
 	_, err = db.ExecContext(ctx, `
 		UPDATE ipsec_connections
-		SET is_connected = false, virtual_ip = NULL, connected_since = NULL, updated_at = NOW()
+		SET is_connected = false, connected_since = NULL, updated_at = NOW()
 		WHERE id = $1
 	`, connectionID)
 
@@ -225,22 +265,59 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		logger.Error("Failed to update IPSec connection %d on disconnect: %v", connectionID, err)
 	}
 
-	logger.Info("IPSec connection %d updated: is_connected=false, virtual_ip=NULL", connectionID)
+	logger.Info("IPSec connection %d updated: is_connected=false (routing teardown delayed 30s)", connectionID)
 
 	// Step 3: Broadcast to frontend WebSocket for Live Activity
 	g.broadcastIPSecClientDisconnected(connectionID, connectionName, effectiveVIP, agent.ID)
 
-	// Step 4: Send remove routing command to agent using effective VIP
-	cmd := map[string]interface{}{
-		"command": "remove_ipsec_overlay_client_routing",
-		"args": map[string]interface{}{
-			"connection_id":     connectionID,
-			"client_virtual_ip": effectiveVIP,
-		},
-	}
+	// Step 4: Delay routing teardown by 30 seconds.
+	// If the client reconnects within this window, the timer is cancelled and routing stays intact.
+	// This prevents the traffic leak to eth0 during reconnect cycles.
+	capturedAgentID := agent.ID
+	capturedConnID := connectionID
+	capturedVIP := effectiveVIP
 
-	g.sendOverlayRoutingCommand(agent.ID, cmd)
-	logger.Info("Sent remove_ipsec_overlay_client_routing for connection %d (vip=%s)", connectionID, effectiveVIP)
+	g.ipsecDisconnectMu.Lock()
+	// Cancel any existing timer for this connection (shouldn't happen, but be safe)
+	if existing, ok := g.ipsecDisconnectTimers[connectionID]; ok {
+		existing.Timer.Stop()
+	}
+	g.ipsecDisconnectTimers[connectionID] = &ipsecPendingDisconnect{
+		VIP: effectiveVIP,
+		Timer: time.AfterFunc(30*time.Second, func() {
+		g.ipsecDisconnectMu.Lock()
+		delete(g.ipsecDisconnectTimers, capturedConnID)
+		g.ipsecDisconnectMu.Unlock()
+
+		logger.Info("IPSec disconnect grace period expired for connection %d, tearing down routing (vip=%s)", capturedConnID, capturedVIP)
+
+		// Now clear virtual_ip in DB
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cleanupCancel()
+
+		_, dbErr := g.dbManager.GetDB().ExecContext(cleanupCtx, `
+			UPDATE ipsec_connections
+			SET virtual_ip = NULL, updated_at = NOW()
+			WHERE id = $1 AND is_connected = false
+		`, capturedConnID)
+		if dbErr != nil {
+			logger.Error("Failed to clear virtual_ip for connection %d after grace period: %v", capturedConnID, dbErr)
+		}
+
+		// Send remove routing command to agent
+		cmd := map[string]interface{}{
+			"command": "remove_ipsec_overlay_client_routing",
+			"args": map[string]interface{}{
+				"connection_id":     capturedConnID,
+				"client_virtual_ip": capturedVIP,
+			},
+		}
+		g.sendOverlayRoutingCommand(capturedAgentID, cmd)
+		logger.Info("Sent remove_ipsec_overlay_client_routing for connection %d (vip=%s) after grace period", capturedConnID, capturedVIP)
+	}),
+	}
+	g.ipsecDisconnectMu.Unlock()
+	logger.Info("IPSec disconnect timer started (30s) for connection %d (vip=%s)", connectionID, effectiveVIP)
 }
 
 // processIPSecAutoRouting checks for routing rules and triggers overlay routing setup.

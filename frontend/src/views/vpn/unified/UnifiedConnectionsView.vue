@@ -1761,6 +1761,14 @@
       @updated="handleEditSuccess"
     />
 
+    <!-- IPSec Client Edit Modal -->
+    <IPSecClientEditModal
+      :open="showIPSecEditModal"
+      :client="editingConnection"
+      @close="closeEditModal"
+      @updated="handleEditSuccess"
+    />
+
       </div>
 </template>
 
@@ -1792,6 +1800,7 @@ import AddExtendedIPSecConnectionModal from '@/components/ipsec/AddExtendedIPSec
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import OpenVPNClientEditModal from '@/components/vpn/openvpn/OpenVPNClientEditModal.vue'
+import IPSecClientEditModal from '@/components/vpn/ipsec/IPSecClientEditModal.vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { ClipboardIcon, ClipboardDocumentCheckIcon, ArrowPathIcon as RefreshIcon } from '@heroicons/vue/24/outline'
 import { deletePeer as deleteWireguardPeer } from '@/services/overlayApi'
@@ -1878,6 +1887,7 @@ const regeneratingCert = ref(false)
 // Edit modal state
 const showWireGuardEditModal = ref(false)
 const showOpenVPNEditModal = ref(false)
+const showIPSecEditModal = ref(false)
 const editingConnection = ref(null)
 const editingInterfaceRole = ref('')
 
@@ -2400,6 +2410,9 @@ const getConnectionType = (conn) => {
   if (conn.protocol === 'openvpn') {
     return conn.client_type || 'openvpn_client'
   }
+  if (conn.protocol === 'ipsec') {
+    return conn.peer_type || conn.client_type || 'mobile'
+  }
   return conn.peer_type || 'other'
 }
 
@@ -2636,6 +2649,8 @@ const editConnection = (conn) => {
 
   if (conn.protocol === 'wireguard') {
     showWireGuardEditModal.value = true
+  } else if (conn.protocol === 'ipsec') {
+    showIPSecEditModal.value = true
   } else {
     showOpenVPNEditModal.value = true
   }
@@ -2645,6 +2660,7 @@ const editConnection = (conn) => {
 const closeEditModal = () => {
   showWireGuardEditModal.value = false
   showOpenVPNEditModal.value = false
+  showIPSecEditModal.value = false
   editingConnection.value = null
   editingInterfaceRole.value = ''
 }

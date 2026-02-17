@@ -53,6 +53,7 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/connections", wrap(g.HandleGetIPSecConnections)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}", wrap(g.HandleGetIPSecConnection)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/interfaces/{id}/connections", wrap(g.HandleCreateIPSecConnection)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}", wrap(g.HandleUpdateIPSecConnection)).Methods("PUT", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}", wrap(g.HandleDeleteIPSecConnection)).Methods("DELETE", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/initiate", wrap(g.HandleInitiateIPSecConnection)).Methods("POST", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/terminate", wrap(g.HandleTerminateIPSecConnection)).Methods("POST", "OPTIONS")

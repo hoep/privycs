@@ -146,7 +146,8 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		startupGracePeriod:         StartupGracePeriodDuration,
 		pendingPeerStateChanges:    make(map[string]*PendingPeerStateChange),
 		subnetAllocator:            subnetAllocator,
-		openvpnMissedSyncs:         make(map[string]int), // OpenVPN client flapping prevention
+		openvpnMissedSyncs:         make(map[string]int),    // OpenVPN client flapping prevention
+		ipsecDisconnectTimers:      make(map[int]*ipsecPendingDisconnect), // IPSec disconnect debouncing
 		unifiedVPNRepo:             unifiedVPNRepo,       // Protocol-agnostic VPN queries
 		peerStatusManager:          peerStatusManager,    // Bulletproof health check system
 		directHealthChecker:        directHealthChecker,  // REAL namespace ping tests

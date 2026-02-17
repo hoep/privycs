@@ -157,6 +157,7 @@ type IPSecConnection struct {
 	ChildSAState   *string   `json:"child_sa_state,omitempty" db:"child_sa_state"`
 	RekeyTime      *time.Time `json:"rekey_time,omitempty" db:"rekey_time"`
 	UserID         *string   `json:"user_id,omitempty" db:"user_id"`
+	DeviceType     string    `json:"device_type" db:"device_type"`
 	CreatedAt      time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
 
@@ -380,12 +381,22 @@ type UpdateIPSecInterfaceRequest struct {
 type CreateIPSecConnectionRequest struct {
 	InterfaceID    int      `json:"interface_id" validate:"required"`
 	ConnectionName string   `json:"connection_name" validate:"required,min=1,max=100"`
+	DeviceType     string   `json:"device_type,omitempty"`
 	RemoteID       *string  `json:"remote_id,omitempty"`
 	RemoteAddress  *string  `json:"remote_address,omitempty"`
 	LocalTS        []string `json:"local_ts,omitempty"`
 	RemoteTS       []string `json:"remote_ts,omitempty"`
 	UserID         *string  `json:"user_id,omitempty"`
 	RemoteCertID   *int     `json:"remote_cert_id,omitempty"`
+}
+
+// UpdateIPSecConnectionRequest is the API request for updating an IPSec connection
+type UpdateIPSecConnectionRequest struct {
+	ConnectionName *string `json:"connection_name,omitempty"`
+	DeviceType     *string `json:"device_type,omitempty"`
+	RemoteID       *string `json:"remote_id,omitempty"`
+	RemoteAddress  *string `json:"remote_address,omitempty"`
+	RemoteCertID   *int    `json:"remote_cert_id,omitempty"`
 }
 
 // CreateIPSecOverlayProviderRequest is the API request for creating an overlay provider
@@ -492,6 +503,7 @@ type IPSecConnectionResponse struct {
 	IKESAState     *string    `json:"ike_sa_state,omitempty"`
 	ChildSAState   *string    `json:"child_sa_state,omitempty"`
 	UserID         *string    `json:"user_id,omitempty"`
+	DeviceType     string     `json:"device_type"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }

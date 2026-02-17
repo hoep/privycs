@@ -57,56 +57,25 @@
                   </div>
                 </div>
 
-                <!-- Client Type -->
+                <!-- Client Name -->
                 <div>
                   <label class="block text-sm font-medium text-text mb-2">
-                    Client Type
+                    Client Name
                   </label>
-                  <Listbox v-model="formData.client_type">
-                    <div class="relative">
-                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
-                        <span class="flex items-center">
-                          <PeerAvatar :peer-type="formData.client_type" size="sm" class="mr-2" />
-                          <span class="text-text">{{ getClientTypeLabel(formData.client_type) }}</span>
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                        </span>
-                      </ListboxButton>
-                      <transition
-                        enter-active-class="transition ease-out duration-100"
-                        enter-from-class="transform opacity-0 scale-95"
-                        enter-to-class="transform opacity-100 scale-100"
-                        leave-active-class="transition ease-in duration-75"
-                        leave-from-class="transform opacity-100 scale-100"
-                        leave-to-class="transform opacity-0 scale-95"
-                      >
-                        <ListboxOptions class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                          <ListboxOption
-                            v-for="type in clientTypes"
-                            :key="type.value"
-                            :value="type.value"
-                            v-slot="{ active, selected }"
-                            as="template"
-                          >
-                            <li :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-text',
-                              'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                            ]">
-                              <span class="flex items-center">
-                                <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
-                                <span :class="[selected ? 'font-medium' : 'font-normal']">{{ type.label }}</span>
-                              </span>
-                              <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                              </span>
-                            </li>
-                          </ListboxOption>
-                        </ListboxOptions>
-                      </transition>
-                    </div>
-                  </Listbox>
+                  <input
+                    v-model="formData.client_name"
+                    type="text"
+                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-500 bg-background sm:text-sm"
+                    placeholder="e.g., Alices-Laptop"
+                  />
                 </div>
+
+                <!-- Device Type -->
+                <PeerTypeSelector
+                  v-model="formData.client_type"
+                  label="Device Type"
+                  :show-preview="false"
+                />
 
                 <!-- Network Configuration (only for non-overlay_clients interfaces) -->
                 <NetworkSelector
@@ -254,6 +223,7 @@
                 <!-- Excluded Networks (for ALL OpenVPN clients - client-side local routing) -->
                 <ExcludedNetworkSelector
                   v-model="formData.excluded_networks"
+                  :vpn-subnet="interfaceData?.server_network || ''"
                 />
 
                 <!-- Client-specific Push Routes (for overlay_clients) -->
@@ -316,18 +286,17 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import {
   XMarkIcon,
-  PencilIcon,
-  ChevronUpDownIcon,
   ExclamationCircleIcon,
+  ChevronUpDownIcon,
+  CheckIcon,
   GlobeAltIcon
 } from '@heroicons/vue/24/outline'
-import { CheckIcon } from '@heroicons/vue/20/solid'
 import { apiRequest } from '@/config/api'
 import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi'
-import PeerAvatar from '@/components/peers/PeerAvatar.vue'
+import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
@@ -358,6 +327,7 @@ const users = ref([])
 const interfaceData = ref(null)
 
 const formData = ref({
+  client_name: '',
   client_type: 'laptop',
   user_id: '',
   static_ip: '',
@@ -370,16 +340,6 @@ const formData = ref({
   iroutes: ''
 })
 
-const clientTypes = [
-  { value: 'laptop', label: 'Laptop' },
-  { value: 'desktop', label: 'Desktop' },
-  { value: 'mobile', label: 'Mobile' },
-  { value: 'tablet', label: 'Tablet' },
-  { value: 'router', label: 'Router' },
-  { value: 'server', label: 'Server' },
-  { value: 'other', label: 'Other' }
-]
-
 const isOverlayClient = computed(() => {
   return props.interfaceRole === 'overlay_clients' || interfaceData.value?.interface_role === 'overlay_clients'
 })
@@ -389,11 +349,6 @@ const selectedUserLabel = computed(() => {
   const user = users.value.find(u => u.id === formData.value.user_id)
   return user ? (user.display_name || user.email) : 'Unknown user'
 })
-
-const getClientTypeLabel = (type) => {
-  const found = clientTypes.find(t => t.value === type)
-  return found ? found.label : type
-}
 
 // Load data when modal opens
 watch(() => props.open, async (isOpen) => {
@@ -420,6 +375,7 @@ watch(() => props.open, async (isOpen) => {
       const staticIp = props.client.static_ip || props.client.assigned_ip || props.client.assigned_networks || ''
 
       formData.value = {
+        client_name: props.client.client_name || props.client.connection_name || '',
         client_type: props.client.client_type || 'laptop',
         user_id: props.client.user_id || '',
         static_ip: staticIp,
@@ -474,8 +430,7 @@ const handleSubmit = async () => {
   formError.value = ''
 
   try {
-    // Handle both native (client_name) and unified (connection_name) field names
-    const clientName = props.client.client_name || props.client.connection_name
+    const clientName = formData.value.client_name || props.client.client_name || props.client.connection_name
 
     const updateData = {
       client_name: clientName,

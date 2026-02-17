@@ -96,8 +96,8 @@ SELECT
     NULL::text AS routing_policy,
     ic.created_at,
     ic.updated_at,
-    ''::text AS peer_type,
-    COALESCE(ii.interface_type, 'roadwarrior')::text AS client_type,
+    COALESCE(ic.device_type, 'mobile')::text AS peer_type,
+    COALESCE(ic.device_type, 'mobile')::text AS client_type,
     COALESCE(ii.interface_role, 'server')::text AS interface_role,
     ic.user_id
 FROM ipsec_connections ic

@@ -470,17 +470,14 @@
             <div v-for="conn in clientConnections" :key="conn.id" class="p-6 hover:bg-surface-secondary transition-colors">
               <div class="flex items-start justify-between">
                 <div class="flex items-center space-x-4">
-                  <div :class="[
-                    conn.is_connected ? 'bg-success-100 dark:bg-success-900/30' : 'bg-gray-100 dark:bg-gray-800',
-                    'w-12 h-12 rounded-lg flex items-center justify-center'
-                  ]">
-                    <DevicePhoneMobileIcon :class="[
-                      conn.is_connected ? 'text-success-600 dark:text-success-400' : 'text-gray-600 dark:text-gray-400',
-                      'w-6 h-6'
-                    ]" />
-                  </div>
+                  <PeerAvatar :peer-type="conn.device_type || 'mobile'" :size="'lg'" />
                   <div>
-                    <h4 class="text-lg font-semibold text-text">{{ conn.connection_name }}</h4>
+                    <div class="flex items-center gap-2">
+                      <h4 class="text-lg font-semibold text-text">{{ conn.connection_name }}</h4>
+                      <button @click="openEditClientModal(conn)" class="text-text-tertiary hover:text-primary-600 transition-colors" title="Edit client">
+                        <PencilIcon class="h-4 w-4" />
+                      </button>
+                    </div>
                     <p class="text-sm text-text-secondary">
                       {{ conn.remote_address || 'No remote address' }}
                       <span v-if="conn.virtual_ip" class="ml-2 font-mono text-xs bg-surface-tertiary px-1.5 py-0.5 rounded">{{ conn.virtual_ip }}</span>
@@ -792,6 +789,11 @@
                     <label class="block text-sm font-medium text-text mb-1">Connection Name</label>
                     <input v-model="newClient.connection_name" type="text" placeholder="e.g., iphone-max, android-work" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
                   </div>
+                  <PeerTypeSelector
+                    v-model="newClient.device_type"
+                    label="Device Type"
+                    :show-preview="false"
+                  />
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Remote Address</label>
                     <input v-model="newClient.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background font-mono" />
@@ -828,6 +830,65 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Edit Client Modal -->
+    <TransitionRoot appear :show="showEditClientModal" as="template">
+      <Dialog as="div" class="relative z-50" @close="showEditClientModal = false">
+        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
+          <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+        </TransitionChild>
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4">
+            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 scale-95" enter-to="opacity-100 scale-100" leave="ease-in duration-200" leave-from="opacity-100 scale-100" leave-to="opacity-0 scale-95">
+              <DialogPanel class="w-full max-w-lg transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
+                <div class="px-6 py-4 border-b border-border">
+                  <DialogTitle class="text-lg font-medium text-text">Edit Client: {{ editingClient?.connection_name }}</DialogTitle>
+                </div>
+                <div class="p-6 space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Connection Name</label>
+                    <input v-model="editClientData.connection_name" type="text" placeholder="e.g., Alices-iPhone" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
+                  </div>
+                  <PeerTypeSelector
+                    v-model="editClientData.device_type"
+                    label="Device Type"
+                    :show-preview="false"
+                  />
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Remote Address</label>
+                    <input v-model="editClientData.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background font-mono" />
+                    <p class="mt-1 text-xs text-text-secondary">Use %any for mobile clients with dynamic IPs.</p>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Remote ID (Client Identity)</label>
+                    <input v-model="editClientData.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
+                    <p class="mt-1 text-xs text-text-secondary">The identity the client uses to authenticate (often the certificate CN).</p>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-1">Client Certificate</label>
+                    <select v-model="editClientData.remote_cert_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background">
+                      <option :value="null">Auto-detect (latest client cert)</option>
+                      <option v-for="cert in availableCerts" :key="cert.id" :value="cert.id">
+                        {{ cert.common_name }} ({{ cert.certificate_type }})
+                      </option>
+                    </select>
+                    <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
+                  </div>
+                </div>
+                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
+                  <button type="button" @click="showEditClientModal = false" class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+                    Cancel
+                  </button>
+                  <button type="button" @click="saveClientEdit" :disabled="savingClient" class="rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500 disabled:opacity-50">
+                    {{ savingClient ? 'Saving...' : 'Save' }}
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
@@ -851,6 +912,8 @@ import {
   ArrowsRightLeftIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import PeerAvatar from '@/components/peers/PeerAvatar.vue'
+import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import {
   getIPSecOverlayProviders,
@@ -875,7 +938,8 @@ import {
   downloadIPSecIOSProfile,
   downloadIPSecAndroidProfile,
   downloadIPSecWindowsProfile,
-  downloadIPSecPKCS12
+  downloadIPSecPKCS12,
+  updateIPSecConnection
 } from '@/services/ipsecApi'
 import { apiRequest } from '@/config/api'
 
@@ -927,10 +991,17 @@ const availableCerts = ref([])
 const newClient = ref({
   interface_id: '',
   connection_name: '',
+  device_type: 'mobile',
   remote_address: '%any',
   remote_id: '',
   remote_cert_id: null
 })
+
+// Edit client modal state
+const showEditClientModal = ref(false)
+const editingClient = ref(null)
+const editClientData = ref({ connection_name: '', device_type: 'mobile', remote_address: '', remote_id: '', remote_cert_id: null })
+const savingClient = ref(false)
 
 // Computed: healthy exits for routing selection
 const healthyExits = ref([])
@@ -1011,6 +1082,7 @@ async function openAddClientModal() {
   newClient.value = {
     interface_id: '',
     connection_name: '',
+    device_type: 'mobile',
     remote_address: '%any',
     remote_id: '',
     remote_cert_id: null
@@ -1029,6 +1101,7 @@ async function createClientConnection() {
   try {
     const data = {
       connection_name: newClient.value.connection_name,
+      device_type: newClient.value.device_type || 'mobile',
       remote_address: newClient.value.remote_address || '%any',
     }
     if (newClient.value.remote_id) {
@@ -1298,6 +1371,58 @@ async function downloadProfile(connectionId, format) {
 
 function editProvider(provider) {
   toast.info('Edit provider functionality coming soon')
+}
+
+function openEditClientModal(conn) {
+  editingClient.value = conn
+  editClientData.value = {
+    connection_name: conn.connection_name || '',
+    device_type: conn.device_type || 'mobile',
+    remote_address: conn.remote_address || '%any',
+    remote_id: conn.remote_id || '',
+    remote_cert_id: conn.remote_cert_id || null
+  }
+  showEditClientModal.value = true
+  // Load certs if not already loaded
+  if (availableCerts.value.length === 0) {
+    fetchAvailableCerts()
+  }
+}
+
+async function saveClientEdit() {
+  if (!editingClient.value) return
+  savingClient.value = true
+  try {
+    const payload = {}
+    if (editClientData.value.connection_name !== editingClient.value.connection_name) {
+      payload.connection_name = editClientData.value.connection_name
+    }
+    if (editClientData.value.device_type !== (editingClient.value.device_type || 'mobile')) {
+      payload.device_type = editClientData.value.device_type
+    }
+    if (editClientData.value.remote_address !== (editingClient.value.remote_address || '%any')) {
+      payload.remote_address = editClientData.value.remote_address
+    }
+    if (editClientData.value.remote_id !== (editingClient.value.remote_id || '')) {
+      payload.remote_id = editClientData.value.remote_id
+    }
+    if (editClientData.value.remote_cert_id !== (editingClient.value.remote_cert_id || null)) {
+      payload.remote_cert_id = editClientData.value.remote_cert_id
+    }
+    if (Object.keys(payload).length === 0) {
+      showEditClientModal.value = false
+      return
+    }
+    await updateIPSecConnection(editingClient.value.id, payload)
+    toast.success(`Client "${editClientData.value.connection_name}" updated`)
+    showEditClientModal.value = false
+    fetchClientConnections()
+  } catch (error) {
+    console.error('Failed to update client:', error)
+    toast.error(`Failed to update client: ${error.message}`)
+  } finally {
+    savingClient.value = false
+  }
 }
 
 function resetProviderForm() {

@@ -24,6 +24,10 @@ import (
 const (
 	// How often to poll swanctl --list-sas
 	saMonitorInterval = 10 * time.Second
+
+	// Grace period before sending disconnect events.
+	// Covers transient SA drops during IKE rekeying and brief network blips.
+	saDisconnectDebounce = 15 * time.Second
 )
 
 // ipsecSAState tracks a single known IKE SA
@@ -38,19 +42,21 @@ type ipsecSAState struct {
 
 // ipsecSAMonitor manages periodic SA polling
 type ipsecSAMonitor struct {
-	agent    *WebSocketAgent
-	known    map[string]*ipsecSAState // key: "connectionName:remoteID"
-	mu       sync.Mutex
-	stopCh   chan struct{}
-	running  bool
+	agent              *WebSocketAgent
+	known              map[string]*ipsecSAState // key: "connectionName:remoteID"
+	pendingDisconnects map[string]*time.Timer   // key: same as known; debounce timers for disconnect events
+	mu                 sync.Mutex
+	stopCh             chan struct{}
+	running            bool
 }
 
 // startIPSecSAMonitor launches the SA polling goroutine
 func (w *WebSocketAgent) startIPSecSAMonitor() {
 	monitor := &ipsecSAMonitor{
-		agent:  w,
-		known:  make(map[string]*ipsecSAState),
-		stopCh: make(chan struct{}),
+		agent:              w,
+		known:              make(map[string]*ipsecSAState),
+		pendingDisconnects: make(map[string]*time.Timer),
+		stopCh:             make(chan struct{}),
 	}
 	monitor.running = true
 
@@ -85,8 +91,13 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 		// strongSwan may not be running - that is normal
 		logger.Debug("IPSec SA monitor: swanctl --list-sas failed (strongSwan may not be running): %v", err)
 
-		// If we had known SAs, they are all gone now
+		// If we had known SAs, they are all gone now - no point debouncing if daemon is down
 		m.mu.Lock()
+		// Cancel all pending debounce timers and fire disconnects immediately
+		for key, timer := range m.pendingDisconnects {
+			timer.Stop()
+			delete(m.pendingDisconnects, key)
+		}
 		for key, sa := range m.known {
 			logger.Info("IPSec SA removed (strongSwan stopped): %s (vip=%s)", sa.ConnectionName, sa.VirtualIP)
 			m.sendDisconnectedEvent(sa)
@@ -105,7 +116,18 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 	// Detect new SAs
 	for key, sa := range currentSAs {
 		if existing, exists := m.known[key]; !exists {
-			// New SA detected - store full state
+			// Check if this SA reappeared while a disconnect was pending (rekey / brief blip)
+			if timer, pending := m.pendingDisconnects[key]; pending {
+				timer.Stop()
+				delete(m.pendingDisconnects, key)
+				logger.Info("IPSec SA reappeared during debounce window, cancelled disconnect: %s (vip=%s)", sa.ConnectionName, sa.VirtualIP)
+				// Restore into known map with updated state
+				sa.LastSeen = time.Now()
+				m.known[key] = sa
+				continue
+			}
+
+			// Genuinely new SA detected - store full state
 			sa.LastSeen = time.Now()
 			m.known[key] = sa
 			logger.Info("IPSec SA state change detected: %s (remote=%s, vip=%s)",
@@ -118,13 +140,35 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 		}
 	}
 
-	// Detect removed SAs
+	// Detect removed SAs - debounce disconnects to handle rekey transients
 	for key, sa := range m.known {
 		if _, exists := currentSAs[key]; !exists {
-			logger.Info("IPSec SA removed: %s (remote=%s, vip=%s)",
-				sa.ConnectionName, sa.RemoteID, sa.VirtualIP)
-			m.sendDisconnectedEvent(sa)
+			// Skip if a disconnect timer is already pending for this key
+			if _, pending := m.pendingDisconnects[key]; pending {
+				continue
+			}
+			logger.Info("IPSec SA disappeared, starting %v debounce: %s (remote=%s, vip=%s)",
+				saDisconnectDebounce, sa.ConnectionName, sa.RemoteID, sa.VirtualIP)
+			// Remove from known immediately so we can detect it as "new" if it reappears
 			delete(m.known, key)
+			// Capture for closure
+			capturedKey := key
+			capturedSA := &ipsecSAState{
+				ConnectionName: sa.ConnectionName,
+				RemoteID:       sa.RemoteID,
+				VirtualIP:      sa.VirtualIP,
+				RemoteAddress:  sa.RemoteAddress,
+				State:          sa.State,
+				LastSeen:       sa.LastSeen,
+			}
+			m.pendingDisconnects[key] = time.AfterFunc(saDisconnectDebounce, func() {
+				m.mu.Lock()
+				defer m.mu.Unlock()
+				delete(m.pendingDisconnects, capturedKey)
+				logger.Info("IPSec SA debounce expired, sending disconnect: %s (remote=%s, vip=%s)",
+					capturedSA.ConnectionName, capturedSA.RemoteID, capturedSA.VirtualIP)
+				m.sendDisconnectedEvent(capturedSA)
+			})
 		}
 	}
 

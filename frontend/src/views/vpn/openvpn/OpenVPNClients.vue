@@ -1658,40 +1658,11 @@
                       <p v-else class="mt-1 text-xs text-text-tertiary">Friendly name for this client</p>
                     </div>
 
-                    <div>
-                      <label class="block text-sm font-medium text-text">Device Type</label>
-                      <div class="mt-1">
-                        <Menu as="div" class="relative">
-                          <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                            <span class="flex items-center">
-                              <PeerAvatar :peer-type="formData.client_type" size="sm" class="mr-2" />
-                              <span>{{ getClientTypeLabel(formData.client_type) }}</span>
-                            </span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                              <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
-                            </span>
-                          </MenuButton>
-                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                            <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                              <MenuItem v-for="type in peerTypes" :key="type.value" v-slot="{ active }">
-                                <button
-                                  type="button"
-                                  @click="formData.client_type = type.value"
-                                  :class="[
-                                    active ? 'bg-primary-600 text-white' : 'text-text',
-                                    'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left flex items-center'
-                                  ]"
-                                >
-                                  <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
-                                  {{ type.label }}
-                                </button>
-                              </MenuItem>
-                            </MenuItems>
-                          </transition>
-                        </Menu>
-                      </div>
-                      <p class="mt-1 text-xs text-text-tertiary">Select device type for icon display</p>
-                    </div>
+                    <PeerTypeSelector
+                      v-model="formData.client_type"
+                      label="Device Type"
+                      :show-preview="false"
+                    />
                   </div>
 
                   <!-- Row 2: Template Selection (optional) -->
@@ -2061,6 +2032,7 @@
                   <!-- Excluded Networks (client-side local routing) -->
                   <ExcludedNetworkSelector
                     v-model="formData.excluded_networks"
+                    :vpn-subnet="createVpnSubnet"
                   />
 
                   <!-- Actions -->
@@ -2128,56 +2100,25 @@
                 </div>
 
                 <form @submit.prevent="submitEdit" class="p-6 space-y-6">
-                  <!-- Client Type -->
+                  <!-- Client Name -->
                   <div>
                     <label class="block text-sm font-medium text-text mb-2">
-                      Client Type
+                      Client Name
                     </label>
-                    <Listbox v-model="editFormData.client_type">
-                      <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2.5 pl-3 pr-10 text-left ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
-                          <span class="flex items-center">
-                            <PeerAvatar :peer-type="editFormData.client_type" size="sm" class="mr-2" />
-                            <span class="text-text">{{ getClientTypeLabel(editFormData.client_type) }}</span>
-                          </span>
-                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                            <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                          </span>
-                        </ListboxButton>
-                        <transition
-                          enter-active-class="transition ease-out duration-100"
-                          enter-from-class="transform opacity-0 scale-95"
-                          enter-to-class="transform opacity-100 scale-100"
-                          leave-active-class="transition ease-in duration-75"
-                          leave-from-class="transform opacity-100 scale-100"
-                          leave-to-class="transform opacity-0 scale-95"
-                        >
-                          <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
-                            <ListboxOption
-                              v-for="type in peerTypes"
-                              :key="type.value"
-                              :value="type.value"
-                              v-slot="{ active, selected }"
-                              as="template"
-                            >
-                              <li :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                              ]">
-                                <span class="flex items-center">
-                                  <PeerAvatar :peer-type="type.value" size="sm" class="mr-2" />
-                                  <span :class="[selected ? 'font-medium' : 'font-normal']">{{ type.label }}</span>
-                                </span>
-                                <span v-if="selected" :class="[active ? 'text-white' : 'text-info-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                </span>
-                              </li>
-                            </ListboxOption>
-                          </ListboxOptions>
-                        </transition>
-                      </div>
-                    </Listbox>
+                    <input
+                      v-model="editFormData.client_name"
+                      type="text"
+                      class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-500 bg-background sm:text-sm"
+                      placeholder="e.g., Alices-Laptop"
+                    />
                   </div>
+
+                  <!-- Device Type -->
+                  <PeerTypeSelector
+                    v-model="editFormData.client_type"
+                    label="Device Type"
+                    :show-preview="false"
+                  />
 
                   <!-- Network Configuration (only for non-overlay_clients interfaces) -->
                   <NetworkSelector
@@ -2316,6 +2257,7 @@
                   <!-- Excluded Networks (client-side local routing) -->
                   <ExcludedNetworkSelector
                     v-model="editFormData.excluded_networks"
+                    :vpn-subnet="editVpnSubnet"
                   />
 
                   <!-- Client-specific Push Routes (for overlay_clients) -->
@@ -2611,6 +2553,7 @@ import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
+import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import OverlayExitPointsGeoGraph from '@/components/overlay/OverlayExitPointsGeoGraph.vue'
 import OpenVPNClientsGeoGraph from '@/components/openvpn/OpenVPNClientsGeoGraph.vue'
@@ -2989,6 +2932,20 @@ const isEditingOverlayClient = computed(() => {
   if (!clientToEdit.value) return false
   const iface = interfaces.value.find(i => i.id === clientToEdit.value.interface_id)
   return iface?.interface_role === 'overlay_clients'
+})
+
+// VPN tunnel subnet for create form (used to filter excluded network options)
+const createVpnSubnet = computed(() => {
+  if (!formData.value.interface_id) return ''
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.server_network || ''
+})
+
+// VPN tunnel subnet for edit form
+const editVpnSubnet = computed(() => {
+  if (!clientToEdit.value) return ''
+  const iface = interfaces.value.find(i => i.id === clientToEdit.value.interface_id)
+  return iface?.server_network || ''
 })
 
 const sortedClients = computed(() => {
@@ -4039,6 +3996,7 @@ const openEditModal = async (client) => {
   const isOverlay = iface?.interface_role === 'overlay_clients'
 
   editFormData.value = {
+    client_name: client.client_name || '',
     client_type: client.client_type || 'laptop',
     user_id: client.user_id || '',
     static_ip: client.static_ip || client.assigned_ip || '',
@@ -4121,6 +4079,7 @@ const submitEdit = async () => {
     }
 
     const payload = {
+      client_name: editFormData.value.client_name || clientToEdit.value.client_name,
       client_type: editFormData.value.client_type,
       user_id: editFormData.value.user_id || undefined,
       static_ip: editFormData.value.static_ip || undefined,

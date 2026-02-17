@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -261,6 +262,102 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// HandleUpdateIPSecConnection updates an IPSec connection's metadata (name, device_type).
+// PUT /api/v1/ipsec/connections/{id}
+func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	var req UpdateIPSecConnectionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Get existing connection
+	conn, err := g.getIPSecConnectionByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Connection not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		http.Error(w, "Failed to retrieve connection", http.StatusInternalServerError)
+		return
+	}
+
+	// Build dynamic UPDATE query
+	db := g.dbManager.GetDB()
+	setClauses := []string{"updated_at = NOW()"}
+	args := []interface{}{}
+	argIdx := 1
+
+	if req.ConnectionName != nil && *req.ConnectionName != "" {
+		setClauses = append(setClauses, fmt.Sprintf("connection_name = $%d", argIdx))
+		args = append(args, *req.ConnectionName)
+		argIdx++
+	}
+	if req.DeviceType != nil && *req.DeviceType != "" {
+		// Validate device_type against whitelist
+		validTypes := map[string]bool{
+			"mobile": true, "laptop": true, "desktop": true, "server": true,
+			"router": true, "iot": true, "vpn_exit": true, "other": true,
+		}
+		deviceType := *req.DeviceType
+		if !validTypes[deviceType] {
+			deviceType = "other"
+		}
+		setClauses = append(setClauses, fmt.Sprintf("device_type = $%d", argIdx))
+		args = append(args, deviceType)
+		argIdx++
+	}
+	if req.RemoteID != nil {
+		setClauses = append(setClauses, fmt.Sprintf("remote_id = $%d", argIdx))
+		args = append(args, *req.RemoteID)
+		argIdx++
+	}
+	if req.RemoteAddress != nil {
+		setClauses = append(setClauses, fmt.Sprintf("remote_address = $%d", argIdx))
+		args = append(args, *req.RemoteAddress)
+		argIdx++
+	}
+	if req.RemoteCertID != nil {
+		setClauses = append(setClauses, fmt.Sprintf("remote_cert_id = $%d", argIdx))
+		args = append(args, *req.RemoteCertID)
+		argIdx++
+	}
+
+	if len(args) == 0 {
+		// Nothing to update
+		g.respondJSON(w, convertIPSecConnectionToResponse(*conn))
+		return
+	}
+
+	query := fmt.Sprintf("UPDATE ipsec_connections SET %s WHERE id = $%d",
+		strings.Join(setClauses, ", "), argIdx)
+	args = append(args, id)
+
+	if _, err := db.ExecContext(r.Context(), query, args...); err != nil {
+		log.Printf("ERROR: Failed to update IPSec connection %d: %v", id, err)
+		http.Error(w, "Failed to update connection", http.StatusInternalServerError)
+		return
+	}
+
+	// Return updated connection
+	updated, err := g.getIPSecConnectionByID(r.Context(), id)
+	if err != nil {
+		log.Printf("ERROR: Failed to get updated IPSec connection %d: %v", id, err)
+		http.Error(w, "Failed to retrieve updated connection", http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, convertIPSecConnectionToResponse(*updated))
+}
+
 // HandleInitiateIPSecConnection initiates an IPSec connection (child SA).
 // POST /api/v1/ipsec/connections/{id}/initiate
 func (g *Gateway) HandleInitiateIPSecConnection(w http.ResponseWriter, r *http.Request) {
@@ -433,6 +530,7 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 		       c.local_ts, c.remote_ts, c.is_connected, c.connected_since,
 		       c.bytes_in, c.bytes_out, c.packets_in, c.packets_out,
 		       c.ike_sa_state, c.child_sa_state, c.rekey_time, c.user_id,
+		       COALESCE(c.device_type, 'mobile') as device_type,
 		       c.created_at, c.updated_at,
 		       i.interface_name, i.agent_id
 		FROM ipsec_connections c
@@ -491,6 +589,7 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 			pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), &conn.IsConnected, &conn.ConnectedSince,
 			&conn.BytesIn, &conn.BytesOut, &conn.PacketsIn, &conn.PacketsOut,
 			&conn.IKESAState, &conn.ChildSAState, &conn.RekeyTime, &conn.UserID,
+			&conn.DeviceType,
 			&conn.CreatedAt, &conn.UpdatedAt,
 			&conn.InterfaceName, &conn.AgentID,
 		)
@@ -512,6 +611,7 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 		       c.local_ts, c.remote_ts, c.is_connected, c.connected_since,
 		       c.bytes_in, c.bytes_out, c.packets_in, c.packets_out,
 		       c.ike_sa_state, c.child_sa_state, c.rekey_time, c.user_id,
+		       COALESCE(c.device_type, 'mobile') as device_type,
 		       c.created_at, c.updated_at,
 		       i.interface_name, i.agent_id
 		FROM ipsec_connections c
@@ -525,6 +625,7 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 		pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), &conn.IsConnected, &conn.ConnectedSince,
 		&conn.BytesIn, &conn.BytesOut, &conn.PacketsIn, &conn.PacketsOut,
 		&conn.IKESAState, &conn.ChildSAState, &conn.RekeyTime, &conn.UserID,
+		&conn.DeviceType,
 		&conn.CreatedAt, &conn.UpdatedAt,
 		&conn.InterfaceName, &conn.AgentID,
 	)
@@ -548,18 +649,24 @@ func (g *Gateway) getIPSecConnectionsByInterfaceID(ctx context.Context, interfac
 func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecConnectionRequest) (*IPSecConnection, error) {
 	db := g.dbManager.GetDB()
 
+	// Default device_type to 'mobile' if not specified
+	deviceType := req.DeviceType
+	if deviceType == "" {
+		deviceType = "mobile"
+	}
+
 	query := `
 		INSERT INTO ipsec_connections (
-			interface_id, connection_name, remote_id, remote_address,
+			interface_id, connection_name, device_type, remote_id, remote_address,
 			local_ts, remote_ts, user_id, remote_cert_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING id, created_at, updated_at
 	`
 
 	var id int
 	var createdAt, updatedAt time.Time
 	err := db.QueryRowContext(ctx, query,
-		req.InterfaceID, req.ConnectionName, req.RemoteID, req.RemoteAddress,
+		req.InterfaceID, req.ConnectionName, deviceType, req.RemoteID, req.RemoteAddress,
 		pq.Array(req.LocalTS), pq.Array(req.RemoteTS), req.UserID, req.RemoteCertID,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
@@ -610,6 +717,7 @@ func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionRespo
 		IKESAState:     conn.IKESAState,
 		ChildSAState:   conn.ChildSAState,
 		UserID:         conn.UserID,
+		DeviceType:     conn.DeviceType,
 		CreatedAt:      conn.CreatedAt,
 		UpdatedAt:      conn.UpdatedAt,
 	}

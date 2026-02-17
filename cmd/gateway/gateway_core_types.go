@@ -131,6 +131,15 @@ type Gateway struct {
 	directHealthChecker *DirectHealthChecker
 	// Auto-recovery worker for failed exit points
 	exitRecoveryWorker *ExitRecoveryWorker
+	// IPSec disconnect debouncing - delays routing teardown to survive reconnect cycles
+	ipsecDisconnectTimers map[int]*ipsecPendingDisconnect // key: connectionID
+	ipsecDisconnectMu     sync.Mutex
+}
+
+// ipsecPendingDisconnect tracks a pending routing teardown with the VIP that routing was set up for
+type ipsecPendingDisconnect struct {
+	Timer *time.Timer
+	VIP   string // The VIP that current routing rules are configured for
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

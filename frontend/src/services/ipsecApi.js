@@ -1112,6 +1112,29 @@ export async function downloadIPSecPKCS12(connectionId) {
   })
 }
 
+// ============================================================================
+// CONNECTION UPDATE (Name / Device Type)
+// ============================================================================
+
+/**
+ * Update an IPSec connection (name, device_type)
+ * @param {string} connectionId - Connection ID
+ * @param {Object} data - Fields to update
+ * @param {string} [data.connection_name] - New connection name
+ * @param {string} [data.device_type] - New device type
+ * @returns {Promise<Object>} Updated connection
+ */
+export async function updateIPSecConnection(connectionId, data) {
+  if (!connectionId) {
+    throw new Error('Connection ID is required')
+  }
+
+  return await apiRequest(`${API_BASE}/connections/${connectionId}`, {
+    method: 'PUT',
+    data
+  })
+}
+
 // Alias for consistency with other API modules
 export const listIPSecInterfaces = getIPSecInterfaces
 
@@ -1180,6 +1203,9 @@ export default {
   assignIPSecConnectionRouting,
   removeIPSecConnectionRouting,
   getIPSecConnectionRouting,
+
+  // Connection Update
+  updateIPSecConnection,
 
   // Bypass Networks
   listIPSecBypassNetworks,

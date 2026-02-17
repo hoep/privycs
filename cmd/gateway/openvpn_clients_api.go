@@ -504,9 +504,15 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		iroutes = existing.IRoute
 	}
 
+	// Allow client name update if provided
+	clientName := existing.ClientName
+	if req.ClientName != "" && req.ClientName != existing.ClientName {
+		clientName = req.ClientName
+	}
+
 	dbReq := &CreateOpenVPNClientRequest{
 		InterfaceID:      existing.InterfaceID,
-		ClientName:       existing.ClientName,
+		ClientName:       clientName,
 		ClientType:       clientType,
 		PersistentTunnel: persistentTunnel,
 		OVPNClientCCD: OVPNClientCCD{
@@ -557,7 +563,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			ccdData := map[string]interface{}{
 				"command":           "openvpn_update_client_ccd",
 				"interface_name":    iface.InterfaceName,
-				"client_name":       existing.ClientName,
+				"client_name":       clientName,
 				"persistent_tunnel": persistentTunnel,
 			}
 			// Add assigned IP if present
