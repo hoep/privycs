@@ -461,6 +461,14 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	if existing.Mode != nil {
 		startData["mode"] = *existing.Mode
 	}
+	// MOBIKE (RFC 4555) - allows SA to survive IP address changes (WiFi/cellular handoff)
+	if existing.MobIKE != nil && *existing.MobIKE {
+		startData["mobike"] = true
+	}
+	// Force UDP encapsulation (NAT-T keepalive ~20s) even without NAT detection
+	if existing.Encap != nil && *existing.Encap {
+		startData["encap"] = true
+	}
 
 	// EAP-MSCHAPv2 support for Windows IKEv2 clients
 	if existing.EAPEnabled {
@@ -687,6 +695,14 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	if existing.Mode != nil {
 		restartData["mode"] = *existing.Mode
 	}
+	// MOBIKE (RFC 4555) - allows SA to survive IP address changes (WiFi/cellular handoff)
+	if existing.MobIKE != nil && *existing.MobIKE {
+		restartData["mobike"] = true
+	}
+	// Force UDP encapsulation (NAT-T keepalive ~20s) even without NAT detection
+	if existing.Encap != nil && *existing.Encap {
+		restartData["encap"] = true
+	}
 
 	// EAP-MSCHAPv2 support for Windows IKEv2 clients
 	if existing.EAPEnabled {
@@ -887,7 +903,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 		       i.listen_port, i.local_id, i.remote_id, i.local_addrs, i.remote_addrs,
 		       i.virtual_ip_pool, i.push_dns, i.push_routes,
 		       i.ike_version, i.ike_proposals, i.ike_lifetime, i.rekey_time, i.dpd_delay, i.dpd_timeout,
-		       i.fragmentation, i.mobike, i.send_cert_request, i.send_cert,
+		       i.fragmentation, i.mobike, i.encap, i.send_cert_request, i.send_cert,
 		       i.esp_proposals, i.esp_lifetime, i.local_ts, i.remote_ts, i.start_action, i.close_action,
 		       i.dpd_action, i.mode, i.replay_window, i.compress,
 		       i.auth_method, i.local_auth_method, i.remote_auth_method, i.local_cert_id, i.remote_cert_id,
@@ -974,7 +990,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 			&iface.ListenPort, &iface.LocalID, &iface.RemoteID, pq.Array(&iface.LocalAddrs), pq.Array(&iface.RemoteAddrs),
 			&iface.VirtualIPPool, pq.Array(&iface.PushDNS), pq.Array(&iface.PushRoutes),
 			&iface.IKEVersion, pq.Array(&iface.IKEProposals), &iface.IKELifetime, &iface.RekeyTime, &iface.DPDDelay, &iface.DPDTimeout,
-			&iface.Fragmentation, &iface.MobIKE, &iface.SendCertRequest, &iface.SendCert,
+			&iface.Fragmentation, &iface.MobIKE, &iface.Encap, &iface.SendCertRequest, &iface.SendCert,
 			pq.Array(&iface.ESPProposals), &iface.ESPLifetime, pq.Array(&iface.LocalTS), pq.Array(&iface.RemoteTS), &iface.StartAction, &iface.CloseAction,
 			&iface.DPDAction, &iface.Mode, &iface.ReplayWindow, &iface.Compress,
 			&iface.AuthMethod, &iface.LocalAuthMethod, &iface.RemoteAuthMethod, &iface.LocalCertID, &iface.RemoteCertID,
@@ -1003,7 +1019,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		       i.listen_port, i.local_id, i.remote_id, i.local_addrs, i.remote_addrs,
 		       i.virtual_ip_pool, i.push_dns, i.push_routes,
 		       i.ike_version, i.ike_proposals, i.ike_lifetime, i.rekey_time, i.dpd_delay, i.dpd_timeout,
-		       i.fragmentation, i.mobike, i.send_cert_request, i.send_cert,
+		       i.fragmentation, i.mobike, i.encap, i.send_cert_request, i.send_cert,
 		       i.esp_proposals, i.esp_lifetime, i.local_ts, i.remote_ts, i.start_action, i.close_action,
 		       i.dpd_action, i.mode, i.replay_window, i.compress,
 		       i.auth_method, i.local_auth_method, i.remote_auth_method, i.local_cert_id, i.remote_cert_id,
@@ -1025,7 +1041,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		&iface.ListenPort, &iface.LocalID, &iface.RemoteID, pq.Array(&iface.LocalAddrs), pq.Array(&iface.RemoteAddrs),
 		&iface.VirtualIPPool, pq.Array(&iface.PushDNS), pq.Array(&iface.PushRoutes),
 		&iface.IKEVersion, pq.Array(&iface.IKEProposals), &iface.IKELifetime, &iface.RekeyTime, &iface.DPDDelay, &iface.DPDTimeout,
-		&iface.Fragmentation, &iface.MobIKE, &iface.SendCertRequest, &iface.SendCert,
+		&iface.Fragmentation, &iface.MobIKE, &iface.Encap, &iface.SendCertRequest, &iface.SendCert,
 		pq.Array(&iface.ESPProposals), &iface.ESPLifetime, pq.Array(&iface.LocalTS), pq.Array(&iface.RemoteTS), &iface.StartAction, &iface.CloseAction,
 		&iface.DPDAction, &iface.Mode, &iface.ReplayWindow, &iface.Compress,
 		&iface.AuthMethod, &iface.LocalAuthMethod, &iface.RemoteAuthMethod, &iface.LocalCertID, &iface.RemoteCertID,
@@ -1065,7 +1081,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 			ike_version, ike_proposals, ike_lifetime, dpd_delay, dpd_timeout,
 			esp_proposals, esp_lifetime, local_ts, remote_ts,
 			auth_method, ca_id, local_cert_id, psk_encrypted, eap_identity, eap_method,
-			status, autostart, address
+			status, autostart, address, mobike, encap
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9, $10,
@@ -1073,7 +1089,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 			$14, $15, $16, $17, $18,
 			$19, $20, $21, $22,
 			$23, $24, $25, $26, $27, $28,
-			$29, $30, $31
+			$29, $30, $31, $32, $33
 		) RETURNING id, created_at, updated_at
 	`
 
@@ -1118,7 +1134,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		req.IKEVersion, pq.Array(req.IKEProposals), req.IKELifetime, req.DPDDelay, req.DPDTimeout,
 		pq.Array(req.ESPProposals), req.ESPLifetime, pq.Array(req.LocalTS), pq.Array(req.RemoteTS),
 		req.AuthMethod, req.CAID, req.LocalCertID, pskEncrypted, req.EAPIdentity, req.EAPMethod,
-		"inactive", req.Autostart, req.Address,
+		"inactive", req.Autostart, req.Address, req.MobIKE, req.Encap,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err
@@ -1153,6 +1169,8 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 			local_cert_id = COALESCE($20, local_cert_id),
 			auth_method = COALESCE($21, auth_method),
 			eap_enabled = COALESCE($22, eap_enabled),
+			mobike = COALESCE($23, mobike),
+			encap = COALESCE($24, encap),
 			updated_at = NOW()
 		WHERE id = $1
 	`
@@ -1166,6 +1184,7 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 		req.Autostart,
 		req.CAID, req.LocalCertID, req.AuthMethod,
 		req.EAPEnabled,
+		req.MobIKE, req.Encap,
 	)
 	if err != nil {
 		return nil, err

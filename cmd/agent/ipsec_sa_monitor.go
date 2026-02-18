@@ -134,8 +134,17 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 				sa.ConnectionName, sa.RemoteID, sa.VirtualIP)
 			m.sendConnectedEvent(sa)
 		} else {
-			// Existing SA - only update LastSeen, preserve original VIP
-			// to avoid VIP flapping from parser edge cases across polls
+			// Existing SA - check if VIP changed (happens during rekey when
+			// strongSwan pool assigns a different address)
+			if sa.VirtualIP != "" && existing.VirtualIP != sa.VirtualIP {
+				logger.Info("IPSec SA VIP changed: %s %s -> %s (remote=%s), sending routing update",
+					sa.ConnectionName, existing.VirtualIP, sa.VirtualIP, sa.RemoteID)
+				// Update the stored VIP
+				existing.VirtualIP = sa.VirtualIP
+				existing.RemoteAddress = sa.RemoteAddress
+				// Notify gateway so it can update routing rules for the new VIP
+				m.sendConnectedEvent(existing)
+			}
 			existing.LastSeen = time.Now()
 		}
 	}

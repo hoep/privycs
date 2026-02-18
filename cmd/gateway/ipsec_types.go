@@ -50,6 +50,7 @@ type IPSecInterfaceIKE struct {
 	DPDTimeout       *string  `json:"dpd_timeout,omitempty" db:"dpd_timeout"`
 	Fragmentation    *string  `json:"fragmentation,omitempty" db:"fragmentation"`
 	MobIKE           *bool    `json:"mobike,omitempty" db:"mobike"`
+	Encap            *bool    `json:"encap,omitempty" db:"encap"`
 	SendCertRequest  *bool    `json:"send_cert_request,omitempty" db:"send_cert_request"`
 	SendCert         *string  `json:"send_cert,omitempty" db:"send_cert"`
 }
@@ -330,6 +331,10 @@ type CreateIPSecInterfaceRequest struct {
 	EAPIdentity      *string `json:"eap_identity,omitempty"`
 	EAPMethod        *string `json:"eap_method,omitempty"`
 
+	// IKE Options
+	MobIKE *bool `json:"mobike,omitempty"`
+	Encap  *bool `json:"encap,omitempty"`
+
 	// Options
 	Autostart bool `json:"autostart"`
 }
@@ -362,6 +367,10 @@ type UpdateIPSecInterfaceRequest struct {
 	ESPLifetime  *string  `json:"esp_lifetime,omitempty"`
 	LocalTS      []string `json:"local_ts,omitempty"`
 	RemoteTS     []string `json:"remote_ts,omitempty"`
+
+	// IKE Options
+	MobIKE *bool `json:"mobike,omitempty"`
+	Encap  *bool `json:"encap,omitempty"`
 
 	// Authentication / PKI
 	AuthMethod  *string `json:"auth_method,omitempty"`

@@ -134,7 +134,16 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	}
 	g.ipsecDisconnectMu.Unlock()
 
-	// Step 2: Update virtual_ip, remote_address, and connection status in DB
+	// Step 2: Read old VIP from DB before updating. If VIP changed (e.g., from rekey
+	// or pool reassignment), we need to clean up old routing rules for the previous VIP.
+	var oldVIP sql.NullString
+	_ = db.QueryRowContext(ctx, `SELECT virtual_ip FROM ipsec_connections WHERE id = $1`, connectionID).Scan(&oldVIP)
+	vipChanged := oldVIP.Valid && oldVIP.String != "" && oldVIP.String != clientVirtualIP
+	if vipChanged {
+		logger.Info("IPSec connection %d VIP changed: %s -> %s, will clean up old routing", connectionID, oldVIP.String, clientVirtualIP)
+	}
+
+	// Step 3: Update virtual_ip, remote_address, and connection status in DB
 	if remoteAddress != "" {
 		_, err = db.ExecContext(ctx, `
 			UPDATE ipsec_connections
@@ -156,23 +165,39 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 
 	logger.Info("IPSec connection %d updated: vip=%s, addr=%s, is_connected=true", connectionID, clientVirtualIP, remoteAddress)
 
-	// Step 3: Broadcast to frontend WebSocket for Live Activity
+	// Step 4: Broadcast to frontend WebSocket for Live Activity
 	g.broadcastIPSecClientConnected(connectionID, connectionName, remoteID, clientVirtualIP, agent.ID)
 
-	// Step 4: Check if this is an overlay_clients interface with a routing rule
+	// Step 5: Check if this is an overlay_clients interface with a routing rule
 	if interfaceRole != "overlay_clients" {
 		logger.Debug("IPSec connection %d interface role is '%s', not overlay_clients - skipping auto-routing", connectionID, interfaceRole)
 		return
 	}
 
-	// Step 5: If routing was still intact from the previous session (reconnect within grace window),
+	// Step 6: If routing was still intact from the previous session (reconnect within grace window),
 	// skip the full routing setup to avoid unnecessary teardown/re-setup churn.
 	if routingStillIntact {
 		logger.Info("IPSec connection %d: routing still intact from previous session, skipping re-setup", connectionID)
 		return
 	}
 
-	// Step 6: Look up routing rule in peer_routing_rules
+	// Step 7: If VIP changed, clean up old routing rules before setting up new ones.
+	// This prevents stale ip rules and iptables mangle marks from accumulating.
+	if vipChanged {
+		logger.Info("IPSec connection %d: removing old VIP %s routing before setting up new VIP %s", connectionID, oldVIP.String, clientVirtualIP)
+		cleanupCmd := map[string]interface{}{
+			"command": "remove_ipsec_overlay_client_routing",
+			"args": map[string]interface{}{
+				"connection_id":     connectionID,
+				"client_virtual_ip": oldVIP.String,
+			},
+		}
+		g.sendOverlayRoutingCommand(agent.ID, cleanupCmd)
+		// Brief pause to let cleanup complete before adding new rules
+		time.Sleep(200 * time.Millisecond)
+	}
+
+	// Step 8: Look up routing rule in peer_routing_rules and setup routing for new VIP
 	g.processIPSecAutoRouting(ctx, agent.ID, connectionID, clientVirtualIP, connectionName)
 }
 
