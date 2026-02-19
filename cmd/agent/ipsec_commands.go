@@ -1301,6 +1301,10 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 	}
 
 	// Build connection
+	// unique=replace: When a client reconnects with a new IKE_SA, strongSwan immediately
+	// terminates the old SA. This prevents dual-VIP scenarios where pool assigns a different
+	// VIP to the new SA while the old VIP lease hasn't expired. Critical for mobile clients
+	// that frequently disconnect/reconnect (WiFi/cellular handoffs, sleep/wake).
 	conn := &SwanctlConnection{
 		Name:          req.InterfaceName,
 		Version:       req.Version,
@@ -1312,6 +1316,7 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		Encap:         req.Encap,
 		Fragmentation: "yes",
 		MobIke:        req.MobIke,
+		Unique:        "replace",
 		RekeyTime:     req.IKELifetime,
 		DPDDelay:      req.DPDDelay,
 		DPDTimeout:    req.DPDTimeout,
@@ -1405,6 +1410,7 @@ func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) 
 		Encap:         primaryConn.Encap,
 		Fragmentation: "yes",
 		MobIke:        primaryConn.MobIke,
+		Unique:        primaryConn.Unique,
 		RekeyTime:     primaryConn.RekeyTime,
 		DPDDelay:      primaryConn.DPDDelay,
 		DPDTimeout:    primaryConn.DPDTimeout,

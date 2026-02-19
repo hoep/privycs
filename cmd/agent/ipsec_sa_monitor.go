@@ -40,11 +40,17 @@ type ipsecSAState struct {
 	LastSeen       time.Time
 }
 
+// pendingDisconnect tracks a debounced disconnect with the VIP at time of disappearance
+type pendingDisconnect struct {
+	Timer *time.Timer
+	VIP   string // VIP when the SA disappeared, used to detect VIP changes on reappearance
+}
+
 // ipsecSAMonitor manages periodic SA polling
 type ipsecSAMonitor struct {
 	agent              *WebSocketAgent
-	known              map[string]*ipsecSAState // key: "connectionName:remoteID"
-	pendingDisconnects map[string]*time.Timer   // key: same as known; debounce timers for disconnect events
+	known              map[string]*ipsecSAState      // key: "connectionName:remoteID"
+	pendingDisconnects map[string]*pendingDisconnect  // key: same as known; debounce timers for disconnect events
 	mu                 sync.Mutex
 	stopCh             chan struct{}
 	running            bool
@@ -55,7 +61,7 @@ func (w *WebSocketAgent) startIPSecSAMonitor() {
 	monitor := &ipsecSAMonitor{
 		agent:              w,
 		known:              make(map[string]*ipsecSAState),
-		pendingDisconnects: make(map[string]*time.Timer),
+		pendingDisconnects: make(map[string]*pendingDisconnect),
 		stopCh:             make(chan struct{}),
 	}
 	monitor.running = true
@@ -94,8 +100,8 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 		// If we had known SAs, they are all gone now - no point debouncing if daemon is down
 		m.mu.Lock()
 		// Cancel all pending debounce timers and fire disconnects immediately
-		for key, timer := range m.pendingDisconnects {
-			timer.Stop()
+		for key, pd := range m.pendingDisconnects {
+			pd.Timer.Stop()
 			delete(m.pendingDisconnects, key)
 		}
 		for key, sa := range m.known {
@@ -117,13 +123,22 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 	for key, sa := range currentSAs {
 		if existing, exists := m.known[key]; !exists {
 			// Check if this SA reappeared while a disconnect was pending (rekey / brief blip)
-			if timer, pending := m.pendingDisconnects[key]; pending {
-				timer.Stop()
+			if pd, pending := m.pendingDisconnects[key]; pending {
+				pd.Timer.Stop()
+				oldVIP := pd.VIP
 				delete(m.pendingDisconnects, key)
-				logger.Info("IPSec SA reappeared during debounce window, cancelled disconnect: %s (vip=%s)", sa.ConnectionName, sa.VirtualIP)
 				// Restore into known map with updated state
 				sa.LastSeen = time.Now()
 				m.known[key] = sa
+				// If VIP changed during debounce, notify gateway so routing gets updated
+				if sa.VirtualIP != oldVIP && sa.VirtualIP != "" {
+					logger.Info("IPSec SA reappeared with different VIP during debounce: %s %s -> %s, sending routing update",
+						sa.ConnectionName, oldVIP, sa.VirtualIP)
+					m.sendConnectedEvent(sa)
+				} else {
+					logger.Info("IPSec SA reappeared during debounce window (same VIP %s), cancelled disconnect: %s",
+						sa.VirtualIP, sa.ConnectionName)
+				}
 				continue
 			}
 
@@ -170,14 +185,17 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 				State:          sa.State,
 				LastSeen:       sa.LastSeen,
 			}
-			m.pendingDisconnects[key] = time.AfterFunc(saDisconnectDebounce, func() {
-				m.mu.Lock()
-				defer m.mu.Unlock()
-				delete(m.pendingDisconnects, capturedKey)
-				logger.Info("IPSec SA debounce expired, sending disconnect: %s (remote=%s, vip=%s)",
-					capturedSA.ConnectionName, capturedSA.RemoteID, capturedSA.VirtualIP)
-				m.sendDisconnectedEvent(capturedSA)
-			})
+			m.pendingDisconnects[key] = &pendingDisconnect{
+				VIP: sa.VirtualIP,
+				Timer: time.AfterFunc(saDisconnectDebounce, func() {
+					m.mu.Lock()
+					defer m.mu.Unlock()
+					delete(m.pendingDisconnects, capturedKey)
+					logger.Info("IPSec SA debounce expired, sending disconnect: %s (remote=%s, vip=%s)",
+						capturedSA.ConnectionName, capturedSA.RemoteID, capturedSA.VirtualIP)
+					m.sendDisconnectedEvent(capturedSA)
+				}),
+			}
 		}
 	}
 
