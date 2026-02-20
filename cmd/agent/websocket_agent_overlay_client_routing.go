@@ -584,6 +584,35 @@ func (w *WebSocketAgent) ensureNATMasquerade(exitPeerID int, exitNamespace strin
 	return nil
 }
 
+// ensureVIPSubnetMasquerade ensures a MASQUERADE rule exists for the given VIP
+// subnet on ALL interfaces (not just eth0). This is required for bypass/split-tunnel
+// traffic: when an IPSec client's bypass traffic goes to a non-overlay interface
+// (e.g. eth1, wgRouter1, wgMobile1), the destination device doesn't know how to
+// route replies back to the VIP address. MASQUERADE rewrites the source to the
+// server's IP on the outgoing interface.
+func (w *WebSocketAgent) ensureVIPSubnetMasquerade(subnet string) error {
+	if subnet == "" {
+		return fmt.Errorf("subnet required")
+	}
+
+	// Check if a catch-all MASQUERADE for this subnet already exists
+	checkCmd := execCommand("iptables", "-t", "nat", "-C", "POSTROUTING",
+		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	if checkCmd.Run() == nil {
+		return nil // Already exists
+	}
+
+	// Add catch-all MASQUERADE (no -o restriction = all interfaces)
+	addCmd := execCommand("iptables", "-t", "nat", "-I", "POSTROUTING", "1",
+		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("iptables MASQUERADE for %s failed: %w (%s)", subnet, err, string(output))
+	}
+
+	logger.Info("Added VIP subnet MASQUERADE for %s on all interfaces", subnet)
+	return nil
+}
+
 // ============================================================================
 // BYPASS NETWORKS (SPLIT TUNNELING)
 // ============================================================================

@@ -85,6 +85,28 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		`, connectionName, agent.ID, remoteUser).Scan(&connectionID, &interfaceID, &interfaceRole)
 	}
 
+	if err == sql.ErrNoRows && remoteID != "" {
+		// Strategy 2b: Match by certificate CN extracted from DN.
+		// When a client authenticates with a machine certificate, strongSwan
+		// reports the remote_id as the certificate's DN, e.g.:
+		//   "O=Privycs, CN=workstation-shielded"
+		// But the DB stores the email SAN as remote_id, e.g.:
+		//   "workstation-shielded@privycs.com"
+		// Extract the CN from the DN and match via the certificate table.
+		cn := extractCNFromDN(remoteID)
+		if cn != "" {
+			err = db.QueryRowContext(ctx, `
+				SELECT ic.id, ic.interface_id, ii.interface_role
+				FROM ipsec_connections ic
+				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+				JOIN ipsec_certificates cert ON ic.remote_cert_id = cert.id
+				WHERE ii.interface_name = $1 AND ii.agent_id = $2
+				  AND cert.common_name = $3
+				LIMIT 1
+			`, connectionName, agent.ID, cn).Scan(&connectionID, &interfaceID, &interfaceRole)
+		}
+	}
+
 	if err == sql.ErrNoRows {
 		// Strategy 3: Match any connection on this interface (single-client case)
 		err = db.QueryRowContext(ctx, `
@@ -261,6 +283,23 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 			  AND LOWER(ic.connection_name) = LOWER($3)
 			LIMIT 1
 		`, connectionName, agent.ID, remoteUser).Scan(&connectionID, &storedVIP)
+	}
+
+	if err == sql.ErrNoRows && remoteID != "" {
+		// Strategy 2b: Match by certificate CN extracted from DN.
+		// See connect handler for full explanation.
+		cn := extractCNFromDN(remoteID)
+		if cn != "" {
+			err = db.QueryRowContext(ctx, `
+				SELECT ic.id, ic.virtual_ip
+				FROM ipsec_connections ic
+				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+				JOIN ipsec_certificates cert ON ic.remote_cert_id = cert.id
+				WHERE ii.interface_name = $1 AND ii.agent_id = $2
+				  AND cert.common_name = $3
+				LIMIT 1
+			`, connectionName, agent.ID, cn).Scan(&connectionID, &storedVIP)
+		}
 	}
 
 	if err == sql.ErrNoRows {
@@ -703,4 +742,21 @@ func (g *Gateway) logIPSecAutoRoutingEvent(ctx context.Context, agentID string, 
 	if err != nil {
 		logger.Error("Failed to log IPSec auto-routing event: %v", err)
 	}
+}
+
+// extractCNFromDN extracts the Common Name from an X.509 Distinguished Name string.
+// Examples:
+//
+//	"O=Privycs, CN=workstation-shielded"  -> "workstation-shielded"
+//	"CN=my-client"                           -> "my-client"
+//	"C=AT, O=Privycs, CN=server"            -> "server"
+//	"not-a-dn"                               -> ""
+func extractCNFromDN(dn string) string {
+	for _, part := range strings.Split(dn, ",") {
+		part = strings.TrimSpace(part)
+		if strings.HasPrefix(part, "CN=") || strings.HasPrefix(part, "cn=") {
+			return strings.TrimSpace(part[3:])
+		}
+	}
+	return ""
 }

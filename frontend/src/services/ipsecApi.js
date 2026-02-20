@@ -1104,6 +1104,14 @@ export async function downloadIPSecWindowsProfile(connectionId) {
   })
 }
 
+export async function downloadIPSecLinuxProfile(connectionId) {
+  if (!connectionId) throw new Error('Connection ID is required')
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/linux`, {
+    method: 'GET',
+    responseType: 'blob'
+  })
+}
+
 export async function downloadIPSecPKCS12(connectionId) {
   if (!connectionId) throw new Error('Connection ID is required')
   return await apiRequest(`${API_BASE}/connections/${connectionId}/profile/pkcs12`, {

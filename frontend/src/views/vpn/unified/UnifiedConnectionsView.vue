@@ -1629,6 +1629,25 @@
                     <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
                   </button>
 
+                  <!-- Linux -->
+                  <button
+                    @click="downloadIPSecProfile('linux')"
+                    :disabled="ipsecProfileDownloading"
+                    class="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:bg-surface-secondary transition-colors disabled:opacity-50"
+                  >
+                    <div class="flex items-center space-x-3">
+                      <div class="w-10 h-10 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-yellow-700 dark:text-yellow-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 0 0-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.368 1.884 1.43.868.074 1.741-.07 2.51-.603.24-.16.45-.378.663-.544.213-.163.45-.343.762-.534.311-.2.677-.396.9-.665.24-.287.367-.648.268-1.07-.06-.258-.202-.529-.396-.734.098-.663.166-1.347-.003-1.964-.092-.33-.263-.6-.466-.798a.654.654 0 0 0-.074-.077c.396-.59.573-1.164.588-1.734.024-.6-.189-1.2-.57-1.8-.396-.6-.93-1.2-1.528-1.8-.546-.546-.97-1.146-1.238-1.8-.27-.66-.37-1.37-.37-2.1 0-2.25.37-5.1-2.26-6.45A4.322 4.322 0 0 0 12.504 0zm-.253 1.066a3.24 3.24 0 0 1 1.447.396c2.062 1.062 1.758 3.564 1.758 5.738 0 .837.116 1.655.451 2.437.33.78.831 1.455 1.433 2.055.578.578 1.082 1.137 1.437 1.69.359.555.53 1.062.51 1.524-.012.33-.1.66-.34.98-.002-.336-.128-.676-.372-.953-.382-.437-.93-.67-1.532-.839-.598-.165-1.247-.25-1.832-.53a3.99 3.99 0 0 1-1.07-.768c-.12.06-.236.134-.36.194-.497.236-.97.335-1.45.422-.48.088-.96.16-1.431.315a4.84 4.84 0 0 0-1.266.672c-.267-.11-.518-.244-.754-.4-.473-.314-.86-.715-1.162-1.183.223-.066.476-.114.71-.243.463-.252.726-.685.83-1.255.104-.574.037-1.277-.17-2.097-.429-1.702-1.587-3.316-2.426-4.308-.674-.797-.893-1.602-.867-2.543.027-.94.328-2 .837-2.893a5.93 5.93 0 0 1 1.72-1.947A3.67 3.67 0 0 1 12.25 1.066z"/></svg>
+                      </div>
+                      <div class="text-left">
+                        <p class="text-sm font-medium text-text">Linux</p>
+                        <p class="text-xs text-text-secondary">.sh auto-setup script (strongSwan/swanctl)</p>
+                      </div>
+                    </div>
+                    <div v-if="ipsecProfileDownloading === 'linux'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
+                    <ArrowDownTrayIcon v-else class="h-5 w-5 text-text-tertiary" />
+                  </button>
+
                   <!-- PKCS#12 Certificate Bundle -->
                   <button
                     @click="downloadIPSecProfile('pkcs12')"
@@ -1641,7 +1660,7 @@
                       </div>
                       <div class="text-left">
                         <p class="text-sm font-medium text-text">PKCS#12 Certificate</p>
-                        <p class="text-xs text-text-secondary">.p12 bundle for Linux / macOS</p>
+                        <p class="text-xs text-text-secondary">.p12 bundle (manual setup)</p>
                       </div>
                     </div>
                     <div v-if="ipsecProfileDownloading === 'pkcs12'" class="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
@@ -1836,7 +1855,7 @@ import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { listPeerTemplates, deletePeerTemplate } from '@/services/peerTemplatesApi'
 import { listClientTemplates, deleteClientTemplate } from '@/services/openvpnClientTemplatesApi'
 import { listIPSecTemplates, deleteIPSecTemplate } from '@/services/ipsecTemplatesApi'
-import { downloadIPSecIOSProfile, downloadIPSecAndroidProfile, downloadIPSecWindowsProfile, downloadIPSecPKCS12 } from '@/services/ipsecApi'
+import { downloadIPSecIOSProfile, downloadIPSecAndroidProfile, downloadIPSecWindowsProfile, downloadIPSecLinuxProfile, downloadIPSecPKCS12 } from '@/services/ipsecApi'
 
 const router = useRouter()
 const { showToast } = useToast()
@@ -2557,6 +2576,9 @@ const downloadIPSecProfile = async (type) => {
     } else if (type === 'windows') {
       blob = await downloadIPSecWindowsProfile(connId)
       filename = `${connName}-vpn-setup.cmd`
+    } else if (type === 'linux') {
+      blob = await downloadIPSecLinuxProfile(connId)
+      filename = `${connName}-vpn-setup.sh`
     } else {
       blob = await downloadIPSecPKCS12(connId)
       filename = `${connName}.p12`

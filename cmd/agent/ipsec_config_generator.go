@@ -25,8 +25,12 @@ const (
 	// that don't support or prefer elliptic curve DH groups.
 	DefaultIKEProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384,aes256-sha256-modp2048"
 
-	// Default ESP proposals (strong modern cryptography)
-	DefaultESPProposals = "aes256gcm16-sha384,aes256gcm16-sha256,aes256-sha256"
+	// Default ESP proposals (strong modern cryptography + Windows compatibility)
+	// aes256-sha1 is included because Windows 11 IKEv2 (with NegotiateDH2048_AES256=2)
+	// proposes aes256-sha1 as its ESP transform when Set-VpnConnectionIPsecConfiguration
+	// is NOT used. Using Set-VpnConnectionIPsecConfiguration breaks Windows machine
+	// certificate selection (error 13806), so we accept Windows' default ESP proposal.
+	DefaultESPProposals = "aes256gcm16-sha384,aes256gcm16-sha256,aes256-sha256,aes256-sha1"
 
 	// Default IKE lifetime (4 hours)
 	DefaultIKELifetime = "4h"
@@ -785,7 +789,7 @@ func BuildRoadwarriorConfig(name string, localID string, pool string, dns []stri
 				},
 				Children: map[string]*SwanctlChild{
 					name + "-child": {
-						LocalTS:      []string{"0.0.0.0/0"},
+						LocalTS:      []string{"0.0.0.0/0", "::/0"},
 						RemoteTS:     []string{"dynamic"},
 						ESPProposals: strings.Split(DefaultESPProposals, ","),
 						StartAction:  "trap",

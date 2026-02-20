@@ -123,6 +123,15 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 		logger.Warning("Failed to setup namespace return route: %v", err)
 	}
 
+	// Step 5b: Ensure MASQUERADE for client VIP subnet on ALL interfaces.
+	// Bypass traffic (split tunneling) routes through non-overlay interfaces
+	// (eth1, wgRouter1, wgMobile1, etc.) where the destination device doesn't
+	// know how to route back to the IPSec VIP pool. MASQUERADE rewrites the
+	// source to the server's IP on the outgoing interface.
+	if err := w.ensureVIPSubnetMasquerade(clientSubnet); err != nil {
+		logger.Warning("Failed to setup VIP subnet MASQUERADE: %v", err)
+	}
+
 	// Step 6: Ensure host route for client via interface (if provided)
 	if clientInterface != "" {
 		if err := w.ensureHostRouteForClient(clientInterface, clientSubnet); err != nil {

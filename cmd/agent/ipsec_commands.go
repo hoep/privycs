@@ -854,7 +854,7 @@ func (w *WebSocketAgent) ipsecAddConnectionCommand(args map[string]interface{}) 
 		ESPProposals: getStringSliceArg(args, "esp_proposals", strings.Split(DefaultESPProposals, ",")),
 		Mode:         getStringArg(args, "mode", "tunnel"),
 		StartAction:  getStringArg(args, "start_action", "trap"),
-		CloseAction:  getStringArg(args, "close_action", "restart"),
+		CloseAction:  getStringArg(args, "close_action", "none"),
 		DPDAction:    getStringArg(args, "dpd_action", "restart"),
 	}
 
@@ -1278,13 +1278,22 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		req.StartAction = "trap"
 	}
 	if req.CloseAction == "" {
-		req.CloseAction = "restart"
+		// Default to "none" for roadwarrior clients. When a remote client deletes
+		// its CHILD_SA, the server must NOT try to re-establish it via
+		// CREATE_CHILD_SA -- Windows IKEv2 rejects server-initiated CHILD_SA
+		// creation with MS_NOTIFY_STATUS(87) and then tears down the entire IKE_SA.
+		// For site-to-site tunnels, set close_action explicitly to "restart".
+		req.CloseAction = "none"
 	}
 	if req.DPDAction == "" {
 		req.DPDAction = "restart"
 	}
 	if len(req.LocalTS) == 0 {
-		req.LocalTS = []string{"0.0.0.0/0"}
+		// Include both IPv4 and IPv6 catch-all traffic selectors. Without ::/0,
+		// dual-stack clients (especially Windows 11) leak IPv6 traffic outside
+		// the tunnel -- the VPN shows "connected" but IPv6-preferred apps like
+		// curl resolve via AAAA records and bypass the tunnel entirely.
+		req.LocalTS = []string{"0.0.0.0/0", "::/0"}
 	}
 	if len(req.RemoteTS) == 0 {
 		req.RemoteTS = []string{"dynamic"}

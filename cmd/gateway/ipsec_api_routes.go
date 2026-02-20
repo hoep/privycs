@@ -103,6 +103,7 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/connections/{id}/profile/ios", wrap(g.HandleDownloadIPSecIOSProfile)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/profile/android", wrap(g.HandleDownloadIPSecAndroidProfile)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/profile/windows", wrap(g.HandleDownloadIPSecWindowsProfile)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/ipsec/connections/{id}/profile/linux", wrap(g.HandleDownloadIPSecLinuxProfile)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/connections/{id}/profile/pkcs12", wrap(g.HandleDownloadIPSecPKCS12)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/interfaces/{id}/profile/windows-eap", wrap(g.HandleDownloadIPSecWindowsEAPProfile)).Methods("GET", "OPTIONS")
 
@@ -171,10 +172,11 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 //   POST   /api/v1/ipsec/connections/{id}/bypass-networks      - Add bypass network
 //   DELETE /api/v1/ipsec/connections/{id}/bypass-networks/{nId} - Remove bypass network
 //
-// MOBILE PROFILES (4 routes):
+// MOBILE PROFILES (5 routes):
 //   GET    /api/v1/ipsec/connections/{id}/profile/ios      - Download .mobileconfig
 //   GET    /api/v1/ipsec/connections/{id}/profile/android  - Download .sswan
-//   GET    /api/v1/ipsec/connections/{id}/profile/windows  - Download .ps1 setup script
+//   GET    /api/v1/ipsec/connections/{id}/profile/windows  - Download .cmd setup script
+//   GET    /api/v1/ipsec/connections/{id}/profile/linux    - Download .sh setup script
 //   GET    /api/v1/ipsec/connections/{id}/profile/pkcs12   - Download .p12 bundle
 //
 // PKI MANAGEMENT (8 routes):
@@ -188,4 +190,4 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 //   GET    /api/v1/ipsec/certificates/{id}/download        - Download certificate bundle (PEM)
 //   GET    /api/v1/ipsec/ca/{id}/crl                       - Get Certificate Revocation List
 //
-// TOTAL: 45 IPSec API routes
+// TOTAL: 46 IPSec API routes

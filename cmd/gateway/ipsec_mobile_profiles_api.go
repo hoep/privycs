@@ -24,6 +24,8 @@ import (
 // Routes:
 //   GET /api/v1/ipsec/connections/{id}/profile/ios      - Apple .mobileconfig
 //   GET /api/v1/ipsec/connections/{id}/profile/android   - strongSwan .sswan
+//   GET /api/v1/ipsec/connections/{id}/profile/windows   - Windows .cmd setup script
+//   GET /api/v1/ipsec/connections/{id}/profile/linux     - Linux .sh setup script
 //   GET /api/v1/ipsec/connections/{id}/profile/pkcs12    - PKCS#12 .p12 bundle
 // ============================================================================
 
@@ -84,14 +86,21 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		return nil, fmt.Errorf("failed to load connection: %w", err)
 	}
 
-	// For mobile profiles, the RemoteAddress is the server the client connects TO.
-	// If the connection's remote_address is "%any" (roadwarrior) or empty,
-	// use the site's public FQDN from endpoint configuration instead.
-	addr := nullStr(remoteAddress)
-	if (addr == "" || addr == "%any") && publicFQDN.Valid && publicFQDN.String != "" {
+	// For mobile/desktop profiles, the RemoteAddress is the server the client
+	// connects TO.  The DB field ipsec_connections.remote_address stores the
+	// CLIENT's last-known address (what the server sees as the remote peer),
+	// which is NOT suitable as a server address in a client profile.
+	//
+	// Priority:
+	//   1. public_fqdn from agent_configurations (e.g. "ipsShield1.vpn1.example.com")
+	//   2. local_id from ipsec_interfaces (often the server FQDN used in IKE)
+	//   3. Fallback: remote_address (only useful for site-to-site)
+	if publicFQDN.Valid && publicFQDN.String != "" {
 		data.RemoteAddress = publicFQDN.String
+	} else if localID.Valid && localID.String != "" && localID.String != "%any" {
+		data.RemoteAddress = localID.String
 	} else {
-		data.RemoteAddress = addr
+		data.RemoteAddress = nullStr(remoteAddress)
 	}
 
 	// Swap identities for client-side profile: the server stores identities from
@@ -253,7 +262,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	}
 
 	// Generate PKCS12 bundle
-	p12Data, _, err := g.generatePKCS12ForConnection(data)
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -272,7 +281,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		data.IKEProposals,
 		data.ESPProposals,
 		p12Data,
-		"",
+		p12Password,
 		bypassNetworks,
 		data.OrgName,
 		data.CACertPEM,
@@ -293,6 +302,67 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Content-Length", strconv.Itoa(len(profileData)))
 	w.Write(profileData)
+}
+
+// HandleDownloadIPSecLinuxProfile generates and downloads a Linux shell script (.sh)
+// that configures a strongSwan/swanctl IKEv2 VPN connection with certificate auth.
+// GET /api/v1/ipsec/connections/{id}/profile/linux
+func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	connectionID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		return
+	}
+
+	data, err := g.loadConnectionProfileData(r, connectionID)
+	if err != nil {
+		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Generate PKCS12 bundle
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Get bypass networks for split tunneling
+	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+
+	// Build profile parameters
+	params := buildMobileProfileParams(
+		data.ConnectionName,
+		data.RemoteAddress,
+		data.RemoteID,
+		data.LocalID,
+		data.IKEProposals,
+		data.ESPProposals,
+		p12Data,
+		p12Password,
+		bypassNetworks,
+		data.OrgName,
+		data.CACertPEM,
+		data.CAKeyType,
+	)
+
+	// Generate Linux shell script
+	scriptData, err := generateLinuxShellProfile(params)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate Linux profile for connection %d: %v", connectionID, err)
+		http.Error(w, "Failed to generate profile", http.StatusInternalServerError)
+		return
+	}
+
+	// Send as downloadable .sh file
+	filename := fmt.Sprintf("%s-vpn-setup.sh", sanitizeFilename(data.ConnectionName))
+	w.Header().Set("Content-Type", "application/x-shellscript")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(scriptData)))
+	w.Write(scriptData)
 }
 
 // HandleDownloadIPSecPKCS12 generates and downloads a PKCS#12 (.p12) bundle.

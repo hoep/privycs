@@ -247,6 +247,17 @@ func generateIPSecCertKeyPair(caCertPEM, caKeyPEM string, req *CreateIPSecCertif
 			if san == "" {
 				continue
 			}
+			// Strip type prefixes (email:, dns:, ip:) if present -- callers
+			// sometimes include these for clarity, but x509 expects raw values.
+			sanLower := strings.ToLower(san)
+			if strings.HasPrefix(sanLower, "email:") {
+				san = san[6:]
+			} else if strings.HasPrefix(sanLower, "dns:") {
+				san = san[4:]
+			} else if strings.HasPrefix(sanLower, "ip:") {
+				san = san[3:]
+			}
+
 			if ip := net.ParseIP(san); ip != nil {
 				certTemplate.IPAddresses = append(certTemplate.IPAddresses, ip)
 			} else if strings.Contains(san, "@") {
@@ -373,8 +384,12 @@ func generatePKCS12Bundle(caCertPEM, clientCertPEM, clientKeyPEM string, passwor
 		return nil, fmt.Errorf("failed to parse client private key: %w", err)
 	}
 
-	// Create PKCS#12 bundle with CA cert chain
-	pfxData, err := gopkcs12.Encode(rand.Reader, clientKey, clientCert, []*x509.Certificate{caCert}, password)
+	// Create PKCS#12 bundle with CA cert chain using modern AES-256-SHA256 encryption.
+	// The legacy RC2-40bit encryption (used by the deprecated Encode()) is blocked on
+	// Windows 11 22H2+ by default crypto policy, causing silent private key import failures
+	// where the cert appears in the store but HasPrivateKey=false. Modern encoding uses
+	// AES-256-CBC + SHA-256 HMAC which Windows 11, iOS 15+, and Android 10+ all support.
+	pfxData, err := gopkcs12.Modern.Encode(clientKey, clientCert, []*x509.Certificate{caCert}, password)
 	if err != nil {
 		return nil, fmt.Errorf("failed to encode PKCS#12: %w", err)
 	}

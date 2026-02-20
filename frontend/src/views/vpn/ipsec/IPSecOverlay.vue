@@ -552,6 +552,13 @@
                       Win
                     </button>
                     <button
+                      @click="downloadProfile(conn.id, 'linux')"
+                      class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
+                      title="Download Linux setup script (.sh)"
+                    >
+                      Linux
+                    </button>
+                    <button
                       @click="downloadProfile(conn.id, 'pkcs12')"
                       class="inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
                       title="Download PKCS12 bundle"
@@ -938,6 +945,7 @@ import {
   downloadIPSecIOSProfile,
   downloadIPSecAndroidProfile,
   downloadIPSecWindowsProfile,
+  downloadIPSecLinuxProfile,
   downloadIPSecPKCS12,
   updateIPSecConnection
 } from '@/services/ipsecApi'
@@ -1342,6 +1350,11 @@ async function downloadProfile(connectionId, format) {
         downloadFn = downloadIPSecWindowsProfile
         filename = `connection-${connectionId}-vpn-setup.cmd`
         mimeType = 'application/octet-stream'
+        break
+      case 'linux':
+        downloadFn = downloadIPSecLinuxProfile
+        filename = `connection-${connectionId}-vpn-setup.sh`
+        mimeType = 'application/x-shellscript'
         break
       case 'pkcs12':
         downloadFn = downloadIPSecPKCS12
