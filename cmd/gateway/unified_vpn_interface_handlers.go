@@ -537,10 +537,13 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			"create_config":    true, // Signal agent to create config if missing
 		}
 
-		// Add virtual IP pool if set
+		// Add virtual IP pool if set (dual-stack: IPv4 + auto-generated IPv6 ULA)
 		if ipsecIface.VirtualIPPool != nil && *ipsecIface.VirtualIPPool != "" {
 			configData["pool_name"] = ipsecIface.InterfaceName + "-pool"
 			configData["pool_addrs"] = *ipsecIface.VirtualIPPool
+			if ipv6Pool := generateIPv6PoolFromIPv4(*ipsecIface.VirtualIPPool); ipv6Pool != "" {
+				configData["pool_addrs_ipv6"] = ipv6Pool
+			}
 		}
 		if poolDNS := g.resolveIPSecPoolDNS(r.Context(), ipsecIface.PushDNS, iface.AgentID); len(poolDNS) > 0 {
 			configData["pool_dns"] = poolDNS

@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -255,6 +256,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 			"remote_addrs":     req.RemoteAddrs,
 			"pool_name":        existing.InterfaceName + "-pool",
 			"pool_addrs":       req.VirtualIPPool,
+			"pool_addrs_ipv6":  generateIPv6PoolFromIPv4Ptr(req.VirtualIPPool),
 			"pool_dns":         g.resolveIPSecPoolDNS(r.Context(), req.PushDNS, existing.AgentID),
 			"ike_proposals":    req.IKEProposals,
 			"ike_lifetime":     req.IKELifetime,
@@ -418,6 +420,10 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool
+		// Auto-generate IPv6 ULA pool for dual-stack VIP assignment
+		if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+			startData["pool_addrs_ipv6"] = ipv6Pool
+		}
 	}
 	if poolDNS := g.resolveIPSecPoolDNS(r.Context(), existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
 		startData["pool_dns"] = poolDNS
@@ -484,6 +490,15 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 			}
 			startData["eap_users"] = users
 		}
+	}
+
+	// Query connections with bypass networks for per-identity TS narrowing.
+	// When bypass networks exist, the server must narrow local_ts to the CIDR complement
+	// so that clients (especially Windows) only install policy routes for non-bypass traffic.
+	connectionOverrides := g.buildIPSecConnectionTSOverrides(r.Context(), id)
+	if len(connectionOverrides) > 0 {
+		startData["connection_overrides"] = connectionOverrides
+		log.Printf("INFO: IPSec interface %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
 	}
 
 	msg := GatewayMessage{
@@ -652,6 +667,9 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	if existing.VirtualIPPool != nil {
 		restartData["pool_name"] = existing.InterfaceName + "-pool"
 		restartData["pool_addrs"] = *existing.VirtualIPPool
+		if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+			restartData["pool_addrs_ipv6"] = ipv6Pool
+		}
 	}
 	if poolDNS := g.resolveIPSecPoolDNS(r.Context(), existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
 		restartData["pool_dns"] = poolDNS
@@ -718,6 +736,13 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 			}
 			restartData["eap_users"] = users
 		}
+	}
+
+	// Per-identity TS overrides for bypass network support
+	connectionOverrides := g.buildIPSecConnectionTSOverrides(r.Context(), id)
+	if len(connectionOverrides) > 0 {
+		restartData["connection_overrides"] = connectionOverrides
+		log.Printf("INFO: IPSec restart for %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
 	}
 
 	msg := GatewayMessage{
@@ -1466,6 +1491,35 @@ func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, age
 	return dnsConfig.UpstreamServers
 }
 
+// generateIPv6PoolFromIPv4Ptr is a convenience wrapper for *string pointers.
+func generateIPv6PoolFromIPv4Ptr(ipv4Pool *string) string {
+	if ipv4Pool == nil || *ipv4Pool == "" {
+		return ""
+	}
+	return generateIPv6PoolFromIPv4(*ipv4Pool)
+}
+
+// generateIPv6PoolFromIPv4 auto-generates a ULA IPv6 pool from an IPv4 pool.
+// Maps IPv4 octets into a fd-prefixed ULA address for dual-stack VIP assignment.
+// Example: "10.100.126.0/24" -> "fd10:100:126::/112"
+// The /112 prefix gives 65534 addresses, matching typical IPv4 /24 pool capacity.
+func generateIPv6PoolFromIPv4(ipv4Pool string) string {
+	parts := strings.SplitN(ipv4Pool, "/", 2)
+	if len(parts) < 1 {
+		return ""
+	}
+	octets := strings.Split(parts[0], ".")
+	if len(octets) != 4 {
+		return ""
+	}
+	// Build ULA address: fd<octet1>:<octet2><octet3>:<octet4>::/<prefix>
+	// Use hex encoding for each octet to stay in valid IPv6 format
+	o1, _ := strconv.Atoi(octets[0])
+	o2, _ := strconv.Atoi(octets[1])
+	o3, _ := strconv.Atoi(octets[2])
+	return fmt.Sprintf("fd%02x:%02x%02x:%02x00::/112", o1, o2, o3, 0)
+}
+
 // ============================================================================
 // EAP User Management (for Windows IKEv2 EAP-MSCHAPv2 clients)
 // ============================================================================
@@ -1667,4 +1721,275 @@ func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 
 	log.Printf("INFO: Deleted EAP user '%s' (id=%d) from interface %d", username, userID, interfaceID)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ============================================================================
+// SERVER-SIDE TRAFFIC SELECTOR NARROWING
+// ============================================================================
+
+// buildIPSecConnectionTSOverrides queries all connections on an interface that have
+// bypass networks and computes per-identity local_ts overrides (CIDR complement).
+// This enables server-side TS narrowing: when a client with bypass networks connects,
+// strongSwan responds with narrowed TS instead of 0.0.0.0/0, so the client only
+// installs routes for non-bypass traffic. This works across ALL platforms.
+//
+// For certificate-based clients, TWO bypass blocks are generated per connection:
+//   - One with the email-format identity (e.g., "user@privycs.com") for Linux/iOS
+//   - One with the Subject DN identity (e.g., "O=Privycs, CN=user") for Windows
+//
+// Windows IKEv2 with MachineCertificate auth sends the certificate's Subject DN as
+// the IKE identity, while Linux strongSwan sends the explicitly configured local.id
+// (email format). Both must match a bypass connection block for TS narrowing to work.
+func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interfaceID int) []map[string]interface{} {
+	db := g.dbManager.GetDB()
+
+	// Query all connections for this interface that have at least one enabled bypass network.
+	// Also fetch the client certificate (remote_cert_id) to extract the Subject DN.
+	rows, err := db.QueryContext(ctx, `
+		SELECT DISTINCT c.id, c.remote_id, c.remote_cert_id
+		FROM ipsec_connections c
+		INNER JOIN ipsec_bypass_networks bn ON bn.connection_id = c.id AND bn.enabled = true
+		WHERE c.interface_id = $1 AND c.remote_id IS NOT NULL AND c.remote_id != ''
+	`, interfaceID)
+	if err != nil {
+		log.Printf("WARN: Failed to query connections with bypass networks for interface %d: %v", interfaceID, err)
+		return nil
+	}
+	defer rows.Close()
+
+	type connBypass struct {
+		ConnectionID int
+		RemoteID     string
+		CertID       sql.NullInt64
+	}
+	var connections []connBypass
+	for rows.Next() {
+		var cb connBypass
+		if err := rows.Scan(&cb.ConnectionID, &cb.RemoteID, &cb.CertID); err != nil {
+			continue
+		}
+		connections = append(connections, cb)
+	}
+
+	if len(connections) == 0 {
+		return nil
+	}
+
+	// Resolve the pool DNS servers for this interface so we can ensure they're always
+	// reachable through the tunnel, even if their subnets are configured as bypass networks.
+	var poolDNSServers []string
+	var ifacePushDNS []string
+	var ifaceAgentID string
+	err = db.QueryRowContext(ctx, `SELECT COALESCE(push_dns, '{}'), COALESCE(agent_id, '') FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(pq.Array(&ifacePushDNS), &ifaceAgentID)
+	if err == nil {
+		poolDNSServers = g.resolveIPSecPoolDNS(ctx, ifacePushDNS, ifaceAgentID)
+	}
+
+	var overrides []map[string]interface{}
+	for _, conn := range connections {
+		// Get bypass network strings for this connection
+		bypassNetworks, err := g.getIPSecBypassNetworkStrings(ctx, conn.ConnectionID)
+		if err != nil || len(bypassNetworks) == 0 {
+			continue
+		}
+
+		// Compute the CIDR complement (AllowedIPs-style: everything EXCEPT bypass networks)
+		complementIPv4 := computeIPv4ComplementCIDRs(bypassNetworks)
+		if len(complementIPv4) == 0 {
+			continue
+		}
+
+		// Build local_ts: complement IPv4 + full IPv6 (bypass networks are IPv4 only for now)
+		localTS := make([]string, len(complementIPv4))
+		copy(localTS, complementIPv4)
+
+		// Always include pool DNS server IPs as /32 entries in the local TS.
+		// Without this, DNS responses from pool servers can't be tunneled back to the client
+		// when the DNS server's subnet is a bypass network (excluded from complement CIDRs).
+		for _, dnsIP := range poolDNSServers {
+			localTS = append(localTS, dnsIP+"/32")
+		}
+
+		localTS = append(localTS, "::/0")
+
+		// Override 1: Email-format identity (for Linux/iOS strongSwan clients)
+		override := map[string]interface{}{
+			"remote_id": conn.RemoteID,
+			"local_ts":  localTS,
+		}
+		overrides = append(overrides, override)
+		log.Printf("DEBUG: IPSec TS override for '%s': %d bypass networks -> %d complement CIDRs",
+			conn.RemoteID, len(bypassNetworks), len(localTS))
+
+		// Override 2: Subject DN identity (for Windows MachineCertificate clients).
+		// Windows IKEv2 sends the certificate Subject DN as the IKE identity,
+		// e.g., "O=Privycs, CN=workstation-shielded" instead of the email SAN.
+		//
+		// CRITICAL: Windows native IKEv2 only honors the FIRST traffic selector
+		// entry from the server's local_ts. Complement CIDRs have 128+ entries,
+		// so Windows would only negotiate the first one and drop all other traffic.
+		//
+		// Solution: Use 0.0.0.0/0 as local_ts (full tunnel at IPsec level).
+		// The Windows profile script handles split-tunneling at the OS routing
+		// level using Add-VpnConnectionRoute for each complement CIDR.
+		if conn.CertID.Valid && conn.CertID.Int64 > 0 {
+			subjectDN := g.extractCertSubjectDN(ctx, int(conn.CertID.Int64))
+			if subjectDN != "" && subjectDN != conn.RemoteID {
+				dnLocalTS := []string{"0.0.0.0/0", "::/0"}
+				dnOverride := map[string]interface{}{
+					"remote_id": subjectDN,
+					"local_ts":  dnLocalTS,
+				}
+				overrides = append(overrides, dnOverride)
+				log.Printf("DEBUG: IPSec TS override (DN/Windows) for '%s': 0.0.0.0/0 (full tunnel TS, split routing via client)",
+					subjectDN)
+			}
+		}
+	}
+
+	return overrides
+}
+
+// extractCertSubjectDN loads a certificate by ID and returns its Subject DN in the
+// format strongSwan uses for identity matching (e.g., "O=Privycs, CN=name").
+func (g *Gateway) extractCertSubjectDN(ctx context.Context, certID int) string {
+	var certPEM string
+	err := g.dbManager.GetDB().QueryRowContext(ctx,
+		`SELECT certificate_pem FROM ipsec_certificates WHERE id = $1`, certID,
+	).Scan(&certPEM)
+	if err != nil || certPEM == "" {
+		return ""
+	}
+
+	cert, err := parsePEMCertificate(certPEM)
+	if err != nil {
+		return ""
+	}
+
+	// Build the DN in the same format strongSwan reports: "O=Org, CN=Name"
+	// strongSwan uses forward-order (root-to-leaf) with comma-space separator.
+	var parts []string
+	if len(cert.Subject.Country) > 0 {
+		parts = append(parts, "C="+cert.Subject.Country[0])
+	}
+	if len(cert.Subject.Organization) > 0 {
+		parts = append(parts, "O="+cert.Subject.Organization[0])
+	}
+	if len(cert.Subject.OrganizationalUnit) > 0 {
+		parts = append(parts, "OU="+cert.Subject.OrganizationalUnit[0])
+	}
+	if cert.Subject.CommonName != "" {
+		parts = append(parts, "CN="+cert.Subject.CommonName)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, ", ")
+}
+
+// regenerateIPSecInterfaceConfig triggers a swanctl config regeneration on the agent
+// with updated TS overrides. Called when bypass networks change while the interface is running.
+func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceID int) {
+	existing, err := g.getIPSecInterfaceByID(ctx, interfaceID)
+	if err != nil {
+		log.Printf("WARN: regenerateIPSecInterfaceConfig: failed to load interface %d: %v", interfaceID, err)
+		return
+	}
+
+	if existing.Status != "active" {
+		// Interface not running, no need to regenerate
+		return
+	}
+
+	agent := g.GetAgentByID(existing.AgentID)
+	if agent == nil {
+		log.Printf("WARN: regenerateIPSecInterfaceConfig: agent not connected for interface %d", interfaceID)
+		return
+	}
+
+	// Resolve certs (needed for config regeneration)
+	localCerts, caCerts := g.resolveIPSecCertPaths(ctx, existing)
+
+	// Build the same start data as HandleStartIPSecInterface
+	startData := map[string]interface{}{
+		"interface_name": existing.InterfaceName,
+		"interface_id":   interfaceID,
+		"interface_type": existing.InterfaceType,
+		"create_config":  true,
+		"auth_method":    existing.AuthMethod,
+	}
+	if existing.LocalID != nil {
+		startData["local_id"] = *existing.LocalID
+	}
+	if existing.RemoteID != nil {
+		startData["remote_id"] = *existing.RemoteID
+	}
+	if len(localCerts) > 0 {
+		startData["local_certs"] = localCerts
+	}
+	if len(caCerts) > 0 {
+		startData["ca_certs"] = caCerts
+	}
+	if existing.VirtualIPPool != nil {
+		startData["pool_name"] = existing.InterfaceName + "-pool"
+		startData["pool_addrs"] = *existing.VirtualIPPool
+		if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+			startData["pool_addrs_ipv6"] = ipv6Pool
+		}
+	}
+	if poolDNS := g.resolveIPSecPoolDNS(ctx, existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
+		startData["pool_dns"] = poolDNS
+	}
+	if len(existing.IKEProposals) > 0 {
+		startData["ike_proposals"] = existing.IKEProposals
+	}
+	if len(existing.ESPProposals) > 0 {
+		startData["esp_proposals"] = existing.ESPProposals
+	}
+	if len(existing.LocalAddrs) > 0 {
+		startData["local_addrs"] = existing.LocalAddrs
+	}
+	if len(existing.RemoteAddrs) > 0 {
+		startData["remote_addrs"] = existing.RemoteAddrs
+	}
+	if existing.MobIKE != nil && *existing.MobIKE {
+		startData["mobike"] = true
+	}
+	if existing.Encap != nil && *existing.Encap {
+		startData["encap"] = true
+	}
+	if existing.EAPEnabled {
+		startData["eap_enabled"] = true
+		eapUsers := g.getIPSecEAPUsers(ctx, interfaceID)
+		if len(eapUsers) > 0 {
+			var users []map[string]string
+			for _, u := range eapUsers {
+				users = append(users, map[string]string{
+					"username": u.Username,
+					"password": u.PasswordEncrypted,
+				})
+			}
+			startData["eap_users"] = users
+		}
+	}
+
+	// Add TS overrides
+	connectionOverrides := g.buildIPSecConnectionTSOverrides(ctx, interfaceID)
+	if len(connectionOverrides) > 0 {
+		startData["connection_overrides"] = connectionOverrides
+	}
+
+	msg := GatewayMessage{
+		Type:      "ipsec_start_interface",
+		AgentID:   existing.AgentID,
+		Timestamp: time.Now(),
+		RequestID: uuid.New().String(),
+		Data:      startData,
+	}
+
+	log.Printf("INFO: Regenerating IPSec config for interface %s (bypass network change, %d TS overrides)", existing.InterfaceName, len(connectionOverrides))
+	_, err = g.sendCommandWithTimeout(agent, msg, 60*time.Second)
+	if err != nil {
+		log.Printf("WARN: Failed to regenerate IPSec config for interface %s: %v", existing.InterfaceName, err)
+	}
 }

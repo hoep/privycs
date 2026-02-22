@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -494,6 +495,14 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	table := strconv.Itoa(tableNum)
 	mark := fmt.Sprintf("0x%x", tableNum) // Use table number as mark
 
+	// Step 0: Clean up stale MARK rules for this table from previous VIPs.
+	// When a client reconnects with a different VIP (e.g., .2 -> .3), the old
+	// MARK rule (-s oldVIP -j MARK --set-mark 0xNN) stays because the check in
+	// Step 1 only looks for the CURRENT clientIP. Remove ALL MARK rules that set
+	// the same mark value, regardless of source IP. This prevents stale rules
+	// from accumulating across VIP changes.
+	w.cleanupStaleMarkRules(mark, clientIP)
+
 	// Step 1: Add mangle PREROUTING rule to mark packets from this client
 	// First check if rule exists
 	checkMarkCmd := execCommand("iptables", "-t", "mangle", "-C", "PREROUTING",
@@ -538,6 +547,52 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 
 	logger.Debug("Added routing rules for %s: mark=%s, table=%s", clientIP, mark, table)
 	return nil
+}
+
+// cleanupStaleMarkRules removes iptables mangle PREROUTING MARK rules that set the
+// given mark value but from a source IP OTHER than currentClientIP. This handles
+// VIP changes (e.g., client reconnects with .3 instead of .2): the old MARK rule
+// for .2 would still route traffic to the same table, but it's dead weight and can
+// cause confusion during diagnostics. Also cleans up stale source-based ip rules.
+func (w *WebSocketAgent) cleanupStaleMarkRules(mark, currentClientIP string) {
+	// List all mangle PREROUTING rules to find ones with our mark
+	listCmd := execCommand("iptables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
+	output, err := listCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		// Match rules like: -A PREROUTING -s 10.100.126.2/32 -j MARK --set-xmark 0x12d/0xffffffff
+		if !strings.Contains(line, mark) || !strings.Contains(line, "MARK") {
+			continue
+		}
+		// Extract source IP from the rule
+		parts := strings.Fields(line)
+		srcIP := ""
+		for i, p := range parts {
+			if p == "-s" && i+1 < len(parts) {
+				srcIP = strings.TrimSuffix(parts[i+1], "/32")
+				break
+			}
+		}
+		if srcIP == "" || srcIP == currentClientIP {
+			continue // Not stale, or it's the current VIP
+		}
+		// This is a stale rule from a previous VIP - remove it
+		logger.Info("Removing stale MARK rule for old VIP %s (mark=%s, current VIP=%s)", srcIP, mark, currentClientIP)
+		delCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
+			"-s", srcIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
+		_ = delCmd.Run()
+
+		// Also remove stale source-based ip rule for the old VIP
+		srcPriority := strconv.Itoa(overlayClientRulePriority)
+		delSrcCmd := execCommand("ip", "rule", "del", "from", srcIP+"/32", "priority", srcPriority) // #nosec G204
+		if delSrcCmd.Run() == nil {
+			logger.Info("Removed stale source-based ip rule for old VIP %s", srcIP)
+		}
+	}
 }
 
 // disableRpFilter disables reverse path filtering which can block policy-routed traffic
@@ -1411,5 +1466,222 @@ func (w *WebSocketAgent) getOverlayClientRoutingStatusCommand(args map[string]in
 	return &CommandResult{
 		Success: true,
 		Result:  status,
+	}
+}
+
+// ============================================================================
+// IPV6 ROUTING SUPPORT
+// ============================================================================
+//
+// Dual-stack VIP routing for IPSec clients with both IPv4 and IPv6 virtual IPs.
+// Mirrors the IPv4 routing primitives using ip -6, ip6tables, and IPv6 addresses.
+
+// setupClientRoutingTableIPv6 sets up an IPv6 default route in the routing table.
+// Reuses the same table number as IPv4 - Linux supports dual-stack in a single table.
+func (w *WebSocketAgent) setupClientRoutingTableIPv6(tableNum int, gatewayIPv4 string, exitPeerID int) error {
+	table := strconv.Itoa(tableNum)
+	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
+
+	// Add IPv6 default route through the veth interface.
+	// We use the link-local address of the veth peer (fe80::1) as next-hop,
+	// or just use the device directly (no gateway needed for point-to-point).
+	routeCmd := execCommand("ip", "-6", "route", "replace", "default",
+		"dev", veth0, "table", table) // #nosec G204
+	if output, err := routeCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ip -6 route add default dev %s table %s failed: %w (%s)", veth0, table, err, string(output))
+	}
+
+	logger.Debug("Setup IPv6 routing table %d with default dev %s", tableNum, veth0)
+	return nil
+}
+
+// addClientRoutingRuleIPv6 adds IPv6 policy routing rules for a client's IPv6 VIP.
+func (w *WebSocketAgent) addClientRoutingRuleIPv6(clientIPv6 string, tableNum int) error {
+	table := strconv.Itoa(tableNum)
+	mark := fmt.Sprintf("0x%x", tableNum)
+
+	// Step 1: ip6tables mangle PREROUTING rule to mark IPv6 packets from this client
+	checkMarkCmd := execCommand("ip6tables", "-t", "mangle", "-C", "PREROUTING",
+		"-s", clientIPv6, "-j", "MARK", "--set-mark", mark) // #nosec G204
+	if checkMarkCmd.Run() != nil {
+		addMarkCmd := execCommand("ip6tables", "-t", "mangle", "-A", "PREROUTING",
+			"-s", clientIPv6, "-j", "MARK", "--set-mark", mark) // #nosec G204
+		if output, err := addMarkCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to add ip6tables mangle mark rule: %v (%s)", err, string(output))
+		} else {
+			logger.Debug("Added ip6tables mangle mark rule for %s -> mark %s", clientIPv6, mark)
+		}
+	}
+
+	// Step 2: IPv6 fwmark ip rule
+	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)
+	delFwmarkCmd := execCommand("ip", "-6", "rule", "del", "fwmark", mark, "priority", fwmarkPriority) // #nosec G204
+	_ = delFwmarkCmd.Run()
+
+	addFwmarkCmd := execCommand("ip", "-6", "rule", "add", "fwmark", mark,
+		"table", table, "priority", fwmarkPriority) // #nosec G204
+	if output, err := addFwmarkCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to add IPv6 fwmark rule: %v (%s)", err, string(output))
+	}
+
+	// Step 3: IPv6 source-based ip rule
+	srcPriority := strconv.Itoa(overlayClientRulePriority)
+	delSrcCmd := execCommand("ip", "-6", "rule", "del", "from", clientIPv6+"/128", "priority", srcPriority) // #nosec G204
+	_ = delSrcCmd.Run()
+
+	addSrcCmd := execCommand("ip", "-6", "rule", "add", "from", clientIPv6+"/128",
+		"table", table, "priority", srcPriority) // #nosec G204
+	if output, err := addSrcCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ip -6 rule add (source) failed: %w (%s)", err, string(output))
+	}
+
+	logger.Debug("Added IPv6 routing rules for %s: mark=%s, table=%s", clientIPv6, mark, table)
+	return nil
+}
+
+// ensureNATMasqueradeIPv6 ensures IPv6 MASQUERADE is set up in the exit namespace.
+func (w *WebSocketAgent) ensureNATMasqueradeIPv6(exitPeerID int, exitNamespace string) error {
+	tunnelInterface := strings.TrimPrefix(exitNamespace, "ns-")
+	if tunnelInterface == exitNamespace {
+		return fmt.Errorf("invalid namespace format: %s", exitNamespace)
+	}
+
+	checkCmd := execCommand("ip", "netns", "exec", exitNamespace,
+		"ip6tables", "-t", "nat", "-C", "POSTROUTING",
+		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
+	if checkCmd.Run() == nil {
+		return nil
+	}
+
+	addCmd := execCommand("ip", "netns", "exec", exitNamespace,
+		"ip6tables", "-t", "nat", "-A", "POSTROUTING",
+		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ip6tables MASQUERADE in namespace %s failed: %w (%s)", exitNamespace, err, string(output))
+	}
+
+	logger.Info("Added IPv6 NAT MASQUERADE in namespace %s on interface %s", exitNamespace, tunnelInterface)
+	return nil
+}
+
+// ensureVIPSubnetMasqueradeIPv6 ensures an ip6tables MASQUERADE rule for the given IPv6 VIP.
+// Uses /112 prefix to match the entire IPv6 VIP pool.
+func (w *WebSocketAgent) ensureVIPSubnetMasqueradeIPv6(ipv6VIP string) error {
+	if ipv6VIP == "" {
+		return nil
+	}
+
+	// Derive the /112 subnet from the VIP address
+	// VIP is like "fd0a:6400:7e00::2", subnet is "fd0a:6400:7e00::/112"
+	subnet := w.getIPv6VIPSubnet(ipv6VIP)
+	if subnet == "" {
+		return fmt.Errorf("cannot derive IPv6 subnet from VIP %s", ipv6VIP)
+	}
+
+	checkCmd := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING",
+		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	if checkCmd.Run() == nil {
+		return nil
+	}
+
+	addCmd := execCommand("ip6tables", "-t", "nat", "-I", "POSTROUTING", "1",
+		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ip6tables MASQUERADE for %s failed: %w (%s)", subnet, err, string(output))
+	}
+
+	logger.Info("Added IPv6 VIP subnet MASQUERADE for %s on all interfaces", subnet)
+	return nil
+}
+
+// getIPv6VIPSubnet derives the /112 subnet from an IPv6 VIP address.
+// Input:  "fd0a:6400:7e00::2" -> "fd0a:6400:7e00::/112"
+func (w *WebSocketAgent) getIPv6VIPSubnet(ipv6VIP string) string {
+	ip := net.ParseIP(ipv6VIP)
+	if ip == nil {
+		return ""
+	}
+	// Zero out the last 16 bits (128 - 112 = 16 host bits)
+	ip16 := ip.To16()
+	if ip16 == nil {
+		return ""
+	}
+	ip16[14] = 0
+	ip16[15] = 0
+	return ip16.String() + "/112"
+}
+
+// removeAllMarkRulesForMarkIPv6 removes ALL ip6tables mangle PREROUTING rules that set
+// the given mark value, regardless of source IP.
+func (w *WebSocketAgent) removeAllMarkRulesForMarkIPv6(mark string) {
+	listCmd := execCommand("ip6tables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
+	output, err := listCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.Contains(line, mark) || !strings.Contains(line, "MARK") {
+			continue
+		}
+		parts := strings.Fields(line)
+		srcIP := ""
+		for i, p := range parts {
+			if p == "-s" && i+1 < len(parts) {
+				srcIP = parts[i+1]
+				break
+			}
+		}
+		if srcIP == "" {
+			continue
+		}
+		logger.Info("Removing IPv6 MARK rule for %s (mark=%s)", srcIP, mark)
+		delCmd := execCommand("ip6tables", "-t", "mangle", "-D", "PREROUTING",
+			"-s", srcIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
+		_ = delCmd.Run()
+	}
+}
+
+// removeIPv6RulesForTable removes all IPv6 ip rules referencing the given routing table.
+func (w *WebSocketAgent) removeIPv6RulesForTable(tableNum int) {
+	table := strconv.Itoa(tableNum)
+	listCmd := execCommand("ip", "-6", "rule", "show") // #nosec G204
+	output, err := listCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		if !strings.Contains(line, "lookup "+table) {
+			continue
+		}
+		// Parse priority from the line (format: "999:  from ...")
+		parts := strings.SplitN(strings.TrimSpace(line), ":", 2)
+		if len(parts) < 2 {
+			continue
+		}
+		priority := strings.TrimSpace(parts[0])
+		logger.Info("Removing IPv6 ip rule for table %s (priority %s)", table, priority)
+
+		// Extract "from" clause if present
+		fromIdx := strings.Index(line, "from ")
+		if fromIdx >= 0 {
+			rest := line[fromIdx+5:]
+			from := strings.Fields(rest)[0]
+			delCmd := execCommand("ip", "-6", "rule", "del", "from", from,
+				"priority", priority) // #nosec G204
+			_ = delCmd.Run()
+		} else if strings.Contains(line, "fwmark") {
+			// fwmark rule
+			fwmarkIdx := strings.Index(line, "fwmark ")
+			if fwmarkIdx >= 0 {
+				rest := line[fwmarkIdx+7:]
+				fwmark := strings.Fields(rest)[0]
+				delCmd := execCommand("ip", "-6", "rule", "del", "fwmark", fwmark,
+					"priority", priority) // #nosec G204
+				_ = delCmd.Run()
+			}
+		}
 	}
 }

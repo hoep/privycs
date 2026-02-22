@@ -136,7 +136,9 @@
           <Transition
             name="submenu"
             @enter="onSubmenuEnter"
+            @after-enter="onSubmenuAfterEnter"
             @leave="onSubmenuLeave"
+            @after-leave="onSubmenuAfterLeave"
           >
             <div v-if="vpnMenuExpanded && !collapsed" class="ml-4 mt-1 space-y-1">
               <template v-for="child in item.children" :key="child.name">
@@ -890,6 +892,13 @@ const onSubmenuEnter = (el: Element) => {
   })
 }
 
+const onSubmenuAfterEnter = (el: Element) => {
+  const element = el as HTMLElement
+  element.style.height = ''
+  element.style.overflow = ''
+  element.style.transition = ''
+}
+
 const onSubmenuLeave = (el: Element) => {
   const element = el as HTMLElement
   element.style.height = element.scrollHeight + 'px'
@@ -899,6 +908,13 @@ const onSubmenuLeave = (el: Element) => {
     element.style.transition = 'height 0.2s ease-in-out'
     element.style.height = '0'
   })
+}
+
+const onSubmenuAfterLeave = (el: Element) => {
+  const element = el as HTMLElement
+  element.style.height = ''
+  element.style.overflow = ''
+  element.style.transition = ''
 }
 
 // Format net change with compact notation for large numbers

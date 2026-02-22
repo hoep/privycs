@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -34,16 +35,18 @@ const (
 type ipsecSAState struct {
 	ConnectionName string
 	RemoteID       string
-	VirtualIP      string
+	VirtualIP      string // IPv4 VIP (e.g., "10.100.126.2")
+	VirtualIPv6    string // IPv6 VIP (e.g., "fd0a:6400:7e00::2") - assigned from dual-stack pool
 	RemoteAddress  string // Real remote IP (e.g., from "remote ... @ 2a03:...[4500]")
 	State          string
 	LastSeen       time.Time
 }
 
-// pendingDisconnect tracks a debounced disconnect with the VIP at time of disappearance
+// pendingDisconnect tracks a debounced disconnect with the VIPs at time of disappearance
 type pendingDisconnect struct {
-	Timer *time.Timer
-	VIP   string // VIP when the SA disappeared, used to detect VIP changes on reappearance
+	Timer  *time.Timer
+	VIP    string // IPv4 VIP when the SA disappeared
+	VIPv6  string // IPv6 VIP when the SA disappeared
 }
 
 // ipsecSAMonitor manages periodic SA polling
@@ -125,15 +128,16 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 			// Check if this SA reappeared while a disconnect was pending (rekey / brief blip)
 			if pd, pending := m.pendingDisconnects[key]; pending {
 				pd.Timer.Stop()
-				oldVIP := pd.VIP
 				delete(m.pendingDisconnects, key)
 				// Restore into known map with updated state
 				sa.LastSeen = time.Now()
 				m.known[key] = sa
 				// If VIP changed during debounce, notify gateway so routing gets updated
-				if sa.VirtualIP != oldVIP && sa.VirtualIP != "" {
-					logger.Info("IPSec SA reappeared with different VIP during debounce: %s %s -> %s, sending routing update",
-						sa.ConnectionName, oldVIP, sa.VirtualIP)
+				vipChanged := sa.VirtualIP != pd.VIP && sa.VirtualIP != ""
+				vip6Changed := sa.VirtualIPv6 != pd.VIPv6 && sa.VirtualIPv6 != ""
+				if vipChanged || vip6Changed {
+					logger.Info("IPSec SA reappeared with different VIP during debounce: %s %s/%s -> %s/%s, sending routing update",
+						sa.ConnectionName, pd.VIP, pd.VIPv6, sa.VirtualIP, sa.VirtualIPv6)
 					m.sendConnectedEvent(sa)
 				} else {
 					logger.Info("IPSec SA reappeared during debounce window (same VIP %s), cancelled disconnect: %s",
@@ -151,13 +155,14 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 		} else {
 			// Existing SA - check if VIP changed (happens during rekey when
 			// strongSwan pool assigns a different address)
-			if sa.VirtualIP != "" && existing.VirtualIP != sa.VirtualIP {
-				logger.Info("IPSec SA VIP changed: %s %s -> %s (remote=%s), sending routing update",
-					sa.ConnectionName, existing.VirtualIP, sa.VirtualIP, sa.RemoteID)
-				// Update the stored VIP
+			vipChanged := sa.VirtualIP != "" && existing.VirtualIP != sa.VirtualIP
+			vip6Changed := sa.VirtualIPv6 != "" && existing.VirtualIPv6 != sa.VirtualIPv6
+			if vipChanged || vip6Changed {
+				logger.Info("IPSec SA VIP changed: %s %s/%s -> %s/%s (remote=%s), sending routing update",
+					sa.ConnectionName, existing.VirtualIP, existing.VirtualIPv6, sa.VirtualIP, sa.VirtualIPv6, sa.RemoteID)
 				existing.VirtualIP = sa.VirtualIP
+				existing.VirtualIPv6 = sa.VirtualIPv6
 				existing.RemoteAddress = sa.RemoteAddress
-				// Notify gateway so it can update routing rules for the new VIP
 				m.sendConnectedEvent(existing)
 			}
 			existing.LastSeen = time.Now()
@@ -181,12 +186,14 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 				ConnectionName: sa.ConnectionName,
 				RemoteID:       sa.RemoteID,
 				VirtualIP:      sa.VirtualIP,
+				VirtualIPv6:    sa.VirtualIPv6,
 				RemoteAddress:  sa.RemoteAddress,
 				State:          sa.State,
 				LastSeen:       sa.LastSeen,
 			}
 			m.pendingDisconnects[key] = &pendingDisconnect{
-				VIP: sa.VirtualIP,
+				VIP:   sa.VirtualIP,
+				VIPv6: sa.VirtualIPv6,
 				Timer: time.AfterFunc(saDisconnectDebounce, func() {
 					m.mu.Lock()
 					defer m.mu.Unlock()
@@ -227,6 +234,7 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 	var currentConn string
 	var currentRemoteID string
 	var currentVIP string
+	var currentVIPv6 string
 	var currentRemoteAddr string
 
 	for _, line := range lines {
@@ -244,13 +252,25 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 				if currentRemoteID == "" {
 					key = currentConn + ":" + currentVIP
 				}
-				states[key] = &ipsecSAState{
+				newState := &ipsecSAState{
 					ConnectionName: currentConn,
 					RemoteID:       currentRemoteID,
 					VirtualIP:      currentVIP,
+					VirtualIPv6:    currentVIPv6,
 					RemoteAddress:  currentRemoteAddr,
 					State:          "ESTABLISHED",
 					LastSeen:       time.Now(),
+				}
+				// Deduplicate: when multiple IKE SAs exist for the same connection+identity
+				// (e.g., iOS connecting via both IPv4 and IPv6 transport), pick the one with
+				// the lower VIP for deterministic tie-breaking to prevent VIP alternation.
+				if existing, ok := states[key]; ok {
+					if currentVIP >= existing.VirtualIP {
+						newState = nil // keep existing, skip this one
+					}
+				}
+				if newState != nil {
+					states[key] = newState
 				}
 			}
 
@@ -260,6 +280,7 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 			}
 			currentRemoteID = ""
 			currentVIP = ""
+			currentVIPv6 = ""
 			currentRemoteAddr = ""
 			continue
 		}
@@ -269,7 +290,7 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 		}
 
 		// IKE SA "remote" line (2 spaces indent):
-		// "  remote 'alice-iphone-shielded@privycs.com' @ 2a03:...[4500] [10.100.126.2]"
+		// "  remote 'user@domain' @ 2a03:...[4500] [10.100.126.2] [fd0a:6400:7e00::2]"
 		if strings.HasPrefix(line, "  remote ") && !strings.HasPrefix(line, "    ") {
 			// Extract remote ID from quoted string
 			if idx1 := strings.Index(trimmed, "'"); idx1 >= 0 {
@@ -282,19 +303,25 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 			// e.g., "@ 2001:db8:f604:8bff:1cb1:3dde:2a91:4e3a[4500]"
 			currentRemoteAddr = extractRemoteAddressFromLine(trimmed)
 
-			// Extract VIP from last bracket group [10.100.126.2]
-			// The last [...] that looks like an IP is the VIP
-			currentVIP = extractVIPFromBrackets(trimmed)
+			// Extract both IPv4 and IPv6 VIPs from bracket groups
+			currentVIP, currentVIPv6 = extractVIPsFromBrackets(trimmed)
 			continue
 		}
 
 		// Child SA "remote" traffic selector line (4+ spaces indent):
-		// "    remote 10.100.126.2/32"
+		// "    remote 10.100.126.2/32" or "    remote 10.100.126.2/32 fd0a:6400:7e00::2/128"
 		if strings.HasPrefix(line, "    ") && strings.HasPrefix(trimmed, "remote ") && currentVIP == "" {
-			// Parse traffic selector for VIP
+			// Parse traffic selectors for VIPs (may contain both IPv4 and IPv6)
 			parts := strings.Fields(trimmed)
-			if len(parts) >= 2 {
-				currentVIP = extractVIPFromTrafficSelector(parts[1])
+			for i := 1; i < len(parts); i++ {
+				ts := parts[i]
+				if strings.Contains(ts, ":") && currentVIPv6 == "" {
+					// IPv6 traffic selector
+					currentVIPv6 = extractVIPFromTrafficSelector(ts)
+				} else if strings.Contains(ts, ".") && currentVIP == "" {
+					// IPv4 traffic selector
+					currentVIP = extractVIPFromTrafficSelector(ts)
+				}
 			}
 		}
 	}
@@ -305,48 +332,79 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 		if currentRemoteID == "" {
 			key = currentConn + ":" + currentVIP
 		}
-		states[key] = &ipsecSAState{
+		newState := &ipsecSAState{
 			ConnectionName: currentConn,
 			RemoteID:       currentRemoteID,
 			VirtualIP:      currentVIP,
+			VirtualIPv6:    currentVIPv6,
 			RemoteAddress:  currentRemoteAddr,
 			State:          "ESTABLISHED",
 			LastSeen:       time.Now(),
+		}
+		// Deduplicate: same logic as mid-loop save
+		if existing, ok := states[key]; ok {
+			if currentVIP >= existing.VirtualIP {
+				newState = nil
+			}
+		}
+		if newState != nil {
+			states[key] = newState
 		}
 	}
 
 	return states
 }
 
-// extractVIPFromBrackets extracts a virtual IP from the last bracket group in a remote line.
-// Input:  "remote 'user@domain' @ 2001:db8:...[4500] [10.100.126.2]"
-// Output: "10.100.126.2"
+// extractVIPFromBrackets extracts an IPv4 virtual IP from bracket groups (legacy wrapper).
 func extractVIPFromBrackets(line string) string {
-	// Find all [...] groups, the VIP is typically the last one that looks like an IP
-	lastOpen := -1
-	for i := len(line) - 1; i >= 0; i-- {
-		if line[i] == ']' {
-			// Find matching [
-			for j := i - 1; j >= 0; j-- {
-				if line[j] == '[' {
-					content := line[j+1 : i]
-					// Check if it looks like an IP (contains dots, no colons for port)
-					if strings.Contains(content, ".") && !strings.Contains(content, ":") {
-						// Looks like an IPv4 address
-						return strings.TrimSpace(content)
-					}
-					lastOpen = j
+	ipv4, _ := extractVIPsFromBrackets(line)
+	return ipv4
+}
+
+// extractVIPsFromBrackets extracts both IPv4 and IPv6 VIPs from bracket groups in a remote line.
+// Input:  "remote 'user@domain' @ 2a03:...[4500] [10.100.126.3 fd0a:647e::1]"
+// Output: "10.100.126.3", "fd0a:647e::1"
+// strongSwan puts multiple VIPs in a single bracket group separated by spaces.
+// Bracket groups that are just port numbers (e.g., [4500]) are skipped.
+func extractVIPsFromBrackets(line string) (ipv4VIP, ipv6VIP string) {
+	// Extract all bracket contents
+	var brackets []string
+	for i := 0; i < len(line); i++ {
+		if line[i] == '[' {
+			for j := i + 1; j < len(line); j++ {
+				if line[j] == ']' {
+					brackets = append(brackets, strings.TrimSpace(line[i+1:j]))
+					i = j
 					break
 				}
 			}
-			if lastOpen >= 0 {
-				// Continue searching backwards for another bracket group
-				i = lastOpen
-				lastOpen = -1
+		}
+	}
+
+	// Classify each token from bracket contents.
+	// A single bracket group may contain multiple space-separated VIPs,
+	// e.g. "[10.100.126.3 fd0a:647e::1]" -> tokens ["10.100.126.3", "fd0a:647e::1"]
+	for _, content := range brackets {
+		if content == "" {
+			continue
+		}
+		tokens := strings.Fields(content)
+		for _, token := range tokens {
+			// Skip pure port numbers (e.g., "4500")
+			if !strings.Contains(token, ".") && !strings.Contains(token, ":") {
+				continue
+			}
+			// IPv4 VIP: contains dots, no colons
+			if strings.Contains(token, ".") && !strings.Contains(token, ":") && ipv4VIP == "" {
+				ipv4VIP = token
+			}
+			// IPv6 VIP: 2+ colons means it's an IPv6 address
+			if strings.Count(token, ":") >= 2 && ipv6VIP == "" {
+				ipv6VIP = token
 			}
 		}
 	}
-	return ""
+	return
 }
 
 // extractRemoteAddressFromLine extracts the real remote IP address from a swanctl remote line.
@@ -384,37 +442,51 @@ func extractRemoteAddressFromLine(line string) string {
 
 // sendConnectedEvent sends ipsec_client_connected to gateway
 func (m *ipsecSAMonitor) sendConnectedEvent(sa *ipsecSAState) {
+	data := map[string]interface{}{
+		"connection_name":   sa.ConnectionName,
+		"remote_id":         sa.RemoteID,
+		"client_virtual_ip": sa.VirtualIP,
+		"remote_address":    sa.RemoteAddress,
+		"interface_name":    sa.ConnectionName,
+	}
+	if sa.VirtualIPv6 != "" {
+		data["client_virtual_ip_ipv6"] = sa.VirtualIPv6
+	}
+
 	msg := GatewayMessage{
 		Type:      "ipsec_client_connected",
 		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"connection_name":   sa.ConnectionName,
-			"remote_id":         sa.RemoteID,
-			"client_virtual_ip": sa.VirtualIP,
-			"remote_address":    sa.RemoteAddress,
-			"interface_name":    sa.ConnectionName,
-		},
+		Data:      data,
 	}
 
 	if err := m.agent.sendMessage(msg); err != nil {
 		logger.Error("Failed to send ipsec_client_connected event: %v", err)
 	} else {
-		logger.Info("Sent ipsec_client_connected: connection=%s, vip=%s, remote=%s", sa.ConnectionName, sa.VirtualIP, sa.RemoteAddress)
+		ipv6Info := ""
+		if sa.VirtualIPv6 != "" {
+			ipv6Info = fmt.Sprintf(", vip6=%s", sa.VirtualIPv6)
+		}
+		logger.Info("Sent ipsec_client_connected: connection=%s, vip=%s%s, remote=%s", sa.ConnectionName, sa.VirtualIP, ipv6Info, sa.RemoteAddress)
 	}
 }
 
 // sendDisconnectedEvent sends ipsec_client_disconnected to gateway
 func (m *ipsecSAMonitor) sendDisconnectedEvent(sa *ipsecSAState) {
+	disconnData := map[string]interface{}{
+		"connection_name":   sa.ConnectionName,
+		"remote_id":         sa.RemoteID,
+		"client_virtual_ip": sa.VirtualIP,
+		"remote_address":    sa.RemoteAddress,
+		"interface_name":    sa.ConnectionName,
+	}
+	if sa.VirtualIPv6 != "" {
+		disconnData["client_virtual_ip_ipv6"] = sa.VirtualIPv6
+	}
+
 	msg := GatewayMessage{
 		Type:      "ipsec_client_disconnected",
 		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"connection_name":   sa.ConnectionName,
-			"remote_id":         sa.RemoteID,
-			"client_virtual_ip": sa.VirtualIP,
-			"remote_address":    sa.RemoteAddress,
-			"interface_name":    sa.ConnectionName,
-		},
+		Data:      disconnData,
 	}
 
 	if err := m.agent.sendMessage(msg); err != nil {

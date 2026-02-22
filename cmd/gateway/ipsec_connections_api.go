@@ -188,6 +188,14 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// Auto-generate client certificate if the interface has a CA and auth is pubkey
+	if iface.CAID != nil && *iface.CAID > 0 && iface.AuthMethod == "pubkey" {
+		g.autoIssueClientCert(r.Context(), iface, created)
+	}
+
+	// Re-fetch to include the updated remote_cert_id
+	created, _ = g.getIPSecConnectionByID(r.Context(), created.ID)
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	g.respondJSON(w, convertIPSecConnectionToResponse(*created))
@@ -721,4 +729,99 @@ func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionRespo
 		CreatedAt:      conn.CreatedAt,
 		UpdatedAt:      conn.UpdatedAt,
 	}
+}
+
+// autoIssueClientCert automatically generates a client certificate when a new
+// connection is created on a pubkey-authenticated interface with a CA.
+// The certificate CN is derived from the connection's remote_id (the client identity),
+// and SANs include both a DNS name and an email matching the remote_id.
+func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface, conn *IPSecConnection) {
+	if iface.CAID == nil || *iface.CAID <= 0 {
+		return
+	}
+	caID := *iface.CAID
+
+	// Determine the client identity (CN) from the connection's remote_id
+	// remote_id is from the SERVER's perspective = the client's identity
+	clientID := ""
+	if conn.RemoteID != nil {
+		clientID = *conn.RemoteID
+	}
+	if clientID == "" {
+		log.Printf("WARN: Auto-cert: connection %d has no remote_id, skipping cert generation", conn.ID)
+		return
+	}
+
+	// Extract CN from the identity: "user@domain.com" -> "user", "CN=user" -> "user"
+	cn := clientID
+	if idx := strings.Index(cn, "@"); idx > 0 {
+		cn = cn[:idx]
+	}
+
+	// Build SANs: DNS name (cn.server-fqdn) and email (original remote_id if it's an email)
+	var sans []string
+	if iface.LocalID != nil && *iface.LocalID != "" {
+		// DNS SAN: <cn>.<server-domain> e.g. "my-client.vpn1.example.com"
+		sans = append(sans, cn+"."+*iface.LocalID)
+	}
+	if strings.Contains(clientID, "@") {
+		// Email SAN: the full remote_id e.g. "my-client@privycs.com"
+		sans = append(sans, clientID)
+	}
+
+	// Load CA
+	ca, err := g.getIPSecCAByID(ctx, caID)
+	if err != nil {
+		log.Printf("WARN: Auto-cert: failed to load CA %d for connection %d: %v", caID, conn.ID, err)
+		return
+	}
+	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
+		log.Printf("WARN: Auto-cert: CA %d has no certificate data, skipping", caID)
+		return
+	}
+
+	// Get next serial
+	serial, err := g.getAndIncrementCASerial(ctx, caID)
+	if err != nil {
+		log.Printf("WARN: Auto-cert: failed to get serial for CA %d: %v", caID, err)
+		return
+	}
+
+	// Build certificate request
+	certReq := &CreateIPSecCertificateRequest{
+		CAID:                  caID,
+		CommonName:            cn,
+		CertificateType:       "client",
+		ValidityDays:          730, // 2 years
+		SubjectAltNames:       sans,
+		CRLDistributionPoints: ca.CRLDistributionPoints,
+	}
+
+	// Generate certificate
+	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, certReq, serial)
+	if err != nil {
+		log.Printf("WARN: Auto-cert: failed to generate client cert for connection %d: %v", conn.ID, err)
+		return
+	}
+
+	// Store in database
+	cert, err := g.createIPSecCertificate(ctx, certReq, certPEM, keyPEM)
+	if err != nil {
+		log.Printf("WARN: Auto-cert: failed to store client cert for connection %d: %v", conn.ID, err)
+		return
+	}
+
+	// Link certificate to connection
+	db := g.dbManager.GetDB()
+	_, err = db.ExecContext(ctx,
+		"UPDATE ipsec_connections SET remote_cert_id = $1, updated_at = NOW() WHERE id = $2",
+		cert.ID, conn.ID,
+	)
+	if err != nil {
+		log.Printf("WARN: Auto-cert: failed to link cert %d to connection %d: %v", cert.ID, conn.ID, err)
+		return
+	}
+
+	log.Printf("INFO: Auto-cert: issued client cert %q (id=%d, SANs=%v) for connection %q (id=%d)",
+		cn, cert.ID, sans, conn.ConnectionName, conn.ID)
 }

@@ -521,28 +521,32 @@ func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connection
 func (g *Gateway) syncIPSecBypassNetworksToAgent(ctx context.Context, connectionID int) {
 	var virtualIP sql.NullString
 	var agentID string
+	var interfaceID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ii.agent_id
+		SELECT ic.virtual_ip, ii.agent_id, ic.interface_id
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ic.id = $1
-	`, connectionID).Scan(&virtualIP, &agentID)
+	`, connectionID).Scan(&virtualIP, &agentID, &interfaceID)
 
 	if err != nil {
 		logger.Warning("Failed to get connection info for bypass sync: %v", err)
 		return
 	}
 
-	if !virtualIP.Valid || virtualIP.String == "" {
-		return
+	// Send bypass networks to agent for server-side routing (existing behavior)
+	if virtualIP.Valid && virtualIP.String != "" {
+		clientIP := virtualIP.String
+		if slashIdx := findSlash(clientIP); slashIdx != -1 {
+			clientIP = clientIP[:slashIdx]
+		}
+		g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, agentID)
 	}
 
-	clientIP := virtualIP.String
-	if slashIdx := findSlash(clientIP); slashIdx != -1 {
-		clientIP = clientIP[:slashIdx]
-	}
-
-	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, agentID)
+	// Trigger swanctl config regeneration with updated TS overrides.
+	// This ensures the server-side TS narrowing stays in sync when bypass networks
+	// are added/removed while the interface is running.
+	go g.regenerateIPSecInterfaceConfig(ctx, interfaceID)
 }
 
 // getIPSecBypassNetworkStrings returns enabled bypass network CIDR strings for a connection.

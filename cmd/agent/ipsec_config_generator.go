@@ -377,7 +377,14 @@ func (g *IPSecConfigGenerator) writeAuth(buf *bytes.Buffer, name string, auth *S
 		buf.WriteString(fmt.Sprintf("%s    auth = %s\n", prefix, auth.Auth))
 	}
 	if auth.ID != "" {
-		buf.WriteString(fmt.Sprintf("%s    id = %s\n", prefix, auth.ID))
+		// DN identities (e.g., "O=Privycs, CN=name") must be quoted in swanctl.conf.
+		// Without quotes, strongSwan parses the comma as a value separator and
+		// truncates the identity. Detect DNs by the presence of key=value patterns.
+		id := auth.ID
+		if needsDNQuoting(id) {
+			id = "\"" + id + "\""
+		}
+		buf.WriteString(fmt.Sprintf("%s    id = %s\n", prefix, id))
 	}
 	if auth.EAPType != "" {
 		buf.WriteString(fmt.Sprintf("%s    eap_id = %s\n", prefix, auth.EAPType))
@@ -396,6 +403,31 @@ func (g *IPSecConfigGenerator) writeAuth(buf *bytes.Buffer, name string, auth *S
 	}
 
 	buf.WriteString(fmt.Sprintf("%s}\n", prefix))
+}
+
+// needsDNQuoting returns true if the identity string looks like a Distinguished Name
+// that contains commas (e.g., "O=Privycs, CN=name"). Such identities must be quoted
+// in swanctl.conf to prevent strongSwan from treating the comma as a value separator.
+func needsDNQuoting(id string) bool {
+	// Already quoted
+	if strings.HasPrefix(id, "\"") && strings.HasSuffix(id, "\"") {
+		return false
+	}
+	// Email-style identities don't need quoting
+	if strings.Contains(id, "@") {
+		return false
+	}
+	// DN identities contain key=value pairs like CN=, O=, OU=, C=
+	dnPrefixes := []string{"CN=", "O=", "OU=", "C=", "L=", "ST=", "DC="}
+	hasKeyValue := false
+	for _, prefix := range dnPrefixes {
+		if strings.Contains(id, prefix) {
+			hasKeyValue = true
+			break
+		}
+	}
+	// Only quote if it has DN key=value patterns AND contains commas
+	return hasKeyValue && strings.Contains(id, ",")
 }
 
 // writeChild writes a child SA configuration block

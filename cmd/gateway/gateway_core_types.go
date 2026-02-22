@@ -136,10 +136,11 @@ type Gateway struct {
 	ipsecDisconnectMu     sync.Mutex
 }
 
-// ipsecPendingDisconnect tracks a pending routing teardown with the VIP that routing was set up for
+// ipsecPendingDisconnect tracks a pending routing teardown with the VIPs that routing was set up for
 type ipsecPendingDisconnect struct {
-	Timer *time.Timer
-	VIP   string // The VIP that current routing rules are configured for
+	Timer  *time.Timer
+	VIP    string // IPv4 VIP that current routing rules are configured for
+	VIPv6  string // IPv6 VIP for dual-stack routing teardown
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

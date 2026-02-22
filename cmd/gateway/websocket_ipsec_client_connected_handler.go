@@ -31,6 +31,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	connectionName, _ := msg.Data["connection_name"].(string)
 	remoteID, _ := msg.Data["remote_id"].(string)
 	clientVirtualIP, _ := msg.Data["client_virtual_ip"].(string)
+	clientVirtualIPv6, _ := msg.Data["client_virtual_ip_ipv6"].(string)
 	remoteAddress, _ := msg.Data["remote_address"].(string)
 
 	if connectionName == "" || clientVirtualIP == "" {
@@ -38,17 +39,28 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		return
 	}
 
-	logger.Info("IPSec client connected: agent=%s, connection=%s, remote=%s, vip=%s, addr=%s",
-		agent.ID, connectionName, remoteID, clientVirtualIP, remoteAddress)
+	ipv6Info := ""
+	if clientVirtualIPv6 != "" {
+		ipv6Info = fmt.Sprintf(", vip6=%s", clientVirtualIPv6)
+	}
+	logger.Info("IPSec client connected: agent=%s, connection=%s, remote=%s, vip=%s%s, addr=%s",
+		agent.ID, connectionName, remoteID, clientVirtualIP, ipv6Info, remoteAddress)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	db := g.dbManager.GetDB()
 
-	// Step 0: Cancel any pending disconnect timer for this connection.
-	// This is checked early (before DB lookup) by doing a pre-scan once we know the connectionID.
-	// We defer the actual cancellation to after the DB lookup gives us the connectionID.
+	// Step 0: Resolve bypass connection names back to the base interface name.
+	// When a client matches a per-identity bypass TS override connection block
+	// (e.g., "ipsShield1-bypass-user-example-com"), the SA monitor reports that
+	// name as the connection_name. But the DB stores the base interface name
+	// ("ipsShield1"). Strip the "-bypass-*" suffix for DB lookups.
+	interfaceLookupName := connectionName
+	if idx := strings.Index(connectionName, "-bypass-"); idx > 0 {
+		interfaceLookupName = connectionName[:idx]
+		logger.Info("IPSec: Resolved bypass connection '%s' to base interface '%s'", connectionName, interfaceLookupName)
+	}
 
 	// Step 1: Match connection in DB.
 	// The SA name from strongSwan (connection_name) maps to the interface name
@@ -66,7 +78,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		WHERE ii.interface_name = $1 AND ii.agent_id = $2
 		  AND ic.remote_id = $3
 		LIMIT 1
-	`, connectionName, agent.ID, remoteID).Scan(&connectionID, &interfaceID, &interfaceRole)
+	`, interfaceLookupName, agent.ID, remoteID).Scan(&connectionID, &interfaceID, &interfaceRole)
 
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2: Match by interface_name + connection_name containing remote_id prefix
@@ -82,7 +94,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 			WHERE ii.interface_name = $1 AND ii.agent_id = $2
 			  AND LOWER(ic.connection_name) = LOWER($3)
 			LIMIT 1
-		`, connectionName, agent.ID, remoteUser).Scan(&connectionID, &interfaceID, &interfaceRole)
+		`, interfaceLookupName, agent.ID, remoteUser).Scan(&connectionID, &interfaceID, &interfaceRole)
 	}
 
 	if err == sql.ErrNoRows && remoteID != "" {
@@ -103,7 +115,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 				WHERE ii.interface_name = $1 AND ii.agent_id = $2
 				  AND cert.common_name = $3
 				LIMIT 1
-			`, connectionName, agent.ID, cn).Scan(&connectionID, &interfaceID, &interfaceRole)
+			`, interfaceLookupName, agent.ID, cn).Scan(&connectionID, &interfaceID, &interfaceRole)
 		}
 	}
 
@@ -115,7 +127,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 			WHERE ii.interface_name = $1 AND ii.agent_id = $2
 			LIMIT 1
-		`, connectionName, agent.ID).Scan(&connectionID, &interfaceID, &interfaceRole)
+		`, interfaceLookupName, agent.ID).Scan(&connectionID, &interfaceID, &interfaceRole)
 	}
 
 	if err != nil {
@@ -196,23 +208,18 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		return
 	}
 
-	// Step 6: ALWAYS clean up old routing before setting up new routing.
+	// Step 6: Set up routing for new VIP, but handle old VIP carefully.
 	// IPSec VIPs are dynamic (pool-assigned) and can change on every reconnect or rekey.
-	// Unlike WireGuard (static IPs), we cannot assume old routing rules match the current VIP.
-	// This is critical for security: stale routing rules cause traffic to leak via eth0
-	// (exposing the server's public IP to shielded clients).
-	if oldVIP.Valid && oldVIP.String != "" && oldVIP.String != clientVirtualIP {
-		// VIP changed: explicitly clean up old VIP routing
-		logger.Info("IPSec connection %d: VIP changed %s -> %s, cleaning up old routing", connectionID, oldVIP.String, clientVirtualIP)
-		cleanupCmd := map[string]interface{}{
-			"command": "remove_ipsec_overlay_client_routing",
-			"args": map[string]interface{}{
-				"connection_id":     connectionID,
-				"client_virtual_ip": oldVIP.String,
-			},
-		}
-		g.sendOverlayRoutingCommand(agent.ID, cleanupCmd)
-		time.Sleep(300 * time.Millisecond)
+	// IMPORTANT: When VIP changes, do NOT tear down old VIP routing immediately.
+	// The old SA may still be active (e.g., client connects via both IPv4 and IPv6,
+	// or during rekey overlap). Tearing down old VIP routing while the old SA still
+	// carries traffic causes that traffic to fall through to eth0, exposing the
+	// server's public IP. The old VIP routing is cleaned up naturally when the
+	// old SA disconnects and the disconnect handler fires.
+	if vipChanged {
+		// VIP changed: set up routing for NEW VIP, keep old VIP routing intact.
+		// Old routing will be cleaned up by the disconnect handler when the old SA dies.
+		logger.Info("IPSec connection %d: VIP changed %s -> %s, setting up routing for new VIP (old VIP routing stays until old SA disconnects)", connectionID, oldVIP.String, clientVirtualIP)
 	} else if !routingStillIntact {
 		// Same VIP but routing might be stale (e.g., after system restart or
 		// previous cleanup failure): clean up current VIP routing to start fresh
@@ -231,7 +238,7 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 	// Step 7: Set up routing for the current VIP.
 	// Even if routingStillIntact=true (same VIP, reconnect within grace window),
 	// we still verify routing is correct by running setup (it's idempotent).
-	g.processIPSecAutoRouting(ctx, agent.ID, connectionID, clientVirtualIP, connectionName)
+	g.processIPSecAutoRouting(ctx, agent.ID, connectionID, clientVirtualIP, clientVirtualIPv6, connectionName)
 }
 
 // handleIPSecClientDisconnected processes an ipsec_client_disconnected event from agent
@@ -239,6 +246,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	connectionName, _ := msg.Data["connection_name"].(string)
 	remoteID, _ := msg.Data["remote_id"].(string)
 	clientVirtualIP, _ := msg.Data["client_virtual_ip"].(string)
+	clientVirtualIPv6, _ := msg.Data["client_virtual_ip_ipv6"].(string)
 
 	if connectionName == "" {
 		logger.Error("Invalid ipsec_client_disconnected message from agent %s: missing connection_name", agent.ID)
@@ -252,6 +260,12 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	defer cancel()
 
 	db := g.dbManager.GetDB()
+
+	// Resolve bypass connection names back to base interface name (same as connect handler)
+	interfaceLookupName := connectionName
+	if idx := strings.Index(connectionName, "-bypass-"); idx > 0 {
+		interfaceLookupName = connectionName[:idx]
+	}
 
 	// Step 1: Match connection in DB using same multi-strategy lookup as connect handler.
 	// We avoid matching on virtual_ip because the SA monitor may report a different VIP
@@ -267,7 +281,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		WHERE ii.interface_name = $1 AND ii.agent_id = $2
 		  AND ic.remote_id = $3
 		LIMIT 1
-	`, connectionName, agent.ID, remoteID).Scan(&connectionID, &storedVIP)
+	`, interfaceLookupName, agent.ID, remoteID).Scan(&connectionID, &storedVIP)
 
 	if err == sql.ErrNoRows && remoteID != "" {
 		// Strategy 2: Match by connection_name containing remote_id prefix
@@ -282,7 +296,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 			WHERE ii.interface_name = $1 AND ii.agent_id = $2
 			  AND LOWER(ic.connection_name) = LOWER($3)
 			LIMIT 1
-		`, connectionName, agent.ID, remoteUser).Scan(&connectionID, &storedVIP)
+		`, interfaceLookupName, agent.ID, remoteUser).Scan(&connectionID, &storedVIP)
 	}
 
 	if err == sql.ErrNoRows && remoteID != "" {
@@ -298,7 +312,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 				WHERE ii.interface_name = $1 AND ii.agent_id = $2
 				  AND cert.common_name = $3
 				LIMIT 1
-			`, connectionName, agent.ID, cn).Scan(&connectionID, &storedVIP)
+			`, interfaceLookupName, agent.ID, cn).Scan(&connectionID, &storedVIP)
 		}
 	}
 
@@ -310,7 +324,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 			WHERE ii.interface_name = $1 AND ii.agent_id = $2
 			LIMIT 1
-		`, connectionName, agent.ID).Scan(&connectionID, &storedVIP)
+		`, interfaceLookupName, agent.ID).Scan(&connectionID, &storedVIP)
 	}
 
 	if err != nil {
@@ -322,9 +336,14 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		return
 	}
 
-	// Use stored VIP from DB for routing cleanup (more reliable than SA monitor's VIP)
+	// Determine the VIP for routing cleanup.
+	// Use the SA monitor's reported VIP (clientVirtualIP) since that's the actual VIP
+	// of the SA that disconnected. The stored VIP in DB might be different if a newer
+	// SA connected with a different VIP (e.g., client connected via both IPv4 and IPv6).
+	// We need to clean up routing for the DISCONNECTED SA's VIP, not the latest stored one.
 	effectiveVIP := clientVirtualIP
-	if storedVIP.Valid && storedVIP.String != "" {
+	if effectiveVIP == "" && storedVIP.Valid && storedVIP.String != "" {
+		// Fallback to stored VIP if SA monitor didn't report one
 		effectiveVIP = storedVIP.String
 	}
 
@@ -351,6 +370,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	capturedAgentID := agent.ID
 	capturedConnID := connectionID
 	capturedVIP := effectiveVIP
+	capturedVIPv6 := clientVirtualIPv6
 
 	g.ipsecDisconnectMu.Lock()
 	// Cancel any existing timer for this connection (shouldn't happen, but be safe)
@@ -358,7 +378,8 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		existing.Timer.Stop()
 	}
 	g.ipsecDisconnectTimers[connectionID] = &ipsecPendingDisconnect{
-		VIP: effectiveVIP,
+		VIP:   effectiveVIP,
+		VIPv6: clientVirtualIPv6,
 		Timer: time.AfterFunc(30*time.Second, func() {
 		g.ipsecDisconnectMu.Lock()
 		delete(g.ipsecDisconnectTimers, capturedConnID)
@@ -379,13 +400,17 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 			logger.Error("Failed to clear virtual_ip for connection %d after grace period: %v", capturedConnID, dbErr)
 		}
 
-		// Send remove routing command to agent
+		// Send remove routing command to agent (includes IPv6 VIP for dual-stack cleanup)
+		removeArgs := map[string]interface{}{
+			"connection_id":     capturedConnID,
+			"client_virtual_ip": capturedVIP,
+		}
+		if capturedVIPv6 != "" {
+			removeArgs["client_virtual_ip_ipv6"] = capturedVIPv6
+		}
 		cmd := map[string]interface{}{
 			"command": "remove_ipsec_overlay_client_routing",
-			"args": map[string]interface{}{
-				"connection_id":     capturedConnID,
-				"client_virtual_ip": capturedVIP,
-			},
+			"args":    removeArgs,
 		}
 		g.sendOverlayRoutingCommand(capturedAgentID, cmd)
 		logger.Info("Sent remove_ipsec_overlay_client_routing for connection %d (vip=%s) after grace period", capturedConnID, capturedVIP)
@@ -397,7 +422,7 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 
 // processIPSecAutoRouting checks for routing rules and triggers overlay routing setup.
 // This is the IPSec equivalent of processAutoRouting for WireGuard peers.
-func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, connectionID int, clientVirtualIP, connectionName string) {
+func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, connectionID int, clientVirtualIP, clientVirtualIPv6, connectionName string) {
 	db := g.dbManager.GetDB()
 
 	// Query routing rule for this IPSec connection
@@ -430,27 +455,27 @@ func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, c
 	// rather than just using the pre-stored one. This ensures the client always gets
 	// the optimal exit based on current conditions (latency, geo proximity, load).
 	if routingPolicy != "" && routingPolicy != "manual" {
-		g.applyDynamicIPSecRouting(ctx, agentID, connectionID, clientVirtualIP, connectionName, routingPolicy, ruleID)
+		g.applyDynamicIPSecRouting(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, connectionName, routingPolicy, ruleID)
 		return
 	}
 
 	// Manual policy: use the pre-stored exit from the routing rule
 	if routingProviderPeerID.Valid && routingProviderPeerID.Int64 > 0 {
 		// WireGuard exit - cross-protocol routing
-		g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, int(routingProviderPeerID.Int64), connectionName)
+		g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(routingProviderPeerID.Int64), connectionName)
 	} else if ipsecOverlayExitID.Valid && ipsecOverlayExitID.Int64 > 0 {
 		// IPSec exit - same-protocol routing
-		g.setupIPSecRoutingViaIPSecExit(ctx, agentID, connectionID, clientVirtualIP, int(ipsecOverlayExitID.Int64), connectionName)
+		g.setupIPSecRoutingViaIPSecExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(ipsecOverlayExitID.Int64), connectionName)
 	} else if openvpnExitID.Valid && openvpnExitID.Int64 > 0 {
 		// OpenVPN exit - cross-protocol routing (similar to WireGuard)
-		g.setupIPSecRoutingViaOpenVPNExit(ctx, agentID, connectionID, clientVirtualIP, int(openvpnExitID.Int64), connectionName)
+		g.setupIPSecRoutingViaOpenVPNExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, int(openvpnExitID.Int64), connectionName)
 	} else {
 		logger.Warning("Routing rule %d for IPSec connection %d has no exit assigned", ruleID, connectionID)
 	}
 }
 
 // setupIPSecRoutingViaWireGuardExit sets up cross-protocol routing: IPSec client -> WireGuard exit
-func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID string, connectionID int, clientVirtualIP string, exitPeerID int, connectionName string) {
+func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID string, connectionID int, clientVirtualIP, clientVirtualIPv6 string, exitPeerID int, connectionName string) {
 	db := g.dbManager.GetDB()
 
 	// Query WireGuard exit peer details
@@ -490,16 +515,20 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 		connectionID, clientVirtualIP, exitPeerID, peerName, networkNamespace.String, vethGatewayIP)
 
 	// Send routing command with veth_gateway_ip (cross-protocol bridge)
+	cmdArgs := map[string]interface{}{
+		"connection_id":     connectionID,
+		"client_virtual_ip": clientVirtualIP,
+		"exit_namespace":    networkNamespace.String, // Full namespace name (e.g., ns-DE-FRA-MV-403)
+		"exit_id":           exitPeerID,
+		"veth_gateway_ip":   vethGatewayIP, // Cross-protocol: pre-calculated WG veth IP
+		"client_interface":  connectionName,
+	}
+	if clientVirtualIPv6 != "" {
+		cmdArgs["client_virtual_ip_ipv6"] = clientVirtualIPv6
+	}
 	cmd := map[string]interface{}{
 		"command": "setup_ipsec_overlay_client_routing",
-		"args": map[string]interface{}{
-			"connection_id":     connectionID,
-			"client_virtual_ip": clientVirtualIP,
-			"exit_namespace":    networkNamespace.String, // Full namespace name (e.g., ns-DE-FRA-MV-403)
-			"exit_id":           exitPeerID,
-			"veth_gateway_ip":   vethGatewayIP, // Cross-protocol: pre-calculated WG veth IP
-			"client_interface":  connectionName,
-		},
+		"args":    cmdArgs,
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
@@ -512,7 +541,7 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 }
 
 // setupIPSecRoutingViaIPSecExit sets up same-protocol routing: IPSec client -> IPSec exit
-func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID string, connectionID int, clientVirtualIP string, exitID int, connectionName string) {
+func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID string, connectionID int, clientVirtualIP, clientVirtualIPv6 string, exitID int, connectionName string) {
 	db := g.dbManager.GetDB()
 
 	var exitName string
@@ -538,15 +567,19 @@ func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID str
 		connectionID, clientVirtualIP, exitID, exitName, networkNamespace.String)
 
 	// For IPSec-to-IPSec, let the agent look up the veth gateway IP itself
+	ipsecCmdArgs := map[string]interface{}{
+		"connection_id":     connectionID,
+		"client_virtual_ip": clientVirtualIP,
+		"exit_namespace":    exitName, // Exit name (agent prepends ns-ipsec- prefix)
+		"exit_id":           exitID,
+		"client_interface":  connectionName,
+	}
+	if clientVirtualIPv6 != "" {
+		ipsecCmdArgs["client_virtual_ip_ipv6"] = clientVirtualIPv6
+	}
 	cmd := map[string]interface{}{
 		"command": "setup_ipsec_overlay_client_routing",
-		"args": map[string]interface{}{
-			"connection_id":     connectionID,
-			"client_virtual_ip": clientVirtualIP,
-			"exit_namespace":    exitName, // Exit name (agent prepends ns-ipsec- prefix)
-			"exit_id":           exitID,
-			"client_interface":  connectionName,
-		},
+		"args":    ipsecCmdArgs,
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
@@ -555,7 +588,7 @@ func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID str
 }
 
 // setupIPSecRoutingViaOpenVPNExit sets up cross-protocol routing: IPSec client -> OpenVPN exit
-func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID string, connectionID int, clientVirtualIP string, exitID int, connectionName string) {
+func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID string, connectionID int, clientVirtualIP, clientVirtualIPv6 string, exitID int, connectionName string) {
 	db := g.dbManager.GetDB()
 
 	var exitName string
@@ -591,16 +624,20 @@ func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID s
 	logger.Info("IPSec auto-routing: connection %d (vip=%s) -> OVPN exit %d (%s) via %s, veth_gw=%s",
 		connectionID, clientVirtualIP, exitID, exitName, networkNamespace.String, vethGatewayIP)
 
+	ovpnCmdArgs := map[string]interface{}{
+		"connection_id":     connectionID,
+		"client_virtual_ip": clientVirtualIP,
+		"exit_namespace":    networkNamespace.String,
+		"exit_id":           exitID,
+		"veth_gateway_ip":   vethGatewayIP,
+		"client_interface":  connectionName,
+	}
+	if clientVirtualIPv6 != "" {
+		ovpnCmdArgs["client_virtual_ip_ipv6"] = clientVirtualIPv6
+	}
 	cmd := map[string]interface{}{
 		"command": "setup_ipsec_overlay_client_routing",
-		"args": map[string]interface{}{
-			"connection_id":     connectionID,
-			"client_virtual_ip": clientVirtualIP,
-			"exit_namespace":    networkNamespace.String,
-			"exit_id":           exitID,
-			"veth_gateway_ip":   vethGatewayIP,
-			"client_interface":  connectionName,
-		},
+		"args":    ovpnCmdArgs,
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
@@ -634,7 +671,7 @@ func calculateNamespaceIPFromSubnet(subnetCIDR string) string {
 
 // applyDynamicIPSecRouting uses the routing manager to dynamically select the best exit
 // based on the stored routing policy (geo, lowest_latency, round_robin).
-func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, connectionID int, clientVirtualIP, connectionName, routingPolicy string, ruleID int) {
+func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, connectionID int, clientVirtualIP, clientVirtualIPv6, connectionName, routingPolicy string, ruleID int) {
 	db := g.dbManager.GetDB()
 
 	// Get the IPSec interface's overlay_provider_interface_id (WireGuard provider)
@@ -676,7 +713,7 @@ func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, 
 			SET openvpn_exit_id = $1, routing_provider_peer_id = NULL, exit_protocol = 'openvpn', updated_at = NOW()
 			WHERE id = $2
 		`, exit.ExitPeerID, ruleID)
-		g.setupIPSecRoutingViaOpenVPNExit(ctx, agentID, connectionID, clientVirtualIP, exit.ExitPeerID, connectionName)
+		g.setupIPSecRoutingViaOpenVPNExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, exit.ExitPeerID, connectionName)
 	} else {
 		// Default to WireGuard exit
 		_, _ = db.ExecContext(ctx, `
@@ -684,7 +721,7 @@ func (g *Gateway) applyDynamicIPSecRouting(ctx context.Context, agentID string, 
 			SET routing_provider_peer_id = $1, openvpn_exit_id = NULL, exit_protocol = 'wireguard', updated_at = NOW()
 			WHERE id = $2
 		`, exit.ExitPeerID, ruleID)
-		g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, exit.ExitPeerID, connectionName)
+		g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, exit.ExitPeerID, connectionName)
 	}
 }
 

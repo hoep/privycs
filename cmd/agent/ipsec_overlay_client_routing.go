@@ -54,9 +54,11 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 
 	connectionID, _ := args["connection_id"].(float64)
 	clientVirtualIP, _ := args["client_virtual_ip"].(string)
+	clientVirtualIPv6, _ := args["client_virtual_ip_ipv6"].(string)
 	exitNamespace, _ := args["exit_namespace"].(string)
 	exitID, _ := args["exit_id"].(float64)
-	clientInterface, _ := args["client_interface"].(string)
+	// client_interface is the strongSwan connection name (for logging/diagnostics only)
+	// IPSec uses xfrm policies, not a network device, so we don't use it for routing
 	vethGatewayIPArg, _ := args["veth_gateway_ip"].(string) // Cross-protocol: gateway provides this
 
 	if connectionID == 0 {
@@ -132,10 +134,30 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 		logger.Warning("Failed to setup VIP subnet MASQUERADE: %v", err)
 	}
 
-	// Step 6: Ensure host route for client via interface (if provided)
-	if clientInterface != "" {
-		if err := w.ensureHostRouteForClient(clientInterface, clientSubnet); err != nil {
-			logger.Warning("Failed to setup host route for IPSec client: %v", err)
+	// Step 6: IPv6 routing rules (dual-stack VIP support).
+	// When strongSwan assigns both IPv4 and IPv6 VIPs, we need IPv6 policy routing
+	// rules alongside IPv4. This prevents IPv6 traffic from leaking to the ISP.
+	if clientVirtualIPv6 != "" {
+		logger.Info("Setting up IPv6 overlay routing for VIP %s (table %d)", clientVirtualIPv6, tableNum)
+
+		// Step 6a: IPv6 routing table (same table number, dual-stack)
+		if err := w.setupClientRoutingTableIPv6(tableNum, vethGatewayIP, exitIDInt); err != nil {
+			logger.Warning("Failed to setup IPv6 routing table: %v", err)
+		}
+
+		// Step 6b: IPv6 ip rules (ip6tables MARK + ip -6 rule)
+		if err := w.addClientRoutingRuleIPv6(clientVirtualIPv6, tableNum); err != nil {
+			logger.Warning("Failed to add IPv6 routing rule: %v", err)
+		}
+
+		// Step 6c: IPv6 NAT MASQUERADE in exit namespace
+		if err := w.ensureNATMasqueradeIPv6(exitIDInt, fullNamespace); err != nil {
+			logger.Warning("Failed to setup IPv6 NAT MASQUERADE: %v", err)
+		}
+
+		// Step 6d: IPv6 VIP subnet MASQUERADE on all interfaces
+		if err := w.ensureVIPSubnetMasqueradeIPv6(clientVirtualIPv6); err != nil {
+			logger.Warning("Failed to setup IPv6 VIP subnet MASQUERADE: %v", err)
 		}
 	}
 
@@ -173,6 +195,7 @@ func (w *WebSocketAgent) removeIPSecOverlayClientRoutingCommand(args map[string]
 
 	connectionID, _ := args["connection_id"].(float64)
 	clientVirtualIP, _ := args["client_virtual_ip"].(string)
+	clientVirtualIPv6, _ := args["client_virtual_ip_ipv6"].(string)
 
 	if connectionID == 0 {
 		return &CommandResult{Success: false, Error: "connection_id required"}
@@ -180,22 +203,20 @@ func (w *WebSocketAgent) removeIPSecOverlayClientRoutingCommand(args map[string]
 
 	connectionIDInt := int(connectionID)
 	tableNum := ipsecOverlayClientTableBase + connectionIDInt
+	fwmarkHex := fmt.Sprintf("0x%x", tableNum)
 
-	logger.Info("Removing IPSec overlay client routing for connection %d", connectionIDInt)
+	logger.Info("Removing IPSec overlay client routing for connection %d (vip=%s, vip6=%s)", connectionIDInt, clientVirtualIP, clientVirtualIPv6)
 
 	// Step 1: Remove bypass rules if we have the client IP
 	if clientVirtualIP != "" {
 		_ = w.removeBypassRulesForClient(clientVirtualIP)
 	}
 
-	// Step 2: Remove fwmark ip rule
-	if clientVirtualIP != "" {
-		fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)
-		fwmarkHex := fmt.Sprintf("0x%x", tableNum)
-		delFwmark := execCommand("ip", "rule", "del", "fwmark", fwmarkHex,
-			"priority", fwmarkPriority) // #nosec G204
-		_ = delFwmark.Run()
-	}
+	// Step 2: Remove fwmark ip rule (always, doesn't need VIP)
+	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)
+	delFwmark := execCommand("ip", "rule", "del", "fwmark", fwmarkHex,
+		"priority", fwmarkPriority) // #nosec G204
+	_ = delFwmark.Run()
 
 	// Step 3: Remove source-based ip rule
 	if clientVirtualIP != "" {
@@ -203,19 +224,39 @@ func (w *WebSocketAgent) removeIPSecOverlayClientRoutingCommand(args map[string]
 		delRule := execCommand("ip", "rule", "del", "from", clientVirtualIP+"/32",
 			"priority", priority) // #nosec G204
 		_ = delRule.Run()
+	} else {
+		// VIP unknown: scan ip rules for any that reference our table and remove them
+		w.removeIPRulesForTable(tableNum)
 	}
 
-	// Step 4: Remove mangle PREROUTING mark rule
-	if clientVirtualIP != "" {
-		fwmarkHex := fmt.Sprintf("0x%x", tableNum)
-		delMangle := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
-			"-s", clientVirtualIP, "-j", "MARK", "--set-mark", fwmarkHex) // #nosec G204
-		_ = delMangle.Run()
-	}
+	// Step 4: Remove ALL mangle PREROUTING mark rules for this table.
+	// Uses mark-based scan so it works even when VIP is unknown or when
+	// multiple VIPs were assigned over time (VIP alternation).
+	w.removeAllMarkRulesForMark(fwmarkHex)
 
-	// Step 5: Flush routing table
+	// Step 5: Flush routing table (both IPv4 and IPv6)
 	flushCmd := execCommand("ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
 	_ = flushCmd.Run()
+	flushCmd6 := execCommand("ip", "-6", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
+	_ = flushCmd6.Run()
+
+	// Step 6: Remove IPv6 routing rules
+	delFwmark6 := execCommand("ip", "-6", "rule", "del", "fwmark", fwmarkHex,
+		"priority", fwmarkPriority) // #nosec G204
+	_ = delFwmark6.Run()
+
+	if clientVirtualIPv6 != "" {
+		priority6 := strconv.Itoa(overlayClientRulePriority)
+		delRule6 := execCommand("ip", "-6", "rule", "del", "from", clientVirtualIPv6+"/128",
+			"priority", priority6) // #nosec G204
+		_ = delRule6.Run()
+	} else {
+		// Scan and remove IPv6 rules for this table
+		w.removeIPv6RulesForTable(tableNum)
+	}
+
+	// Step 7: Remove IPv6 MARK rules from ip6tables
+	w.removeAllMarkRulesForMarkIPv6(fwmarkHex)
 
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Removed IPSec overlay client routing for connection %d in %dms", connectionIDInt, executionTime)
@@ -227,6 +268,75 @@ func (w *WebSocketAgent) removeIPSecOverlayClientRoutingCommand(args map[string]
 			"routing_table":     tableNum,
 			"execution_time_ms": executionTime,
 		},
+	}
+}
+
+// removeAllMarkRulesForMark removes ALL iptables mangle PREROUTING rules that set
+// the given mark value, regardless of source IP. This ensures complete cleanup
+// even when VIP changed multiple times (e.g., .2 -> .3 -> .5).
+func (w *WebSocketAgent) removeAllMarkRulesForMark(mark string) {
+	listCmd := execCommand("iptables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
+	output, err := listCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.Contains(line, mark) || !strings.Contains(line, "MARK") {
+			continue
+		}
+		// Extract source IP
+		parts := strings.Fields(line)
+		for i, p := range parts {
+			if p == "-s" && i+1 < len(parts) {
+				srcIP := parts[i+1]
+				delCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
+					"-s", srcIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
+				if delCmd.Run() == nil {
+					logger.Debug("Removed MARK rule: -s %s --set-mark %s", srcIP, mark)
+				}
+				break
+			}
+		}
+	}
+}
+
+// removeIPRulesForTable removes all source-based ip rules that reference the
+// given routing table. Used when clientVirtualIP is unknown.
+func (w *WebSocketAgent) removeIPRulesForTable(tableNum int) {
+	tableName := fmt.Sprintf("overlay_client_%d", tableNum)
+	tableStr := strconv.Itoa(tableNum)
+
+	listCmd := execCommand("ip", "rule", "list") // #nosec G204
+	output, err := listCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.Contains(line, tableName) && !strings.Contains(line, "lookup "+tableStr) {
+			continue
+		}
+		// Parse "PRIORITY: from X.X.X.X/32 lookup TABLE"
+		// Extract the "from" IP
+		parts := strings.Fields(line)
+		for i, p := range parts {
+			if p == "from" && i+1 < len(parts) {
+				fromIP := parts[i+1]
+				if fromIP == "all" {
+					continue // fwmark rule, handled separately
+				}
+				priority := strconv.Itoa(overlayClientRulePriority)
+				delCmd := execCommand("ip", "rule", "del", "from", fromIP,
+					"priority", priority) // #nosec G204
+				if delCmd.Run() == nil {
+					logger.Debug("Removed stale ip rule: from %s lookup %s", fromIP, tableName)
+				}
+				break
+			}
+		}
 	}
 }
 

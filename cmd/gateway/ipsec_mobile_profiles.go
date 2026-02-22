@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"net"
 	"strings"
 	"text/template"
 
@@ -163,7 +164,12 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 						<string>Connect</string>
 					</dict>
 				</array>{{end}}
-			</dict>
+			</dict>{{if .HasBypassNetworks}}
+			<!-- ExcludeLocalNetworks (iOS 14+): Traffic to local LAN networks
+			     bypasses the VPN tunnel and goes via the device's local gateway.
+			     Custom bypass networks are not supported by iOS native IKEv2. -->
+			<key>ExcludeLocalNetworks</key>
+			<true/>{{end}}
 		</dict>
 	</array>
 	<key>PayloadDisplayName</key>
@@ -188,18 +194,19 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 // iosTemplateData holds the expanded parameters for the iOS template.
 type iosTemplateData struct {
 	MobileProfileParams
-	ProfileUUID      string
-	CertUUID         string
-	CAUUID           string
-	VPNUUID          string
-	CACommonName     string
-	IKEEncryption    string
-	IKEIntegrity     string
-	IKEDHGroup       int
-	ESPEncryption    string
-	ESPIntegrity     string
-	ESPDHGroup       int
-	HasOnDemandRules bool
+	ProfileUUID       string
+	CertUUID          string
+	CAUUID            string
+	VPNUUID           string
+	CACommonName      string
+	IKEEncryption     string
+	IKEIntegrity      string
+	IKEDHGroup        int
+	ESPEncryption     string
+	ESPIntegrity      string
+	ESPDHGroup        int
+	HasOnDemandRules  bool
+	HasBypassNetworks bool
 }
 
 // generateIOSMobileConfig generates an Apple Configuration Profile (.mobileconfig)
@@ -235,6 +242,7 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 		ESPIntegrity:        espInt,
 		ESPDHGroup:          espDH,
 		HasOnDemandRules:    true,
+		HasBypassNetworks:   len(params.BypassNetworks) > 0,
 	}
 
 	tmpl, err := template.New("mobileconfig").Parse(iosMobileConfigTemplate)
@@ -622,38 +630,96 @@ if ($serverIPv4) {
     Write-Host "  VPN may use IPv6 transport (risk of routing loop)" -ForegroundColor Red
 }
 
-Add-VpnConnection ` + "`" + `
-    -Name $VPNName ` + "`" + `
-    -ServerAddress $serverFQDN ` + "`" + `
-    -TunnelType "Ikev2" ` + "`" + `
-    -AuthenticationMethod "MachineCertificate" ` + "`" + `
-    -EncryptionLevel "Required" ` + "`" + `
-    -SplitTunneling $false
+{{if .BypassNetworks}}# Split tunnel: bypass networks go via local gateway, everything else through VPN.
+#
+# IMPORTANT: Windows native IKEv2 does NOT auto-install routes from negotiated
+# traffic selectors (unlike Linux/macOS/iOS). We must explicitly add each route
+# using Add-VpnConnectionRoute. The server uses 0.0.0.0/0 as local_ts for Windows
+# (full tunnel at IPsec level), and split-tunneling is handled here at the OS
+# routing level. Traffic not matching any VPN route goes via the local gateway.
+try {
+    Add-VpnConnection ` + "`" + `
+        -Name $VPNName ` + "`" + `
+        -ServerAddress $serverFQDN ` + "`" + `
+        -TunnelType "Ikev2" ` + "`" + `
+        -AuthenticationMethod "MachineCertificate" ` + "`" + `
+        -EncryptionLevel "Required" ` + "`" + `
+        -ErrorAction Stop
+} catch {
+    Write-Host "  FAILED to create VPN connection: $_" -ForegroundColor Red
+    exit 1
+}
 
-# Belt-and-suspenders: explicitly set SplitTunneling off after creation.
-# Some Windows versions/builds may not honor the Add-VpnConnection flag reliably.
-Set-VpnConnection -Name $VPNName -SplitTunneling $false -ErrorAction SilentlyContinue
+# Enable split tunneling (Set-VpnConnection uses -SplitTunneling as Boolean,
+# unlike Add-VpnConnection where it is a SwitchParameter).
+Set-VpnConnection -Name $VPNName -SplitTunneling $true -ErrorAction SilentlyContinue
 
-# Verify the VPN connection was created correctly
+# Disable class-based default route. When the VPN adapter gets a 10.x.x.x IP,
+# Windows auto-adds a classful 10.0.0.0/8 route that captures ALL 10.x traffic
+# including bypass networks. We must set DisableClassBasedDefaultRoute=1 in the
+# RAS phonebook to prevent this. Only our explicit Add-VpnConnectionRoute entries
+# should determine what goes through the VPN.
+$pbkPath = "$env:APPDATA\Microsoft\Network\Connections\Pbk\rasphone.pbk"
+if (Test-Path $pbkPath) {
+    $lines = Get-Content $pbkPath
+    $inSection = $false
+    $modified = $false
+    $output = @()
+    foreach ($line in $lines) {
+        if ($line -match "^\[") {
+            if ($inSection -and -not $modified) { $output += "DisableClassBasedDefaultRoute=1"; $modified = $true }
+            $inSection = ($line -eq "[$VPNName]")
+        }
+        if ($inSection -and $line -match "^DisableClassBasedDefaultRoute=") { $output += "DisableClassBasedDefaultRoute=1"; $modified = $true; continue }
+        $output += $line
+    }
+    if ($inSection -and -not $modified) { $output += "DisableClassBasedDefaultRoute=1" }
+    $output | Set-Content $pbkPath
+    Write-Host "  Disabled class-based default route (prevents 10.0.0.0/8 leak)" -ForegroundColor Green
+}
+
+# Verify VPN connection was created before adding routes
+$vpnCreated = Get-VpnConnection -Name $VPNName -ErrorAction SilentlyContinue
+if (-not $vpnCreated) {
+    Write-Host "  CRITICAL: VPN connection was not created! Cannot add routes." -ForegroundColor Red
+    exit 1
+}
+
+# Add complement CIDR routes (0.0.0.0/0 minus bypass networks).
+# These routes tell Windows which traffic to send through the VPN adapter.
+# Bypass network traffic has no VPN route and goes via the local gateway.
+Write-Host "Adding split-tunnel routes..." -ForegroundColor Gray
+$routeCount = 0
+$routeErrors = 0
+{{range .TunnelRoutes}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}" -ErrorAction Stop; $routeCount++ } catch { $routeErrors++ }
+{{end}}# IPv6 global unicast route (Windows rejects ::/0 but accepts 2000::/3)
+try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "2000::/3" -ErrorAction Stop; $routeCount++ } catch { $routeErrors++ }
+Write-Host "  $routeCount routes added$(if ($routeErrors -gt 0) { " ($routeErrors errors)" })" -ForegroundColor $(if ($routeErrors -eq 0) { "Green" } else { "Yellow" })
+
+{{else}}# Full tunnel: all traffic through VPN (no bypass networks configured).
+try {
+    Add-VpnConnection ` + "`" + `
+        -Name $VPNName ` + "`" + `
+        -ServerAddress $serverFQDN ` + "`" + `
+        -TunnelType "Ikev2" ` + "`" + `
+        -AuthenticationMethod "MachineCertificate" ` + "`" + `
+        -EncryptionLevel "Required" ` + "`" + `
+        -ErrorAction Stop
+} catch {
+    Write-Host "  FAILED to create VPN connection: $_" -ForegroundColor Red
+    exit 1
+}
+{{end}}
+
 $vpnCheck = Get-VpnConnection -Name $VPNName -ErrorAction SilentlyContinue
 if ($vpnCheck) {
-    Write-Host "  VPN connection created: $VPNName (per-user, full tunnel)" -ForegroundColor Green
-    if ($vpnCheck.SplitTunneling) {
-        Write-Host "  WARNING: SplitTunneling is ON - forcing OFF..." -ForegroundColor Red
-        Set-VpnConnection -Name $VPNName -SplitTunneling $false
-        $vpnCheck = Get-VpnConnection -Name $VPNName
-        if ($vpnCheck.SplitTunneling) {
-            Write-Host "  CRITICAL: SplitTunneling could not be disabled!" -ForegroundColor Red
-            Write-Host "  Run manually: Set-VpnConnection -Name $VPNName -SplitTunneling 0" -ForegroundColor Red
-        } else {
-            Write-Host "  SplitTunneling forced OFF successfully" -ForegroundColor Green
-        }
-    } else {
-        Write-Host "  SplitTunneling: OFF (full tunnel - all traffic through VPN)" -ForegroundColor Green
-    }
+    Write-Host "  VPN: $VPNName" -ForegroundColor Green
+    Write-Host "  SplitTunneling: $($vpnCheck.SplitTunneling)" -ForegroundColor $(if ($vpnCheck.SplitTunneling) { "Green" } else { "Gray" })
     Write-Host "  ServerAddress:  $($vpnCheck.ServerAddress)" -ForegroundColor Gray
     Write-Host "  TunnelType:     $($vpnCheck.TunnelType)" -ForegroundColor Gray
     Write-Host "  AuthMethod:     $($vpnCheck.AuthenticationMethod)" -ForegroundColor Gray
+    $routeList = $vpnCheck.Routes
+    if ($routeList) { Write-Host "  Routes:         $($routeList.Count) configured" -ForegroundColor Gray }
 } else {
     Write-Host "  CRITICAL: VPN connection was not created!" -ForegroundColor Red
 }
@@ -664,17 +730,18 @@ Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "Connection:  $VPNName"
 Write-Host "Server:      $serverFQDN$(if ($serverIPv4) { ' (' + $serverIPv4 + ')' })"
-Write-Host "Mode:        Full tunnel (IPv4 + IPv6, no leakage)"
+{{if .TunnelRoutes}}Write-Host "Mode:        Split tunnel ({{len .TunnelRoutes}} routes through VPN, bypass via local gateway)"{{else}}Write-Host "Mode:        Full tunnel (IPv4 + IPv6, no leakage)"{{end}}
 Write-Host ""
 Write-Host "To connect:"
 Write-Host "  rasphone -d '$VPNName'"
 Write-Host "  Or: Settings > Network & Internet > VPN > $VPNName > Connect"
 Write-Host ""
 Write-Host "To verify (while connected):" -ForegroundColor Yellow
-Write-Host "  route print 0.0.0.0   (should show VPN adapter as default route)"
-Write-Host "  curl ipinfo.io        (should show VPN exit IP, NOT your ISP)"
+{{if .TunnelRoutes}}Write-Host "  route print          (VPN routes should show complement CIDRs)"
+Write-Host "  curl ipinfo.io       (should show VPN exit IP, NOT your ISP)"{{else}}Write-Host "  route print 0.0.0.0   (should show VPN adapter as default route)"
+Write-Host "  curl ipinfo.io        (should show VPN exit IP, NOT your ISP)"{{end}}
 Write-Host ""
-{{if .BypassNetworks}}Write-Host "Bypass networks (routed locally, not through VPN):" -ForegroundColor Yellow
+{{if .BypassNetworks}}Write-Host "Bypass networks (routed via local gateway, NOT through VPN):" -ForegroundColor Yellow
 {{range .BypassNetworks}}Write-Host "  - {{.}}"
 {{end}}Write-Host ""
 {{end}}
@@ -687,6 +754,7 @@ type windowsTemplateData struct {
 	MobileProfileParams
 	CACertBase64Wrapped string
 	PKCS12Base64Wrapped string
+	TunnelRoutes        []string // Computed AllowedIPs complement for split-tunnel (empty = full tunnel)
 }
 
 // generateWindowsPowerShellProfile generates a polyglot .cmd file that works as
@@ -694,10 +762,18 @@ type windowsTemplateData struct {
 // Administrator and re-launches the file as PowerShell with -ExecutionPolicy Bypass.
 // The user just double-clicks the file -- no manual steps required.
 func generateWindowsPowerShellProfile(params MobileProfileParams) ([]byte, error) {
+	// Compute AllowedIPs complement for split-tunnel (like WireGuard AllowedIPs).
+	// When bypass networks exist, only complement ranges go through VPN.
+	var tunnelRoutes []string
+	if len(params.BypassNetworks) > 0 {
+		tunnelRoutes = computeIPv4ComplementCIDRs(params.BypassNetworks)
+	}
+
 	data := windowsTemplateData{
 		MobileProfileParams: params,
 		CACertBase64Wrapped: wrapBase64(params.CACertBase64, 76),
 		PKCS12Base64Wrapped: wrapBase64(params.PKCS12Base64, 76),
+		TunnelRoutes:        tunnelRoutes,
 	}
 
 	tmpl, err := template.New("windows-ps1").Parse(windowsPowerShellTemplate)
@@ -846,10 +922,16 @@ SERVER_ID="{{.RemoteID}}"
 CLIENT_ID="{{.LocalID}}"
 PKCS12_PASSWORD="{{.PKCS12Password}}"
 
-# Embedded certificates (base64-encoded)
-CA_CERT_B64="{{.CACertBase64}}"
+# Embedded certificates (base64-encoded, line-wrapped for portability)
+read -r -d '' CA_CERT_B64 << 'CA_EOF' || true
+{{.CACertBase64Wrapped}}
+CA_EOF
+CA_CERT_B64="${CA_CERT_B64//$'\n'/}"
 
-PKCS12_B64="{{.PKCS12Base64}}"
+read -r -d '' PKCS12_B64 << 'P12_EOF' || true
+{{.PKCS12Base64Wrapped}}
+P12_EOF
+PKCS12_B64="${PKCS12_B64//$'\n'/}"
 
 # =============================================================================
 # Step 1: Check root privileges
@@ -868,46 +950,222 @@ fi
 echo "[1/6] Root privileges confirmed"
 
 # =============================================================================
-# Step 2: Detect distribution and install strongSwan + openssl
+# Step 2: Install strongSwan with ALL required packages
 # =============================================================================
-echo "[2/6] Checking dependencies..."
+echo "[2/6] Setting up strongSwan..."
 
-install_packages() {
-    if command -v apt-get &>/dev/null; then
-        # Debian / Ubuntu
-        export DEBIAN_FRONTEND=noninteractive
-        apt-get update -qq
-        apt-get install -y -qq strongswan strongswan-swanctl libcharon-extra-plugins openssl >/dev/null 2>&1
-    elif command -v dnf &>/dev/null; then
-        # Fedora / RHEL 8+
-        dnf install -y -q strongswan openssl >/dev/null 2>&1
-    elif command -v yum &>/dev/null; then
-        # RHEL 7 / CentOS 7
-        yum install -y -q strongswan openssl >/dev/null 2>&1
-    elif command -v pacman &>/dev/null; then
-        # Arch Linux
-        pacman -Sy --noconfirm --quiet strongswan openssl >/dev/null 2>&1
-    elif command -v zypper &>/dev/null; then
-        # openSUSE
-        zypper install -y -q strongswan openssl >/dev/null 2>&1
+# Detect distribution
+DISTRO="unknown"
+if command -v apt-get &>/dev/null; then
+    DISTRO="debian"
+elif command -v dnf &>/dev/null; then
+    DISTRO="fedora"
+elif command -v yum &>/dev/null; then
+    DISTRO="rhel"
+elif command -v pacman &>/dev/null; then
+    DISTRO="arch"
+elif command -v zypper &>/dev/null; then
+    DISTRO="suse"
+fi
+
+if [[ "$DISTRO" == "unknown" ]]; then
+    echo "ERROR: Unsupported distribution."
+    echo "Please install strongSwan (with swanctl + plugins) and openssl manually, then re-run."
+    exit 1
+fi
+
+echo "  Detected: $DISTRO"
+
+# ---- Debian / Ubuntu ----
+if [[ "$DISTRO" == "debian" ]]; then
+    export DEBIAN_FRONTEND=noninteractive
+
+    # Full package list - core daemon, swanctl, ALL plugin packages, openssl
+    REQUIRED_PKGS=(
+        strongswan
+        strongswan-swanctl
+        charon-systemd
+        libstrongswan
+        libstrongswan-standard-plugins
+        libcharon-extra-plugins
+        libcharon-extauth-plugins
+        openssl
+    )
+
+    # Check which packages are missing
+    MISSING_PKGS=()
+    for pkg in "${REQUIRED_PKGS[@]}"; do
+        if ! dpkg -l "$pkg" 2>/dev/null | grep -q '^ii'; then
+            MISSING_PKGS+=("$pkg")
+        fi
+    done
+
+    if [[ ${#MISSING_PKGS[@]} -gt 0 ]]; then
+        echo "  Installing: ${MISSING_PKGS[*]}"
+        apt-get update -qq 2>/dev/null
+        if ! apt-get install -y "${MISSING_PKGS[@]}" 2>&1 | tail -3; then
+            echo "  Retrying with full package set..."
+            apt-get install -y strongswan strongswan-swanctl charon-systemd libstrongswan-standard-plugins openssl 2>&1 | tail -3
+        fi
     else
-        echo "ERROR: Unsupported distribution. Please install strongSwan and openssl manually."
-        exit 1
+        echo "  All strongSwan packages present"
     fi
+
+# ---- Fedora / RHEL 8+ ----
+elif [[ "$DISTRO" == "fedora" ]]; then
+    if ! rpm -q strongswan &>/dev/null; then
+        echo "  Installing strongSwan..."
+        dnf install -y strongswan openssl 2>&1 | tail -3
+    else
+        echo "  strongSwan already installed"
+    fi
+
+# ---- RHEL 7 / CentOS 7 ----
+elif [[ "$DISTRO" == "rhel" ]]; then
+    if ! rpm -q strongswan &>/dev/null; then
+        echo "  Installing strongSwan..."
+        yum install -y strongswan openssl 2>&1 | tail -3
+    else
+        echo "  strongSwan already installed"
+    fi
+
+# ---- Arch Linux ----
+elif [[ "$DISTRO" == "arch" ]]; then
+    if ! pacman -Q strongswan &>/dev/null; then
+        echo "  Installing strongSwan..."
+        pacman -Sy --noconfirm strongswan openssl 2>&1 | tail -3
+    else
+        echo "  strongSwan already installed"
+    fi
+
+# ---- openSUSE ----
+elif [[ "$DISTRO" == "suse" ]]; then
+    if ! rpm -q strongswan &>/dev/null; then
+        echo "  Installing strongSwan..."
+        zypper install -y strongswan openssl 2>&1 | tail -3
+    else
+        echo "  strongSwan already installed"
+    fi
+fi
+
+# Verify swanctl binary exists
+if ! command -v swanctl &>/dev/null; then
+    echo "ERROR: swanctl not found after installation."
+    echo "Please install strongSwan manually for your distribution, then re-run."
+    exit 1
+fi
+
+# Verify openssl binary exists
+if ! command -v openssl &>/dev/null; then
+    echo "ERROR: openssl not found. Please install openssl manually."
+    exit 1
+fi
+
+# Find the plugin .so directory
+# strongSwan 5.x: /usr/lib/*/ipsec/plugins/  (plugin names: aes, sha2, hmac, ...)
+# strongSwan 6.x: /usr/lib/*/ipsec/plugins/  (many plugins merged into libstrongswan.so,
+#                  only extras like aesni, bypass-lan, eap-* remain as .so files)
+find_plugin_dir() {
+    for pdir in \
+        "/usr/lib/ipsec/plugins" \
+        "/usr/lib/x86_64-linux-gnu/ipsec/plugins" \
+        "/usr/lib/aarch64-linux-gnu/ipsec/plugins" \
+        "/usr/lib/arm-linux-gnueabihf/ipsec/plugins" \
+        "/usr/lib64/ipsec/plugins" \
+        "/usr/lib/strongswan/plugins" \
+        "/usr/lib/x86_64-linux-gnu/strongswan/plugins" \
+        "/usr/lib/aarch64-linux-gnu/strongswan/plugins" \
+        "/usr/lib64/strongswan/plugins"; do
+        if [[ -d "$pdir" ]] && ls "$pdir"/libstrongswan-*.so &>/dev/null 2>&1; then
+            echo "$pdir"
+            return 0
+        fi
+    done
+    # Fallback: find ANY strongswan plugin .so
+    local found
+    found=$(find /usr/lib -name "libstrongswan-*.so" -type f 2>/dev/null | head -1)
+    if [[ -n "$found" ]]; then
+        dirname "$found"
+        return 0
+    fi
+    return 1
 }
 
-if ! command -v swanctl &>/dev/null; then
-    echo "  Installing strongSwan..."
-    install_packages
-    echo "  strongSwan installed"
-else
-    echo "  strongSwan already installed"
+PLUGIN_DIR=$(find_plugin_dir)
+
+if [[ -z "$PLUGIN_DIR" ]]; then
+    echo "  WARNING: No strongSwan plugin .so files found"
+    if [[ "$DISTRO" == "debian" ]]; then
+        echo "  Attempting repair: reinstalling packages..."
+        apt-get install -y --reinstall libstrongswan libstrongswan-standard-plugins 2>&1 | tail -3
+        PLUGIN_DIR=$(find_plugin_dir)
+    fi
 fi
 
-if ! command -v openssl &>/dev/null; then
-    echo "  Installing openssl..."
-    install_packages
+if [[ -n "$PLUGIN_DIR" ]]; then
+    PLUGIN_COUNT=$(ls "$PLUGIN_DIR"/*.so 2>/dev/null | wc -l)
+    echo "  Plugin directory: $PLUGIN_DIR ($PLUGIN_COUNT plugins)"
+else
+    echo "  No separate plugin .so files (may be built into libstrongswan)"
 fi
+
+# ---- Ensure default strongswan.conf ----
+# A previous script version may have broken strongswan.conf with "load_modular = no"
+# and an explicit plugin list that crashes charon. Restore the Debian/default config.
+if grep -q 'load_modular = no' /etc/strongswan.conf 2>/dev/null; then
+    echo "  Fixing broken strongswan.conf (restoring default)..."
+    cat > /etc/strongswan.conf << 'SWCONF_EOF'
+charon {
+    load_modular = yes
+    plugins {
+        include strongswan.d/charon/*.conf
+    }
+}
+
+include strongswan.d/*.conf
+SWCONF_EOF
+    echo "  Restored default strongswan.conf"
+fi
+
+# ---- Suppress strongSwan 6.x plugin warnings ----
+# In strongSwan 6.x, many crypto plugins (aes, sha1, sha2, hmac, gmp, etc.) are
+# compiled directly into libstrongswan.so. But the per-plugin .conf files in
+# /etc/strongswan.d/charon/ still have "load = yes", causing harmless but noisy
+# "failed to load" warnings. Fix: set load = no for plugins without .so files.
+# See: https://docs.strongswan.org/docs/latest/plugins/pluginLoad.html
+CHARON_CONF_DIR="/etc/strongswan.d/charon"
+if [[ -d "$CHARON_CONF_DIR" ]] && [[ -n "$PLUGIN_DIR" ]]; then
+    FIXED_COUNT=0
+    for conf_file in "$CHARON_CONF_DIR"/*.conf; do
+        [[ -f "$conf_file" ]] || continue
+        # Extract plugin name from filename: aes.conf -> aes, eap-tls.conf -> eap-tls
+        plugin_name=$(basename "$conf_file" .conf)
+        # Check if a matching .so file exists in the plugin directory
+        # Plugin .so names: libstrongswan-<name>.so or libcharon-<name>.so
+        if [[ ! -f "$PLUGIN_DIR/libstrongswan-${plugin_name}.so" ]] && \
+           [[ ! -f "$PLUGIN_DIR/libcharon-${plugin_name}.so" ]]; then
+            # No .so file - plugin is either built-in or not available
+            # Set load = no to suppress the warning
+            if grep -q 'load = yes' "$conf_file" 2>/dev/null; then
+                sed -i 's/load = yes/load = no/' "$conf_file"
+                FIXED_COUNT=$((FIXED_COUNT + 1))
+            fi
+        fi
+    done
+    if [[ "$FIXED_COUNT" -gt 0 ]]; then
+        echo "  Disabled $FIXED_COUNT plugin configs without .so files (built into libstrongswan)"
+    fi
+fi
+
+# Detect strongSwan service name (will be started in Step 6)
+SWAN_SERVICE=""
+for svc in strongswan-swanctl strongswan charon-systemd strongswan-starter; do
+    if systemctl list-unit-files "$svc.service" 2>/dev/null | grep -q "$svc"; then
+        SWAN_SERVICE="$svc"
+        break
+    fi
+done
+echo "  Service: ${SWAN_SERVICE:-not found} (will start in Step 6)"
 echo "  openssl available"
 
 # =============================================================================
@@ -940,15 +1198,43 @@ echo "$PKCS12_B64" | base64 -d > "$P12_TEMP"
 CERT_FILE="$CERT_DIR/${CONNECTION_SAFE}-client.pem"
 KEY_FILE="$KEY_DIR/${CONNECTION_SAFE}-client.pem"
 
-# Extract client certificate
-openssl pkcs12 -in "$P12_TEMP" -clcerts -nokeys -passin "pass:$PKCS12_PASSWORD" -out "$CERT_FILE" 2>/dev/null
+# Extract client certificate (try modern OpenSSL 3.x first, then -legacy fallback)
+if ! openssl pkcs12 -in "$P12_TEMP" -clcerts -nokeys -passin "pass:$PKCS12_PASSWORD" -out "$CERT_FILE" 2>/dev/null; then
+    echo "  Retrying with -legacy flag (OpenSSL 3.x compat)..."
+    openssl pkcs12 -in "$P12_TEMP" -clcerts -nokeys -passin "pass:$PKCS12_PASSWORD" -legacy -out "$CERT_FILE" 2>/dev/null || {
+        echo "  ERROR: Failed to extract client certificate from PKCS12"
+        rm -f "$P12_TEMP"
+        exit 1
+    }
+fi
 chmod 644 "$CERT_FILE"
+
+# Verify certificate was extracted
+if ! openssl x509 -in "$CERT_FILE" -noout -subject 2>/dev/null; then
+    echo "  ERROR: Extracted certificate file is invalid or empty"
+    rm -f "$P12_TEMP"
+    exit 1
+fi
 echo "  Client cert: $CERT_FILE"
 echo "  Subject: $(openssl x509 -in "$CERT_FILE" -noout -subject 2>/dev/null | sed 's/subject=//')"
 
-# Extract private key
-openssl pkcs12 -in "$P12_TEMP" -nocerts -nodes -passin "pass:$PKCS12_PASSWORD" -out "$KEY_FILE" 2>/dev/null
+# Extract private key (same OpenSSL version handling)
+if ! openssl pkcs12 -in "$P12_TEMP" -nocerts -nodes -passin "pass:$PKCS12_PASSWORD" -out "$KEY_FILE" 2>/dev/null; then
+    echo "  Retrying with -legacy flag..."
+    openssl pkcs12 -in "$P12_TEMP" -nocerts -nodes -passin "pass:$PKCS12_PASSWORD" -legacy -out "$KEY_FILE" 2>/dev/null || {
+        echo "  ERROR: Failed to extract private key from PKCS12"
+        rm -f "$P12_TEMP"
+        exit 1
+    }
+fi
 chmod 600 "$KEY_FILE"
+
+# Verify private key was extracted
+if ! openssl pkey -in "$KEY_FILE" -noout 2>/dev/null; then
+    echo "  ERROR: Extracted private key file is invalid or empty"
+    rm -f "$P12_TEMP"
+    exit 1
+fi
 echo "  Private key: $KEY_FILE (mode 600)"
 
 # Clean up temp file
@@ -966,8 +1252,14 @@ CONF_FILE="$CONF_DIR/${CONNECTION_SAFE}.conf"
 cat > "$CONF_FILE" << 'SWANCTL_EOF'
 connections {
     {{.ConnectionSafe}} {
+        version = 2
         remote_addrs = {{.RemoteAddress}}
+        proposals = aes256gcm16-sha384-ecp384, aes256gcm16-sha256-ecp256, aes256-sha256-ecp384, aes256-sha256-modp2048
         vips = 0.0.0.0, ::
+        encap = yes
+        fragmentation = yes
+        mobike = yes
+        dpd_delay = 60
 
         local {
             auth = pubkey
@@ -982,7 +1274,8 @@ connections {
 
         children {
             {{.ConnectionSafe}} {
-                remote_ts = 0.0.0.0/0, ::/0
+                remote_ts = {{.TunnelRemoteTS}}
+                esp_proposals = aes256gcm16-sha384, aes256gcm16-sha256, aes256-sha256
                 start_action = start
                 dpd_action = restart
             }
@@ -994,45 +1287,102 @@ SWANCTL_EOF
 chmod 644 "$CONF_FILE"
 echo "  Config: $CONF_FILE"
 
+# Create systemd autostart service for VPN reconnect on boot
+SYSTEMD_SERVICE="/etc/systemd/system/privycs-vpn-${CONNECTION_SAFE}.service"
+cat > "$SYSTEMD_SERVICE" << SYSTEMD_EOF
+[Unit]
+Description=Privycs VPN - ${CONNECTION_SAFE}
+After=network-online.target strongswan-swanctl.service strongswan.service
+Wants=network-online.target
+Requires=strongswan-swanctl.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do swanctl --stats >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1'
+ExecStart=/usr/sbin/swanctl --load-all
+ExecStartPost=/usr/sbin/swanctl --initiate --child ${CONNECTION_SAFE}
+ExecStop=/usr/sbin/swanctl --terminate --child ${CONNECTION_SAFE}
+
+[Install]
+WantedBy=multi-user.target
+SYSTEMD_EOF
+
+systemctl daemon-reload
+systemctl enable "privycs-vpn-${CONNECTION_SAFE}.service" 2>/dev/null
+echo "  Autostart: privycs-vpn-${CONNECTION_SAFE}.service (enabled)"
+
 # =============================================================================
 # Step 6: Reload strongSwan and connect
 # =============================================================================
 echo "[6/6] Activating VPN connection..."
 
-# Ensure strongSwan is running
-if systemctl is-active --quiet strongswan 2>/dev/null; then
-    SWAN_SERVICE="strongswan"
-elif systemctl is-active --quiet strongswan-starter 2>/dev/null; then
-    SWAN_SERVICE="strongswan-starter"
-else
-    # Try to start strongSwan
-    for svc in strongswan strongswan-starter; do
-        if systemctl list-unit-files "$svc.service" &>/dev/null; then
+# Re-detect service if not found in Step 2 (might have been installed since)
+if [[ -z "${SWAN_SERVICE:-}" ]]; then
+    for svc in strongswan-swanctl strongswan charon-systemd strongswan-starter; do
+        if systemctl list-unit-files "$svc.service" 2>/dev/null | grep -q "$svc"; then
             systemctl enable --now "$svc" 2>/dev/null && SWAN_SERVICE="$svc" && break
         fi
     done
 fi
 
-if [[ -z "${SWAN_SERVICE:-}" ]]; then
+# Start/restart strongSwan service to pick up all config
+if [[ -n "${SWAN_SERVICE:-}" ]]; then
+    # Stop cleanly first (don't hang on stuck daemon)
+    echo "  Stopping $SWAN_SERVICE..."
+    systemctl stop "$SWAN_SERVICE" 2>/dev/null || true
+    # Kill any leftover charon processes
+    pkill -9 charon 2>/dev/null || true
+    sleep 1
+
+    echo "  Starting $SWAN_SERVICE..."
+    systemctl enable "$SWAN_SERVICE" 2>/dev/null || true
+    systemctl start "$SWAN_SERVICE" 2>&1 || true
+
+    # Wait for charon VICI socket - essential before swanctl commands
+    echo "  Waiting for strongSwan daemon..."
+    VICI_READY=0
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        if swanctl --stats >/dev/null 2>&1; then
+            VICI_READY=1
+            break
+        fi
+        sleep 1
+    done
+
+    if [[ "$VICI_READY" -eq 1 ]]; then
+        echo "  strongSwan daemon ready"
+    else
+        echo "  ERROR: strongSwan daemon not responding after 10 seconds"
+        echo "  Checking service status..."
+        systemctl status "$SWAN_SERVICE" --no-pager 2>&1 | head -15
+        echo ""
+        echo "  Check: journalctl -u $SWAN_SERVICE --no-pager -n 30"
+        echo "  Then manually run: swanctl --load-all && swanctl --initiate --child $CONNECTION_SAFE"
+        exit 1
+    fi
+else
     echo "  WARNING: Could not find strongSwan service"
     echo "  Please start strongSwan manually, then run:"
     echo "    swanctl --load-all"
     echo "    swanctl --initiate --child $CONNECTION_SAFE"
+    exit 1
+fi
+
+# Reload all credentials and connections
+echo "  Loading credentials and connections..."
+swanctl --load-all 2>&1
+
+# Initiate the connection
+echo "  Connecting to $SERVER_FQDN..."
+if swanctl --initiate --child "$CONNECTION_SAFE" 2>&1; then
+    echo ""
+    echo "  VPN connection established!"
 else
-    echo "  strongSwan service: $SWAN_SERVICE (active)"
-
-    # Reload all credentials and connections
-    swanctl --load-all 2>/dev/null || true
-
-    # Initiate the connection
-    echo "  Connecting to $SERVER_FQDN..."
-    if swanctl --initiate --child "$CONNECTION_SAFE" 2>/dev/null; then
-        echo "  VPN connection established!"
-    else
-        echo "  WARNING: Initial connection attempt failed"
-        echo "  The connection will retry automatically (start_action = start)"
-        echo "  Check status with: swanctl --list-sas"
-    fi
+    echo ""
+    echo "  WARNING: Initial connection attempt failed"
+    echo "  The connection will retry automatically (start_action = start)"
+    echo "  Check logs: journalctl -u $SWAN_SERVICE -n 30 --no-pager"
 fi
 
 echo ""
@@ -1057,24 +1407,33 @@ echo "  $CERT_FILE"
 echo "  $KEY_FILE"
 echo "  $CONF_FILE"
 echo ""
-echo "To uninstall:"
+{{if .BypassNetworks}}echo "Bypass networks (excluded from tunnel, routed via local gateway):"
+{{range .BypassNetworks}}echo "  - {{.}}"
+{{end}}echo ""
+{{end}}echo "To uninstall:"
 echo "  swanctl --terminate --child $CONNECTION_SAFE"
-echo "  rm -f $CA_FILE $CERT_FILE $KEY_FILE $CONF_FILE"
+echo "  systemctl disable --now privycs-vpn-${CONNECTION_SAFE}.service"
+echo "  rm -f $CA_FILE $CERT_FILE $KEY_FILE $CONF_FILE $SYSTEMD_SERVICE"
+echo "  systemctl daemon-reload"
 echo "  swanctl --load-all"
 echo ""
 `
 
 // linuxTemplateData holds the expanded parameters for the Linux shell script template.
 type linuxTemplateData struct {
-	ConnectionName  string
-	ConnectionSafe  string
-	ScriptFilename  string
-	RemoteAddress   string
-	RemoteID        string
-	LocalID         string
-	PKCS12Password  string
-	CACertBase64    string
-	PKCS12Base64    string
+	ConnectionName     string
+	ConnectionSafe     string
+	ScriptFilename     string
+	RemoteAddress      string
+	RemoteID           string
+	LocalID            string
+	PKCS12Password     string
+	CACertBase64       string
+	PKCS12Base64       string
+	CACertBase64Wrapped  string
+	PKCS12Base64Wrapped  string
+	BypassNetworks     []string
+	TunnelRemoteTS     string // Computed: 0.0.0.0/0 minus bypass networks (like WireGuard AllowedIPs)
 }
 
 // generateLinuxShellProfile generates a self-contained shell script (.sh) for
@@ -1083,16 +1442,25 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 	// Create a filesystem-safe connection name (alphanumeric + hyphens only)
 	safeName := sanitizeFilename(params.ConnectionName)
 
+	// Compute tunnel traffic selectors: 0.0.0.0/0 minus bypass networks.
+	// This is analogous to WireGuard AllowedIPs -- only traffic matching these
+	// ranges enters the tunnel. Bypass traffic goes via the local default route.
+	tunnelRemoteTS := computeAllowedIPsFromBypass(params.BypassNetworks)
+
 	data := linuxTemplateData{
-		ConnectionName: params.ConnectionName,
-		ConnectionSafe: safeName,
-		ScriptFilename: safeName + "-vpn-setup.sh",
-		RemoteAddress:  params.RemoteAddress,
-		RemoteID:       params.RemoteID,
-		LocalID:        params.LocalID,
-		PKCS12Password: params.PKCS12Password,
-		CACertBase64:   params.CACertBase64,
-		PKCS12Base64:   params.PKCS12Base64,
+		ConnectionName:      params.ConnectionName,
+		ConnectionSafe:      safeName,
+		ScriptFilename:      safeName + "-vpn-setup.sh",
+		RemoteAddress:       params.RemoteAddress,
+		RemoteID:            params.RemoteID,
+		LocalID:             params.LocalID,
+		PKCS12Password:      params.PKCS12Password,
+		CACertBase64:        params.CACertBase64,
+		PKCS12Base64:        params.PKCS12Base64,
+		CACertBase64Wrapped:  wrapBase64(params.CACertBase64, 76),
+		PKCS12Base64Wrapped:  wrapBase64(params.PKCS12Base64, 76),
+		BypassNetworks:      params.BypassNetworks,
+		TunnelRemoteTS:      tunnelRemoteTS,
 	}
 
 	tmpl, err := template.New("linux-sh").Parse(linuxShellTemplate)
@@ -1106,6 +1474,146 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 	}
 
 	return buf.Bytes(), nil
+}
+
+// ============================================================================
+// CIDR COMPLEMENT COMPUTATION (AllowedIPs-style)
+// ============================================================================
+//
+// Computes the set of CIDR ranges that cover the entire IPv4 address space
+// MINUS a set of bypass/exclusion networks. This is the same algorithm
+// used by WireGuard's AllowedIPs to determine which traffic enters the tunnel.
+//
+// Algorithm: Binary CIDR splitting.
+// For each bypass network, split 0.0.0.0/0 recursively:
+//   - If the current range doesn't overlap with the exclusion, keep it.
+//   - If the exclusion covers the entire range, discard it.
+//   - Otherwise, split the range in half and recurse on the half
+//     containing the exclusion, keeping the other half.
+//
+// Example: Excluding 10.10.10.0/24 from 0.0.0.0/0 produces ~24 CIDR ranges
+// that cover everything except 10.10.10.0/24.
+// ============================================================================
+
+// computeAllowedIPsFromBypass computes remote_ts as 0.0.0.0/0 minus bypass networks.
+// Returns a comma-separated string suitable for swanctl remote_ts.
+// computeIPv4ComplementCIDRs returns the IPv4 CIDR ranges covering everything
+// EXCEPT the given bypass networks. This is the core AllowedIPs computation
+// used by all platforms (Linux, Windows, Android, iOS).
+func computeIPv4ComplementCIDRs(bypassNetworks []string) []string {
+	if len(bypassNetworks) == 0 {
+		return []string{"0.0.0.0/0"}
+	}
+
+	// Parse IPv4 bypass networks
+	var excludes []*net.IPNet
+	for _, bypass := range bypassNetworks {
+		_, network, err := net.ParseCIDR(strings.TrimSpace(bypass))
+		if err != nil {
+			continue
+		}
+		if network.IP.To4() != nil {
+			// Normalize to 4-byte representation for consistent bit operations
+			network.IP = network.IP.To4()
+			excludes = append(excludes, network)
+		}
+	}
+
+	if len(excludes) == 0 {
+		return []string{"0.0.0.0/0"}
+	}
+
+	// Start with the full IPv4 address space
+	_, universe, _ := net.ParseCIDR("0.0.0.0/0")
+	universe.IP = universe.IP.To4()
+	remaining := []*net.IPNet{universe}
+
+	// Subtract each bypass network
+	for _, exclude := range excludes {
+		var next []*net.IPNet
+		for _, r := range remaining {
+			next = append(next, subtractCIDR(r, exclude)...)
+		}
+		remaining = next
+	}
+
+	var result []string
+	for _, r := range remaining {
+		result = append(result, r.String())
+	}
+	return result
+}
+
+// computeAllowedIPsFromBypass returns a comma-separated string of CIDR ranges for
+// swanctl remote_ts. Includes IPv6 ::/0. Used by the Linux profile template.
+func computeAllowedIPsFromBypass(bypassNetworks []string) string {
+	cidrs := computeIPv4ComplementCIDRs(bypassNetworks)
+	// Always include full IPv6 range (bypass networks are IPv4 only)
+	cidrs = append(cidrs, "::/0")
+	return strings.Join(cidrs, ", ")
+}
+
+// subtractCIDR returns the parts of 'parent' that don't overlap with 'exclude'.
+// Uses binary CIDR splitting: recursively halves the parent until the exclusion
+// is isolated, keeping the non-overlapping halves.
+func subtractCIDR(parent, exclude *net.IPNet) []*net.IPNet {
+	pOnes, _ := parent.Mask.Size()
+	eOnes, _ := exclude.Mask.Size()
+
+	// If exclude is broader than or equal to parent and contains parent's base IP,
+	// the exclusion covers the entire parent range -- discard parent.
+	if eOnes <= pOnes && exclude.Contains(parent.IP) {
+		return nil
+	}
+
+	// If parent doesn't contain exclude's base IP, no overlap -- keep parent.
+	if !parent.Contains(exclude.IP) {
+		return []*net.IPNet{parent}
+	}
+
+	// Exclude is within parent (more specific). Split parent in half and recurse.
+	if pOnes >= 32 {
+		// Can't split a /32 further
+		return nil
+	}
+
+	left, right := splitCIDRInHalf(parent)
+
+	if left.Contains(exclude.IP) {
+		// Exclusion falls in the left half: recurse on left, keep right intact
+		result := subtractCIDR(left, exclude)
+		result = append(result, right)
+		return result
+	}
+	// Exclusion falls in the right half: keep left intact, recurse on right
+	result := []*net.IPNet{left}
+	result = append(result, subtractCIDR(right, exclude)...)
+	return result
+}
+
+// splitCIDRInHalf splits a CIDR range into two equal halves by adding one bit
+// to the prefix length.
+// Example: 10.0.0.0/8 -> (10.0.0.0/9, 10.128.0.0/9)
+func splitCIDRInHalf(cidr *net.IPNet) (*net.IPNet, *net.IPNet) {
+	ip4 := cidr.IP.To4()
+	ones, bits := cidr.Mask.Size()
+	newOnes := ones + 1
+	newMask := net.CIDRMask(newOnes, bits)
+
+	// Left half: same base IP with tighter mask
+	leftIP := make(net.IP, 4)
+	copy(leftIP, ip4)
+	left := &net.IPNet{IP: leftIP, Mask: newMask}
+
+	// Right half: set the bit at position 'ones' (the new discriminating bit)
+	rightIP := make(net.IP, 4)
+	copy(rightIP, ip4)
+	byteIdx := ones / 8
+	bitIdx := uint(7 - (ones % 8))
+	rightIP[byteIdx] |= 1 << bitIdx
+	right := &net.IPNet{IP: rightIP, Mask: newMask}
+
+	return left, right
 }
 
 // ============================================================================

@@ -96,20 +96,36 @@ type IPSecCommandRequest struct {
 	CloseAction string `json:"close_action"` // none, restart, trap
 	DPDAction   string `json:"dpd_action"`   // none, restart, clear
 
-	// Virtual IP pool (for roadwarrior)
-	PoolName   string   `json:"pool_name"`
-	PoolAddrs  string   `json:"pool_addrs"`
-	PoolDNS    []string `json:"pool_dns"`
+	// Virtual IP pool (for roadwarrior) - dual-stack: IPv4 + IPv6
+	PoolName      string   `json:"pool_name"`
+	PoolAddrs     string   `json:"pool_addrs"`
+	PoolAddrsIPv6 string   `json:"pool_addrs_ipv6"`
+	PoolDNS       []string `json:"pool_dns"`
 
 	// EAP support (for Windows IKEv2 clients)
 	EAPEnabled bool           `json:"eap_enabled"`
 	EAPUsers   []IPSecEAPUser `json:"eap_users"`
+
+	// Per-connection traffic selector overrides for bypass network support.
+	// When a connection has bypass networks, the server narrows local_ts to the
+	// CIDR complement (everything EXCEPT bypass networks). This creates per-identity
+	// connection blocks in swanctl.conf so strongSwan responds with narrowed TS
+	// during IKEv2 negotiation. Works across ALL platforms (Windows, iOS, Android, Linux).
+	ConnectionOverrides []IPSecConnectionOverride `json:"connection_overrides"`
 }
 
 // IPSecEAPUser represents an EAP-MSCHAPv2 credential for Windows IKEv2 clients
 type IPSecEAPUser struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+}
+
+// IPSecConnectionOverride defines per-identity traffic selector overrides.
+// Each override generates a separate connection block in swanctl.conf with
+// the specified remote_id and narrowed local_ts (CIDR complement of bypass networks).
+type IPSecConnectionOverride struct {
+	RemoteID string   `json:"remote_id"`
+	LocalTS  []string `json:"local_ts"`
 }
 
 // IPSecConnectionRequest represents a request to add/manage a child SA
@@ -452,6 +468,7 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 				StartAction:   getStringArg(args, "start_action", "trap"),
 				PoolName:      getStringArg(args, "pool_name", ""),
 				PoolAddrs:     getStringArg(args, "pool_addrs", ""),
+				PoolAddrsIPv6: getStringArg(args, "pool_addrs_ipv6", ""),
 				PoolDNS:       getStringSliceArg(args, "pool_dns", nil),
 			}
 		}
@@ -1365,7 +1382,9 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		},
 	}
 
-	// Add pool configuration
+	// Add pool configuration (dual-stack: separate IPv4 and IPv6 pools).
+	// strongSwan requires one subnet per pool, so for dual-stack VIP assignment
+	// we create two pools and reference both from the connection.
 	if req.PoolName != "" && req.PoolAddrs != "" {
 		config.Pools = map[string]*SwanctlPool{
 			req.PoolName: {
@@ -1373,6 +1392,14 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 				Addrs: req.PoolAddrs,
 				DNS:   req.PoolDNS,
 			},
+		}
+		if req.PoolAddrsIPv6 != "" {
+			ipv6PoolName := req.PoolName + "-v6"
+			config.Pools[ipv6PoolName] = &SwanctlPool{
+				Name:  ipv6PoolName,
+				Addrs: req.PoolAddrsIPv6,
+			}
+			conn.Pools = append(conn.Pools, ipv6PoolName)
 		}
 	}
 
@@ -1390,6 +1417,15 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 	// Add EAP companion connection for Windows IKEv2 clients
 	if req.EAPEnabled && len(req.EAPUsers) > 0 {
 		addEAPCompanionConnection(config, req)
+	}
+
+	// Add per-identity connection blocks for bypass network TS narrowing.
+	// Each override creates a separate connection block that matches a specific
+	// client identity (remote_id) and uses narrowed local_ts (CIDR complement).
+	// strongSwan selects the most specific matching connection block, so clients
+	// with bypass networks get narrowed TS while others get the default full tunnel.
+	if len(req.ConnectionOverrides) > 0 {
+		addBypassTSOverrideConnections(config, req, conn, childRekeyTime)
 	}
 
 	return config
@@ -1468,6 +1504,97 @@ func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) 
 			Secret: user.Password,
 		})
 	}
+}
+
+// addBypassTSOverrideConnections creates per-identity connection blocks for clients
+// with bypass networks. Each override generates a separate swanctl connection that
+// matches a specific client identity and uses narrowed local_ts (CIDR complement of
+// bypass networks). This is the server-side mechanism that makes split tunneling work
+// across ALL platforms -- the IKEv2 TS negotiation responds with narrowed TS, so the
+// client (Windows, iOS, macOS, Android, Linux) only installs routes for non-bypass traffic.
+func addBypassTSOverrideConnections(config *SwanctlConfig, req *IPSecCommandRequest, baseConn *SwanctlConnection, childRekeyTime string) {
+	for _, override := range req.ConnectionOverrides {
+		if override.RemoteID == "" || len(override.LocalTS) == 0 {
+			continue
+		}
+
+		// Create a sanitized connection name from the identity
+		// e.g., "privycs-shield-bypass-user@example.com" -> "privycs-shield-bypass-user-example-com"
+		safeName := sanitizeConnName(override.RemoteID)
+		connName := req.InterfaceName + "-bypass-" + safeName
+		childName := connName + "-child"
+
+		overrideConn := &SwanctlConnection{
+			Name:          connName,
+			Version:       baseConn.Version,
+			LocalAddrs:    baseConn.LocalAddrs,
+			RemoteAddrs:   baseConn.RemoteAddrs,
+			LocalPort:     baseConn.LocalPort,
+			RemotePort:    baseConn.RemotePort,
+			Proposals:     baseConn.Proposals,
+			Encap:         baseConn.Encap,
+			Fragmentation: "yes",
+			MobIke:        baseConn.MobIke,
+			Unique:        baseConn.Unique,
+			RekeyTime:     baseConn.RekeyTime,
+			DPDDelay:      baseConn.DPDDelay,
+			DPDTimeout:    baseConn.DPDTimeout,
+			Pools:         baseConn.Pools,
+			// Server authenticates with same credentials as base connection
+			Local: &SwanctlAuth{
+				Auth:    baseConn.Local.Auth,
+				ID:      baseConn.Local.ID,
+				Certs:   baseConn.Local.Certs,
+				CACerts: baseConn.Local.CACerts,
+			},
+			// Client identity must match this specific remote_id
+			Remote: &SwanctlAuth{
+				Auth: baseConn.Remote.Auth,
+				ID:   override.RemoteID,
+			},
+			Children: map[string]*SwanctlChild{
+				childName: {
+					Name:         childName,
+					LocalTS:      override.LocalTS, // Narrowed: CIDR complement of bypass networks
+					RemoteTS:     req.RemoteTS,
+					ESPProposals: req.ESPProposals,
+					RekeyTime:    childRekeyTime,
+					Mode:         req.Mode,
+					StartAction:  req.StartAction,
+					CloseAction:  req.CloseAction,
+					DPDAction:    req.DPDAction,
+				},
+			},
+		}
+
+		config.Connections[connName] = overrideConn
+		logger.Info("IPSec: Added bypass TS override connection '%s' for identity '%s' (%d local_ts entries)",
+			connName, override.RemoteID, len(override.LocalTS))
+	}
+}
+
+// sanitizeConnName converts an identity string to a safe swanctl connection name.
+// Replaces non-alphanumeric characters with hyphens and collapses multiple hyphens.
+func sanitizeConnName(identity string) string {
+	var result strings.Builder
+	lastWasHyphen := false
+	for _, r := range identity {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' {
+			result.WriteRune(r)
+			lastWasHyphen = (r == '-')
+		} else {
+			if !lastWasHyphen {
+				result.WriteRune('-')
+				lastWasHyphen = true
+			}
+		}
+	}
+	s := result.String()
+	// Trim trailing hyphen
+	if len(s) > 0 && s[len(s)-1] == '-' {
+		s = s[:len(s)-1]
+	}
+	return s
 }
 
 // loadSwanctlConfig loads all swanctl configurations
