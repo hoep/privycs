@@ -140,10 +140,12 @@ type SwanctlChild struct {
 	Compress     bool `json:"compress,omitempty"`
 
 	// Marks for routing
-	Mark     string `json:"mark,omitempty"`
-	SetMark  string `json:"set_mark,omitempty"`
-	IfIDIn   string `json:"if_id_in,omitempty"`
-	IfIDOut  string `json:"if_id_out,omitempty"`
+	Mark       string `json:"mark,omitempty"`
+	SetMark    string `json:"set_mark,omitempty"`
+	SetMarkIn  string `json:"set_mark_in,omitempty"`  // Mark on decapsulated inbound packets (XFRMA_OUTPUT_MARK)
+	SetMarkOut string `json:"set_mark_out,omitempty"` // Mark on encapsulated outbound packets
+	IfIDIn     string `json:"if_id_in,omitempty"`
+	IfIDOut    string `json:"if_id_out,omitempty"`
 
 	// Updown script
 	Updown string `json:"updown,omitempty"`
@@ -489,6 +491,12 @@ func (g *IPSecConfigGenerator) writeChild(buf *bytes.Buffer, name string, child 
 	}
 	if child.SetMark != "" {
 		buf.WriteString(fmt.Sprintf("%s    set_mark = %s\n", prefix, child.SetMark))
+	}
+	if child.SetMarkIn != "" {
+		buf.WriteString(fmt.Sprintf("%s    set_mark_in = %s\n", prefix, child.SetMarkIn))
+	}
+	if child.SetMarkOut != "" {
+		buf.WriteString(fmt.Sprintf("%s    set_mark_out = %s\n", prefix, child.SetMarkOut))
 	}
 	if child.IfIDIn != "" {
 		buf.WriteString(fmt.Sprintf("%s    if_id_in = %s\n", prefix, child.IfIDIn))

@@ -1263,6 +1263,7 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 		RemoteAddrs:                iface.RemoteAddrs,
 		VirtualIPPool:              iface.VirtualIPPool,
 		PushDNS:                    iface.PushDNS,
+		PushRoutes:                 iface.PushRoutes,
 		IKEVersion:                 iface.IKEVersion,
 		IKEProposals:               iface.IKEProposals,
 		ESPProposals:               iface.ESPProposals,
@@ -1743,13 +1744,13 @@ func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interfaceID int) []map[string]interface{} {
 	db := g.dbManager.GetDB()
 
-	// Query all connections for this interface that have at least one enabled bypass network.
-	// Also fetch the client certificate (remote_cert_id) to extract the Subject DN.
+	// Query all connections for this interface that have bypass networks enabled.
+	// For each, compute per-identity local_ts overrides (CIDR complement).
 	rows, err := db.QueryContext(ctx, `
 		SELECT DISTINCT c.id, c.remote_id, c.remote_cert_id
 		FROM ipsec_connections c
-		INNER JOIN ipsec_bypass_networks bn ON bn.connection_id = c.id AND bn.enabled = true
 		WHERE c.interface_id = $1 AND c.remote_id IS NOT NULL AND c.remote_id != ''
+		  AND EXISTS (SELECT 1 FROM ipsec_bypass_networks bn WHERE bn.connection_id = c.id AND bn.enabled = true)
 	`, interfaceID)
 	if err != nil {
 		log.Printf("WARN: Failed to query connections with bypass networks for interface %d: %v", interfaceID, err)
@@ -1757,18 +1758,18 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 	}
 	defer rows.Close()
 
-	type connBypass struct {
+	type connOverride struct {
 		ConnectionID int
 		RemoteID     string
 		CertID       sql.NullInt64
 	}
-	var connections []connBypass
+	var connections []connOverride
 	for rows.Next() {
-		var cb connBypass
-		if err := rows.Scan(&cb.ConnectionID, &cb.RemoteID, &cb.CertID); err != nil {
+		var co connOverride
+		if err := rows.Scan(&co.ConnectionID, &co.RemoteID, &co.CertID); err != nil {
 			continue
 		}
-		connections = append(connections, cb)
+		connections = append(connections, co)
 	}
 
 	if len(connections) == 0 {
@@ -1788,29 +1789,27 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 	var overrides []map[string]interface{}
 	for _, conn := range connections {
 		// Get bypass network strings for this connection
-		bypassNetworks, err := g.getIPSecBypassNetworkStrings(ctx, conn.ConnectionID)
-		if err != nil || len(bypassNetworks) == 0 {
+		bypassNetworks, _ := g.getIPSecBypassNetworkStrings(ctx, conn.ConnectionID)
+		if len(bypassNetworks) == 0 {
 			continue
 		}
 
-		// Compute the CIDR complement (AllowedIPs-style: everything EXCEPT bypass networks)
+		// Bypass networks: compute CIDR complement (AllowedIPs-style)
 		complementIPv4 := computeIPv4ComplementCIDRs(bypassNetworks)
 		if len(complementIPv4) == 0 {
 			continue
 		}
-
-		// Build local_ts: complement IPv4 + full IPv6 (bypass networks are IPv4 only for now)
 		localTS := make([]string, len(complementIPv4))
 		copy(localTS, complementIPv4)
 
-		// Always include pool DNS server IPs as /32 entries in the local TS.
-		// Without this, DNS responses from pool servers can't be tunneled back to the client
-		// when the DNS server's subnet is a bypass network (excluded from complement CIDRs).
+		// Include pool DNS server IPs as /32 entries so DNS stays reachable
 		for _, dnsIP := range poolDNSServers {
 			localTS = append(localTS, dnsIP+"/32")
 		}
-
 		localTS = append(localTS, "::/0")
+
+		log.Printf("DEBUG: IPSec TS override for '%s': %d bypass networks -> %d complement CIDRs",
+			conn.RemoteID, len(bypassNetworks), len(localTS))
 
 		// Override 1: Email-format identity (for Linux/iOS strongSwan clients)
 		override := map[string]interface{}{
@@ -1818,30 +1817,21 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 			"local_ts":  localTS,
 		}
 		overrides = append(overrides, override)
-		log.Printf("DEBUG: IPSec TS override for '%s': %d bypass networks -> %d complement CIDRs",
-			conn.RemoteID, len(bypassNetworks), len(localTS))
 
 		// Override 2: Subject DN identity (for Windows MachineCertificate clients).
 		// Windows IKEv2 sends the certificate Subject DN as the IKE identity,
 		// e.g., "O=Privycs, CN=workstation-shielded" instead of the email SAN.
-		//
-		// CRITICAL: Windows native IKEv2 only honors the FIRST traffic selector
-		// entry from the server's local_ts. Complement CIDRs have 128+ entries,
-		// so Windows would only negotiate the first one and drop all other traffic.
-		//
-		// Solution: Use 0.0.0.0/0 as local_ts (full tunnel at IPsec level).
-		// The Windows profile script handles split-tunneling at the OS routing
-		// level using Add-VpnConnectionRoute for each complement CIDR.
+		// Windows only honors FIRST TS entry, so use 0.0.0.0/0
+		// (full tunnel at IPsec level, split routing via OS routes).
 		if conn.CertID.Valid && conn.CertID.Int64 > 0 {
 			subjectDN := g.extractCertSubjectDN(ctx, int(conn.CertID.Int64))
 			if subjectDN != "" && subjectDN != conn.RemoteID {
-				dnLocalTS := []string{"0.0.0.0/0", "::/0"}
 				dnOverride := map[string]interface{}{
 					"remote_id": subjectDN,
-					"local_ts":  dnLocalTS,
+					"local_ts":  []string{"0.0.0.0/0", "::/0"},
 				}
 				overrides = append(overrides, dnOverride)
-				log.Printf("DEBUG: IPSec TS override (DN/Windows) for '%s': 0.0.0.0/0 (full tunnel TS, split routing via client)",
+				log.Printf("DEBUG: IPSec TS override (DN/Windows) for '%s': 2 TS entries",
 					subjectDN)
 			}
 		}
@@ -1951,6 +1941,12 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	}
 	if len(existing.RemoteAddrs) > 0 {
 		startData["remote_addrs"] = existing.RemoteAddrs
+	}
+	if len(existing.LocalTS) > 0 {
+		startData["local_ts"] = existing.LocalTS
+	}
+	if len(existing.RemoteTS) > 0 {
+		startData["remote_ts"] = existing.RemoteTS
 	}
 	if existing.MobIKE != nil && *existing.MobIKE {
 		startData["mobike"] = true

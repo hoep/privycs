@@ -24,7 +24,7 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full max-w-lg transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
+            <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-xl bg-surface shadow-2xl transition-all">
               <div class="px-6 py-4 border-b border-border">
                 <div class="flex items-center justify-between">
                   <DialogTitle class="text-lg font-medium text-text">
@@ -108,6 +108,16 @@
                   <p class="mt-1 text-xs text-text-secondary">Assign a specific client certificate for mobile profile generation.</p>
                 </div>
 
+                <!-- Network Selection -->
+                <NetworkSelector
+                  v-model:serverNetworks="formData.server_networks_string"
+                  v-model:peerNetworks="formData.peer_networks_string"
+                  serverLabel="Server Networks (Networks Behind Server)"
+                  peerLabel="Networks Behind Peer"
+                  serverHelpText="Networks this client can reach through the VPN tunnel. Leave empty for full tunnel."
+                  peerHelpText="Networks reachable behind this client (for site-to-site routing)."
+                />
+
                 <!-- Actions -->
                 <div class="flex justify-end space-x-3 pt-4 border-t border-border">
                   <button
@@ -139,6 +149,7 @@ import { ref, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
+import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import { updateIPSecConnection, getIPSecCAs, getIPSecCertificates, getIPSecConnections } from '@/services/ipsecApi'
 import { useToast } from '@/composables/useToast'
 
@@ -161,7 +172,9 @@ const formData = ref({
   device_type: 'mobile',
   remote_address: '',
   remote_id: '',
-  remote_cert_id: null
+  remote_cert_id: null,
+  peer_networks_string: '',
+  server_networks_string: ''
 })
 
 watch(() => props.open, async (isOpen) => {
@@ -191,7 +204,9 @@ watch(() => props.open, async (isOpen) => {
         device_type: fullClient.device_type || fullClient.peer_type || fullClient.client_type || 'mobile',
         remote_address: fullClient.remote_address || '%any',
         remote_id: fullClient.remote_id || '',
-        remote_cert_id: fullClient.remote_cert_id || null
+        remote_cert_id: fullClient.remote_cert_id || null,
+        peer_networks_string: Array.isArray(fullClient.peer_networks) ? fullClient.peer_networks.join(',') : '',
+        server_networks_string: Array.isArray(fullClient.server_networks) ? fullClient.server_networks.join(',') : ''
       }
       originalData.value = { ...formData.value }
 
@@ -256,6 +271,18 @@ async function handleSubmit() {
     }
     if (formData.value.remote_cert_id !== orig.remote_cert_id) {
       payload.remote_cert_id = formData.value.remote_cert_id
+    }
+    if (formData.value.peer_networks_string !== orig.peer_networks_string) {
+      const networks = formData.value.peer_networks_string
+        ? formData.value.peer_networks_string.split(',').map(s => s.trim()).filter(Boolean)
+        : []
+      payload.peer_networks = networks
+    }
+    if (formData.value.server_networks_string !== orig.server_networks_string) {
+      const networks = formData.value.server_networks_string
+        ? formData.value.server_networks_string.split(',').map(s => s.trim()).filter(Boolean)
+        : []
+      payload.server_networks = networks
     }
 
     if (Object.keys(payload).length > 0) {

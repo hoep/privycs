@@ -159,7 +159,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 			"remote_id":       req.RemoteID,
 			"remote_address":  req.RemoteAddress,
 			"local_ts":        req.LocalTS,
-			"remote_ts":       req.RemoteTS,
+			"remote_ts":       g.resolveConnectionRemoteTS(req.RemoteTS, req.PeerNetworks),
 		},
 	}
 
@@ -336,6 +336,16 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 	if req.RemoteCertID != nil {
 		setClauses = append(setClauses, fmt.Sprintf("remote_cert_id = $%d", argIdx))
 		args = append(args, *req.RemoteCertID)
+		argIdx++
+	}
+	if req.PeerNetworks != nil {
+		setClauses = append(setClauses, fmt.Sprintf("peer_networks = $%d", argIdx))
+		args = append(args, pq.Array(*req.PeerNetworks))
+		argIdx++
+	}
+	if req.ServerNetworks != nil {
+		setClauses = append(setClauses, fmt.Sprintf("server_networks = $%d", argIdx))
+		args = append(args, pq.Array(*req.ServerNetworks))
 		argIdx++
 	}
 
@@ -535,7 +545,8 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 
 	query := `
 		SELECT c.id, c.interface_id, c.connection_name, c.remote_id, c.remote_address,
-		       c.local_ts, c.remote_ts, c.is_connected, c.connected_since,
+		       c.local_ts, c.remote_ts, c.peer_networks, c.server_networks,
+		       c.is_connected, c.connected_since,
 		       c.bytes_in, c.bytes_out, c.packets_in, c.packets_out,
 		       c.ike_sa_state, c.child_sa_state, c.rekey_time, c.user_id,
 		       COALESCE(c.device_type, 'mobile') as device_type,
@@ -594,7 +605,8 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 		var conn IPSecConnection
 		err := rows.Scan(
 			&conn.ID, &conn.InterfaceID, &conn.ConnectionName, &conn.RemoteID, &conn.RemoteAddress,
-			pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), &conn.IsConnected, &conn.ConnectedSince,
+			pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), pq.Array(&conn.PeerNetworks), pq.Array(&conn.ServerNetworks),
+			&conn.IsConnected, &conn.ConnectedSince,
 			&conn.BytesIn, &conn.BytesOut, &conn.PacketsIn, &conn.PacketsOut,
 			&conn.IKESAState, &conn.ChildSAState, &conn.RekeyTime, &conn.UserID,
 			&conn.DeviceType,
@@ -616,7 +628,8 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 
 	query := `
 		SELECT c.id, c.interface_id, c.connection_name, c.remote_id, c.remote_address,
-		       c.local_ts, c.remote_ts, c.is_connected, c.connected_since,
+		       c.local_ts, c.remote_ts, c.peer_networks, c.server_networks,
+		       c.is_connected, c.connected_since,
 		       c.bytes_in, c.bytes_out, c.packets_in, c.packets_out,
 		       c.ike_sa_state, c.child_sa_state, c.rekey_time, c.user_id,
 		       COALESCE(c.device_type, 'mobile') as device_type,
@@ -630,7 +643,8 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 	var conn IPSecConnection
 	err := db.QueryRowContext(ctx, query, id).Scan(
 		&conn.ID, &conn.InterfaceID, &conn.ConnectionName, &conn.RemoteID, &conn.RemoteAddress,
-		pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), &conn.IsConnected, &conn.ConnectedSince,
+		pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), pq.Array(&conn.PeerNetworks), pq.Array(&conn.ServerNetworks),
+		&conn.IsConnected, &conn.ConnectedSince,
 		&conn.BytesIn, &conn.BytesOut, &conn.PacketsIn, &conn.PacketsOut,
 		&conn.IKESAState, &conn.ChildSAState, &conn.RekeyTime, &conn.UserID,
 		&conn.DeviceType,
@@ -666,8 +680,8 @@ func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecCon
 	query := `
 		INSERT INTO ipsec_connections (
 			interface_id, connection_name, device_type, remote_id, remote_address,
-			local_ts, remote_ts, user_id, remote_cert_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			local_ts, remote_ts, peer_networks, server_networks, user_id, remote_cert_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -675,7 +689,7 @@ func (g *Gateway) createIPSecConnection(ctx context.Context, req *CreateIPSecCon
 	var createdAt, updatedAt time.Time
 	err := db.QueryRowContext(ctx, query,
 		req.InterfaceID, req.ConnectionName, deviceType, req.RemoteID, req.RemoteAddress,
-		pq.Array(req.LocalTS), pq.Array(req.RemoteTS), req.UserID, req.RemoteCertID,
+		pq.Array(req.LocalTS), pq.Array(req.RemoteTS), pq.Array(req.PeerNetworks), pq.Array(req.ServerNetworks), req.UserID, req.RemoteCertID,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err
@@ -708,6 +722,19 @@ func (g *Gateway) updateIPSecConnectionStatus(ctx context.Context, id int, isCon
 // Helper Functions
 // ============================================================================
 
+// resolveConnectionRemoteTS determines the remote traffic selectors for a connection.
+// Peer networks (networks behind the remote peer) take precedence when no explicit
+// remote_ts is set. This is used for site-to-site routing.
+func (g *Gateway) resolveConnectionRemoteTS(remoteTS, peerNetworks []string) []string {
+	if len(remoteTS) > 0 {
+		return remoteTS
+	}
+	if len(peerNetworks) > 0 {
+		return peerNetworks
+	}
+	return nil
+}
+
 func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionResponse {
 	return IPSecConnectionResponse{
 		ID:             conn.ID,
@@ -718,6 +745,8 @@ func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionRespo
 		RemoteAddress:  conn.RemoteAddress,
 		LocalTS:        conn.LocalTS,
 		RemoteTS:       conn.RemoteTS,
+		PeerNetworks:   conn.PeerNetworks,
+		ServerNetworks: conn.ServerNetworks,
 		IsConnected:    conn.IsConnected,
 		ConnectedSince: conn.ConnectedSince,
 		BytesIn:        conn.BytesIn,

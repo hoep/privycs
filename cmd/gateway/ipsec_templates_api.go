@@ -61,6 +61,10 @@ type IPSecConnectionTemplate struct {
 	// Bypass Networks (for overlay_clients interfaces)
 	BypassNetworks []string `json:"bypass_networks"`
 
+	// Server Networks (push_routes from interface-level) and Peer Networks
+	PushRoutes   []string `json:"push_routes"`
+	PeerNetworks []string `json:"peer_networks"`
+
 	// Audit
 	CreatedBy string     `json:"created_by,omitempty"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -91,6 +95,8 @@ type CreateIPSecTemplateRequest struct {
 	ReauthTime     string   `json:"reauth_time,omitempty"`
 	Fragmentation  string   `json:"fragmentation,omitempty"`
 	BypassNetworks []string `json:"bypass_networks,omitempty"`
+	PushRoutes     []string `json:"push_routes,omitempty"`
+	PeerNetworks   []string `json:"peer_networks,omitempty"`
 }
 
 // UpdateIPSecTemplateRequest is the API request for updating a template
@@ -117,6 +123,8 @@ type UpdateIPSecTemplateRequest struct {
 	ReauthTime     *string  `json:"reauth_time,omitempty"`
 	Fragmentation  *string  `json:"fragmentation,omitempty"`
 	BypassNetworks []string `json:"bypass_networks,omitempty"`
+	PushRoutes     []string `json:"push_routes,omitempty"`
+	PeerNetworks   []string `json:"peer_networks,omitempty"`
 }
 
 // ============================================================================
@@ -137,7 +145,7 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 			t.dpd_delay, t.dpd_timeout, t.dpd_action,
 			t.start_action, t.close_action, t.mode,
 			t.rekey_time, t.reauth_time, t.fragmentation,
-			t.bypass_networks,
+			t.bypass_networks, t.push_routes, t.peer_networks,
 			t.created_by, t.created_at, t.updated_at,
 			COALESCE(i.interface_name, '') as interface_name
 		FROM ipsec_connection_templates t
@@ -167,7 +175,7 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 			&t.DPDDelay, &t.DPDTimeout, &t.DPDAction,
 			&t.StartAction, &t.CloseAction, &t.Mode,
 			&t.RekeyTime, &t.ReauthTime, &t.Fragmentation,
-			pq.Array(&t.BypassNetworks),
+			pq.Array(&t.BypassNetworks), pq.Array(&t.PushRoutes), pq.Array(&t.PeerNetworks),
 			&createdBy, &createdAt, &updatedAt,
 			&t.InterfaceName,
 		)
@@ -209,6 +217,12 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 		if t.BypassNetworks == nil {
 			t.BypassNetworks = []string{}
 		}
+		if t.PushRoutes == nil {
+			t.PushRoutes = []string{}
+		}
+		if t.PeerNetworks == nil {
+			t.PeerNetworks = []string{}
+		}
 
 		templates = append(templates, t)
 	}
@@ -241,7 +255,7 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 			t.dpd_delay, t.dpd_timeout, t.dpd_action,
 			t.start_action, t.close_action, t.mode,
 			t.rekey_time, t.reauth_time, t.fragmentation,
-			t.bypass_networks,
+			t.bypass_networks, t.push_routes, t.peer_networks,
 			t.created_by, t.created_at, t.updated_at,
 			COALESCE(i.interface_name, '') as interface_name
 		FROM ipsec_connection_templates t
@@ -307,6 +321,12 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 	}
 	if t.BypassNetworks == nil {
 		t.BypassNetworks = []string{}
+	}
+	if t.PushRoutes == nil {
+		t.PushRoutes = []string{}
+	}
+	if t.PeerNetworks == nil {
+		t.PeerNetworks = []string{}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -404,9 +424,9 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 			dpd_delay, dpd_timeout, dpd_action,
 			start_action, close_action, mode,
 			rekey_time, reauth_time, fragmentation,
-			bypass_networks,
+			bypass_networks, push_routes, peer_networks,
 			created_by
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -435,6 +455,8 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 		req.ReauthTime,
 		req.Fragmentation,
 		pq.Array(req.BypassNetworks),
+		pq.Array(req.PushRoutes),
+		pq.Array(req.PeerNetworks),
 		createdBy,
 	).Scan(&id, &createdAt, &updatedAt)
 
@@ -473,6 +495,8 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 		ReauthTime:     req.ReauthTime,
 		Fragmentation:  req.Fragmentation,
 		BypassNetworks: req.BypassNetworks,
+		PushRoutes:     req.PushRoutes,
+		PeerNetworks:   req.PeerNetworks,
 		CreatedBy:      createdBy,
 		CreatedAt:      &createdAt,
 		UpdatedAt:      &updatedAt,
@@ -638,6 +662,16 @@ func (g *Gateway) HandleUpdateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 		args = append(args, pq.Array(req.BypassNetworks))
 		argIndex++
 	}
+	if req.PushRoutes != nil {
+		setClauses = append(setClauses, "push_routes = $"+strconv.Itoa(argIndex))
+		args = append(args, pq.Array(req.PushRoutes))
+		argIndex++
+	}
+	if req.PeerNetworks != nil {
+		setClauses = append(setClauses, "peer_networks = $"+strconv.Itoa(argIndex))
+		args = append(args, pq.Array(req.PeerNetworks))
+		argIndex++
+	}
 
 	if len(setClauses) == 0 {
 		http.Error(w, "No fields to update", http.StatusBadRequest)
@@ -724,7 +758,7 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 			t.dpd_delay, t.dpd_timeout, t.dpd_action,
 			t.start_action, t.close_action, t.mode,
 			t.rekey_time, t.reauth_time, t.fragmentation,
-			t.bypass_networks,
+			t.bypass_networks, t.push_routes, t.peer_networks,
 			t.created_by, t.created_at, t.updated_at,
 			COALESCE(i.interface_name, '') as interface_name
 		FROM ipsec_connection_templates t
@@ -755,7 +789,7 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 			&t.DPDDelay, &t.DPDTimeout, &t.DPDAction,
 			&t.StartAction, &t.CloseAction, &t.Mode,
 			&t.RekeyTime, &t.ReauthTime, &t.Fragmentation,
-			pq.Array(&t.BypassNetworks),
+			pq.Array(&t.BypassNetworks), pq.Array(&t.PushRoutes), pq.Array(&t.PeerNetworks),
 			&createdBy, &createdAt, &updatedAt,
 			&t.InterfaceName,
 		)
@@ -796,6 +830,12 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 		}
 		if t.BypassNetworks == nil {
 			t.BypassNetworks = []string{}
+		}
+		if t.PushRoutes == nil {
+			t.PushRoutes = []string{}
+		}
+		if t.PeerNetworks == nil {
+			t.PeerNetworks = []string{}
 		}
 
 		templates = append(templates, t)

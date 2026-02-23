@@ -54,6 +54,12 @@ type MobileProfileParams struct {
 	// Split tunneling (bypass networks)
 	BypassNetworks []string
 
+	// Server networks (push_routes from interface-level, split-include)
+	ServerNetworks []string
+
+	// Peer networks (connection-level, networks behind peer)
+	PeerNetworks []string
+
 	// Profile metadata
 	ProfileDisplayName string
 	ProfileDescription string
@@ -762,11 +768,13 @@ type windowsTemplateData struct {
 // Administrator and re-launches the file as PowerShell with -ExecutionPolicy Bypass.
 // The user just double-clicks the file -- no manual steps required.
 func generateWindowsPowerShellProfile(params MobileProfileParams) ([]byte, error) {
-	// Compute AllowedIPs complement for split-tunnel (like WireGuard AllowedIPs).
-	// When bypass networks exist, only complement ranges go through VPN.
+	// Compute split-tunnel routes for Windows VPN connection.
+	// Priority: bypass networks (complement CIDRs) > server networks (exact routes) > full tunnel.
 	var tunnelRoutes []string
 	if len(params.BypassNetworks) > 0 {
 		tunnelRoutes = computeIPv4ComplementCIDRs(params.BypassNetworks)
+	} else if len(params.ServerNetworks) > 0 {
+		tunnelRoutes = params.ServerNetworks
 	}
 
 	data := windowsTemplateData{
@@ -1261,6 +1269,8 @@ connections {
         mobike = yes
         dpd_delay = 60
 
+        send_cert = always
+
         local {
             auth = pubkey
             certs = {{.ConnectionSafe}}-client.pem
@@ -1442,10 +1452,16 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 	// Create a filesystem-safe connection name (alphanumeric + hyphens only)
 	safeName := sanitizeFilename(params.ConnectionName)
 
-	// Compute tunnel traffic selectors: 0.0.0.0/0 minus bypass networks.
-	// This is analogous to WireGuard AllowedIPs -- only traffic matching these
-	// ranges enters the tunnel. Bypass traffic goes via the local default route.
-	tunnelRemoteTS := computeAllowedIPsFromBypass(params.BypassNetworks)
+	// Compute tunnel traffic selectors for swanctl remote_ts.
+	// Priority: bypass networks (complement CIDRs) > server networks (exact routes) > full tunnel.
+	var tunnelRemoteTS string
+	if len(params.BypassNetworks) > 0 {
+		tunnelRemoteTS = computeAllowedIPsFromBypass(params.BypassNetworks)
+	} else if len(params.ServerNetworks) > 0 {
+		tunnelRemoteTS = strings.Join(params.ServerNetworks, ", ")
+	} else {
+		tunnelRemoteTS = "0.0.0.0/0, ::/0"
+	}
 
 	data := linuxTemplateData{
 		ConnectionName:      params.ConnectionName,
@@ -1632,6 +1648,8 @@ func buildMobileProfileParams(
 	orgName string,
 	caCertPEM string,
 	caKeyType string,
+	serverNetworks []string,
+	peerNetworks []string,
 ) MobileProfileParams {
 	displayName := connectionName
 	if displayName == "" {
@@ -1670,6 +1688,8 @@ func buildMobileProfileParams(
 		CACertBase64:       caCertBase64,
 		CertKeyType:        certKeyType,
 		BypassNetworks:     bypassNetworks,
+		ServerNetworks:     serverNetworks,
+		PeerNetworks:       peerNetworks,
 		ProfileDisplayName: displayName,
 		ProfileDescription: fmt.Sprintf("IKEv2 VPN profile for %s", displayName),
 		OrganizationName:   orgName,

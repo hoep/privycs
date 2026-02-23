@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/lib/pq"
 )
 
 // ============================================================================
@@ -49,6 +50,20 @@ type connectionProfileData struct {
 	CACName    string
 	CAKeyType  string
 	OrgName    string
+
+	// Networks
+	PushRoutes     []string // from ipsec_interfaces (server networks default)
+	PeerNetworks   []string // from ipsec_connections (networks behind peer)
+	ServerNetworks []string // from ipsec_connections (per-client server networks override)
+}
+
+// effectiveServerNetworks returns the per-client server networks if set,
+// otherwise falls back to the interface-level push_routes.
+func (d *connectionProfileData) effectiveServerNetworks() []string {
+	if len(d.ServerNetworks) > 0 {
+		return d.ServerNetworks
+	}
+	return d.PushRoutes
 }
 
 // loadConnectionProfileData loads all data needed for profile generation from the DB.
@@ -66,7 +81,10 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		       ic.remote_address, ic.remote_id, ii.local_id,
 		       ii.interface_name, ii.ike_proposals, ii.esp_proposals,
 		       ic.remote_cert_id,
-		       ac.public_fqdn
+		       ac.public_fqdn,
+		       ii.push_routes,
+		       ic.peer_networks,
+		       ic.server_networks
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id
@@ -77,6 +95,9 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		&data.InterfaceName, &ikeProposals, &espProposals,
 		&certID,
 		&publicFQDN,
+		pq.Array(&data.PushRoutes),
+		pq.Array(&data.PeerNetworks),
+		pq.Array(&data.ServerNetworks),
 	)
 
 	if err == sql.ErrNoRows {
@@ -226,6 +247,8 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		data.OrgName,
 		data.CACertPEM,
 		data.CAKeyType,
+		data.effectiveServerNetworks(),
+		data.PeerNetworks,
 	)
 
 	// Generate iOS profile
@@ -286,6 +309,8 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		data.OrgName,
 		data.CACertPEM,
 		data.CAKeyType,
+		data.effectiveServerNetworks(),
+		data.PeerNetworks,
 	)
 
 	// Generate Android profile
@@ -347,6 +372,8 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 		data.OrgName,
 		data.CACertPEM,
 		data.CAKeyType,
+		data.effectiveServerNetworks(),
+		data.PeerNetworks,
 	)
 
 	// Generate Linux shell script
@@ -443,6 +470,8 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		data.OrgName,
 		data.CACertPEM,
 		data.CAKeyType,
+		data.effectiveServerNetworks(),
+		data.PeerNetworks,
 	)
 
 	// Generate Windows PowerShell script

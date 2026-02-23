@@ -208,6 +208,30 @@
                       <BypassNetworkSelector v-model="formData.bypass_networks" />
                     </div>
 
+                    <!-- Server Networks (push_routes) -->
+                    <div v-if="isOverlayClientInterface">
+                      <label class="block text-sm font-medium text-text">Server Networks (Networks Behind Server)</label>
+                      <textarea
+                        v-model="formData.push_routes"
+                        rows="2"
+                        placeholder="10.10.10.0/24, 10.10.20.0/24"
+                        class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500 font-mono"
+                      ></textarea>
+                      <p class="mt-1 text-xs text-text-tertiary">CIDR networks reachable through VPN server (comma-separated). Routes only these networks through the tunnel.</p>
+                    </div>
+
+                    <!-- Peer Networks -->
+                    <div>
+                      <label class="block text-sm font-medium text-text">Networks Behind Peer</label>
+                      <textarea
+                        v-model="formData.peer_networks"
+                        rows="2"
+                        placeholder="192.168.1.0/24, 172.16.0.0/16"
+                        class="mt-1 block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500 font-mono"
+                      ></textarea>
+                      <p class="mt-1 text-xs text-text-tertiary">CIDR networks reachable behind this peer (comma-separated). Used for site-to-site routing.</p>
+                    </div>
+
                     <!-- Full Tunnel Toggle -->
                     <SwitchGroup>
                       <div class="flex items-center">
@@ -638,7 +662,7 @@ const loadingInterfaces = ref(false)
 const selectedInterface = ref(null)
 
 // Form data
-const formData = reactive({ ...DEFAULT_TEMPLATE, bypass_networks: '' })
+const formData = reactive({ ...DEFAULT_TEMPLATE, bypass_networks: '', push_routes: '', peer_networks: '' })
 
 // Constants
 const templateTypes = TEMPLATE_TYPES
@@ -838,7 +862,9 @@ const loadTemplate = (template) => {
     rekey_time: template.rekey_time || '3h',
     reauth_time: template.reauth_time || '0s',
     fragmentation: template.fragmentation || 'yes',
-    bypass_networks: Array.isArray(template.bypass_networks) ? template.bypass_networks.join(', ') : (template.bypass_networks || '')
+    bypass_networks: Array.isArray(template.bypass_networks) ? template.bypass_networks.join(', ') : (template.bypass_networks || ''),
+    push_routes: Array.isArray(template.push_routes) ? template.push_routes.join(', ') : (template.push_routes || ''),
+    peer_networks: Array.isArray(template.peer_networks) ? template.peer_networks.join(', ') : (template.peer_networks || '')
   })
 
   // Find and set the selected interface if interface_id exists
@@ -913,6 +939,12 @@ const submitForm = async () => {
       fragmentation: formData.fragmentation,
       bypass_networks: isOverlayClientInterface.value && formData.bypass_networks
         ? formData.bypass_networks.split(',').map(s => s.trim()).filter(s => s)
+        : [],
+      push_routes: isOverlayClientInterface.value && formData.push_routes
+        ? formData.push_routes.split(',').map(s => s.trim()).filter(s => s)
+        : [],
+      peer_networks: formData.peer_networks
+        ? formData.peer_networks.split(',').map(s => s.trim()).filter(s => s)
         : []
     }
 

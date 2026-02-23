@@ -26,9 +26,12 @@ const (
 	// How often to poll swanctl --list-sas
 	saMonitorInterval = 10 * time.Second
 
-	// Grace period before sending disconnect events.
-	// Covers transient SA drops during IKE rekeying and brief network blips.
-	saDisconnectDebounce = 15 * time.Second
+	// Number of consecutive polls the SA must be missing before sending disconnect.
+	// At 10s poll interval, 3 misses = 30 seconds of confirmed absence.
+	// This is more robust than a timer-based debounce because it avoids race
+	// conditions between async timers and poll cycles, and tolerates transient
+	// swanctl output issues (truncated output, VICI protocol hiccups).
+	saDisconnectMissThreshold = 3
 )
 
 // ipsecSAState tracks a single known IKE SA
@@ -42,11 +45,12 @@ type ipsecSAState struct {
 	LastSeen       time.Time
 }
 
-// pendingDisconnect tracks a debounced disconnect with the VIPs at time of disappearance
+// pendingDisconnect tracks consecutive poll misses for a disappeared SA
 type pendingDisconnect struct {
-	Timer  *time.Timer
-	VIP    string // IPv4 VIP when the SA disappeared
-	VIPv6  string // IPv6 VIP when the SA disappeared
+	MissCount int    // Number of consecutive polls where SA was not seen
+	VIP       string // IPv4 VIP when the SA disappeared
+	VIPv6     string // IPv6 VIP when the SA disappeared
+	SA        *ipsecSAState // Full SA state snapshot for disconnect event
 }
 
 // ipsecSAMonitor manages periodic SA polling
@@ -102,9 +106,10 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 
 		// If we had known SAs, they are all gone now - no point debouncing if daemon is down
 		m.mu.Lock()
-		// Cancel all pending debounce timers and fire disconnects immediately
+		// Fire all pending disconnects immediately (daemon is down, no point waiting)
 		for key, pd := range m.pendingDisconnects {
-			pd.Timer.Stop()
+			logger.Info("IPSec SA removed (strongSwan stopped, was pending): %s (vip=%s)", pd.SA.ConnectionName, pd.SA.VirtualIP)
+			m.sendDisconnectedEvent(pd.SA)
 			delete(m.pendingDisconnects, key)
 		}
 		for key, sa := range m.known {
@@ -127,21 +132,20 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 		if existing, exists := m.known[key]; !exists {
 			// Check if this SA reappeared while a disconnect was pending (rekey / brief blip)
 			if pd, pending := m.pendingDisconnects[key]; pending {
-				pd.Timer.Stop()
 				delete(m.pendingDisconnects, key)
 				// Restore into known map with updated state
 				sa.LastSeen = time.Now()
 				m.known[key] = sa
-				// If VIP changed during debounce, notify gateway so routing gets updated
+				// If VIP changed during pending disconnect, notify gateway so routing gets updated
 				vipChanged := sa.VirtualIP != pd.VIP && sa.VirtualIP != ""
 				vip6Changed := sa.VirtualIPv6 != pd.VIPv6 && sa.VirtualIPv6 != ""
 				if vipChanged || vip6Changed {
-					logger.Info("IPSec SA reappeared with different VIP during debounce: %s %s/%s -> %s/%s, sending routing update",
-						sa.ConnectionName, pd.VIP, pd.VIPv6, sa.VirtualIP, sa.VirtualIPv6)
+					logger.Info("IPSec SA reappeared with different VIP after %d misses: %s %s/%s -> %s/%s, sending routing update",
+						pd.MissCount, sa.ConnectionName, pd.VIP, pd.VIPv6, sa.VirtualIP, sa.VirtualIPv6)
 					m.sendConnectedEvent(sa)
 				} else {
-					logger.Info("IPSec SA reappeared during debounce window (same VIP %s), cancelled disconnect: %s",
-						sa.VirtualIP, sa.ConnectionName)
+					logger.Info("IPSec SA reappeared after %d misses (same VIP %s), cancelled disconnect: %s",
+						pd.MissCount, sa.VirtualIP, sa.ConnectionName)
 				}
 				continue
 			}
@@ -169,40 +173,53 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 		}
 	}
 
-	// Detect removed SAs - debounce disconnects to handle rekey transients
+	// Detect removed SAs - require multiple consecutive misses before disconnect.
+	// This avoids false disconnects from transient swanctl output issues.
 	for key, sa := range m.known {
 		if _, exists := currentSAs[key]; !exists {
-			// Skip if a disconnect timer is already pending for this key
-			if _, pending := m.pendingDisconnects[key]; pending {
-				continue
+			// SA not in current poll - start or continue tracking misses
+			if _, pending := m.pendingDisconnects[key]; !pending {
+				logger.Info("IPSec SA disappeared (miss 1/%d): %s (remote=%s, vip=%s)",
+					saDisconnectMissThreshold, sa.ConnectionName, sa.RemoteID, sa.VirtualIP)
+				// Remove from known so it can be detected as "new" if it reappears
+				delete(m.known, key)
+				m.pendingDisconnects[key] = &pendingDisconnect{
+					MissCount: 1,
+					VIP:       sa.VirtualIP,
+					VIPv6:     sa.VirtualIPv6,
+					SA: &ipsecSAState{
+						ConnectionName: sa.ConnectionName,
+						RemoteID:       sa.RemoteID,
+						VirtualIP:      sa.VirtualIP,
+						VirtualIPv6:    sa.VirtualIPv6,
+						RemoteAddress:  sa.RemoteAddress,
+						State:          sa.State,
+						LastSeen:       sa.LastSeen,
+					},
+				}
 			}
-			logger.Info("IPSec SA disappeared, starting %v debounce: %s (remote=%s, vip=%s)",
-				saDisconnectDebounce, sa.ConnectionName, sa.RemoteID, sa.VirtualIP)
-			// Remove from known immediately so we can detect it as "new" if it reappears
-			delete(m.known, key)
-			// Capture for closure
-			capturedKey := key
-			capturedSA := &ipsecSAState{
-				ConnectionName: sa.ConnectionName,
-				RemoteID:       sa.RemoteID,
-				VirtualIP:      sa.VirtualIP,
-				VirtualIPv6:    sa.VirtualIPv6,
-				RemoteAddress:  sa.RemoteAddress,
-				State:          sa.State,
-				LastSeen:       sa.LastSeen,
-			}
-			m.pendingDisconnects[key] = &pendingDisconnect{
-				VIP:   sa.VirtualIP,
-				VIPv6: sa.VirtualIPv6,
-				Timer: time.AfterFunc(saDisconnectDebounce, func() {
-					m.mu.Lock()
-					defer m.mu.Unlock()
-					delete(m.pendingDisconnects, capturedKey)
-					logger.Info("IPSec SA debounce expired, sending disconnect: %s (remote=%s, vip=%s)",
-						capturedSA.ConnectionName, capturedSA.RemoteID, capturedSA.VirtualIP)
-					m.sendDisconnectedEvent(capturedSA)
-				}),
-			}
+			// Note: if already pending, miss count is incremented below
+		}
+	}
+
+	// Increment miss counts for pending disconnects still not seen, fire if threshold reached
+	for key, pd := range m.pendingDisconnects {
+		if _, exists := currentSAs[key]; exists {
+			// SA reappeared - this is handled in the "new SA" loop above; skip here
+			continue
+		}
+		// SA still missing in this poll
+		if pd.MissCount > 0 {
+			pd.MissCount++
+		}
+		if pd.MissCount >= saDisconnectMissThreshold {
+			logger.Info("IPSec SA confirmed disconnected after %d consecutive misses: %s (remote=%s, vip=%s)",
+				pd.MissCount, pd.SA.ConnectionName, pd.SA.RemoteID, pd.SA.VirtualIP)
+			m.sendDisconnectedEvent(pd.SA)
+			delete(m.pendingDisconnects, key)
+		} else {
+			logger.Info("IPSec SA still missing (miss %d/%d): %s (remote=%s, vip=%s)",
+				pd.MissCount, saDisconnectMissThreshold, pd.SA.ConnectionName, pd.SA.RemoteID, pd.SA.VirtualIP)
 		}
 	}
 

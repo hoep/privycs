@@ -148,6 +148,8 @@ type IPSecConnection struct {
 	RemoteAddress  *string   `json:"remote_address,omitempty" db:"remote_address"`
 	LocalTS        []string  `json:"local_ts,omitempty" db:"local_ts"`
 	RemoteTS       []string  `json:"remote_ts,omitempty" db:"remote_ts"`
+	PeerNetworks   []string  `json:"peer_networks,omitempty" db:"peer_networks"`
+	ServerNetworks []string  `json:"server_networks,omitempty" db:"server_networks"`
 	IsConnected    bool      `json:"is_connected" db:"is_connected"`
 	ConnectedSince *time.Time `json:"connected_since,omitempty" db:"connected_since"`
 	BytesIn        int64     `json:"bytes_in" db:"bytes_in"`
@@ -395,17 +397,21 @@ type CreateIPSecConnectionRequest struct {
 	RemoteAddress  *string  `json:"remote_address,omitempty"`
 	LocalTS        []string `json:"local_ts,omitempty"`
 	RemoteTS       []string `json:"remote_ts,omitempty"`
+	PeerNetworks   []string `json:"peer_networks,omitempty"`
+	ServerNetworks []string `json:"server_networks,omitempty"`
 	UserID         *string  `json:"user_id,omitempty"`
 	RemoteCertID   *int     `json:"remote_cert_id,omitempty"`
 }
 
 // UpdateIPSecConnectionRequest is the API request for updating an IPSec connection
 type UpdateIPSecConnectionRequest struct {
-	ConnectionName *string `json:"connection_name,omitempty"`
-	DeviceType     *string `json:"device_type,omitempty"`
-	RemoteID       *string `json:"remote_id,omitempty"`
-	RemoteAddress  *string `json:"remote_address,omitempty"`
-	RemoteCertID   *int    `json:"remote_cert_id,omitempty"`
+	ConnectionName *string   `json:"connection_name,omitempty"`
+	DeviceType     *string   `json:"device_type,omitempty"`
+	RemoteID       *string   `json:"remote_id,omitempty"`
+	RemoteAddress  *string   `json:"remote_address,omitempty"`
+	RemoteCertID   *int      `json:"remote_cert_id,omitempty"`
+	PeerNetworks   *[]string `json:"peer_networks,omitempty"`
+	ServerNetworks *[]string `json:"server_networks,omitempty"`
 }
 
 // CreateIPSecOverlayProviderRequest is the API request for creating an overlay provider
@@ -462,6 +468,7 @@ type IPSecInterfaceResponse struct {
 	Address       *string  `json:"address,omitempty"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
 	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty"`
 	PushDNS       []string `json:"push_dns,omitempty"`
+	PushRoutes    []string `json:"push_routes,omitempty"`
 
 	// IKE
 	IKEVersion   int      `json:"ike_version"`
@@ -505,6 +512,8 @@ type IPSecConnectionResponse struct {
 	RemoteAddress  *string    `json:"remote_address,omitempty"`
 	LocalTS        []string   `json:"local_ts,omitempty"`
 	RemoteTS       []string   `json:"remote_ts,omitempty"`
+	PeerNetworks   []string   `json:"peer_networks,omitempty"`
+	ServerNetworks []string   `json:"server_networks,omitempty"`
 	IsConnected    bool       `json:"is_connected"`
 	ConnectedSince *time.Time `json:"connected_since,omitempty"`
 	BytesIn        int64      `json:"bytes_in"`

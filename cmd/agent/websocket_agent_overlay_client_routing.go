@@ -389,7 +389,16 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 		logger.Warning("Failed to add veth subnet route: %v (%s)", err, string(output))
 	}
 
-	// Step 2: Add default route via veth gateway
+	// Step 2: Copy directly-connected network routes from the main table.
+	// Without these, all traffic (including DNS queries to local servers, internal
+	// network access) would go through the overlay default route. This adds routes
+	// for local subnets (eth0, eth1, wg*, etc.) so that traffic to local/internal
+	// destinations stays on the local interfaces while internet traffic goes through
+	// the overlay exit namespace.
+	w.copyLocalRoutesToTable(table, veth0)
+
+	// Step 3: Add default route via veth gateway (must be AFTER local routes
+	// so local subnets take precedence over the overlay default)
 	routeCmd := execCommand("ip", "route", "add", "default",
 		"via", gatewayIP, "dev", veth0, "table", table) // #nosec G204
 	if output, err := routeCmd.CombinedOutput(); err != nil {
@@ -404,6 +413,88 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 
 	logger.Debug("Setup routing table %d with default via %s dev %s (subnet %s)", tableNum, gatewayIP, veth0, vethSubnet)
 	return nil
+}
+
+// copyLocalRoutesToTable copies directly-connected and gateway-reachable subnet
+// routes from the main routing table into the overlay client table. This ensures
+// that traffic to local networks (DNS servers, internal subnets, management
+// interfaces) is routed directly instead of going through the overlay exit.
+//
+// Only copies routes for physical/virtual interfaces (eth*, wg*, br*, bond*, tun*),
+// skipping overlay veth routes (v0-*) to avoid routing loops.
+func (w *WebSocketAgent) copyLocalRoutesToTable(table string, overlayVeth string) {
+	listCmd := execCommand("ip", "route", "show", "table", "main") // #nosec G204
+	output, err := listCmd.Output()
+	if err != nil {
+		logger.Warning("Failed to list main routing table for local route copy: %v", err)
+		return
+	}
+
+	copied := 0
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "default") {
+			continue // Skip default route and empty lines
+		}
+
+		// Skip overlay veth routes to avoid routing loops
+		if strings.Contains(line, overlayVeth) || strings.Contains(line, " v0-") || strings.Contains(line, " v1-") {
+			continue
+		}
+
+		// Only copy routes with a "dev" clause (directly connected or gateway routes)
+		if !strings.Contains(line, "dev ") {
+			continue
+		}
+
+		// Skip linkdown routes
+		if strings.Contains(line, "linkdown") {
+			continue
+		}
+
+		// Extract the destination network (first field)
+		parts := strings.Fields(line)
+		if len(parts) < 3 {
+			continue
+		}
+		destNet := parts[0]
+
+		// Rebuild the route command from the original route line.
+		// Parse "DEST via GW dev IFACE" or "DEST dev IFACE scope link"
+		addArgs := []string{"route", "add", destNet}
+		for i := 1; i < len(parts); i++ {
+			switch parts[i] {
+			case "via":
+				if i+1 < len(parts) {
+					addArgs = append(addArgs, "via", parts[i+1])
+					i++
+				}
+			case "dev":
+				if i+1 < len(parts) {
+					addArgs = append(addArgs, "dev", parts[i+1])
+					i++
+				}
+			case "scope":
+				if i+1 < len(parts) {
+					addArgs = append(addArgs, "scope", parts[i+1])
+					i++
+				}
+			case "proto", "metric", "src":
+				// Skip these fields (proto kernel, metric, src are auto-generated)
+				i++
+			}
+		}
+		addArgs = append(addArgs, "table", table)
+
+		addCmd := execCommand("ip", addArgs...) // #nosec G204
+		if err := addCmd.Run(); err == nil {
+			copied++
+		}
+	}
+
+	if copied > 0 {
+		logger.Info("Copied %d local network routes to overlay table %s", copied, table)
+	}
 }
 
 // calculateVethSubnet calculates the veth subnet from a gateway IP using global config

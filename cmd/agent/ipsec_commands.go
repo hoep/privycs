@@ -56,6 +56,7 @@ type IPSecCommandRequest struct {
 	// Interface identification
 	InterfaceName string `json:"interface_name"`
 	InterfaceID   int    `json:"interface_id"`
+	InterfaceType string `json:"interface_type"` // roadwarrior, overlay_clients, site_to_site, etc.
 
 	// IKE settings
 	Version      int      `json:"version"`       // IKE version (1 or 2)
@@ -1371,6 +1372,21 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		},
 	}
 
+	// Overlay clients: set set_mark_in on child SAs to force kernel reroute.
+	// xfrm-decapsulated packets carry a cached route (skb->dst) from decapsulation,
+	// causing ip_rcv_finish_core() to skip the FIB lookup entirely. The mangle
+	// PREROUTING marks and fwmark ip rules never get consulted. set_mark_in maps to
+	// XFRMA_OUTPUT_MARK in the kernel: when the mask is non-zero, skb_dst_drop() is
+	// called after decapsulation, invalidating the cached route and forcing a fresh
+	// FIB lookup where the existing overlay routing rules take effect.
+	if req.InterfaceType == "overlay_clients" {
+		childName := req.InterfaceName + "-child"
+		if child, ok := conn.Children[childName]; ok {
+			child.SetMarkIn = "0x1/0xffffffff"
+			logger.Info("IPSec overlay_clients: set_mark_in=0x1/0xffffffff on %s (forces xfrm reroute)", childName)
+		}
+	}
+
 	// Add pool if specified
 	if req.PoolName != "" {
 		conn.Pools = []string{req.PoolName}
@@ -1491,6 +1507,7 @@ func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) 
 			StartAction:  child.StartAction,
 			CloseAction:  child.CloseAction,
 			DPDAction:    child.DPDAction,
+			SetMarkIn:    child.SetMarkIn,
 		}
 	}
 
@@ -1565,6 +1582,15 @@ func addBypassTSOverrideConnections(config *SwanctlConfig, req *IPSecCommandRequ
 					DPDAction:    req.DPDAction,
 				},
 			},
+		}
+
+		// Propagate set_mark_in from base connection's child SA to bypass overrides.
+		// All connections on an overlay_clients interface need xfrm reroute support.
+		baseChildName := req.InterfaceName + "-child"
+		if baseChild, ok := baseConn.Children[baseChildName]; ok && baseChild.SetMarkIn != "" {
+			if overrideChild, ok := overrideConn.Children[childName]; ok {
+				overrideChild.SetMarkIn = baseChild.SetMarkIn
+			}
 		}
 
 		config.Connections[connName] = overrideConn
