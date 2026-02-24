@@ -923,7 +923,7 @@ func (w *RoundRobinRotationWorker) processOpenVPNClientRotations(ctx context.Con
 			i.id as interface_id,
 			i.interface_name,
 			c.virtual_address,
-			COALESCE(i.overlay_routing_policy, 'manual') as routing_policy,
+			COALESCE(i.overlay_routing_policy, 'lowest_latency') as routing_policy,
 			COALESCE(i.overlay_provider_vpn_type, 'any') as protocol_preference,
 			prr.routing_provider_peer_id as current_exit_id,
 			prr.exit_protocol as current_exit_protocol
@@ -933,7 +933,7 @@ func (w *RoundRobinRotationWorker) processOpenVPNClientRotations(ctx context.Con
 		WHERE i.interface_role = 'overlay_clients'
 		  AND i.overlay_provider_interface_id IS NOT NULL
 		  AND c.is_connected = true
-		  AND COALESCE(i.overlay_routing_policy, 'manual') IN ('round_robin', 'lowest_latency', 'geo')
+		  AND COALESCE(i.overlay_routing_policy, 'lowest_latency') IN ('round_robin', 'lowest_latency', 'geo')
 		  AND (
 		      prr.id IS NULL  -- No routing rule yet
 		      OR (

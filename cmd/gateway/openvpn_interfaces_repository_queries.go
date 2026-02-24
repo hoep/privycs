@@ -25,7 +25,7 @@ const openvpnInterfaceSelectQuery = `
 		oi.management_address, oi.management_port, oi.management_password_encrypted,
 		oi.client_connect_script, oi.client_disconnect_script, oi.up_script, oi.down_script, oi.learn_address_script,
 		oi.config_file_path, oi.status, oi.process_id, oi.autostart, oi.systemd_enabled,
-		oi.overlay_provider_interface_id, oi.overlay_provider_vpn_type, COALESCE(oi.overlay_routing_policy, 'manual') AS overlay_routing_policy,
+		oi.overlay_provider_interface_id, oi.overlay_provider_vpn_type, COALESCE(oi.overlay_routing_policy, 'lowest_latency') AS overlay_routing_policy,
 		oi.created_at, oi.updated_at,
 		ca.name AS ca_name,
 		COALESCE(client_count.count, 0) AS client_count
@@ -176,7 +176,7 @@ func (r *OpenVPNInterfacesRepository) GetActiveInterfaces(ctx context.Context, a
 			oi.management_address, oi.management_port, oi.management_password_encrypted,
 			oi.client_connect_script, oi.client_disconnect_script, oi.up_script, oi.down_script, oi.learn_address_script,
 			oi.config_file_path, oi.status, oi.process_id, oi.autostart, oi.systemd_enabled,
-			oi.overlay_provider_interface_id, oi.overlay_provider_vpn_type, COALESCE(oi.overlay_routing_policy, 'manual') AS overlay_routing_policy,
+			oi.overlay_provider_interface_id, oi.overlay_provider_vpn_type, COALESCE(oi.overlay_routing_policy, 'lowest_latency') AS overlay_routing_policy,
 			oi.created_at, oi.updated_at,
 			ca.name AS ca_name,
 			COALESCE(client_count.count, 0) AS client_count

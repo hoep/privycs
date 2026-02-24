@@ -161,7 +161,10 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			logger.Debug("No routing policy configured for peer %d (%s), skipping auto-routing", peerID, peerName)
+			// No routing rule in peer_routing_rules. Check if the interface has a default
+			// overlay_routing_policy and auto-create a rule so new peers on overlay_clients
+			// interfaces always get routed through an exit point.
+			g.autoCreateWireGuardRoutingRule(ctx, agentID, peerID, peerName, interfaceID, endpointIP)
 		} else {
 			logger.Error("Failed to query routing policy: %v", err)
 		}
@@ -303,4 +306,71 @@ func (g *Gateway) logAutoRoutingEvent(ctx context.Context, agentID string, peerI
 	if err != nil {
 		logger.Error("Failed to log auto-routing event: %v", err)
 	}
+}
+
+// autoCreateWireGuardRoutingRule creates a default routing rule for a WireGuard peer
+// on an overlay_clients interface that has no routing rule yet. Uses the interface's
+// overlay_routing_policy (default: lowest_latency) to select the best exit.
+func (g *Gateway) autoCreateWireGuardRoutingRule(ctx context.Context, agentID string, peerID int, peerName string, interfaceID int, endpointIP string) {
+	db := g.dbManager.GetDB()
+
+	// Check if this is an overlay_clients interface with a routing policy
+	var interfaceRole string
+	var overlayRoutingPolicy string
+	var overlayProviderInterfaceID sql.NullInt64
+	err := db.QueryRowContext(ctx, `
+		SELECT interface_role, COALESCE(overlay_routing_policy, 'lowest_latency'), overlay_provider_interface_id
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, interfaceID).Scan(&interfaceRole, &overlayRoutingPolicy, &overlayProviderInterfaceID)
+
+	if err != nil || interfaceRole != "overlay_clients" {
+		logger.Debug("No routing policy configured for peer %d (%s), interface not overlay_clients", peerID, peerName)
+		return
+	}
+
+	if !overlayProviderInterfaceID.Valid {
+		logger.Warning("No overlay provider configured for interface %d, cannot auto-route peer %d", interfaceID, peerID)
+		return
+	}
+
+	providerIfaceID := int(overlayProviderInterfaceID.Int64)
+	policy := RoutingPolicy(overlayRoutingPolicy)
+
+	logger.Info("Auto-creating routing rule for peer %d (%s): policy=%s, provider=%d", peerID, peerName, policy, providerIfaceID)
+
+	// Update client geo info if using geo policy
+	routingManager := NewOverlayClientRoutingManager(g)
+	if policy == RoutingPolicyGeo && endpointIP != "" {
+		_ = routingManager.UpdateClientGeoInfo(ctx, peerID, endpointIP)
+	}
+
+	// Select exit using the interface's default policy
+	exit, err := routingManager.SelectExitForPeerWithPool(ctx, peerID, policy, providerIfaceID, interfaceID, "wireguard")
+	if err != nil {
+		logger.Error("Auto-create routing: failed to select exit for peer %d (policy=%s): %v", peerID, policy, err)
+		return
+	}
+
+	// Store the routing rule
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
+	`, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
+
+	if err != nil {
+		logger.Error("Auto-create routing: failed to store rule for peer %d: %v", peerID, err)
+		return
+	}
+
+	logger.Info("Auto-created routing rule for peer %d (%s): policy=%s, exit=%d (%s, reason=%s)",
+		peerID, peerName, policy, exit.ExitPeerID, exit.ExitPeerName, exit.SelectionReason)
+
+	// Trigger routing setup on agent
+	g.triggerRoutingUpdate(ctx, peerID, exit.ExitPeerID, interfaceID)
+
+	// Log the event
+	g.logAutoRoutingEvent(ctx, agentID, peerID, exit.ExitPeerID, string(policy), endpointIP)
 }

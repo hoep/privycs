@@ -83,7 +83,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 			i.interface_role,
 			i.overlay_provider_interface_id,
 			i.overlay_provider_vpn_type,
-			COALESCE(i.overlay_routing_policy, 'manual')
+			COALESCE(i.overlay_routing_policy, 'lowest_latency')
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE i.interface_name = $1 AND i.agent_id = $2 AND c.certificate_cn = $3
@@ -386,7 +386,7 @@ func (g *Gateway) processOpenVPNAutoRoutingByCommonName(agentID, commonName, rea
 			i.interface_role,
 			i.overlay_provider_interface_id,
 			i.overlay_provider_vpn_type,
-			COALESCE(i.overlay_routing_policy, 'manual')
+			COALESCE(i.overlay_routing_policy, 'lowest_latency')
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE i.agent_id = $1 AND c.certificate_cn = $2
@@ -600,7 +600,7 @@ func (g *Gateway) TriggerMissingOpenVPNRouting() (int, error) {
 			c.virtual_address::text,
 			i.interface_name,
 			i.agent_id,
-			COALESCE(i.overlay_routing_policy, 'manual'),
+			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
 			i.overlay_provider_interface_id,
 			i.overlay_provider_vpn_type
 		FROM openvpn_clients c
@@ -735,7 +735,7 @@ func (g *Gateway) RepairEmptyOpenVPNRoutingTables() (int, error) {
 			c.virtual_address::text,
 			i.interface_name,
 			i.agent_id,
-			COALESCE(i.overlay_routing_policy, 'manual'),
+			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
 			i.overlay_provider_interface_id,
 			i.overlay_provider_vpn_type,
 			r.routing_provider_peer_id,

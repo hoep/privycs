@@ -270,6 +270,16 @@ func (w *WebSocketAgent) getClientSubnet(clientIP string) string {
 // ensureNamespaceReturnRoute adds routes in the namespace for return traffic to the client subnet
 // Also adds DNS network routes so DNS queries go back to host instead of through VPN exit
 func (w *WebSocketAgent) ensureNamespaceReturnRoute(namespace, clientSubnet, vethGatewayIP string) error {
+	// Verify namespace exists before adding routes
+	nsListCmd := execCommand("ip", "netns", "list")
+	nsListOutput, nsListErr := nsListCmd.Output()
+	if nsListErr != nil {
+		return fmt.Errorf("failed to list network namespaces: %v", nsListErr)
+	}
+	if !strings.Contains(string(nsListOutput), namespace) {
+		return fmt.Errorf("namespace %s does not exist, cannot add return routes", namespace)
+	}
+
 	// Calculate host-side veth IP from namespace-side gateway IP
 	// vethGatewayIP is .2 (namespace side), we need .1 (host side) as the gateway for return traffic
 	hostSideIP := w.namespaceToHostIP(vethGatewayIP)
@@ -375,6 +385,18 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
 	table := strconv.Itoa(tableNum)
 
+	// Validate veth interface exists and is UP before configuring routes.
+	// If veth is DOWN or missing, routing through it will fail and traffic
+	// could leak to the host's default route (eth0).
+	linkCmd := execCommand("ip", "link", "show", veth0)
+	linkOutput, linkErr := linkCmd.CombinedOutput()
+	if linkErr != nil {
+		return fmt.Errorf("veth interface %s does not exist (overlay namespace may not be ready): %v", veth0, linkErr)
+	}
+	if !strings.Contains(string(linkOutput), "state UP") && !strings.Contains(string(linkOutput), "state UNKNOWN") {
+		return fmt.Errorf("veth interface %s is not UP (state: %s), refusing to set up routing to prevent traffic leak", veth0, strings.TrimSpace(string(linkOutput)))
+	}
+
 	// Calculate veth subnet from gateway IP (e.g., X.X.85.1 -> X.X.85.0/30)
 	vethSubnet := w.calculateVethSubnet(gatewayIP)
 
@@ -431,6 +453,7 @@ func (w *WebSocketAgent) copyLocalRoutesToTable(table string, overlayVeth string
 	}
 
 	copied := 0
+	skipped := 0
 	for _, line := range strings.Split(string(output), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "default") {
@@ -489,11 +512,14 @@ func (w *WebSocketAgent) copyLocalRoutesToTable(table string, overlayVeth string
 		addCmd := execCommand("ip", addArgs...) // #nosec G204
 		if err := addCmd.Run(); err == nil {
 			copied++
+		} else {
+			skipped++
+			logger.Debug("Failed to copy route '%s' to overlay table %s: %v", destNet, table, err)
 		}
 	}
 
-	if copied > 0 {
-		logger.Info("Copied %d local network routes to overlay table %s", copied, table)
+	if copied > 0 || skipped > 0 {
+		logger.Info("Copied %d local network routes to overlay table %s (%d skipped)", copied, table, skipped)
 	}
 }
 

@@ -442,7 +442,10 @@ func (g *Gateway) processIPSecAutoRouting(ctx context.Context, agentID string, c
 
 	if err != nil {
 		if err == sql.ErrNoRows {
-			logger.Debug("No routing rule found for IPSec connection %d - skipping auto-routing", connectionID)
+			// No routing rule exists yet. Auto-create one with lowest_latency as default
+			// so that new IPSec clients on overlay_clients interfaces always get routed.
+			logger.Info("No routing rule found for IPSec connection %d - auto-creating with default policy lowest_latency", connectionID)
+			g.autoCreateIPSecRoutingRule(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, connectionName)
 		} else {
 			logger.Error("Failed to query routing rule for IPSec connection %d: %v", connectionID, err)
 		}
@@ -796,4 +799,58 @@ func extractCNFromDN(dn string) string {
 		}
 	}
 	return ""
+}
+
+// autoCreateIPSecRoutingRule creates a default routing rule (lowest_latency) for an IPSec
+// connection that has no routing rule yet. This ensures that new clients on overlay_clients
+// interfaces are always routed through an exit point, even if the user hasn't explicitly
+// configured routing yet.
+func (g *Gateway) autoCreateIPSecRoutingRule(ctx context.Context, agentID string, connectionID int, clientVirtualIP, clientVirtualIPv6, connectionName string) {
+	db := g.dbManager.GetDB()
+
+	// Get the overlay_provider_interface_id for this IPSec connection
+	var providerInterfaceID int
+	var clientInterfaceID int
+	err := db.QueryRowContext(ctx, `
+		SELECT ic.interface_id, ii.overlay_provider_interface_id
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1 AND ii.overlay_provider_interface_id IS NOT NULL
+	`, connectionID).Scan(&clientInterfaceID, &providerInterfaceID)
+
+	if err != nil {
+		logger.Error("Cannot auto-create routing rule for IPSec connection %d: no overlay provider configured: %v", connectionID, err)
+		return
+	}
+
+	// Use the routing manager to select the best exit with lowest_latency policy
+	defaultPolicy := RoutingPolicyLowestLatency
+	routingManager := NewOverlayClientRoutingManager(g)
+	exit, err := routingManager.SelectExitForPeerWithPool(ctx, connectionID, defaultPolicy, providerInterfaceID, clientInterfaceID, "ipsec")
+
+	if err != nil {
+		logger.Error("Auto-create routing: failed to select exit for IPSec connection %d (policy=%s): %v", connectionID, defaultPolicy, err)
+		return
+	}
+
+	// Store the routing rule
+	var ruleID int
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
+		VALUES ($1, $2, $3, $4, 'ipsec', true)
+		ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, server_interface_id = $1, updated_at = NOW()
+		RETURNING id
+	`, providerInterfaceID, connectionID, exit.ExitPeerID, string(defaultPolicy)).Scan(&ruleID)
+
+	if err != nil {
+		logger.Error("Auto-create routing: failed to store rule for IPSec connection %d: %v", connectionID, err)
+		return
+	}
+
+	logger.Info("Auto-created routing rule %d for IPSec connection %d (policy=%s, exit=%d %s)",
+		ruleID, connectionID, defaultPolicy, exit.ExitPeerID, exit.ExitPeerName)
+
+	// Now apply the routing via the selected exit
+	g.setupIPSecRoutingViaWireGuardExit(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, exit.ExitPeerID, connectionName)
 }

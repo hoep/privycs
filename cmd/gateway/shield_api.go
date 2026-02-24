@@ -93,7 +93,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				0::float8 as bandwidth_up_mbps,
 				0::float8 as bandwidth_down_mbps,
 				0::float8 as packet_loss_percent,
-				COALESCE(prr.routing_policy, i.overlay_routing_policy, 'manual'::text) as routing_policy,
+				COALESCE(prr.routing_policy, i.overlay_routing_policy, 'lowest_latency'::text) as routing_policy,
 				CASE
 					WHEN exit_peer.peer_name IS NOT NULL THEN 'wireguard -> ' || exit_peer.peer_name
 					ELSE COALESCE(prr.exit_protocol, 'wireguard'::text)
@@ -146,7 +146,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 				0::float8 as bandwidth_up_mbps,
 				0::float8 as bandwidth_down_mbps,
 				0::float8 as packet_loss_percent,
-				COALESCE(prr.routing_policy, ii.overlay_routing_policy, 'manual'::text) as routing_policy,
+				COALESCE(prr.routing_policy, ii.overlay_routing_policy, 'lowest_latency'::text) as routing_policy,
 				CASE
 					WHEN exit_peer.peer_name IS NOT NULL THEN 'wireguard -> ' || exit_peer.peer_name
 					ELSE COALESCE(prr.exit_protocol, 'wireguard'::text)

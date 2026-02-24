@@ -236,6 +236,30 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 		logger.Info("Stored routing policy '%s' for IPSec connection %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
 
+		// Trigger routing for already-connected IPSec clients.
+		// When the user sets a routing policy AFTER the client has already connected,
+		// the ipsec_client_connected handler won't fire again. We must trigger routing now.
+		var connVIP sql.NullString
+		var connVIPv6 sql.NullString
+		var connAgentID string
+		var connInterfaceName string
+		var isConnected bool
+		connErr := db.QueryRowContext(ctx, `
+			SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id, ii.interface_name, ic.is_connected
+			FROM ipsec_connections ic
+			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+			WHERE ic.id = $1
+		`, req.ClientPeerID).Scan(&connVIP, &connVIPv6, &connAgentID, &connInterfaceName, &isConnected)
+		if connErr == nil && isConnected && connVIP.Valid && connVIP.String != "" {
+			vip := connVIP.String
+			vip6 := ""
+			if connVIPv6.Valid {
+				vip6 = connVIPv6.String
+			}
+			logger.Info("IPSec connection %d is already connected (vip=%s), triggering routing setup now", req.ClientPeerID, vip)
+			go g.processIPSecAutoRouting(context.Background(), connAgentID, req.ClientPeerID, vip, vip6, connInterfaceName)
+		}
+
 	} else if clientProtocol == "openvpn" {
 		// OpenVPN client: ALWAYS get the overlay_provider_interface_id (WireGuard interface)
 		// because peer_routing_rules.server_interface_id has FK to wireguard_interfaces

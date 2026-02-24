@@ -443,6 +443,15 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	if len(existing.LocalTS) > 0 {
 		startData["local_ts"] = existing.LocalTS
 	}
+	// Server networks (push_routes): when set, narrow local_ts to only these networks.
+	// Explicit local_ts takes precedence (already set above).
+	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
+		localTS := make([]string, len(existing.PushRoutes))
+		copy(localTS, existing.PushRoutes)
+		localTS = append(localTS, "::/0")
+		startData["local_ts"] = localTS
+		log.Printf("INFO: IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
+	}
 	if len(existing.RemoteTS) > 0 {
 		startData["remote_ts"] = existing.RemoteTS
 	}
@@ -688,6 +697,15 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	}
 	if len(existing.LocalTS) > 0 {
 		restartData["local_ts"] = existing.LocalTS
+	}
+	// Server networks (push_routes): when set, narrow local_ts to only these networks.
+	// Explicit local_ts takes precedence (already set above).
+	if _, hasLocalTS := restartData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
+		localTS := make([]string, len(existing.PushRoutes))
+		copy(localTS, existing.PushRoutes)
+		localTS = append(localTS, "::/0")
+		restartData["local_ts"] = localTS
+		log.Printf("INFO: IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
 	if len(existing.RemoteTS) > 0 {
 		restartData["remote_ts"] = existing.RemoteTS
@@ -1944,6 +1962,15 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	}
 	if len(existing.LocalTS) > 0 {
 		startData["local_ts"] = existing.LocalTS
+	}
+	// Server networks (push_routes): when set, narrow local_ts to only these networks.
+	// Explicit local_ts takes precedence (already set above).
+	if _, hasLocalTS := startData["local_ts"]; !hasLocalTS && len(existing.PushRoutes) > 0 {
+		localTS := make([]string, len(existing.PushRoutes))
+		copy(localTS, existing.PushRoutes)
+		localTS = append(localTS, "::/0")
+		startData["local_ts"] = localTS
+		log.Printf("INFO: IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
 	if len(existing.RemoteTS) > 0 {
 		startData["remote_ts"] = existing.RemoteTS
