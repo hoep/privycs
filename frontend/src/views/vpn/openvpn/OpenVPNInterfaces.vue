@@ -79,25 +79,6 @@
           <div class="h-1 bg-primary-500"></div>
         </div>
 
-        <!-- Connected Clients -->
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[150px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected Clients</p>
-                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connectedClients }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                </div>
-              </div>
-            </div>
-            <p class="text-xs text-text-secondary truncate">Active connections</p>
-          </div>
-          <div class="h-1 bg-primary-500"></div>
-        </div>
-
         <!-- Total Clients -->
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
           <div class="p-6 h-[150px] flex flex-col justify-between">
@@ -112,7 +93,26 @@
                 </div>
               </div>
             </div>
-            <p class="text-xs text-text-secondary truncate">All configured clients</p>
+            <p class="text-xs text-text-secondary truncate">Across all interfaces</p>
+          </div>
+          <div class="h-1 bg-primary-500"></div>
+        </div>
+
+        <!-- Connected Clients -->
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected Clients</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connectedClients }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <SignalIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Active connections</p>
           </div>
           <div class="h-1 bg-primary-500"></div>
         </div>
@@ -1277,7 +1277,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon } from '@heroicons/vue/24/outline'
+import { GlobeAltIcon, UsersIcon, PlusIcon, XMarkIcon, ChevronUpIcon, ChevronDownIcon, ChevronUpDownIcon, PlayIcon, StopIcon, ArrowPathIcon, PencilIcon, TrashIcon, TableCellsIcon, Squares2X2Icon, MagnifyingGlassIcon, ServerIcon, CheckCircleIcon, ExclamationTriangleIcon, MapIcon, ShareIcon, CalculatorIcon, EyeIcon, SignalIcon } from '@heroicons/vue/24/outline'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem, Listbox, ListboxButton, ListboxOptions, ListboxOption, Disclosure, DisclosureButton, DisclosurePanel, Switch, SwitchGroup, SwitchLabel, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { getOpenVPNInterfaces, createOpenVPNInterface, updateOpenVPNInterface, deleteOpenVPNInterface, startOpenVPNInterface, stopOpenVPNInterface, restartOpenVPNInterface, setOpenVPNAutostart } from '@/services/openvpnApi'

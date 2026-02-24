@@ -111,7 +111,7 @@
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
-            Overlay Exit Points
+            VPN Exit Points
             <span :class="[
               activeTab === 'exit-points'
                 ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
@@ -120,6 +120,17 @@
             ]">
               {{ exitPointStats.total }}
             </span>
+          </button>
+          <button
+            @click="activeTab = 'geo'"
+            :class="[
+              activeTab === 'geo'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Geo
           </button>
           <button
             @click="activeTab = 'templates'"
@@ -237,18 +248,6 @@
               title="Card View"
             >
               <Squares2X2Icon class="h-5 w-5" />
-            </button>
-            <button
-              @click="clientsView = 'geo'"
-              :class="[
-                clientsView === 'geo'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                  : 'text-text-secondary hover:text-text',
-                'rounded-md px-3 py-2 text-sm font-medium'
-              ]"
-              title="Geo View"
-            >
-              <GlobeAltIcon class="h-5 w-5" />
             </button>
           </nav>
         </div>
@@ -655,53 +654,6 @@
         </ul>
       </div>
 
-      <!-- Geo View -->
-      <div v-else-if="clientsView === 'geo'" class="pb-12">
-        <OpenVPNClientsGeoGraph
-          title="OpenVPN Clients Geographic Distribution"
-          subtitle="Interface and client locations with connection lines"
-          :search-term="searchQuery"
-          @client-click="handleGeoClientClick"
-          @interface-click="handleGeoInterfaceClick"
-        />
-        <!-- Connected Clients List -->
-        <div v-if="connectedClientsWithGeo.length > 0" class="mt-6 card overflow-hidden">
-          <div class="px-6 py-4 border-b border-border">
-            <h4 class="text-sm font-semibold text-text">Connected Clients by Location</h4>
-          </div>
-          <div class="p-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              <div
-                v-for="client in connectedClientsWithGeo"
-                :key="client.id"
-                class="flex items-center space-x-3 p-3 bg-surface-secondary rounded-lg border border-border"
-              >
-                <span
-                  v-if="geolocationAvailable && getGeoData(client.real_address)"
-                  class="cursor-pointer"
-                  @mouseenter="showTooltip($event, client.real_address)"
-                  @mouseleave="hideTooltip"
-                >
-                  <FlagIcon
-                    :country-code="getGeoData(client.real_address)?.country_code"
-                    :show-tooltip="false"
-                    size="lg"
-                  />
-                </span>
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-medium text-text truncate">{{ client.client_name }}</p>
-                  <p class="text-xs text-text-secondary truncate">
-                    {{ getGeoData(client.real_address)?.city || 'Unknown' }}, {{ getGeoData(client.real_address)?.country || 'Unknown' }}
-                  </p>
-                </div>
-                <span class="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
-                  Online
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
       </div>
       <!-- End Standard Clients Tab Content -->
 
@@ -805,18 +757,6 @@
                 title="Card View"
               >
                 <Squares2X2Icon class="h-5 w-5" />
-              </button>
-              <button
-                @click="exitPointsView = 'geo'"
-                :class="[
-                  exitPointsView === 'geo'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
-                    : 'text-text-secondary hover:text-text',
-                  'rounded-md px-3 py-2 text-sm font-medium'
-                ]"
-                title="Geo View"
-              >
-                <GlobeAltIcon class="h-5 w-5" />
               </button>
               <button
                 @click="exitPointsView = 'history'; loadExitPointHistory()"
@@ -1294,15 +1234,6 @@
           </ul>
         </div>
 
-        <!-- Exit Points Geo View (matching WireGuard size) -->
-        <div v-else-if="exitPointsView === 'geo'" class="mt-8 pb-12">
-          <OverlayExitPointsGeoGraph
-            title="Exit Points Geographic Distribution"
-            subtitle="Global distribution of overlay exit points"
-            @exit-click="editExitPoint"
-          />
-        </div>
-
         <!-- Exit Points History View (matching WireGuard table format exactly) -->
         <div v-else-if="exitPointsView === 'history'" class="mt-8 pb-12">
           <!-- History Filters Row -->
@@ -1588,6 +1519,64 @@
         </div>
       </div>
       <!-- End Exit Points Tab Content -->
+
+      <!-- Geo Tab Content -->
+      <div v-if="activeTab === 'geo'">
+        <div class="space-y-8">
+          <!-- Clients Geo Graph -->
+          <OpenVPNClientsGeoGraph
+            title="OpenVPN Clients Geographic Distribution"
+            subtitle="Interface and client locations with connection lines"
+            :search-term="searchQuery"
+            @client-click="handleGeoClientClick"
+            @interface-click="handleGeoInterfaceClick"
+          />
+          <!-- Connected Clients by Location -->
+          <div v-if="connectedClientsWithGeo.length > 0" class="card overflow-hidden">
+            <div class="px-6 py-4 border-b border-border">
+              <h4 class="text-sm font-semibold text-text">Connected Clients by Location</h4>
+            </div>
+            <div class="p-6">
+              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div
+                  v-for="client in connectedClientsWithGeo"
+                  :key="client.id"
+                  class="flex items-center space-x-3 p-3 bg-surface-secondary rounded-lg border border-border"
+                >
+                  <span
+                    v-if="geolocationAvailable && getGeoData(client.real_address)"
+                    class="cursor-pointer"
+                    @mouseenter="showTooltip($event, client.real_address)"
+                    @mouseleave="hideTooltip"
+                  >
+                    <FlagIcon
+                      :country-code="getGeoData(client.real_address)?.country_code"
+                      :show-tooltip="false"
+                      size="lg"
+                    />
+                  </span>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-text truncate">{{ client.client_name }}</p>
+                    <p class="text-xs text-text-secondary truncate">
+                      {{ getGeoData(client.real_address)?.city || 'Unknown' }}, {{ getGeoData(client.real_address)?.country || 'Unknown' }}
+                    </p>
+                  </div>
+                  <span class="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20">
+                    Online
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- Exit Points Geo Graph -->
+          <OverlayExitPointsGeoGraph
+            title="Exit Points Geographic Distribution"
+            subtitle="Global distribution of overlay exit points"
+            @exit-click="editExitPoint"
+          />
+        </div>
+      </div>
+      <!-- End Geo Tab Content -->
 
       <!-- Templates Tab Content -->
       <div v-if="activeTab === 'templates'">
@@ -2629,7 +2618,7 @@ useOpenVPNWebSocket({
 const activeTab = ref('clients')
 
 // View Mode State
-const clientsView = ref('table') // 'table' | 'cards' | 'geo'
+const clientsView = ref('table') // 'table' | 'cards'
 
 // Exit Points State
 const exitPoints = ref([])

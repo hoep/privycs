@@ -403,20 +403,28 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/vpn/ipsec/connections',
-    name: 'IPSecConnections',
-    component: () => import('@/views/vpn/ipsec/IPSecConnections.vue'),
+    redirect: '/vpn/ipsec/clients'
+  },
+  {
+    path: '/vpn/ipsec/clients',
+    name: 'IPSecClients',
+    component: () => import('@/views/vpn/ipsec/IPSecClients.vue'),
     meta: {
       requiresAuth: true,
-      title: 'IPSec Connections'
+      title: 'IPSec Clients'
     }
   },
   {
     path: '/vpn/ipsec/connections/:id',
-    name: 'IPSecConnectionDetail',
+    redirect: to => `/vpn/ipsec/clients/${to.params.id}`
+  },
+  {
+    path: '/vpn/ipsec/clients/:id',
+    name: 'IPSecClientDetail',
     component: () => import('@/views/vpn/unified/UnifiedConnectionDetail.vue'),
     meta: {
       requiresAuth: true,
-      title: 'IPSec Connection Detail'
+      title: 'IPSec Client Detail'
     }
   },
   {

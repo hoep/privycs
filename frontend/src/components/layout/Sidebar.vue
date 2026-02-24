@@ -771,8 +771,8 @@ const navigationItems = computed(() => [
         badge: ipsecInterfaceCount.value > 0 ? ipsecInterfaceCount.value.toString() : null,
       },
       {
-        name: 'IPSec Connections',
-        to: '/vpn/ipsec/connections',
+        name: 'IPSec Clients',
+        to: '/vpn/ipsec/clients',
         icon: ArrowsRightLeftIcon,
         badge: ipsecConnectionCount.value > 0 ? ipsecConnectionCount.value.toString() : null,
       },
