@@ -620,18 +620,20 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	// from accumulating across VIP changes.
 	w.cleanupStaleMarkRules(mark, clientIP)
 
-	// Step 1: Add mangle PREROUTING rule to mark packets from this client
-	// First check if rule exists
+	// Step 1: Add mangle PREROUTING rule to mark packets from this client.
+	// Use -I (insert at top) instead of -A (append) to ensure source-based marks
+	// always come BEFORE the PRIVYCS_DR jump at the chain's end. Domain routing
+	// marks in PRIVYCS_DR must overwrite overlay marks (last write wins).
 	checkMarkCmd := execCommand("iptables", "-t", "mangle", "-C", "PREROUTING",
 		"-s", clientIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
 	if checkMarkCmd.Run() != nil {
-		// Rule doesn't exist, add it
-		addMarkCmd := execCommand("iptables", "-t", "mangle", "-A", "PREROUTING",
+		// Rule doesn't exist, INSERT at top (before PRIVYCS_DR jump)
+		addMarkCmd := execCommand("iptables", "-t", "mangle", "-I", "PREROUTING",
 			"-s", clientIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
 		if output, err := addMarkCmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to add mangle mark rule: %v (%s)", err, string(output))
 		} else {
-			logger.Debug("Added mangle mark rule for %s -> mark %s", clientIP, mark)
+			logger.Debug("Added mangle mark rule for %s -> mark %s (inserted before PRIVYCS_DR)", clientIP, mark)
 		}
 	}
 
@@ -1617,16 +1619,17 @@ func (w *WebSocketAgent) addClientRoutingRuleIPv6(clientIPv6 string, tableNum in
 	table := strconv.Itoa(tableNum)
 	mark := fmt.Sprintf("0x%x", tableNum)
 
-	// Step 1: ip6tables mangle PREROUTING rule to mark IPv6 packets from this client
+	// Step 1: ip6tables mangle PREROUTING rule to mark IPv6 packets from this client.
+	// Use -I (insert) to keep source marks before any domain routing jump.
 	checkMarkCmd := execCommand("ip6tables", "-t", "mangle", "-C", "PREROUTING",
 		"-s", clientIPv6, "-j", "MARK", "--set-mark", mark) // #nosec G204
 	if checkMarkCmd.Run() != nil {
-		addMarkCmd := execCommand("ip6tables", "-t", "mangle", "-A", "PREROUTING",
+		addMarkCmd := execCommand("ip6tables", "-t", "mangle", "-I", "PREROUTING",
 			"-s", clientIPv6, "-j", "MARK", "--set-mark", mark) // #nosec G204
 		if output, err := addMarkCmd.CombinedOutput(); err != nil {
 			logger.Warning("Failed to add ip6tables mangle mark rule: %v (%s)", err, string(output))
 		} else {
-			logger.Debug("Added ip6tables mangle mark rule for %s -> mark %s", clientIPv6, mark)
+			logger.Debug("Added ip6tables mangle mark rule for %s -> mark %s (inserted before DR jump)", clientIPv6, mark)
 		}
 	}
 

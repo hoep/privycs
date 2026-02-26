@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
 	"encoding/pem"
@@ -55,6 +56,9 @@ type connectionProfileData struct {
 	PushRoutes     []string // from ipsec_interfaces (server networks default)
 	PeerNetworks   []string // from ipsec_connections (networks behind peer)
 	ServerNetworks []string // from ipsec_connections (per-client server networks override)
+
+	// DNS servers from agent_configurations
+	DNSServers []string
 }
 
 // effectiveServerNetworks returns the per-client server networks if set,
@@ -181,11 +185,53 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		data.OrgName = *ca.Organization
 	}
 
+	// Load DNS servers from agent_configurations
+	data.DNSServers = g.loadAgentDNSServers(ctx, data.InterfaceName)
+
 	return &data, nil
 }
 
+// loadAgentDNSServers retrieves DNS server addresses from agent_configurations
+// for the agent associated with the given IPSec interface.
+func (g *Gateway) loadAgentDNSServers(ctx context.Context, interfaceName string) []string {
+	var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
+
+	err := g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT ac.dns_ipv4_primary, ac.dns_ipv4_secondary,
+		       ac.dns_ipv6_primary, ac.dns_ipv6_secondary
+		FROM agent_configurations ac
+		JOIN ipsec_interfaces ii ON ii.agent_id = ac.agent_id
+		WHERE ii.interface_name = $1
+		LIMIT 1
+	`, interfaceName).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary)
+
+	if err != nil {
+		log.Printf("WARN: Failed to load DNS servers for interface %s: %v", interfaceName, err)
+		return nil
+	}
+
+	var servers []string
+	if dnsIPv4Primary.Valid && dnsIPv4Primary.String != "" {
+		servers = append(servers, dnsIPv4Primary.String)
+	}
+	if dnsIPv4Secondary.Valid && dnsIPv4Secondary.String != "" {
+		servers = append(servers, dnsIPv4Secondary.String)
+	}
+	if dnsIPv6Primary.Valid && dnsIPv6Primary.String != "" {
+		servers = append(servers, dnsIPv6Primary.String)
+	}
+	if dnsIPv6Secondary.Valid && dnsIPv6Secondary.String != "" {
+		servers = append(servers, dnsIPv6Secondary.String)
+	}
+
+	return servers
+}
+
 // generatePKCS12ForConnection creates a PKCS12 bundle from the connection's certificate data.
-func (g *Gateway) generatePKCS12ForConnection(data *connectionProfileData) ([]byte, string, error) {
+// The encoding parameter controls PKCS12 encryption:
+//   - PKCS12LegacyDES for iOS/macOS/Android (universal compatibility)
+//   - PKCS12Modern for Windows 11 (AES-256, avoids RC2 policy block)
+func (g *Gateway) generatePKCS12ForConnection(data *connectionProfileData, encoding PKCS12Encoding) ([]byte, string, error) {
 	if data.CertPEM == "" || data.KeyPEM == "" || data.CACertPEM == "" {
 		return nil, "", fmt.Errorf("missing certificate data (cert, key, or CA)")
 	}
@@ -193,7 +239,7 @@ func (g *Gateway) generatePKCS12ForConnection(data *connectionProfileData) ([]by
 	// Generate a password for the PKCS12 bundle
 	password := "privycs-vpn"
 
-	p12Data, err := generatePKCS12Bundle(data.CACertPEM, data.CertPEM, data.KeyPEM, password)
+	p12Data, err := generatePKCS12Bundle(data.CACertPEM, data.CertPEM, data.KeyPEM, password, encoding)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to generate PKCS12: %w", err)
 	}
@@ -222,8 +268,8 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// Generate PKCS12 bundle
-	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	// Generate PKCS12 bundle (LegacyDES for iOS - SecPKCS12Import requires 3DES)
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -249,6 +295,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
+		data.DNSServers,
 	)
 
 	// Generate iOS profile
@@ -284,8 +331,8 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// Generate PKCS12 bundle
-	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	// Generate PKCS12 bundle (LegacyDES for Android - universal compatibility)
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -311,6 +358,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
+		data.DNSServers,
 	)
 
 	// Generate Android profile
@@ -347,8 +395,8 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 		return
 	}
 
-	// Generate PKCS12 bundle
-	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	// Generate PKCS12 bundle (LegacyDES for Linux - openssl compatibility without -legacy flag)
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -374,6 +422,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
+		data.DNSServers,
 	)
 
 	// Generate Linux shell script
@@ -409,8 +458,8 @@ func (g *Gateway) HandleDownloadIPSecPKCS12(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Generate PKCS12 bundle
-	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	// Generate PKCS12 bundle (LegacyDES for raw .p12 download - universal compatibility)
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -445,8 +494,8 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// Generate PKCS12 bundle
-	p12Data, p12Password, err := g.generatePKCS12ForConnection(data)
+	// Generate PKCS12 bundle (Modern AES-256 for Windows - required by Win11 22H2+ crypto policy)
+	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12Modern)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -472,6 +521,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		data.CAKeyType,
 		data.effectiveServerNetworks(),
 		data.PeerNetworks,
+		data.DNSServers,
 	)
 
 	// Generate Windows PowerShell script
@@ -573,7 +623,9 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	connectionName := fmt.Sprintf("Privycs %s", iface.InterfaceName)
 
 	// Generate the EAP profile
-	scriptData, err := generateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals)
+	// Load DNS servers for this interface's agent
+	eapDNSServers := g.loadAgentDNSServers(ctx, iface.InterfaceName)
+	scriptData, err := generateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate Windows EAP profile for interface %d: %v", interfaceID, err)
 		http.Error(w, "Failed to generate profile", http.StatusInternalServerError)

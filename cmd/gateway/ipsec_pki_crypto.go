@@ -362,10 +362,28 @@ func encodePrivateKeyToPEM(key interface{}) (string, error) {
 	}
 }
 
+// PKCS12Encoding specifies which encryption algorithm to use for PKCS#12 bundles.
+// Different platforms have different PKCS12 compatibility requirements:
+//   - iOS/macOS mobileconfig: SecPKCS12Import does not support Modern (AES-256-CBC)
+//     encoding in profile installation context. Requires LegacyDES (3DES-CBC).
+//   - Windows 11 22H2+: Default crypto policy blocks LegacyRC2 (40-bit RC2).
+//     Requires Modern (AES-256-CBC) or LegacyDES (3DES-CBC).
+//   - Android strongSwan: Supports all encodings.
+//   - Linux openssl: Supports all encodings (-legacy flag for LegacyRC2).
+type PKCS12Encoding int
+
+const (
+	// PKCS12Modern uses AES-256-CBC + PBKDF2-HMAC-SHA256. Best for Windows 11.
+	PKCS12Modern PKCS12Encoding = iota
+	// PKCS12LegacyDES uses pbeWithSHA1And3-KeyTripleDES-CBC. Universal compatibility
+	// across iOS, macOS, Android, Windows (all versions), and Linux.
+	PKCS12LegacyDES
+)
+
 // generatePKCS12Bundle creates a PKCS#12 (.p12) bundle containing the client
 // certificate, private key, and CA certificate, protected by a password.
-// This format is used for iOS .mobileconfig and Android .sswan profiles.
-func generatePKCS12Bundle(caCertPEM, clientCertPEM, clientKeyPEM string, password string) ([]byte, error) {
+// The encoding parameter controls which encryption algorithm is used.
+func generatePKCS12Bundle(caCertPEM, clientCertPEM, clientKeyPEM string, password string, encoding PKCS12Encoding) ([]byte, error) {
 	// Parse CA certificate
 	caCert, err := parsePEMCertificate(caCertPEM)
 	if err != nil {
@@ -384,12 +402,17 @@ func generatePKCS12Bundle(caCertPEM, clientCertPEM, clientKeyPEM string, passwor
 		return nil, fmt.Errorf("failed to parse client private key: %w", err)
 	}
 
-	// Create PKCS#12 bundle with CA cert chain using modern AES-256-SHA256 encryption.
-	// The legacy RC2-40bit encryption (used by the deprecated Encode()) is blocked on
-	// Windows 11 22H2+ by default crypto policy, causing silent private key import failures
-	// where the cert appears in the store but HasPrivateKey=false. Modern encoding uses
-	// AES-256-CBC + SHA-256 HMAC which Windows 11, iOS 15+, and Android 10+ all support.
-	pfxData, err := gopkcs12.Modern.Encode(clientKey, clientCert, []*x509.Certificate{caCert}, password)
+	var encoder *gopkcs12.Encoder
+	switch encoding {
+	case PKCS12LegacyDES:
+		// 3DES-CBC: works everywhere including iOS mobileconfig SecPKCS12Import
+		encoder = gopkcs12.LegacyDES
+	default:
+		// AES-256-CBC + SHA-256 HMAC: required for Windows 11 22H2+ (blocks RC2-40bit)
+		encoder = gopkcs12.Modern
+	}
+
+	pfxData, err := encoder.Encode(clientKey, clientCert, []*x509.Certificate{caCert}, password)
 	if err != nil {
 		return nil, fmt.Errorf("failed to encode PKCS#12: %w", err)
 	}

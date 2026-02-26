@@ -1,4 +1,4 @@
-.PHONY: help dev build test clean docker-up docker-down migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend
+.PHONY: help dev build test clean docker-up docker-down migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend doh-proxy
 
 # Default target
 help: ## Show this help message
@@ -11,7 +11,7 @@ help: ## Show this help message
 BIN_DIR := bin
 GO_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 
-build-all: agent gateway ## Build all binaries (WebSocket-only architecture)
+build-all: agent gateway doh-proxy ## Build all binaries (WebSocket-only architecture)
 
 agent: $(BIN_DIR)/agent ## Build agent binary (WebSocket client only - no HTTP ports)
 $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
@@ -42,6 +42,12 @@ $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
 		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
 		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
 		-o $(BIN_DIR)/gateway cmd/gateway/*.go
+
+doh-proxy: $(BIN_DIR)/doh-proxy ## Build DoH proxy binary (DNS-over-HTTPS for iOS domain routing)
+$(BIN_DIR)/doh-proxy: cmd/doh-proxy/main.go
+	@mkdir -p $(BIN_DIR)
+	@echo "Building doh-proxy..."
+	@go build -o $(BIN_DIR)/doh-proxy cmd/doh-proxy/main.go
 
 # Legacy latency-monitor removed - integrated into gateway
 latency-monitor: ## DEPRECATED: Latency monitoring integrated into gateway

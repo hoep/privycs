@@ -240,6 +240,15 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Received upgrade_complete from agent %s", agent.ID)
 		g.handleSystemUpdateResult(agent, msg)
 
+	case "domain_routing_ack":
+		success, _ := msg.Data["success"].(bool)
+		if success {
+			logger.Debug("Domain routing sync acknowledged by agent %s", agent.ID)
+		} else {
+			errMsg, _ := msg.Data["error"].(string)
+			log.Printf("WARNING: Domain routing sync failed on agent %s: %s", agent.ID, errMsg)
+		}
+
 	default:
 		if msg.Type == "overlay_shield_metrics" {
 			log.Printf("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)

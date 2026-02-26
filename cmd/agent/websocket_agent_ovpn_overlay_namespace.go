@@ -323,9 +323,8 @@ func (w *WebSocketAgent) ovpnOverlayStartCommand(args map[string]interface{}) *C
 
 // startOpenVPNInNamespace starts OpenVPN daemon inside the namespace
 func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath, pidPath, logPath string, useDCO bool) error {
-	// Check if already running
+	// Check if already running via current PID file
 	if _, err := os.Stat(pidPath); err == nil {
-		// PID file exists, check if process is running
 		pidBytes, _ := os.ReadFile(pidPath)
 		if len(pidBytes) > 0 {
 			pid := strings.TrimSpace(string(pidBytes))
@@ -334,10 +333,26 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 				logger.Info("OpenVPN %s already running in namespace %s (PID: %s)", exitName, namespace, pid)
 				return nil
 			}
-			// Process not running, remove stale PID file
 			_ = os.Remove(pidPath)
 		}
 	}
+
+	// Kill any stale openvpn processes referencing this config (from old code versions)
+	// #nosec G204 -- configPath is derived from validated exit name
+	pgrepCmd := execCommand("pgrep", "-f", configPath)
+	if output, err := pgrepCmd.Output(); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+			pid := strings.TrimSpace(line)
+			if pid != "" {
+				logger.Info("Killing stale OpenVPN process PID %s for %s before restart", pid, exitName)
+				_ = execCommand("kill", pid).Run() // #nosec G204
+			}
+		}
+		time.Sleep(time.Second)
+	}
+	// Clean up legacy PID file from older code versions
+	legacyPidPath := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
+	_ = os.Remove(legacyPidPath)
 
 	// Build OpenVPN command
 	var cmdArgs []string
@@ -1030,8 +1045,8 @@ func IsOpenVPNRunningInNamespace(exitName string) bool {
 	if pid == "" {
 		return false
 	}
-	// #nosec G204 -- pid is read from trusted PID file, sudo required for root process check
-	checkCmd := execCommand("sudo", "kill", "-0", pid)
+	// #nosec G204 -- pid is read from trusted PID file, execCommand auto-prepends sudo
+	checkCmd := execCommand("kill", "-0", pid)
 	return checkCmd.Run() == nil
 }
 

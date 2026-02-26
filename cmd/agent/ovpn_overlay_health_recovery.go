@@ -178,7 +178,14 @@ func (r *OvpnOverlayHealthRecovery) checkAndRecoverExits() {
 
 	unhealthyList := r.identifyUnhealthyExits(exits)
 	if len(unhealthyList) == 0 {
-		// Even if no unhealthy exits, sync status to Gateway
+		// Count active exits for logging
+		activeCount := 0
+		for _, entry := range exits {
+			if entry.Status == "active" {
+				activeCount++
+			}
+		}
+		logger.Info("OpenVPN overlay health check: all %d exits healthy (%d active), syncing status", len(exits), activeCount)
 		r.syncHealthStatusToGateway()
 		return
 	}
@@ -448,10 +455,10 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	veth0, veth1 := GetOvpnVethNames(entry.ExitID)
 	hostIPWithMask, nsIPWithMask, hostIPNoMask, _ := CalculateOvpnVethSubnet(entry.ExitID)
 
-	// Step 1: Stop OpenVPN if running (ignore errors)
-	if IsOpenVPNRunningInNamespace(exitName) {
-		r.stopOpenVPN(exitName, pidPath)
-	}
+	// Step 1: Stop ALL OpenVPN processes for this exit (regardless of PID file state).
+	// Always run this - processes may be running with PID files from older code versions
+	// that IsOpenVPNRunningInNamespace() cannot detect.
+	r.stopOpenVPN(exitName, pidPath)
 
 	// Step 2: Wait briefly for clean shutdown
 	time.Sleep(2 * time.Second)
@@ -589,22 +596,62 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 	return nil
 }
 
-// stopOpenVPN stops the OpenVPN daemon for an exit
+// stopOpenVPN stops ALL OpenVPN processes for an exit.
+// Uses two strategies: PID file AND process-name search within the namespace.
+// This prevents zombie processes when PID file paths change between code versions.
 func (r *OvpnOverlayHealthRecovery) stopOpenVPN(exitName, pidPath string) {
-	pidBytes, err := os.ReadFile(pidPath)
-	if err != nil {
-		return
+	namespace := GetOvpnNamespaceName(exitName)
+	configPath := GetOvpnConfigPath(exitName)
+
+	// Strategy 1: Kill via PID file (if it exists and PID is valid)
+	if pidBytes, err := os.ReadFile(pidPath); err == nil {
+		pid := strings.TrimSpace(string(pidBytes))
+		if pid != "" {
+			// #nosec G204
+			_ = execCommand("kill", pid).Run()
+		}
 	}
-	pid := strings.TrimSpace(string(pidBytes))
-	if pid == "" {
-		return
+
+	// Strategy 2: Kill ALL openvpn processes referencing this exit's config file.
+	// This catches processes started by older code versions with different PID file paths.
+	// #nosec G204 -- exitName is validated internal identifier
+	pgrepCmd := execCommand("pgrep", "-f", configPath)
+	if output, err := pgrepCmd.Output(); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+			pid := strings.TrimSpace(line)
+			if pid != "" {
+				// #nosec G204
+				_ = execCommand("kill", pid).Run()
+			}
+		}
 	}
-	// #nosec G204
-	_ = execCommand("kill", pid).Run()
+
 	time.Sleep(time.Second)
+
+	// Force-kill any remaining processes referencing this config
 	// #nosec G204
-	_ = execCommand("kill", "-9", pid).Run()
+	pgrepForce := execCommand("pgrep", "-f", configPath)
+	if output, err := pgrepForce.Output(); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+			pid := strings.TrimSpace(line)
+			if pid != "" {
+				// #nosec G204
+				_ = execCommand("kill", "-9", pid).Run()
+			}
+		}
+	}
+
+	// Clean up all known PID file patterns for this exit
 	_ = os.Remove(pidPath)
+	// Also remove legacy PID file pattern from older code versions
+	legacyPidPath := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
+	_ = os.Remove(legacyPidPath)
+
+	// Also kill any openvpn processes running inside the namespace that reference this config.
+	// This handles edge cases where the process is running in the namespace context.
+	// #nosec G204 -- namespace and exitName are validated
+	nsKillCmd := execCommand("ip", "netns", "exec", namespace, "pkill", "-f", exitName)
+	_ = nsKillCmd.Run()
 }
 
 // cleanupStaleTunInterfaces removes all tun interfaces from a namespace

@@ -653,6 +653,15 @@ const routes: RouteRecordRaw[] = [
       title: 'Route Assignments'
     }
   },
+  {
+    path: '/connectivity/domain-routing',
+    name: 'DomainRouting',
+    component: () => import('@/views/connectivity/DomainRoutingView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Domain Routing'
+    }
+  },
   // Access Control
   {
     path: '/access',

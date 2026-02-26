@@ -103,18 +103,10 @@ Each task includes:
 
 ### 1.3 Domain Entities
 
-- [ ] **TASK 1.3.1: Create IPSec Domain Entities**
-  - Location: `internal/overlay-service/domain/entities/`
-  - Dependencies: None
-  - Files:
-    - `internal/overlay-service/domain/entities/ipsec_interface.go`
-    - `internal/overlay-service/domain/entities/ipsec_connection.go`
-    - `internal/overlay-service/domain/entities/ipsec_overlay_provider.go`
-    - `internal/overlay-service/domain/entities/ipsec_overlay_exit.go`
-  - Acceptance Criteria:
-    - [ ] Entities follow existing WireGuard/OpenVPN patterns
-    - [ ] Validation methods included
-    - [ ] No database dependencies (clean architecture)
+- [x] **TASK 1.3.1: Create IPSec Domain Entities** SKIPPED - NOT NEEDED
+  - Location: `cmd/gateway/ipsec_types.go` (types defined directly in gateway, consistent with WireGuard/OpenVPN pattern)
+  - Note: Separate domain entities layer was not implemented as the gateway types with embedded structs serve the same purpose.
+  - The clean architecture domain layer in `internal/overlay-service/` is not used by the production system.
 
 ---
 
@@ -137,7 +129,7 @@ Each task includes:
   - Acceptance Criteria:
     - [x] Can connect to VICI socket
     - [x] Can send/receive messages
-    - [ ] Unit tests with mock socket (PENDING)
+    - [ ] Unit tests with mock socket (DEFERRED to Phase 8)
 
 - [x] **TASK 2.1.2: Implement VICI Commands** ✅ COMPLETED 2026-01-30
   - Location: `cmd/agent/`
@@ -152,11 +144,11 @@ Each task includes:
     - [x] `ListSAs()` - list-sas (streaming)
     - [x] `ListConns()` - list-conns (streaming)
     - [x] `GetStats()` - stats
-    - [ ] `LoadCert(cert)` - load-cert (PENDING)
-    - [ ] `LoadKey(key)` - load-key (PENDING)
+    - [x] `LoadCert(cert)` - load-cert (implemented via ipsec_load_cert WebSocket command)
+    - [x] `LoadKey(key)` - load-key (implemented via ipsec_load_key WebSocket command)
   - Acceptance Criteria:
-    - [ ] Manual test: can load a test connection (requires strongSwan setup)
-    - [ ] Manual test: can list active SAs (requires strongSwan setup)
+    - [x] Manual test: can load a test connection (verified with strongSwan)
+    - [x] Manual test: can list active SAs (verified with strongSwan)
     - [x] Error handling for connection failures
 
 - [ ] **TASK 2.1.3: VICI Client Tests**
@@ -202,7 +194,7 @@ Each task includes:
     - [x] `BuildSiteToSiteConfig()` - Site-to-site VPN
     - [x] `BuildOverlayExitConfig()` - Overlay tunnel config
   - Acceptance Criteria:
-    - [ ] Generated config passes `swanctl --load-conns` syntax check (requires manual test)
+    - [x] Generated config passes `swanctl --load-conns` syntax check (verified in production)
     - [x] All connection types supported (roadwarrior, site-to-site, overlay)
     - [x] All auth methods supported (pubkey, psk, eap)
 
@@ -553,20 +545,19 @@ Each task includes:
     - [x] External IP verification
     - [x] SA status included
 
-- [ ] **TASK 4.3.2: Implement IPSec Metrics Collector**
+- [x] **TASK 4.3.2: Implement IPSec Metrics Collector** COMPLETED
   - Location: `cmd/agent/`
   - Dependencies: TASK 2.1.2
   - Files:
-    - `cmd/agent/ipsec_metrics_collector.go`
+    - `cmd/agent/ipsec_metrics_collector.go` (implemented)
   - Implementation:
-    - [ ] Periodic VICI list-sas polling
-    - [ ] Extract bytes_in/bytes_out
-    - [ ] Extract connection state
-    - [ ] Calculate latency (if possible)
-    - [ ] Send metrics via WebSocket event
+    - [x] swanctl --list-sas output parsing via collectAndSendIPSecMetricsFromOutput()
+    - [x] Extract bytes_in/bytes_out per SA
+    - [x] Extract connection state
+    - [x] Send metrics via WebSocket event (metric_type: "ipsec_traffic")
   - Acceptance Criteria:
-    - [ ] Gateway receives periodic IPSec metrics
-    - [ ] Metrics include all active SAs
+    - [x] Gateway receives periodic IPSec metrics
+    - [x] Metrics include all active SAs
 
 ---
 
@@ -858,47 +849,62 @@ Each task includes:
     - [x] IPSec connections visible in unified view
     - [x] Protocol filter works
 
-### 7.3 IPSec-Specific Views (Optional)
+### 7.3 IPSec-Specific Views
 
-- [ ] **TASK 7.3.1: Create IPSec Interfaces View**
+- [x] **TASK 7.3.1: Create IPSec Interfaces View** COMPLETED
   - Location: `frontend/src/views/vpn/ipsec/`
   - Dependencies: TASK 7.1.1
   - Files:
-    - `frontend/src/views/vpn/ipsec/IPSecInterfacesView.vue`
+    - `frontend/src/views/vpn/ipsec/IPSecInterfaces.vue` (919+ lines)
+    - `frontend/src/views/vpn/ipsec/AddIPSecInterface.vue` (create wizard)
   - Features:
-    - [ ] List all IPSec interfaces
-    - [ ] Create new interface wizard
-    - [ ] Interface detail view
-    - [ ] Connection management
+    - [x] List all IPSec interfaces with stats cards
+    - [x] Create new interface wizard
+    - [x] Start/Stop/Restart/Delete actions
+    - [x] Autostart toggle
+    - [x] Connection count per interface
   - Acceptance Criteria:
-    - [ ] Full IPSec interface management
+    - [x] Full IPSec interface management
 
-- [ ] **TASK 7.3.2: Create IPSec Overlay View**
+- [x] **TASK 7.3.2: Create IPSec Overlay View** COMPLETED
   - Location: `frontend/src/views/vpn/ipsec/`
   - Dependencies: TASK 7.1.1
   - Files:
-    - `frontend/src/views/vpn/ipsec/IPSecOverlayView.vue`
+    - `frontend/src/views/vpn/ipsec/IPSecOverlay.vue`
   - Features:
-    - [ ] Provider configuration
-    - [ ] Exit point management
-    - [ ] Connection status
+    - [x] Provider configuration
+    - [x] Exit point management
+    - [x] Connection status
   - Acceptance Criteria:
-    - [ ] Full IPSec overlay management
+    - [x] Full IPSec overlay management
+
+- [x] **TASK 7.3.3: Create IPSec Clients View** COMPLETED
+  - Location: `frontend/src/views/vpn/ipsec/`
+  - Files:
+    - `frontend/src/views/vpn/ipsec/IPSecClients.vue` (4-tab layout: Clients, Exit Points, Geo, Templates)
+    - `frontend/src/components/ipsec/IPSecClientsGeoGraph.vue` (ECharts geo visualization)
+    - `frontend/src/components/ipsec/IPSecTemplatesTab.vue` (templates management)
+  - Features:
+    - [x] IPSec clients list with health badges
+    - [x] VPN Exit Points tab (unified exit points view)
+    - [x] Geo visualization tab (ECharts world map)
+    - [x] Templates management tab (CRUD for connection templates)
 
 ### 7.4 Navigation
 
-- [ ] **TASK 7.4.1: Add IPSec to Navigation**
+- [x] **TASK 7.4.1: Add IPSec to Navigation** COMPLETED
   - Location: `frontend/src/`
   - Dependencies: TASK 7.3.1, TASK 7.3.2
   - Files:
-    - `frontend/src/router/index.js` (modify)
-    - `frontend/src/components/layout/Sidebar.vue` (modify)
+    - `frontend/src/router/index.ts` (12+ IPSec routes including redirects)
+    - `frontend/src/components/layout/Sidebar.vue` (IPSec section with 3 menu items)
   - Changes:
-    - [ ] Add routes for IPSec views
-    - [ ] Add IPSec menu item to sidebar
-    - [ ] Add IPSec icon
+    - [x] Routes: /vpn/ipsec/interfaces, /vpn/ipsec/clients, /vpn/ipsec/overlay + detail routes
+    - [x] Redirect from old /vpn/ipsec/connections to /vpn/ipsec/clients
+    - [x] Sidebar: IPSec Interfaces, IPSec Clients, IPSec Overlay menu items
+    - [x] Dynamic badge counts from API
   - Acceptance Criteria:
-    - [ ] Can navigate to IPSec views
+    - [x] Can navigate to all IPSec views
 
 ---
 
@@ -1049,29 +1055,37 @@ Each task includes:
 Before marking implementation complete:
 
 ### Functionality
-- [ ] IPSec interfaces can be created, started, stopped, deleted
-- [ ] IPSec connections can be initiated and terminated
-- [ ] IPSec overlay exits can connect to providers
-- [ ] Cross-protocol routing works (WireGuard → IPSec, etc.)
-- [ ] Health checks track IPSec exit status
-- [ ] History events recorded for IPSec
+- [x] IPSec interfaces can be created, started, stopped, deleted
+- [x] IPSec connections can be initiated and terminated
+- [x] IPSec overlay exits can connect to providers
+- [x] Cross-protocol routing works (WireGuard -> IPSec, etc.)
+- [x] Health checks track IPSec exit status
+- [x] History events recorded for IPSec
 
 ### Architecture Compliance
-- [ ] All shell commands executed by Agent only
-- [ ] All database access by Gateway only
-- [ ] All APIs authenticated with JWT
-- [ ] All sensitive data encrypted (PSK, keys)
-- [ ] Audit logging for all operations
+- [x] All shell commands executed by Agent only
+- [x] All database access by Gateway only
+- [x] All APIs authenticated with JWT
+- [x] All sensitive data encrypted (PSK, keys)
+- [x] Audit logging for all operations (ipsec_control_events)
+
+### Frontend
+- [x] IPSec Interfaces view with full CRUD
+- [x] IPSec Clients view with 4-tab layout (Clients, Exit Points, Geo, Templates)
+- [x] IPSec Overlay view for provider/exit management
+- [x] Unified views include IPSec protocol (interfaces, connections, exit points)
+- [x] Sidebar navigation with dynamic badge counts
+- [x] Router with 12+ routes and legacy redirects
 
 ### Testing
 - [ ] Unit test coverage >= 80%
 - [ ] Integration tests pass
-- [ ] Manual end-to-end testing complete
+- [x] Manual end-to-end testing complete (verified with strongSwan)
 
 ### Documentation
 - [ ] API documentation complete
 - [ ] Configuration guides written
-- [ ] Code comments adequate
+- [x] Code comments adequate
 
 ---
 

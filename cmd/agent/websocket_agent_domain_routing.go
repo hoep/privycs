@@ -1,0 +1,1711 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// WEBSOCKET AGENT DOMAIN ROUTING HANDLER
+// ============================================================================
+//
+// Pure IP routing approach for domain-based VPN exit selection.
+//
+// Traffic flow:
+//   1. For CIDRs:  ip rule add to CIDR lookup TABLE priority 750
+//   2. For domains: agent resolves DNS server-side -> ip rule add to IP/32
+//   3. Routing table default route goes through VPN exit veth gateway
+//
+// This approach works for ALL VPN protocols (WireGuard, OpenVPN, IPSec/xfrm)
+// because destination-based ip rules operate at the FIB level during routing
+// decisions, before any netfilter processing. No ipset, mangle, or fwmark needed.
+//
+// Constant ranges (avoid conflicts with overlay routing):
+//   tables:    500 + group_id
+//   ip rule:   priority 750
+//
+// Domain re-resolution runs every 60 seconds to track DNS changes (CDN rotation).
+
+const (
+	// Domain routing constants (avoid conflicts with overlay routing)
+	domainRoutingTableBase = 500
+
+	// Destination-based ip rule priority for all domain routing rules.
+	// Uses "to CIDR/IP lookup TABLE" which works at the FIB level and
+	// correctly routes xfrm-decapsulated IPSec traffic.
+	// Priority 750 is between overlay exceptions (500) and overlay source rules (999).
+	domainRoutingRulePriority = 750
+
+	// ipset-to-iprule bridge scan interval. dnsmasq populates ipsets with
+	// DNS-resolved IPs in real-time. This goroutine scans ipsets periodically
+	// and creates matching `ip rule add to IP/32` entries for xfrm compatibility.
+	ipsetBridgeScanInterval = 10 * time.Second
+
+	// Domain re-resolution interval. CDN providers (Netflix via AWS, etc.) rotate
+	// IPs frequently, so we re-resolve all domain entries periodically as fallback.
+	domainRoutingResolveInterval = 60 * time.Second
+
+	// DNS interception for IPSec (xfrm bypasses nat table)
+	dnsInterceptTable     = 453
+	dnsInterceptTableName = "dns_intercept"
+	dnsInterceptPriority  = 100
+)
+
+// DomainRoutingSyncPayload represents the sync message from gateway
+type DomainRoutingSyncPayload struct {
+	Groups []DomainRoutingSyncGroupAgent `json:"groups"`
+}
+
+// DomainRoutingSyncGroupAgent represents a single routing group in the sync message
+type DomainRoutingSyncGroupAgent struct {
+	ID                        int      `json:"id"`
+	GroupName                 string   `json:"group_name"`
+	ExitProtocol              string   `json:"exit_protocol"`
+	ExitID                    int      `json:"exit_id"`
+	Enabled                   bool     `json:"enabled"`
+	Domains                   []string `json:"domains"`
+	CIDRs                     []string `json:"cidrs,omitempty"`
+	Fwmark                    string   `json:"fwmark"`
+	Table                     int      `json:"table"`
+	DnsInterceptEnabled       bool     `json:"dns_intercept_enabled"`
+	AutoResolveEnabled        bool     `json:"auto_resolve_enabled"`
+	ConntrackDiscoveryEnabled bool     `json:"conntrack_discovery_enabled"`
+}
+
+// domainRoutingState tracks resolved IPs and active groups for the resolver goroutine
+type domainRoutingState struct {
+	mu     sync.Mutex
+	groups []DomainRoutingSyncGroupAgent
+	// resolvedIPs tracks current resolved IPs per group to detect changes
+	// key: groupID, value: map of domain -> set of IPs
+	resolvedIPs map[int]map[string]map[string]bool
+	// ipsetBridgeIPs tracks IPs already converted from ipset to ip rules
+	// key: ipsetName, value: set of IPs currently having ip rules
+	ipsetBridgeIPs map[string]map[string]bool
+	// ipsetToTable maps ipset name to routing table name for the bridge
+	ipsetToTable map[string]string
+	// stopChan signals the resolver goroutine to stop
+	stopChan chan struct{}
+	// stopBridgeChan signals the ipset bridge goroutine to stop
+	stopBridgeChan chan struct{}
+	running        bool
+	bridgeRunning  bool
+}
+
+var drState = &domainRoutingState{
+	resolvedIPs:    make(map[int]map[string]map[string]bool),
+	ipsetBridgeIPs: make(map[string]map[string]bool),
+	ipsetToTable:   make(map[string]string),
+}
+
+// Well-known DoH provider IPs that must be blocked for VPN clients
+// to force DNS fallback to plaintext (where dnsmasq can intercept).
+// Covers all known variants including "for Families" and "security" endpoints.
+var dohProviderIPs = []string{
+	// Cloudflare - all variants (standard, families, security, malware)
+	// security.cloudflare-dns.com resolves to 1.1.1.2/1.0.0.2 (used by Microsoft Defender)
+	"1.1.1.1", "1.0.0.1",
+	"1.1.1.2", "1.0.0.2",   // Cloudflare for Families (malware blocking) - Microsoft Defender DoH target
+	"1.1.1.3", "1.0.0.3",   // Cloudflare for Families (malware + adult)
+	// Google
+	"8.8.8.8", "8.8.4.4",
+	// Quad9
+	"9.9.9.9", "149.112.112.112",
+	"9.9.9.10", "149.112.112.10",   // Quad9 unsecured
+	"9.9.9.11", "149.112.112.11",   // Quad9 ECS
+	// OpenDNS
+	"208.67.222.222", "208.67.220.220",
+	// NextDNS
+	"45.90.28.0", "45.90.30.0",
+	// Apple iCloud Private Relay / DNS
+	"17.253.0.0/16",
+	// Cloudflare ranges used for DoH endpoints (security.cloudflare-dns.com, etc.)
+	"104.16.248.0/24", "104.16.249.0/24",
+	"104.18.24.0/24", "104.18.25.0/24",
+	// Adguard
+	"94.140.14.14", "94.140.15.15",
+	"94.140.14.140", "94.140.14.141",  // Adguard Family
+	// CleanBrowsing
+	"185.228.168.168", "185.228.169.168",
+}
+
+// handleDomainRoutingSync processes domain routing configuration from gateway
+func (w *WebSocketAgent) handleDomainRoutingSync(msg GatewayMessage) {
+	startTime := time.Now()
+	logger.Info("Received domain routing sync from gateway")
+
+	// Parse groups from message
+	groupsRaw, ok := msg.Data["groups"]
+	if !ok {
+		logger.Error("Invalid domain routing sync - missing groups field")
+		w.sendDomainRoutingAck(false, "missing groups field", nil)
+		return
+	}
+
+	groupsJSON, err := json.Marshal(groupsRaw)
+	if err != nil {
+		logger.Error("Failed to marshal domain routing groups: %v", err)
+		w.sendDomainRoutingAck(false, fmt.Sprintf("marshal error: %v", err), nil)
+		return
+	}
+
+	var groups []DomainRoutingSyncGroupAgent
+	if err := json.Unmarshal(groupsJSON, &groups); err != nil {
+		logger.Error("Failed to unmarshal domain routing groups: %v", err)
+		w.sendDomainRoutingAck(false, fmt.Sprintf("unmarshal error: %v", err), nil)
+		return
+	}
+
+	logger.Info("Processing %d domain routing groups (hybrid IP+DNS routing)", len(groups))
+
+	// Step 1: Clean up legacy mangle/ipset artifacts from previous approach
+	w.cleanupLegacyDomainRoutingArtifacts()
+
+	// Step 2: Clean up groups that are no longer in the sync message
+	w.cleanupStaleDomainRoutingGroups(groups)
+
+	// Step 3: Apply each group (routing table + ip rules for CIDRs and resolved domains)
+	results := make([]map[string]interface{}, 0, len(groups))
+	for _, group := range groups {
+		result := w.applyDomainRoutingGroup(group)
+		results = append(results, result)
+	}
+
+	// Determine which layers are needed based on per-group flags.
+	// DNS interception + DoH blocking + ipset bridge are only needed if ANY group has dns_intercept_enabled.
+	// Auto-resolve and conntrack run per-group but the resolver goroutine filters internally.
+	anyDnsIntercept := false
+	for _, g := range groups {
+		if g.DnsInterceptEnabled {
+			anyDnsIntercept = true
+			break
+		}
+	}
+
+	// Step 4: Setup transparent DNS interception for VPN subnets (only if any group uses DNS interception).
+	if anyDnsIntercept {
+		w.setupDomainRoutingDNSInterception()
+	}
+
+	// Step 5: Block DoH providers for VPN clients to force plaintext DNS
+	// through dnsmasq (only useful when DNS interception is active)
+	if anyDnsIntercept {
+		w.blockDoHForVPNClients()
+	}
+
+	// Step 6: Configure dnsmasq ipset directives for groups with dns_intercept_enabled.
+	// Only groups with DNS interception get ipset entries in dnsmasq.
+	var dnsInterceptGroups []DomainRoutingSyncGroupAgent
+	for _, g := range groups {
+		if g.DnsInterceptEnabled {
+			dnsInterceptGroups = append(dnsInterceptGroups, g)
+		}
+	}
+	w.configureDnsmasqIpsets(dnsInterceptGroups)
+
+	// Step 7: Start/update the domain resolver goroutine.
+	// The resolver handles auto_resolve and conntrack_discovery per-group internally.
+	w.startDomainResolver(groups)
+
+	// Step 8: Start/update the ipset-to-iprule bridge goroutine (only if DNS interception is active).
+	if anyDnsIntercept {
+		w.startIpsetBridge(dnsInterceptGroups)
+	} else {
+		// Stop bridge if no groups need DNS interception
+		w.startIpsetBridge(nil)
+	}
+
+	executionTime := time.Since(startTime).Milliseconds()
+	logger.Info("Domain routing sync completed in %dms (%d groups, hybrid IP+DNS routing)", executionTime, len(groups))
+
+	w.sendDomainRoutingAck(true, "", results)
+}
+
+// applyDomainRoutingGroup sets up routing table and ip rules for a single group
+func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAgent) map[string]interface{} {
+	result := map[string]interface{}{
+		"group_id":   group.ID,
+		"group_name": group.GroupName,
+		"success":    false,
+	}
+
+	table := domainRoutingTableBase + group.ID
+	tableStr := strconv.Itoa(table)
+	tableName := fmt.Sprintf("domain_route_%d", group.ID)
+
+	logger.Info("Applying domain routing group %d (%s): %d domains, %d CIDRs -> %s exit %d",
+		group.ID, group.GroupName, len(group.Domains), len(group.CIDRs), group.ExitProtocol, group.ExitID)
+
+	// Step 1: Ensure routing table is defined in rt_tables
+	w.ensureRoutingTableDefined(table, tableName)
+
+	// Step 2: Setup routing table with default via exit veth gateway
+	if err := w.setupDomainRoutingTable(group, tableStr); err != nil {
+		logger.Error("Failed to setup routing table %s: %v", tableStr, err)
+		result["error"] = fmt.Sprintf("routing table setup failed: %v", err)
+		return result
+	}
+
+	// Step 3: Add destination-based ip rules for each CIDR range
+	cidrCount := 0
+	if len(group.CIDRs) > 0 {
+		for _, cidr := range group.CIDRs {
+			cidr = strings.TrimSpace(cidr)
+			if cidr == "" {
+				continue
+			}
+			if err := w.ensureDomainRoutingIPRule(cidr, tableName); err != nil {
+				logger.Warning("Failed to add CIDR ip rule for %s: %v", cidr, err)
+			} else {
+				cidrCount++
+			}
+		}
+		if cidrCount > 0 {
+			logger.Info("Added %d CIDR ip rules for group %d -> table %s", cidrCount, group.ID, tableName)
+		}
+	}
+
+	// Step 4: Resolve domains and add /32 ip rules for each resolved IP
+	// Only perform initial DNS resolution if auto_resolve_enabled on this group.
+	// Groups relying solely on DNS interception (dnsmasq ipset) skip server-side resolution.
+	domainIPCount := 0
+	if len(group.Domains) > 0 && group.AutoResolveEnabled {
+		resolvedIPs := w.resolveDomainRoutingDomains(group.Domains)
+		for ip := range resolvedIPs {
+			ipCIDR := ip + "/32"
+			if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err != nil {
+				logger.Warning("Failed to add domain ip rule for %s: %v", ip, err)
+			} else {
+				domainIPCount++
+			}
+		}
+		if domainIPCount > 0 {
+			logger.Info("Added %d domain-resolved ip rules for group %d -> table %s", domainIPCount, group.ID, tableName)
+		}
+
+		// Track resolved IPs for the periodic resolver
+		drState.mu.Lock()
+		if drState.resolvedIPs[group.ID] == nil {
+			drState.resolvedIPs[group.ID] = make(map[string]map[string]bool)
+		}
+		for domain, ips := range w.resolveDomainRoutingDomainsGrouped(group.Domains) {
+			drState.resolvedIPs[group.ID][domain] = ips
+		}
+		drState.mu.Unlock()
+	}
+
+	result["success"] = true
+	result["table"] = table
+	result["cidrs"] = cidrCount
+	result["resolved_ips"] = domainIPCount
+	return result
+}
+
+// resolveDomainRoutingDomains resolves all domains and returns a unique set of IPs
+func (w *WebSocketAgent) resolveDomainRoutingDomains(domains []string) map[string]bool {
+	ips := make(map[string]bool)
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			d := net.Dialer{Timeout: 3 * time.Second}
+			return d.DialContext(ctx, "udp", "127.0.0.1:53")
+		},
+	}
+
+	for _, domain := range domains {
+		domain = strings.TrimSpace(domain)
+		if domain == "" {
+			continue
+		}
+		// Strip leading wildcard for resolution (*.netflix.com -> netflix.com)
+		lookupDomain := strings.TrimPrefix(domain, "*.")
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		addrs, err := resolver.LookupHost(ctx, lookupDomain)
+		cancel()
+		if err != nil {
+			logger.Debug("DNS resolve failed for %s: %v", lookupDomain, err)
+			continue
+		}
+		for _, addr := range addrs {
+			// Only IPv4
+			if net.ParseIP(addr) != nil && strings.Contains(addr, ".") {
+				ips[addr] = true
+			}
+		}
+	}
+	return ips
+}
+
+// resolveDomainRoutingDomainsGrouped resolves domains and returns IPs grouped by domain
+func (w *WebSocketAgent) resolveDomainRoutingDomainsGrouped(domains []string) map[string]map[string]bool {
+	grouped := make(map[string]map[string]bool)
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			d := net.Dialer{Timeout: 3 * time.Second}
+			return d.DialContext(ctx, "udp", "127.0.0.1:53")
+		},
+	}
+
+	for _, domain := range domains {
+		domain = strings.TrimSpace(domain)
+		if domain == "" {
+			continue
+		}
+		lookupDomain := strings.TrimPrefix(domain, "*.")
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		addrs, err := resolver.LookupHost(ctx, lookupDomain)
+		cancel()
+		if err != nil {
+			continue
+		}
+
+		ips := make(map[string]bool)
+		for _, addr := range addrs {
+			if net.ParseIP(addr) != nil && strings.Contains(addr, ".") {
+				ips[addr] = true
+			}
+		}
+		if len(ips) > 0 {
+			grouped[domain] = ips
+		}
+	}
+	return grouped
+}
+
+// startDomainResolver starts (or restarts) the periodic domain resolution goroutine
+func (w *WebSocketAgent) startDomainResolver(groups []DomainRoutingSyncGroupAgent) {
+	drState.mu.Lock()
+	defer drState.mu.Unlock()
+
+	// Stop existing resolver if running
+	if drState.running && drState.stopChan != nil {
+		close(drState.stopChan)
+		drState.running = false
+	}
+
+	// Filter groups that have domains AND need periodic resolution or conntrack discovery
+	var domainGroups []DomainRoutingSyncGroupAgent
+	for _, g := range groups {
+		if g.Enabled && len(g.Domains) > 0 && (g.AutoResolveEnabled || g.ConntrackDiscoveryEnabled) {
+			domainGroups = append(domainGroups, g)
+		}
+	}
+
+	if len(domainGroups) == 0 {
+		logger.Info("No domain groups need periodic resolution, resolver not started")
+		drState.groups = nil
+		return
+	}
+
+	drState.groups = domainGroups
+	drState.stopChan = make(chan struct{})
+	drState.running = true
+
+	go w.domainResolverLoop(drState.stopChan)
+	logger.Info("Domain resolver goroutine started for %d groups (interval: %s)", len(domainGroups), domainRoutingResolveInterval)
+}
+
+// domainResolverLoop periodically re-resolves domains and updates ip rules
+func (w *WebSocketAgent) domainResolverLoop(stopChan chan struct{}) {
+	ticker := time.NewTicker(domainRoutingResolveInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-stopChan:
+			logger.Info("Domain resolver goroutine stopped")
+			return
+		case <-ticker.C:
+			w.reResolveDomainRouting()
+		}
+	}
+}
+
+// reResolveDomainRouting re-resolves all domains and adds/removes ip rules as needed.
+// Also performs reverse-DNS discovery on active connections (conntrack) to find
+// CDN/OCA IPs that belong to streaming domains.
+func (w *WebSocketAgent) reResolveDomainRouting() {
+	drState.mu.Lock()
+	groups := drState.groups
+	drState.mu.Unlock()
+
+	if len(groups) == 0 {
+		return
+	}
+
+	for _, group := range groups {
+		tableName := fmt.Sprintf("domain_route_%d", group.ID)
+
+		// Resolve current IPs via standard DNS resolution (only if auto_resolve_enabled)
+		newGrouped := make(map[string]map[string]bool)
+		if group.AutoResolveEnabled {
+			newGrouped = w.resolveDomainRoutingDomainsGrouped(group.Domains)
+		}
+
+		// Additionally discover IPs via reverse DNS on conntrack entries (only if conntrack_discovery_enabled).
+		// This catches CDN IPs (e.g. Netflix OCA at ISP) that the client
+		// resolved via DoH but that we can identify by their PTR record
+		// matching one of the group's domains (e.g., *.nflxvideo.net).
+		if group.ConntrackDiscoveryEnabled {
+			conntrackIPs := w.discoverIPsViaConntrack(group)
+			for ip := range conntrackIPs {
+				if newGrouped["conntrack-discovered"] == nil {
+					newGrouped["conntrack-discovered"] = make(map[string]bool)
+				}
+				newGrouped["conntrack-discovered"][ip] = true
+			}
+		}
+
+		// Flatten new IPs
+		newIPs := make(map[string]bool)
+		for _, ips := range newGrouped {
+			for ip := range ips {
+				newIPs[ip] = true
+			}
+		}
+
+		// Get previous IPs
+		drState.mu.Lock()
+		oldGrouped := drState.resolvedIPs[group.ID]
+		oldIPs := make(map[string]bool)
+		if oldGrouped != nil {
+			for _, ips := range oldGrouped {
+				for ip := range ips {
+					oldIPs[ip] = true
+				}
+			}
+		}
+		drState.mu.Unlock()
+
+		// Add new IPs that weren't in old set
+		added := 0
+		for ip := range newIPs {
+			if !oldIPs[ip] {
+				ipCIDR := ip + "/32"
+				if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err != nil {
+					logger.Debug("Re-resolve: failed to add ip rule for %s: %v", ip, err)
+				} else {
+					added++
+				}
+			}
+		}
+
+		// Remove old IPs that are no longer resolved
+		removed := 0
+		for ip := range oldIPs {
+			if !newIPs[ip] {
+				ipCIDR := ip + "/32"
+				w.removeDomainRoutingIPRule(ipCIDR, tableName)
+				removed++
+			}
+		}
+
+		// Update state
+		drState.mu.Lock()
+		drState.resolvedIPs[group.ID] = newGrouped
+		drState.mu.Unlock()
+
+		if added > 0 || removed > 0 {
+			logger.Info("Domain re-resolve group %d (%s): +%d/-%d ip rules (total resolved: %d)",
+				group.ID, group.GroupName, added, removed, len(newIPs))
+		}
+	}
+}
+
+// ============================================================================
+// CONNTRACK-BASED IP DISCOVERY - Find CDN IPs via reverse DNS
+// ============================================================================
+
+// discoverIPsViaConntrack examines active connections (conntrack) from VPN subnets
+// and performs reverse DNS lookups on destination IPs. If the PTR record matches
+// one of the group's domain patterns (e.g., *.nflxvideo.net), the IP is added
+// to the routing rules. This catches ISP-embedded CDN nodes (like Netflix OCAs
+// at Energie AG) that the client resolved via DoH and we can't intercept.
+func (w *WebSocketAgent) discoverIPsViaConntrack(group DomainRoutingSyncGroupAgent) map[string]bool {
+	discovered := make(map[string]bool)
+
+	// Build domain suffix set for matching (strip wildcards)
+	domainSuffixes := make([]string, 0, len(group.Domains))
+	for _, d := range group.Domains {
+		d = strings.TrimSpace(d)
+		d = strings.TrimPrefix(d, "*.")
+		if d != "" {
+			domainSuffixes = append(domainSuffixes, d)
+		}
+	}
+	if len(domainSuffixes) == 0 {
+		return discovered
+	}
+
+	// Get VPN subnets for filtering
+	ipsecSubnets := w.detectIPSecPoolSubnets()
+	if len(ipsecSubnets) == 0 {
+		return discovered
+	}
+
+	// Query conntrack for ALL established HTTPS connections.
+	// We scan all connections because after xfrm decapsulation, the source IP
+	// in conntrack may be different from the VPN client's VIP.
+	ctCmd := execCommand("conntrack", "-L", "-p", "tcp",
+		"--dport", "443")
+	output, err := ctCmd.Output()
+	if err != nil {
+		return discovered
+	}
+
+	// Extract unique destination IPs (first dst= field per line = original destination)
+	dstIPs := make(map[string]bool)
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		for _, field := range fields {
+			if strings.HasPrefix(field, "dst=") {
+				ip := strings.TrimPrefix(field, "dst=")
+				if net.ParseIP(ip) != nil && strings.Contains(ip, ".") && !strings.HasPrefix(ip, "10.") {
+					dstIPs[ip] = true
+				}
+				break // only first dst= per line
+			}
+		}
+	}
+
+	// Reverse DNS each unique destination IP
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			d := net.Dialer{Timeout: 2 * time.Second}
+			return d.DialContext(ctx, "udp", "127.0.0.1:53")
+		},
+	}
+
+	tableName := fmt.Sprintf("domain_route_%d", group.ID)
+
+	// Filter to only IPs not already routed. This reduces DNS lookups dramatically.
+	var unroutedIPs []string
+	for ip := range dstIPs {
+		// Skip if already routed via our table (either /32 rule or CIDR match)
+		routeCmd := execCommand("ip", "route", "get", ip)
+		routeOutput, _ := routeCmd.Output()
+		if strings.Contains(string(routeOutput), tableName) {
+			continue
+		}
+		unroutedIPs = append(unroutedIPs, ip)
+	}
+
+	// Limit reverse DNS lookups to avoid blocking the resolver goroutine
+	maxLookups := 50
+	if len(unroutedIPs) > maxLookups {
+		unroutedIPs = unroutedIPs[:maxLookups]
+	}
+
+	for _, ip := range unroutedIPs {
+		// Reverse DNS lookup with short timeout
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		names, lookupErr := resolver.LookupAddr(ctx, ip)
+		cancel()
+		if lookupErr != nil || len(names) == 0 {
+			continue
+		}
+
+		// Check if any PTR record matches our domain suffixes
+		for _, name := range names {
+			name = strings.TrimSuffix(strings.ToLower(name), ".")
+			for _, suffix := range domainSuffixes {
+				if strings.HasSuffix(name, suffix) {
+					discovered[ip] = true
+					logger.Info("Conntrack discovery: %s -> %s (matches %s)", ip, name, suffix)
+					break
+				}
+			}
+			if discovered[ip] {
+				break
+			}
+		}
+	}
+
+	return discovered
+}
+
+// ============================================================================
+// LAYER 1: DOH BLOCKING - Force VPN clients to use plaintext DNS
+// ============================================================================
+
+// blockDoHForVPNClients adds iptables rules to DROP traffic from VPN subnets
+// to known DoH provider IPs. This forces clients (especially iPhones with
+// Microsoft Defender) to fall back to plaintext DNS on port 53, which our
+// dnsmasq can intercept and use to populate ipsets.
+func (w *WebSocketAgent) blockDoHForVPNClients() {
+	subnets := w.detectVPNSubnets()
+	if len(subnets) == 0 {
+		logger.Warning("No VPN subnets detected for DoH blocking")
+		return
+	}
+
+	blocked := 0
+	for _, subnet := range subnets {
+		for _, dohIP := range dohProviderIPs {
+			// Skip IPv6 entries for now (only handle IPv4)
+			if strings.Contains(dohIP, ":") {
+				continue
+			}
+
+			// Determine destination flag - use CIDR or single IP
+			dst := dohIP
+			if !strings.Contains(dst, "/") {
+				dst = dst + "/32"
+			}
+
+			// Check if rule already exists
+			checkCmd := execCommand("iptables", "-C", "FORWARD",
+				"-s", subnet, "-d", dst,
+				"-p", "tcp", "--dport", "443",
+				"-j", "DROP")
+			if checkCmd.Run() == nil {
+				continue // already exists
+			}
+
+			// Add DROP rule for HTTPS to DoH provider
+			addCmd := execCommand("iptables", "-I", "FORWARD",
+				"-s", subnet, "-d", dst,
+				"-p", "tcp", "--dport", "443",
+				"-j", "DROP")
+			if out, err := addCmd.CombinedOutput(); err != nil {
+				logger.Debug("Failed to block DoH to %s from %s: %v (%s)",
+					dohIP, subnet, err, strings.TrimSpace(string(out)))
+			} else {
+				blocked++
+			}
+
+			// Also block UDP/443 (QUIC-based DoH)
+			checkQuic := execCommand("iptables", "-C", "FORWARD",
+				"-s", subnet, "-d", dst,
+				"-p", "udp", "--dport", "443",
+				"-j", "DROP")
+			if checkQuic.Run() == nil {
+				continue
+			}
+
+			addQuic := execCommand("iptables", "-I", "FORWARD",
+				"-s", subnet, "-d", dst,
+				"-p", "udp", "--dport", "443",
+				"-j", "DROP")
+			if out, err := addQuic.CombinedOutput(); err != nil {
+				logger.Debug("Failed to block QUIC DoH to %s from %s: %v (%s)",
+					dohIP, subnet, err, strings.TrimSpace(string(out)))
+			}
+		}
+	}
+
+	if blocked > 0 {
+		logger.Info("Blocked DoH: %d rules added for %d VPN subnets (%d DoH providers)",
+			blocked, len(subnets), len(dohProviderIPs))
+	}
+}
+
+// ============================================================================
+// LAYER 2: DNSMASQ IPSET CONFIGURATION - Real-time DNS->IP capture
+// ============================================================================
+
+// configureDnsmasqIpsets writes dnsmasq config to populate ipsets with
+// DNS-resolved IPs for each domain routing group. When a VPN client queries
+// e.g. netflix.com, dnsmasq adds the response IP to the group's ipset.
+func (w *WebSocketAgent) configureDnsmasqIpsets(groups []DomainRoutingSyncGroupAgent) {
+	// Ensure ipset tool is available
+	checkCmd := execCommand("which", "ipset")
+	if err := checkCmd.Run(); err != nil {
+		logger.Info("ipset not found, attempting automatic installation...")
+		installCmd := execCommand("apt-get", "install", "-y", "-qq", "ipset")
+		if out, installErr := installCmd.CombinedOutput(); installErr != nil {
+			logger.Error("ipset install failed: %v (%s)", installErr, strings.TrimSpace(string(out)))
+			return
+		}
+	}
+
+	var dnsmasqConf strings.Builder
+	dnsmasqConf.WriteString("# Privycs Domain Routing - dnsmasq ipset directives\n")
+	dnsmasqConf.WriteString("# Auto-generated. Populates ipsets with DNS-resolved IPs.\n")
+	dnsmasqConf.WriteString("# The ipset-to-iprule bridge converts these to ip rules for xfrm routing.\n\n")
+
+	activeGroups := 0
+
+	drState.mu.Lock()
+	// Reset bridge mappings
+	drState.ipsetToTable = make(map[string]string)
+	drState.mu.Unlock()
+
+	for _, group := range groups {
+		if !group.Enabled || len(group.Domains) == 0 {
+			continue
+		}
+
+		ipsetName := fmt.Sprintf("dr-%d", group.ID)
+		tableName := fmt.Sprintf("domain_route_%d", group.ID)
+
+		// Create or flush the ipset (hash:ip for individual resolved IPs)
+		createCmd := execCommand("ipset", "create", ipsetName, "hash:ip",
+			"timeout", "3600", "-exist")
+		if out, err := createCmd.CombinedOutput(); err != nil {
+			logger.Error("Failed to create ipset %s: %v (%s)", ipsetName, err, strings.TrimSpace(string(out)))
+			continue
+		}
+
+		// Build dnsmasq ipset directive: ipset=/domain1/domain2/.../ipsetName
+		// Strip wildcard prefixes (*.) for dnsmasq - it matches all subdomains automatically
+		var domainParts []string
+		for _, domain := range group.Domains {
+			domain = strings.TrimSpace(domain)
+			if domain == "" {
+				continue
+			}
+			domain = strings.TrimPrefix(domain, "*.")
+			domainParts = append(domainParts, "/"+domain)
+		}
+
+		if len(domainParts) > 0 {
+			dnsmasqConf.WriteString(fmt.Sprintf("# Group %d: %s\n", group.ID, group.GroupName))
+			dnsmasqConf.WriteString(fmt.Sprintf("ipset=%s/%s\n\n",
+				strings.Join(domainParts, ""), ipsetName))
+			activeGroups++
+
+			// Register bridge mapping
+			drState.mu.Lock()
+			drState.ipsetToTable[ipsetName] = tableName
+			if drState.ipsetBridgeIPs[ipsetName] == nil {
+				drState.ipsetBridgeIPs[ipsetName] = make(map[string]bool)
+			}
+			drState.mu.Unlock()
+		}
+	}
+
+	if activeGroups == 0 {
+		// Write empty config
+		emptyConf := "# Privycs Domain Routing - no active domain groups\n"
+		if err := writeFileWithSudo("/etc/dnsmasq.d/privycs-domain-routing.conf", []byte(emptyConf), 0644); err != nil {
+			logger.Error("Failed to write empty dnsmasq domain routing config: %v", err)
+		}
+		return
+	}
+
+	// Write the dnsmasq config
+	if err := writeFileWithSudo("/etc/dnsmasq.d/privycs-domain-routing.conf", []byte(dnsmasqConf.String()), 0644); err != nil {
+		logger.Error("Failed to write dnsmasq domain routing config: %v", err)
+		return
+	}
+
+	// Restart dnsmasq to pick up ipset changes
+	restartCmd := execCommand("systemctl", "restart", "dnsmasq")
+	if out, err := restartCmd.CombinedOutput(); err != nil {
+		logger.Error("Failed to restart dnsmasq after ipset config: %v (%s)", err, strings.TrimSpace(string(out)))
+		return
+	}
+
+	logger.Info("Configured dnsmasq ipset directives for %d domain groups", activeGroups)
+}
+
+// ============================================================================
+// LAYER 3: IPSET-TO-IPRULE BRIDGE - Convert dnsmasq ipset entries to ip rules
+// ============================================================================
+
+// startIpsetBridge starts (or restarts) the ipset-to-iprule bridge goroutine.
+// This periodically reads ipsets populated by dnsmasq and creates matching
+// `ip rule add to IP/32 lookup TABLE` entries for xfrm-compatible routing.
+func (w *WebSocketAgent) startIpsetBridge(groups []DomainRoutingSyncGroupAgent) {
+	drState.mu.Lock()
+	defer drState.mu.Unlock()
+
+	// Stop existing bridge if running
+	if drState.bridgeRunning && drState.stopBridgeChan != nil {
+		close(drState.stopBridgeChan)
+		drState.bridgeRunning = false
+	}
+
+	// Check if any groups have domains (and thus ipsets)
+	hasIpsets := false
+	for _, g := range groups {
+		if g.Enabled && len(g.Domains) > 0 {
+			hasIpsets = true
+			break
+		}
+	}
+
+	if !hasIpsets {
+		logger.Info("No domain groups with ipsets, bridge not started")
+		return
+	}
+
+	drState.stopBridgeChan = make(chan struct{})
+	drState.bridgeRunning = true
+
+	go w.ipsetBridgeLoop(drState.stopBridgeChan)
+	logger.Info("ipset-to-iprule bridge started (scan interval: %s)", ipsetBridgeScanInterval)
+}
+
+// ipsetBridgeLoop periodically scans ipsets and converts entries to ip rules
+func (w *WebSocketAgent) ipsetBridgeLoop(stopChan chan struct{}) {
+	// Run first scan immediately
+	w.scanIpsetsAndCreateRules()
+
+	ticker := time.NewTicker(ipsetBridgeScanInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-stopChan:
+			logger.Info("ipset-to-iprule bridge stopped")
+			return
+		case <-ticker.C:
+			w.scanIpsetsAndCreateRules()
+		}
+	}
+}
+
+// scanIpsetsAndCreateRules reads all tracked ipsets and creates ip rules for new entries
+func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
+	drState.mu.Lock()
+	ipsetToTable := make(map[string]string, len(drState.ipsetToTable))
+	for k, v := range drState.ipsetToTable {
+		ipsetToTable[k] = v
+	}
+	drState.mu.Unlock()
+
+	for ipsetName, tableName := range ipsetToTable {
+		// List ipset members
+		listCmd := execCommand("ipset", "list", ipsetName, "-output", "save")
+		output, err := listCmd.Output()
+		if err != nil {
+			logger.Debug("ipset list %s failed: %v", ipsetName, err)
+			continue
+		}
+
+		// Parse current ipset members
+		currentIPs := make(map[string]bool)
+		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+			line = strings.TrimSpace(line)
+			// Lines look like: "add dr-1 98.87.78.53 timeout 3456"
+			if !strings.HasPrefix(line, "add ") {
+				continue
+			}
+			parts := strings.Fields(line)
+			if len(parts) < 3 {
+				continue
+			}
+			ip := parts[2]
+			// Validate it's an IP
+			if net.ParseIP(ip) != nil {
+				currentIPs[ip] = true
+			}
+		}
+
+		// Get previously bridged IPs
+		drState.mu.Lock()
+		previousIPs := drState.ipsetBridgeIPs[ipsetName]
+		if previousIPs == nil {
+			previousIPs = make(map[string]bool)
+		}
+		drState.mu.Unlock()
+
+		// Add ip rules for new IPs
+		added := 0
+		for ip := range currentIPs {
+			if !previousIPs[ip] {
+				ipCIDR := ip + "/32"
+				if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err != nil {
+					logger.Debug("ipset bridge: failed to add ip rule for %s: %v", ip, err)
+				} else {
+					added++
+				}
+			}
+		}
+
+		// Remove ip rules for IPs no longer in ipset
+		removed := 0
+		for ip := range previousIPs {
+			if !currentIPs[ip] {
+				ipCIDR := ip + "/32"
+				w.removeDomainRoutingIPRule(ipCIDR, tableName)
+				removed++
+			}
+		}
+
+		// Update tracked state
+		drState.mu.Lock()
+		drState.ipsetBridgeIPs[ipsetName] = currentIPs
+		drState.mu.Unlock()
+
+		if added > 0 || removed > 0 {
+			logger.Info("ipset bridge [%s -> %s]: +%d/-%d ip rules (ipset has %d entries)",
+				ipsetName, tableName, added, removed, len(currentIPs))
+		}
+	}
+}
+
+// ensureDomainRoutingIPRule adds a destination-based ip rule (idempotent).
+// Works for both CIDRs (e.g., 45.57.0.0/17) and resolved IPs (e.g., 98.87.78.53/32).
+func (w *WebSocketAgent) ensureDomainRoutingIPRule(cidr, tableName string) error {
+	// Check if this exact CIDR rule already exists.
+	// We must match the exact CIDR string because "ip rule show to 10.0.0.0/24"
+	// will also show /32 rules within that range, causing false positives.
+	checkCmd := execCommand("ip", "rule", "show", "to", cidr)
+	output, err := checkCmd.Output()
+	if err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+			if strings.Contains(line, tableName) && strings.Contains(line, "to "+cidr) {
+				return nil
+			}
+		}
+	}
+
+	addCmd := execCommand("ip", "rule", "add", "to", cidr,
+		"lookup", tableName, "priority", strconv.Itoa(domainRoutingRulePriority))
+	if out, addErr := addCmd.CombinedOutput(); addErr != nil {
+		return fmt.Errorf("ip rule add to %s failed: %v (%s)", cidr, addErr, strings.TrimSpace(string(out)))
+	}
+
+	return nil
+}
+
+// removeDomainRoutingIPRule removes a single destination-based ip rule
+func (w *WebSocketAgent) removeDomainRoutingIPRule(cidr, tableName string) {
+	delCmd := execCommand("ip", "rule", "del", "to", cidr,
+		"lookup", tableName, "priority", strconv.Itoa(domainRoutingRulePriority))
+	if out, err := delCmd.CombinedOutput(); err != nil {
+		logger.Debug("Failed to remove ip rule to %s: %v (%s)", cidr, err, strings.TrimSpace(string(out)))
+	}
+}
+
+// removeAllDomainRoutingIPRules removes all ip rules at our priority for a given table
+func (w *WebSocketAgent) removeAllDomainRoutingIPRules(tableName string) {
+	listCmd := execCommand("ip", "rule", "show", "priority", strconv.Itoa(domainRoutingRulePriority))
+	output, err := listCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || !strings.Contains(line, tableName) {
+			continue
+		}
+
+		parts := strings.Fields(line)
+		for i, part := range parts {
+			if part == "to" && i+1 < len(parts) {
+				cidr := parts[i+1]
+				delCmd := execCommand("ip", "rule", "del", "to", cidr,
+					"lookup", tableName, "priority", strconv.Itoa(domainRoutingRulePriority))
+				if delOut, delErr := delCmd.CombinedOutput(); delErr != nil {
+					logger.Debug("Failed to remove ip rule to %s: %v (%s)", cidr, delErr, strings.TrimSpace(string(delOut)))
+				} else {
+					logger.Debug("Removed ip rule: to %s lookup %s", cidr, tableName)
+				}
+				break
+			}
+		}
+	}
+}
+
+// setupDomainRoutingTable configures the routing table with default route via exit veth
+func (w *WebSocketAgent) setupDomainRoutingTable(group DomainRoutingSyncGroupAgent, tableStr string) error {
+	gatewayIP, vethDev, err := w.resolveDomainRoutingExitGateway(group)
+	if err != nil {
+		return fmt.Errorf("failed to resolve exit gateway: %v", err)
+	}
+
+	flushCmd := execCommand("ip", "route", "flush", "table", tableStr)
+	_ = flushCmd.Run()
+
+	w.copyLocalRoutesToTable(tableStr, vethDev)
+
+	routeCmd := execCommand("ip", "route", "add", "default",
+		"via", gatewayIP, "dev", vethDev, "table", tableStr)
+	if output, err := routeCmd.CombinedOutput(); err != nil {
+		replaceCmd := execCommand("ip", "route", "replace", "default",
+			"via", gatewayIP, "dev", vethDev, "table", tableStr)
+		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
+			return fmt.Errorf("add route failed: %v (%s), replace also failed: %v (%s)",
+				err, string(output), err2, string(output2))
+		}
+	}
+
+	logger.Info("Setup routing table %s: default via %s dev %s", tableStr, gatewayIP, vethDev)
+	return nil
+}
+
+// resolveDomainRoutingExitGateway resolves the veth gateway IP and device name
+func (w *WebSocketAgent) resolveDomainRoutingExitGateway(group DomainRoutingSyncGroupAgent) (string, string, error) {
+	exitID := group.ExitID
+
+	switch group.ExitProtocol {
+	case "wireguard":
+		gatewayIP, err := w.getVethGatewayIP(exitID)
+		if err != nil {
+			return "", "", fmt.Errorf("wireguard exit %d: %v", exitID, err)
+		}
+		vethDev := fmt.Sprintf("v0-%d", exitID)
+		return gatewayIP, vethDev, nil
+
+	case "openvpn":
+		gatewayIP, err := w.getVethGatewayIP(exitID)
+		if err != nil {
+			return "", "", fmt.Errorf("openvpn exit %d: %v", exitID, err)
+		}
+		vethDev := fmt.Sprintf("v0-%d", exitID)
+		return gatewayIP, vethDev, nil
+
+	case "ipsec":
+		exitName := group.GroupName
+		gatewayIP, err := w.getVethGatewayIPForIPSecExit(exitName, exitID)
+		if err != nil {
+			return "", "", fmt.Errorf("ipsec exit %d: %v", exitID, err)
+		}
+		vethDev := fmt.Sprintf("v0-%d", exitID)
+		checkCmd := execCommand("ip", "link", "show", vethDev)
+		if checkCmd.Run() != nil {
+			ipsecVeth := fmt.Sprintf("ipsec-v0-%d", exitID)
+			checkCmd2 := execCommand("ip", "link", "show", ipsecVeth)
+			if checkCmd2.Run() == nil {
+				vethDev = ipsecVeth
+			}
+		}
+		return gatewayIP, vethDev, nil
+
+	case "default":
+		gatewayIP, dev, err := w.getSystemDefaultGateway()
+		if err != nil {
+			return "", "", fmt.Errorf("default gateway: %v", err)
+		}
+		return gatewayIP, dev, nil
+
+	default:
+		return "", "", fmt.Errorf("unsupported exit protocol: %s", group.ExitProtocol)
+	}
+}
+
+// getSystemDefaultGateway parses "ip route show default" to get the system's default gateway
+func (w *WebSocketAgent) getSystemDefaultGateway() (string, string, error) {
+	cmd := execCommand("ip", "route", "show", "default")
+	output, err := cmd.Output()
+	if err != nil {
+		return "", "", fmt.Errorf("failed to get default route: %v", err)
+	}
+
+	line := strings.TrimSpace(string(output))
+	if line == "" {
+		return "", "", fmt.Errorf("no default route found")
+	}
+
+	lines := strings.Split(line, "\n")
+	line = strings.TrimSpace(lines[0])
+
+	parts := strings.Fields(line)
+	var gatewayIP, dev string
+	for i, part := range parts {
+		if part == "via" && i+1 < len(parts) {
+			gatewayIP = parts[i+1]
+		}
+		if part == "dev" && i+1 < len(parts) {
+			dev = parts[i+1]
+		}
+	}
+
+	if gatewayIP == "" || dev == "" {
+		return "", "", fmt.Errorf("could not parse default route: %s", line)
+	}
+
+	logger.Info("Resolved system default gateway: %s via %s", gatewayIP, dev)
+	return gatewayIP, dev, nil
+}
+
+// cleanupStaleDomainRoutingGroups removes routing for groups no longer in sync
+func (w *WebSocketAgent) cleanupStaleDomainRoutingGroups(currentGroups []DomainRoutingSyncGroupAgent) {
+	currentIDs := make(map[int]bool)
+	for _, g := range currentGroups {
+		currentIDs[g.ID] = true
+	}
+
+	// Check existing routing tables for stale domain_route_* entries
+	showCmd := execCommand("ip", "rule", "show", "priority", strconv.Itoa(domainRoutingRulePriority))
+	output, err := showCmd.Output()
+	if err != nil {
+		return
+	}
+
+	// Find table names that have rules at our priority
+	staleTables := make(map[string]bool)
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.Fields(line)
+		for i, part := range parts {
+			if part == "lookup" && i+1 < len(parts) {
+				tableName := parts[i+1]
+				if strings.HasPrefix(tableName, "domain_route_") {
+					idStr := strings.TrimPrefix(tableName, "domain_route_")
+					groupID, parseErr := strconv.Atoi(idStr)
+					if parseErr == nil && !currentIDs[groupID] {
+						staleTables[tableName] = true
+						logger.Info("Cleaning up stale domain routing group %d", groupID)
+						w.removeDomainRoutingGroupFull(groupID)
+					}
+				}
+				break
+			}
+		}
+	}
+}
+
+// removeDomainRoutingGroupFull removes all routing artifacts for a single group
+func (w *WebSocketAgent) removeDomainRoutingGroupFull(groupID int) {
+	table := domainRoutingTableBase + groupID
+	tableStr := strconv.Itoa(table)
+	tableName := fmt.Sprintf("domain_route_%d", groupID)
+
+	// Remove all ip rules for this table
+	w.removeAllDomainRoutingIPRules(tableName)
+
+	// Flush routing table
+	flushTable := execCommand("ip", "route", "flush", "table", tableStr)
+	if output, err := flushTable.CombinedOutput(); err != nil {
+		logger.Debug("Route table flush for %s: %v (%s)", tableStr, err, strings.TrimSpace(string(output)))
+	}
+
+	// Clean up resolved IP state
+	drState.mu.Lock()
+	delete(drState.resolvedIPs, groupID)
+	drState.mu.Unlock()
+
+	logger.Info("Cleaned up domain routing group %d (table=%s)", groupID, tableName)
+}
+
+// cleanupLegacyDomainRoutingArtifacts removes old ipset/mangle/fwmark artifacts
+// from the previous dnsmasq+ipset+mangle approach. Run once on first sync.
+func (w *WebSocketAgent) cleanupLegacyDomainRoutingArtifacts() {
+	// Remove PRIVYCS_DR chain jump from mangle PREROUTING
+	for i := 0; i < 3; i++ {
+		delJump := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING", "-j", "PRIVYCS_DR")
+		if delJump.Run() != nil {
+			break
+		}
+		logger.Info("Removed legacy PRIVYCS_DR jump from mangle PREROUTING")
+	}
+
+	// Flush and delete PRIVYCS_DR chain
+	flushCmd := execCommand("iptables", "-t", "mangle", "-F", "PRIVYCS_DR")
+	if flushCmd.Run() == nil {
+		delChain := execCommand("iptables", "-t", "mangle", "-X", "PRIVYCS_DR")
+		if delChain.Run() == nil {
+			logger.Info("Removed legacy PRIVYCS_DR mangle chain")
+		}
+	}
+
+	// Remove legacy fwmark ip rules (priority 800)
+	for i := 0; i < 20; i++ {
+		listCmd := execCommand("ip", "rule", "show", "priority", "800")
+		output, err := listCmd.Output()
+		if err != nil || len(strings.TrimSpace(string(output))) == 0 {
+			break
+		}
+		// Delete the first rule at priority 800
+		line := strings.TrimSpace(strings.Split(string(output), "\n")[0])
+		parts := strings.Fields(line)
+		// Reconstruct deletion args from the rule line
+		var args []string
+		args = append(args, "ip", "rule", "del")
+		for i, part := range parts {
+			if i == 0 {
+				continue // skip "800:"
+			}
+			args = append(args, part)
+		}
+		if len(args) > 3 {
+			delCmd := execCommand(args[0], args[1:]...)
+			if delCmd.Run() == nil {
+				logger.Info("Removed legacy fwmark ip rule: %s", line)
+			}
+		}
+	}
+
+	// Note: dr-* ipsets are now actively used by the dnsmasq ipset bridge.
+	// Only clean up legacy mangle-referenced ipsets (pre-bridge approach).
+	// The bridge creates and manages dr-* ipsets via configureDnsmasqIpsets().
+
+	// Note: dnsmasq ipset config is now actively managed by configureDnsmasqIpsets().
+	// Do NOT remove /etc/dnsmasq.d/privycs-domain-routing.conf here.
+}
+
+// ============================================================================
+// DNS INTERCEPTION (kept for WireGuard/OpenVPN plaintext DNS clients)
+// ============================================================================
+
+// setupDomainRoutingDNSInterception intercepts DNS traffic from VPN clients
+// and redirects it to local dnsmasq. Still useful as a general DNS service
+// even though domain routing no longer depends on dnsmasq ipsets.
+func (w *WebSocketAgent) setupDomainRoutingDNSInterception() {
+	// Check dnsmasq availability
+	cmd := execCommand("which", "dnsmasq")
+	if err := cmd.Run(); err != nil {
+		logger.Info("dnsmasq not found, attempting automatic installation...")
+		if installErr := w.installDnsmasq(); installErr != nil {
+			logger.Error("dnsmasq auto-install failed: %v", installErr)
+			return
+		}
+	}
+
+	// Ensure dnsmasq is running
+	cmd = execCommand("systemctl", "is-active", "dnsmasq")
+	output, err := cmd.Output()
+	if err != nil || strings.TrimSpace(string(output)) != "active" {
+		startCmd := execCommand("systemctl", "start", "dnsmasq")
+		if startOutput, startErr := startCmd.CombinedOutput(); startErr != nil {
+			logger.Error("dnsmasq start failed: %v (%s)", startErr, strings.TrimSpace(string(startOutput)))
+			return
+		}
+		enableCmd := execCommand("systemctl", "enable", "dnsmasq")
+		_ = enableCmd.Run()
+	}
+
+	subnets := w.detectVPNSubnets()
+	if len(subnets) == 0 {
+		logger.Warning("No VPN subnets detected for DNS interception")
+		return
+	}
+
+	serverIP := w.getLocalDNSTargetIP()
+
+	ipsecSubnets := w.detectIPSecPoolSubnets()
+	ipsecSubnetSet := make(map[string]bool)
+	for _, s := range ipsecSubnets {
+		ipsecSubnetSet[s] = true
+	}
+
+	for _, subnet := range subnets {
+		if ipsecSubnetSet[subnet] {
+			w.ensureIPSecDNSInterceptionRule(subnet)
+			continue
+		}
+		for _, proto := range []string{"udp", "tcp"} {
+			w.ensureDNSInterceptionRedirect(subnet, proto)
+		}
+	}
+
+	if len(ipsecSubnets) > 0 {
+		w.ensureDNSInterceptRouting(serverIP)
+	}
+
+	if len(ipsecSubnets) > 0 && serverIP != "" {
+		w.ensureIPSecPoolDNSConfig(serverIP)
+	}
+}
+
+// installDnsmasq automatically installs and configures dnsmasq
+func (w *WebSocketAgent) installDnsmasq() error {
+	upstreamServers := w.discoverInternalDNSServers()
+	if len(upstreamServers) == 0 {
+		readCmd := execCommand("cat", "/etc/resolv.conf")
+		if output, err := readCmd.Output(); err == nil {
+			for _, line := range strings.Split(string(output), "\n") {
+				line = strings.TrimSpace(line)
+				if strings.HasPrefix(line, "nameserver ") {
+					ns := strings.TrimPrefix(line, "nameserver ")
+					ns = strings.TrimSpace(ns)
+					if ns != "127.0.0.1" && ns != "::1" {
+						upstreamServers = append(upstreamServers, ns)
+					}
+				}
+			}
+		}
+	}
+	if len(upstreamServers) == 0 {
+		upstreamServers = []string{"1.1.1.1", "8.8.8.8"}
+	}
+
+	installCmd := execCommand("apt-get", "install", "-y", "-qq", "dnsmasq")
+	if output, err := installCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("apt-get install dnsmasq failed: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
+
+	var config strings.Builder
+	config.WriteString("# Privycs dnsmasq base config - auto-generated\n")
+	config.WriteString("# Local DNS forwarder for VPN clients\n\n")
+	for _, ns := range upstreamServers {
+		config.WriteString(fmt.Sprintf("server=%s\n", ns))
+	}
+	config.WriteString("\nbind-dynamic\n")
+	config.WriteString("except-interface=nonexistent0\n")
+	config.WriteString("no-resolv\n")
+	config.WriteString("cache-size=1000\n")
+
+	if err := writeFileWithSudo("/etc/dnsmasq.d/00-privycs-base.conf", []byte(config.String()), 0644); err != nil {
+		return fmt.Errorf("failed to write dnsmasq base config: %v", err)
+	}
+
+	var resolv strings.Builder
+	resolv.WriteString("# Privycs DNS - dnsmasq local forwarder\n")
+	resolv.WriteString("nameserver 127.0.0.1\n")
+	if len(upstreamServers) > 0 {
+		resolv.WriteString(fmt.Sprintf("nameserver %s\n", upstreamServers[0]))
+	}
+
+	if err := writeFileWithSudo("/etc/resolv.conf", []byte(resolv.String()), 0644); err != nil {
+		return fmt.Errorf("failed to update resolv.conf: %v", err)
+	}
+
+	restartCmd := execCommand("systemctl", "restart", "dnsmasq")
+	if output, err := restartCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to restart dnsmasq: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
+
+	enableCmd := execCommand("systemctl", "enable", "dnsmasq")
+	_ = enableCmd.Run()
+
+	logger.Info("dnsmasq installed with upstream servers: %v", upstreamServers)
+	return nil
+}
+
+// ensureDNSInterceptionRedirect adds nat PREROUTING REDIRECT for WireGuard/OpenVPN
+func (w *WebSocketAgent) ensureDNSInterceptionRedirect(subnet, proto string) {
+	checkCmd := execCommand("iptables", "-t", "nat", "-C", "PREROUTING",
+		"-s", subnet, "-p", proto, "--dport", "53",
+		"-j", "REDIRECT", "--to-port", "53")
+	if checkCmd.Run() == nil {
+		return
+	}
+	addCmd := execCommand("iptables", "-t", "nat", "-A", "PREROUTING",
+		"-s", subnet, "-p", proto, "--dport", "53",
+		"-j", "REDIRECT", "--to-port", "53")
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		logger.Error("Failed to add DNS REDIRECT for %s/%s: %v (%s)", subnet, proto, err, strings.TrimSpace(string(output)))
+	} else {
+		logger.Info("Added DNS REDIRECT: %s %s/53 -> local dnsmasq", subnet, proto)
+	}
+}
+
+// ensureIPSecDNSInterceptionRule adds ip rule entries for IPSec DNS interception
+func (w *WebSocketAgent) ensureIPSecDNSInterceptionRule(subnet string) {
+	tableStr := strconv.Itoa(dnsInterceptTable)
+	priorityStr := strconv.Itoa(dnsInterceptPriority)
+
+	for _, proto := range []string{"udp", "tcp"} {
+		checkCmd := execCommand("ip", "rule", "show", "from", subnet, "ipproto", proto, "dport", "53")
+		output, _ := checkCmd.Output()
+		if strings.Contains(string(output), dnsInterceptTableName) || strings.Contains(string(output), tableStr) {
+			continue
+		}
+
+		addCmd := execCommand("ip", "rule", "add",
+			"from", subnet,
+			"ipproto", proto,
+			"dport", "53",
+			"lookup", tableStr,
+			"priority", priorityStr)
+		if out, err := addCmd.CombinedOutput(); err != nil {
+			logger.Error("Failed to add IPSec DNS ip rule for %s/%s: %v (%s)",
+				subnet, proto, err, strings.TrimSpace(string(out)))
+		} else {
+			logger.Info("Added IPSec DNS intercept: from %s ipproto %s dport 53 -> table %s",
+				subnet, proto, dnsInterceptTableName)
+		}
+	}
+}
+
+// ensureDNSInterceptRouting sets up the routing table for DNS interception
+func (w *WebSocketAgent) ensureDNSInterceptRouting(serverIP string) {
+	w.ensureRoutingTableDefined(dnsInterceptTable, dnsInterceptTableName)
+
+	checkRoute := execCommand("ip", "route", "show", "table", strconv.Itoa(dnsInterceptTable))
+	routeOutput, _ := checkRoute.Output()
+	if strings.Contains(string(routeOutput), "local default") {
+		return
+	}
+
+	flushCmd := execCommand("ip", "route", "flush", "table", strconv.Itoa(dnsInterceptTable))
+	_ = flushCmd.Run()
+
+	addRouteCmd := execCommand("ip", "route", "add", "local", "default",
+		"dev", "lo", "table", strconv.Itoa(dnsInterceptTable))
+	if output, err := addRouteCmd.CombinedOutput(); err != nil {
+		logger.Error("Failed to add local default route to table %d: %v (%s)",
+			dnsInterceptTable, err, strings.TrimSpace(string(output)))
+	} else {
+		logger.Info("Added local default route to table %d for DNS interception", dnsInterceptTable)
+	}
+}
+
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+// getLocalDNSTargetIP returns a local IP where dnsmasq can receive DNS queries
+func (w *WebSocketAgent) getLocalDNSTargetIP() string {
+	for _, iface := range []string{"eth1", "ens1", "enp1s0", "eth0"} {
+		cmd := execCommand("ip", "-4", "-o", "addr", "show", iface)
+		output, err := cmd.Output()
+		if err != nil || len(output) == 0 {
+			continue
+		}
+		fields := strings.Fields(strings.TrimSpace(string(output)))
+		for i, f := range fields {
+			if f == "inet" && i+1 < len(fields) {
+				ip := strings.Split(fields[i+1], "/")[0]
+				return ip
+			}
+		}
+	}
+	return ""
+}
+
+// discoverInternalDNSServers finds internal DNS servers for dnsmasq forwarding
+func (w *WebSocketAgent) discoverInternalDNSServers() []string {
+	var servers []string
+	seen := make(map[string]bool)
+
+	ssCmd := execCommand("ss", "-tulnp", "sport", "=", ":53")
+	if output, err := ssCmd.Output(); err == nil {
+		for _, line := range strings.Split(string(output), "\n") {
+			fields := strings.Fields(line)
+			for _, f := range fields {
+				if strings.HasSuffix(f, ":53") || strings.HasSuffix(f, ":5353") {
+					ip := f[:strings.LastIndex(f, ":")]
+					if strings.HasPrefix(ip, "10.") || strings.HasPrefix(ip, "172.") || strings.HasPrefix(ip, "192.168.") {
+						if !seen[ip] {
+							seen[ip] = true
+							servers = append(servers, ip)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if len(servers) > 0 {
+		return servers
+	}
+
+	readCmd := execCommand("cat", "/etc/resolv.conf")
+	if output, err := readCmd.Output(); err == nil {
+		for _, line := range strings.Split(string(output), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "nameserver ") {
+				ns := strings.TrimSpace(strings.TrimPrefix(line, "nameserver "))
+				if ns == "127.0.0.1" || ns == "::1" {
+					continue
+				}
+				if strings.HasPrefix(ns, "10.") || strings.HasPrefix(ns, "172.") || strings.HasPrefix(ns, "192.168.") {
+					if !seen[ns] {
+						seen[ns] = true
+						servers = append(servers, ns)
+					}
+				}
+			}
+		}
+	}
+
+	return servers
+}
+
+// detectIPSecPoolSubnets returns only IPSec pool subnets
+func (w *WebSocketAgent) detectIPSecPoolSubnets() []string {
+	var subnets []string
+	poolCmd := execCommand("swanctl", "--list-pools")
+	if output, err := poolCmd.Output(); err == nil {
+		for _, line := range strings.Split(string(output), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				continue
+			}
+			candidate := fields[1]
+			if strings.Count(candidate, ".") == 3 && !strings.Contains(candidate, ":") {
+				octets := strings.Split(candidate, ".")
+				if len(octets) == 4 {
+					subnet := fmt.Sprintf("%s.%s.%s.0/24", octets[0], octets[1], octets[2])
+					subnets = append(subnets, subnet)
+				}
+			}
+		}
+	}
+	return subnets
+}
+
+// ensureIPSecPoolDNSConfig updates strongSwan pool DNS to point to local dnsmasq
+func (w *WebSocketAgent) ensureIPSecPoolDNSConfig(serverIP string) {
+	findCmd := execCommand("grep", "-rl", "dns =", "/etc/swanctl/conf.d/")
+	output, err := findCmd.Output()
+	if err != nil {
+		return
+	}
+
+	files := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for _, confFile := range files {
+		confFile = strings.TrimSpace(confFile)
+		if confFile == "" {
+			continue
+		}
+
+		readCmd := execCommand("cat", confFile)
+		content, err := readCmd.Output()
+		if err != nil {
+			continue
+		}
+
+		configStr := string(content)
+		if strings.Contains(configStr, "dns = "+serverIP) {
+			continue
+		}
+
+		var updated strings.Builder
+		modified := false
+		for _, line := range strings.Split(configStr, "\n") {
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(trimmed, "dns = ") && !strings.Contains(trimmed, serverIP) {
+				existingDNS := strings.TrimPrefix(trimmed, "dns = ")
+				indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+				updated.WriteString(fmt.Sprintf("%sdns = %s, %s\n", indent, serverIP, existingDNS))
+				modified = true
+			} else {
+				updated.WriteString(line + "\n")
+			}
+		}
+
+		if !modified {
+			continue
+		}
+
+		newContent := strings.TrimRight(updated.String(), "\n") + "\n"
+		if err := writeFileWithSudo(confFile, []byte(newContent), 0644); err != nil {
+			logger.Error("Failed to update IPSec pool DNS in %s: %v", confFile, err)
+			continue
+		}
+
+		logger.Info("Updated IPSec pool DNS in %s: added %s as primary DNS", confFile, serverIP)
+
+		reloadCmd := execCommand("swanctl", "--load-pools")
+		if out, err := reloadCmd.CombinedOutput(); err != nil {
+			logger.Warning("swanctl --load-pools failed: %v (%s)", err, strings.TrimSpace(string(out)))
+		}
+	}
+}
+
+// detectVPNSubnets discovers active VPN subnets from network interfaces and IPSec pools
+func (w *WebSocketAgent) detectVPNSubnets() []string {
+	seen := make(map[string]bool)
+	var subnets []string
+
+	addrCmd := execCommand("ip", "-4", "-o", "addr", "show")
+	if output, err := addrCmd.Output(); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 4 {
+				continue
+			}
+			ifName := strings.TrimRight(fields[1], ":")
+			if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+				continue
+			}
+
+			cidr := fields[3]
+			parts := strings.Split(cidr, "/")
+			if len(parts) != 2 {
+				continue
+			}
+
+			subnet := w.ipToSubnet(parts[0], parts[1])
+			if subnet != "" && !seen[subnet] {
+				seen[subnet] = true
+				subnets = append(subnets, subnet)
+			}
+		}
+	}
+
+	poolCmd := execCommand("swanctl", "--list-pools")
+	if output, err := poolCmd.Output(); err == nil {
+		for _, line := range strings.Split(string(output), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				continue
+			}
+			candidate := fields[1]
+			if strings.Count(candidate, ".") == 3 && !strings.Contains(candidate, ":") {
+				octets := strings.Split(candidate, ".")
+				if len(octets) == 4 {
+					subnet := fmt.Sprintf("%s.%s.%s.0/24", octets[0], octets[1], octets[2])
+					if !seen[subnet] {
+						seen[subnet] = true
+						subnets = append(subnets, subnet)
+					}
+				}
+			}
+		}
+	}
+
+	logger.Info("Detected %d VPN subnets for DNS interception: %v", len(subnets), subnets)
+	return subnets
+}
+
+// ipToSubnet converts an interface IP and prefix length to network CIDR
+func (w *WebSocketAgent) ipToSubnet(ip, prefixLen string) string {
+	octets := strings.Split(ip, ".")
+	if len(octets) != 4 {
+		return ""
+	}
+
+	prefix, err := strconv.Atoi(prefixLen)
+	if err != nil || prefix < 8 || prefix > 32 {
+		return ""
+	}
+
+	if prefix == 32 {
+		return fmt.Sprintf("%s.%s.%s.0/24", octets[0], octets[1], octets[2])
+	}
+
+	switch {
+	case prefix >= 24:
+		return fmt.Sprintf("%s.%s.%s.0/%d", octets[0], octets[1], octets[2], prefix)
+	case prefix >= 16:
+		return fmt.Sprintf("%s.%s.0.0/%d", octets[0], octets[1], prefix)
+	default:
+		return fmt.Sprintf("%s.0.0.0/%d", octets[0], prefix)
+	}
+}
+
+// sendDomainRoutingAck sends acknowledgment back to gateway
+func (w *WebSocketAgent) sendDomainRoutingAck(success bool, errMsg string, results []map[string]interface{}) {
+	data := map[string]interface{}{
+		"success": success,
+	}
+	if errMsg != "" {
+		data["error"] = errMsg
+	}
+	if results != nil {
+		data["results"] = results
+	}
+
+	msg := GatewayMessage{
+		Type:      "domain_routing_ack",
+		Timestamp: time.Now(),
+		Data:      data,
+	}
+
+	if err := w.sendMessage(msg); err != nil {
+		logger.Error("Failed to send domain routing ack: %v", err)
+	}
+}

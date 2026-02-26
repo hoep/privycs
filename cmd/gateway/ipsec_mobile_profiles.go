@@ -60,6 +60,9 @@ type MobileProfileParams struct {
 	// Peer networks (connection-level, networks behind peer)
 	PeerNetworks []string
 
+	// DNS servers (from agent_configurations)
+	DNSServers []string
+
 	// Profile metadata
 	ProfileDisplayName string
 	ProfileDescription string
@@ -170,13 +173,67 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 						<string>Connect</string>
 					</dict>
 				</array>{{end}}
-			</dict>{{if .HasBypassNetworks}}
+			</dict>{{if .HasDNSServers}}
+			<key>DNS</key>
+			<dict>
+				<key>ServerAddresses</key>
+				<array>{{range .DNSServers}}
+					<string>{{.}}</string>{{end}}
+				</array>
+				<key>SupplementalMatchDomains</key>
+				<array>
+					<string></string>
+				</array>
+			</dict>{{end}}{{if .HasBypassNetworks}}
 			<!-- ExcludeLocalNetworks (iOS 14+): Traffic to local LAN networks
 			     bypasses the VPN tunnel and goes via the device's local gateway.
 			     Custom bypass networks are not supported by iOS native IKEv2. -->
 			<key>ExcludeLocalNetworks</key>
 			<true/>{{end}}
-		</dict>
+		</dict>{{if .DoHURL}}
+		<!-- DNS Settings Payload: Force iOS to use DoH through our dnsmasq -->
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.privycs.vpn.dns.{{.DNSUUID}}</string>
+			<key>PayloadUUID</key>
+			<string>{{.DNSUUID}}</string>
+			<key>PayloadDisplayName</key>
+			<string>Privycs DNS Settings</string>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>{{.DoHURL}}</string>{{if .HasDNSServers}}
+				<key>ServerAddresses</key>
+				<array>{{range .DNSServers}}
+					<string>{{.}}</string>{{end}}
+				</array>{{end}}
+			</dict>
+			<key>OnDemandRules</key>
+			<array>
+				<dict>
+					<key>Action</key>
+					<string>Connect</string>
+					<key>InterfaceTypeMatch</key>
+					<string>WiFi</string>
+				</dict>
+				<dict>
+					<key>Action</key>
+					<string>Connect</string>
+					<key>InterfaceTypeMatch</key>
+					<string>Cellular</string>
+				</dict>
+				<dict>
+					<key>Action</key>
+					<string>Disconnect</string>
+				</dict>
+			</array>
+		</dict>{{end}}
 	</array>
 	<key>PayloadDisplayName</key>
 	<string>{{.ProfileDisplayName}}</string>
@@ -204,6 +261,8 @@ type iosTemplateData struct {
 	CertUUID          string
 	CAUUID            string
 	VPNUUID           string
+	DNSUUID           string
+	DoHURL            string
 	CACommonName      string
 	IKEEncryption     string
 	IKEIntegrity      string
@@ -213,6 +272,7 @@ type iosTemplateData struct {
 	ESPDHGroup        int
 	HasOnDemandRules  bool
 	HasBypassNetworks bool
+	HasDNSServers     bool
 }
 
 // generateIOSMobileConfig generates an Apple Configuration Profile (.mobileconfig)
@@ -240,6 +300,8 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 		CertUUID:            uuid.New().String(),
 		CAUUID:              uuid.New().String(),
 		VPNUUID:             uuid.New().String(),
+		DNSUUID:             uuid.New().String(),
+		DoHURL:              "https://dns.privycs.com/dns-query",
 		CACommonName:        caCommonName,
 		IKEEncryption:       ikeEnc,
 		IKEIntegrity:        ikeInt,
@@ -249,6 +311,7 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 		ESPDHGroup:          espDH,
 		HasOnDemandRules:    true,
 		HasBypassNetworks:   len(params.BypassNetworks) > 0,
+		HasDNSServers:       len(params.DNSServers) > 0,
 	}
 
 	tmpl, err := template.New("mobileconfig").Parse(iosMobileConfigTemplate)
@@ -342,6 +405,7 @@ type SSWANProfile struct {
 	Remote         SSWANRemote    `json:"remote"`
 	Local          SSWANLocal     `json:"local"`
 	SplitTunneling []string       `json:"split-tunneling,omitempty"`
+	DNSServers     []string       `json:"dns-servers,omitempty"`
 }
 
 // SSWANRemote contains the remote (server) configuration.
@@ -375,6 +439,7 @@ func generateAndroidSSWANProfile(params MobileProfileParams) ([]byte, error) {
 			Password: params.PKCS12Password,
 		},
 		SplitTunneling: params.BypassNetworks,
+		DNSServers:     params.DNSServers,
 	}
 
 	data, err := json.MarshalIndent(profile, "", "  ")
@@ -715,6 +780,18 @@ try {
     Write-Host "  FAILED to create VPN connection: $_" -ForegroundColor Red
     exit 1
 }
+{{end}}
+
+# Configure DNS servers for the VPN adapter (forces VPN DNS instead of ISP/DoH)
+{{if .DNSServers}}Write-Host "Configuring DNS servers..." -ForegroundColor Gray
+$dnsServers = @({{range $i, $dns := .DNSServers}}{{if $i}},{{end}}"{{$dns}}"{{end}})
+# Set DNS on the VPN adapter via NRPT (Name Resolution Policy Table)
+# NRPT rules apply when the VPN is connected and override default DNS resolution
+$nrptPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig\Privycs-$VPNName"
+if (-not (Test-Path $nrptPath)) { New-Item -Path $nrptPath -Force | Out-Null }
+Set-ItemProperty -Path $nrptPath -Name "GenericDNSServers" -Value ($dnsServers -join ";") -Type String -Force
+Set-ItemProperty -Path $nrptPath -Name "ConfigOptions" -Value 0x8 -Type DWord -Force
+Write-Host "  DNS servers: $($dnsServers -join ', ')" -ForegroundColor Green
 {{end}}
 
 $vpnCheck = Get-VpnConnection -Name $VPNName -ErrorAction SilentlyContinue
@@ -1395,6 +1472,59 @@ else
     echo "  Check logs: journalctl -u $SWAN_SERVICE -n 30 --no-pager"
 fi
 
+{{if .DNSServers}}
+# =============================================================================
+# Step 7: Configure DNS servers
+# =============================================================================
+echo "[7/7] Configuring DNS..."
+
+# Detect the VPN virtual interface (strongSwan assigns VIP to an xfrm interface)
+VPN_IFACE=""
+for iface in $(ip -o link show type xfrm 2>/dev/null | awk -F': ' '{print $2}'); do
+    VPN_IFACE="$iface"
+    break
+done
+
+if command -v resolvectl &>/dev/null; then
+    # systemd-resolved: set DNS servers on the VPN interface
+    if [[ -n "$VPN_IFACE" ]]; then
+        resolvectl dns "$VPN_IFACE" {{range .DNSServers}}{{.}} {{end}}2>/dev/null && \
+            echo "  DNS set via resolvectl on $VPN_IFACE: {{range .DNSServers}}{{.}} {{end}}" || \
+            echo "  NOTE: DNS will apply after VPN connection is fully up"
+        # Set as default route for DNS (all queries go through VPN DNS)
+        resolvectl default-route "$VPN_IFACE" true 2>/dev/null
+    else
+        echo "  NOTE: VPN interface not yet up - DNS will be configured on connect"
+    fi
+
+    # Create a NetworkManager dispatcher script for persistent DNS on reconnect
+    DISPATCH_DIR="/etc/NetworkManager/dispatcher.d"
+    if [[ -d "$DISPATCH_DIR" ]] || mkdir -p "$DISPATCH_DIR" 2>/dev/null; then
+        DISPATCH_FILE="$DISPATCH_DIR/99-privycs-${CONNECTION_SAFE}-dns"
+        cat > "$DISPATCH_FILE" << 'DNS_DISPATCH_EOF'
+#!/bin/bash
+# Privycs VPN DNS dispatcher - sets DNS when VPN interface comes up
+if [[ "$2" == "vpn-up" ]] || [[ "$2" == "up" ]]; then
+    for iface in $(ip -o link show type xfrm 2>/dev/null | awk -F': ' '{print $2}'); do
+        resolvectl dns "$iface" {{range .DNSServers}}{{.}} {{end}}2>/dev/null
+        resolvectl default-route "$iface" true 2>/dev/null
+    done
+fi
+DNS_DISPATCH_EOF
+        chmod 755 "$DISPATCH_FILE"
+        echo "  DNS dispatcher installed: $DISPATCH_FILE"
+    fi
+else
+    # Fallback: write resolv.conf directly
+    echo "  Writing DNS servers to /etc/resolv.conf..."
+    {
+        echo "# Privycs VPN DNS servers (managed by setup script)"
+        {{range .DNSServers}}echo "nameserver {{.}}"
+        {{end}}
+    } > /etc/resolv.conf
+    echo "  DNS configured via /etc/resolv.conf"
+fi
+{{end}}
 echo ""
 echo "========================================"
 echo " VPN Setup Complete!"
@@ -1444,6 +1574,7 @@ type linuxTemplateData struct {
 	PKCS12Base64Wrapped  string
 	BypassNetworks     []string
 	TunnelRemoteTS     string // Computed: 0.0.0.0/0 minus bypass networks (like WireGuard AllowedIPs)
+	DNSServers         []string
 }
 
 // generateLinuxShellProfile generates a self-contained shell script (.sh) for
@@ -1477,6 +1608,7 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 		PKCS12Base64Wrapped:  wrapBase64(params.PKCS12Base64, 76),
 		BypassNetworks:      params.BypassNetworks,
 		TunnelRemoteTS:      tunnelRemoteTS,
+		DNSServers:          params.DNSServers,
 	}
 
 	tmpl, err := template.New("linux-sh").Parse(linuxShellTemplate)
@@ -1650,6 +1782,7 @@ func buildMobileProfileParams(
 	caKeyType string,
 	serverNetworks []string,
 	peerNetworks []string,
+	dnsServers []string,
 ) MobileProfileParams {
 	displayName := connectionName
 	if displayName == "" {
@@ -1690,6 +1823,7 @@ func buildMobileProfileParams(
 		BypassNetworks:     bypassNetworks,
 		ServerNetworks:     serverNetworks,
 		PeerNetworks:       peerNetworks,
+		DNSServers:         dnsServers,
 		ProfileDisplayName: displayName,
 		ProfileDescription: fmt.Sprintf("IKEv2 VPN profile for %s", displayName),
 		OrganizationName:   orgName,
@@ -1902,9 +2036,21 @@ Set-VpnConnectionIPsecConfiguration ` + "`" + `
 Write-Host "  IPSec parameters configured" -ForegroundColor Green
 
 # ---------------------------------------------------------------------------
-# Step 5: Final Verification
+# Step 5: Configure DNS servers
 # ---------------------------------------------------------------------------
-Write-Host "[5/5] Verifying setup..." -ForegroundColor Yellow
+{{if .DNSServers}}Write-Host "[5/6] Configuring DNS servers..." -ForegroundColor Yellow
+$dnsServers = @({{range $i, $dns := .DNSServers}}{{if $i}},{{end}}"{{$dns}}"{{end}})
+$nrptPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig\Privycs-$VPNName"
+if (-not (Test-Path $nrptPath)) { New-Item -Path $nrptPath -Force | Out-Null }
+Set-ItemProperty -Path $nrptPath -Name "GenericDNSServers" -Value ($dnsServers -join ";") -Type String -Force
+Set-ItemProperty -Path $nrptPath -Name "ConfigOptions" -Value 0x8 -Type DWord -Force
+Write-Host "  DNS servers: $($dnsServers -join ', ')" -ForegroundColor Green
+{{else}}Write-Host "[5/6] DNS: using system defaults" -ForegroundColor Gray
+{{end}}
+# ---------------------------------------------------------------------------
+# Step 6: Final Verification
+# ---------------------------------------------------------------------------
+Write-Host "[6/6] Verifying setup..." -ForegroundColor Yellow
 
 $vpnFinal = Get-VpnConnection -Name $VPNName -ErrorAction SilentlyContinue
 if ($vpnFinal) {
@@ -1949,13 +2095,14 @@ type windowsEAPTemplateData struct {
 	WinIntegrityCheck   string
 	WinDHGroup          string
 	WinPfsGroup         string
+	DNSServers          []string
 }
 
 // generateWindowsEAPProfile generates a polyglot .cmd file for Windows IKEv2
 // VPN setup with EAP-MSCHAPv2 authentication. Unlike the cert-based profile,
 // this only imports the CA certificate (to verify the server) and sets the
 // authentication method to "EAP" instead of "MachineCertificate".
-func generateWindowsEAPProfile(connectionName, remoteAddress, caCertBase64, ikeProposals, espProposals string) ([]byte, error) {
+func generateWindowsEAPProfile(connectionName, remoteAddress, caCertBase64, ikeProposals, espProposals string, dnsServers []string) ([]byte, error) {
 	if ikeProposals == "" {
 		ikeProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384"
 	}
@@ -1978,6 +2125,7 @@ func generateWindowsEAPProfile(connectionName, remoteAddress, caCertBase64, ikeP
 		WinIntegrityCheck:   winInt,
 		WinDHGroup:          winDH,
 		WinPfsGroup:         winPfs,
+		DNSServers:          dnsServers,
 	}
 
 	tmpl, err := template.New("windows-eap").Parse(windowsEAPPowerShellTemplate)

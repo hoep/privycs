@@ -167,6 +167,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 
 	// VPN Software management API (Install/Enable WireGuard, OpenVPN, strongSwan)
 	g.RegisterVPNSoftwareRoutes(router, authMiddleware)
+
+	// Domain Routing API (domain-based VPN routing via dnsmasq/ipset)
+	g.RegisterDomainRoutingRoutes(router, authMiddleware)
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups

@@ -51,6 +51,9 @@ type ConfigGenerationData struct {
 	ClientKeyPEM      string
 	TLSAuthKey        string
 	TLSCryptKey       string
+
+	// DNS servers (from agent_configurations)
+	DNSServers []string
 }
 
 // GenerateClientConfig generates a complete .ovpn configuration file for a client
@@ -133,6 +136,9 @@ func (g *OpenVPNConfigGenerator) gatherConfigData(ctx context.Context, clientID 
 	if iface.TLSCryptKey != nil && *iface.TLSCryptKey != "" {
 		data.TLSCryptKey = *iface.TLSCryptKey
 	}
+
+	// 7. Load DNS servers from agent_configurations
+	data.DNSServers = g.loadDNSServers(ctx, iface.AgentID)
 
 	return data, nil
 }
@@ -239,6 +245,15 @@ func (g *OpenVPNConfigGenerator) buildConfig(data *ConfigGenerationData) string 
 	}
 	sb.WriteString("\n")
 
+	// DNS servers (pushed to client via dhcp-option)
+	if len(data.DNSServers) > 0 {
+		sb.WriteString("# DNS servers for VPN\n")
+		for _, dns := range data.DNSServers {
+			sb.WriteString(fmt.Sprintf("dhcp-option DNS %s\n", dns))
+		}
+		sb.WriteString("\n")
+	}
+
 	// Remote certificate verification
 	sb.WriteString("remote-cert-tls server\n")
 	sb.WriteString("\n")
@@ -304,6 +319,31 @@ func ensurePEMNewlines(pem string) string {
 	}
 
 	return pem
+}
+
+// loadDNSServers retrieves DNS server addresses from agent_configurations
+// for the given agent ID.
+func (g *OpenVPNConfigGenerator) loadDNSServers(ctx context.Context, agentID string) []string {
+	query := `
+		SELECT ac.dns_ipv4_primary, ac.dns_ipv4_secondary,
+		       ac.dns_ipv6_primary, ac.dns_ipv6_secondary
+		FROM agent_configurations ac
+		WHERE ac.agent_id = $1`
+
+	var dnsV4Pri, dnsV4Sec, dnsV6Pri, dnsV6Sec sql.NullString
+	err := g.db.QueryRowContext(ctx, query, agentID).Scan(&dnsV4Pri, &dnsV4Sec, &dnsV6Pri, &dnsV6Sec)
+	if err != nil {
+		log.Printf("WARN: Failed to load DNS servers for agent %s: %v", agentID, err)
+		return nil
+	}
+
+	var servers []string
+	for _, s := range []sql.NullString{dnsV4Pri, dnsV4Sec, dnsV6Pri, dnsV6Sec} {
+		if s.Valid && s.String != "" {
+			servers = append(servers, s.String)
+		}
+	}
+	return servers
 }
 
 // UpdateClientConfigFile updates the stored config_file for a client
