@@ -128,6 +128,18 @@ export const syncGroup = async (groupId) => {
 }
 
 /**
+ * Test domain routing group on the agent
+ * Runs 5 diagnostic checks: routing table, ip rules, DNS resolution, exit reachability, ipset
+ * @param {number} groupId - Group ID
+ * @returns {Promise} Test results with checks array
+ */
+export const testGroup = async (groupId) => {
+  return await apiRequest(`/api/v1/domain-routing/groups/${groupId}/test`, {
+    method: 'POST'
+  })
+}
+
+/**
  * Get available streaming service presets
  * @returns {Promise} List of presets with domain lists
  */
@@ -256,6 +268,7 @@ export default {
   addRule,
   removeRule,
   syncGroup,
+  testGroup,
   getPresets,
   createFromPreset,
   listTemplates,

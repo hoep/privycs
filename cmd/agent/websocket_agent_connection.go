@@ -317,6 +317,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleIPSecCommand(msg, "ipsec_terminate")
 		case "domain_routing_sync":
 			w.handleDomainRoutingSync(msg)
+		case "domain_routing_test":
+			w.handleDomainRoutingTest(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

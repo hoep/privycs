@@ -67,6 +67,9 @@ func (g *Gateway) RegisterDomainRoutingRoutes(router *mux.Router, authMiddleware
 	router.HandleFunc("/api/v1/domain-routing/groups/{id}/sync",
 		authChain(g.HandleForceSyncDomainRouting)).Methods(http.MethodPost, http.MethodOptions)
 
+	router.HandleFunc("/api/v1/domain-routing/groups/{id}/test",
+		authChain(g.HandleTestDomainRoutingGroup)).Methods(http.MethodPost, http.MethodOptions)
+
 	// Rule endpoints
 	router.HandleFunc("/api/v1/domain-routing/rules/{id}",
 		authChain(g.HandleRemoveDomainRoutingRule)).Methods(http.MethodDelete, http.MethodOptions)

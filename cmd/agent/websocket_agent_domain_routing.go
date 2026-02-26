@@ -1709,3 +1709,415 @@ func (w *WebSocketAgent) sendDomainRoutingAck(success bool, errMsg string, resul
 		logger.Error("Failed to send domain routing ack: %v", err)
 	}
 }
+
+// ============================================================================
+// DOMAIN ROUTING TEST HANDLER
+// ============================================================================
+//
+// Runs live system checks to verify that a domain routing group is actually
+// working on the kernel level: routing table present, ip rules installed,
+// DNS resolves, exit gateway reachable, dnsmasq ipset populated.
+
+// handleDomainRoutingTest runs diagnostic checks for a domain routing group.
+// Sends incremental progress messages after each check completes so the
+// frontend can display results in real-time, then a final summary response.
+func (w *WebSocketAgent) handleDomainRoutingTest(msg GatewayMessage) {
+	requestID, _ := msg.Data["request_id"].(string)
+	groupIDFloat, _ := msg.Data["group_id"].(float64)
+	groupID := int(groupIDFloat)
+
+	logger.Info("Domain routing test requested for group %d (request_id: %s)", groupID, requestID)
+
+	table := domainRoutingTableBase + groupID
+	tableName := fmt.Sprintf("domain_route_%d", groupID)
+
+	// Collect sample domains and CIDRs from the request
+	var sampleDomains []string
+	if domainsRaw, ok := msg.Data["domains"].([]interface{}); ok {
+		for _, d := range domainsRaw {
+			if s, ok := d.(string); ok {
+				sampleDomains = append(sampleDomains, s)
+			}
+		}
+	}
+	var sampleCIDRs []string
+	if cidrsRaw, ok := msg.Data["cidrs"].([]interface{}); ok {
+		for _, c := range cidrsRaw {
+			if s, ok := c.(string); ok {
+				sampleCIDRs = append(sampleCIDRs, s)
+			}
+		}
+	}
+
+	// Helper: run a check and immediately send progress to gateway
+	checks := make([]map[string]interface{}, 0, 10)
+	checkIndex := 0
+	emitCheck := func(result map[string]interface{}) {
+		checks = append(checks, result)
+		// Send progress message for live frontend display
+		progress := GatewayMessage{
+			Type:      "domain_routing_test_progress",
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"request_id": requestID,
+				"group_id":   groupID,
+				"index":      checkIndex,
+				"check":      result,
+			},
+		}
+		if err := w.sendMessage(progress); err != nil {
+			logger.Error("Failed to send test progress: %v", err)
+		}
+		checkIndex++
+	}
+
+	// Check 1: Routing table exists
+	emitCheck(w.testRoutingTableExists(table, tableName))
+
+	// Check 2: IP rules exist (sample up to 3 CIDRs)
+	sampleCount := 3
+	if len(sampleCIDRs) < sampleCount {
+		sampleCount = len(sampleCIDRs)
+	}
+	for i := 0; i < sampleCount; i++ {
+		emitCheck(w.testIPRuleExists(sampleCIDRs[i], tableName))
+	}
+
+	// Check 3: DNS resolution (sample up to 3 domains)
+	var resolvedIP string
+	dnsCount := 3
+	if len(sampleDomains) < dnsCount {
+		dnsCount = len(sampleDomains)
+	}
+	for i := 0; i < dnsCount; i++ {
+		dnsResult := w.testDNSResolution(sampleDomains[i])
+		emitCheck(dnsResult)
+		if resolvedIP == "" {
+			if ip, ok := dnsResult["resolved_ip"].(string); ok && ip != "" {
+				resolvedIP = ip
+			}
+		}
+	}
+
+	// Check 4: Exit gateway reachable
+	emitCheck(w.testExitReachable(table))
+
+	// Check 5: dnsmasq ipset populated
+	emitCheck(w.testDnsmasqIpset(groupID))
+
+	// Check 6: Traceroute verification
+	if resolvedIP != "" {
+		emitCheck(w.testTraceroute(resolvedIP, table))
+	}
+
+	// Determine overall success (warnings don't count as failures)
+	allPassed := true
+	for _, c := range checks {
+		status, _ := c["status"].(string)
+		if status == "warning" {
+			continue
+		}
+		if passed, ok := c["passed"].(bool); ok && !passed {
+			allPassed = false
+			break
+		}
+	}
+
+	logger.Info("Domain routing test for group %d: %d checks, all_passed=%v", groupID, len(checks), allPassed)
+
+	// Final summary response (routed via pendingCommands to the HTTP handler)
+	response := GatewayMessage{
+		Type:      "domain_routing_test_response",
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"request_id": requestID,
+			"success":    true,
+			"group_id":   groupID,
+			"checks":     checks,
+			"all_passed": allPassed,
+		},
+	}
+
+	if err := w.sendMessage(response); err != nil {
+		logger.Error("Failed to send domain routing test response: %v", err)
+	}
+}
+
+// testRoutingTableExists checks if the routing table has entries
+func (w *WebSocketAgent) testRoutingTableExists(table int, tableName string) map[string]interface{} {
+	result := map[string]interface{}{
+		"name":  "routing_table",
+		"label": fmt.Sprintf("Routing table %d (%s)", table, tableName),
+	}
+
+	cmd := execCommand("ip", "route", "show", "table", strconv.Itoa(table))
+	out, err := cmd.Output()
+	if err != nil || len(strings.TrimSpace(string(out))) == 0 {
+		result["passed"] = false
+		result["detail"] = "Routing table is empty or does not exist"
+		return result
+	}
+
+	// Show first line as detail (usually the default route)
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	result["passed"] = true
+	result["detail"] = lines[0]
+	return result
+}
+
+// testIPRuleExists checks if an ip rule for a CIDR points to the correct table
+func (w *WebSocketAgent) testIPRuleExists(cidr string, tableName string) map[string]interface{} {
+	result := map[string]interface{}{
+		"name":  "ip_rule",
+		"label": fmt.Sprintf("IP rule for %s -> %s", cidr, tableName),
+	}
+
+	cmd := execCommand("ip", "rule", "list")
+	out, err := cmd.Output()
+	if err != nil {
+		result["passed"] = false
+		result["detail"] = fmt.Sprintf("Failed to list ip rules: %v", err)
+		return result
+	}
+
+	// Look for a rule containing both the CIDR and the table name
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.Contains(line, cidr) && strings.Contains(line, tableName) {
+			result["passed"] = true
+			result["detail"] = "Rule found"
+			return result
+		}
+	}
+
+	result["passed"] = false
+	result["detail"] = fmt.Sprintf("No ip rule found for %s -> %s", cidr, tableName)
+	return result
+}
+
+// testDNSResolution resolves a domain and reports the IPs.
+// CDN alias domains (e.g., aiv-cdn.net) that fail bare resolution are
+// reported as warnings since dnsmasq catches them via wildcard matching.
+func (w *WebSocketAgent) testDNSResolution(domain string) map[string]interface{} {
+	result := map[string]interface{}{
+		"name":  "dns_resolve",
+		"label": fmt.Sprintf("DNS resolve %s", domain),
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	resolver := &net.Resolver{}
+	addrs, err := resolver.LookupHost(ctx, domain)
+	if err != nil {
+		// Bare domain failed - this is common for CDN aliases (aiv-cdn.net, nflxvideo.net)
+		// that only resolve as subdomains. dnsmasq catches them via wildcard ipset matching.
+		result["passed"] = true
+		result["status"] = "warning"
+		result["detail"] = fmt.Sprintf("Bare domain not resolvable (OK - dnsmasq catches subdomains via wildcard)")
+		return result
+	}
+
+	if len(addrs) == 0 {
+		result["passed"] = true
+		result["status"] = "warning"
+		result["detail"] = "Resolved to 0 addresses (dnsmasq wildcard covers subdomains)"
+		return result
+	}
+
+	// Find the first IPv4 address for traceroute
+	var firstIPv4 string
+	for _, addr := range addrs {
+		if net.ParseIP(addr) != nil && !strings.Contains(addr, ":") {
+			firstIPv4 = addr
+			break
+		}
+	}
+	if firstIPv4 != "" {
+		result["resolved_ip"] = firstIPv4
+	}
+
+	// Show up to 4 IPs
+	show := addrs
+	if len(show) > 4 {
+		show = show[:4]
+	}
+	result["passed"] = true
+	result["detail"] = fmt.Sprintf("Resolved to %s", strings.Join(show, ", "))
+	return result
+}
+
+// testExitReachable extracts the gateway from the routing table and pings it
+func (w *WebSocketAgent) testExitReachable(table int) map[string]interface{} {
+	result := map[string]interface{}{
+		"name":  "exit_reachable",
+		"label": fmt.Sprintf("Exit gateway reachable via table %d", table),
+	}
+
+	// Get default route from the table
+	cmd := execCommand("ip", "route", "show", "table", strconv.Itoa(table))
+	out, err := cmd.Output()
+	if err != nil {
+		result["passed"] = false
+		result["detail"] = "Cannot read routing table"
+		return result
+	}
+
+	// Parse "default via X.X.X.X" from the output
+	var gateway string
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, "default via ") {
+			parts := strings.Fields(line)
+			if len(parts) >= 3 {
+				gateway = parts[2]
+			}
+			break
+		}
+	}
+
+	if gateway == "" {
+		result["passed"] = false
+		result["detail"] = "No default gateway found in routing table"
+		return result
+	}
+
+	// Ping the gateway (1 packet, 3 second timeout)
+	pingCmd := execCommand("ping", "-c", "1", "-W", "3", gateway)
+	if pingErr := pingCmd.Run(); pingErr != nil {
+		result["passed"] = false
+		result["detail"] = fmt.Sprintf("Gateway %s unreachable", gateway)
+		return result
+	}
+
+	result["passed"] = true
+	result["detail"] = fmt.Sprintf("Gateway %s reachable", gateway)
+	return result
+}
+
+// testDnsmasqIpset checks if the dnsmasq ipset for a group has members
+func (w *WebSocketAgent) testDnsmasqIpset(groupID int) map[string]interface{} {
+	setName := fmt.Sprintf("dr-%d", groupID)
+	result := map[string]interface{}{
+		"name":  "dnsmasq_ipset",
+		"label": fmt.Sprintf("dnsmasq ipset %s", setName),
+	}
+
+	cmd := execCommand("ipset", "list", setName)
+	out, err := cmd.Output()
+	if err != nil {
+		result["passed"] = false
+		result["detail"] = fmt.Sprintf("ipset %s not found or empty", setName)
+		return result
+	}
+
+	// Count member lines (lines after "Members:" header)
+	lines := strings.Split(string(out), "\n")
+	memberCount := 0
+	inMembers := false
+	for _, line := range lines {
+		if strings.HasPrefix(line, "Members:") {
+			inMembers = true
+			continue
+		}
+		if inMembers && strings.TrimSpace(line) != "" {
+			memberCount++
+		}
+	}
+
+	if memberCount == 0 {
+		result["passed"] = false
+		result["detail"] = fmt.Sprintf("ipset %s exists but has 0 members", setName)
+		return result
+	}
+
+	result["passed"] = true
+	result["detail"] = fmt.Sprintf("%d IPs in ipset", memberCount)
+	return result
+}
+
+// testTraceroute runs a traceroute to a resolved IP and verifies
+// the first hop matches the VPN exit gateway from the routing table.
+func (w *WebSocketAgent) testTraceroute(targetIP string, table int) map[string]interface{} {
+	result := map[string]interface{}{
+		"name":  "traceroute",
+		"label": fmt.Sprintf("Traceroute %s via table %d", targetIP, table),
+	}
+
+	// First, get the expected gateway from the routing table
+	routeCmd := execCommand("ip", "route", "show", "table", strconv.Itoa(table))
+	routeOut, err := routeCmd.Output()
+	if err != nil {
+		result["passed"] = false
+		result["detail"] = "Cannot read routing table for gateway comparison"
+		return result
+	}
+
+	var expectedGW string
+	for _, line := range strings.Split(string(routeOut), "\n") {
+		if strings.HasPrefix(line, "default via ") {
+			parts := strings.Fields(line)
+			if len(parts) >= 3 {
+				expectedGW = parts[2]
+			}
+			break
+		}
+	}
+
+	// Run traceroute: 3 hops max, 2 sec wait, numeric only
+	trCmd := execCommand("traceroute", "-n", "-m", "3", "-w", "2", "-q", "1", targetIP)
+	trOut, trErr := trCmd.Output()
+	if trErr != nil {
+		// traceroute may exit non-zero even with partial output, so check output first
+		if len(trOut) == 0 {
+			result["passed"] = false
+			result["detail"] = fmt.Sprintf("Traceroute failed: %v", trErr)
+			return result
+		}
+	}
+
+	// Parse traceroute output - look for first hop IP
+	// Format: " 1  10.200.32.98  0.456 ms"  or  " 1  * * *"
+	lines := strings.Split(strings.TrimSpace(string(trOut)), "\n")
+	var firstHop string
+	var hops []string
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "traceroute") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) >= 2 {
+			hop := fields[1]
+			if hop != "*" {
+				hops = append(hops, hop)
+				if firstHop == "" {
+					firstHop = hop
+				}
+			} else {
+				hops = append(hops, "*")
+			}
+		}
+	}
+
+	if firstHop == "" {
+		result["passed"] = false
+		result["detail"] = "No hops responded"
+		return result
+	}
+
+	// Build hop summary (e.g., "10.200.32.98 -> 185.1.2.3 -> 45.57.1.1")
+	hopSummary := strings.Join(hops, " -> ")
+
+	if expectedGW != "" && firstHop == expectedGW {
+		result["passed"] = true
+		result["detail"] = fmt.Sprintf("First hop %s matches VPN gateway. Path: %s", firstHop, hopSummary)
+	} else if expectedGW != "" {
+		result["passed"] = false
+		result["detail"] = fmt.Sprintf("First hop %s does NOT match expected VPN gateway %s. Path: %s", firstHop, expectedGW, hopSummary)
+	} else {
+		result["passed"] = true
+		result["status"] = "warning"
+		result["detail"] = fmt.Sprintf("Path: %s (no gateway to compare)", hopSummary)
+	}
+
+	return result
+}

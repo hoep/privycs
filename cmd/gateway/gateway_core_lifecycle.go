@@ -133,8 +133,8 @@ func (g *Gateway) startHTTPServer(handler http.Handler) error {
 		Addr:         fmt.Sprintf("%s:%d", g.config.Host, g.config.Port),
 		Handler:      handler,
 		TLSConfig:    g.tlsConfig,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 

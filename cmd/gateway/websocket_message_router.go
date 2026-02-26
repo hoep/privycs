@@ -83,6 +83,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleActiveFirewallRulesResponse(agent, msg)
 	case "remove_firewall_rule_response":
 		g.handleRemoveFirewallRuleResponse(agent, msg)
+	case "domain_routing_test_progress":
+		g.handleDomainRoutingTestProgress(agent, msg)
+	case "domain_routing_test_response":
+		g.handleDomainRoutingTestResponse(agent, msg)
 	case "crowdsec_status_update":
 		g.handleCrowdSecStatusUpdate(agent, msg)
 	case "crowdsec_metrics":

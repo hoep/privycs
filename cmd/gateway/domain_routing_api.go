@@ -605,6 +605,107 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 // TEMPLATE API HANDLERS
 // ============================================================================
 
+// HandleTestDomainRoutingGroup runs live diagnostic checks on the agent
+func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	groupID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	group, err := repo.GetGroup(ctx, groupID)
+	if err != nil {
+		if err.Error() == "not found" {
+			http.Error(w, "Group not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("ERROR: Failed to get group for test: %v", err)
+		http.Error(w, "Failed to get group", http.StatusInternalServerError)
+		return
+	}
+
+	// Find connected agent
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[group.AgentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Separate domains from CIDRs to send as sample data
+	domains := make([]string, 0)
+	cidrs := make([]string, 0)
+	for _, rule := range group.Rules {
+		if rule.RuleType == "ip_range" {
+			cidrs = append(cidrs, rule.DomainPattern)
+		} else {
+			domains = append(domains, rule.DomainPattern)
+		}
+	}
+
+	data := map[string]interface{}{
+		"group_id": groupID,
+		"domains":  domains,
+		"cidrs":    cidrs,
+	}
+
+	responseChan, requestID, err := g.sendAgentCommand(agent, "domain_routing_test", data)
+	if err != nil {
+		log.Printf("ERROR: Failed to send domain_routing_test to agent %s: %v", group.AgentID, err)
+		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		return
+	}
+	defer g.cleanupPendingCommand(requestID, responseChan)
+
+	select {
+	case response := <-responseChan:
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, response.Data)
+	case <-time.After(30 * time.Second):
+		http.Error(w, "Timeout waiting for agent test results", http.StatusGatewayTimeout)
+	}
+}
+
+// handleDomainRoutingTestProgress forwards incremental check results to browser clients
+func (g *Gateway) handleDomainRoutingTestProgress(agent *AgentConnection, msg GatewayMessage) {
+	g.BroadcastToFrontendClients(map[string]interface{}{
+		"type": "domain_routing_test_progress",
+		"data": msg.Data,
+	})
+}
+
+// handleDomainRoutingTestResponse routes the agent's test response to the waiting HTTP handler
+func (g *Gateway) handleDomainRoutingTestResponse(agent *AgentConnection, msg GatewayMessage) {
+	requestID, _ := msg.Data["request_id"].(string)
+	if requestID == "" {
+		log.Printf("ERROR: domain_routing_test_response missing request_id from agent %s", agent.ID)
+		return
+	}
+
+	g.pendingCommandsMutex.RLock()
+	responseChan, exists := g.pendingCommands[requestID]
+	g.pendingCommandsMutex.RUnlock()
+
+	if !exists {
+		log.Printf("WARNING: No pending command found for domain_routing_test request_id %s from agent %s", requestID, agent.ID)
+		return
+	}
+
+	select {
+	case responseChan <- &msg:
+		log.Printf("INFO: Domain routing test response delivered for request_id %s", requestID)
+	default:
+		log.Printf("WARNING: Domain routing test response channel full for request_id %s", requestID)
+	}
+}
+
 // HandleListDomainServiceTemplates lists all service templates
 func (g *Gateway) HandleListDomainServiceTemplates(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
