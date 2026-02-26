@@ -28,6 +28,16 @@ export const listGroups = async (agentId) => {
 }
 
 /**
+ * List all domain routing groups across all agents
+ * @returns {Promise} List of all groups with rules
+ */
+export const listAllGroups = async () => {
+  return await apiRequest('/api/v1/domain-routing/groups', {
+    method: 'GET'
+  })
+}
+
+/**
  * Get single domain routing group with rules
  * @param {number} groupId - Group ID
  * @returns {Promise} Group details with domain rules
@@ -261,6 +271,7 @@ export const removeTemplateDomain = async (domainId) => {
 
 export default {
   listGroups,
+  listAllGroups,
   getGroup,
   createGroup,
   updateGroup,

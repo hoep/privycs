@@ -73,6 +73,29 @@ type DomainServiceTemplateDomainRequest struct {
 	DomainPattern string `json:"domain_pattern"`
 }
 
+// HandleListAllDomainRoutingGroups lists all groups across all agents
+func (g *Gateway) HandleListAllDomainRoutingGroups(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
+	groups, err := repo.ListAllGroups(ctx)
+	if err != nil {
+		log.Printf("ERROR: Failed to list all domain routing groups: %v", err)
+		http.Error(w, "Failed to list groups", http.StatusInternalServerError)
+		return
+	}
+
+	if groups == nil {
+		groups = []DomainRoutingGroup{}
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"groups": groups,
+		"total":  len(groups),
+	})
+}
+
 // HandleListDomainRoutingGroups lists all groups for an agent
 func (g *Gateway) HandleListDomainRoutingGroups(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -671,6 +694,14 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 	case <-time.After(30 * time.Second):
 		http.Error(w, "Timeout waiting for agent test results", http.StatusGatewayTimeout)
 	}
+}
+
+// handleDomainRoutingTestPlan forwards the check plan to browser clients
+func (g *Gateway) handleDomainRoutingTestPlan(agent *AgentConnection, msg GatewayMessage) {
+	g.BroadcastToFrontendClients(map[string]interface{}{
+		"type": "domain_routing_test_plan",
+		"data": msg.Data,
+	})
 }
 
 // handleDomainRoutingTestProgress forwards incremental check results to browser clients

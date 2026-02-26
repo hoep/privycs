@@ -731,10 +731,20 @@ func (w *WebSocketAgent) configureDnsmasqIpsets(groups []DomainRoutingSyncGroupA
 		}
 	}
 
+	// Public DNS servers for domain routing resolution.
+	// Domain routing domains must be resolved via public DNS to bypass potential
+	// upstream sinkholing (e.g. ad-blockers on CoreDNS forwarders that return
+	// 127.0.0.1 for analytics/telemetry domains like fls-na.amazon.com).
+	// Without this, dnsmasq populates ipsets with sinkhole IPs instead of real IPs,
+	// breaking the ipset-to-iprule bridge and causing traffic to take the wrong exit.
+	publicDNS := "8.8.8.8"
+
 	var dnsmasqConf strings.Builder
-	dnsmasqConf.WriteString("# Privycs Domain Routing - dnsmasq ipset directives\n")
+	dnsmasqConf.WriteString("# Privycs Domain Routing - dnsmasq ipset + server directives\n")
 	dnsmasqConf.WriteString("# Auto-generated. Populates ipsets with DNS-resolved IPs.\n")
-	dnsmasqConf.WriteString("# The ipset-to-iprule bridge converts these to ip rules for xfrm routing.\n\n")
+	dnsmasqConf.WriteString("# The ipset-to-iprule bridge converts these to ip rules for xfrm routing.\n")
+	dnsmasqConf.WriteString("# server= directives ensure domains resolve via public DNS, bypassing\n")
+	dnsmasqConf.WriteString("# any upstream sinkholing that would break routing IP detection.\n\n")
 
 	activeGroups := 0
 
@@ -773,6 +783,9 @@ func (w *WebSocketAgent) configureDnsmasqIpsets(groups []DomainRoutingSyncGroupA
 
 		if len(domainParts) > 0 {
 			dnsmasqConf.WriteString(fmt.Sprintf("# Group %d: %s\n", group.ID, group.GroupName))
+			// Forward domain routing domains to public DNS to bypass upstream sinkholing
+			dnsmasqConf.WriteString(fmt.Sprintf("server=%s/%s\n",
+				strings.Join(domainParts, ""), publicDNS))
 			dnsmasqConf.WriteString(fmt.Sprintf("ipset=%s/%s\n\n",
 				strings.Join(domainParts, ""), ipsetName))
 			activeGroups++
@@ -1283,28 +1296,21 @@ func (w *WebSocketAgent) setupDomainRoutingDNSInterception() {
 	}
 
 	serverIP := w.getLocalDNSTargetIP()
-
-	ipsecSubnets := w.detectIPSecPoolSubnets()
-	ipsecSubnetSet := make(map[string]bool)
-	for _, s := range ipsecSubnets {
-		ipsecSubnetSet[s] = true
+	if serverIP == "" {
+		logger.Error("Cannot set up DNS interception: no local DNS target IP found")
+		return
 	}
 
+	// Unified DNAT approach for ALL VPN protocols (WireGuard, OpenVPN, IPSec).
+	// All DNS from VPN subnets is DNAT'd to dnsmasq, which populates ipsets
+	// for domain routing and forwards non-routing queries to upstream DNS.
 	for _, subnet := range subnets {
-		if ipsecSubnetSet[subnet] {
-			w.ensureIPSecDNSInterceptionRule(subnet)
-			continue
-		}
-		for _, proto := range []string{"udp", "tcp"} {
-			w.ensureDNSInterceptionRedirect(subnet, proto)
-		}
+		w.ensureDNSInterceptionDNAT(subnet, serverIP)
 	}
 
+	// Ensure IPSec pool configs include dnsmasq IP as primary DNS
+	ipsecSubnets := w.detectIPSecPoolSubnets()
 	if len(ipsecSubnets) > 0 {
-		w.ensureDNSInterceptRouting(serverIP)
-	}
-
-	if len(ipsecSubnets) > 0 && serverIP != "" {
 		w.ensureIPSecPoolDNSConfig(serverIP)
 	}
 }
@@ -1374,72 +1380,90 @@ func (w *WebSocketAgent) installDnsmasq() error {
 	return nil
 }
 
-// ensureDNSInterceptionRedirect adds nat PREROUTING REDIRECT for WireGuard/OpenVPN
-func (w *WebSocketAgent) ensureDNSInterceptionRedirect(subnet, proto string) {
-	checkCmd := execCommand("iptables", "-t", "nat", "-C", "PREROUTING",
-		"-s", subnet, "-p", proto, "--dport", "53",
-		"-j", "REDIRECT", "--to-port", "53")
-	if checkCmd.Run() == nil {
-		return
-	}
-	addCmd := execCommand("iptables", "-t", "nat", "-A", "PREROUTING",
-		"-s", subnet, "-p", proto, "--dport", "53",
-		"-j", "REDIRECT", "--to-port", "53")
-	if output, err := addCmd.CombinedOutput(); err != nil {
-		logger.Error("Failed to add DNS REDIRECT for %s/%s: %v (%s)", subnet, proto, err, strings.TrimSpace(string(output)))
-	} else {
-		logger.Info("Added DNS REDIRECT: %s %s/53 -> local dnsmasq", subnet, proto)
-	}
-}
+// ensureDNSInterceptionDNAT adds iptables DNAT rules for all VPN protocol DNS interception.
+// Uses DNAT to explicitly rewrite DNS destination to the dnsmasq listener IP.
+// This is used for ALL VPN protocols (WireGuard, OpenVPN, IPSec) because:
+//   - REDIRECT only works reliably for veth-based protocols, not xfrm (IPSec)
+//   - DNAT is protocol-agnostic and works identically for all VPN types
+//   - Rules are inserted at the TOP of PREROUTING (-I) so they match before
+//     any interface-based CoreDNS REDIRECT rules (port 5353) that would otherwise
+//     bypass dnsmasq and prevent ipset population for domain routing
+func (w *WebSocketAgent) ensureDNSInterceptionDNAT(subnet, dnsmasqIP string) {
+	// Clean up any legacy rules (old REDIRECT to port 53, old ip rules)
+	w.cleanupLegacyDNSInterceptionRules(subnet)
 
-// ensureIPSecDNSInterceptionRule adds ip rule entries for IPSec DNS interception
-func (w *WebSocketAgent) ensureIPSecDNSInterceptionRule(subnet string) {
-	tableStr := strconv.Itoa(dnsInterceptTable)
-	priorityStr := strconv.Itoa(dnsInterceptPriority)
-
+	dest := dnsmasqIP + ":53"
 	for _, proto := range []string{"udp", "tcp"} {
-		checkCmd := execCommand("ip", "rule", "show", "from", subnet, "ipproto", proto, "dport", "53")
-		output, _ := checkCmd.Output()
-		if strings.Contains(string(output), dnsInterceptTableName) || strings.Contains(string(output), tableStr) {
+		// Check if DNAT rule already exists
+		checkCmd := execCommand("iptables", "-t", "nat", "-C", "PREROUTING",
+			"-s", subnet, "-p", proto, "--dport", "53",
+			"-j", "DNAT", "--to-destination", dest)
+		if checkCmd.Run() == nil {
 			continue
 		}
 
-		addCmd := execCommand("ip", "rule", "add",
-			"from", subnet,
-			"ipproto", proto,
-			"dport", "53",
-			"lookup", tableStr,
-			"priority", priorityStr)
-		if out, err := addCmd.CombinedOutput(); err != nil {
-			logger.Error("Failed to add IPSec DNS ip rule for %s/%s: %v (%s)",
-				subnet, proto, err, strings.TrimSpace(string(out)))
+		// Insert at TOP of PREROUTING chain so it matches before interface-based
+		// CoreDNS REDIRECT rules (port 5353) that would bypass dnsmasq
+		addCmd := execCommand("iptables", "-t", "nat", "-I", "PREROUTING", "1",
+			"-s", subnet, "-p", proto, "--dport", "53",
+			"-j", "DNAT", "--to-destination", dest)
+		if output, err := addCmd.CombinedOutput(); err != nil {
+			logger.Error("Failed to add DNS DNAT for %s/%s: %v (%s)",
+				subnet, proto, err, strings.TrimSpace(string(output)))
 		} else {
-			logger.Info("Added IPSec DNS intercept: from %s ipproto %s dport 53 -> table %s",
-				subnet, proto, dnsInterceptTableName)
+			logger.Info("Added DNS DNAT: %s %s/53 -> %s (dnsmasq)", subnet, proto, dest)
 		}
 	}
 }
 
-// ensureDNSInterceptRouting sets up the routing table for DNS interception
-func (w *WebSocketAgent) ensureDNSInterceptRouting(serverIP string) {
-	w.ensureRoutingTableDefined(dnsInterceptTable, dnsInterceptTableName)
-
-	checkRoute := execCommand("ip", "route", "show", "table", strconv.Itoa(dnsInterceptTable))
-	routeOutput, _ := checkRoute.Output()
-	if strings.Contains(string(routeOutput), "local default") {
-		return
+// cleanupLegacyDNSInterceptionRules removes old DNS interception rules from previous approaches:
+//   - Old REDIRECT rules (subnet-based, port 53) from the WG/OVPN approach
+//   - Old ip rules (from <subnet> ipproto <proto> dport 53 lookup dns_intercept)
+//     from the IPSec approach that used "local default dev lo" routing
+func (w *WebSocketAgent) cleanupLegacyDNSInterceptionRules(subnet string) {
+	// Remove old subnet-based REDIRECT to port 53
+	for _, proto := range []string{"udp", "tcp"} {
+		for attempts := 0; attempts < 5; attempts++ {
+			checkCmd := execCommand("iptables", "-t", "nat", "-C", "PREROUTING",
+				"-s", subnet, "-p", proto, "--dport", "53",
+				"-j", "REDIRECT", "--to-port", "53")
+			if checkCmd.Run() != nil {
+				break
+			}
+			delCmd := execCommand("iptables", "-t", "nat", "-D", "PREROUTING",
+				"-s", subnet, "-p", proto, "--dport", "53",
+				"-j", "REDIRECT", "--to-port", "53")
+			if out, err := delCmd.CombinedOutput(); err != nil {
+				logger.Warning("Failed to remove legacy DNS REDIRECT for %s/%s: %v (%s)",
+					subnet, proto, err, strings.TrimSpace(string(out)))
+				break
+			}
+			logger.Info("Removed legacy DNS REDIRECT: %s %s/53", subnet, proto)
+		}
 	}
 
-	flushCmd := execCommand("ip", "route", "flush", "table", strconv.Itoa(dnsInterceptTable))
-	_ = flushCmd.Run()
-
-	addRouteCmd := execCommand("ip", "route", "add", "local", "default",
-		"dev", "lo", "table", strconv.Itoa(dnsInterceptTable))
-	if output, err := addRouteCmd.CombinedOutput(); err != nil {
-		logger.Error("Failed to add local default route to table %d: %v (%s)",
-			dnsInterceptTable, err, strings.TrimSpace(string(output)))
-	} else {
-		logger.Info("Added local default route to table %d for DNS interception", dnsInterceptTable)
+	// Remove old ip-rule based DNS interception (IPSec legacy)
+	tableStr := strconv.Itoa(dnsInterceptTable)
+	for _, proto := range []string{"udp", "tcp"} {
+		for attempts := 0; attempts < 5; attempts++ {
+			checkCmd := execCommand("ip", "rule", "show", "from", subnet, "ipproto", proto, "dport", "53")
+			output, _ := checkCmd.Output()
+			if !strings.Contains(string(output), dnsInterceptTableName) && !strings.Contains(string(output), tableStr) {
+				break
+			}
+			delCmd := execCommand("ip", "rule", "del",
+				"from", subnet,
+				"ipproto", proto,
+				"dport", "53",
+				"lookup", tableStr)
+			if out, err := delCmd.CombinedOutput(); err != nil {
+				logger.Warning("Failed to remove legacy DNS ip rule for %s/%s: %v (%s)",
+					subnet, proto, err, strings.TrimSpace(string(out)))
+				break
+			}
+			logger.Info("Removed legacy DNS ip rule: from %s ipproto %s dport 53 lookup %s",
+				subnet, proto, dnsInterceptTableName)
+		}
 	}
 }
 
@@ -1749,12 +1773,49 @@ func (w *WebSocketAgent) handleDomainRoutingTest(msg GatewayMessage) {
 		}
 	}
 
+	// Build the plan of all checks that will be executed
+	plan := []map[string]interface{}{}
+	plan = append(plan, map[string]interface{}{"label": fmt.Sprintf("Routing table %d (%s)", table, tableName)})
+
+	sampleCount := 3
+	if len(sampleCIDRs) < sampleCount {
+		sampleCount = len(sampleCIDRs)
+	}
+	for i := 0; i < sampleCount; i++ {
+		plan = append(plan, map[string]interface{}{"label": fmt.Sprintf("IP rule for %s -> %s", sampleCIDRs[i], tableName)})
+	}
+
+	dnsCount := 3
+	if len(sampleDomains) < dnsCount {
+		dnsCount = len(sampleDomains)
+	}
+	for i := 0; i < dnsCount; i++ {
+		plan = append(plan, map[string]interface{}{"label": fmt.Sprintf("DNS resolve %s", sampleDomains[i])})
+	}
+
+	plan = append(plan, map[string]interface{}{"label": fmt.Sprintf("Exit gateway reachable via table %d", table)})
+	plan = append(plan, map[string]interface{}{"label": fmt.Sprintf("dnsmasq ipset domain_route_%d", groupID)})
+	plan = append(plan, map[string]interface{}{"label": "Traceroute verification"})
+
+	// Send plan to frontend so it can render all checks upfront
+	planMsg := GatewayMessage{
+		Type:      "domain_routing_test_plan",
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"request_id": requestID,
+			"group_id":   groupID,
+			"checks":     plan,
+		},
+	}
+	if err := w.sendMessage(planMsg); err != nil {
+		logger.Error("Failed to send test plan: %v", err)
+	}
+
 	// Helper: run a check and immediately send progress to gateway
 	checks := make([]map[string]interface{}, 0, 10)
 	checkIndex := 0
 	emitCheck := func(result map[string]interface{}) {
 		checks = append(checks, result)
-		// Send progress message for live frontend display
 		progress := GatewayMessage{
 			Type:      "domain_routing_test_progress",
 			Timestamp: time.Now(),
@@ -1774,21 +1835,13 @@ func (w *WebSocketAgent) handleDomainRoutingTest(msg GatewayMessage) {
 	// Check 1: Routing table exists
 	emitCheck(w.testRoutingTableExists(table, tableName))
 
-	// Check 2: IP rules exist (sample up to 3 CIDRs)
-	sampleCount := 3
-	if len(sampleCIDRs) < sampleCount {
-		sampleCount = len(sampleCIDRs)
-	}
+	// Check 2: IP rules exist
 	for i := 0; i < sampleCount; i++ {
 		emitCheck(w.testIPRuleExists(sampleCIDRs[i], tableName))
 	}
 
-	// Check 3: DNS resolution (sample up to 3 domains)
+	// Check 3: DNS resolution
 	var resolvedIP string
-	dnsCount := 3
-	if len(sampleDomains) < dnsCount {
-		dnsCount = len(sampleDomains)
-	}
 	for i := 0; i < dnsCount; i++ {
 		dnsResult := w.testDNSResolution(sampleDomains[i])
 		emitCheck(dnsResult)

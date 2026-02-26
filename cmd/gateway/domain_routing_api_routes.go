@@ -39,6 +39,12 @@ func (g *Gateway) RegisterDomainRoutingRoutes(router *mux.Router, authMiddleware
 		authChain(g.HandleRemoveDomainServiceTemplateDomain)).Methods(http.MethodDelete, http.MethodOptions)
 
 	// ================================================================
+	// All-groups endpoint (cross-agent, must be registered before /groups/{id})
+	// ================================================================
+	router.HandleFunc("/api/v1/domain-routing/groups",
+		authChain(g.HandleListAllDomainRoutingGroups)).Methods(http.MethodGet, http.MethodOptions)
+
+	// ================================================================
 	// Agent-scoped group endpoints
 	// ================================================================
 	router.HandleFunc("/api/v1/domain-routing/agents/{agentId}/groups",

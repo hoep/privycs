@@ -14,28 +14,6 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
-            <!-- Agent Selector -->
-            <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                <ServerIcon class="w-4 h-4 text-text-tertiary" />
-                {{ selectedAgent ? selectedAgent.hostname : 'Select Agent' }}
-                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" />
-              </MenuButton>
-              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-surface border border-border shadow-lg">
-                  <div class="py-1">
-                    <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
-                      <button @click="selectAgent(agent)" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <ServerIcon :class="['w-4 h-4 mr-3 flex-shrink-0', active ? 'text-text-secondary' : 'text-text-tertiary']" />
-                        <span class="flex-1">{{ agent.hostname }}</span>
-                        <div :class="['w-2 h-2 rounded-full flex-shrink-0', agent.connected ? 'bg-success-500' : 'bg-gray-400']"></div>
-                      </button>
-                    </MenuItem>
-                    <div v-if="agents.length === 0" class="px-4 py-2 text-sm text-text-secondary">No agents found</div>
-                  </div>
-                </MenuItems>
-              </transition>
-            </Menu>
           </div>
         </div>
 
@@ -121,14 +99,6 @@
 
     <!-- Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <!-- No Agent Selected -->
-      <div v-if="!selectedAgentId" class="text-center py-16">
-        <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-        <h3 class="mt-4 text-lg font-medium text-text">Select an Agent</h3>
-        <p class="mt-2 text-sm text-text-secondary">Choose an agent from the dropdown above to manage domain routing.</p>
-      </div>
-
-      <template v-else>
         <!-- Stats Cards -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
@@ -259,12 +229,13 @@
               <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
                 <table class="w-full table-fixed divide-y divide-border">
                   <colgroup>
-                    <col class="w-[20%]" />
-                    <col class="w-[16%]" />
+                    <col class="w-[18%]" />
+                    <col class="w-[12%]" />
                     <col class="w-[14%]" />
-                    <col class="w-[25%]" />
-                    <col class="w-[10%]" />
-                    <col class="w-[15%]" />
+                    <col class="w-[12%]" />
+                    <col class="w-[22%]" />
+                    <col class="w-[8%]" />
+                    <col class="w-[14%]" />
                   </colgroup>
                   <thead class="bg-surface-secondary">
                     <tr>
@@ -274,6 +245,16 @@
                           <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                             <ChevronDownIcon v-if="sortColumn === 'name' && sortOrder === 'desc'" class="h-5 w-5" />
                             <ChevronUpIcon v-else-if="sortColumn === 'name' && sortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                        <button @click="sortBy('agent')" class="group inline-flex">
+                          Agent
+                          <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                            <ChevronDownIcon v-if="sortColumn === 'agent' && sortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="sortColumn === 'agent' && sortOrder === 'asc'" class="h-5 w-5" />
                             <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                           </span>
                         </button>
@@ -328,6 +309,9 @@
                           </div>
                         </td>
                         <td class="px-6 py-4">
+                          <span class="text-sm text-text-secondary truncate block">{{ agentName(group.agent_id) }}</span>
+                        </td>
+                        <td class="px-6 py-4">
                           <span class="text-sm text-text-secondary truncate block">{{ group.description || '-' }}</span>
                         </td>
                         <td class="px-6 py-4">
@@ -338,15 +322,30 @@
                           </div>
                         </td>
                         <td class="px-6 py-4">
-                          <div class="flex items-center gap-x-2 min-w-0">
-                            <ProtocolLogo :protocol="group.exit_protocol" size="sm" :class="protocolLogoColor(group.exit_protocol)" :title="group.exit_protocol" class="flex-shrink-0" />
-                            <span class="text-sm text-text font-medium truncate" :title="formatRouteThrough(group)">
-                              {{ formatRouteThrough(group) }}
-                            </span>
-                            <template v-if="resolveExit(group)">
-                              <span :class="['inline-block w-1.5 h-1.5 rounded-full flex-shrink-0', resolveExit(group).health_status === 'healthy' ? 'bg-success-500' : resolveExit(group).health_status === 'degraded' ? 'bg-yellow-500' : 'bg-red-500']" :title="resolveExit(group).health_status"></span>
-                              <span v-if="resolveExit(group).latency_ms > 0" class="text-xs text-text-tertiary tabular-nums flex-shrink-0">{{ resolveExit(group).latency_ms.toFixed(1) }}ms</span>
-                            </template>
+                          <div class="flex items-start gap-x-2 min-w-0">
+                            <ProtocolLogo :protocol="group.exit_protocol" size="sm" :class="protocolLogoColor(group.exit_protocol)" :title="group.exit_protocol" class="flex-shrink-0 mt-0.5" />
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-x-1.5">
+                                <span class="text-sm text-text font-medium truncate" :title="formatRouteThrough(group)">
+                                  {{ formatRouteThrough(group) }}
+                                </span>
+                                <template v-if="resolveExit(group)">
+                                  <span :class="['inline-block w-1.5 h-1.5 rounded-full flex-shrink-0', resolveExit(group).health_status === 'healthy' ? 'bg-success-500' : resolveExit(group).health_status === 'degraded' ? 'bg-yellow-500' : 'bg-red-500']" :title="resolveExit(group).health_status"></span>
+                                </template>
+                              </div>
+                              <div v-if="resolveExit(group)" class="flex items-center gap-1 mt-0.5 text-xs text-text-tertiary">
+                                <FlagIcon
+                                  v-if="resolveExit(group).country_code"
+                                  :country-code="resolveExit(group).country_code"
+                                  size="sm"
+                                  :show-tooltip="false"
+                                  class="flex-shrink-0"
+                                />
+                                <span v-if="resolveExit(group).endpoint" class="truncate">{{ resolveExit(group).endpoint }}</span>
+                                <span v-else-if="resolveExit(group).city" class="truncate">{{ resolveExit(group).city }}<span v-if="resolveExit(group).country_code">, {{ resolveExit(group).country_code }}</span></span>
+                                <span v-if="resolveExit(group).latency_ms > 0" class="tabular-nums flex-shrink-0">{{ resolveExit(group).latency_ms.toFixed(1) }}ms</span>
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td class="px-6 py-4">
@@ -382,7 +381,7 @@
 
                       <!-- Expanded Row: Domain List -->
                       <tr v-if="expandedGroups[group.id]">
-                        <td colspan="6" class="px-6 py-3 bg-surface-secondary/50">
+                        <td colspan="7" class="px-6 py-3 bg-surface-secondary/50">
                           <div class="ml-7">
                             <div class="flex flex-wrap gap-1.5 mb-2">
                               <span v-for="rule in (group.rules || [])" :key="rule.id" class="inline-flex items-center gap-x-1 rounded-full bg-background px-2.5 py-1 text-xs font-mono text-text ring-1 ring-inset ring-border group/chip">
@@ -491,17 +490,17 @@
                   <tbody class="bg-surface divide-y divide-border">
                     <template v-for="tmpl in sortedTemplates" :key="tmpl.id">
                       <tr class="hover:bg-surface-hover transition-colors">
-                        <td class="px-6 py-4 whitespace-nowrap">
-                          <div class="flex items-center space-x-3">
+                        <td class="px-6 py-4">
+                          <div class="flex items-center space-x-3 min-w-0">
                             <button @click="toggleTemplateExpand(tmpl.id)" class="flex-shrink-0">
                               <ChevronRightIcon :class="['w-4 h-4 text-text-tertiary transition-transform', expandedTemplates[tmpl.id] ? 'rotate-90' : '']" />
                             </button>
-                            <div class="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
+                            <div class="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center flex-shrink-0">
                               <component :is="getTemplateIcon(tmpl)" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
                             </div>
-                            <div>
-                              <span class="text-sm font-medium text-text">{{ tmpl.display_name }}</span>
-                              <p class="text-xs text-text-secondary">{{ tmpl.description || '-' }}</p>
+                            <div class="min-w-0">
+                              <p class="text-sm font-medium text-text truncate">{{ tmpl.display_name }}</p>
+                              <p class="text-xs text-text-secondary line-clamp-2">{{ tmpl.description || '-' }}</p>
                             </div>
                           </div>
                         </td>
@@ -568,7 +567,6 @@
                 </table>
               </div>
             </div>
-      </template>
     </div>
 
     <!-- ================================================================ -->
@@ -592,13 +590,26 @@
                   </p>
 
                   <div class="mt-4 space-y-4">
+                    <!-- Agent Selector (create only) -->
+                    <div v-if="!editingGroupId">
+                      <label class="block text-sm font-medium text-text mb-1">Agent</label>
+                      <select v-model="ruleForm.agentId" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-500">
+                        <option value="">Select agent...</option>
+                        <option v-for="agent in agents" :key="agent.id" :value="agent.id">
+                          {{ agent.hostname }}
+                        </option>
+                      </select>
+                    </div>
+
                     <!-- Template Selector (create only) -->
                     <div v-if="!editingGroupId">
                       <label class="block text-sm font-medium text-text mb-1">Service Template</label>
                       <select v-model="ruleForm.templateId" @change="onTemplateSelect" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-500">
                         <option :value="0">None (custom)</option>
-                        <option v-for="tmpl in templates" :key="tmpl.id" :value="tmpl.id">
-                          {{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains)
+                        <option v-for="tmpl in templates" :key="tmpl.id" :value="tmpl.id"
+                          :disabled="usedTemplateIdsForAgent.has(tmpl.id)"
+                          :class="{ 'opacity-50': usedTemplateIdsForAgent.has(tmpl.id) }">
+                          {{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}
                         </option>
                       </select>
                     </div>
@@ -834,66 +845,81 @@
               <DialogPanel class="modal relative transform overflow-hidden rounded-lg bg-surface border border-border shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
                 <div class="p-6">
                   <!-- Header -->
-                  <div class="flex items-center space-x-3 mb-4">
-                    <div class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-                      <BeakerIcon class="w-6 h-6 text-primary-600" />
-                    </div>
-                    <div>
-                      <DialogTitle class="text-lg font-semibold text-text">Test Results: {{ testGroupName }}</DialogTitle>
-                    </div>
-                  </div>
-
-                  <!-- Overall Status Banner -->
-                  <div v-if="testRunning" class="rounded-lg px-4 py-3 mb-4 text-sm font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 ring-1 ring-blue-200 dark:ring-blue-800 flex items-center gap-2">
-                    <ArrowPathIcon class="w-4 h-4 animate-spin flex-shrink-0" />
-                    Running checks...
-                  </div>
-                  <div v-else-if="testResults.length > 0" :class="[
-                    'rounded-lg px-4 py-3 mb-4 text-sm font-medium',
-                    testAllPassed
-                      ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 ring-1 ring-green-200 dark:ring-green-800'
-                      : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 ring-1 ring-red-200 dark:ring-red-800'
-                  ]">
-                    {{ testAllPassed ? (testHasWarnings ? 'All checks passed (with warnings)' : 'All checks passed') : 'Some checks failed' }}
-                  </div>
-
-                  <!-- Check List - Step by Step -->
-                  <div class="space-y-3 max-h-96 overflow-y-auto">
-                    <div v-for="(check, idx) in testResults" :key="idx"
-                      class="flex items-start gap-3 p-3 rounded-lg border border-border bg-surface">
-                      <!-- Step number circle -->
+                  <div class="flex items-center justify-between mb-5">
+                    <div class="flex items-center space-x-3">
                       <div :class="[
-                        'flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold',
-                        check.status === 'warning' ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-600' :
-                        check.passed ? 'bg-green-100 dark:bg-green-900/30 text-green-600' :
-                        'bg-red-100 dark:bg-red-900/30 text-red-600'
-                      ]">{{ idx + 1 }}</div>
+                        'w-10 h-10 rounded-full flex items-center justify-center',
+                        !testRunning && testCompletedCount > 0
+                          ? (testAllPassed ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30')
+                          : 'bg-primary-100 dark:bg-primary-900/30'
+                      ]">
+                        <CheckCircleIcon v-if="!testRunning && testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-green-600" />
+                        <XCircleIcon v-else-if="!testRunning && !testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-red-600" />
+                        <BeakerIcon v-else class="w-6 h-6 text-primary-600" />
+                      </div>
+                      <div>
+                        <DialogTitle class="text-lg font-semibold text-text">{{ testGroupName }}</DialogTitle>
+                        <p class="text-xs text-text-secondary">
+                          <template v-if="testRunning && testChecks.length > 0">{{ testCompletedCount }}/{{ testChecks.length }} checks</template>
+                          <template v-else-if="testRunning">Initializing...</template>
+                          <template v-else-if="testCompletedCount > 0">
+                            {{ testAllPassed ? (testHasWarnings ? 'All checks passed (with warnings)' : 'All checks passed') : 'Some checks failed' }}
+                          </template>
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Progress bar -->
+                  <div v-if="testRunning && testChecks.length > 0" class="mb-4">
+                    <div class="h-1 w-full bg-surface-tertiary rounded-full overflow-hidden">
+                      <div class="h-full bg-primary-500 rounded-full transition-all duration-300 ease-out"
+                        :style="{ width: (testCompletedCount / testChecks.length * 100) + '%' }"></div>
+                    </div>
+                  </div>
+
+                  <!-- Check List - ALL checks shown from the start -->
+                  <div class="space-y-1 max-h-[28rem] overflow-y-auto" ref="testResultsContainer">
+                    <div v-for="(check, idx) in testChecks" :key="idx"
+                      :class="[
+                        'flex items-start gap-3 px-3 py-2.5 rounded-lg transition-all duration-200',
+                        check.status === 'done' && check.result?.status === 'warning' ? 'bg-amber-50/50 dark:bg-amber-900/10' :
+                        check.status === 'done' && check.result?.passed ? 'bg-green-50/50 dark:bg-green-900/10' :
+                        check.status === 'done' ? 'bg-red-50/50 dark:bg-red-900/10' :
+                        check.status === 'running' ? 'bg-primary-50/50 dark:bg-primary-900/10 ring-1 ring-primary-200 dark:ring-primary-800' :
+                        'bg-surface-secondary/30'
+                      ]">
+                      <!-- Status icon -->
+                      <div class="flex-shrink-0 mt-0.5">
+                        <template v-if="check.status === 'done'">
+                          <CheckCircleIcon v-if="check.result?.passed && check.result?.status !== 'warning'" class="w-5 h-5 text-green-500" />
+                          <ExclamationTriangleIcon v-else-if="check.result?.status === 'warning'" class="w-5 h-5 text-amber-500" />
+                          <XCircleIcon v-else class="w-5 h-5 text-red-500" />
+                        </template>
+                        <ArrowPathIcon v-else-if="check.status === 'running'" class="w-5 h-5 text-primary-500 animate-spin" />
+                        <div v-else class="w-5 h-5 rounded-full border-2 border-border"></div>
+                      </div>
                       <!-- Content -->
                       <div class="flex-1 min-w-0">
-                        <div class="flex items-center justify-between">
-                          <p class="text-sm font-medium text-text">{{ check.label }}</p>
-                          <span :class="[
-                            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-                            check.status === 'warning' ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300' :
-                            check.passed ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300' :
-                            'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300'
-                          ]">
-                            <CheckCircleIcon v-if="check.passed && check.status !== 'warning'" class="w-3.5 h-3.5" />
-                            <ExclamationTriangleIcon v-else-if="check.status === 'warning'" class="w-3.5 h-3.5" />
-                            <XCircleIcon v-else class="w-3.5 h-3.5" />
-                            {{ check.status === 'warning' ? 'Warning' : check.passed ? 'Passed' : 'Failed' }}
-                          </span>
-                        </div>
-                        <p class="text-xs text-text-secondary mt-1 break-words font-mono">{{ check.detail }}</p>
+                        <p :class="[
+                          'text-sm font-medium',
+                          check.status === 'done' ? 'text-text' :
+                          check.status === 'running' ? 'text-primary-700 dark:text-primary-300' :
+                          'text-text-tertiary'
+                        ]">{{ check.label }}</p>
+                        <p v-if="check.status === 'done' && check.result?.detail" class="text-xs text-text-tertiary mt-0.5 break-words font-mono leading-relaxed">{{ check.result.detail }}</p>
                       </div>
-                    </div>
-
-                    <!-- Pending placeholder while running -->
-                    <div v-if="testRunning" class="flex items-center gap-3 p-3 rounded-lg border border-dashed border-border bg-surface-secondary/50">
-                      <div class="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center bg-surface-tertiary">
-                        <ArrowPathIcon class="w-4 h-4 animate-spin text-text-tertiary" />
+                      <!-- Status badge -->
+                      <div v-if="check.status === 'done'" class="flex-shrink-0">
+                        <span :class="[
+                          'inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium',
+                          check.result?.status === 'warning' ? 'text-amber-600 dark:text-amber-400' :
+                          check.result?.passed ? 'text-green-600 dark:text-green-400' :
+                          'text-red-600 dark:text-red-400'
+                        ]">
+                          {{ check.result?.status === 'warning' ? 'warn' : check.result?.passed ? 'ok' : 'fail' }}
+                        </span>
                       </div>
-                      <p class="text-sm text-text-tertiary">Running next check...</p>
                     </div>
                   </div>
                 </div>
@@ -910,9 +936,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, reactive, watch } from 'vue'
+import { ref, computed, onMounted, reactive, watch, nextTick } from 'vue'
 import {
-  Menu, MenuButton, MenuItem, MenuItems,
   Switch,
   Dialog, DialogPanel, DialogTitle,
   TransitionRoot, TransitionChild
@@ -942,6 +967,7 @@ import {
   ChevronUpDownIcon
 } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import { useWebSocket } from '@/composables/useWebSocket'
@@ -958,11 +984,10 @@ const { on: wsOn } = useWebSocket()
 const loading = ref(false)
 const templatesLoading = ref(false)
 const agents = ref([])
-const selectedAgentId = ref(null)
-const selectedAgent = ref(null)
 const groups = ref([])
 const templates = ref([])
-const availableExits = ref([])
+const availableExits = ref([])    // for modal (filtered by selected agent)
+const allExitsMap = ref({})       // global lookup: "protocol:exit_id" -> exit object
 const expandedGroups = reactive({})
 const expandedTemplates = reactive({})
 const newDomainInputs = reactive({})
@@ -1002,6 +1027,7 @@ const showRuleModal = ref(false)
 const editingGroupId = ref(null)
 const savingRule = ref(false)
 const ruleForm = ref({
+  agentId: '',
   groupName: '',
   description: '',
   exitProtocol: 'default',
@@ -1026,12 +1052,15 @@ const templateForm = ref({
 
 // Test modal state
 const showTestModal = ref(false)
-const testResults = ref([])
+const testChecks = ref([])       // { label, status: 'pending'|'running'|'done', result: null|checkObj }
 const testGroupName = ref('')
 const testingGroupId = ref(null)
 const testAllPassed = ref(false)
 const testRunning = ref(false)
-const testHasWarnings = computed(() => testResults.value.some(c => c.status === 'warning'))
+const testResultsContainer = ref(null)
+const testResultQueue = ref([])  // buffered results for staggered display
+const testCompletedCount = computed(() => testChecks.value.filter(c => c.status === 'done').length)
+const testHasWarnings = computed(() => testChecks.value.some(c => c.result?.status === 'warning'))
 
 // Delete modal state
 const showDeleteModal = ref(false)
@@ -1053,8 +1082,19 @@ const activeExits = computed(() => {
 
 const canSaveRule = computed(() => {
   if (!ruleForm.value.groupName) return false
+  if (!editingGroupId.value && !ruleForm.value.agentId) return false
   if (ruleForm.value.exitProtocol === 'default') return true
   return !!ruleForm.value.exitSelection
+})
+
+const usedTemplateIdsForAgent = computed(() => {
+  const agentId = ruleForm.value.agentId
+  if (!agentId) return new Set()
+  const ids = new Set()
+  for (const g of groups.value) {
+    if (g.agent_id === agentId && g.template_id) ids.add(g.template_id)
+  }
+  return ids
 })
 
 const selectedTemplateDomains = computed(() => {
@@ -1072,6 +1112,7 @@ const sortedGroups = computed(() => {
     let va, vb
     switch (col) {
       case 'name': va = a.group_name?.toLowerCase() || ''; vb = b.group_name?.toLowerCase() || ''; break
+      case 'agent': va = agentName(a.agent_id).toLowerCase(); vb = agentName(b.agent_id).toLowerCase(); break
       case 'description': va = a.description?.toLowerCase() || ''; vb = b.description?.toLowerCase() || ''; break
       case 'route': va = formatRouteThrough(a); vb = formatRouteThrough(b); break
       case 'status': va = a.enabled ? 1 : 0; vb = b.enabled ? 1 : 0; break
@@ -1115,17 +1156,10 @@ const loadAgents = async () => {
   }
 }
 
-const selectAgent = async (agent) => {
-  selectedAgentId.value = agent.id
-  selectedAgent.value = agent
-  await Promise.all([loadGroups(), loadExits()])
-}
-
 const loadGroups = async () => {
-  if (!selectedAgentId.value) return
   loading.value = true
   try {
-    const response = await domainRoutingApi.listGroups(selectedAgentId.value)
+    const response = await domainRoutingApi.listAllGroups()
     groups.value = response.groups || []
   } catch (err) {
     console.error('Failed to load groups:', err)
@@ -1135,15 +1169,34 @@ const loadGroups = async () => {
   }
 }
 
-const loadExits = async () => {
-  if (!selectedAgentId.value) return
+const loadExits = async (agentId) => {
+  if (!agentId) {
+    availableExits.value = []
+    return
+  }
   try {
-    const response = await getUnifiedExits(selectedAgentId.value)
+    const response = await getUnifiedExits(agentId)
     availableExits.value = response.exits || response || []
   } catch (err) {
     console.error('Failed to load exits:', err)
     availableExits.value = []
   }
+}
+
+const loadAllExits = async () => {
+  const map = {}
+  await Promise.all(agents.value.map(async (agent) => {
+    try {
+      const response = await getUnifiedExits(agent.id)
+      const exits = response.exits || response || []
+      for (const exit of exits) {
+        map[`${exit.protocol}:${exit.exit_id}`] = exit
+      }
+    } catch (err) {
+      // ignore per-agent failures
+    }
+  }))
+  allExitsMap.value = map
 }
 
 const loadTemplates = async () => {
@@ -1222,40 +1275,116 @@ const syncGroupToAgent = async (groupId) => {
 // Test Group
 // ============================================================================
 
+const scrollTestResults = () => {
+  nextTick(() => {
+    if (testResultsContainer.value) {
+      testResultsContainer.value.scrollTop = testResultsContainer.value.scrollHeight
+    }
+  })
+}
+
+// Staggered display: apply buffered results one by one with a minimum delay
+let staggerTimer = null
+const STAGGER_MS = 300
+
+const flushNextResult = () => {
+  if (testResultQueue.value.length === 0) return
+  const { index, check } = testResultQueue.value.shift()
+  if (index < testChecks.value.length) {
+    testChecks.value[index] = { ...testChecks.value[index], status: 'done', result: check }
+    // Mark next pending as running
+    for (let i = index + 1; i < testChecks.value.length; i++) {
+      if (testChecks.value[i].status === 'pending') {
+        testChecks.value[i] = { ...testChecks.value[i], status: 'running' }
+        break
+      }
+    }
+    testChecks.value = [...testChecks.value]
+    scrollTestResults()
+  }
+  if (testResultQueue.value.length > 0) {
+    staggerTimer = setTimeout(flushNextResult, STAGGER_MS)
+  }
+}
+
+const enqueueResult = (index, check) => {
+  testResultQueue.value.push({ index, check })
+  // If nothing is currently being staggered, start immediately
+  if (testResultQueue.value.length === 1) {
+    staggerTimer = setTimeout(flushNextResult, STAGGER_MS)
+  }
+}
+
 const runTestGroup = async (group) => {
   testingGroupId.value = group.id
   testGroupName.value = group.group_name
-  testResults.value = []
+  testChecks.value = []
+  testResultQueue.value = []
   testAllPassed.value = false
   testRunning.value = true
+  if (staggerTimer) { clearTimeout(staggerTimer); staggerTimer = null }
 
-  // Open modal immediately so user sees live progress
   showTestModal.value = true
 
-  // Subscribe to WebSocket progress messages for live streaming
-  const unsubscribe = wsOn('domain_routing_test_progress', (data) => {
-    if (data.group_id === group.id && data.check) {
-      testResults.value = [...testResults.value, data.check]
+  // Listen for the plan (all checks upfront as pending)
+  const unsubPlan = wsOn('domain_routing_test_plan', (data) => {
+    if (data.group_id === group.id && data.checks) {
+      testChecks.value = data.checks.map((c, i) => ({
+        label: c.label,
+        status: i === 0 ? 'running' : 'pending',
+        result: null
+      }))
     }
   })
 
+  // Listen for progress - buffer results for staggered display
+  const unsubProgress = wsOn('domain_routing_test_progress', (data) => {
+    if (data.group_id === group.id && data.index != null && data.check) {
+      enqueueResult(data.index, data.check)
+    }
+  })
+
+  let httpResponse = null
   try {
-    // HTTP call waits for all checks to finish, returns final summary
-    const response = await domainRoutingApi.testGroup(group.id)
-    // Use the final response as authoritative (replaces any partial WS data)
-    testResults.value = response.checks || []
-    testAllPassed.value = response.all_passed === true
+    httpResponse = await domainRoutingApi.testGroup(group.id)
   } catch (err) {
     console.error('Failed to test group:', err)
     addToast('Error', err.message || 'Failed to test routing rules', 'error')
-    if (testResults.value.length === 0) {
-      showTestModal.value = false
-    }
-  } finally {
-    testingGroupId.value = null
-    testRunning.value = false
-    unsubscribe()
   }
+
+  unsubPlan()
+  unsubProgress()
+
+  // Wait for stagger queue to drain before finalizing
+  await new Promise(resolve => {
+    const waitForDrain = () => {
+      if (testResultQueue.value.length === 0) {
+        resolve()
+      } else {
+        setTimeout(waitForDrain, 100)
+      }
+    }
+    waitForDrain()
+  })
+
+  // Apply final state
+  if (httpResponse) {
+    // Fallback: if WS didn't deliver the plan at all, build from HTTP
+    if (testChecks.value.length === 0 && httpResponse.checks) {
+      testChecks.value = httpResponse.checks.map(c => ({ label: c.label, status: 'done', result: c }))
+    }
+    testAllPassed.value = httpResponse.all_passed === true
+  }
+
+  // Mark any remaining non-done checks (e.g., traceroute skipped)
+  testChecks.value = testChecks.value.map(c =>
+    c.status !== 'done'
+      ? { ...c, status: 'done', result: c.result || { passed: false, status: 'skipped', label: c.label, detail: 'Skipped' } }
+      : c
+  )
+
+  testingGroupId.value = null
+  testRunning.value = false
 }
 
 // ============================================================================
@@ -1265,6 +1394,7 @@ const runTestGroup = async (group) => {
 const openCreateRuleModal = () => {
   editingGroupId.value = null
   ruleForm.value = {
+    agentId: agents.value.length === 1 ? agents.value[0].id : '',
     groupName: '',
     description: '',
     exitProtocol: 'default',
@@ -1273,6 +1403,9 @@ const openCreateRuleModal = () => {
     dnsInterceptEnabled: true,
     autoResolveEnabled: true,
     conntrackDiscoveryEnabled: false
+  }
+  if (ruleForm.value.agentId) {
+    loadExits(ruleForm.value.agentId)
   }
   showRuleModal.value = true
 }
@@ -1329,7 +1462,7 @@ const saveRule = async () => {
       addToast('Success', 'Routing rule updated', 'success')
     } else if (ruleForm.value.templateId > 0) {
       // Create from template
-      await domainRoutingApi.createFromPreset(selectedAgentId.value, {
+      await domainRoutingApi.createFromPreset(ruleForm.value.agentId, {
         template_id: ruleForm.value.templateId,
         exit_protocol: exitProtocol,
         exit_id: exitId
@@ -1337,7 +1470,7 @@ const saveRule = async () => {
       addToast('Success', 'Routing rule created from template', 'success')
     } else {
       // Create custom group
-      await domainRoutingApi.createGroup(selectedAgentId.value, {
+      await domainRoutingApi.createGroup(ruleForm.value.agentId, {
         group_name: ruleForm.value.groupName,
         description: ruleForm.value.description,
         exit_protocol: exitProtocol,
@@ -1483,6 +1616,11 @@ const executeDelete = async () => {
 // Helpers
 // ============================================================================
 
+const agentName = (agentId) => {
+  const agent = agents.value.find(a => a.id === agentId)
+  return agent ? agent.hostname : agentId || '-'
+}
+
 const getServiceIcon = (group) => {
   const name = (group.group_name || '').toLowerCase()
   if (name.includes('netflix') || name.includes('disney') || name.includes('prime') || name.includes('hbo')) return FilmIcon
@@ -1518,12 +1656,9 @@ const protocolBadgeClass = (protocol) => {
 }
 
 // Build a lookup map from protocol:exit_id -> exit object for fast resolution
+// Uses allExitsMap (loaded for ALL agents) so the table can resolve any exit
 const exitLookup = computed(() => {
-  const map = {}
-  for (const exit of availableExits.value) {
-    map[`${exit.protocol}:${exit.exit_id}`] = exit
-  }
-  return map
+  return allExitsMap.value
 })
 
 const resolveExit = (group) => {
@@ -1534,13 +1669,7 @@ const formatRouteThrough = (group) => {
   if (group.exit_protocol === 'default') return 'Default Gateway'
 
   const exit = resolveExit(group)
-  if (exit) {
-    // Show exact exit name: "DE-FRA-MV-403 (Frankfurt, DE)"
-    const parts = [exit.exit_name]
-    const location = [exit.city, exit.country_code].filter(Boolean).join(', ')
-    if (location) parts.push(`(${location})`)
-    return parts.join(' ')
-  }
+  if (exit) return exit.exit_name
   return `${group.exit_protocol} exit #${group.exit_id}`
 }
 
@@ -1565,8 +1694,14 @@ watch(activeSubTab, (newVal) => {
   }
 })
 
+// Reload exits when agent changes in modal
+watch(() => ruleForm.value.agentId, (newAgentId) => {
+  ruleForm.value.exitSelection = ''
+  loadExits(newAgentId)
+})
+
 onMounted(async () => {
   await loadAgents()
-  await loadTemplates()
+  await Promise.all([loadGroups(), loadTemplates(), loadAllExits()])
 })
 </script>

@@ -70,11 +70,12 @@ type DomainServiceTemplate struct {
 	Domains     []DomainServiceTemplateDomain `json:"domains,omitempty"`
 }
 
-// DomainServiceTemplateDomain represents a single domain in a service template
+// DomainServiceTemplateDomain represents a single domain or IP range in a service template
 type DomainServiceTemplateDomain struct {
 	ID            int       `json:"id"`
 	TemplateID    int       `json:"template_id"`
 	DomainPattern string    `json:"domain_pattern"`
+	EntryType     string    `json:"entry_type"` // "domain" or "ip_range"
 	CreatedAt     time.Time `json:"created_at"`
 }
 
@@ -396,6 +397,549 @@ func GetPresetServiceGroups() []DomainRoutingPreset {
 			// No CIDRs: Spotify uses third-party CDNs (Akamai, Fastly, Google Cloud)
 			// with no dedicated ASN. DNS-based routing is the correct approach.
 		},
+		// ====================================================================
+		// Enterprise / Productivity
+		// ====================================================================
+		{
+			Name:        "microsoft_365",
+			DisplayName: "Microsoft 365 / Azure",
+			Description: "Microsoft Office 365, Teams, SharePoint, OneDrive, Azure AD and Azure cloud services",
+			Icon:        "globe",
+			Domains: []string{
+				"office.com",
+				"office365.com",
+				"office.net",
+				"microsoft.com",
+				"microsoftonline.com",
+				"microsoft365.com",
+				"sharepoint.com",
+				"onedrive.com",
+				"onedrive.live.com",
+				"teams.microsoft.com",
+				"outlook.office.com",
+				"outlook.office365.com",
+				"outlook.live.com",
+				"login.microsoftonline.com",
+				"login.live.com",
+				"graph.microsoft.com",
+				"azure.com",
+				"azure.net",
+				"azureedge.net",
+				"msftauth.net",
+				"msauth.net",
+				"msftidentity.com",
+				"aadcdn.msftauth.net",
+				"windows.net",
+				"onenote.com",
+				"sway.com",
+				"live.com",
+				"skype.com",
+				"lync.com",
+			},
+			CIDRs: []string{
+				// Microsoft AS8075 core ranges
+				"13.64.0.0/11",
+				"20.0.0.0/11",
+				"20.33.0.0/16",
+				"20.34.0.0/15",
+				"20.36.0.0/14",
+				"20.40.0.0/13",
+				"20.48.0.0/12",
+				"40.64.0.0/10",
+				"51.104.0.0/15",
+				"52.96.0.0/12",
+				"104.40.0.0/13",
+				"131.253.0.0/16",
+				"134.170.0.0/16",
+				"150.171.0.0/16",
+				"157.55.0.0/16",
+				"204.79.197.0/24",
+			},
+		},
+		{
+			Name:        "google_workspace",
+			DisplayName: "Google Workspace",
+			Description: "Gmail, Google Drive, Meet, Calendar, Docs and other Google Workspace productivity services",
+			Icon:        "globe",
+			Domains: []string{
+				"google.com",
+				"googleapis.com",
+				"gmail.com",
+				"googlemail.com",
+				"google-analytics.com",
+				"googleusercontent.com",
+				"googledrive.com",
+				"drive.google.com",
+				"docs.google.com",
+				"sheets.google.com",
+				"slides.google.com",
+				"meet.google.com",
+				"calendar.google.com",
+				"chat.google.com",
+				"mail.google.com",
+				"accounts.google.com",
+				"gstatic.com",
+				"ggpht.com",
+				"googletagmanager.com",
+				"google.co",
+				"appspot.com",
+				"firebaseio.com",
+			},
+			// No CIDRs: Google AS15169 hosts all Google services - routing by IP
+			// would capture Search, YouTube, GCP and everything else.
+		},
+		{
+			Name:        "slack",
+			DisplayName: "Slack",
+			Description: "Slack enterprise messaging, file sharing and collaboration platform",
+			Icon:        "globe",
+			Domains: []string{
+				"slack.com",
+				"slack-edge.com",
+				"slack-msgs.com",
+				"slack-files.com",
+				"slack-imgs.com",
+				"slack-redir.net",
+				"slack-core.com",
+				"slackb.com",
+				"api.slack.com",
+				"wss-primary.slack.com",
+				"wss-backup.slack.com",
+				"edgeapi.slack.com",
+				"files.slack.com",
+			},
+			// No CIDRs: Slack uses AWS/Cloudflare shared infrastructure.
+		},
+		{
+			Name:        "zoom",
+			DisplayName: "Zoom",
+			Description: "Zoom video conferencing, webinars and phone services",
+			Icon:        "globe",
+			Domains: []string{
+				"zoom.us",
+				"zoom.com",
+				"zoomgov.com",
+				"cloudflare.com",
+				"zoomcdn.com",
+				"zoomapps.com",
+				"zoommtg.com",
+				"zoomvideo.com",
+				"zoom-client.com",
+				"zoomcrc.com",
+			},
+			CIDRs: []string{
+				// Zoom AS30103 + AS209059 dedicated media infrastructure
+				"3.7.35.0/25",
+				"3.21.137.128/25",
+				"3.22.11.0/24",
+				"3.23.93.0/24",
+				"3.25.41.128/25",
+				"3.25.42.0/25",
+				"3.25.49.0/24",
+				"3.80.20.128/25",
+				"3.101.32.128/25",
+				"3.104.34.128/25",
+				"3.120.121.0/25",
+				"3.127.194.128/25",
+				"3.208.72.0/25",
+				"3.211.241.0/25",
+				"3.235.69.0/25",
+				"3.235.82.0/23",
+				"3.235.96.0/23",
+				"4.34.125.128/25",
+				"4.35.64.128/25",
+				"8.5.128.0/23",
+				"13.52.6.128/25",
+				"13.52.146.0/25",
+				"18.157.88.0/24",
+				"18.205.93.128/25",
+				"50.239.202.0/23",
+				"50.239.204.0/24",
+				"52.61.100.128/25",
+				"52.202.62.192/26",
+				"52.215.168.0/25",
+				"64.125.62.0/24",
+				"64.211.144.0/24",
+				"64.224.32.0/19",
+				"65.39.152.0/24",
+				"69.174.57.0/24",
+				"69.174.108.0/22",
+				"99.79.20.0/25",
+				"101.36.167.0/24",
+				"103.122.166.0/23",
+				"111.33.115.0/25",
+				"111.33.181.0/25",
+				"115.110.154.192/26",
+				"115.114.56.192/26",
+				"120.29.148.0/24",
+				"129.151.0.0/16",
+				"140.238.0.0/16",
+				"147.124.96.0/19",
+				"149.137.0.0/17",
+				"152.67.0.0/16",
+				"158.101.0.0/16",
+				"160.1.56.128/25",
+				"161.199.136.0/22",
+				"162.12.232.0/22",
+				"162.255.36.0/22",
+				"165.254.88.0/23",
+				"168.138.0.0/16",
+				"170.114.0.0/16",
+				"173.231.80.0/20",
+				"192.204.12.0/22",
+				"193.122.0.0/15",
+				"198.251.128.0/17",
+				"202.177.207.128/27",
+				"204.80.104.0/21",
+				"204.141.28.0/22",
+				"207.226.132.0/24",
+				"209.9.211.0/24",
+				"209.9.215.0/24",
+				"213.19.144.0/24",
+				"213.19.153.0/24",
+				"213.244.140.0/24",
+			},
+		},
+		// ====================================================================
+		// Cloud Provider
+		// ====================================================================
+		{
+			Name:        "aws",
+			DisplayName: "Amazon Web Services",
+			Description: "AWS Management Console, S3, EC2 and core AWS cloud service endpoints",
+			Icon:        "globe",
+			Domains: []string{
+				"aws.amazon.com",
+				"console.aws.amazon.com",
+				"amazonaws.com",
+				"elasticbeanstalk.com",
+				"awsstatic.com",
+				"s3.amazonaws.com",
+				"cloudfront.net",
+				"awsapps.com",
+				"awsglobalaccelerator.com",
+				"elasticloadbalancing.com",
+				"amazonses.com",
+				"awscloud.com",
+			},
+			// No CIDRs: AWS AS16509 is enormous and shared with millions of services.
+		},
+		{
+			Name:        "cloudflare",
+			DisplayName: "Cloudflare",
+			Description: "Cloudflare CDN, DNS, security and zero-trust network services",
+			Icon:        "globe",
+			Domains: []string{
+				"cloudflare.com",
+				"cloudflare-dns.com",
+				"cloudflareinsights.com",
+				"cloudflarestream.com",
+				"cloudflareresolve.com",
+				"one.one.one.one",
+				"warp.plus",
+				"every1dns.net",
+				"workers.dev",
+				"pages.dev",
+				"r2.cloudflarestorage.com",
+			},
+			CIDRs: []string{
+				// Cloudflare AS13335 core anycast ranges
+				"1.0.0.0/24",
+				"1.1.1.0/24",
+				"103.21.244.0/22",
+				"103.22.200.0/22",
+				"103.31.4.0/22",
+				"104.16.0.0/13",
+				"104.24.0.0/14",
+				"108.162.192.0/18",
+				"131.0.72.0/22",
+				"141.101.64.0/18",
+				"162.158.0.0/15",
+				"172.64.0.0/13",
+				"173.245.48.0/20",
+				"188.114.96.0/20",
+				"190.93.240.0/20",
+				"197.234.240.0/22",
+				"198.41.128.0/17",
+			},
+		},
+		// ====================================================================
+		// Social Media / Communication
+		// ====================================================================
+		{
+			Name:        "meta",
+			DisplayName: "Meta (Facebook / Instagram / WhatsApp)",
+			Description: "Facebook, Instagram, WhatsApp, Messenger and Meta platform services",
+			Icon:        "globe",
+			Domains: []string{
+				"facebook.com",
+				"facebook.net",
+				"fbcdn.net",
+				"fb.com",
+				"fb.me",
+				"fbsbx.com",
+				"facebookcorewwwi.onion",
+				"instagram.com",
+				"cdninstagram.com",
+				"whatsapp.com",
+				"whatsapp.net",
+				"wa.me",
+				"messenger.com",
+				"meta.com",
+				"threads.net",
+				"oculus.com",
+				"oculuscdn.com",
+				"accountkit.com",
+				"facebookblueprint.com",
+			},
+			CIDRs: []string{
+				// Meta AS32934 core ranges
+				"31.13.24.0/21",
+				"31.13.64.0/18",
+				"45.64.40.0/22",
+				"66.220.144.0/20",
+				"69.63.176.0/20",
+				"69.171.224.0/19",
+				"74.119.76.0/22",
+				"102.132.96.0/20",
+				"103.4.96.0/22",
+				"129.134.0.0/17",
+				"147.75.208.0/20",
+				"157.240.0.0/17",
+				"163.70.128.0/17",
+				"179.60.192.0/22",
+				"185.60.216.0/22",
+				"185.89.218.0/23",
+				"204.15.20.0/22",
+			},
+		},
+		{
+			Name:        "tiktok",
+			DisplayName: "TikTok",
+			Description: "TikTok short video platform and ByteDance content delivery",
+			Icon:        "globe",
+			Domains: []string{
+				"tiktok.com",
+				"tiktokv.com",
+				"tiktokcdn.com",
+				"tiktokcdn-us.com",
+				"musical.ly",
+				"muscdn.com",
+				"byteoversea.com",
+				"bytecdn.cn",
+				"byteimg.com",
+				"ibytedtos.com",
+				"ibyteimg.com",
+				"pstatp.com",
+				"tiktokd.org",
+				"sgsnssdk.com",
+				"lf16-tiktok-common.ibytedtos.com",
+			},
+			// No CIDRs: TikTok uses third-party CDNs (Akamai, Fastly, Cloudflare).
+		},
+		{
+			Name:        "twitter_x",
+			DisplayName: "Twitter / X",
+			Description: "Twitter/X social media platform, API and media delivery",
+			Icon:        "globe",
+			Domains: []string{
+				"twitter.com",
+				"x.com",
+				"t.co",
+				"twimg.com",
+				"twitpic.com",
+				"twittercommunity.com",
+				"twitterinc.com",
+				"twitteroauth.com",
+				"twitterstat.us",
+				"abs.twimg.com",
+				"pbs.twimg.com",
+				"video.twimg.com",
+				"api.twitter.com",
+				"api.x.com",
+				"periscope.tv",
+				"pscp.tv",
+			},
+			CIDRs: []string{
+				// Twitter/X AS13414 core ranges
+				"69.195.160.0/19",
+				"104.244.40.0/21",
+				"185.45.5.0/24",
+				"192.133.77.0/24",
+				"199.16.156.0/22",
+				"199.59.148.0/22",
+				"199.96.56.0/21",
+			},
+		},
+		// ====================================================================
+		// Gaming
+		// ====================================================================
+		{
+			Name:        "steam",
+			DisplayName: "Steam / Valve",
+			Description: "Steam game platform, store, community, downloads and multiplayer",
+			Icon:        "globe",
+			Domains: []string{
+				"steampowered.com",
+				"steamcommunity.com",
+				"steamstatic.com",
+				"steamgames.com",
+				"steamusercontent.com",
+				"steamcontent.com",
+				"steamcdn-a.akamaihd.net",
+				"steam-chat.com",
+				"valvesoftware.com",
+				"store.steampowered.com",
+				"api.steampowered.com",
+				"cdn.akamai.steamstatic.com",
+				"media.steampowered.com",
+				"client-download.steampowered.com",
+			},
+			CIDRs: []string{
+				// Valve AS32590 dedicated game server and content ranges
+				"103.10.124.0/23",
+				"103.28.54.0/23",
+				"146.66.152.0/21",
+				"155.133.224.0/19",
+				"162.254.192.0/21",
+				"185.25.180.0/22",
+				"190.217.32.0/22",
+				"192.69.96.0/22",
+				"205.196.6.0/24",
+				"208.64.200.0/22",
+				"208.78.164.0/22",
+			},
+		},
+		{
+			Name:        "playstation",
+			DisplayName: "PlayStation Network",
+			Description: "PlayStation Network, PS Store, remote play and Sony game services",
+			Icon:        "globe",
+			Domains: []string{
+				"playstation.com",
+				"playstation.net",
+				"sonyentertainmentnetwork.com",
+				"sony.com",
+				"sony.net",
+				"scea.com",
+				"psn.net",
+				"psnprofiles.com",
+				"pushsquare.com",
+				"prodg.com",
+				"mgcm.sonyentertainmentnetwork.com",
+				"store.playstation.com",
+				"transact.playstation.com",
+			},
+			CIDRs: []string{
+				// Sony Interactive AS54113 + AS58069 ranges
+				"35.158.0.0/16",
+				"52.29.0.0/16",
+				"54.93.0.0/16",
+				"103.1.168.0/22",
+				"110.173.48.0/24",
+			},
+		},
+		{
+			Name:        "xbox_live",
+			DisplayName: "Xbox Live",
+			Description: "Xbox Live, Game Pass, Xbox Cloud Gaming and Microsoft gaming services",
+			Icon:        "globe",
+			Domains: []string{
+				"xbox.com",
+				"xboxlive.com",
+				"xbox.org",
+				"xboxab.com",
+				"xboxservices.com",
+				"xbl.io",
+				"gamepass.com",
+				"gssv-play-prod.xboxlive.com",
+				"xhome.xboxlive.com",
+				"xcloud.xboxlive.com",
+				"assets.xboxlive.com",
+				"xnotify.xboxlive.com",
+				"images-eds.xboxlive.com",
+				"rta.xboxlive.com",
+				"peoplehub.xboxlive.com",
+				"xsts.auth.xboxlive.com",
+			},
+			// No CIDRs: Xbox shares Microsoft AS8075 (covered by microsoft_365 template).
+			// DNS-based routing is preferred for game-specific traffic.
+		},
+		// ====================================================================
+		// Streaming (additional)
+		// ====================================================================
+		{
+			Name:        "apple_tv",
+			DisplayName: "Apple TV+",
+			Description: "Apple TV+ streaming, iTunes and Apple media services",
+			Icon:        "globe",
+			Domains: []string{
+				"tv.apple.com",
+				"trailers.apple.com",
+				"itunesconnect.apple.com",
+				"itunes.apple.com",
+				"apple.com",
+				"mzstatic.com",
+				"apple-cloudkit.com",
+				"aaplimg.com",
+				"apple-dns.net",
+				"cdn-apple.com",
+				"hls.itunes.apple.com",
+				"play.itunes.apple.com",
+				"play-edge.itunes.apple.com",
+				"hls-svod.itunes.apple.com",
+			},
+			CIDRs: []string{
+				// Apple AS714 + AS6185 (content delivery / media)
+				"17.0.0.0/8",
+			},
+		},
+		{
+			Name:        "twitch",
+			DisplayName: "Twitch",
+			Description: "Twitch live streaming, VODs and gaming community platform",
+			Icon:        "play",
+			Domains: []string{
+				"twitch.tv",
+				"twitchcdn.net",
+				"twitchsvc.net",
+				"ttvnw.net",
+				"jtvnw.net",
+				"ext-twitch.tv",
+				"live-video.net",
+				"abs.hls.ttvnw.net",
+				"vod-secure.twitch.tv",
+				"static-cdn.jtvnw.net",
+				"usher.ttvnw.net",
+				"irc-ws.chat.twitch.tv",
+				"pubsub-edge.twitch.tv",
+				"api.twitch.tv",
+				"gql.twitch.tv",
+			},
+			// No CIDRs: Twitch uses Amazon CloudFront / AWS infrastructure.
+		},
+		{
+			Name:        "dazn",
+			DisplayName: "DAZN",
+			Description: "DAZN live and on-demand sports streaming service",
+			Icon:        "film",
+			Domains: []string{
+				"dazn.com",
+				"dazn-api.com",
+				"daznservices.com",
+				"indazn.com",
+				"indaznlab.com",
+				"dcblivedazn.akamaized.net",
+				"dznchls.akamaized.net",
+				"d151l6v8er5bdq.cloudfront.net",
+				"dazn-msl-lowlatency.akamaized.net",
+				"startott.com",
+				"ottapp.com",
+				"perfrumern.com",
+				"sentry.io",
+			},
+			// No CIDRs: DAZN uses Akamai/AWS CDN infrastructure.
+		},
 	}
 }
 
@@ -504,11 +1048,15 @@ func (r *DomainRoutingRepository) CreateGroupFromTemplate(ctx context.Context, a
 	}
 
 	for _, d := range tmpl.Domains {
+		ruleType := d.EntryType
+		if ruleType == "" {
+			ruleType = "domain"
+		}
 		_, err = tx.ExecContext(ctx,
-			`INSERT INTO domain_routing_rules (group_id, domain_pattern, rule_type) VALUES ($1, $2, 'domain')`,
-			group.ID, d.DomainPattern)
+			`INSERT INTO domain_routing_rules (group_id, domain_pattern, rule_type) VALUES ($1, $2, $3)`,
+			group.ID, d.DomainPattern, ruleType)
 		if err != nil {
-			return nil, fmt.Errorf("failed to add domain rule %s: %w", d.DomainPattern, err)
+			return nil, fmt.Errorf("failed to add rule %s (%s): %w", d.DomainPattern, ruleType, err)
 		}
 	}
 
@@ -766,13 +1314,13 @@ func (r *DomainRoutingRepository) DeleteTemplate(ctx context.Context, id int) er
 	return nil
 }
 
-// ListTemplateDomains returns all domain patterns for a template
+// ListTemplateDomains returns all domain patterns and IP ranges for a template
 func (r *DomainRoutingRepository) ListTemplateDomains(ctx context.Context, templateID int) ([]DomainServiceTemplateDomain, error) {
 	query := `
-		SELECT id, template_id, domain_pattern, created_at
+		SELECT id, template_id, domain_pattern, COALESCE(entry_type, 'domain'), created_at
 		FROM domain_service_template_domains
 		WHERE template_id = $1
-		ORDER BY domain_pattern`
+		ORDER BY entry_type, domain_pattern`
 
 	rows, err := r.db.QueryContext(ctx, query, templateID)
 	if err != nil {
@@ -783,7 +1331,7 @@ func (r *DomainRoutingRepository) ListTemplateDomains(ctx context.Context, templ
 	var domains []DomainServiceTemplateDomain
 	for rows.Next() {
 		var d DomainServiceTemplateDomain
-		if err := rows.Scan(&d.ID, &d.TemplateID, &d.DomainPattern, &d.CreatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.TemplateID, &d.DomainPattern, &d.EntryType, &d.CreatedAt); err != nil {
 			return nil, fmt.Errorf("failed to scan template domain: %w", err)
 		}
 		domains = append(domains, d)
