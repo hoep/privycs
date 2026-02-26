@@ -1669,6 +1669,17 @@ const closeGroupModal = () => {
 }
 
 const saveGroup = async () => {
+  // Client-side duplicate check before API call
+  if (!groupForm.value.id) {
+    const duplicate = availableUserGroups.value.find(
+      (g: any) => g.group_name?.toLowerCase() === groupForm.value.name?.toLowerCase()
+    )
+    if (duplicate) {
+      showToast('A user group with this name already exists', 'error')
+      return
+    }
+  }
+
   try {
     if (groupForm.value.id) {
       // Update existing group
@@ -1695,9 +1706,13 @@ const saveGroup = async () => {
     }
     closeGroupModal()
     await fetchUserGroups()
-  } catch (error) {
-    console.error('Failed to save group:', error)
-    showToast('Failed to save group', 'error')
+  } catch (error: any) {
+    const msg = error?.message || ''
+    if (msg.includes('409') || msg.includes('already exists')) {
+      showToast('A user group with this name already exists', 'error')
+    } else {
+      showToast('Failed to save group', 'error')
+    }
   }
 }
 

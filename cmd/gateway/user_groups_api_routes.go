@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gorilla/mux"
 )
@@ -65,6 +66,10 @@ func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http
 	group, err := h.groupsRepo.CreateUserGroup(r.Context(), req.GroupName, req.Description, createdBy)
 	if err != nil {
 		log.Printf("[ERROR] CreateUserGroup: Repository error: %v", err)
+		if strings.Contains(err.Error(), "already exists") {
+			respondWithError(w, http.StatusConflict, "A user group with this name already exists", err)
+			return
+		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to create user group", err)
 		return
 	}
@@ -154,6 +159,9 @@ func (h *NetworkAccessAPIHandler) DeleteUserGroup(w http.ResponseWriter, r *http
 		return
 	}
 
+	// Trigger network access enforcement sync (group deletion removes all member access)
+	h.triggerAccessSync()
+
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "User group deleted successfully",
@@ -194,6 +202,9 @@ func (h *NetworkAccessAPIHandler) AddGroupMember(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// Trigger network access enforcement sync (group membership change affects access)
+	h.triggerAccessSync()
+
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Group member added successfully",
@@ -230,6 +241,9 @@ func (h *NetworkAccessAPIHandler) RemoveGroupMember(w http.ResponseWriter, r *ht
 		respondWithError(w, http.StatusInternalServerError, "Failed to remove group member", err)
 		return
 	}
+
+	// Trigger network access enforcement sync (group membership change affects access)
+	h.triggerAccessSync()
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -301,6 +315,9 @@ func (h *NetworkAccessAPIHandler) GrantGroupNetworkAccess(w http.ResponseWriter,
 			message += fmt.Sprintf(" (%d failed)", len(failedGrants))
 		}
 
+		// Trigger network access enforcement sync (bulk grant changes access)
+		h.triggerAccessSync()
+
 		respondWithJSON(w, http.StatusOK, map[string]interface{}{
 			"success":       true,
 			"message":       message,
@@ -317,6 +334,9 @@ func (h *NetworkAccessAPIHandler) GrantGroupNetworkAccess(w http.ResponseWriter,
 		respondWithError(w, http.StatusInternalServerError, "Failed to grant group network access", err)
 		return
 	}
+
+	// Trigger network access enforcement sync
+	h.triggerAccessSync()
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -354,6 +374,9 @@ func (h *NetworkAccessAPIHandler) RevokeGroupNetworkAccess(w http.ResponseWriter
 		respondWithError(w, http.StatusInternalServerError, "Failed to revoke group network access", err)
 		return
 	}
+
+	// Trigger network access enforcement sync
+	h.triggerAccessSync()
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

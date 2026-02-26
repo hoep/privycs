@@ -562,7 +562,7 @@ func (s *FirewallService) SyncAllUsers(ctx context.Context, interfaceID int) err
 	query := `
 		SELECT DISTINCT user_id
 		FROM firewall_rules_cache
-		WHERE is_active = TRUE
+		WHERE is_applied = TRUE
 	`
 
 	rows, err := s.db.QueryContext(ctx, query)

@@ -296,14 +296,9 @@ const fetchData = async () => {
   error.value = null
   try {
     const { apiRequest, buildApiUrl } = await import('@/config/api')
-    const [rulesRes, usersRes] = await Promise.all([
+    const [rulesData, usersData] = await Promise.all([
       apiRequest(buildApiUrl('/api/v1/firewall/rules')),
       apiRequest(buildApiUrl('/api/v1/users'))
-    ])
-
-    const [rulesData, usersData] = await Promise.all([
-      rulesRes.json(),
-      usersRes.json()
     ])
 
     rules.value = rulesData.rules || []

@@ -191,14 +191,16 @@
             </nav>
 
             <!-- Action Button -->
-            <button v-if="activeSubTab === 0" @click="openCreateRuleModal()" class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500">
-              <PlusIcon class="w-4 h-4" />
-              Add Routing Rule
-            </button>
-            <button v-else @click="openCreateTemplateModal()" class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500">
-              <PlusIcon class="w-4 h-4" />
-              Create Template
-            </button>
+            <div class="flex items-center gap-2">
+              <button v-if="activeSubTab === 0" @click="openCreateRuleModal()" class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500">
+                <PlusIcon class="w-4 h-4" />
+                Add Routing Rule
+              </button>
+              <button v-else-if="activeSubTab === 1" @click="openCreateTemplateModal()" class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500">
+                <PlusIcon class="w-4 h-4" />
+                Create Template
+              </button>
+            </div>
           </div>
         </div>
 
@@ -567,6 +569,7 @@
                 </table>
               </div>
             </div>
+
     </div>
 
     <!-- ================================================================ -->

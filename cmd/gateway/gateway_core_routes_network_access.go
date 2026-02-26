@@ -16,6 +16,7 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 		g.userGroupsRepo,
 		g.vpnPeersRepo,
 	)
+	networkAccessHandler.SetGateway(g)
 
 	// Create firewall API handler
 	firewallHandler := NewFirewallAPIHandler(g.firewallService, g.firewallCacheRepo)

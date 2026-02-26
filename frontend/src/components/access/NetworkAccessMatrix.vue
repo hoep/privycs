@@ -781,6 +781,7 @@ const stats = computed(() => ({
 
 const accessTypes = [
   { value: 'full', label: 'Full Access' },
+  { value: 'deny', label: 'Deny Access' },
   { value: 'ssh_only', label: 'SSH Only' },
   { value: 'web_only', label: 'Web Only' },
   { value: 'rdp_only', label: 'RDP Only' },
@@ -930,6 +931,7 @@ const formatAccessType = (type: string) => {
 const getAccessTypeBadgeClass = (type: string) => {
   const classes = {
     'full': 'bg-secondary-50 text-secondary-700 ring-1 ring-inset ring-secondary-600/20 dark:bg-secondary-500/10 dark:text-secondary-400 dark:ring-secondary-500/20',
+    'deny': 'bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-600/20 dark:bg-danger-500/10 dark:text-danger-400 dark:ring-danger-500/20',
     'ssh_only': 'bg-info-50 text-info-700 ring-1 ring-inset ring-info-600/20 dark:bg-info-500/10 dark:text-info-400 dark:ring-primary-500/20',
     'web_only': 'bg-success-50 text-success-700 ring-1 ring-inset ring-success-600/20 dark:bg-success-500/10 dark:text-success-400 dark:ring-success-500/20',
     'rdp_only': 'bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20',

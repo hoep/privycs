@@ -106,36 +106,12 @@ var drState = &domainRoutingState{
 	ipsetToTable:   make(map[string]string),
 }
 
-// Well-known DoH provider IPs that must be blocked for VPN clients
-// to force DNS fallback to plaintext (where dnsmasq can intercept).
-// Covers all known variants including "for Families" and "security" endpoints.
-var dohProviderIPs = []string{
-	// Cloudflare - all variants (standard, families, security, malware)
-	// security.cloudflare-dns.com resolves to 1.1.1.2/1.0.0.2 (used by Microsoft Defender)
-	"1.1.1.1", "1.0.0.1",
-	"1.1.1.2", "1.0.0.2",   // Cloudflare for Families (malware blocking) - Microsoft Defender DoH target
-	"1.1.1.3", "1.0.0.3",   // Cloudflare for Families (malware + adult)
-	// Google
-	"8.8.8.8", "8.8.4.4",
-	// Quad9
-	"9.9.9.9", "149.112.112.112",
-	"9.9.9.10", "149.112.112.10",   // Quad9 unsecured
-	"9.9.9.11", "149.112.112.11",   // Quad9 ECS
-	// OpenDNS
-	"208.67.222.222", "208.67.220.220",
-	// NextDNS
-	"45.90.28.0", "45.90.30.0",
-	// Apple iCloud Private Relay / DNS
-	"17.253.0.0/16",
-	// Cloudflare ranges used for DoH endpoints (security.cloudflare-dns.com, etc.)
-	"104.16.248.0/24", "104.16.249.0/24",
-	"104.18.24.0/24", "104.18.25.0/24",
-	// Adguard
-	"94.140.14.14", "94.140.15.15",
-	"94.140.14.140", "94.140.14.141",  // Adguard Family
-	// CleanBrowsing
-	"185.228.168.168", "185.228.169.168",
-}
+// dohProviderIPsFallback is the hardcoded fallback list used only when the
+// gateway sync does not include a doh_block_ips field (backwards compatibility).
+// The authoritative list lives in the doh_providers DB table and is synced
+// DoH blocking was removed: domain routing uses server-side DNS resolution
+// with ip rules at the FIB level, making DoH blocking unnecessary.
+// The agent resolves domains independently; client DNS path is irrelevant.
 
 // handleDomainRoutingSync processes domain routing configuration from gateway
 func (w *WebSocketAgent) handleDomainRoutingSync(msg GatewayMessage) {
@@ -195,11 +171,9 @@ func (w *WebSocketAgent) handleDomainRoutingSync(msg GatewayMessage) {
 		w.setupDomainRoutingDNSInterception()
 	}
 
-	// Step 5: Block DoH providers for VPN clients to force plaintext DNS
-	// through dnsmasq (only useful when DNS interception is active)
-	if anyDnsIntercept {
-		w.blockDoHForVPNClients()
-	}
+	// Step 5: Remove any leftover DoH blocking rules from FORWARD chain
+	// (DoH blocking was removed - domain routing uses server-side resolution)
+	w.cleanupAllDoHRules()
 
 	// Step 6: Configure dnsmasq ipset directives for groups with dns_intercept_enabled.
 	// Only groups with DNS interception get ipset entries in dnsmasq.
@@ -640,75 +614,34 @@ func (w *WebSocketAgent) discoverIPsViaConntrack(group DomainRoutingSyncGroupAge
 // LAYER 1: DOH BLOCKING - Force VPN clients to use plaintext DNS
 // ============================================================================
 
-// blockDoHForVPNClients adds iptables rules to DROP traffic from VPN subnets
-// to known DoH provider IPs. This forces clients (especially iPhones with
-// Microsoft Defender) to fall back to plaintext DNS on port 53, which our
-// dnsmasq can intercept and use to populate ipsets.
-func (w *WebSocketAgent) blockDoHForVPNClients() {
-	subnets := w.detectVPNSubnets()
-	if len(subnets) == 0 {
-		logger.Warning("No VPN subnets detected for DoH blocking")
+// cleanupStaleDoHRules removes iptables FORWARD DROP rules for DoH providers
+// cleanupAllDoHRules removes ALL port-443 DROP rules from the FORWARD chain.
+// Called on each sync to clean up legacy DoH blocking rules. Once all agents
+// have synced at least once, this becomes a no-op (no rules left to remove).
+func (w *WebSocketAgent) cleanupAllDoHRules() {
+	listCmd := execCommand("iptables", "-S", "FORWARD")
+	out, err := listCmd.CombinedOutput()
+	if err != nil {
 		return
 	}
 
-	blocked := 0
-	for _, subnet := range subnets {
-		for _, dohIP := range dohProviderIPs {
-			// Skip IPv6 entries for now (only handle IPv4)
-			if strings.Contains(dohIP, ":") {
-				continue
-			}
-
-			// Determine destination flag - use CIDR or single IP
-			dst := dohIP
-			if !strings.Contains(dst, "/") {
-				dst = dst + "/32"
-			}
-
-			// Check if rule already exists
-			checkCmd := execCommand("iptables", "-C", "FORWARD",
-				"-s", subnet, "-d", dst,
-				"-p", "tcp", "--dport", "443",
-				"-j", "DROP")
-			if checkCmd.Run() == nil {
-				continue // already exists
-			}
-
-			// Add DROP rule for HTTPS to DoH provider
-			addCmd := execCommand("iptables", "-I", "FORWARD",
-				"-s", subnet, "-d", dst,
-				"-p", "tcp", "--dport", "443",
-				"-j", "DROP")
-			if out, err := addCmd.CombinedOutput(); err != nil {
-				logger.Debug("Failed to block DoH to %s from %s: %v (%s)",
-					dohIP, subnet, err, strings.TrimSpace(string(out)))
-			} else {
-				blocked++
-			}
-
-			// Also block UDP/443 (QUIC-based DoH)
-			checkQuic := execCommand("iptables", "-C", "FORWARD",
-				"-s", subnet, "-d", dst,
-				"-p", "udp", "--dport", "443",
-				"-j", "DROP")
-			if checkQuic.Run() == nil {
-				continue
-			}
-
-			addQuic := execCommand("iptables", "-I", "FORWARD",
-				"-s", subnet, "-d", dst,
-				"-p", "udp", "--dport", "443",
-				"-j", "DROP")
-			if out, err := addQuic.CombinedOutput(); err != nil {
-				logger.Debug("Failed to block QUIC DoH to %s from %s: %v (%s)",
-					dohIP, subnet, err, strings.TrimSpace(string(out)))
+	removed := 0
+	for _, line := range strings.Split(string(out), "\n") {
+		if !strings.Contains(line, "--dport 443") || !strings.Contains(line, "-j DROP") {
+			continue
+		}
+		deleteRule := strings.Replace(line, "-A FORWARD", "-D FORWARD", 1)
+		delParts := strings.Fields(deleteRule)
+		if len(delParts) > 1 {
+			delCmd := execCommand("iptables", delParts...)
+			if _, delErr := delCmd.CombinedOutput(); delErr == nil {
+				removed++
 			}
 		}
 	}
 
-	if blocked > 0 {
-		logger.Info("Blocked DoH: %d rules added for %d VPN subnets (%d DoH providers)",
-			blocked, len(subnets), len(dohProviderIPs))
+	if removed > 0 {
+		logger.Info("Removed %d legacy DoH blocking rules from FORWARD chain", removed)
 	}
 }
 

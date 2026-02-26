@@ -170,6 +170,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 
 	// Domain Routing API (domain-based VPN routing via dnsmasq/ipset)
 	g.RegisterDomainRoutingRoutes(router, authMiddleware)
+
+	// DoH Provider Management API removed - DoH blocking was unnecessary
+	// (domain routing uses server-side DNS resolution, client DNS path is irrelevant)
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups

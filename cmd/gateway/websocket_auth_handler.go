@@ -97,6 +97,14 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			// Log Rotation Configuration Sync: Push logrotate config on connect
 			time.Sleep(50 * time.Millisecond)
 			g.SyncLogRotationOnAgentConnect(agent.ID)
+
+			// Domain Routing Sync: Push domain routing groups + DoH block list on connect
+			time.Sleep(50 * time.Millisecond)
+			g.syncDomainRoutingToAgent(agent.ID)
+
+			// Network Access Enforcement Sync: Push per-client iptables rules on connect
+			time.Sleep(50 * time.Millisecond)
+			g.syncNetworkAccessToAgent(agent.ID)
 		}()
 	}
 }

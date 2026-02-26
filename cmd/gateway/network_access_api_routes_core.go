@@ -15,6 +15,7 @@ type NetworkAccessAPIHandler struct {
 	repo       *NetworkAccessRepository
 	groupsRepo *UserGroupsRepository
 	peersRepo  *VPNPeersRepository
+	gateway    *Gateway // for triggering network access sync to agents
 }
 
 // NewNetworkAccessAPIHandler creates a new network access API handler
@@ -23,6 +24,18 @@ func NewNetworkAccessAPIHandler(repo *NetworkAccessRepository, groupsRepo *UserG
 		repo:       repo,
 		groupsRepo: groupsRepo,
 		peersRepo:  peersRepo,
+	}
+}
+
+// SetGateway sets the gateway reference for sync triggers
+func (h *NetworkAccessAPIHandler) SetGateway(g *Gateway) {
+	h.gateway = g
+}
+
+// triggerAccessSync triggers a network access sync to all agents if gateway is set
+func (h *NetworkAccessAPIHandler) triggerAccessSync() {
+	if h.gateway != nil {
+		go h.gateway.syncNetworkAccessToAllAgents()
 	}
 }
 
@@ -166,6 +179,9 @@ func (h *NetworkAccessAPIHandler) GrantUserNetworkAccess(w http.ResponseWriter, 
 		return
 	}
 
+	// Trigger network access enforcement sync
+	h.triggerAccessSync()
+
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Network access granted successfully",
@@ -202,6 +218,9 @@ func (h *NetworkAccessAPIHandler) RevokeUserNetworkAccess(w http.ResponseWriter,
 		respondWithError(w, http.StatusInternalServerError, "Failed to revoke network access", err)
 		return
 	}
+
+	// Trigger network access enforcement sync
+	h.triggerAccessSync()
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -308,6 +327,9 @@ func (h *NetworkAccessAPIHandler) BulkGrantNetworkAccess(w http.ResponseWriter, 
 		respondWithError(w, http.StatusInternalServerError, "Failed to bulk grant access", err)
 		return
 	}
+
+	// Trigger network access enforcement sync
+	h.triggerAccessSync()
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

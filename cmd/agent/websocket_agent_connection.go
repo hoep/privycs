@@ -319,6 +319,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleDomainRoutingSync(msg)
 		case "domain_routing_test":
 			w.handleDomainRoutingTest(msg)
+		case "network_access_sync":
+			w.handleNetworkAccessSync(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

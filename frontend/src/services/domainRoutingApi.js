@@ -269,6 +269,71 @@ export const removeTemplateDomain = async (domainId) => {
   })
 }
 
+// ============================================================================
+// DoH Providers (DNS-over-HTTPS blocking configuration)
+// ============================================================================
+
+/**
+ * List all DoH providers
+ * @returns {Promise} List of DoH providers with enable/disable status
+ */
+export const listDohProviders = async () => {
+  return await apiRequest('/api/v1/domain-routing/doh-providers', {
+    method: 'GET'
+  })
+}
+
+/**
+ * Create a custom DoH provider
+ * @param {Object} data - Provider data
+ * @param {string} data.provider_name - Provider name
+ * @param {string} data.ip_or_cidr - IP address or CIDR range
+ * @param {string} data.category - Category (custom, etc.)
+ * @param {string} data.description - Description
+ * @param {boolean} data.enabled - Whether enabled
+ * @returns {Promise} Created provider
+ */
+export const createDohProvider = async (data) => {
+  return await apiRequest('/api/v1/domain-routing/doh-providers', {
+    method: 'POST',
+    data
+  })
+}
+
+/**
+ * Update a DoH provider (enable/disable, edit fields)
+ * @param {number} id - Provider ID
+ * @param {Object} data - Updated provider data
+ * @returns {Promise} Updated provider
+ */
+export const updateDohProvider = async (id, data) => {
+  return await apiRequest(`/api/v1/domain-routing/doh-providers/${id}`, {
+    method: 'PUT',
+    data
+  })
+}
+
+/**
+ * Delete a custom (non-builtin) DoH provider
+ * @param {number} id - Provider ID
+ * @returns {Promise} Deletion result
+ */
+export const deleteDohProvider = async (id) => {
+  return await apiRequest(`/api/v1/domain-routing/doh-providers/${id}`, {
+    method: 'DELETE'
+  })
+}
+
+/**
+ * Reset DoH providers to defaults (remove custom, re-enable all builtins)
+ * @returns {Promise} Reset result
+ */
+export const resetDohProviders = async () => {
+  return await apiRequest('/api/v1/domain-routing/doh-providers/reset', {
+    method: 'POST'
+  })
+}
+
 export default {
   listGroups,
   listAllGroups,
@@ -288,5 +353,10 @@ export default {
   updateTemplate,
   deleteTemplate,
   addTemplateDomain,
-  removeTemplateDomain
+  removeTemplateDomain,
+  listDohProviders,
+  createDohProvider,
+  updateDohProvider,
+  deleteDohProvider,
+  resetDohProviders
 }

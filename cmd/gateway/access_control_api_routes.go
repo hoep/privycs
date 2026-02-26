@@ -178,6 +178,9 @@ func (h *NetworkAccessAPIHandler) DeleteNetworkGroup(w http.ResponseWriter, r *h
 		return
 	}
 
+	// Trigger network access enforcement sync (group deletion may cascade-remove grants)
+	h.triggerAccessSync()
+
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Network group deleted successfully",
@@ -220,6 +223,9 @@ func (h *NetworkAccessAPIHandler) AddNetworkToGroup(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// Trigger network access enforcement sync (new network in group expands group-level grants)
+	h.triggerAccessSync()
+
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Network added to group successfully",
@@ -238,6 +244,9 @@ func (h *NetworkAccessAPIHandler) RemoveNetworkFromGroup(w http.ResponseWriter, 
 		respondWithError(w, http.StatusInternalServerError, "Failed to remove network from group", err)
 		return
 	}
+
+	// Trigger network access enforcement sync (removed network shrinks group-level grants)
+	h.triggerAccessSync()
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -328,6 +337,9 @@ func (h *NetworkAccessAPIHandler) GrantAccessFromMatrix(w http.ResponseWriter, r
 		return
 	}
 
+	// Trigger network access enforcement sync
+	h.triggerAccessSync()
+
 	respondWithJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"message": "Access granted successfully",
@@ -362,6 +374,9 @@ func (h *NetworkAccessAPIHandler) RevokeAccessFromMatrix(w http.ResponseWriter, 
 		respondWithError(w, http.StatusInternalServerError, "Failed to revoke access", err)
 		return
 	}
+
+	// Trigger network access enforcement sync
+	h.triggerAccessSync()
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
