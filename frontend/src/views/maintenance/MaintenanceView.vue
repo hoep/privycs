@@ -994,6 +994,11 @@
             </div>
           </template>
         </div>
+
+        <!-- Backup Tab -->
+        <div v-show="activeTab === 'backup'">
+          <BackupTab />
+        </div>
       </template>
     </div>
 
@@ -1294,6 +1299,7 @@ import {
   InformationCircleIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ArchiveBoxIcon,
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import {
@@ -1311,6 +1317,7 @@ import {
   getMaintenanceOperations
 } from '@/services/maintenanceApi'
 import { useToast } from '@/composables/useToast'
+import BackupTab from '@/components/maintenance/BackupTab.vue'
 
 const { addToast } = useToast()
 
@@ -1325,6 +1332,11 @@ const maintenanceTabs = [
     id: 'database',
     name: 'DB Maintenance',
     icon: CircleStackIcon,
+  },
+  {
+    id: 'backup',
+    name: 'Backups',
+    icon: ArchiveBoxIcon,
   },
 ]
 

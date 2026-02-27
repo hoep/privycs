@@ -264,6 +264,20 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 			log.Printf("WARNING: Network access sync failed on agent %s: %s", agent.ID, errMsg)
 		}
 
+	// Agent Config Backup Responses
+	case "agent_backup_status":
+		logger.Debug("Received agent_backup_status from agent %s", agent.ID)
+		g.handleAgentBackupStatus(agent, msg)
+	case "agent_backup_list":
+		logger.Debug("Received agent_backup_list from agent %s", agent.ID)
+		g.handleAgentBackupListResponse(agent, msg)
+	case "agent_backup_data":
+		logger.Debug("Received agent_backup_data from agent %s", agent.ID)
+		g.handleAgentBackupDataResponse(agent, msg)
+	case "agent_backup_delete_result":
+		logger.Debug("Received agent_backup_delete_result from agent %s", agent.ID)
+		g.handleAgentBackupDeleteResponse(agent, msg)
+
 	default:
 		if msg.Type == "overlay_shield_metrics" {
 			log.Printf("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)

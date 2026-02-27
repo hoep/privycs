@@ -90,6 +90,21 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		exitPoolHandler.RegisterRoutes(router, authMiddleware)
 		log.Println("Exit Pool API endpoints registered")
 
+		// Backup/Restore API endpoints (admin only)
+		backupHandler := NewBackupRestoreHandler(g)
+		backupHandler.RegisterBackupRestoreRoutes(router, authMiddleware)
+		log.Println("Backup/Restore API endpoints registered")
+
+		// Kill Switch API endpoints (admin for enable/disable, authenticated for status)
+		killSwitchHandler := NewKillSwitchHandler(g)
+		killSwitchHandler.RegisterKillSwitchRoutes(router, authMiddleware)
+		log.Println("Kill Switch API endpoints registered")
+
+		// Agent Config Backup API endpoints (admin only)
+		agentBackupHandler := NewAgentBackupHandler(g)
+		agentBackupHandler.RegisterAgentBackupRoutes(router, authMiddleware)
+		log.Println("Agent Config Backup API endpoints registered")
+
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
 		// g.peerActivityHandler.RegisterRoutes(router)

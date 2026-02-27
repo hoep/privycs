@@ -24,28 +24,22 @@ func NewWireGuardAPIHandler(integration *WireGuardIntegration, peersRepo *VPNPee
 	}
 }
 
-// RegisterWireGuardRoutes registers WireGuard API routes
-func (h *WireGuardAPIHandler) RegisterWireGuardRoutes(router *mux.Router) {
-	// Client config routes
-	router.HandleFunc("/api/v1/wireguard/users/{user_id}/config", h.GenerateUserConfig).Methods("GET")
-	router.HandleFunc("/api/v1/wireguard/users/{user_id}/config/download", h.DownloadUserConfig).Methods("GET")
+// RegisterWireGuardRoutes registers WireGuard API routes with authentication
+func (h *WireGuardAPIHandler) RegisterWireGuardRoutes(router *mux.Router, auth *AuthMiddleware) {
+	// Authenticated user routes (users can get their own config)
+	router.HandleFunc("/api/v1/wireguard/users/{user_id}/config", auth.RequireAuthentication(h.GenerateUserConfig)).Methods("GET")
+	router.HandleFunc("/api/v1/wireguard/users/{user_id}/config/download", auth.RequireAuthentication(h.DownloadUserConfig)).Methods("GET")
 
-	// Key generation routes
-	router.HandleFunc("/api/v1/wireguard/keypair", h.GenerateKeyPair).Methods("POST")
+	// Admin-only routes
+	router.HandleFunc("/api/v1/wireguard/keypair", auth.RequireAdmin(h.GenerateKeyPair)).Methods("POST")
+	router.HandleFunc("/api/v1/wireguard/interfaces/{interface_id}/sync", auth.RequireAdmin(h.SyncInterfacePeers)).Methods("POST")
+	router.HandleFunc("/api/v1/wireguard/interfaces/{interface_id}/status", auth.RequireAdmin(h.GetInterfaceStatus)).Methods("GET")
 
-	// Peer lookup routes (used by hooks)
-	router.HandleFunc("/api/v1/vpn/peers/lookup", h.LookupPeerByPublicKey).Methods("GET")
-
-	// Peer handshake update (used by hooks)
-	router.HandleFunc("/api/v1/vpn/peers/handshake", h.UpdatePeerHandshake).Methods("PATCH")
-
-	// Interface management routes
-	router.HandleFunc("/api/v1/wireguard/interfaces/{interface_id}/sync", h.SyncInterfacePeers).Methods("POST")
-	router.HandleFunc("/api/v1/wireguard/interfaces/{interface_id}/status", h.GetInterfaceStatus).Methods("GET")
-
-	// Peer connection hooks
-	router.HandleFunc("/api/v1/wireguard/hooks/connect", h.HandlePeerConnectHook).Methods("POST")
-	router.HandleFunc("/api/v1/wireguard/hooks/disconnect", h.HandlePeerDisconnectHook).Methods("POST")
+	// System/agent-only routes (hooks called by agent, not browser)
+	router.HandleFunc("/api/v1/vpn/peers/lookup", auth.RequireSystemOrAdmin(h.LookupPeerByPublicKey)).Methods("GET")
+	router.HandleFunc("/api/v1/vpn/peers/handshake", auth.RequireSystemOrAdmin(h.UpdatePeerHandshake)).Methods("PATCH")
+	router.HandleFunc("/api/v1/wireguard/hooks/connect", auth.RequireSystemOrAdmin(h.HandlePeerConnectHook)).Methods("POST")
+	router.HandleFunc("/api/v1/wireguard/hooks/disconnect", auth.RequireSystemOrAdmin(h.HandlePeerDisconnectHook)).Methods("POST")
 }
 
 // GenerateUserConfig generates a WireGuard client configuration for a user

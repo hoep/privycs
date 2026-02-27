@@ -1,0 +1,784 @@
+<template>
+  <div>
+    <!-- ===== DATABASE BACKUPS SECTION ===== -->
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h3 class="text-lg font-semibold text-text">Database Backups</h3>
+        <p class="text-sm text-text-secondary mt-1">
+          Create, download, and restore database backups
+          <span v-if="backupLocation" class="ml-2 text-text-tertiary">
+            ({{ backupLocation }})
+          </span>
+        </p>
+      </div>
+      <div class="flex items-center space-x-3">
+        <button
+          @click="refreshBackups"
+          :disabled="loading"
+          class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
+        >
+          <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', loading && 'animate-spin']" />
+          Refresh
+        </button>
+        <button
+          @click="createBackup"
+          :disabled="creatingBackup"
+          class="inline-flex items-center px-4 py-1.5 bg-primary-600 border border-primary-600 rounded-lg text-xs font-medium text-white hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <PlusIcon v-if="!creatingBackup" class="h-3.5 w-3.5 mr-1.5" />
+          <div v-else class="h-3.5 w-3.5 mr-1.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+          {{ creatingBackup ? 'Creating...' : 'Create Backup' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Running Operation Banner -->
+    <div
+      v-if="runningOperation"
+      class="mb-6 p-4 rounded-lg border"
+      :class="runningOperation.status === 'running'
+        ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
+        : runningOperation.status === 'completed'
+          ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+          : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'"
+    >
+      <div class="flex items-center space-x-3">
+        <div v-if="runningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+        <CheckCircleIcon v-else-if="runningOperation.status === 'completed'" class="h-5 w-5 text-green-600" />
+        <ExclamationCircleIcon v-else class="h-5 w-5 text-red-600" />
+        <div class="flex-1">
+          <p class="text-sm font-medium" :class="runningOperation.status === 'running' ? 'text-blue-800 dark:text-blue-200' : runningOperation.status === 'completed' ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'">
+            {{ getOperationLabel(runningOperation.operation) }}
+            <span v-if="runningOperation.status === 'running'">...</span>
+          </p>
+          <p v-if="runningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ runningOperation.message }}</p>
+          <p v-if="runningOperation.error" class="text-xs text-red-600 mt-0.5">{{ runningOperation.error }}</p>
+        </div>
+        <button
+          v-if="runningOperation.status !== 'running'"
+          @click="dismissOperation"
+          class="text-text-tertiary hover:text-text-secondary transition-colors"
+        >
+          <XMarkIcon class="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div v-if="loading && !backups.length" class="flex items-center justify-center py-12">
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+    </div>
+
+    <!-- Empty State -->
+    <div v-else-if="!backups.length" class="text-center py-12 bg-surface rounded-lg border border-border">
+      <ArchiveBoxIcon class="h-12 w-12 mx-auto text-text-tertiary mb-3" />
+      <p class="text-sm text-text-secondary">No database backups found</p>
+      <p class="text-xs text-text-tertiary mt-1">Create your first backup to get started</p>
+    </div>
+
+    <!-- Backups Table -->
+    <div v-else class="bg-surface rounded-lg border border-border overflow-hidden">
+      <table class="min-w-full divide-y divide-border">
+        <thead class="bg-surface-secondary">
+          <tr>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Name</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Size</th>
+            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Created</th>
+            <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border">
+          <tr v-for="backup in backups" :key="backup.name" class="hover:bg-surface-secondary transition-colors">
+            <td class="px-6 py-4">
+              <div class="flex items-center space-x-2">
+                <DocumentIcon class="h-4 w-4 text-text-tertiary flex-shrink-0" />
+                <span class="text-sm font-medium text-text">{{ backup.name }}</span>
+              </div>
+            </td>
+            <td class="px-6 py-4 text-sm text-text-secondary">{{ backup.size_human }}</td>
+            <td class="px-6 py-4 text-sm text-text-secondary">{{ formatDate(backup.created_at) }}</td>
+            <td class="px-6 py-4 text-right">
+              <div class="flex items-center justify-end space-x-2">
+                <button
+                  @click="downloadBackup(backup.name)"
+                  :disabled="downloadingFiles[backup.name]"
+                  class="inline-flex items-center px-2.5 py-1 bg-surface border border-border rounded-md text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
+                >
+                  <div v-if="downloadingFiles[backup.name]" class="h-3.5 w-3.5 mr-1 animate-spin rounded-full border-2 border-primary-600 border-t-transparent" />
+                  <ArrowDownTrayIcon v-else class="h-3.5 w-3.5 mr-1" />
+                  {{ downloadingFiles[backup.name] ? 'Downloading...' : 'Download' }}
+                </button>
+                <button
+                  @click="confirmRestore(backup.name)"
+                  class="inline-flex items-center px-2.5 py-1 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md text-xs font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                >
+                  <ArrowUturnLeftIcon class="h-3.5 w-3.5 mr-1" />
+                  Restore
+                </button>
+                <button
+                  @click="confirmDelete(backup.name)"
+                  class="inline-flex items-center px-2.5 py-1 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
+                >
+                  <TrashIcon class="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Restore File Upload -->
+    <div class="mt-6 p-4 bg-surface rounded-lg border border-dashed border-border">
+      <div class="flex items-center justify-between">
+        <div>
+          <h4 class="text-sm font-medium text-text">Restore from file</h4>
+          <p class="text-xs text-text-tertiary mt-0.5">Upload a .sql or .sql.gz backup file to restore</p>
+        </div>
+        <label class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors cursor-pointer">
+          <ArrowUpTrayIcon class="h-3.5 w-3.5 mr-1.5" />
+          Upload & Restore
+          <input type="file" accept=".sql,.sql.gz" class="hidden" @change="handleFileUpload" />
+        </label>
+      </div>
+    </div>
+
+    <!-- ===== AGENT CONFIG BACKUPS SECTION ===== -->
+    <div class="mt-10 pt-8 border-t border-border">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h3 class="text-lg font-semibold text-text">Agent Config Backups</h3>
+          <p class="text-sm text-text-secondary mt-1">
+            Back up VPN and system configuration files from the agent server
+          </p>
+        </div>
+        <div class="flex items-center space-x-3">
+          <button
+            @click="refreshAgentBackups"
+            :disabled="agentLoading"
+            class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
+          >
+            <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', agentLoading && 'animate-spin']" />
+            Refresh
+          </button>
+          <button
+            @click="createAgentBackup"
+            :disabled="creatingAgentBackup"
+            class="inline-flex items-center px-4 py-1.5 bg-emerald-600 border border-emerald-600 rounded-lg text-xs font-medium text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ServerStackIcon v-if="!creatingAgentBackup" class="h-3.5 w-3.5 mr-1.5" />
+            <div v-else class="h-3.5 w-3.5 mr-1.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            {{ creatingAgentBackup ? 'Creating...' : 'Create Agent Backup' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Agent Running Operation Banner -->
+      <div
+        v-if="agentRunningOperation"
+        class="mb-6 p-4 rounded-lg border"
+        :class="agentRunningOperation.status === 'running'
+          ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
+          : agentRunningOperation.status === 'completed'
+            ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+            : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'"
+      >
+        <div class="flex items-center space-x-3">
+          <div v-if="agentRunningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+          <CheckCircleIcon v-else-if="agentRunningOperation.status === 'completed'" class="h-5 w-5 text-green-600" />
+          <ExclamationCircleIcon v-else class="h-5 w-5 text-red-600" />
+          <div class="flex-1">
+            <p class="text-sm font-medium" :class="agentRunningOperation.status === 'running' ? 'text-blue-800 dark:text-blue-200' : agentRunningOperation.status === 'completed' ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'">
+              {{ getOperationLabel(agentRunningOperation.operation) }}
+              <span v-if="agentRunningOperation.status === 'running'">...</span>
+            </p>
+            <p v-if="agentRunningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ agentRunningOperation.message }}</p>
+            <p v-if="agentRunningOperation.error" class="text-xs text-red-600 mt-0.5">{{ agentRunningOperation.error }}</p>
+          </div>
+          <button
+            v-if="agentRunningOperation.status !== 'running'"
+            @click="dismissAgentOperation"
+            class="text-text-tertiary hover:text-text-secondary transition-colors"
+          >
+            <XMarkIcon class="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Agent Backup Info Banner -->
+      <div class="mb-6 p-3 bg-blue-50 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-800">
+        <p class="text-xs text-blue-700 dark:text-blue-300">
+          Agent backups include: WireGuard, IPSec/StrongSwan, OpenVPN configs, iptables rules, sysctl settings, DNS configs, and runtime state.
+        </p>
+      </div>
+
+      <!-- Agent Loading State -->
+      <div v-if="agentLoading && !agentBackups.length" class="flex items-center justify-center py-12">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+      </div>
+
+      <!-- Agent Empty State -->
+      <div v-else-if="!agentBackups.length" class="text-center py-12 bg-surface rounded-lg border border-border">
+        <ServerStackIcon class="h-12 w-12 mx-auto text-text-tertiary mb-3" />
+        <p class="text-sm text-text-secondary">No agent config backups found</p>
+        <p class="text-xs text-text-tertiary mt-1">Create your first agent backup to protect VPN configurations</p>
+      </div>
+
+      <!-- Agent Backups Table -->
+      <div v-else class="bg-surface rounded-lg border border-border overflow-hidden">
+        <table class="min-w-full divide-y divide-border">
+          <thead class="bg-surface-secondary">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Name</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Agent</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Size</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Created</th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr v-for="backup in agentBackups" :key="backup.name" class="hover:bg-surface-secondary transition-colors">
+              <td class="px-6 py-4">
+                <div class="flex items-center space-x-2">
+                  <ServerStackIcon class="h-4 w-4 text-emerald-500 flex-shrink-0" />
+                  <span class="text-sm font-medium text-text">{{ backup.name }}</span>
+                </div>
+              </td>
+              <td class="px-6 py-4">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  {{ backup.agent_hostname || backup.agent_id || 'unknown' }}
+                </span>
+              </td>
+              <td class="px-6 py-4 text-sm text-text-secondary">{{ backup.size_human }}</td>
+              <td class="px-6 py-4 text-sm text-text-secondary">{{ formatDate(backup.created_at) }}</td>
+              <td class="px-6 py-4 text-right">
+                <div class="flex items-center justify-end space-x-2">
+                  <button
+                    @click="downloadAgentBackup(backup.name, backup.agent_id)"
+                    :disabled="downloadingFiles[backup.name]"
+                    class="inline-flex items-center px-2.5 py-1 bg-surface border border-border rounded-md text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
+                  >
+                    <div v-if="downloadingFiles[backup.name]" class="h-3.5 w-3.5 mr-1 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+                    <ArrowDownTrayIcon v-else class="h-3.5 w-3.5 mr-1" />
+                    {{ downloadingFiles[backup.name] ? 'Downloading...' : 'Download' }}
+                  </button>
+                  <button
+                    @click="confirmAgentRestore(backup.name, backup.agent_id)"
+                    class="inline-flex items-center px-2.5 py-1 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md text-xs font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                  >
+                    <ArrowUturnLeftIcon class="h-3.5 w-3.5 mr-1" />
+                    Restore
+                  </button>
+                  <button
+                    @click="confirmAgentDelete(backup.name, backup.agent_id)"
+                    class="inline-flex items-center px-2.5 py-1 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
+                  >
+                    <TrashIcon class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div
+      v-if="confirmModal.show"
+      class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+      @click.self="confirmModal.show = false"
+    >
+      <div class="bg-surface rounded-lg shadow-xl max-w-md w-full mx-4 p-6">
+        <h3 class="text-lg font-semibold text-text mb-2">{{ confirmModal.title }}</h3>
+        <p class="text-sm text-text-secondary mb-6">{{ confirmModal.message }}</p>
+        <div class="flex justify-end space-x-3">
+          <button
+            @click="confirmModal.show = false"
+            class="px-4 py-2 bg-surface border border-border rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-tertiary transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            @click="confirmModal.action(); confirmModal.show = false"
+            :class="confirmModal.destructive
+              ? 'px-4 py-2 bg-red-600 border border-red-600 rounded-lg text-sm font-medium text-white hover:bg-red-700 transition-colors'
+              : 'px-4 py-2 bg-amber-600 border border-amber-600 rounded-lg text-sm font-medium text-white hover:bg-amber-700 transition-colors'"
+          >
+            {{ confirmModal.confirmText }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted, onUnmounted } from 'vue'
+import { apiRequest } from '@/config/api'
+import {
+  ArrowPathIcon,
+  PlusIcon,
+  ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
+  ArrowUturnLeftIcon,
+  TrashIcon,
+  ArchiveBoxIcon,
+  DocumentIcon,
+  CheckCircleIcon,
+  ExclamationCircleIcon,
+  ServerStackIcon,
+  XMarkIcon,
+} from '@heroicons/vue/24/outline'
+
+// ===== DATABASE BACKUP STATE =====
+const backups = ref([])
+const backupLocation = ref('')
+const loading = ref(false)
+const creatingBackup = ref(false)
+const runningOperation = ref(null)
+let pollTimer = null
+
+// ===== AGENT BACKUP STATE =====
+const agentBackups = ref([])
+const agentLoading = ref(false)
+const creatingAgentBackup = ref(false)
+const agentRunningOperation = ref(null)
+
+// ===== SHARED STATE =====
+const downloadingFiles = reactive({})
+
+const confirmModal = ref({
+  show: false,
+  title: '',
+  message: '',
+  confirmText: '',
+  destructive: false,
+  action: () => {},
+})
+
+function formatDate(dateStr) {
+  const date = new Date(dateStr)
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function getOperationLabel(operation) {
+  switch (operation) {
+    case 'backup_create': return 'Creating Database Backup'
+    case 'backup_restore': return 'Restoring Database'
+    case 'agent_backup_create': return 'Creating Agent Config Backup'
+    case 'agent_backup_restore': return 'Restoring Agent Configs'
+    default: return 'Operation'
+  }
+}
+
+function dismissOperation() {
+  runningOperation.value = null
+}
+
+function dismissAgentOperation() {
+  agentRunningOperation.value = null
+}
+
+// ===== DATABASE BACKUP FUNCTIONS =====
+
+async function refreshBackups() {
+  loading.value = true
+  try {
+    const response = await apiRequest('/api/v1/backup/list')
+    if (response.success) {
+      backups.value = response.data || []
+      backupLocation.value = response.backup_location || ''
+    }
+  } catch (error) {
+    console.error('Failed to load backups:', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function createBackup() {
+  creatingBackup.value = true
+  // Show progress banner immediately
+  runningOperation.value = {
+    operation: 'backup_create',
+    status: 'running',
+    message: 'Sending backup command...',
+  }
+  try {
+    const response = await apiRequest('/api/v1/backup/create', { method: 'POST' })
+    if (response.success) {
+      runningOperation.value.message = 'Backup in progress...'
+      startPolling()
+    } else {
+      runningOperation.value = {
+        operation: 'backup_create',
+        status: 'failed',
+        error: response.message || 'Failed to start backup',
+      }
+    }
+  } catch (error) {
+    console.error('Failed to create backup:', error)
+    runningOperation.value = {
+      operation: 'backup_create',
+      status: 'failed',
+      error: error.message || 'Failed to create backup',
+    }
+  } finally {
+    creatingBackup.value = false
+  }
+}
+
+async function downloadBackup(name) {
+  downloadingFiles[name] = true
+  try {
+    const blob = await apiRequest(`/api/v1/backup/download/${encodeURIComponent(name)}`, {
+      responseType: 'blob',
+    })
+
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = name
+    link.click()
+    URL.revokeObjectURL(link.href)
+  } catch (error) {
+    console.error('Failed to download backup:', error)
+  } finally {
+    delete downloadingFiles[name]
+  }
+}
+
+function confirmRestore(name) {
+  confirmModal.value = {
+    show: true,
+    title: 'Restore Database',
+    message: `This will restore the database from "${name}". All current data will be replaced. This action cannot be undone. Are you sure?`,
+    confirmText: 'Restore',
+    destructive: false,
+    action: () => restoreFromExisting(name),
+  }
+}
+
+function confirmDelete(name) {
+  confirmModal.value = {
+    show: true,
+    title: 'Delete Backup',
+    message: `Are you sure you want to delete "${name}"? This cannot be undone.`,
+    confirmText: 'Delete',
+    destructive: true,
+    action: () => deleteBackup(name),
+  }
+}
+
+async function restoreFromExisting(name) {
+  runningOperation.value = {
+    operation: 'backup_restore',
+    status: 'running',
+    message: `Restoring from ${name}...`,
+  }
+  try {
+    const token = localStorage.getItem('auth-token')
+
+    const downloadResponse = await fetch(`/api/v1/backup/download/${encodeURIComponent(name)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+
+    if (!downloadResponse.ok) throw new Error('Failed to fetch backup for restore')
+
+    const blob = await downloadResponse.blob()
+    const formData = new FormData()
+    formData.append('backup', blob, name)
+
+    const restoreResponse = await fetch(`/api/v1/backup/restore`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    })
+
+    const result = await restoreResponse.json()
+    if (result.success) {
+      startPolling()
+    } else {
+      runningOperation.value = {
+        operation: 'backup_restore',
+        status: 'failed',
+        error: result.message || 'Restore failed',
+      }
+    }
+  } catch (error) {
+    console.error('Failed to restore backup:', error)
+    runningOperation.value = {
+      operation: 'backup_restore',
+      status: 'failed',
+      error: error.message || 'Failed to restore backup',
+    }
+  }
+}
+
+async function handleFileUpload(event) {
+  const file = event.target.files[0]
+  if (!file) return
+
+  if (!file.name.endsWith('.sql') && !file.name.endsWith('.sql.gz')) {
+    alert('Please select a .sql or .sql.gz backup file')
+    return
+  }
+
+  confirmModal.value = {
+    show: true,
+    title: 'Restore from Upload',
+    message: `This will restore the database from "${file.name}". All current data will be replaced. This action cannot be undone. Are you sure?`,
+    confirmText: 'Restore',
+    destructive: false,
+    action: async () => {
+      runningOperation.value = {
+        operation: 'backup_restore',
+        status: 'running',
+        message: `Uploading and restoring ${file.name}...`,
+      }
+      try {
+        const token = localStorage.getItem('auth-token')
+        const formData = new FormData()
+        formData.append('backup', file)
+
+        const response = await fetch(`/api/v1/backup/restore`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        })
+
+        const result = await response.json()
+        if (result.success) {
+          startPolling()
+        } else {
+          runningOperation.value = {
+            operation: 'backup_restore',
+            status: 'failed',
+            error: result.message || 'Restore failed',
+          }
+        }
+      } catch (error) {
+        console.error('Failed to upload and restore:', error)
+        runningOperation.value = {
+          operation: 'backup_restore',
+          status: 'failed',
+          error: error.message || 'Upload failed',
+        }
+      }
+    },
+  }
+
+  event.target.value = ''
+}
+
+async function deleteBackup(name) {
+  try {
+    await apiRequest(`/api/v1/backup/${encodeURIComponent(name)}`, { method: 'DELETE' })
+    await refreshBackups()
+  } catch (error) {
+    console.error('Failed to delete backup:', error)
+  }
+}
+
+// ===== AGENT BACKUP FUNCTIONS =====
+
+async function refreshAgentBackups() {
+  agentLoading.value = true
+  try {
+    const response = await apiRequest('/api/v1/backup/agent/list')
+    if (response.success) {
+      agentBackups.value = response.data || []
+    }
+  } catch (error) {
+    console.error('Failed to load agent backups:', error)
+  } finally {
+    agentLoading.value = false
+  }
+}
+
+async function createAgentBackup() {
+  creatingAgentBackup.value = true
+  // Show progress banner immediately
+  agentRunningOperation.value = {
+    operation: 'agent_backup_create',
+    status: 'running',
+    message: 'Sending backup command to agent...',
+  }
+  try {
+    const response = await apiRequest('/api/v1/backup/agent/create', { method: 'POST' })
+    if (response.success) {
+      agentRunningOperation.value.message = 'Agent collecting config files...'
+      startPolling()
+    } else {
+      agentRunningOperation.value = {
+        operation: 'agent_backup_create',
+        status: 'failed',
+        error: response.message || 'Failed to start agent backup',
+      }
+    }
+  } catch (error) {
+    console.error('Failed to create agent backup:', error)
+    agentRunningOperation.value = {
+      operation: 'agent_backup_create',
+      status: 'failed',
+      error: error.message || 'Failed to create agent backup',
+    }
+  } finally {
+    creatingAgentBackup.value = false
+  }
+}
+
+async function downloadAgentBackup(name, agentId) {
+  downloadingFiles[name] = true
+  try {
+    const params = agentId ? { agent_id: agentId } : {}
+    const blob = await apiRequest(`/api/v1/backup/agent/download/${encodeURIComponent(name)}`, {
+      responseType: 'blob',
+      params,
+    })
+
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = name
+    link.click()
+    URL.revokeObjectURL(link.href)
+  } catch (error) {
+    console.error('Failed to download agent backup:', error)
+  } finally {
+    delete downloadingFiles[name]
+  }
+}
+
+function confirmAgentRestore(name, agentId) {
+  confirmModal.value = {
+    show: true,
+    title: 'Restore Agent Configs',
+    message: `This will restore all VPN and system configurations from "${name}". Affected services (WireGuard, StrongSwan, OpenVPN, iptables) will be restarted. Are you sure?`,
+    confirmText: 'Restore',
+    destructive: false,
+    action: () => restoreAgentBackup(name, agentId),
+  }
+}
+
+function confirmAgentDelete(name, agentId) {
+  confirmModal.value = {
+    show: true,
+    title: 'Delete Agent Backup',
+    message: `Are you sure you want to delete "${name}"? This cannot be undone.`,
+    confirmText: 'Delete',
+    destructive: true,
+    action: () => deleteAgentBackup(name, agentId),
+  }
+}
+
+async function restoreAgentBackup(name, agentId) {
+  agentRunningOperation.value = {
+    operation: 'agent_backup_restore',
+    status: 'running',
+    message: `Restoring configs from ${name}...`,
+  }
+  try {
+    const restoreData = { filename: name }
+    if (agentId) restoreData.agent_id = agentId
+    const response = await apiRequest('/api/v1/backup/agent/restore', {
+      method: 'POST',
+      data: restoreData,
+    })
+    if (response.success) {
+      startPolling()
+    } else {
+      agentRunningOperation.value = {
+        operation: 'agent_backup_restore',
+        status: 'failed',
+        error: response.message || 'Restore failed',
+      }
+    }
+  } catch (error) {
+    console.error('Failed to restore agent backup:', error)
+    agentRunningOperation.value = {
+      operation: 'agent_backup_restore',
+      status: 'failed',
+      error: error.message || 'Failed to restore agent backup',
+    }
+  }
+}
+
+async function deleteAgentBackup(name, agentId) {
+  try {
+    const params = agentId ? { agent_id: agentId } : {}
+    await apiRequest(`/api/v1/backup/agent/${encodeURIComponent(name)}`, { method: 'DELETE', params })
+    await refreshAgentBackups()
+  } catch (error) {
+    console.error('Failed to delete agent backup:', error)
+  }
+}
+
+// ===== OPERATION POLLING (shared for both DB and agent operations) =====
+
+async function pollOperations() {
+  try {
+    const response = await apiRequest('/api/v1/maintenance/db/operations')
+    // The endpoint returns { operations: { key: {...}, ... } } - a map, not an array
+    const ops = response.operations || response.data || {}
+
+    // Check for DB backup/restore operations
+    const dbOp = ops['backup_create'] || ops['backup_restore']
+    if (dbOp) {
+      runningOperation.value = dbOp
+      if (dbOp.status !== 'running') {
+        await refreshBackups()
+      }
+    }
+
+    // Check for agent backup/restore operations
+    const agentOp = ops['agent_backup_create'] || ops['agent_backup_restore']
+    if (agentOp) {
+      agentRunningOperation.value = agentOp
+      if (agentOp.status !== 'running') {
+        await refreshAgentBackups()
+      }
+    }
+
+    // Stop polling when no operations are running
+    const hasRunning = Object.values(ops).some(
+      (op) => op.status === 'running' && (
+        op.operation === 'backup_create' || op.operation === 'backup_restore' ||
+        op.operation === 'agent_backup_create' || op.operation === 'agent_backup_restore'
+      )
+    )
+    if (!hasRunning) {
+      stopPolling()
+    }
+  } catch (error) {
+    // Silently ignore poll errors
+  }
+}
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = setInterval(pollOperations, 2000)
+  pollOperations()
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+onMounted(() => {
+  refreshBackups()
+  refreshAgentBackups()
+})
+
+onUnmounted(() => {
+  stopPolling()
+})
+</script>

@@ -130,7 +130,8 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(networkAccessHandler.RevokeGroupNetworkAccess))))).Methods("DELETE", "OPTIONS")
 
-	// Firewall rules endpoints
+	// Firewall routes (per-user sync, rules, test, status, clear) registered via RegisterFirewallRoutes
+	// Only register routes here that are not in RegisterFirewallRoutes to avoid conflicts
 	router.HandleFunc("/api/v1/firewall/rules",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(

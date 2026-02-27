@@ -22,15 +22,14 @@ func NewFirewallAPIHandler(firewallService *FirewallService, cacheRepo *Firewall
 	}
 }
 
-// RegisterFirewallRoutes registers firewall API routes
-func (h *FirewallAPIHandler) RegisterFirewallRoutes(router *mux.Router) {
-	router.HandleFunc("/api/v1/firewall/sync/{user_id}", h.SyncUserFirewallRules).Methods("POST")
-	router.HandleFunc("/api/v1/firewall/rules/{user_id}", h.GetUserFirewallRules).Methods("GET")
-	router.HandleFunc("/api/v1/firewall/rules", h.GetAllFirewallRules).Methods("GET")
-	router.HandleFunc("/api/v1/firewall/sync-all", h.SyncAllFirewalls).Methods("POST")
-	router.HandleFunc("/api/v1/firewall/test", h.TestFirewallAccess).Methods("POST")
-	router.HandleFunc("/api/v1/firewall/status", h.GetFirewallStatus).Methods("GET")
-	router.HandleFunc("/api/v1/firewall/rules/{user_id}", h.ClearUserFirewallRules).Methods("DELETE")
+// RegisterFirewallRoutes registers firewall API routes with authentication
+func (h *FirewallAPIHandler) RegisterFirewallRoutes(router *mux.Router, auth *AuthMiddleware) {
+	// Admin-only firewall management routes
+	router.HandleFunc("/api/v1/firewall/sync/{user_id}", auth.RequireAdmin(h.SyncUserFirewallRules)).Methods("POST")
+	router.HandleFunc("/api/v1/firewall/rules/{user_id}", auth.RequireAdmin(h.GetUserFirewallRules)).Methods("GET")
+	router.HandleFunc("/api/v1/firewall/test", auth.RequireAdmin(h.TestFirewallAccess)).Methods("POST")
+	router.HandleFunc("/api/v1/firewall/status", auth.RequireAuthentication(h.GetFirewallStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/firewall/rules/{user_id}", auth.RequireAdmin(h.ClearUserFirewallRules)).Methods("DELETE")
 }
 
 // SyncFirewallRulesRequest represents the request to sync firewall rules

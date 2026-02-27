@@ -23,7 +23,13 @@ export const useAuthStore = defineStore('auth', () => {
   // Computed
   const isAuthenticated = computed(() => !!token.value && !!user.value)
 
-  const userRoles = computed(() => user.value?.roles || [])
+  const userRoles = computed(() => {
+    if (!user.value) return []
+    // Handle both array (roles) and string (role) from backend
+    if (Array.isArray((user.value as any).roles)) return (user.value as any).roles
+    if (user.value.role) return [user.value.role]
+    return []
+  })
 
   const hasRole = computed(() => (role: string) => {
     return userRoles.value.includes(role)

@@ -321,6 +321,23 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleDomainRoutingTest(msg)
 		case "network_access_sync":
 			w.handleNetworkAccessSync(msg)
+		case "killswitch.enable":
+			w.handleKillSwitchEnable(msg.Data)
+		case "killswitch.disable":
+			w.handleKillSwitchDisable(msg.Data)
+		case "killswitch.update":
+			w.handleKillSwitchUpdate(msg.Data)
+		// Agent Config Backup/Restore Commands
+		case "agent_backup.create":
+			go w.handleAgentBackupCreate(msg.Data)
+		case "agent_backup.list":
+			w.handleAgentBackupList(msg.Data)
+		case "agent_backup.download":
+			w.handleAgentBackupDownload(msg.Data)
+		case "agent_backup.restore":
+			go w.handleAgentBackupRestore(msg.Data)
+		case "agent_backup.delete":
+			w.handleAgentBackupDelete(msg.Data)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

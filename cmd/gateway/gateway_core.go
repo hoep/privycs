@@ -121,6 +121,22 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	g.registerRoutingAPIRoutes(router, authMiddleware)
 	g.registerNetworkAccessRoutes(router, authMiddleware)
 	g.RegisterSecurityMetricsRoutes(router, authMiddleware)
+
+	// WireGuard API routes (peer sync, status, hooks - authenticated)
+	if g.vpnPeersRepo != nil {
+		wgIntegration := NewWireGuardIntegration(g.vpnPeersRepo, g.networkAccessRepo, g.firewallService)
+		wgAPIHandler := NewWireGuardAPIHandler(wgIntegration, g.vpnPeersRepo)
+		wgAPIHandler.RegisterWireGuardRoutes(router, authMiddleware)
+		log.Println("WireGuard API routes registered (authenticated)")
+	}
+
+	// Firewall API routes (per-user sync, rules, test, status, clear - admin only)
+	if g.firewallService != nil && g.firewallCacheRepo != nil {
+		fwAPIHandler := NewFirewallAPIHandler(g.firewallService, g.firewallCacheRepo)
+		fwAPIHandler.RegisterFirewallRoutes(router, authMiddleware)
+		log.Println("Firewall API routes registered (authenticated)")
+	}
+
 	g.RegisterAnalyticsRoutes(router)
 	g.RegisterSiteGatewayLatencyRoutes(router)
 	g.RegisterPeersGeoRoutes(router, authMiddleware)
