@@ -189,6 +189,13 @@ func (c *OpenVPNMetricsCollector) collectInterfaceMetrics(iface *OpenVPNInterfac
 		log.Printf("[DEBUG] agent: - Client: %s (VirtAddr: %s, RealAddr: %s)", client.CommonName, client.VirtualAddress, client.RealAddress)
 	}
 
+	// Ping each connected client to measure latency
+	for i, client := range status.Clients {
+		if client.VirtualAddress != "" {
+			status.Clients[i].LatencyMs = pingVPNPeer(client.VirtualAddress)
+		}
+	}
+
 	// Detect client connect/disconnect events by comparing with previous state
 	c.detectClientEvents(iface, status)
 
@@ -363,29 +370,45 @@ func (c *OpenVPNMetricsCollector) parseManagementPort(confPath string) int {
 
 // sendMetrics sends metrics to Gateway via WebSocket
 func (c *OpenVPNMetricsCollector) sendMetrics(interfaceName string, status *OpenVPNStatus, loadStats *LoadStats) {
+	// Calculate packet loss for tun interfaces
+	tunPacketLoss := calculatePacketLossForInterface("tun")
+
 	// Build clients array
 	clients := make([]map[string]interface{}, 0, len(status.Clients))
 	for _, client := range status.Clients {
-		clients = append(clients, map[string]interface{}{
+		clientMap := map[string]interface{}{
 			"common_name":     client.CommonName,
 			"real_address":    client.RealAddress,
 			"virtual_address": client.VirtualAddress,
 			"bytes_received":  client.BytesReceived,
 			"bytes_sent":      client.BytesSent,
 			"connected_since": client.ConnectedSince,
-		})
+			"latency_ms":      client.LatencyMs,
+		}
+		clients = append(clients, clientMap)
+	}
+
+	// Find packet loss for this interface (tun0, tun1, etc.)
+	// OpenVPN tun devices are named tunN, try common patterns
+	var packetLoss float64
+	for tunName, loss := range tunPacketLoss {
+		// Use the first tun interface found (typically matches the OpenVPN interface)
+		_ = tunName
+		packetLoss = loss
+		break
 	}
 
 	// Send openvpn_client_stats message to Gateway
 	c.agent.SendMessage(GatewayMessage{
 		Type: "openvpn_client_stats",
 		Data: map[string]interface{}{
-			"interface_name": interfaceName,
-			"clients":        clients,
-			"num_clients":    loadStats.NumClients,
-			"bytes_in":       loadStats.BytesIn,
-			"bytes_out":      loadStats.BytesOut,
-			"timestamp":      time.Now().Unix(),
+			"interface_name":      interfaceName,
+			"clients":             clients,
+			"num_clients":         loadStats.NumClients,
+			"bytes_in":            loadStats.BytesIn,
+			"bytes_out":           loadStats.BytesOut,
+			"packet_loss_percent": packetLoss,
+			"timestamp":           time.Now().Unix(),
 		},
 	})
 

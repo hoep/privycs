@@ -51,6 +51,7 @@ type OpenVPNClientStatus struct {
 	BytesReceived  int64
 	BytesSent      int64
 	ConnectedSince int64
+	LatencyMs      float64
 }
 
 // OpenVPNRoute represents a routing table entry

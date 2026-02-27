@@ -128,6 +128,13 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 		log.Printf("INFO: OpenVPN client connected: %s on %s", clientName, connectEvent.InterfaceName)
 	}
 
+	// Store event audit record
+	go func() {
+		if err := g.storeOpenVPNClientEvent("connected", clientName, realAddress, connectEvent.VirtualAddress, connectEvent.InterfaceName, agent.ID); err != nil {
+			log.Printf("WARN: Failed to store OpenVPN client connect event: %v", err)
+		}
+	}()
+
 	// Broadcast client connected event to frontend
 	g.broadcastOpenVPNClientConnected(iface.ID, connectEvent.InterfaceName, clientName, connectEvent.CommonName, connectEvent.RealAddress, connectEvent.VirtualAddress)
 
@@ -207,6 +214,13 @@ func (g *Gateway) handleOpenVPNClientDisconnect(agent *AgentConnection, msg Gate
 		clientName, disconnectEvent.InterfaceName,
 		disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
 
+	// Store event audit record
+	go func() {
+		if err := g.storeOpenVPNClientEvent("disconnected", clientName, "", "", disconnectEvent.InterfaceName, agent.ID); err != nil {
+			log.Printf("WARN: Failed to store OpenVPN client disconnect event: %v", err)
+		}
+	}()
+
 	// Broadcast client disconnected event to frontend
 	g.broadcastOpenVPNClientDisconnected(iface.ID, disconnectEvent.InterfaceName, clientName, disconnectEvent.BytesReceived, disconnectEvent.BytesSent)
 }
@@ -219,16 +233,18 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 	var statsUpdate struct {
 		InterfaceName string `json:"interface_name"`
 		Clients       []struct {
-			CommonName     string `json:"common_name"`     // Agent sends common_name
-			RealAddress    string `json:"real_address"`    // e.g., "udp4:1.2.3.4:12345"
-			VirtualAddress string `json:"virtual_address"` // VPN IP assigned to client
-			BytesReceived  int64  `json:"bytes_received"`
-			BytesSent      int64  `json:"bytes_sent"`
-			ConnectedSince int64  `json:"connected_since"` // Unix timestamp from agent
+			CommonName     string  `json:"common_name"`     // Agent sends common_name
+			RealAddress    string  `json:"real_address"`    // e.g., "udp4:1.2.3.4:12345"
+			VirtualAddress string  `json:"virtual_address"` // VPN IP assigned to client
+			BytesReceived  int64   `json:"bytes_received"`
+			BytesSent      int64   `json:"bytes_sent"`
+			ConnectedSince int64   `json:"connected_since"` // Unix timestamp from agent
+			LatencyMs      float64 `json:"latency_ms"`
 		} `json:"clients"`
-		NumClients int   `json:"num_clients"`
-		BytesIn    int64 `json:"bytes_in"`
-		BytesOut   int64 `json:"bytes_out"`
+		NumClients        int     `json:"num_clients"`
+		BytesIn           int64   `json:"bytes_in"`
+		BytesOut          int64   `json:"bytes_out"`
+		PacketLossPercent float64 `json:"packet_loss_percent"`
 	}
 
 	data, _ := json.Marshal(msg.Data)
@@ -296,14 +312,17 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 			INSERT INTO openvpn_traffic_timeseries (
 				time, agent_id, interface_name, common_name,
 				bytes_received, bytes_sent, real_address, virtual_address,
-				is_connected, connected_since
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+				is_connected, connected_since,
+				latency_ms, packet_loss_percent
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 			ON CONFLICT (time, agent_id, interface_name, common_name) DO UPDATE SET
 				bytes_received = EXCLUDED.bytes_received,
 				bytes_sent = EXCLUDED.bytes_sent,
 				real_address = EXCLUDED.real_address,
 				virtual_address = EXCLUDED.virtual_address,
-				is_connected = EXCLUDED.is_connected
+				is_connected = EXCLUDED.is_connected,
+				latency_ms = EXCLUDED.latency_ms,
+				packet_loss_percent = EXCLUDED.packet_loss_percent
 		`,
 			time.Now().Truncate(time.Minute), // Truncate to minute for aggregation
 			agent.ID,
@@ -315,6 +334,8 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 			clientStat.VirtualAddress,
 			true,
 			connectedSince,
+			nilIfZeroFloat(clientStat.LatencyMs),
+			nilIfZeroFloat(statsUpdate.PacketLossPercent),
 		)
 		if err != nil {
 			log.Printf("WARN: Failed to write OpenVPN traffic timeseries for %s: %v", clientStat.CommonName, err)
@@ -712,4 +733,13 @@ func parseConnectedSince(s string) *time.Time {
 	}
 
 	return nil
+}
+
+// nilIfZeroFloat returns nil for zero-value floats (to store NULL in DB),
+// or a pointer to the value for non-zero latency/packet_loss measurements.
+func nilIfZeroFloat(v float64) interface{} {
+	if v == 0 {
+		return nil
+	}
+	return v
 }

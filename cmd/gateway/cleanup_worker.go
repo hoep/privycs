@@ -282,6 +282,17 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_expired_oauth_states",
 		"cleanup_stale_agent_routes",
 		"cleanup_stale_shield_connections",
+		// OpenVPN Interface Metrics (1)
+		"cleanup_openvpn_interface_metrics_timeseries",
+		// IPSec Interface Metrics (1)
+		"cleanup_ipsec_interface_metrics_timeseries",
+		// Daily tables (2)
+		"cleanup_security_metrics_common_daily",
+		"cleanup_security_metrics_source_specific_daily",
+		// Event Audit (3)
+		"cleanup_openvpn_client_events",
+		"cleanup_wireguard_peer_events",
+		"cleanup_ipsec_connection_events",
 	}
 
 	for _, fn := range cleanupFunctions {
@@ -354,8 +365,15 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 		"cleanup_agent_logs":                  true,
 		"cleanup_suricata_alerts":             true,
 		"cleanup_suricata_auto_bans":          true,
-		"cleanup_crowdsec_decisions":          true,
-		"cleanup_agent_health_status":         true,
+		"cleanup_crowdsec_decisions":                    true,
+		"cleanup_agent_health_status":                   true,
+		"cleanup_openvpn_interface_metrics_timeseries":  true,
+		"cleanup_ipsec_interface_metrics_timeseries":    true,
+		"cleanup_security_metrics_common_daily":         true,
+		"cleanup_security_metrics_source_specific_daily": true,
+		"cleanup_openvpn_client_events":                 true,
+		"cleanup_wireguard_peer_events":                 true,
+		"cleanup_ipsec_connection_events":               true,
 	}
 
 	var rowsDeleted int

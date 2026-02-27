@@ -142,6 +142,18 @@ func (g *Gateway) analyzeAllTables(ctx context.Context, db *sql.DB) []TableCompl
 		{"site_gateway_latency_5min", "5 minutes", 5 * time.Minute},
 		{"site_gateway_latency_hourly", "1 hour", 1 * time.Hour},
 		{"site_gateway_latency_daily", "1 day", 24 * time.Hour},
+
+		// OpenVPN traffic metrics
+		{"openvpn_traffic_metrics_1min", "1 minute", 1 * time.Minute},
+		{"openvpn_traffic_metrics_5min", "5 minutes", 5 * time.Minute},
+		{"openvpn_traffic_metrics_hourly", "1 hour", 1 * time.Hour},
+		{"openvpn_traffic_metrics_daily", "1 day", 24 * time.Hour},
+
+		// IPSec traffic metrics
+		{"ipsec_traffic_metrics_1min", "1 minute", 1 * time.Minute},
+		{"ipsec_traffic_metrics_5min", "5 minutes", 5 * time.Minute},
+		{"ipsec_traffic_metrics_hourly", "1 hour", 1 * time.Hour},
+		{"ipsec_traffic_metrics_daily", "1 day", 24 * time.Hour},
 	}
 
 	// Use parallel execution with goroutines for better performance
@@ -535,6 +547,18 @@ func getSourceTableForTarget(targetTable string) string {
 		"site_gateway_latency_5min":   "site_gateway_latency_1min",
 		"site_gateway_latency_hourly": "site_gateway_latency_5min",
 		"site_gateway_latency_daily":  "site_gateway_latency_hourly",
+
+		// OpenVPN traffic metrics
+		"openvpn_traffic_metrics_1min":   "openvpn_traffic_timeseries",
+		"openvpn_traffic_metrics_5min":   "openvpn_traffic_metrics_1min",
+		"openvpn_traffic_metrics_hourly": "openvpn_traffic_metrics_5min",
+		"openvpn_traffic_metrics_daily":  "openvpn_traffic_metrics_hourly",
+
+		// IPSec traffic metrics
+		"ipsec_traffic_metrics_1min":   "ipsec_traffic_timeseries",
+		"ipsec_traffic_metrics_5min":   "ipsec_traffic_metrics_1min",
+		"ipsec_traffic_metrics_hourly": "ipsec_traffic_metrics_5min",
+		"ipsec_traffic_metrics_daily":  "ipsec_traffic_metrics_hourly",
 	}
 
 	return sourceMapping[targetTable]

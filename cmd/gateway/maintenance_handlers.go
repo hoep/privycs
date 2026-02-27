@@ -114,10 +114,24 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 
 	switch req.TableName {
 	case "network_metrics_daily":
-		// Run daily aggregation
+		// Run daily aggregation (core metrics + OpenVPN + IPSec)
 		_, err = db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
 		if err == nil {
 			_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_metrics_daily WHERE time >= NOW() - INTERVAL '7 days'").Scan(&rowsAggregated)
+		}
+		// Also run OpenVPN and IPSec daily aggregations
+		for _, funcName := range []string{"aggregate_openvpn_traffic_hourly_to_daily", "aggregate_ipsec_traffic_hourly_to_daily"} {
+			var rows int64
+			var startTime, endTime time.Time
+			var execTime float64
+			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
+				Scan(&rows, &startTime, &endTime, &execTime)
+			if queryErr != nil {
+				log.Printf("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
+			} else {
+				log.Printf("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
+				rowsAggregated += rows
+			}
 		}
 
 	case "network_metrics_hourly":
@@ -134,6 +148,8 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 				"aggregate_crowdsec_metrics_5min_to_hourly_force",
 				"aggregate_security_metrics_common_5min_to_hourly_force",
 				"aggregate_security_metrics_source_specific_5min_to_hourly_force",
+				"aggregate_openvpn_traffic_5min_to_hourly",
+				"aggregate_ipsec_traffic_5min_to_hourly",
 			}
 		} else {
 			log.Println("[Maintenance] Running 5min→hourly aggregations individually")
@@ -145,6 +161,8 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 				"aggregate_crowdsec_metrics_5min_to_hourly",
 				"aggregate_security_metrics_common_5min_to_hourly",
 				"aggregate_security_metrics_source_specific_5min_to_hourly",
+				"aggregate_openvpn_traffic_5min_to_hourly",
+				"aggregate_ipsec_traffic_5min_to_hourly",
 			}
 		}
 
@@ -177,6 +195,8 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 			"aggregate_crowdsec_metrics_1min_to_5min",
 			"aggregate_security_metrics_common_1min_to_5min",
 			"aggregate_security_metrics_source_specific_1min_to_5min",
+			"aggregate_openvpn_traffic_1min_to_5min",
+			"aggregate_ipsec_traffic_1min_to_5min",
 		}
 
 		for _, funcName := range aggregationFuncs {
@@ -208,6 +228,8 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 			"aggregate_crowdsec_to_1min",
 			"aggregate_security_common_to_1min",
 			"aggregate_security_source_to_1min",
+			"aggregate_openvpn_traffic_to_1min",
+			"aggregate_ipsec_traffic_to_1min",
 		}
 
 		for _, funcName := range aggregationFuncs {

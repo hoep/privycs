@@ -11,13 +11,15 @@ import (
 
 // ipsecConnectionTraffic holds per-connection traffic counters from child SAs
 type ipsecConnectionTraffic struct {
-	ConnectionName string `json:"connection_name"`
-	RemoteID       string `json:"remote_id"`
-	VirtualIP      string `json:"virtual_ip"`
-	RemoteAddress  string `json:"remote_address"`
-	BytesIn        int64  `json:"bytes_in"`
-	BytesOut       int64  `json:"bytes_out"`
-	IsConnected    bool   `json:"is_connected"`
+	ConnectionName    string  `json:"connection_name"`
+	RemoteID          string  `json:"remote_id"`
+	VirtualIP         string  `json:"virtual_ip"`
+	RemoteAddress     string  `json:"remote_address"`
+	BytesIn           int64   `json:"bytes_in"`
+	BytesOut          int64   `json:"bytes_out"`
+	IsConnected       bool    `json:"is_connected"`
+	LatencyMs         float64 `json:"latency_ms"`
+	PacketLossPercent float64 `json:"packet_loss_percent"`
 }
 
 // ipsecInterfaceTraffic groups connections by interface
@@ -33,6 +35,20 @@ func (m *ipsecSAMonitor) collectAndSendIPSecMetricsFromOutput(output string) {
 	interfaces := parseIPSecTrafficMetrics(output)
 	if len(interfaces) == 0 {
 		return
+	}
+
+	// Ping each connected VIP to measure latency
+	for i := range interfaces {
+		for j := range interfaces[i].Connections {
+			conn := &interfaces[i].Connections[j]
+			if conn.IsConnected && conn.VirtualIP != "" {
+				conn.LatencyMs = pingVPNPeer(conn.VirtualIP)
+			}
+			// IPSec packet loss: xfrm doesn't use dedicated interfaces in /proc/net/dev
+			// so we cannot calculate packet loss the same way as WireGuard.
+			// Set to 0.0 initially; future enhancement could use xfrm stats.
+			conn.PacketLossPercent = 0.0
+		}
 	}
 
 	// Count total connections for logging

@@ -552,8 +552,9 @@ func (v *VPNMetricsCollector) pingPeer(ip string) float64 {
 	return 0
 }
 
-// pingPeerFast pings a peer with reduced timeout for active monitoring
-func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
+// pingVPNPeer pings a VPN peer IP with reduced timeout for active monitoring.
+// This is a package-level function so that OpenVPN and IPSec collectors can reuse it.
+func pingVPNPeer(ip string) float64 {
 	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
 	defer cancel()
 
@@ -578,6 +579,63 @@ func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
 	}
 
 	return 0
+}
+
+// pingPeerFast pings a peer with reduced timeout for active monitoring.
+// Thin wrapper around pingVPNPeer for backward compatibility.
+func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
+	return pingVPNPeer(ip)
+}
+
+// calculatePacketLossForInterface calculates packet loss from /proc/net/dev for a given
+// interface name prefix (e.g., "tun" for OpenVPN). Returns a map of interface -> loss%.
+func calculatePacketLossForInterface(prefix string) map[string]float64 {
+	cmd := execCommand("sh", "-c", fmt.Sprintf("cat /proc/net/dev | grep '%s'", prefix))
+	output, err := cmd.Output()
+	if err != nil {
+		return make(map[string]float64)
+	}
+
+	interfacePacketLoss := make(map[string]float64)
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+
+		fields := strings.Fields(line)
+		if len(fields) < 11 {
+			continue
+		}
+
+		interfaceName := strings.TrimSuffix(fields[0], ":")
+		if !strings.HasPrefix(interfaceName, prefix) {
+			continue
+		}
+
+		rxPackets, rxErr1 := strconv.ParseFloat(fields[2], 64)
+		rxErrors, rxErr2 := strconv.ParseFloat(fields[3], 64)
+		txPackets, txErr1 := strconv.ParseFloat(fields[10], 64)
+		txErrors, txErr2 := strconv.ParseFloat(fields[11], 64)
+
+		if rxErr1 != nil || rxErr2 != nil || txErr1 != nil || txErr2 != nil {
+			continue
+		}
+
+		totalPackets := rxPackets + txPackets
+		totalErrors := rxErrors + txErrors
+
+		var packetLoss float64
+		if totalPackets > 0 {
+			packetLoss = (totalErrors / totalPackets) * 100
+		}
+
+		packetLoss = math.Max(0, math.Min(100, math.Round(packetLoss*10)/10))
+		interfacePacketLoss[interfaceName] = packetLoss
+	}
+
+	return interfacePacketLoss
 }
 
 // pingNamespace pings 1.1.1.1 from inside a network namespace

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -71,6 +72,9 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 		g.peerEventBatcher.AddEvent(event)
 		log.Printf("[PEER-DEBOUNCE] Enqueued stabilized PEER_%s event for batch write | interface=%s, peer=%s",
 			eventType, interfaceName, peerPublicKey[:8])
+
+		// Also write to wireguard_peer_events audit table
+		go g.storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint, allowedIPs, interfaceName, agentID, disconnectReason)
 		return
 	}
 
@@ -84,6 +88,9 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 		log.Printf("[PEER-DEBOUNCE] Failed to write stabilized PEER_%s event: %v", eventType, err)
 		return
 	}
+
+	// Also write to wireguard_peer_events audit table
+	go g.storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint, allowedIPs, interfaceName, agentID, disconnectReason)
 
 	log.Printf("[PEER-DEBOUNCE] Stored stabilized PEER_%s event | interface=%s, peer=%s", eventType, interfaceName, peerPublicKey[:8])
 }
@@ -438,4 +445,43 @@ func (g *Gateway) broadcastStabilizedPeerStateChange(peerKey string) {
 	g.BroadcastToFrontendClients(updateMessage)
 	log.Printf("[BROADCAST] Peer %s event: %s | interface=%s, role=%s",
 		eventType, peerPublicKey[:8], interfaceName, interfaceRole)
+}
+
+// storeWireGuardPeerEvent stores an event in the wireguard_peer_events audit table
+func (g *Gateway) storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint, allowedIPs, interfaceName, agentID, disconnectReason string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+
+	// Look up peer_id, interface_id, and peer_name from DB
+	var peerID, interfaceID *int
+	var peerName *string
+	err := db.QueryRowContext(ctx, `
+		SELECT p.id, p.interface_id, p.peer_name
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.public_key = $1 AND i.interface_name = $2 AND i.agent_id = $3
+		LIMIT 1
+	`, peerPublicKey, interfaceName, agentID).Scan(&peerID, &interfaceID, &peerName)
+	if err != nil {
+		// Peer may not exist in DB yet; store event without FK references
+		log.Printf("DEBUG: WireGuard peer lookup for event audit: %v (storing without FK)", err)
+	}
+
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO wireguard_peer_events (
+			peer_id, interface_id, interface_name, agent_id,
+			peer_name, public_key, event_type,
+			endpoint_ip, allowed_ips,
+			disconnect_reason, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+	`, peerID, interfaceID, interfaceName, agentID,
+		peerName, peerPublicKey, eventType,
+		peerEndpoint, allowedIPs,
+		disconnectReason)
+
+	if err != nil {
+		log.Printf("WARN: Failed to store wireguard_peer_events: %v", err)
+	}
 }

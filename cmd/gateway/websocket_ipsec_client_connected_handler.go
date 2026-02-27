@@ -199,6 +199,9 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 
 	logger.Info("IPSec connection %d updated: vip=%s, addr=%s, is_connected=true", connectionID, clientVirtualIP, remoteAddress)
 
+	// Store event audit record
+	go g.storeIPSecConnectionEvent("connected", connectionID, interfaceID, interfaceLookupName, agent.ID, remoteID, connectionName, remoteAddress, clientVirtualIP)
+
 	// Step 3b: Re-sync network access rules when VIP changes or client connects.
 	// IPSec VIPs are dynamic (pool-assigned) and iptables rules reference specific IPs.
 	// Without re-sync, rules target the old VIP while traffic arrives from the new one.
@@ -365,6 +368,9 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 	}
 
 	logger.Info("IPSec connection %d updated: is_connected=false (routing teardown delayed 30s)", connectionID)
+
+	// Store event audit record
+	go g.storeIPSecConnectionEvent("disconnected", connectionID, 0, interfaceLookupName, agent.ID, remoteID, connectionName, "", effectiveVIP)
 
 	// Step 3: Broadcast to frontend WebSocket for Live Activity
 	g.broadcastIPSecClientDisconnected(connectionID, connectionName, effectiveVIP, agent.ID)
@@ -804,6 +810,42 @@ func extractCNFromDN(dn string) string {
 		}
 	}
 	return ""
+}
+
+// storeIPSecConnectionEvent stores an event in the ipsec_connection_events audit table
+func (g *Gateway) storeIPSecConnectionEvent(eventType string, connectionID, interfaceID int, interfaceName, agentID, remoteID, connectionName, remoteAddress, virtualIP string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+
+	// If interfaceID is 0, try to look it up
+	var ifaceIDPtr *int
+	if interfaceID > 0 {
+		ifaceIDPtr = &interfaceID
+	} else {
+		var lookupID int
+		err := db.QueryRowContext(ctx, `
+			SELECT id FROM ipsec_interfaces WHERE interface_name = $1 AND agent_id = $2 LIMIT 1
+		`, interfaceName, agentID).Scan(&lookupID)
+		if err == nil {
+			ifaceIDPtr = &lookupID
+		}
+	}
+
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO ipsec_connection_events (
+			connection_id, interface_id, interface_name, agent_id,
+			remote_id, connection_name, event_type,
+			remote_address, virtual_ip, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+	`, connectionID, ifaceIDPtr, interfaceName, agentID,
+		remoteID, connectionName, eventType,
+		remoteAddress, virtualIP)
+
+	if err != nil {
+		logger.Warning("Failed to store ipsec_connection_events: %v", err)
+	}
 }
 
 // autoCreateIPSecRoutingRule creates a default routing rule (lowest_latency) for an IPSec
